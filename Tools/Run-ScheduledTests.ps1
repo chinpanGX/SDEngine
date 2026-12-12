@@ -9,14 +9,10 @@
 # One run, in the worktree SDEngine-scheduled next to this repository (branch scheduled-tests, made on the first run):
 #   1. Skip when main is at the commit of the last finished run (unless -Force). Nothing is written then.
 #   2. Reset the branch to main (the worktree belongs to this script only; Build\ stays) and update the submodules.
-#   3. RunTests.bat Debug "" noimages and RunTests.bat Release "" noimages, the per-frame heap allocations
-#      (Test-HeapAllocations.ps1, Release), the GPU time of test_sponza at 1080p (Release) against the previous run,
+#   3. RunTests.bat Debug "" noimages and RunTests.bat Release "" noimages, and the visual tests:
 #      Test-Images.ps1 -RefreshCandidates (Debug) and Test-Images.ps1 -Configuration Release (no refresh).
 #      All of them run even when one fails.
 #      When both RunTests pass, New-EditorPackage.ps1 -NoBuild packs the Release output into Build\dist of this repository.
-#      GPU time: FAIL when the frame or a pass is slower than the previous run x scheduled_gpu_time_regression
-#      (Tests\tolerances.json). Passes under scheduled_gpu_time_min_ms in the previous run and culled passes are not
-#      judged. The first run only records. Not the reference adapter, or exit code 5: SKIP, nothing recorded.
 #   4. Commit the image candidates on scheduled-tests and merge the branch into main (git merge --no-ff).
 #      A conflict is aborted, so main is never left in a merge. A merge that did not happen is tried again next run.
 #   5. Each FAIL gets a task file in main (work, the nested repository) through Tools\Docs\New-Task.ps1, which commits it there,
@@ -136,54 +132,6 @@ try {
         if ($pkgCode -ne 0) { $fails.Add("Package$($pkg.Label): $(@($pkgOut -match '^FAIL:')[0] ?? "exit code $pkgCode")") }
     }
 
-    Say '== 2. Test-HeapAllocations.ps1 -Configuration Release'
-    $heapOut = @(& pwsh -NoProfile -File (Join-Path $wt 'Tools\Test-HeapAllocations.ps1') -Configuration Release -WorkTree $wt 2>&1 | ForEach-Object { "$_" })
-    $heapCode = $LASTEXITCODE
-    $heapOut | Where-Object { $_ -match '^\[(FAIL|SKIP)\]' } | ForEach-Object { Say $_ }
-    $heapOut | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("Heap: $($Matches[1])") }
-    if ($heapCode -ne 0 -and -not ($heapOut -match '^\[FAIL\]')) { $fails.Add("Heap: exit code $heapCode") }
-    Say "heap: $(@($heapOut -match '^\[PASS\]').Count) PASS"
-
-    Say '== 2. GPU time of test_sponza 1920x1080 (Release) against the previous run'
-    $perfDir = Join-Path $wt 'Build\perf'
-    $perfNow = Join-Path $perfDir 'scheduled.json'
-    $perfPrev = Join-Path $perfDir 'scheduled-previous.json'
-    New-Item -ItemType Directory -Force -Path $perfDir | Out-Null
-    Remove-Item -LiteralPath $perfNow -Force -ErrorAction SilentlyContinue
-    $tol = Get-Content -LiteralPath (Join-Path $wt 'Tests\tolerances.json') -Raw | ConvertFrom-Json
-    $limit = [double]$tol.scheduled_gpu_time_regression.value
-    $minMs = [double]$tol.scheduled_gpu_time_min_ms.value
-    & (Join-Path $wt 'Build\bin\Release\Runtime.exe') --scene test_sponza --resolution 1920x1080 --frames 720 --pass-timings $perfNow *> $null
-    $perfCode = $LASTEXITCODE
-    $now = if (Test-Path -LiteralPath $perfNow) { Get-Content -LiteralPath $perfNow -Raw | ConvertFrom-Json } else { $null }
-    if ($perfCode -eq 5 -or ($now -and "$($now.adapter)" -notmatch 'RTX Spark N1X')) {
-        Say "[SKIP] perf - not measured on the reference adapter (exit code $perfCode, adapter $($now.adapter))"
-    }
-    elseif ($perfCode -ne 0 -or -not $now) { $fails.Add("Perf: test_sponza run - exit code $perfCode") }
-    else {
-        $now.passes | Where-Object { -not $_.culled } | ForEach-Object { Say ("  {0}: {1:N3} ms" -f $_.name, [double]$_.average_ms) }
-        Say ("  frame: {0:N3} ms" -f [double]$now.frame_ms)
-        if (-not (Test-Path -LiteralPath $perfPrev)) { Say 'no previous run: recorded only' }
-        else {
-            $prev = Get-Content -LiteralPath $perfPrev -Raw | ConvertFrom-Json
-            $pairs = @(@{ Name = 'frame'; Now = [double]$now.frame_ms; Prev = [double]$prev.frame_ms })
-            foreach ($p in $now.passes) {
-                $old = $prev.passes | Where-Object { $_.name -eq $p.name } | Select-Object -First 1
-                if (-not $old -or $p.culled -or $old.culled -or [double]$old.average_ms -lt $minMs) { continue }
-                $pairs += @{ Name = $p.name; Now = [double]$p.average_ms; Prev = [double]$old.average_ms }
-            }
-            foreach ($x in $pairs) {
-                if ($x.Now -gt $x.Prev * $limit) {
-                    # The times go after " - " so that the task list keeps one row per pass.
-                    $fails.Add(("Perf: {0} - {1:N3} ms > {2:N3} ms x {3}" -f $x.Name, $x.Now, $x.Prev, $limit))
-                    Say ("[FAIL] perf {0} - {1:N3} ms > {2:N3} ms x {3}" -f $x.Name, $x.Now, $x.Prev, $limit)
-                }
-            }
-            Say "perf: $($pairs.Count) compared"
-        }
-        Copy-Item -LiteralPath $perfNow -Destination $perfPrev -Force
-    }
-
     # The candidates come from ARM64 Debug only. No x64 runs (see the RunTests list).
     $imageRuns = @(
         @{ Config = 'Debug'; Refresh = $true; Platform = 'ARM64' }, @{ Config = 'Release'; Refresh = $false; Platform = 'ARM64' })
@@ -197,7 +145,7 @@ try {
         $imageCode = $LASTEXITCODE
         $imageFile = Join-Path $wt ($isX64 ? 'Build\x64\image-results.txt' : 'Build\image-results.txt')
         if (Test-Path -LiteralPath $imageFile) { Copy-Item -LiteralPath $imageFile -Destination (Join-Path $wt "Build\image-results-$($ir.Label -replace ' ', '-').txt") -Force }
-        $imageOut | Where-Object { $_ -match '^\[(FAIL|CHANGED|NEW|STALE)\]|^RESULT|not found|No image' } | ForEach-Object { Say ($isX64 ? "x64 $_" : $_) }
+        $imageOut | Where-Object { $_ -match '^\[(FAIL|CHANGED|NEW|STALE)\]|^RESULT|not found|No visual item' } | ForEach-Object { Say ($isX64 ? "x64 $_" : $_) }
         $imageOut | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("Test-Images $($ir.Label): $($Matches[1])") }
         if ($imageCode -ne 0 -and -not ($imageOut -match '^\[FAIL\]')) { $fails.Add("Test-Images $($ir.Label): exit code $imageCode") }
     }

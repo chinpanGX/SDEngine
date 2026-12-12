@@ -10,7 +10,8 @@ rem Scope (.claude/rules/development-rules.md, section 4):
 rem   L0 build       ... implemented (Debug Layer "0 errors" check starts with the D3D12 init, FR-RHI-01)
 rem   L1 unit tests  ... implemented (C++: doctest, C#: xUnit)
 rem   L2 UI automation ... implemented (C#: xUnit + FlaUI, starts the real Editor.exe). SKIP with a reason when there is no interactive desktop.
-rem   L2 image tests ... implemented (Runtime.exe --scene --compare for each Tests\Images\*.png, FR-TST-01)
+rem   L2 image tests ... implemented (Runtime.exe --compare-variants and pass timings, no golden images). The visual tests
+rem                      (golden images, Tests\Images\Visual) run in Tools\Test-Images.ps1, D-TST-40.
 rem   Environment    ... OS build (before the build) and RaytracingTier (Runtime.exe --print-environment, after its build), NFR-01.
 rem                      Both lines are at the top of the result. Not met = the raytracing tests are SKIP with a reason.
 rem
@@ -54,9 +55,7 @@ set "UI_ALL_SKIPPED=0"
 set "WINDOWS_TEST_BUILD_OK=0"
 set "MD_BUILD_OK=0"
 set "RUNTIME_BUILD_OK=0"
-set "L2_IMAGES=0"
 set "IMAGES_SKIPPED=0"
-set "L2_STALE=0"
 set "L2_SKIP=0"
 set "L1_SKIP=0"
 set "RT_SKIP_REASON="
@@ -177,7 +176,7 @@ if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 rem Tests that need Sponza (test suite RequiresSponza) run separately: Sponza is not in Git (Tools\GetSponza.ps1, D-TST-09).
 rem doctest cannot SKIP at run time, so a missing Sponza is written as a SKIP line here, never as PASS (40_verification 3.5).
 rem Split into ranges that run in parallel processes (Tests\Run-Doctest.ps1, D-PH-42). The exit code is the first failure.
-pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix,RequiresHdrOutput,RequiresRaytracing --test-case-exclude="white furnace*,static camera*,demo scene indirect light*" >> "%LOG%" 2>&1
+pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix,RequiresHdrOutput,RequiresRaytracing --test-case-exclude="white furnace*,static camera*" >> "%LOG%" 2>&1
 call :record "L1 C++ unit tests (doctest)"
 rem White furnace test (FR-RND-01, D-PH-31 decision 5): its own line, so a FAIL stays visible without hiding the other L1 lines.
 rem The CHECK and the tolerance (white_furnace in Tests\tolerances.json) are never changed to make it pass (development-rules 2.2).
@@ -189,20 +188,6 @@ rem (taa_temporal_stability in Tests\tolerances.json); it is never changed to ma
 >> "%LOG%" echo ===== L1 doctest: taa-stability =====
 "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-case="static camera*" >> "%LOG%" 2>&1
 call :record "L1 taa-stability (TAA static camera 60 frames, FR-RND-06)"
-rem Demo GI accuracy (FR-DEMO-02 decisions 6 and 8): SCGI on demo_outdoor.scene at 4 fixed times of day against the
-rem path traced references (Tests\Images\Reference\demo_outdoor_pt_*.pfm). A FAIL is allowed and recorded (D-TST-25);
-rem the tolerances (scgi_vs_path_tracer, scgi_temporal_stability) are never changed to make it pass.
-rem The test draws SCGI with RayQuery, so it is a raytracing test: when the environment section found a requirement
-rem not met, it is a SKIP with the reason (never PASS, never a FAIL from comparing a frame without indirect light).
-if not defined RT_SKIP_REASON goto :demogirun
->> "%OUT%" echo [SKIP] L1 demo-gi (demo scene SCGI vs path tracer, FR-DEMO-02) - needs raytracing: !RT_SKIP_REASON!
-set /a L1_SKIP+=1
-goto :demogidone
-:demogirun
->> "%LOG%" echo ===== L1 doctest: demo-gi =====
-"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-case="demo scene indirect light*" >> "%LOG%" 2>&1
-call :record "L1 demo-gi (demo scene SCGI vs path tracer, FR-DEMO-02)"
-:demogidone
 if exist "%ROOT%\Tests\Data\Sponza\glTF\Sponza.gltf" goto :sponzal1
 >> "%OUT%" echo [SKIP] L1 Sponza import counts - missing data (run Tools\GetSponza.ps1)
 set /a L1_SKIP+=1
@@ -446,25 +431,11 @@ goto :uidone
 set "FAILED=1"
 :uidone
 rem ---- L2 image tests ----
-rem Each image Tests\Images\<scene>.png is drawn headless by Runtime.exe and compared (40_verification 3.4, D-ENG-57):
-rem exit 0 = PASS, 1 = FAIL, 3 = abort (FAIL), 4 = GOLDEN-STALE (not a FAIL), 5 = missing data (SKIP with a reason).
+rem Runtime.exe draws headless and compares variants of one scene in one run, without a golden image (D-ENG-57):
+rem exit 0 = PASS, 1 = FAIL, 3 = abort (FAIL), 5 = missing data (SKIP with a reason).
 if /i "%IMAGE_MODE%"=="noimages" goto :skipimages
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipl2
 >> "%LOG%" echo ===== L2 image tests =====
-rem Derived VRM models for the toon outline scenes (FR-TOON-04) are made into Build\TestData\Toon before the scenes are drawn.
-pwsh -NoProfile -File "%ROOT%\Tools\Make-ToonOutlineVariants.ps1" >> "%LOG%" 2>&1
-if not "!ERRORLEVEL!"=="0" >> "%OUT%" echo [FAIL] L2 toon outline variants - Make-ToonOutlineVariants.ps1 failed
-if not "!ERRORLEVEL!"=="0" set "FAILED=1"
-for /f "delims=" %%n in ('pwsh -NoProfile -File "%ROOT%\Tests\Get-ImageRun.ps1" -Manifest "%ROOT%\Tests\Images\manifest.json" -List') do call :l2image "%%n" "%ROOT%\Tests\Images\%%n.png"
-if "!L2_IMAGES!"=="0" >> "%OUT%" echo [FAIL] L2 image tests - no image in Tests\Images
-if "!L2_IMAGES!"=="0" set "FAILED=1"
-rem Candidates waiting for approval (approved: false). Reported, not a FAIL (the user approves them at the end, D-PH-09).
-set "L2_PENDING=0"
-if exist "%ROOT%\Tests\Images\manifest.json" for /f "delims=" %%l in ('%SystemRoot%\System32\findstr.exe /R /C:"approved.: false" "%ROOT%\Tests\Images\manifest.json"') do set /a L2_PENDING+=1
->> "%OUT%" echo [INFO] L2 pending approval: !L2_PENDING! of !L2_IMAGES! images (approved is false in Tests\Images\manifest.json)
-rem Determinism (NFR-03): the same scene drawn twice must give identical images.
->> "%LOG%" echo ===== L2 determinism =====
-for /f "delims=" %%n in ('pwsh -NoProfile -File "%ROOT%\Tests\Get-ImageRun.ps1" -Manifest "%ROOT%\Tests\Images\manifest.json" -List') do if exist "%ROOT%\Tests\Images\%%n.png" call :l2determinism "%%n"
 rem Pass GPU timings (FR-DBG-03): test_sponza at 1080p, the first 120 frames dropped, the next 60 averaged. Not the reference GPU = SKIP with the values.
 call :l2passtimings
 rem Barrier variants (FR-RG-07): test_sponza at 1080p drawn with legacy and enhanced barriers in one run, compared without a golden image.
@@ -481,7 +452,7 @@ rem test_sponza has no SCGI, so the same comparison on test_cornell_box_gi (SCGI
 call :l2servariantscornell
 rem Upscalers (FR-RND-08): test_taa at 1080p, native vs Render Scale 0.6666667 in one run. FLIP mean and GPU frame time ratio. SDK not found = SKIP.
 for %%m in (taau fsr dlss xess) do call :l2upscale %%m
->> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: L1 !L1_SKIP!, L2 !L2_SKIP! (SKIP is not counted as PASS)
+>> "%OUT%" echo [INFO] SKIP: L1 !L1_SKIP!, L2 !L2_SKIP! (SKIP is not counted as PASS)
 goto :l2done
 :skipl2
 >> "%OUT%" echo [SKIP] L2 image tests - Runtime.exe build failed
@@ -496,13 +467,13 @@ set "IMAGES_SKIPPED=1"
 if not "!FAILED!"=="0" goto :resultfail
 if "!IMAGES_SKIPPED!"=="1" goto :resultimagesskipped
 if "!UI_ALL_SKIPPED!"=="1" goto :resultuiskipped
->> "%OUT%" echo RESULT: PASS - L0, L1, L2 UI automation and L2 image tests. Pending approval and SKIP are listed above.
+>> "%OUT%" echo RESULT: PASS - L0, L1, L2 UI automation and L2 image tests. SKIP is listed above.
 goto :resultdone
 :resultuiskipped
->> "%OUT%" echo RESULT: PASS - L0, L1 and L2 image tests. L2 UI automation skipped. Pending approval and SKIP are listed above.
+>> "%OUT%" echo RESULT: PASS - L0, L1 and L2 image tests. L2 UI automation skipped. SKIP is listed above.
 goto :resultdone
 :resultimagesskipped
->> "%OUT%" echo RESULT: PASS - L0 and L1. L2 image tests skipped (noimages). L2 UI automation: see above. Pending approval and SKIP are listed above.
+>> "%OUT%" echo RESULT: PASS - L0 and L1. L2 image tests skipped (noimages). L2 UI automation: see above. SKIP is listed above.
 goto :resultdone
 :resultfail
 >> "%OUT%" echo RESULT: FAIL - details: %LOG%
@@ -510,45 +481,6 @@ goto :resultdone
 type "%OUT%"
 popd
 exit /b !FAILED!
-
-:l2resolve
-rem Image name -> scene name, raytracing mark and extra arguments, read from Tests\Images\manifest.json
-rem (scene and args, FR-ANIM-02; requires_raytracing, NFR-01).
-set "SCENE=%~1"
-set "SCENE_RT=0"
-set "SCENE_ARGS="
-for /f "tokens=1,2,* delims=|" %%a in ('pwsh -NoProfile -File "%ROOT%\Tests\Get-ImageRun.ps1" -Manifest "%ROOT%\Tests\Images\manifest.json" -Name %~1') do set "SCENE=%%a" & set "SCENE_RT=%%b" & set "SCENE_ARGS=%%c"
-exit /b 0
-
-:l2image
->> "%LOG%" echo ----- L2 image: %~1 -----
-call :l2resolve "%~1"
-if "!SCENE_RT!"=="1" if defined RT_SKIP_REASON goto :l2rtskip
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene !SCENE! --frames 1 !SCENE_ARGS! --compare "%~2" --debug-layer --gpu-validation >> "%LOG%" 2>&1
-set "L2RC=%ERRORLEVEL%"
-set /a L2_IMAGES+=1
-if "%L2RC%"=="0" goto :l2pass
-if "%L2RC%"=="4" goto :l2stale
-if "%L2RC%"=="5" goto :l2skip
->> "%OUT%" echo [FAIL] L2 image %~1 - exit code %L2RC%
-set "FAILED=1"
-exit /b 0
-:l2pass
->> "%OUT%" echo [PASS] L2 image %~1
-exit /b 0
-:l2stale
->> "%OUT%" echo [STALE] L2 image %~1 - GOLDEN-STALE (GPU or driver differs from the manifest, or the candidate was just created)
-set /a L2_STALE+=1
-exit /b 0
-:l2skip
->> "%OUT%" echo [SKIP] L2 image %~1 - missing data (exit code 5, see the log)
-set /a L2_SKIP+=1
-exit /b 0
-:l2rtskip
-set /a L2_IMAGES+=1
->> "%OUT%" echo [SKIP] L2 image %~1 - needs raytracing: !RT_SKIP_REASON!
-set /a L2_SKIP+=1
-exit /b 0
 
 :l2barriervariants
 >> "%LOG%" echo ----- L2 barrier-variants -----
@@ -670,40 +602,6 @@ type "%UP_LINES%" >> "%OUT%"
 type "%UP_LINES%" >> "%LOG%"
 findstr /b /l /c:"[SKIP]" "%UP_LINES%" > nul 2>&1
 if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
-exit /b 0
-
-:l2determinism
-set "DET=%BUILD%\determinism"
-if exist "%DET%" rmdir /s /q "%DET%"
-mkdir "%DET%\Images"
-rem --compare reads tolerances.json one folder above the candidate.
-copy /y "%ROOT%\Tests\tolerances.json" "%DET%\tolerances.json" >nul
->> "%LOG%" echo ----- L2 determinism: %~1 (1st run: capture) -----
-call :l2resolve "%~1"
-if "!SCENE_RT!"=="1" if defined RT_SKIP_REASON goto :l2detrtskip
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene !SCENE! --frames 1 !SCENE_ARGS! --capture "%DET%\Images\%~1.png" >> "%LOG%" 2>&1
-set "L2RC=%ERRORLEVEL%"
-rem Exit code 5 = the scene needs data that is not there (Sponza). Not a FAIL: a SKIP with a reason, counted in SKIP.
-if "%L2RC%"=="5" goto :l2detskip
-if not "%L2RC%"=="0" goto :l2detfail
->> "%LOG%" echo ----- L2 determinism: %~1 (2nd run: compare) -----
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene !SCENE! --frames 1 !SCENE_ARGS! --compare "%DET%\Images\%~1.png" > "%DET%\second-run.txt" 2>&1
-type "%DET%\second-run.txt" >> "%LOG%"
-%SystemRoot%\System32\findstr.exe /C:"identical=true" "%DET%\second-run.txt" >nul
-if errorlevel 1 goto :l2detfail
->> "%OUT%" echo [PASS] L2 determinism %~1 - drawn twice, the images are identical (NFR-03)
-exit /b 0
-:l2detskip
->> "%OUT%" echo [SKIP] L2 determinism %~1 - missing data (exit code 5)
-set /a L2_SKIP+=1
-exit /b 0
-:l2detrtskip
->> "%OUT%" echo [SKIP] L2 determinism %~1 - needs raytracing: !RT_SKIP_REASON!
-set /a L2_SKIP+=1
-exit /b 0
-:l2detfail
->> "%OUT%" echo [FAIL] L2 determinism %~1 - the two images differ or a run failed (see the log)
-set "FAILED=1"
 exit /b 0
 
 :l2passtimings

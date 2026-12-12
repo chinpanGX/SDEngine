@@ -4,8 +4,8 @@
 #include <vector>
 #include "Core/ImageCompare.h"
 
-// SCGI の精度の測り方（FR-GI-04 の SurfaceCacheAccuracyTests と FR-DEMO-02 の DemoGiTests で共有する）。
-// どちらも、露出前（pre-exposure）を割って放射輝度に戻した線形 RGB の画像を受け取る。
+// SCGI の精度の測り方（FR-GI-04 の SurfaceCacheAccuracyTests で使う）。
+// 露出前（pre-exposure）を割って放射輝度に戻した線形 RGB の画像を受け取る。
 
 namespace PathTracerTestSupport
 {

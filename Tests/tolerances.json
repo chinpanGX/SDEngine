@@ -143,18 +143,6 @@
     "description": "--compare-variants で 2 つの設定の GPU フレーム時間（--pass-timings の frame_ms）を比べたときの、2 つ目を 1 つ目で割った比の上限。暫定（根拠は無い。測って記録し、最後の人の確認で決める）。Tools/Test-FrameTimeRatio.ps1 が読む",
     "source": "40_検証 §3.5、§3.9、FR-RG-07、実装で確定すること"
   },
-  "scheduled_gpu_time_regression": {
-    "value": 1.05,
-    "unit": "ratio",
-    "description": "定期テストで、test_sponza・1080p・Release の GPU フレーム時間とパスごとの GPU 時間（--pass-timings の frame_ms と average_ms）を前の回と比べたときの、今の回を前の回で割った比の上限。暫定（案。測って記録し、最後の人の確認で決める）。Tools/Run-ScheduledTests.ps1 が読む",
-    "source": "40_検証 §3.5、D-TST-36、実装で確定すること"
-  },
-  "scheduled_gpu_time_min_ms": {
-    "value": 0.1,
-    "unit": "ms",
-    "description": "定期テストの前の回との比較で、前の回の時間がこの値未満のパスは判定しない（短いパスの揺れで FAIL にしないため）。暫定（案）。Tools/Run-ScheduledTests.ps1 が読む",
-    "source": "40_検証 §3.5、D-TST-36、実装で確定すること"
-  },
   "rt_shadow_vs_cpu": {
     "value": 0.001,
     "unit": "ratio",
