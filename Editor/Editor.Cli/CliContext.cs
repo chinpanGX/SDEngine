@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -68,6 +69,29 @@ public sealed class CliContext
     public static EntityId ParseEntityId(string text)
     {
         return EntityId.TryParse(text, out var id) ? id : throw new CliException($"エンティティ ID の形が違う: {text}");
+    }
+
+    /// <summary>シーンにあるエンティティの ID を読む。形が違うか、シーンに無ければ <see cref="CliException"/>。</summary>
+    public static EntityId RequireEntity(SceneDocument scene, string text)
+    {
+        var id = ParseEntityId(text);
+        return scene.Contains(id) ? id : throw new CliException($"エンティティが無い: {text}");
+    }
+
+    /// <summary><c>[x,y,z]</c> の JSON を読む。形が違えば <see cref="CliException"/>。</summary>
+    public static Vector3 ParseVector3(string text)
+    {
+        float[]? values = null;
+        try
+        {
+            values = JsonSerializer.Deserialize<float[]>(text);
+        }
+        catch (JsonException)
+        {
+            // 下の例外にまとめる。
+        }
+        return values is { Length: 3 } ? new Vector3(values[0], values[1], values[2])
+            : throw new CliException($"[x,y,z] の形が違う: {text}");
     }
 
     /// <summary>出力のパスの形（プロジェクトからの相対、<c>/</c> 区切り）。</summary>

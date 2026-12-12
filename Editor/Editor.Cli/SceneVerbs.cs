@@ -1,7 +1,11 @@
+using System.Globalization;
+using System.Numerics;
 using System.Text;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Prefab;
+using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Cli;
 
@@ -76,6 +80,100 @@ public static class SceneVerbs
                 Visit(child);
             }
         }
+    }
+
+    /// <summary>
+    /// <c>create &lt;シーン&gt; [&lt;テンプレート&gt;] [--parent &lt;ID&gt;] [--name &lt;名前&gt;] [--position &lt;[x,y,z]&gt;]</c>:
+    /// Hierarchy の作成メニューと同じ手順でエンティティを作る。<c>--name</c> はテンプレートの名前の代わりに使う。
+    /// </summary>
+    public static JsonNode Create(CliContext context, CliArguments arguments)
+    {
+        var source = context.Resolve(arguments.Positionals[0]);
+        var key = arguments.Positionals.Count > 1 ? arguments.Positionals[1] : "CreateEmpty";
+        var template = EntityTemplates.All.FirstOrDefault(t => t.Key == key)
+            ?? throw new CliException($"テンプレートが無い: {key}");
+        Vector3? position = arguments.Get("position") is { } positionText ? CliContext.ParseVector3(positionText) : null;
+        var (scene, _) = context.LoadScene(source);
+        EntityId? parent = arguments.Get("parent") is { } parentText ? CliContext.RequireEntity(scene, parentText) : null;
+
+        var id = EntityId.NewId();
+        var components = template.Build(context.Schema);
+        if (position is { } value && components.FirstOrDefault(c => c.TypeName == TransformView.TypeName) is { } transform)
+        {
+            new TransformView(transform).LocalPosition = value;
+        }
+        new UndoStack().Execute(new CreateEntityCommand(scene, id, parent, arguments.Get("name") ?? template.Name, components));
+        context.SaveScene(scene, source);
+        return new JsonObject { ["id"] = id.ToString() };
+    }
+
+    /// <summary><c>delete &lt;シーン&gt; &lt;ID&gt;…</c>: エンティティを子孫ごと消す。</summary>
+    public static JsonNode Delete(CliContext context, CliArguments arguments)
+    {
+        var source = context.Resolve(arguments.Positionals[0]);
+        var (scene, _) = context.LoadScene(source);
+        var ids = RequireEntities(scene, arguments);
+        new UndoStack().Execute(DeleteEntitiesCommand.Create(scene, ids));
+        return new JsonObject { ["path"] = context.Display(context.SaveScene(scene, source)) };
+    }
+
+    /// <summary><c>duplicate &lt;シーン&gt; &lt;ID&gt;…</c>: Hierarchy の複製と同じく子孫ごと複製し、新しい根の ID を返す。</summary>
+    public static JsonNode Duplicate(CliContext context, CliArguments arguments)
+    {
+        var source = context.Resolve(arguments.Positionals[0]);
+        var (scene, _) = context.LoadScene(source);
+        var command = DuplicateEntitiesCommand.Create(scene, RequireEntities(scene, arguments));
+        new UndoStack().Execute(command);
+        context.SaveScene(scene, source);
+        return new JsonObject { ["ids"] = new JsonArray([.. command.CopiedRoots.Select(id => (JsonNode)id.ToString())]) };
+    }
+
+    /// <summary>
+    /// <c>reparent &lt;シーン&gt; &lt;ID&gt; &lt;親の ID か root&gt; [--index &lt;番号&gt;]</c>: 親を変える。
+    /// <c>--index</c> は兄弟の中の位置（既定は最後）。自分か自分の子孫を親にするのは <see cref="CliException"/>。
+    /// </summary>
+    public static JsonNode Reparent(CliContext context, CliArguments arguments)
+    {
+        var source = context.Resolve(arguments.Positionals[0]);
+        var index = int.MaxValue;
+        if (arguments.Get("index") is { } indexText
+            && !int.TryParse(indexText, NumberStyles.None, CultureInfo.InvariantCulture, out index))
+        {
+            throw new CliException($"--index は 0 以上の整数: {indexText}");
+        }
+        var (scene, _) = context.LoadScene(source);
+        var id = CliContext.RequireEntity(scene, arguments.Positionals[1]);
+        EntityId? parent = arguments.Positionals[2] == "root" ? null : CliContext.RequireEntity(scene, arguments.Positionals[2]);
+        // ReparentCommand は輪を例外にするだけなので、先に Hierarchy のドロップと同じ判定で操作の失敗にする。
+        for (var current = parent; current is { } currentId; current = scene.Find(currentId)!.Parent)
+        {
+            if (currentId == id)
+            {
+                throw new CliException($"自分か自分の子孫は親にできない: {arguments.Positionals[2]}");
+            }
+        }
+        new UndoStack().Execute(new ReparentCommand(scene, id, parent, index));
+        return new JsonObject { ["path"] = context.Display(context.SaveScene(scene, source)) };
+    }
+
+    /// <summary><c>rename &lt;シーン&gt; &lt;ID&gt; &lt;名前&gt;</c>: 名前（EntityInfo の name）を変える。</summary>
+    public static JsonNode Rename(CliContext context, CliArguments arguments)
+    {
+        var source = context.Resolve(arguments.Positionals[0]);
+        var (scene, _) = context.LoadScene(source);
+        var id = CliContext.RequireEntity(scene, arguments.Positionals[1]);
+        if (scene.Find(id)!.FindComponent(EntityInfoView.TypeName) is null)
+        {
+            throw new CliException($"{EntityInfoView.TypeName} が無い: {arguments.Positionals[1]}");
+        }
+        new UndoStack().Execute(SetFieldsCommand.Create(scene, id, EntityInfoView.TypeName, ("name", JsonValue.Create(arguments.Positionals[2]))));
+        return new JsonObject { ["path"] = context.Display(context.SaveScene(scene, source)) };
+    }
+
+    // 2 つ目からの位置の引数を、シーンにあるエンティティの ID として読む。
+    private static List<EntityId> RequireEntities(SceneDocument scene, CliArguments arguments)
+    {
+        return [.. arguments.Positionals.Skip(1).Select(text => CliContext.RequireEntity(scene, text))];
     }
 
     private static JsonObject EntityJson(SceneDocument scene, EntityData entity)
