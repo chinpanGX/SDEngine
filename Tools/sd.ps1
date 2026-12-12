@@ -14,15 +14,18 @@
 #   Tools\sd.ps1 docs                               update work/index.md, then check the docs
 #   Tools\sd.ps1 protocol [Debug|Release]           build Runtime.exe, then rewrite protocol.json, schema.json and the generated C#
 #                                                   under Editor/Editor.Core/Protocol/ (commit the result. D-EDT-20)
+#   Tools\sd.ps1 scene <args...>                    run Build\bin\Debug\Editor.Cli.exe with the rest of the arguments
+#                                                   (e.g. scene check Tests/Scenes/inspector_basic.scene). Does not build.
+#                                                   Call it from PowerShell: pwsh -File reads --out as its own parameter.
 #
 # The details are in .claude/rules/build-and-test.md and .claude/rules/project-structure.md.
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('help', 'build', 'test', 'editor', 'runtime', 'docs', 'protocol')]
+    [ValidateSet('help', 'build', 'test', 'editor', 'runtime', 'docs', 'protocol', 'scene')]
     [string]$Command = 'help',
 
+    # Checked by hand below: for 'scene' this position is the first argument of Editor.Cli.
     [Parameter(Position = 1)]
-    [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Debug',
 
     [switch]$NoBuild,
@@ -33,10 +36,18 @@ param(
 
     # Build target. x64 output goes to Build\x64 (ARM64 stays in Build).
     [ValidateSet('ARM64', 'x64')]
-    [string]$Platform = 'ARM64'
+    [string]$Platform = 'ARM64',
+
+    # 'scene' passes these to Editor.Cli as they are.
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$Rest = @()
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Command -ne 'scene') {
+    if ($Configuration -notin @('Debug', 'Release')) { throw "Unknown configuration '$Configuration' (Debug or Release)." }
+    if ($Rest.Count -gt 0) { throw "Unknown arguments: $($Rest -join ' ')" }
+}
 $root = Split-Path -Parent $PSScriptRoot
 $buildDir = if ($Platform -eq 'x64') { Join-Path $root 'Build\x64' } else { Join-Path $root 'Build' }
 # x64 is cross-compiled with the ARM64-hosted tools.
@@ -121,6 +132,17 @@ switch ($Command) {
 
         $generator = Join-Path $root 'Tools\ProtocolGen\ProtocolGen.csproj'
         & dotnet run --project $generator -c $Configuration -- (Join-Path $protocolDir 'protocol.json') (Join-Path $protocolDir 'schema.json') (Join-Path $protocolDir 'Generated')
+        exit $LASTEXITCODE
+    }
+    'scene' {
+        $exe = Join-Path $buildDir 'bin\Debug\Editor.Cli.exe'
+        if (-not (Test-Path $exe)) {
+            Write-Host "Not found: $exe  (run: Tools\sd.ps1 build -Project Editor.Cli)"
+            exit 1
+        }
+        $cliArgs = @($Rest)
+        if ($PSBoundParameters.ContainsKey('Configuration')) { $cliArgs = @($Configuration) + $cliArgs }
+        & $exe @cliArgs
         exit $LASTEXITCODE
     }
 }

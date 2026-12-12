@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- エディタの操作をコマンドで行う exe。エディタと同じ Editor.Core のクラスで読み書きする。配るエディタの一式には入れない -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Editor.Cli</AssemblyName>
+    <RootNamespace>SDEngine.Editor.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Editor.Core\Editor.Core.csproj" />
+  </ItemGroup>
+</Project>

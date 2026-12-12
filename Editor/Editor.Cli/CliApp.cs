@@ -1,0 +1,105 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Scene;
+
+namespace SDEngine.Editor.Cli;
+
+/// <summary>コマンドの入口。グループと動詞の表で振り分け、終了コードを返す（0 成功、1 操作の失敗、2 使い方の誤り）。</summary>
+public static class CliApp
+{
+    /// <summary>1 つの動詞。</summary>
+    /// <param name="Arguments">使い方に出す位置の引数の形。</param>
+    /// <param name="Required">必ず要る位置の引数の数。</param>
+    /// <param name="Options">共通のほかに使えるオプション（名前から、値を取るか）。</param>
+    private sealed record Verb(string Arguments, int Required, IReadOnlyDictionary<string, bool> Options, Func<CliContext, CliArguments, JsonNode> Run);
+
+    private static readonly Dictionary<string, bool> s_noOptions = [];
+
+    // グループを書かないときはシーンの操作（キーは空文字）。ほかの要件が動詞を足す。
+    private static readonly Dictionary<string, Dictionary<string, Verb>> s_groups = new(StringComparer.Ordinal)
+    {
+        [""] = new(StringComparer.Ordinal)
+        {
+            ["save"] = new("<scene>", 1, s_noOptions, SceneVerbs.Save),
+            ["check"] = new("<scene>", 1, s_noOptions, SceneVerbs.Check),
+        },
+        ["prefab"] = new(StringComparer.Ordinal),
+        ["material"] = new(StringComparer.Ordinal),
+        ["volume"] = new(StringComparer.Ordinal),
+        ["rpasset"] = new(StringComparer.Ordinal),
+        ["asset"] = new(StringComparer.Ordinal),
+    };
+
+    public static int Run(string[] args, TextWriter output, TextWriter error)
+    {
+        if (args.Length == 0 || args[0] == "help")
+        {
+            output.Write(Usage());
+            return 0;
+        }
+        try
+        {
+            var (verb, rest) = Find(args);
+            var arguments = CliArguments.Parse(rest, verb.Options);
+            if (arguments.Positionals.Count < verb.Required)
+            {
+                throw new CliUsageException($"引数が足りない（{verb.Required} 個要る）");
+            }
+            var context = new CliContext(arguments);
+            CliContext.WriteJson(output, verb.Run(context, arguments));
+            return 0;
+        }
+        catch (CliUsageException e)
+        {
+            error.Write($"{e.Message}\n{Usage()}");
+            return 2;
+        }
+        catch (Exception e) when (e is CliException or IOException or UnauthorizedAccessException
+            or SceneYamlException or SceneMigrationException or JsonException)
+        {
+            error.Write(OneLine(e.Message) + "\n");
+            return 1;
+        }
+    }
+
+    private static (Verb Verb, IEnumerable<string> Remaining) Find(string[] args)
+    {
+        var first = args[0];
+        if (s_groups.TryGetValue(first, out var group) && first.Length > 0)
+        {
+            if (args.Length < 2)
+            {
+                throw new CliUsageException($"動詞が無い: {first}");
+            }
+            return group.TryGetValue(args[1], out var verb)
+                ? (verb, args.Skip(2))
+                : throw new CliUsageException($"知らない動詞: {first} {args[1]}");
+        }
+        return s_groups[""].TryGetValue(first, out var sceneVerb)
+            ? (sceneVerb, args.Skip(1))
+            : throw new CliUsageException($"知らない動詞かグループ: {first}");
+    }
+
+    private static string OneLine(string message) => message.ReplaceLineEndings(" ");
+
+    private static string Usage()
+    {
+        var text = new StringBuilder();
+        text.Append("Editor.Cli [<group>] <verb> [args...] [--project <folder>] [--out <file>]\n");
+        text.Append("  --project  project folder (has Assets/). Default: current folder\n");
+        text.Append("  --out      write the result here and leave the source file unchanged\n");
+        foreach (var (groupName, verbs) in s_groups)
+        {
+            foreach (var (name, verb) in verbs)
+            {
+                var prefix = groupName.Length > 0 ? groupName + " " : "";
+                var options = string.Concat(verb.Options.Select(o => o.Value ? $" [--{o.Key} <value>]" : $" [--{o.Key}]"));
+                text.Append($"  {prefix}{name} {verb.Arguments}{options}\n");
+            }
+        }
+        text.Append("  help\n");
+        return text.ToString();
+    }
+}
