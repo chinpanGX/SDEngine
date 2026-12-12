@@ -493,6 +493,22 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>タイトルバーを暗い表示にした結果。ハンドルができる前は既定値（すべて 0）。</summary>
+    public DarkTitleBarResult TitleBarResult { get; private set; }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        TitleBarResult = DarkTitleBar.Apply(
+            this, (System.Windows.Media.Color)FindResource("BorderColor"), (System.Windows.Media.Color)FindResource("TextColor"));
+        if (!TitleBarResult.Succeeded)
+        {
+            // 古い Windows では色の属性が無い。既定の見た目のまま続ける。
+            WriteWarning($"タイトルバーを暗い表示にできなかった: 暗い表示 0x{TitleBarResult.DarkModeHr:X8}、"
+                + $"見出しの色 0x{TitleBarResult.CaptionColorHr:X8}、文字の色 0x{TitleBarResult.TextColorHr:X8}");
+        }
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
