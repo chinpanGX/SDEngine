@@ -46,6 +46,12 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Background" Value="{DynamicResource BorderColorBrush}" />
         </Style>
+        <!-- ステータスバーの項目を包む枠。背景はメニューと同じ色で、ステータスバーの地の色から浮かせる -->
+        <Style x:Key="StatusChip" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource MenuBackgroundBrush}" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="Padding" Value="6,2" />
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -173,16 +179,26 @@
                 </ItemsPanelTemplate>
             </StatusBar.ItemsPanel>
             <StatusBarItem Grid.Column="0">
-                <TextBlock Text="{Binding StatusBar.LatestLog}" AutomationProperties.AutomationId="Status.LatestLog" />
+                <Border Style="{StaticResource StatusChip}">
+                    <TextBlock Text="{Binding StatusBar.LatestLog}" AutomationProperties.AutomationId="Status.LatestLog" />
+                </Border>
             </StatusBarItem>
             <StatusBarItem Grid.Column="1">
-                <TextBlock Text="{Binding StatusBar.ConnectionText}" AutomationProperties.AutomationId="Status.Connection" />
+                <Border Style="{StaticResource StatusChip}">
+                    <TextBlock Text="{Binding StatusBar.ConnectionText}" AutomationProperties.AutomationId="Status.Connection" />
+                </Border>
             </StatusBarItem>
             <StatusBarItem Grid.Column="2" HorizontalContentAlignment="Right">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding StatusBar.GpuText}" Margin="0,0,12,0" AutomationProperties.AutomationId="Status.Gpu" />
-                    <TextBlock Text="{Binding StatusBar.CpuText}" Margin="0,0,12,0" AutomationProperties.AutomationId="Status.Cpu" />
-                    <TextBlock Text="{Binding StatusBar.DebugLayerText}" AutomationProperties.AutomationId="Status.DebugLayer" />
+                    <Border Style="{StaticResource StatusChip}" Margin="0,0,4,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding StatusBar.GpuText}" Margin="0,0,12,0" AutomationProperties.AutomationId="Status.Gpu" />
+                            <TextBlock Text="{Binding StatusBar.CpuText}" AutomationProperties.AutomationId="Status.Cpu" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource StatusChip}">
+                        <TextBlock Text="{Binding StatusBar.DebugLayerText}" AutomationProperties.AutomationId="Status.DebugLayer" />
+                    </Border>
                 </StackPanel>
             </StatusBarItem>
         </StatusBar>

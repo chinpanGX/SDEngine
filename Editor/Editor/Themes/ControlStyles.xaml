@@ -579,8 +579,9 @@
     </Style>
 
     <!-- ===== ステータスバー ===== -->
+    <!-- 地の色は枠の色にし、項目はメニューの色の枠（MainWindow の StatusChip）で浮かせる -->
     <Style TargetType="StatusBar">
-        <Setter Property="Background" Value="{DynamicResource MenuBackgroundBrush}" />
+        <Setter Property="Background" Value="{DynamicResource BorderColorBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextColorBrush}" />
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
