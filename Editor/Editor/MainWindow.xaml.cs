@@ -275,6 +275,7 @@ public partial class MainWindow : Window
         var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs, paths.ProjectFile) : new ProjectViewModel();
         project.AssetSelection = assetSelection;
         project.OpenPrefab = prefabStage is null ? null : path => prefabStage.Open(path);
+        project.OpenScene = repositoryRoot is null ? null : path => _sceneFiles.OpenSceneAt(Path.IsPathRooted(path) ? path : Path.Combine(repositoryRoot, path));
         // Create:エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。書いたファイルは、ファイル監視が二重に取り込まない。
         AssetFactory? assetFactory = null;
         if (database is not null)
