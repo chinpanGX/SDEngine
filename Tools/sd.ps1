@@ -142,6 +142,8 @@ switch ($Command) {
         }
         $cliArgs = @($Rest)
         if ($PSBoundParameters.ContainsKey('Configuration')) { $cliArgs = @($Configuration) + $cliArgs }
+        # PowerShell binds --project to this script's -Project, so give it back to Editor.Cli.
+        if ($PSBoundParameters.ContainsKey('Project')) { $cliArgs += @('--project', $Project) }
         & $exe @cliArgs
         exit $LASTEXITCODE
     }

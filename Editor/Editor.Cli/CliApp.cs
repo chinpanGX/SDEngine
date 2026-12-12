@@ -72,7 +72,17 @@ public static class CliApp
             ["list"] = new("<asset>", 1, s_noOptions, RpAssetVerbs.List),
             ["set"] = new("<asset> <name> <value>", 3, s_noOptions, RpAssetVerbs.Set),
         },
-        ["asset"] = new(StringComparer.Ordinal),
+        ["asset"] = new(StringComparer.Ordinal)
+        {
+            ["create"] = new("scene|volume|material <folder>", 2, new Dictionary<string, bool> { ["name"] = true }, AssetVerbs.Create),
+            ["rename"] = new("<path> <new-name>", 2, s_noOptions, AssetVerbs.Rename),
+            ["move"] = new("<path> <folder>", 2, s_noOptions, AssetVerbs.Move),
+            ["duplicate"] = new("<path>", 1, s_noOptions, AssetVerbs.Duplicate),
+            ["delete"] = new("<path>", 1, s_noOptions, AssetVerbs.Delete),
+            ["guid"] = new("<path>", 1, s_noOptions, AssetVerbs.Guid),
+            ["path"] = new("<guid>", 1, s_noOptions, AssetVerbs.PathOf),
+            ["list"] = new("[<folder>]", 0, new Dictionary<string, bool> { ["kind"] = true }, AssetVerbs.List),
+        },
     };
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
