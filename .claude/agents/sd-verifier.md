@@ -30,7 +30,7 @@ tools: Read, Grep, Glob, Bash, PowerShell
 - C++ の単体テスト: `<worktree>\Build\tests\Debug\Runtime.Tests.exe -tc="<名前>" --minimal`（`-ts="<スイート>"` も可）。
 - C# の単体テスト: `dotnet test <worktree>\Tests\Editor.Tests\Editor.Tests.csproj --filter "FullyQualifiedName~<名前>" --logger "console;verbosity=minimal"`。
 - UI 自動化: `dotnet test <worktree>\Tests\Editor.UiTests\Editor.UiTests.csproj --filter "FullyQualifiedName~<名前>" --logger "console;verbosity=minimal"`。
-- 画像テスト: 受け入れ条件にある画像だけを `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Test-Images.ps1 -WorkTree <worktree> -Filter <名前の正規表現>`。FAIL は FAIL、CHANGED と NEW は「未承認」（D-PH-69）。
+- 画像テスト: 受け入れ条件にあるビジュアルテストの項目だけを `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Test-Images.ps1 -WorkTree <worktree> -Filter <「機能/項目」の正規表現>`。FAIL は FAIL、CHANGED と NEW は「未承認」（D-PH-69）。
 - ビルドとテストは 1 つのコマンドにまとめ、出力は最後の 30 行まで（`| Select-Object -Last 30`）。要る行は `rg` で絞る。
 - 1 つのコマンドは 3 分以内に終わるように絞る。**`sleep`、`Start-Sleep` で待たない。**
 - マウスやキーの操作の条件は、ロジックの xUnit か、ウィンドウへ `SendMessage`/`PostMessage` で送るテストで確かめる。本物のマウスとキーボードは使わない（`.claude/rules/build-and-test.md`）。
