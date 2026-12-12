@@ -34,43 +34,67 @@ public sealed class CliAppTests
         Assert.Contains("Editor.Cli", result.Error);
     }
 
-    // 今の形 = 移行が要らず（migrated が偽）、エディタで保存した形のままのシーン。Tests/Scenes には、手で書いて
-    // 後から足したフィールドを省いたもの（読めるが、保存すると既定値が足される）も多いので、それらは今の形にしてから比べる。
+    // 今の形 = エディタで保存した形のままのシーン。どれを比べるかは、テスト対象の check の出力で選ばず、名前で固定する
+    // （シリアライザが壊れて roundTrip が偽になったシーンが、比べる対象から黙って外れないようにする）。
+    private static readonly string[] CurrentScenes =
+    [
+        "ecs06_component_order.scene",
+        "ecs06_three_levels.scene",
+        "inspector_basic.scene",
+        "inspector_lights.scene",
+        "lighting_environment.scene",
+        "test_sponza.scene",
+        "time_of_day_basic.scene",
+        "volume_inspector.scene",
+    ];
+
+    private static string ScenesFolder => Path.Combine(RepoFile.Root, "Tests", "Scenes");
+
     [Fact]
     public void SaveWithoutChangesMatchesEveryCurrentScene()
     {
         using var host = new CliTestHost();
-        var folder = Path.Combine(RepoFile.Root, "Tests", "Scenes");
-        var compared = 0;
-        foreach (var source in Directory.EnumerateFiles(folder, "*.scene"))
+        foreach (var name in CurrentScenes)
         {
+            var source = Path.Combine(ScenesFolder, name);
             var check = host.Run("check", source);
-            Assert.True(check.ExitCode == 0, $"{source}: {check.Error}");
+            Assert.True(check.ExitCode == 0, $"{name}: {check.Error}");
             var json = JsonNode.Parse(check.Output)!;
-            if (json["migrated"]!.GetValue<bool>())
-            {
-                continue;
-            }
+            Assert.False(json["migrated"]!.GetValue<bool>(), $"migrated が真: {name}");
+            Assert.True(json["roundTrip"]!.GetValue<bool>(), $"roundTrip が偽: {name}");
+
+            var before = CliTestHost.Hash(source);
+            var output = host.PathOf("out/" + name);
+            var save = host.Run("save", source, "--out", output);
+            Assert.True(save.ExitCode == 0, $"{name}: {save.Error}");
+            Assert.Equal(before, CliTestHost.Hash(source));
+            CliTestHost.AssertSameBytes(source, output);
+        }
+    }
+
+    // Tests/Scenes の残りは、手で書いて後から足したフィールドを省いたもの（読めるが、保存すると既定値が足される）。
+    // 保存した形は今の形: もう一度 check すると roundTrip が真で、もう一度 save しても同じバイト列。
+    [Fact]
+    public void SavedFormOfHandWrittenScenesIsStable()
+    {
+        using var host = new CliTestHost();
+        var sources = Directory.EnumerateFiles(ScenesFolder, "*.scene").Where(s => !CurrentScenes.Contains(Path.GetFileName(s))).ToList();
+        Assert.NotEmpty(sources);
+        foreach (var source in sources)
+        {
             var before = CliTestHost.Hash(source);
             var output = host.PathOf("out/" + Path.GetFileName(source));
             var save = host.Run("save", source, "--out", output);
             Assert.True(save.ExitCode == 0, $"{source}: {save.Error}");
             Assert.Equal(before, CliTestHost.Hash(source));
 
-            if (json["roundTrip"]!.GetValue<bool>())
-            {
-                CliTestHost.AssertSameBytes(source, output);
-                compared++;
-                continue;
-            }
-            // 保存した形は今の形: もう一度 check すると roundTrip が真で、もう一度 save しても同じバイト列。
-            var again = JsonNode.Parse(host.Run("check", output).Output)!;
-            Assert.True(again["roundTrip"]!.GetValue<bool>(), $"保存した形の roundTrip が偽: {source}");
+            var again = host.Run("check", output);
+            Assert.True(again.ExitCode == 0, $"{source}: {again.Error}");
+            Assert.True(JsonNode.Parse(again.Output)!["roundTrip"]!.GetValue<bool>(), $"保存した形の roundTrip が偽: {source}");
             var second = host.PathOf("out2/" + Path.GetFileName(source));
             Assert.Equal(0, host.Run("save", output, "--out", second).ExitCode);
             CliTestHost.AssertSameBytes(output, second);
         }
-        Assert.True(compared > 0, "今の形のシーンが Tests/Scenes に無い");
     }
 
     [Fact]
