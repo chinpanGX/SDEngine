@@ -126,9 +126,14 @@ namespace SDEngine
         RenderPipeline::DebugViewMode debug_view_mode = RenderPipeline::DebugViewMode::None;
         // 選択アウトラインを描くエンティティの GUID。editor_overlay のときだけ使う。空なら、テストシーンごとの既定。
         std::vector<Guid> selection;
-        // GUID の表に足す走査のフォルダ（--asset-root）。Tests/Data の下のものだけが効く（それ以外は警告して無視）。
+        // プロジェクトの根（--project-dir）。あれば、ECS のシーンのテストシーンは、Tests/Data とリポジトリの代わりに
+        // ここを根にして <根>/Assets と asset_roots を走査し、相対のパスもここから引く。
+        std::optional<std::filesystem::path> project_dir;
+        // GUID の表に足す走査のフォルダ（--asset-root）。project_dir があればその中、無ければ Tests/Data の下の
+        // ものだけが効く（それ以外は警告して無視）。
         std::vector<std::filesystem::path> asset_roots;
-        // 使う Render Pipeline Asset（--render-pipeline-asset）。相対ならリポジトリの根から。無ければ既定値。
+        // 使う Render Pipeline Asset（--render-pipeline-asset）。相対ならリポジトリの根（project_dir があればそこ）
+        // から。無ければ、project_dir があるときだけ <根>/Assets/Settings から選び、それも無ければ既定値。
         // 影の設定と拡散項だけを当てる（FR-RND-09）。ECS のシーンのテストシーンだけ。
         std::optional<std::filesystem::path> render_pipeline_asset;
         // シーンの Volume の下に敷く Default Profile を、この Volume Profile に替える（--volume-profile）。相対なら

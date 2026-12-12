@@ -36,6 +36,8 @@ public static class CliApp
             ["remove-component"] = new("<scene> <id> <type>", 3, s_noOptions, SceneVerbs.RemoveComponent),
             ["set-field"] = new("<scene> <id> <type>.<field>[.<index>] <json>", 4, s_noOptions, SceneVerbs.SetField),
             ["schema"] = new("[<type>]", 0, s_noOptions, SchemaVerbs.Show),
+            ["render"] = new("<scene> --out <png>", 1,
+                new Dictionary<string, bool> { ["resolution"] = true, ["frames"] = true }, RenderVerbs.Render),
         },
         ["prefab"] = new(StringComparer.Ordinal)
         {
@@ -147,6 +149,7 @@ public static class CliApp
         text.Append("Editor.Cli [<group>] <verb> [args...] [--project <folder>] [--out <file>]\n");
         text.Append("  --project  project folder (has Assets/). Default: current folder\n");
         text.Append("  --out      write the result here and leave the source file unchanged\n");
+        text.Append("             (render: the PNG to write. Required)\n");
         foreach (var (groupName, verbs) in s_groups)
         {
             foreach (var (name, verb) in verbs)
