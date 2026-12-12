@@ -1,6 +1,6 @@
 # エディタを、ほかの PC で動かせる一式（フォルダと zip）にまとめる。
 # Release、Arm64 でビルドし、Build/bin/Release から Build/dist/SDEngine-Editor-<コミットの短いハッシュ>/ に写して、同じ名前の zip を作る。
-# アセットは含めない（配るのはエディタだけで、プロジェクトは使う人が持つため）。ProtocolGen とリンク用の .lib、.exp も含めない。
+# アセットは含めない（配るのはエディタだけで、プロジェクトは使う人が持つため）。ProtocolGen、Editor.Cli（リポジトリの中で使う道具）とリンク用の .lib、.exp も含めない。
 # x64 の dll が混ざると Arm64 の PC で起動に失敗するので、ネイティブの exe と dll がすべて ARM64 であることを確かめ、違えば一式を作らずに失敗する。
 # -Platform x64 なら、Build/x64/bin/Release から SDEngine-Editor-<コミットの短いハッシュ>-x64/ を作り、すべて x64 であることを確かめる（Arm64 の一式の名前は変えない）。
 # 実行: pwsh -NoProfile -File Tools/New-EditorPackage.ps1 [-WorkTree <フォルダ>] [-OutDir <フォルダ>] [-Platform ARM64|x64] [-NoBuild] [-NoSmoke]
@@ -58,7 +58,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $bin 'Editor.exe')) -or -not (Test-P
 }
 
 # 写す前に調べる（対象の CPU でないものがあれば、一式を作らない）
-$exclude = '^ProtocolGen\.|\.(lib|exp)$'
+$exclude = '^(ProtocolGen|Editor\.Cli)\.|\.(lib|exp)$'
 $files = @(Get-ChildItem -LiteralPath $bin -Recurse -File | Where-Object { $_.Name -notmatch $exclude })
 $bad = @(foreach ($f in $files | Where-Object Extension -in '.exe', '.dll') {
     $m = Get-NativeMachine $f.FullName
