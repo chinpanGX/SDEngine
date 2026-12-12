@@ -175,8 +175,11 @@
                                        AutomationProperties.AutomationId="ProjectItemIcon" AutomationProperties.Name="{Binding IconKey}" />
                             <Grid>
                                 <!-- 名前の編集（F2、右クリック > Rename。FR-PRJ-05）。Enter で確定、Esc でやめる。フォーカスが外れたら確定する（Unity と同じ）。 -->
+                                <!-- アイコンの表示では 2 行まで折り返し、収まらない分は省略する。全部の名前はツールチップで見る。
+                                     行の高さを固めて、MaxHeight をちょうど 2 行分にする。 -->
                                 <TextBlock x:Name="ItemName" Text="{Binding Name}" TextAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center">
+                                           TextWrapping="Wrap" LineHeight="16" LineStackingStrategy="BlockLineHeight" MaxHeight="32"
+                                           ToolTip="{Binding Name}" VerticalAlignment="Center">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Style.Triggers>
@@ -204,6 +207,8 @@
                                 <Setter TargetName="ItemIcon" Property="Margin" Value="0,0,4,0" />
                                 <Setter TargetName="ItemIcon" Property="VerticalAlignment" Value="Center" />
                                 <Setter TargetName="ItemName" Property="TextAlignment" Value="Left" />
+                                <Setter TargetName="ItemName" Property="TextWrapping" Value="NoWrap" />
+                                <Setter TargetName="ItemName" Property="MaxHeight" Value="Infinity" />
                                 <Setter TargetName="RenameBox" Property="TextAlignment" Value="Left" />
                                 <Setter TargetName="RenameBox" Property="MinWidth" Value="160" />
                             </DataTrigger>
