@@ -67,7 +67,11 @@ public static class CliApp
             ["override"] = new("<profile> <type>.<parameter> true|false", 3, s_noOptions, VolumeVerbs.Override),
             ["active"] = new("<profile> <type> true|false", 3, s_noOptions, VolumeVerbs.Active),
         },
-        ["rpasset"] = new(StringComparer.Ordinal),
+        ["rpasset"] = new(StringComparer.Ordinal)
+        {
+            ["list"] = new("<asset>", 1, s_noOptions, RpAssetVerbs.List),
+            ["set"] = new("<asset> <name> <value>", 3, s_noOptions, RpAssetVerbs.Set),
+        },
         ["asset"] = new(StringComparer.Ordinal),
     };
 
@@ -98,7 +102,8 @@ public static class CliApp
         catch (Exception e) when (e is CliException or IOException or UnauthorizedAccessException
             or SceneYamlException or SceneMigrationException or JsonException or MaterialException
             // 次の 3 つは Volume Profile の文書が投げる（読めない、型情報と合わない値、無いオーバーライドかパラメータ）。
-            or VolumeProfileException or ArgumentException or KeyNotFoundException)
+            or VolumeProfileException or ArgumentException or KeyNotFoundException
+            or RenderPipelineAssetException)
         {
             error.Write(OneLine(e.Message) + "\n");
             return 1;
