@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Scene;
 
@@ -52,7 +53,11 @@ public static class CliApp
             ["unpack"] = new("<scene> <id>", 2, new Dictionary<string, bool> { ["completely"] = false }, PrefabVerbs.Unpack),
             ["list"] = new("", 0, s_noOptions, PrefabVerbs.List),
         },
-        ["material"] = new(StringComparer.Ordinal),
+        ["material"] = new(StringComparer.Ordinal)
+        {
+            ["list"] = new("<material>", 1, s_noOptions, MaterialVerbs.List),
+            ["set"] = new("<material> <name> <value>", 3, s_noOptions, MaterialVerbs.Set),
+        },
         ["volume"] = new(StringComparer.Ordinal),
         ["rpasset"] = new(StringComparer.Ordinal),
         ["asset"] = new(StringComparer.Ordinal),
@@ -83,7 +88,7 @@ public static class CliApp
             return 2;
         }
         catch (Exception e) when (e is CliException or IOException or UnauthorizedAccessException
-            or SceneYamlException or SceneMigrationException or JsonException)
+            or SceneYamlException or SceneMigrationException or JsonException or MaterialException)
         {
             error.Write(OneLine(e.Message) + "\n");
             return 1;
