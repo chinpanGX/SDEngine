@@ -22,7 +22,19 @@ try {
     }
     Invoke-Cli asset create scene Assets/Scenes --name main
     Invoke-Cli create Assets/Scenes/main.scene Cube
+    # Render Pipeline Asset は、リポジトリのものを .meta ごと <根>/Assets/Settings に写す。
+    $settings = Join-Path $project 'Assets\Settings'
+    New-Item -ItemType Directory -Force $settings | Out-Null
+    Copy-Item (Join-Path $PSScriptRoot '..\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
     Invoke-Cli render Assets/Scenes/main.scene --out out/shot.png --resolution "${EXPECTED_WIDTH}x${EXPECTED_HEIGHT}"
+
+    # 選んだ Render Pipeline Asset が読まれていることを、壊すと同じ render が失敗することで確かめる。
+    $pipeline = Join-Path $settings 'DefaultPipeline.renderpipeline'
+    $valid = [IO.File]::ReadAllBytes($pipeline)
+    [IO.File]::WriteAllText($pipeline, 'broken')
+    & $cli render Assets/Scenes/main.scene --out out/broken.png --resolution "${EXPECTED_WIDTH}x${EXPECTED_HEIGHT}" --project $project 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) { throw "壊した Render Pipeline Asset で render が成功した（<根>/Assets/Settings の Render Pipeline Asset が読まれていない）" }
+    [IO.File]::WriteAllBytes($pipeline, $valid)
 
     # PNG の IHDR（16 バイト目から、幅と高さがビッグエンディアンの 4 バイトずつ）。
     $bytes = [IO.File]::ReadAllBytes((Join-Path $project 'out\shot.png'))
