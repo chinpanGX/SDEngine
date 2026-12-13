@@ -340,6 +340,11 @@ set "DEMO_INFO="
 for /f "usebackq delims=" %%s in (`powershell -NoProfile -Command "$r = @(Import-Csv '%BUILD%\demo_frame_stats.csv' -ErrorAction SilentlyContinue); $m = 0.0; for ($i = 1; $i -lt $r.Count; $i++) { $m = [Math]::Max($m, [Math]::Abs([double]$r[$i].mean_luminance - [double]$r[$i-1].mean_luminance)) }; 'max luminance delta {0:F4}, {1:F1} s' -f $m, ((Get-Date) - [datetime]::Parse('%START%')).TotalSeconds"`) do set "DEMO_INFO=%%s"
 cmd /c exit !DEMO_RC!
 call :record "L2 demo run (demo_outdoor.scene, one day, !DEMO_INFO!, frame stats in %BUILD%\demo_frame_stats.csv)"
+rem Editor.Cli render in a temporary project: exit code 0 and a PNG of the requested size (FR-CLI-11). No golden.
+rem A Debug Layer message makes the Debug Runtime.exe exit with non-zero, which fails render.
+>> "%LOG%" echo ===== L2 Editor.Cli render =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-CliRender.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L2 Editor.Cli render writes a PNG of the requested size"
 goto :runtimedone
 :skipruntime
 >> "%OUT%" echo [SKIP] L1 Runtime.exe startup - Runtime.exe build failed

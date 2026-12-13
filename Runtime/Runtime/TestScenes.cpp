@@ -57,6 +57,7 @@
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/AnimationLibrary.h"
 #include "Runtime/DemoRunStats.h"
+#include "Runtime/HeadlessAssetScan.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Scene/Animator.h"
@@ -1020,42 +1021,28 @@ namespace SDEngine
                                          std::istreambuf_iterator<char>());
 
             // GUID の表（Sponza の .meta）と、シーンの ECS。表のパスは project_root からの相対。
-            const std::filesystem::path project_root =
-                options.repo_asset_folder.empty() ? data_directory : data_directory.parent_path().parent_path();
-            const std::string data_prefix = options.repo_asset_folder.empty() ? std::string() : "Tests/Data/";
+            // 走査のフォルダ: --project-dir があれば <根>/Assets、無ければシーンごとの既定。どちらも --asset-root
+            // （根の中のものだけ）を足す。
+            const HeadlessAssetScan asset_scan =
+                ResolveHeadlessAssetScan({.project_dir = request.project_dir,
+                                          .data_directory = data_directory,
+                                          .repo_asset_folder = options.repo_asset_folder,
+                                          .extra_repo_asset_folder = options.extra_repo_asset_folder,
+                                          .asset_folder = options.asset_folder,
+                                          .asset_roots = request.asset_roots});
+            const std::filesystem::path& project_root = asset_scan.root;
+            // 相対のパス（Volume Profile、Render Pipeline Asset）を引く根。
+            const std::filesystem::path repo_root =
+                request.project_dir ? *request.project_dir : data_directory.parent_path().parent_path();
             Asset::AssetRegistry registry;
+            for (const std::filesystem::path& root : asset_scan.ignored_roots)
             {
-                // 走査のフォルダ: シーンごとの既定と、--asset-root（Tests/Data の下のものだけ。表のパスは Tests/Data
-                // からの相対）。
-                std::vector<std::string> asset_folders;
-                if (!options.repo_asset_folder.empty())
-                {
-                    asset_folders.emplace_back(options.repo_asset_folder);
-                }
-                if (!options.extra_repo_asset_folder.empty())
-                {
-                    asset_folders.emplace_back(options.extra_repo_asset_folder);
-                }
-                if (!options.asset_folder.empty())
-                {
-                    asset_folders.push_back(data_prefix + std::string(options.asset_folder));
-                }
-                for (const std::filesystem::path& root : request.asset_roots)
-                {
-                    const std::filesystem::path relative =
-                        root.is_absolute() ? root.lexically_relative(data_directory) : root;
-                    if (relative.empty() || *relative.begin() == "..")
-                    {
-                        LogWarning(
-                            std::format("--asset-root がテストデータの外（無視する）: {}", root.generic_string()));
-                        continue;
-                    }
-                    asset_folders.push_back(data_prefix + relative.generic_string());
-                }
-                if (!asset_folders.empty())
-                {
-                    registry.Scan(project_root, asset_folders);
-                }
+                LogWarning(std::format("--asset-root が{}の外（無視する）: {}",
+                                       request.project_dir ? "プロジェクト" : "テストデータ", root.generic_string()));
+            }
+            if (!asset_scan.folders.empty())
+            {
+                registry.Scan(project_root, asset_scan.folders);
             }
             Scene::Scene scene;
             const Asset::PrefabTextSource prefabs = Asset::MakePrefabTextSource(registry, project_root);
@@ -1080,8 +1067,8 @@ namespace SDEngine
             extract.volume_profiles = nullptr;
             if (!options.volume_profile.empty())
             {
-                auto profile = RenderPipeline::LoadVolumeProfile(data_directory.parent_path().parent_path() /
-                                                                 std::filesystem::path(options.volume_profile));
+                auto profile =
+                    RenderPipeline::LoadVolumeProfile(repo_root / std::filesystem::path(options.volume_profile));
                 if (!profile)
                 {
                     LogError(std::format("Volume Profile を読めない（{} 行目）: {}", profile.error().line,
@@ -1107,7 +1094,6 @@ namespace SDEngine
             // を敷く（相対ならリポジトリの根から）。
             if (request.volume_profile || !options.default_volume_profile.empty())
             {
-                const std::filesystem::path repo_root = data_directory.parent_path().parent_path();
                 const std::filesystem::path profile_path =
                     request.volume_profile
                         ? repo_root / *request.volume_profile
@@ -1189,13 +1175,20 @@ namespace SDEngine
             (*deferred)->SetDefaultVolumeProfileProvider([&volume_profile]() -> const RenderPipeline::VolumeProfile* {
                 return volume_profile ? &*volume_profile : nullptr;
             });
-            if (request.render_pipeline_asset)
+            // --render-pipeline-asset、無ければ --project-dir のときだけ、ふつうのシーンの読み込みと同じく
+            // <根>/Assets/Settings から選ぶ。
+            const std::optional<std::filesystem::path> pipeline_asset_file =
+                request.render_pipeline_asset
+                    ? std::optional<std::filesystem::path>(request.render_pipeline_asset->is_absolute()
+                                                               ? *request.render_pipeline_asset
+                                                               : repo_root / *request.render_pipeline_asset)
+                    : (request.project_dir
+                           ? Asset::SelectRenderPipelineAssetFile(*request.project_dir / "Assets" / "Settings")
+                           : std::nullopt);
+            if (pipeline_asset_file)
             {
                 // 影の設定と拡散項だけを当てる（FR-RND-09。PCSS と Burley の画像）。
-                const std::filesystem::path asset_path =
-                    request.render_pipeline_asset->is_absolute()
-                        ? *request.render_pipeline_asset
-                        : data_directory.parent_path().parent_path() / *request.render_pipeline_asset;
+                const std::filesystem::path& asset_path = *pipeline_asset_file;
                 auto loaded = Asset::LoadRenderPipelineAssetFile(asset_path);
                 if (!loaded)
                 {
@@ -2407,7 +2400,9 @@ namespace SDEngine
                 LogError("シーンのファイルが渡されていない");
                 return std::unexpected(E_INVALIDARG);
             }
-            const std::filesystem::path repo_root = FindTestDataDirectory().parent_path().parent_path();
+            // --project-dir があれば、リポジトリの代わりにそのフォルダを根にする。
+            const std::filesystem::path repo_root =
+                request.project_dir ? *request.project_dir : FindTestDataDirectory().parent_path().parent_path();
             const std::filesystem::path relative = request.scene_file->is_absolute()
                                                        ? request.scene_file->lexically_relative(repo_root)
                                                        : *request.scene_file;
@@ -2419,6 +2414,7 @@ namespace SDEngine
             }
             TestSceneRequest file_request = request;
             file_request.scene_file = repo_root / relative;
+            constexpr std::string_view DEFAULT_VOLUME_PROFILE = "Assets/Settings/DefaultVolumeProfile.volumeprofile";
             std::filesystem::path profile = relative;
             profile.replace_extension(".volumeprofile");
             const std::string profile_reference =
@@ -2430,7 +2426,10 @@ namespace SDEngine
                  .ambient = {0.0f, 0.0f, 0.0f},
                  .repo_asset_folder = "Assets",
                  // 窓の Runtime と同じく、DefaultPipeline の Default Profile をシーンの Volume の下に敷く。
-                 .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
+                 // 利用者のプロジェクト（--project-dir）には無いことがある。無ければ敷かない。
+                 .default_volume_profile = std::filesystem::exists(repo_root / DEFAULT_VOLUME_PROFILE)
+                                               ? DEFAULT_VOLUME_PROFILE
+                                               : std::string_view(),
                  .default_volume_profile_from_repo = true,
                  .volume_profile = profile_reference,
                  .post_process_from_scene_volumes = true});

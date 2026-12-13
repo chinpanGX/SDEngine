@@ -305,6 +305,10 @@
     <ClCompile Include="..\..\Runtime\Runtime\CommandLine.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="Runtime\HeadlessAssetScanTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\HeadlessAssetScan.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Demo\DemoRunStatsTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\DemoRunStats.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>

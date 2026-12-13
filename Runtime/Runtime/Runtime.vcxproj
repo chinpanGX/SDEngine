@@ -80,6 +80,7 @@
     <ClCompile Include="ImageComparison.cpp" />
     <ClCompile Include="VariantComparison.cpp" />
     <ClCompile Include="VisualTest.cpp" />
+    <ClCompile Include="HeadlessAssetScan.cpp" />
     <ClCompile Include="TestScenes.cpp" />
     <ClCompile Include="VolumeInputBuilder.cpp" />
     <ClCompile Include="AnimationLibrary.cpp" />
@@ -134,6 +135,7 @@
     <ClInclude Include="ImageComparison.h" />
     <ClInclude Include="VariantComparison.h" />
     <ClInclude Include="VisualTest.h" />
+    <ClInclude Include="HeadlessAssetScan.h" />
     <ClInclude Include="TestScenes.h" />
     <ClInclude Include="VolumeInputBuilder.h" />
     <ClInclude Include="AnimationLibrary.h" />

@@ -8,13 +8,14 @@ using SDEngine.Editor.Core.Scene;
 namespace SDEngine.Editor.Cli;
 
 /// <summary>コマンドの入口。グループと動詞の表で振り分け、終了コードを返す（0 成功、1 操作の失敗、2 使い方の誤り）。</summary>
-public static class CliApp
+public static partial class CliApp
 {
     /// <summary>1 つの動詞。</summary>
+    /// <param name="Summary">help --json に出す 1 行の説明。</param>
     /// <param name="Arguments">使い方に出す位置の引数の形。</param>
     /// <param name="Required">必ず要る位置の引数の数。</param>
     /// <param name="Options">共通のほかに使えるオプション（名前から、値を取るか）。</param>
-    private sealed record Verb(string Arguments, int Required, IReadOnlyDictionary<string, bool> Options, Func<CliContext, CliArguments, JsonNode> Run);
+    private sealed record Verb(string Summary, string Arguments, int Required, IReadOnlyDictionary<string, bool> Options, Func<CliContext, CliArguments, JsonNode> Run);
 
     private static readonly Dictionary<string, bool> s_noOptions = [];
 
@@ -23,65 +24,69 @@ public static class CliApp
     {
         [""] = new(StringComparer.Ordinal)
         {
-            ["save"] = new("<scene>", 1, s_noOptions, SceneVerbs.Save),
-            ["check"] = new("<scene>", 1, s_noOptions, SceneVerbs.Check),
-            ["list"] = new("<scene>", 1, new Dictionary<string, bool> { ["entity"] = true }, SceneVerbs.List),
-            ["create"] = new("<scene> [<template>]", 1,
+            ["save"] = new("Load and save the scene in the current format", "<scene>", 1, s_noOptions, SceneVerbs.Save),
+            ["check"] = new("Report whether the scene loads and saves back to the same bytes", "<scene>", 1, s_noOptions, SceneVerbs.Check),
+            ["list"] = new("List the entities of the scene, or one entity with --entity", "<scene>", 1, new Dictionary<string, bool> { ["entity"] = true }, SceneVerbs.List),
+            ["create"] = new("Create an entity, optionally from a creation menu template", "<scene> [<template>]", 1,
                 new Dictionary<string, bool> { ["parent"] = true, ["name"] = true, ["position"] = true }, SceneVerbs.Create),
-            ["delete"] = new("<scene> <id>...", 2, s_noOptions, SceneVerbs.Delete),
-            ["duplicate"] = new("<scene> <id>...", 2, s_noOptions, SceneVerbs.Duplicate),
-            ["reparent"] = new("<scene> <id> <parent-id|root>", 3, new Dictionary<string, bool> { ["index"] = true }, SceneVerbs.Reparent),
-            ["rename"] = new("<scene> <id> <name>", 3, s_noOptions, SceneVerbs.Rename),
-            ["add-component"] = new("<scene> <id> <type>", 3, s_noOptions, SceneVerbs.AddComponent),
-            ["remove-component"] = new("<scene> <id> <type>", 3, s_noOptions, SceneVerbs.RemoveComponent),
-            ["set-field"] = new("<scene> <id> <type>.<field>[.<index>] <json>", 4, s_noOptions, SceneVerbs.SetField),
+            ["delete"] = new("Delete entities and their children", "<scene> <id>...", 2, s_noOptions, SceneVerbs.Delete),
+            ["duplicate"] = new("Duplicate entities and their children", "<scene> <id>...", 2, s_noOptions, SceneVerbs.Duplicate),
+            ["reparent"] = new("Move an entity under another parent, or to the root", "<scene> <id> <parent-id|root>", 3, new Dictionary<string, bool> { ["index"] = true }, SceneVerbs.Reparent),
+            ["rename"] = new("Rename an entity", "<scene> <id> <name>", 3, s_noOptions, SceneVerbs.Rename),
+            ["add-component"] = new("Add a component to an entity", "<scene> <id> <type>", 3, s_noOptions, SceneVerbs.AddComponent),
+            ["remove-component"] = new("Remove a component from an entity", "<scene> <id> <type>", 3, s_noOptions, SceneVerbs.RemoveComponent),
+            ["set-field"] = new("Set a component field to a JSON value", "<scene> <id> <type>.<field>[.<index>] <json>", 4, s_noOptions, SceneVerbs.SetField),
+            ["validate"] = new("Report missing assets, missing prefabs and no active camera", "<scene>", 1, s_noOptions, ValidateVerbs.Validate),
+            ["schema"] = new("Show the component types and their fields", "[<type>]", 0, s_noOptions, SchemaVerbs.Show),
+            ["render"] = new("Render the scene headless to a PNG (--out is required)", "<scene> --out <png>", 1,
+                new Dictionary<string, bool> { ["resolution"] = true, ["frames"] = true }, RenderVerbs.Render),
         },
         ["prefab"] = new(StringComparer.Ordinal)
         {
-            ["create"] = new("<scene> <id> <folder>", 3, new Dictionary<string, bool> { ["variant"] = false }, PrefabVerbs.Create),
-            ["variant"] = new("<prefab>", 1, s_noOptions, PrefabVerbs.Variant),
-            ["place"] = new("<scene> <prefab>", 2, new Dictionary<string, bool> { ["parent"] = true, ["position"] = true }, PrefabVerbs.Place),
-            ["overrides"] = new("<scene> <id>", 2, s_noOptions, PrefabVerbs.Overrides),
-            ["apply"] = new("<scene> <id>", 2, new Dictionary<string, bool>
+            ["create"] = new("Make a prefab from an entity and link the entity to it", "<scene> <id> <folder>", 3, new Dictionary<string, bool> { ["variant"] = false }, PrefabVerbs.Create),
+            ["variant"] = new("Create a prefab variant of a prefab", "<prefab>", 1, s_noOptions, PrefabVerbs.Variant),
+            ["place"] = new("Place a prefab instance in the scene", "<scene> <prefab>", 2, new Dictionary<string, bool> { ["parent"] = true, ["position"] = true }, PrefabVerbs.Place),
+            ["overrides"] = new("List the overrides of a prefab instance", "<scene> <id>", 2, s_noOptions, PrefabVerbs.Overrides),
+            ["apply"] = new("Apply overrides of a prefab instance to the prefab", "<scene> <id>", 2, new Dictionary<string, bool>
             {
                 ["component"] = true, ["field"] = true, ["added"] = false, ["to"] = true,
             }, PrefabVerbs.Apply),
-            ["revert"] = new("<scene> <id>", 2, new Dictionary<string, bool>
+            ["revert"] = new("Revert overrides of a prefab instance", "<scene> <id>", 2, new Dictionary<string, bool>
             {
                 ["component"] = true, ["field"] = true, ["added"] = false,
             }, PrefabVerbs.Revert),
-            ["unpack"] = new("<scene> <id>", 2, new Dictionary<string, bool> { ["completely"] = false }, PrefabVerbs.Unpack),
-            ["list"] = new("", 0, s_noOptions, PrefabVerbs.List),
+            ["unpack"] = new("Unpack a prefab instance into plain entities", "<scene> <id>", 2, new Dictionary<string, bool> { ["completely"] = false }, PrefabVerbs.Unpack),
+            ["list"] = new("List the prefabs in the project", "", 0, s_noOptions, PrefabVerbs.List),
         },
         ["material"] = new(StringComparer.Ordinal)
         {
-            ["list"] = new("<material>", 1, s_noOptions, MaterialVerbs.List),
-            ["set"] = new("<material> <name> <value>", 3, s_noOptions, MaterialVerbs.Set),
+            ["list"] = new("List the properties of a material", "<material>", 1, s_noOptions, MaterialVerbs.List),
+            ["set"] = new("Set a material property", "<material> <name> <value>", 3, s_noOptions, MaterialVerbs.Set),
         },
         ["volume"] = new(StringComparer.Ordinal)
         {
-            ["list"] = new("<profile>", 1, s_noOptions, VolumeVerbs.List),
-            ["add"] = new("<profile> <type>", 2, s_noOptions, VolumeVerbs.Add),
-            ["remove"] = new("<profile> <type>", 2, s_noOptions, VolumeVerbs.Remove),
-            ["set"] = new("<profile> <type>.<parameter> <value>", 3, s_noOptions, VolumeVerbs.Set),
-            ["override"] = new("<profile> <type>.<parameter> true|false", 3, s_noOptions, VolumeVerbs.Override),
-            ["active"] = new("<profile> <type> true|false", 3, s_noOptions, VolumeVerbs.Active),
+            ["list"] = new("List the overrides and parameters of a volume profile", "<profile>", 1, s_noOptions, VolumeVerbs.List),
+            ["add"] = new("Add an override type to a volume profile", "<profile> <type>", 2, s_noOptions, VolumeVerbs.Add),
+            ["remove"] = new("Remove an override type from a volume profile", "<profile> <type>", 2, s_noOptions, VolumeVerbs.Remove),
+            ["set"] = new("Set a parameter value of a volume profile", "<profile> <type>.<parameter> <value>", 3, s_noOptions, VolumeVerbs.Set),
+            ["override"] = new("Turn the override flag of a parameter on or off", "<profile> <type>.<parameter> true|false", 3, s_noOptions, VolumeVerbs.Override),
+            ["active"] = new("Turn an override type on or off", "<profile> <type> true|false", 3, s_noOptions, VolumeVerbs.Active),
         },
         ["rpasset"] = new(StringComparer.Ordinal)
         {
-            ["list"] = new("<asset>", 1, s_noOptions, RpAssetVerbs.List),
-            ["set"] = new("<asset> <name> <value>", 3, s_noOptions, RpAssetVerbs.Set),
+            ["list"] = new("List the settings of a render pipeline asset", "<asset>", 1, s_noOptions, RpAssetVerbs.List),
+            ["set"] = new("Set a render pipeline asset setting", "<asset> <name> <value>", 3, s_noOptions, RpAssetVerbs.Set),
         },
         ["asset"] = new(StringComparer.Ordinal)
         {
-            ["create"] = new("scene|volume|material <folder>", 2, new Dictionary<string, bool> { ["name"] = true }, AssetVerbs.Create),
-            ["rename"] = new("<path> <new-name>", 2, s_noOptions, AssetVerbs.Rename),
-            ["move"] = new("<path> <folder>", 2, s_noOptions, AssetVerbs.Move),
-            ["duplicate"] = new("<path>", 1, s_noOptions, AssetVerbs.Duplicate),
-            ["delete"] = new("<path>", 1, s_noOptions, AssetVerbs.Delete),
-            ["guid"] = new("<path>", 1, s_noOptions, AssetVerbs.Guid),
-            ["path"] = new("<guid>", 1, s_noOptions, AssetVerbs.PathOf),
-            ["list"] = new("[<folder>]", 0, new Dictionary<string, bool> { ["kind"] = true }, AssetVerbs.List),
+            ["create"] = new("Create a new asset with its .meta", "scene|volume|material <folder>", 2, new Dictionary<string, bool> { ["name"] = true }, AssetVerbs.Create),
+            ["rename"] = new("Rename an asset and its .meta", "<path> <new-name>", 2, s_noOptions, AssetVerbs.Rename),
+            ["move"] = new("Move an asset and its .meta to a folder", "<path> <folder>", 2, s_noOptions, AssetVerbs.Move),
+            ["duplicate"] = new("Duplicate an asset with a new GUID", "<path>", 1, s_noOptions, AssetVerbs.Duplicate),
+            ["delete"] = new("Delete an asset and its .meta", "<path>", 1, s_noOptions, AssetVerbs.Delete),
+            ["guid"] = new("Show the GUID of an asset", "<path>", 1, s_noOptions, AssetVerbs.Guid),
+            ["path"] = new("Show the path of an asset GUID", "<guid>", 1, s_noOptions, AssetVerbs.PathOf),
+            ["list"] = new("List the assets, optionally in a folder or of a kind", "[<folder>]", 0, new Dictionary<string, bool> { ["kind"] = true }, AssetVerbs.List),
         },
     };
 
@@ -89,7 +94,8 @@ public static class CliApp
     {
         if (args.Length == 0 || args[0] == "help")
         {
-            output.Write(Usage());
+            // 文の使い方は人が読む。--json は同じ表を機械で読む形にする。
+            output.Write(args.Contains("--json") ? HelpJson() : Usage());
             return 0;
         }
         try
@@ -146,6 +152,7 @@ public static class CliApp
         text.Append("Editor.Cli [<group>] <verb> [args...] [--project <folder>] [--out <file>]\n");
         text.Append("  --project  project folder (has Assets/). Default: current folder\n");
         text.Append("  --out      write the result here and leave the source file unchanged\n");
+        text.Append("             (render: the PNG to write. Required)\n");
         foreach (var (groupName, verbs) in s_groups)
         {
             foreach (var (name, verb) in verbs)

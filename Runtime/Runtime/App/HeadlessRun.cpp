@@ -143,6 +143,7 @@ namespace SDEngine::App
         request.draw_mode = options.draw_mode;
         request.debug_view_mode = options.debug_view_mode;
         request.selection = options.overlay_selection;
+        request.project_dir = options.project_dir;
         request.asset_roots = options.asset_roots;
         request.render_pipeline_asset = options.render_pipeline_asset;
         request.volume_profile = options.volume_profile;
