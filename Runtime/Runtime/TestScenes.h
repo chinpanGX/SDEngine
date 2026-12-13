@@ -49,9 +49,8 @@ namespace SDEngine
     // パスごとの GPU 時間を測る指定と、その結果。Render Graph のパスで描くテストシーンだけが測る。
     struct PassTimingCapture
     {
-        // 最初に捨てるフレームの数と、そのあと平均するフレームの数。
+        // 最初に捨てるフレームの数。残りのフレームは、すべて平均する。
         uint32_t discard_frames = 120;
-        uint32_t window_frames = 60;
         // 結果。passes は、カリングされたパスを含む。
         RenderGraph::PassTimingResult result;
         // Reflection Probe の撮影のパスの GPU 時間（名前ごとの合計。撮ったときだけ。平均の対象ではない）。

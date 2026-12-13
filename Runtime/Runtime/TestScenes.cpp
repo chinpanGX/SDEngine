@@ -1283,7 +1283,9 @@ namespace SDEngine
             std::optional<RenderGraph::PassTimingAverager> averager;
             if (capture != nullptr)
             {
-                averager.emplace(capture->window_frames);
+                // 捨てたあとの残りをすべて平均する。残りが無い呼び出しでも窓を 0 にしない。
+                averager.emplace(std::max<uint32_t>(
+                    1, RenderGraph::GetAveragedFrameCount(request.frame_count, capture->discard_frames)));
             }
             RenderPipeline::EditorMeshRenderer* renderer_pointer = renderer.get();
             RenderPipeline::DeferredRenderer* deferred_pointer = deferred->get();
@@ -1293,8 +1295,9 @@ namespace SDEngine
             }
             RenderPipeline::MaterialCache* material_pointer = material_cache->get();
             Rhi::Texture* depth_pointer = depth->get();
-            // アップスケールの履歴（出力の大きさ）。最後の WaitIdle まで生きる。
-            RenderPipeline::TemporalHistory upscale_history;
+            // このビューの履歴。アップスケールでは出力の大きさ、それ以外では SSR が拾う前のフレームの色。
+            // 最後の WaitIdle まで生きる。
+            RenderPipeline::TemporalHistory view_history;
             ModelLibrary* library_pointer = &library;
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
             const RenderPipeline::VolumeStack* volume_pointer =
@@ -1502,7 +1505,13 @@ namespace SDEngine
                     {
                         render_view.output_width = WIDTH;
                         render_view.output_height = HEIGHT;
-                        render_view.temporal_history = &upscale_history;
+                        render_view.temporal_history = &view_history;
+                    }
+                    else if (render_view.anti_aliasing != RenderPipeline::AntiAliasingMode::TemporalAntiAliasing)
+                    {
+                        // 履歴が無いと SSR のパスが足されない。TAA のカメラには渡さない（渡すと TAA
+                        // が掛かり、ヘッドレスの今までの絵が変わるため）。
+                        render_view.temporal_history = &view_history;
                     }
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
@@ -1586,7 +1595,9 @@ namespace SDEngine
                                                                final_input, WIDTH, HEIGHT);
                     }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
-                    if (averager && frame == 0)
+                    // パスの一覧は、平均する初めのフレームで取る。フレーム 0 は前のフレームの履歴が
+                    // 無く、履歴を読むパス（SSR など）がグラフに入らないため。
+                    if (averager && frame == std::min(capture->discard_frames, request.frame_count - 1))
                     {
                         std::vector<std::string> names;
                         std::vector<std::string> culled_names;
@@ -1635,7 +1646,8 @@ namespace SDEngine
                 }
                 if (recorded && averager)
                 {
-                    // 測るときは、フレームごとに GPU の完了を待ち、そのフレームの結果を読む（60 フレームがそろう）。
+                    // 測るときは、フレームごとに GPU
+                    // の完了を待ち、そのフレームの結果を読む（平均するフレームがそろう）。
                     recorded = (*frames)->WaitIdle();
                     if (recorded)
                     {

@@ -91,7 +91,8 @@ namespace SDEngine
             std::string value;
         };
         std::vector<DebugWidgetArgument> debug_widgets;
-        // --scene のとき、最後の 60 フレームのパスごとの GPU 時間の平均と判定を、この JSON に書く。
+        // --scene のとき、最初の 120 フレームを捨てた残りのフレームの、パスごとの GPU 時間の平均と判定を、この JSON
+        // に書く。
         std::optional<std::filesystem::path> pass_timings_path;
         // --scene のとき、最後のフレームの自動露出の EV、Scene Color から CPU で数えたヒストグラムの度数、
         // Exposure の設定を、この JSON に書く。
