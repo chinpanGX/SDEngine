@@ -177,7 +177,7 @@ namespace SDEngine::App
         }
         if (options.pass_timings_path)
         {
-            // 最初の 120 フレームを捨て、続く 60 フレームを平均する。
+            // 最初の 120 フレームを捨て、残りのフレームをすべて平均する。
             if (frame_count <= pass_timings.discard_frames)
             {
                 SDEngine::LogError(

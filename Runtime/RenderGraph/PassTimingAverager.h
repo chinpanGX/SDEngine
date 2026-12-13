@@ -93,6 +93,13 @@ namespace SDEngine::RenderGraph
     // (a)(b) の結果によらず Skip（PASS に数えない）。
     [[nodiscard]] JudgeResult JudgePassTimings(const PassTimingResult& result, std::string_view adapter_name);
 
+    // 最初の discard_frames フレームを捨てたあとに平均するフレームの数。残りをすべて平均するので、回す
+    // フレームの数で決まる。捨てる数以下のときは 0。
+    [[nodiscard]] constexpr uint32_t GetAveragedFrameCount(uint32_t frame_count, uint32_t discard_frames) noexcept
+    {
+        return frame_count > discard_frames ? frame_count - discard_frames : 0;
+    }
+
     // 基準機の名前か。
     [[nodiscard]] bool IsReferenceAdapter(std::string_view adapter_name) noexcept;
 

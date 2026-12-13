@@ -1,0 +1,8 @@
+{
+  "description": "Surface Cache GI までの機能を有効にした test_sponza（1080p）。GTAO と Surface Cache GI は Volume で有効にする。",
+  "arguments": [
+    "--scene", "test_sponza",
+    "--resolution", "1920x1080",
+    "--volume-profile", "Tests/Scenes/gtao_and_scgi.volumeprofile"
+  ]
+}

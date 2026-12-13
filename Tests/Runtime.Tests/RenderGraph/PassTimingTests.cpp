@@ -41,6 +41,32 @@ TEST_CASE("PassTimingAverager averages each pass over the last 60 frames")
     CHECK(averager.GetSampleCount() == 60);
 }
 
+TEST_CASE("PassTimingAverager averages every frame left after the discarded ones")
+{
+    CHECK(Rg::GetAveragedFrameCount(720, 120) == 600);
+    CHECK(Rg::GetAveragedFrameCount(180, 120) == 60);
+    CHECK(Rg::GetAveragedFrameCount(120, 120) == 0);
+    CHECK(Rg::GetAveragedFrameCount(60, 120) == 0);
+
+    const uint32_t frame_count = 720;
+    const uint32_t discard_frames = 120;
+    Rg::PassTimingAverager averager(Rg::GetAveragedFrameCount(frame_count, discard_frames));
+    averager.SetPasses({"Depth"}, {});
+    for (uint32_t frame = 0; frame < frame_count; ++frame)
+    {
+        // 捨てるフレームは重く、残りの前半と後半で値を変える。直近だけの平均なら 3.0 になる。
+        const double depth = (frame < discard_frames) ? 100.0 : (frame < 420) ? 1.0 : 3.0;
+        if (frame >= discard_frames)
+        {
+            const std::vector<Rg::PassTiming> timings = {{"Depth", depth}};
+            averager.AddFrame(timings, depth);
+        }
+    }
+    CHECK(averager.GetSampleCount() == 600);
+    CHECK(averager.Get("Depth").average_milliseconds == doctest::Approx(2.0));
+    CHECK(averager.GetFrameMilliseconds() == doctest::Approx(2.0));
+}
+
 TEST_CASE("PassTimingAverager averages over fewer frames before the window is full")
 {
     Rg::PassTimingAverager averager(60);
