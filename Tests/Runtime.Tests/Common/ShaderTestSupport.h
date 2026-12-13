@@ -78,6 +78,18 @@ namespace SDEngine::Tests
             this->commands = std::move(*created_commands);
         }
 
+        ~ColorProbe()
+        {
+            // 破棄の前に GPU の作業を終え、個々のテストが書き忘れても Debug Layer のエラーと警告を見逃さない。
+            if (this->device)
+            {
+                (void)this->device->WaitForIdle();
+                CHECK(this->device->GetDebugMessageCount() == 0);
+            }
+        }
+        ColorProbe(const ColorProbe&) = delete;
+        ColorProbe& operator=(const ColorProbe&) = delete;
+
         // pipeline で三角形を描き、実行して、重心の画素（RGBA）を返す。
         [[nodiscard]] std::array<int32_t, 4> Draw(
             const SDEngine::RenderHardwareInterface::GraphicsPipelineState& pipeline)
