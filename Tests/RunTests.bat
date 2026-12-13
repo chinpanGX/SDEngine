@@ -428,7 +428,7 @@ if "!ERRORLEVEL!"=="0" set "UI_ALL_SKIPPED=1"
 type "!UI_SUMMARY!" >> "%OUT%"
 goto :uidone
 :skipuifilter
->> "%OUT%" echo [SKIP] L2 UI automation - filter none (run all at the end of the group, D-PH-33)
+>> "%OUT%" echo [SKIP] L2 UI automation - filter none (the scheduled tests run all, D-PH-33, D-PH-76)
 set "UI_ALL_SKIPPED=1"
 goto :uidone
 :skipui
