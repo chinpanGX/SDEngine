@@ -1,5 +1,6 @@
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Commands;
@@ -30,6 +31,7 @@ public sealed record TextureChange(string Property, MaterialTexture Value) : Mat
 /// 前の値は、<see cref="Do"/> の直前の Material の内容を複製して控える（Undo はその内容に戻す）。
 /// スライダーのドラッグは <see cref="UndoTransaction"/> で 1 回にまとめる（同じプロパティの続けての変更は 1 つに取り込む）。
 /// </summary>
+[EditorCommand("SetMaterialProperty")]
 public sealed class SetMaterialPropertyCommand : IMergeableCommand
 {
     private readonly MaterialDocument _document;

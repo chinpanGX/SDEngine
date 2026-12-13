@@ -1,5 +1,6 @@
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Prefab;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Inspector;
@@ -10,6 +11,7 @@ namespace SDEngine.Editor.Core.Inspector;
 /// Prefab のインスタンスの中のエンティティなら、外したことを上書きに入れる。
 /// ランタイムへは、データの変更の通知を受ける仕組みが送る。
 /// </summary>
+[EditorCommand("RemoveComponent")]
 public sealed class RemoveComponentCommand : IUndoableCommand
 {
     private readonly SceneDocument _scene;

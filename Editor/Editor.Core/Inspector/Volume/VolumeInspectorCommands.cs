@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Undo;
 
@@ -52,6 +53,7 @@ public static class VolumeInspectorCommands
         return new AssignNewProfileCommand(context, store, VolumeProfileStore.Normalize(path), source);
     }
 
+    [EditorCommand("Volume.AssignNewProfile")]
     private sealed class AssignNewProfileCommand : IUndoableCommand
     {
         private readonly ComponentEditContext _context;

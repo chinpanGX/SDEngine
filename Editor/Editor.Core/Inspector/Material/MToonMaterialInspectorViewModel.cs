@@ -3,11 +3,13 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Project;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Inspector.Material;
 
 /// <summary>MToon の値 1 つを上書きする（Undo 1 つ）。前に上書きが無かったときは、Undo で上書きを外す。</summary>
+[EditorCommand("SetVrmMaterialValue")]
 public sealed class SetVrmMaterialValueCommand(VrmMaterialOverrides document, int materialIndex, string key, string name, float[] value) : IUndoableCommand
 {
     private float[]? _before;
@@ -36,6 +38,7 @@ public sealed class SetVrmMaterialValueCommand(VrmMaterialOverrides document, in
 }
 
 /// <summary>MToon のテクスチャを GUID の参照で上書きする（Undo 1 つ）。<c>null</c> は上書きを外す。</summary>
+[EditorCommand("SetVrmMaterialTexture")]
 public sealed class SetVrmMaterialTextureCommand(VrmMaterialOverrides document, int materialIndex, string key, string name, string? guid) : IUndoableCommand
 {
     private string? _before;

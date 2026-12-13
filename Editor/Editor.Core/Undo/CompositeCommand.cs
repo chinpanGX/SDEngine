@@ -1,6 +1,9 @@
+using SDEngine.Editor.Core.Registration;
+
 namespace SDEngine.Editor.Core.Undo;
 
 /// <summary>複数のコマンドを 1 回の Undo にする（複数選択の削除、複製など）。Undo は逆の順で戻す。</summary>
+[EditorCommand("Composite")]
 public sealed class CompositeCommand : IUndoableCommand
 {
     private readonly IReadOnlyList<IUndoableCommand> _commands;

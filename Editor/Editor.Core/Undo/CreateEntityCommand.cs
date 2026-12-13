@@ -1,4 +1,5 @@
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 
 namespace SDEngine.Editor.Core.Undo;
 
@@ -8,6 +9,7 @@ namespace SDEngine.Editor.Core.Undo;
 /// 作ったあとの編集は、Undo の履歴の上で先に Undo されるので、Redo の値には影響しない。
 /// ランタイムへは、データの変更の通知から送信の仕組みが送る。
 /// </summary>
+[EditorCommand("CreateEntity")]
 public sealed class CreateEntityCommand : IUndoableCommand
 {
     private readonly SceneDocument _document;

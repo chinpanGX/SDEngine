@@ -1,4 +1,5 @@
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Prefab;
@@ -76,6 +77,7 @@ public sealed class PrefabUnpacker(SceneDocument document, UndoStack undo)
         }
     }
 
+    [EditorCommand("Prefab.Unlink")]
     private sealed class UnlinkCommand(SceneDocument document, string name, Dictionary<EntityId, PrefabLink> links) : IUndoableCommand
     {
         public string Name => name;

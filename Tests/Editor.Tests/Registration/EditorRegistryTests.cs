@@ -26,6 +26,12 @@ internal sealed class DupEditorA;
 [CustomEditor("DupComponent")]
 internal sealed class DupEditorB;
 
+[EditorCommand("DupCommand")]
+internal sealed class DupCommandA;
+
+[EditorCommand("DupCommand")]
+internal sealed class DupCommandB;
+
 public sealed class EditorRegistryTests
 {
     [Fact]
@@ -62,5 +68,15 @@ public sealed class EditorRegistryTests
         Assert.Contains("DupComponent", error.Message);
         Assert.Contains(nameof(DupEditorA), error.Message);
         Assert.Contains(nameof(DupEditorB), error.Message);
+    }
+
+    [Fact]
+    public void DuplicateCommandIdsThrowWithBothTypeNames()
+    {
+        var error = Assert.Throws<InvalidOperationException>(
+            () => EditorRegistry.ScanTypes([typeof(DupCommandA), typeof(DupCommandB)]));
+        Assert.Contains("DupCommand", error.Message);
+        Assert.Contains(nameof(DupCommandA), error.Message);
+        Assert.Contains(nameof(DupCommandB), error.Message);
     }
 }
