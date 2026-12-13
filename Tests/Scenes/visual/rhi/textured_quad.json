@@ -1,0 +1,14 @@
+{
+  "regions": "Tests/Scenes/visual/rhi/rhi.regions.json",
+  "width": 256,
+  "height": 256,
+  "variants": [
+    {"name": "off", "builtin_scene": "test_textured_quad_off"},
+    {"name": "on", "builtin_scene": "test_textured_quad"},
+    {"name": "adjust", "builtin_scene": "test_textured_quad_adjust"}
+  ],
+  "responses": [
+    {"region": "quad", "metric": "luminance_variance", "order": ["off", "on"]},
+    {"region": "quad", "metric": "edge_pixel_count", "order": ["on", "adjust"]}
+  ]
+}

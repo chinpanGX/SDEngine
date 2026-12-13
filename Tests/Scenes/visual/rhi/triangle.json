@@ -1,0 +1,14 @@
+{
+  "regions": "Tests/Scenes/visual/rhi/rhi.regions.json",
+  "width": 256,
+  "height": 256,
+  "variants": [
+    {"name": "off", "builtin_scene": "test_triangle_off"},
+    {"name": "on", "builtin_scene": "test_triangle"},
+    {"name": "adjust", "builtin_scene": "test_triangle_adjust"}
+  ],
+  "responses": [
+    {"region": "triangle", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "triangle", "metric": "red_green_ratio", "order": ["on", "adjust"]}
+  ]
+}

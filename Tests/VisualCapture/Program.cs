@@ -70,6 +70,8 @@ try
             debugLayerMessages,
             shot.PathTracerSpp is { } spp ? CapturePathTraced(shot, spp)
             : shot.RenderScale is { } scale ? CaptureScaled(shot, scale)
+            // 組み込みのシーンは、エディタの経路（シーンのファイルの読み込み）に載らない。
+            : shot.IsBuiltinScene ? CaptureHeadless(shot, [], "--scene（組み込み）")
             : await CaptureAsync(shot));
     }
 }
@@ -114,7 +116,7 @@ int CaptureHeadless(VisualShot shot, string[] mode, string what)
     };
     string[] arguments =
     [
-        "--scene", Path.Combine(root, shot.Scene),
+        "--scene", shot.IsBuiltinScene ? shot.Scene : Path.Combine(root, shot.Scene),
         .. mode,
         "--resolution", $"{item.Width}x{item.Height}",
         "--capture", Path.Combine(output, shot.Name + ".png"),
