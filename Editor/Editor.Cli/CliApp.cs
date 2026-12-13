@@ -35,6 +35,7 @@ public static class CliApp
             ["add-component"] = new("<scene> <id> <type>", 3, s_noOptions, SceneVerbs.AddComponent),
             ["remove-component"] = new("<scene> <id> <type>", 3, s_noOptions, SceneVerbs.RemoveComponent),
             ["set-field"] = new("<scene> <id> <type>.<field>[.<index>] <json>", 4, s_noOptions, SceneVerbs.SetField),
+            ["validate"] = new("<scene>", 1, s_noOptions, ValidateVerbs.Validate),
             ["schema"] = new("[<type>]", 0, s_noOptions, SchemaVerbs.Show),
             ["render"] = new("<scene> --out <png>", 1,
                 new Dictionary<string, bool> { ["resolution"] = true, ["frames"] = true }, RenderVerbs.Render),
