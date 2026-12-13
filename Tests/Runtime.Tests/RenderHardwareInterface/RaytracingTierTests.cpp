@@ -17,9 +17,10 @@ TEST_CASE("Device reports the RaytracingTier of D3D12_OPTIONS5")
     auto device = Rhi::Device::Create({.enable_debug_layer = true});
     REQUIRE(device.has_value());
     D3D12_FEATURE_DATA_D3D12_OPTIONS5 options = {};
-    REQUIRE(SUCCEEDED(
-        (*device)->GetD3D12Device()->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &options, sizeof(options))));
+    REQUIRE(Rhi::QueryFeatureSupport(*(*device)->GetD3D12Device(), D3D12_FEATURE_D3D12_OPTIONS5, &options,
+                                     sizeof(options)));
     CHECK(static_cast<uint32_t>((*device)->GetRaytracingTier()) == static_cast<uint32_t>(options.RaytracingTier));
+    CHECK((*device)->GetDebugMessageCount() == 0);
 }
 
 // RT のテストの形（NFR-01、D-GI-13）。名前に [rt] を付け、スイート RequiresRaytracing に入れる。

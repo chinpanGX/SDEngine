@@ -89,4 +89,5 @@ TEST_CASE("ReadbackBuffer::ReadPixel reads one pixel and refuses a pixel outside
     }
     CHECK_FALSE((*readback)->ReadPixel(WIDTH, 0).has_value());
     CHECK_FALSE((*readback)->ReadPixel(0, HEIGHT).has_value());
+    CHECK((*device)->GetDebugMessageCount() == 0);
 }

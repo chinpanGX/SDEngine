@@ -67,4 +67,5 @@ TEST_CASE("automatic exposure converges to the CPU target EV for a uniform lumin
     LogInfo(std::format("auto exposure gpu_ev={} cpu_ev={} diff={} frames={}", gpu_ev, cpu_ev,
                         std::abs(gpu_ev - cpu_ev), frames));
     CHECK(std::abs(gpu_ev - cpu_ev) <= tolerance_ev);
+    CHECK(fixture.GetDebugMessageCount() == 0);
 }

@@ -87,6 +87,7 @@ TEST_CASE("each anti-aliasing mode adds exactly the expected passes")
         CHECK(HasPass(names, "Final"));
         CHECK(HasPass(names, "FXAA") == row.fxaa);
         CHECK(HasPass(names, "Temporal Anti-Aliasing") == row.taa);
+        CHECK(fixture.GetDebugMessageCount() == 0);
     }
 }
 

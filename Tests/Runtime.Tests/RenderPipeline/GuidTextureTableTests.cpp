@@ -51,6 +51,8 @@ namespace
             (void)this->frames->WaitIdle();
             this->table.reset();
             this->uploader->Collect();
+            // どのテストも同じ後始末を通るので、Debug Layer のエラーと警告をここで見る。
+            CHECK(this->device->GetDebugMessageCount() == 0);
         }
 
         // 1 フレーム分のコマンドを記録して出す。

@@ -145,6 +145,7 @@ TEST_CASE("Fence reports signal values in order and waits until the GPU passes t
     CHECK(fence.GetCompletedValue() >= *second);
     // 過ぎた値を待っても返ってくる。
     CHECK(fence.Wait(*first).has_value());
+    CHECK((*device)->GetDebugMessageCount() == 0);
 }
 
 TEST_CASE("CommandAllocatorPool reuses an allocator only after the GPU passed its fence value")
@@ -208,6 +209,7 @@ TEST_CASE("UploadRingBuffer hands out aligned GPU addresses inside one mapped bu
     CHECK(second->gpu_address == first->gpu_address + 256);
     CHECK(second->data.data() == first->data.data() + 256);
     CHECK((*ring)->GetSize() == 4096);
+    CHECK((*device)->GetDebugMessageCount() == 0);
 }
 
 // フレーム数と、リングの大きさの違反は、プログラムのバグとして Check

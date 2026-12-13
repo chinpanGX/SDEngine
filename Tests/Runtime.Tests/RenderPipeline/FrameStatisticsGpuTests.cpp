@@ -82,4 +82,5 @@ TEST_CASE("frame statistics counts NaN and Inf pixels and averages the luminance
     CHECK(result->nan_count == 1);
     CHECK(result->inf_count == 1);
     CHECK(result->mean_luminance == doctest::Approx(0.5f * 14.0f / 16.0f).epsilon(1e-5));
+    CHECK((*device)->GetDebugMessageCount() == 0);
 }

@@ -6,10 +6,23 @@
 
 namespace SDEngine::RenderHardwareInterface
 {
+    bool QueryFeatureSupport(ID3D12Device& device, uint32_t feature, void* data, uint32_t size_bytes) noexcept
+    {
+        const auto d3d_feature = static_cast<D3D12_FEATURE>(feature);
+        Microsoft::WRL::ComPtr<ID3D12Device16> device16;
+        if (SUCCEEDED(device.QueryInterface(IID_PPV_ARGS(&device16))))
+        {
+            // ビルドに使った SDK の版を渡すと、後の版で足された機能が報告に混ざらない。
+            return SUCCEEDED(device16->CheckFeatureSupport1(d3d_feature, data, size_bytes, D3D12_SDK_VERSION));
+        }
+        // 古いランタイムには新しい問い合わせが無い。
+        return SUCCEEDED(device.CheckFeatureSupport(d3d_feature, data, size_bytes));
+    }
+
     RaytracingTier QueryRaytracingTier(ID3D12Device& device) noexcept
     {
         D3D12_FEATURE_DATA_D3D12_OPTIONS5 options = {};
-        if (FAILED(device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &options, sizeof(options))))
+        if (!QueryFeatureSupport(device, D3D12_FEATURE_D3D12_OPTIONS5, &options, sizeof(options)))
         {
             return RaytracingTier::NotSupported;
         }
@@ -58,13 +71,13 @@ namespace SDEngine::RenderHardwareInterface
     {
         ShaderExecutionReorderingReport report;
         D3D12_FEATURE_DATA_SHADER_MODEL shader_model = {D3D_SHADER_MODEL_6_9};
-        if (SUCCEEDED(device.CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &shader_model, sizeof(shader_model))))
+        if (QueryFeatureSupport(device, D3D12_FEATURE_SHADER_MODEL, &shader_model, sizeof(shader_model)))
         {
             report.highest_shader_model = static_cast<uint32_t>(shader_model.HighestShaderModel);
         }
         report.raytracing_tier = QueryRaytracingTier(device);
         D3D12_FEATURE_DATA_D3D12_OPTIONS22 options = {};
-        if (SUCCEEDED(device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS22, &options, sizeof(options))))
+        if (QueryFeatureSupport(device, D3D12_FEATURE_D3D12_OPTIONS22, &options, sizeof(options)))
         {
             report.actually_reorders = options.ShaderExecutionReorderingActuallyReorders != FALSE;
         }

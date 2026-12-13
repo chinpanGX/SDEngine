@@ -17,6 +17,12 @@ namespace SDEngine::RenderHardwareInterface
         Tier1_2 = 12,
     };
 
+    // 機能の問い合わせは、ここを通す。ID3D12Device::CheckFeatureSupport を直接呼ぶと、Debug Layer が
+    // 「CheckFeatureSupport1 に移れ」の警告を出す。feature は D3D12_FEATURE の値（公開ヘッダに d3d12.h を出さないため
+    // 整数で受ける）、data はその機能の D3D12_FEATURE_DATA_* の構造体。失敗したら false。
+    [[nodiscard]] bool QueryFeatureSupport(ID3D12Device& device, uint32_t feature, void* data,
+                                           uint32_t size_bytes) noexcept;
+
     // device の DXR の Tier を問い合わせる（D3D12_FEATURE_D3D12_OPTIONS5）。問い合わせに失敗したら NotSupported。
     [[nodiscard]] RaytracingTier QueryRaytracingTier(ID3D12Device& device) noexcept;
     [[nodiscard]] RaytracingTier GetRaytracingTier(Device& device) noexcept;

@@ -55,5 +55,6 @@ TEST_CASE("the GPU exposure histogram matches the CPU histogram exactly for ever
         }
         LogInfo(std::format("exposure histogram metering={} differing_bins={}", mode, differing_bins));
         CHECK(differing_bins == 0);
+        CHECK(fixture.GetDebugMessageCount() == 0);
     }
 }

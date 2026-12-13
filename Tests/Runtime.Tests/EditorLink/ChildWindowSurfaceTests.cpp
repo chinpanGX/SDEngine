@@ -183,6 +183,7 @@ TEST_CASE("a click on the child window sends ViewFocus")
     CHECK(fixture.sent[0].type == "ViewFocus");
     const auto focus = SDEngine::EditorLink::ReadMessage<SDEngine::EditorLink::ViewFocus>(fixture.sent[0]);
     CHECK(focus->focused);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
 }
 
 TEST_CASE("closing the parent first sends ViewLost and falls back to the standalone swap chain")
@@ -215,4 +216,5 @@ TEST_CASE("attaching again to the same parent replaces the child window")
     CHECK(fixture.host->AnswerQueryView().width == 500);
     CHECK(fixture.host->AnswerQueryView().height == 350);
     CHECK(fixture.SentTypes() == std::vector<std::string>{"ViewReady", "ViewReady"});
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
 }
