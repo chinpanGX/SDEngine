@@ -421,7 +421,9 @@ namespace SDEngine::EditorLink
     // 次のフレームを PNG に書く。ランタイムが描いた絵を取り出す、テスト用の問い合わせ。
     // view_id は描くビュー（Scene View の接続まで、ランタイムの窓 1 つだけなので 0）。path は書く PNG の絶対パス。
     // editor_overlay が false なら、ギズモ、グリッド、Stats などエディタ用の表示を消して書く（ランタイムは、その
-    // フレームだけ、エディタ用の表示を描かない）。応答は CaptureFrameResult。
+    // フレームだけ、エディタ用の表示を描かない）。settle_frames は、書くフレームの前に描くフレームの数（0 なら次の
+    // フレームを書く）。時間でなくフレームの数で待つと、時間方向にためる描画（TAA、GI、露出）の絵が、毎回同じになる。
+    // 応答は CaptureFrameResult。
     struct CaptureFrame
     {
         static constexpr std::string_view TYPE_NAME = "CaptureFrame";
@@ -429,6 +431,7 @@ namespace SDEngine::EditorLink
         int32_t view_id = 0;
         std::string path;
         bool editor_overlay = false;
+        int32_t settle_frames = 0;
     };
 
     // written が false のときは、error に理由（日本語）。width と height は、書いた絵の大きさ（物理ピクセル）。

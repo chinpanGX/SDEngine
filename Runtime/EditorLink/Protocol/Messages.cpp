@@ -98,7 +98,7 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(components))
 
     SDENGINE_MESSAGE(CaptureFrame, MessageKind::Query, SDENGINE_FIELD(view_id), SDENGINE_FIELD(path),
-                     SDENGINE_FIELD(editor_overlay))
+                     SDENGINE_FIELD(editor_overlay), SDENGINE_FIELD(settle_frames))
     SDENGINE_MESSAGE(CaptureFrameResult, MessageKind::Response, SDENGINE_FIELD(written), SDENGINE_FIELD(width),
                      SDENGINE_FIELD(height), SDENGINE_FIELD(error))
 

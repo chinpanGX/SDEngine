@@ -5,6 +5,7 @@
 #   pwsh -NoProfile -File Tools\Test-Images.ps1 -Filter '^aa/'                 only the items whose name matches the regex
 #   pwsh -NoProfile -File Tools\Test-Images.ps1 -WorkTree <worktree> [-Configuration Release]
 #   pwsh -NoProfile -File Tools\Test-Images.ps1 -RefreshCandidates       also replace CHANGED candidates by the new images
+#   pwsh -NoProfile -File Tools\Test-Images.ps1 -Determinism [-Filter ..] capture every item twice and compare the two captures
 #
 # Runtime.exe and VisualCapture.exe must be built first (Tools\sd.ps1 build -Project Runtime, VisualCapture).
 # This script does not build.
@@ -23,6 +24,11 @@
 #   SKIP     the test data is missing
 # The filter is matched against <feature>/<item>.
 # Results go to <WorkTree>\Build\image-results.txt, the Runtime.exe output to Build\image-log.txt.
+# -Determinism does not judge against the golden images. Per item, VisualCapture.exe runs twice (each image is drawn by
+# its own Runtime.exe process both times) into Build\determinism\first and Build\determinism\second, and every image
+# of the first capture must be identical, pixel by pixel, to the same image of the second one: PASS or FAIL only.
+# A FAIL line carries the worst image with its mean absolute error and max error (0-255 scale), so the size of the
+# difference is on record. Results go to Build\determinism-results.txt, the capture output to Build\determinism-log.txt.
 # Exit code: 0 = no FAIL, 1 = at least one FAIL, 2 = could not start.
 param(
     [string]$WorkTree = (Split-Path -Parent $PSScriptRoot),
@@ -31,15 +37,17 @@ param(
     # Results and the log go to Build\x64.
     [ValidateSet('ARM64', 'x64')][string]$Platform = 'ARM64',
     [string]$Filter = '',
-    [switch]$RefreshCandidates
+    [switch]$RefreshCandidates,
+    [switch]$Determinism
 )
 
 $ErrorActionPreference = 'Stop'
 $buildDir = Join-Path $WorkTree 'Build'
 if ($Platform -eq 'x64') { $buildDir = Join-Path $buildDir 'x64' }
 $exe = Join-Path $buildDir "bin\$Configuration\Runtime.exe"
-$resultPath = Join-Path $buildDir 'image-results.txt'
-$logPath = Join-Path $buildDir 'image-log.txt'
+$resultPath = Join-Path $buildDir $(if ($Determinism) { 'determinism-results.txt' } else { 'image-results.txt' })
+$logPath = Join-Path $buildDir $(if ($Determinism) { 'determinism-log.txt' } else { 'image-log.txt' })
+if ($Determinism -and $RefreshCandidates) { Write-Host '-Determinism does not touch the candidates, so it cannot be combined with -RefreshCandidates'; exit 2 }
 # The golden images and their candidates come from ARM64 only; x64 is compared against them and never replaces them.
 if ($Platform -eq 'x64' -and $RefreshCandidates) { Write-Host '-RefreshCandidates is for ARM64 only (x64 uses the ARM64 golden images)'; exit 2 }
 if (-not (Test-Path -LiteralPath $exe)) { Write-Host "Runtime.exe not found: $exe (build it first)"; exit 2 }
@@ -66,16 +74,83 @@ if (@($visualItems | Where-Object { @($_.Item.capture.asset_roots) -like '*Gener
     & pwsh -NoProfile -File (Join-Path $WorkTree 'Tools\Make-VisualMtoonVariants.ps1') *> $null
 }
 
+# Mean absolute error and max error (0-255 scale, all channels) between two PNG files, or $null when the sizes differ.
+function Measure-ImageDifference([string]$First, [string]$Second) {
+    Add-Type -AssemblyName System.Drawing
+    $pixels = foreach ($path in $First, $Second) {
+        $bitmap = [System.Drawing.Bitmap]::new($path)
+        try {
+            $data = $bitmap.LockBits([System.Drawing.Rectangle]::new(0, 0, $bitmap.Width, $bitmap.Height), 'ReadOnly', 'Format32bppArgb')
+            $bytes = [byte[]]::new($data.Stride * $bitmap.Height)
+            [Runtime.InteropServices.Marshal]::Copy($data.Scan0, $bytes, 0, $bytes.Length)
+            $bitmap.UnlockBits($data)
+            , $bytes
+        }
+        finally { $bitmap.Dispose() }
+    }
+    $one = $pixels[0]; $two = $pixels[1]
+    if ($one.Length -ne $two.Length) { return $null }
+    $sum = 0L; $max = 0
+    for ($index = 0; $index -lt $one.Length; $index++) {
+        $difference = [Math]::Abs($one[$index] - $two[$index])
+        if ($difference) { $sum += $difference; if ($difference -gt $max) { $max = $difference } }
+    }
+    [pscustomobject]@{ Mean = $sum / $one.Length; Max = $max }
+}
+
+# Compares the images of two captures of one item. Returns the note of the result line; it starts with
+# "identical" only when every image of both captures is the same.
+function Compare-Captures([string]$First, [string]$Second) {
+    $names = @(Get-ChildItem -LiteralPath $First -Filter *.png | ForEach-Object Name)
+    $missing = @(Compare-Object $names @(Get-ChildItem -LiteralPath $Second -Filter *.png | ForEach-Object Name) | ForEach-Object InputObject)
+    if ($names.Count -eq 0 -or $missing.Count -gt 0) { return "the two captures do not hold the same images: $($missing -join ', ')" }
+    $worst = $null; $differing = 0
+    foreach ($file in $names) {
+        $one = Join-Path $First $file; $two = Join-Path $Second $file
+        # The PNG writer is deterministic, so equal files mean equal pixels and only unequal files are decoded.
+        if ((Get-FileHash -LiteralPath $one).Hash -eq (Get-FileHash -LiteralPath $two).Hash) { continue }
+        $measured = Measure-ImageDifference $one $two
+        if (-not $measured) { return "$file has a different size in the two captures" }
+        if ($measured.Max -eq 0) { continue }
+        $differing++
+        if (-not $worst -or $measured.Max -gt $worst.Max -or ($measured.Max -eq $worst.Max -and $measured.Mean -gt $worst.Mean)) {
+            $worst = [pscustomobject]@{ File = $file; Mean = $measured.Mean; Max = $measured.Max }
+        }
+    }
+    if ($differing -eq 0) { return "identical ($($names.Count) images)" }
+    $mean = $worst.Mean.ToString('F4', [Globalization.CultureInfo]::InvariantCulture)
+    "$differing of $($names.Count) images differ, worst $($worst.File): mean $mean/255, max $($worst.Max)/255"
+}
+
 New-Item -ItemType Directory -Force (Split-Path $resultPath) | Out-Null
 $results = New-Object System.Collections.Generic.List[string]
 $log = New-Object System.Collections.Generic.List[string]
-$counts = [ordered]@{ PASS = 0; FAIL = 0; CHANGED = 0; NEW = 0; STALE = 0; SKIP = 0 }
+$counts = if ($Determinism) { [ordered]@{ PASS = 0; FAIL = 0 } } else { [ordered]@{ PASS = 0; FAIL = 0; CHANGED = 0; NEW = 0; STALE = 0; SKIP = 0 } }
 $started = Get-Date
 
 Push-Location $WorkTree
 try {
     foreach ($visual in $visualItems) {
         $name = $visual.Name
+        if ($Determinism) {
+            $note = $null
+            $folders = foreach ($round in 'first', 'second') {
+                $folder = Join-Path $buildDir "determinism\$round\$name"
+                # Images of an earlier run must not be compared when the capture fails.
+                if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse }
+                $captureOutput = @(& $captureExe $visual.Path $folder 2>&1 | ForEach-Object { "$_" })
+                $log.Add("==== determinism $name $round capture (exit code $LASTEXITCODE)")
+                $log.AddRange([string[]]$captureOutput)
+                if ($LASTEXITCODE -ne 0) { $note = "$round capture failed, exit code $LASTEXITCODE"; break }
+                $folder
+            }
+            if (-not $note) { $note = Compare-Captures $folders[0] $folders[1] }
+            $kind = if ($note -like 'identical*') { 'PASS' } else { 'FAIL' }
+            $counts[$kind]++
+            $results.Add("[$kind] determinism $name - $note")
+            Write-Host $results[$results.Count - 1]
+            continue
+        }
         $imageDirectory = Join-Path $WorkTree "Build\visual\$name"
         $pngDirectory = Join-Path $WorkTree "Tests\Images\Visual\$name"
         $reportPath = Join-Path $WorkTree "Build\visual\$name.json"

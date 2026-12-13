@@ -116,3 +116,49 @@ TEST_CASE("other messages are not handled")
     CHECK_FALSE(fixture.service.HasPending());
     CHECK(fixture.sent.empty());
 }
+
+TEST_CASE("settle_frames draws that many frames before the captured frame")
+{
+    Fixture fixture;
+    Envelope request = SDEngine::EditorLink::MakeEnvelope(
+        CaptureFrame{.view_id = 1, .path = "C:/temp/frame.png", .editor_overlay = false, .settle_frames = 2});
+    request.corr = 7;
+
+    REQUIRE(fixture.service.HandleMessage(request));
+
+    CHECK(fixture.service.HasRequest());
+    CHECK_FALSE(fixture.service.HasPending());
+    fixture.service.EndFrame();
+    CHECK(fixture.service.HasRequest());
+    CHECK_FALSE(fixture.service.HasPending());
+    fixture.service.EndFrame();
+    CHECK(fixture.service.HasPending());
+    CHECK(fixture.sent.empty());
+
+    fixture.service.Complete(640, 360);
+    // 書いたフレームの終わりに呼ばれても、次の依頼の数え方を崩さない。
+    fixture.service.EndFrame();
+
+    CHECK_FALSE(fixture.service.HasRequest());
+    CHECK_FALSE(fixture.service.HasPending());
+    REQUIRE(fixture.sent.size() == 1);
+    CHECK(fixture.LastResult().written);
+
+    REQUIRE(fixture.service.HandleMessage(Fixture::Request(1, "C:/temp/next.png", false, 8)));
+    CHECK(fixture.service.HasPending());
+}
+
+TEST_CASE("A negative settle_frames is refused at once")
+{
+    Fixture fixture;
+    Envelope request = SDEngine::EditorLink::MakeEnvelope(
+        CaptureFrame{.view_id = 1, .path = "C:/temp/frame.png", .editor_overlay = false, .settle_frames = -1});
+    request.corr = 9;
+
+    REQUIRE(fixture.service.HandleMessage(request));
+
+    CHECK_FALSE(fixture.service.HasRequest());
+    REQUIRE(fixture.sent.size() == 1);
+    CHECK_FALSE(fixture.LastResult().written);
+    CHECK_FALSE(fixture.LastResult().error.empty());
+}

@@ -31,6 +31,10 @@ namespace SDEngine::EditorLink
         {
             failure.error = "path が空";
         }
+        else if (message->settle_frames < 0)
+        {
+            failure.error = std::format("settle_frames が負: {}", message->settle_frames);
+        }
         else if (this->pending)
         {
             failure.error = "前の CaptureFrame がまだ終わっていない";
@@ -38,6 +42,7 @@ namespace SDEngine::EditorLink
         else
         {
             this->pending = *message;
+            this->settle_frames_left = message->settle_frames;
             this->pending_corr = envelope.corr;
             return true;
         }
@@ -51,7 +56,20 @@ namespace SDEngine::EditorLink
 
     bool FrameCaptureService::HasPending() const noexcept
     {
+        return this->pending.has_value() && this->settle_frames_left == 0;
+    }
+
+    bool FrameCaptureService::HasRequest() const noexcept
+    {
         return this->pending.has_value();
+    }
+
+    void FrameCaptureService::EndFrame() noexcept
+    {
+        if (this->pending && this->settle_frames_left > 0)
+        {
+            --this->settle_frames_left;
+        }
     }
 
     const CaptureFrame& FrameCaptureService::GetPending() const
@@ -83,6 +101,7 @@ namespace SDEngine::EditorLink
         response.ok = true;
         this->pending.reset();
         this->pending_corr.reset();
+        this->settle_frames_left = 0;
         this->send(response);
     }
 }
