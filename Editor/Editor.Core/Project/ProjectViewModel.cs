@@ -441,7 +441,10 @@ public sealed partial class ProjectViewModel : ObservableObject
     /// <summary>Prefab のダブルクリックで呼ぶ（Prefab Mode で開く）。引数はプロジェクトのパス。null のときは何もしない。</summary>
     public Action<string>? OpenPrefab { get; set; }
 
-    // フォルダは、ダブルクリックで移る（Unity と同じ）。アセットを開く動作は、それぞれの要件（Inspector、シーンの読み込みなど）が足す。
+    /// <summary>シーンのダブルクリックで呼ぶ（保存の確認のあとに開く）。引数はプロジェクトのパス。null のときは何もしない。</summary>
+    public Action<string>? OpenScene { get; set; }
+
+    // フォルダは、ダブルクリックで移る（Unity と同じ）。アセットを開く動作は、それぞれの要件（Inspector、シーンの読み込みなど）が足す。シーンは選んだあとに開く。
     private void OpenItem(AssetItemViewModel item)
     {
         if (item.IsFolder)
@@ -455,6 +458,10 @@ public sealed partial class ProjectViewModel : ObservableObject
         else if (item.SubAssetFileId is null && item.AssetType is AssetTypeResolver.Material or AssetTypeResolver.VolumeProfile or AssetTypeResolver.Scene)
         {
             AssetSelection?.Select(item.RelativePath);
+            if (item.AssetType == AssetTypeResolver.Scene)
+            {
+                OpenScene?.Invoke(item.RelativePath);
+            }
         }
         else if (item.SubAssetFileId is { } sub && item.AssetType == AssetTypeResolver.Material
             && sub.ParentPath.EndsWith(".vrm", StringComparison.OrdinalIgnoreCase) && _database is not null)

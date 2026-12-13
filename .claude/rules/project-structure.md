@@ -63,7 +63,7 @@ Tests/
   VisualCapture/              ビジュアルテストの撮り手の exe。エディタと同じ経路（SceneSerializer、Runtime.exe の editor モード、CaptureFrame）で画像を撮る。出力は Build/visualcapture/（D-TST-37）
   Data/<機能>/                C++ と C# で共有するテスト用のデータ。Sponza/ の本体は Tools/GetSponza.ps1 で取り、Git に入れない。エディタの `AssetDatabase` と同じ形の `.meta` だけを入れる（D-TST-09、FR-ECS-04、D-ENG-74）
   Scenes/                     テストシーン（<名前>.scene。Unity と同じ YAML）（D-TST-09、D-ENG-59）
-  Images/                     画像の候補（<シーン名>.png）と manifest.json（D-TST-09）
+  Images/                     Visual/ にビジュアルテストの golden と manifest.json（D-TST-35）。Reference/ に SCGI の精度テストの基準の pfm（D-TST-40）
   tolerances.json             画像テストの許容値（D-TST-09）
   RunTests.bat                L0〜L2 をまとめて実行し、結果を 1 つのテキストに出す
   RunTests.TrxSummary.ps1     RunTests.bat が呼ぶ。xUnit の TRX を読み、合格、失敗、SKIP の数と SKIP の理由を出す（FR-TST-03。D-PH-15）

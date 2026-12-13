@@ -1,5 +1,7 @@
 using System.Windows;
+using System.Windows.Controls;
 using AvalonDock;
+using AvalonDock.Controls;
 using AvalonDock.Themes;
 
 namespace SDEngine.Editor.Themes;
@@ -14,6 +16,9 @@ public static class ThemeResources
     private static readonly Uri DarkThemeUri = new(ThemeFolder + "DarkTheme.xaml", UriKind.Relative);
     private static readonly Uri ControlStylesUri = new(ThemeFolder + "ControlStyles.xaml", UriKind.Relative);
     private static readonly Uri AvalonDockThemeUri = new(ThemeFolder + "AvalonDockTheme.xaml", UriKind.Relative);
+
+    private const string Vs2013AnchorablePaneStyleKey = "AvalonDockThemeVs2013AnchorablePaneControlStyle";
+    private const string ToolWindowTabItemStyleKey = "ToolWindowTabItemStyle";
 
     /// <summary>色（DarkTheme.xaml）と部品のスタイル（ControlStyles.xaml）を、<paramref name="target"/> に読み込む。</summary>
     public static void Load(ResourceDictionary target)
@@ -32,6 +37,14 @@ public static class ThemeResources
         ArgumentNullException.ThrowIfNull(manager);
         manager.Theme = new Vs2013DarkTheme();
         MergeOnce(manager.Resources, AvalonDockThemeUri);
+        // テーマのパネルのスタイルはタブのスタイルを直に持つので、基にしたスタイルでタブだけを差し替える。
+        if (manager.TryFindResource(Vs2013AnchorablePaneStyleKey) is Style paneStyle
+            && manager.TryFindResource(ToolWindowTabItemStyleKey) is Style tabStyle)
+        {
+            var style = new Style(typeof(LayoutAnchorablePaneControl), paneStyle);
+            style.Setters.Add(new Setter(ItemsControl.ItemContainerStyleProperty, tabStyle));
+            manager.AnchorablePaneControlStyle = style;
+        }
     }
 
     private static void MergeOnce(ResourceDictionary target, Uri source)

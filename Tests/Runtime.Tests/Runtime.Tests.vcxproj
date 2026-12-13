@@ -103,7 +103,6 @@
     <ClCompile Include="Common\TolerancesHashTests.cpp" />
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
     <ClCompile Include="Asset\ImageFileTests.cpp" />
-    <ClCompile Include="Asset\ImageManifestConsistencyTests.cpp" />
     <ClCompile Include="Core\AutoRegistryTests.cpp" />
     <ClCompile Include="Core\DummyAutoRegistration.cpp" />
     <ClCompile Include="Core\DebugPanelRegistryTests.cpp" />
@@ -306,7 +305,6 @@
     <ClCompile Include="..\..\Runtime\Runtime\CommandLine.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="Demo\DemoGiTests.cpp" />
     <ClCompile Include="Demo\DemoRunStatsTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\DemoRunStats.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>

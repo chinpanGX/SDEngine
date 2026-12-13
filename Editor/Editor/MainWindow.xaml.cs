@@ -275,6 +275,7 @@ public partial class MainWindow : Window
         var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs, paths.ProjectFile) : new ProjectViewModel();
         project.AssetSelection = assetSelection;
         project.OpenPrefab = prefabStage is null ? null : path => prefabStage.Open(path);
+        project.OpenScene = repositoryRoot is null ? null : path => _sceneFiles.OpenSceneAt(Path.IsPathRooted(path) ? path : Path.Combine(repositoryRoot, path));
         // Create:エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。書いたファイルは、ファイル監視が二重に取り込まない。
         AssetFactory? assetFactory = null;
         if (database is not null)
@@ -489,6 +490,22 @@ public partial class MainWindow : Window
         {
             // 終了時の配置を、次の起動時に復元する
             _layout.Save(DockManager);
+        }
+    }
+
+    /// <summary>タイトルバーを暗い表示にした結果。ハンドルができる前は既定値（すべて 0）。</summary>
+    public DarkTitleBarResult TitleBarResult { get; private set; }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        TitleBarResult = DarkTitleBar.Apply(
+            this, (System.Windows.Media.Color)FindResource("BorderColor"), (System.Windows.Media.Color)FindResource("TextColor"));
+        if (!TitleBarResult.Succeeded)
+        {
+            // 古い Windows では色の属性が無い。既定の見た目のまま続ける。
+            WriteWarning($"タイトルバーを暗い表示にできなかった: 暗い表示 0x{TitleBarResult.DarkModeHr:X8}、"
+                + $"見出しの色 0x{TitleBarResult.CaptionColorHr:X8}、文字の色 0x{TitleBarResult.TextColorHr:X8}");
         }
     }
 

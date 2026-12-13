@@ -31,8 +31,8 @@
     <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionInactiveBackground}" Color="{StaticResource ComponentHeaderBackground}" />
     <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionActiveText}" Color="{StaticResource TextColor}" />
     <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionInactiveText}" Color="{StaticResource SubTextColor}" />
-    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionActiveGrip}" Color="{StaticResource HoverBackground}" />
-    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionInactiveGrip}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionActiveGrip}" Color="Transparent" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionInactiveGrip}" Color="Transparent" />
     <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonActiveGlyph}" Color="{StaticResource TextColor}" />
     <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonInactiveGlyph}" Color="{StaticResource SubTextColor}" />
     <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonActiveHoveredBackground}" Color="{StaticResource HoverBackground}" />
@@ -64,4 +64,52 @@
     <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ControlAccentBrushKey}" Color="{StaticResource SelectionBackground}" />
     <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DockingButtonForegroundBrushKey}" Color="{StaticResource SelectionBackground}" />
     <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=PreviewBoxBorderBrushKey}" Color="{StaticResource SelectionBackground}" />
+
+    <!-- ツールウィンドウのタブ。VS2013 のテーマのパネルのスタイルが ItemContainerStyle を直に決めているため、
+         ThemeResources.ApplyTo がこのスタイルをパネルのスタイルに差し込む。選択中は上の線と PanelBackground で見分ける。 -->
+    <Style x:Key="ToolWindowTabItemStyle" TargetType="TabItem">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Background" Value="{DynamicResource TabStripBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource {ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowTabUnselectedText}}" />
+        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+        <Setter Property="ToolTip" Value="{Binding ToolTip}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Grid SnapsToDevicePixels="True">
+                        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter x:Name="Content" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                        </Border>
+                        <Border x:Name="TopLine" VerticalAlignment="Top" BorderThickness="0" BorderBrush="{DynamicResource SelectionBackgroundBrush}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="TopLine" Property="BorderThickness" Value="0,2,0,0" />
+                            <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource {ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowTabSelectedActiveText}}" />
+                            <Setter Property="Panel.ZIndex" Value="1" />
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True" />
+                                <Condition Property="IsSelected" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource {ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowTabUnselectedHoveredText}}" />
+                        </MultiTrigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <!-- タブが 1 つだけの領域では、タブを出さない（VS2013 のテーマと同じ） -->
+            <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource FindAncestor, AncestorType=TabControl}}" Value="1">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
 </ResourceDictionary>

@@ -479,7 +479,8 @@
     </Style>
 
     <!-- 木の縦の補助線。1 段（16 px）ごとに、段のまん中（開閉の矢印の真下）に 1 px の線を引く。字下げの幅を持つ要素の背景に使う。 -->
-    <DrawingBrush x:Key="TreeGuideBrush" TileMode="Tile" Viewport="0,0,16,16" ViewportUnits="Absolute" Opacity="0.4">
+    <!-- 中の色を DynamicResource で引くので凍結できない。共有すると最初に使ったスレッドの物になり、別のスレッドの窓で使えないので、使うたびに作る。 -->
+    <DrawingBrush x:Key="TreeGuideBrush" x:Shared="False" TileMode="Tile" Viewport="0,0,16,16" ViewportUnits="Absolute" Opacity="0.4">
         <DrawingBrush.Drawing>
             <DrawingGroup>
                 <GeometryDrawing Brush="Transparent">
@@ -578,8 +579,9 @@
     </Style>
 
     <!-- ===== ステータスバー ===== -->
+    <!-- 地の色は枠の色にし、項目はメニューの色の枠（MainWindow の StatusChip）で浮かせる -->
     <Style TargetType="StatusBar">
-        <Setter Property="Background" Value="{DynamicResource MenuBackgroundBrush}" />
+        <Setter Property="Background" Value="{DynamicResource BorderColorBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextColorBrush}" />
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />

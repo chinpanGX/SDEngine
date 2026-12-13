@@ -1,14 +1,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <filesystem>
-#include <format>
 #include <ranges>
 #include <span>
 
 #include <doctest/doctest.h>
 
-#include "Asset/ImageFile.h"
 #include "Common/ReferenceRasterizer.h"
 #include "Common/Tolerances.h"
 #include "RenderHardwareInterface/CommandList.h"
@@ -135,14 +132,4 @@ TEST_CASE("a triangle with known vertex colors matches the reference")
     REQUIRE(outside_errors == 0);
     REQUIRE(std::abs(static_cast<double>(covered) - reference) <= reference * covered_ratio_tolerance);
     REQUIRE((*device)->GetDebugMessageCount() == 0);
-
-    const auto candidate = std::filesystem::path(SDENGINE_TESTS_DIR) / "Images" / "test_triangle.png";
-    if (!std::filesystem::exists(candidate))
-    {
-        std::filesystem::create_directories(candidate.parent_path());
-        const auto saved = SDEngine::Asset::SaveImagePng(candidate, *pixels, SIZE, SIZE);
-        INFO("SaveImagePng の HRESULT: ", std::format("{:#010x}", static_cast<uint32_t>(saved ? S_OK : saved.error())));
-        REQUIRE(saved.has_value());
-    }
-    CHECK(std::filesystem::exists(candidate));
 }

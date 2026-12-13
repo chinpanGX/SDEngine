@@ -17,7 +17,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 3. `work/未確定事項/` が残っていても止めない（D-PH-78）。残る項目の ID（`P-`）を引く要件は、`Get-PlanReady.ps1` が「未確定で飛ばす: <まとまり> <ID> <機能名> <P-ID>」で出す。その要件は作らずに飛ばし（状態は未着手のまま）、§4 の報告に書く。
 4. worktree の状態を確かめる: `pwsh -NoProfile -File Tools/Use-Worktree.ps1 -List`（4 つの worktree のブランチ、未コミットの変更の数、main にマージ済みか）。未コミットの変更（busy）があれば、その要件の続きとして、同じ要件で `sd-requirement` を起こす（Workflow が未コミットの変更を見て続きから始める）。**worktree を新しく作らない、消さない**（D-PH-43）。無い worktree は、次の `Use-Worktree.ps1 -Slot` が作る。
 5. **ビルドは Arm64 だけ（D-ENV-17、D-ENV-19）:** 今は x64 をビルドもテストもしない（開発機で x64 の GPU のテストを動かすと PC が落ちるため）。x64 の構成（`-p:Platform=x64`、`vcvarsarm64_amd64.bat`、`Build/x64/`）は消さない。要件ごとの動作検証は Arm64 で行う。
-6. **定期テストの結果を見る（D-PH-76、D-PH-77、D-TST-36）:** 全体のテストは、平日 11:00 にタスク スケジューラの `SDEngine scheduled tests` が `Tools/Run-ScheduledTests.ps1` で回す（専用の worktree `C:\Work\SDEngine-scheduled`、ブランチ `scheduled-tests`）。`Build/scheduled-results.txt` の最後の行 `SCHEDULED <語>` を見る。
+6. **定期テストの結果を見る（D-PH-76、D-PH-77、D-TST-40）:** 全体のテストは、平日 11:00 にタスク スケジューラの `SDEngine scheduled tests` が `Tools/Run-ScheduledTests.ps1` で回す（専用の worktree `C:\Work\SDEngine-scheduled`、ブランチ `scheduled-tests`）。`Build/scheduled-results.txt` の最後の行 `SCHEDULED <語>` を見る。
    - `PASS`、`SKIP`（前の回から main が変わっていない）: なにもしない。
    - `TEST_FAIL`: FAIL は `work/タスク/未着手/` に「定期テストの FAIL を直す: ...」のファイルで足され、work にコミット済み（`New-Task.ps1`）。FAIL ごとに関係する要件で `sd-requirement` を起こし、`note` の「続き: 直す内容: <FAIL の行>」で渡して直す（保留と未検証の要件の分を除く。D-PH-33）。直しは全体を回し直さず、落ちた項目と、直しが触ったプロジェクトだけを、落ちた構成で絞って回す（D-PH-51）。直しに着手したら、タスクのファイルの `状態:` を `作業中`、`ブランチ:` を直しのブランチにする。そのブランチを `main` にマージすると、フックが「済み」にして `work/タスク/完了/` に移す。
    - `MAIN_BUSY`、`MERGE_CONFLICT`: 画像の候補のマージができなかった。次の回にやり直すので、続けて 2 回出たら報告する。

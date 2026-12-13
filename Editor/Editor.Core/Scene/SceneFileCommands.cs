@@ -92,6 +92,12 @@ public sealed class SceneFileCommands
         return !string.IsNullOrWhiteSpace(path) && OpenPath(path);
     }
 
+    /// <summary>保存の確認のあとに、このファイルを開く。確認で Cancel したとき、読めなかったときは、何もしない（false）。</summary>
+    public bool OpenSceneAt(string path)
+    {
+        return LeavePrefabMode() && _guard.ConfirmCanDiscard() && OpenPath(path);
+    }
+
     /// <summary>確認なしで、このファイルを開く。読めなかったときは <see cref="Failed"/> で知らせ、開いているシーンはそのまま。</summary>
     public bool OpenPath(string path)
     {

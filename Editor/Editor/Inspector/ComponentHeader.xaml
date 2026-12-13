@@ -59,7 +59,8 @@
     </ResourceDictionary>
     </UserControl.Resources>
 
-    <StackPanel>
+    <!-- 上の余白でコンポーネントの間をあける（最初のコンポーネントにも付け、Inspector のヘッダとの間にする） -->
+    <StackPanel Margin="0,6,0,0">
         <Border Background="{DynamicResource ComponentHeaderBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}"
                 BorderThickness="0,1,0,0" Padding="4,3">
             <Grid>

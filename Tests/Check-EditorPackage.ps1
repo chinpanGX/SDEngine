@@ -1,6 +1,6 @@
 # Tools/New-EditorPackage.ps1 を、一時フォルダに作った小さなリポジトリと、偽の Build/bin/Release で動かし、次を確かめる。
 #   - SDEngine-Editor-<コミットの短いハッシュ>/ と、同じ名前の zip ができる
-#   - ProtocolGen、.lib、.exp は入らず、サブフォルダのファイルは入る
+#   - ProtocolGen、Editor.Cli、.lib、.exp は入らず、サブフォルダのファイルは入る
 #   - ARM64 でないネイティブの dll があれば、終了コード 1 で、一式を作らない（.NET の dll は CPU を問わないので通す）
 #   - -Platform x64 なら、偽の Build/x64/bin/Release から名前の終わりが -x64 の一式を作り、ARM64 の dll があれば終了コード 1 で作らない
 # 本物の Build/ には触らない。
@@ -54,6 +54,10 @@ try {
     Write-Text 'Runtime.lib'
     Write-Text 'Runtime.exp'
     Write-Text 'ProtocolGen.dll'
+    Write-Pe 'Editor.Cli.exe' 0xAA64
+    Write-Pe 'Editor.Cli.dll' 0x014C -Managed
+    Write-Text 'Editor.Cli.deps.json'
+    Write-Text 'Editor.Cli.runtimeconfig.json'
     Write-Text 'Layout/Default.xml'
 
     $out = & pwsh -NoProfile -File $script -WorkTree $repo -NoBuild -NoSmoke 2>&1

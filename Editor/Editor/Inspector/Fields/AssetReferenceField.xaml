@@ -4,6 +4,20 @@
              AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop">
     <!-- アセット参照の欄（FR-INS-07）。名前（または None）と、選択リストを開くボタン。Project の一覧からのドロップでも割り当てる。
          DataContext は AssetReferenceFieldViewModel（並びの要素の欄にも使う）。色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <UserControl.Resources>
+        <!-- アイコンはコードポイントで書く（WPF はこのフォントの合字を組まない）。open_in_new は E89E、more_horiz は E5D3 -->
+        <FontFamily x:Key="FieldIconFont">/Fonts/#Material Symbols Outlined</FontFamily>
+        <Style x:Key="FieldIconButton" TargetType="Button" BasedOn="{StaticResource ThemedButton}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="FontFamily" Value="{StaticResource FieldIconFont}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+    </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -18,11 +32,11 @@
                        AutomationProperties.AutomationId="{Binding AutomationId}" />
         </Border>
         <!-- Material を Inspector で開く入口（FR-INS-08。S-09）。参照先が Material のときだけ出る。 -->
-        <Button Grid.Column="1" Content="Open" Padding="6,0" Margin="0,0,4,0" Click="OnOpenClick"
-                ToolTip="Open" AutomationProperties.Name="Open"
+        <Button Grid.Column="1" Content="&#xE89E;" Margin="0,0,2,0" Click="OnOpenClick"
+                ToolTip="Open in Inspector" AutomationProperties.Name="Open"
                 AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Open}">
             <Button.Style>
-                <Style TargetType="Button" BasedOn="{StaticResource ThemedButton}">
+                <Style TargetType="Button" BasedOn="{StaticResource FieldIconButton}">
                     <Setter Property="Visibility" Value="Collapsed" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding CanOpen}" Value="True">
@@ -32,8 +46,8 @@
                 </Style>
             </Button.Style>
         </Button>
-        <Button Grid.Column="2" Content="..." Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnPickClick"
-                ToolTip="Select" AutomationProperties.Name="Select"
+        <Button Grid.Column="2" Content="&#xE5D3;" Style="{StaticResource FieldIconButton}" Click="OnPickClick"
+                ToolTip="Select Asset" AutomationProperties.Name="Select"
                 AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Pick}" />
     </Grid>
 </UserControl>
