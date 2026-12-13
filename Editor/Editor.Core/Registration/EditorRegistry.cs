@@ -11,8 +11,11 @@ public sealed record CustomEditorRegistration(string ComponentType, Type ViewMod
 /// <summary>登録された PropertyDrawer 1 件。</summary>
 public sealed record PropertyDrawerRegistration(string FieldType, Type ViewModelType);
 
+/// <summary>登録されたコマンド 1 件。</summary>
+public sealed record CommandRegistration(string Id, Type CommandType);
+
 /// <summary>
-/// 属性（<see cref="EditorPanelAttribute"/>、<see cref="CustomEditorAttribute"/>、<see cref="PropertyDrawerAttribute"/>）で
+/// 属性（<see cref="EditorPanelAttribute"/>、<see cref="CustomEditorAttribute"/>、<see cref="PropertyDrawerAttribute"/>、<see cref="EditorCommandAttribute"/>）で
 /// 自己登録された型の一覧。一覧そのものにはファイルを持たず、アセンブリの型を調べて作る。
 /// </summary>
 public sealed class EditorRegistry
@@ -20,11 +23,13 @@ public sealed class EditorRegistry
     private EditorRegistry(
         IReadOnlyList<PanelRegistration> panels,
         IReadOnlyList<CustomEditorRegistration> customEditors,
-        IReadOnlyList<PropertyDrawerRegistration> propertyDrawers)
+        IReadOnlyList<PropertyDrawerRegistration> propertyDrawers,
+        IReadOnlyList<CommandRegistration> commands)
     {
         Panels = panels;
         CustomEditors = customEditors;
         PropertyDrawers = propertyDrawers;
+        Commands = commands;
     }
 
     /// <summary>パネル。ID の順。</summary>
@@ -35,6 +40,9 @@ public sealed class EditorRegistry
 
     /// <summary>PropertyDrawer。フィールドの型の名前の順。</summary>
     public IReadOnlyList<PropertyDrawerRegistration> PropertyDrawers { get; }
+
+    /// <summary>コマンド。ID の順。</summary>
+    public IReadOnlyList<CommandRegistration> Commands { get; }
 
     /// <summary>
     /// アセンブリの public な型を調べて一覧を作る。同じ ID が重なったら、ID と型の名前を書いた
@@ -51,6 +59,7 @@ public sealed class EditorRegistry
         var panels = new List<PanelRegistration>();
         var customEditors = new List<CustomEditorRegistration>();
         var drawers = new List<PropertyDrawerRegistration>();
+        var commands = new List<CommandRegistration>();
         foreach (var type in types)
         {
             if (!type.IsClass || type.IsAbstract)
@@ -70,12 +79,18 @@ public sealed class EditorRegistry
             {
                 drawers.Add(new PropertyDrawerRegistration(drawer.FieldType, type));
             }
+            var command = type.GetCustomAttribute<EditorCommandAttribute>(inherit: false);
+            if (command is not null)
+            {
+                commands.Add(new CommandRegistration(command.Id, type));
+            }
         }
 
         return new EditorRegistry(
             SortUnique(panels, item => item.Id, item => item.ViewModelType, "パネルの ID"),
             SortUnique(customEditors, item => item.ComponentType, item => item.ViewModelType, "CustomEditor の型の名前"),
-            SortUnique(drawers, item => item.FieldType, item => item.ViewModelType, "PropertyDrawer の型の名前"));
+            SortUnique(drawers, item => item.FieldType, item => item.ViewModelType, "PropertyDrawer の型の名前"),
+            SortUnique(commands, item => item.Id, item => item.CommandType, "コマンドの ID"));
     }
 
     private static List<T> SortUnique<T>(List<T> items, Func<T, string> key, Func<T, Type> type, string label)
