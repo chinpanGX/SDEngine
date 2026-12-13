@@ -23,8 +23,8 @@ namespace SDEngine::RenderHardwareInterface
         {
             D3D12_FEATURE_DATA_D3D12_OPTIONS options = {};
             D3D12_FEATURE_DATA_SHADER_MODEL shader_model = {D3D_SHADER_MODEL_6_6};
-            if (FAILED(device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options))) ||
-                FAILED(device.CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &shader_model, sizeof(shader_model))))
+            if (!QueryFeatureSupport(device, D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options)) ||
+                !QueryFeatureSupport(device, D3D12_FEATURE_SHADER_MODEL, &shader_model, sizeof(shader_model)))
             {
                 LogWarning("bindless に要る機能（Resource Binding Tier、シェーダモデル）を問い合わせられない");
                 return;
@@ -48,7 +48,7 @@ namespace SDEngine::RenderHardwareInterface
         bool QueryEnhancedBarriersSupport(ID3D12Device& device)
         {
             D3D12_FEATURE_DATA_D3D12_OPTIONS12 options = {};
-            if (FAILED(device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS12, &options, sizeof(options))))
+            if (!QueryFeatureSupport(device, D3D12_FEATURE_D3D12_OPTIONS12, &options, sizeof(options)))
             {
                 LogWarning("Enhanced Barriers の対応を問い合わせられない（従来のバリアを使う）");
                 return false;
@@ -256,18 +256,7 @@ namespace SDEngine::RenderHardwareInterface
             return std::unexpected(hr);
         }
 
-        LogBindlessSupport(*device->device.Get());
-        device->supports_enhanced_barriers = QueryEnhancedBarriersSupport(*device->device.Get());
-        // Debug Layer のコールバックを付ける前に問い合わせて持つ（後からの問い合わせは警告 989 を数えてしまう）。
-        device->raytracing_tier = LogRaytracingTier(*device->device.Get());
-        device->shader_execution_reordering = LogShaderExecutionReordering(*device->device.Get());
-
-        DXGI_ADAPTER_DESC1 adapter_desc = {};
-        device->adapter->GetDesc1(&adapter_desc);
-        device->adapter_name = ToUtf8(adapter_desc.Description);
-        device->driver_version = QueryDriverVersion(*device->adapter.Get());
-        LogInfo(std::format("GPU: {}、ドライバ: {}", device->adapter_name, device->driver_version));
-
+        // デバイスを作った直後に付ける。後ろに置くと、それまでに出たメッセージを数えずに見逃す。
         if (desc.enable_debug_layer || desc.enable_gpu_based_validation)
         {
             hr = device->device.As(&device->info_queue);
@@ -286,6 +275,16 @@ namespace SDEngine::RenderHardwareInterface
             }
             device->debug_callback_cookie = cookie;
         }
+        LogBindlessSupport(*device->device.Get());
+        device->supports_enhanced_barriers = QueryEnhancedBarriersSupport(*device->device.Get());
+        device->raytracing_tier = LogRaytracingTier(*device->device.Get());
+        device->shader_execution_reordering = LogShaderExecutionReordering(*device->device.Get());
+
+        DXGI_ADAPTER_DESC1 adapter_desc = {};
+        device->adapter->GetDesc1(&adapter_desc);
+        device->adapter_name = ToUtf8(adapter_desc.Description);
+        device->driver_version = QueryDriverVersion(*device->adapter.Get());
+        LogInfo(std::format("GPU: {}、ドライバ: {}", device->adapter_name, device->driver_version));
 
         const D3D12_COMMAND_QUEUE_DESC queue_desc = {.Type = D3D12_COMMAND_LIST_TYPE_DIRECT};
         hr = device->device->CreateCommandQueue(&queue_desc, IID_PPV_ARGS(&device->direct_queue));

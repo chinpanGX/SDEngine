@@ -36,6 +36,8 @@ namespace SDEngine::Tests
         if (this->device)
         {
             (void)this->device->WaitForIdle();
+            // 個々のテストが書き忘れても、Debug Layer のエラーと警告を見逃さない。
+            CHECK(this->device->GetDebugMessageCount() == 0);
         }
     }
 

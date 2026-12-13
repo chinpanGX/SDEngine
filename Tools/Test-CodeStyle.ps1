@@ -21,6 +21,9 @@ $markPattern = '\b(?:TODO|FIXME|TBD)\b|\bshortcut:'
 $kConstantPattern = '\bk[A-Z][a-z0-9]\w*'
 $threadPattern = 'std::j?thread\s*[({]|std::j?thread\s+\w+\s*[({]|<\s*std::j?thread\s*>\s*\('
 
+# Debug Layer messages must be fixed, not hidden: no InfoQueue filter, mute, or message-count limit.
+$debugFilterPattern = '\b(?:Push\w*(?:Storage|Retrieval)Filter|Add(?:Storage|Retrieval)FilterEntries|SetMuteDebugOutput|SetMessageCountLimit)\b|\bD3D12_INFO_QUEUE_FILTER\b|\bDXGI_INFO_QUEUE_FILTER\b'
+
 $violations = New-Object System.Collections.Generic.List[string]
 function Add-Violation([string]$path, [int]$line, [string]$kind, [string]$text) {
     $shown = $text.Trim()
@@ -123,6 +126,7 @@ try {
             if ($comment -match $urlPattern) { Add-Violation $path $number 'url-in-comment' $line }
             if ($comment -cmatch $markPattern) { Add-Violation $path $number 'work-mark' $line }
             if (($isCpp -or $isShader) -and $code -cmatch $kConstantPattern) { Add-Violation $path $number 'k-constant' $line }
+            if ($isCpp -and $code -cmatch $debugFilterPattern) { Add-Violation $path $number 'debug-layer-filter' $line }
             if ($checkThread -and $code -match $threadPattern) { Add-Violation $path $number 'direct-thread' $line }
         }
     }
