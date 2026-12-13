@@ -11,6 +11,7 @@
 #   2. Reset the branch to main (the worktree belongs to this script only; Build\ stays) and update the submodules.
 #   3. RunTests.bat Debug "" noimages and RunTests.bat Release "" noimages, and the visual tests:
 #      Test-Images.ps1 -RefreshCandidates (Debug) and Test-Images.ps1 -Configuration Release (no refresh).
+#      Test-HeapAllocations.ps1 (Release) counts the per-frame heap allocations of the scenes of the visual items.
 #      All of them run even when one fails.
 #      When both RunTests pass, New-EditorPackage.ps1 -NoBuild packs the Release output into Build\dist of this repository.
 #   4. Commit the image candidates on scheduled-tests and merge the branch into main (git merge --no-ff).
@@ -149,6 +150,14 @@ try {
         $imageOut | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("Test-Images $($ir.Label): $($Matches[1])") }
         if ($imageCode -ne 0 -and -not ($imageOut -match '^\[FAIL\]')) { $fails.Add("Test-Images $($ir.Label): exit code $imageCode") }
     }
+
+    # Release only: the count is judged there (the Debug STL allocates checking blocks).
+    Say '== 2. Test-HeapAllocations.ps1 -Configuration Release'
+    $heapOut = @(& pwsh -NoProfile -File (Join-Path $wt 'Tools\Test-HeapAllocations.ps1') -WorkTree $wt -Configuration Release 2>&1 | ForEach-Object { "$_" })
+    $heapCode = $LASTEXITCODE
+    $heapOut | Where-Object { $_ -match '^\[FAIL\]|^RESULT|not found|No visual item' } | ForEach-Object { Say $_ }
+    $heapOut | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("Test-HeapAllocations Release: $($Matches[1])") }
+    if ($heapCode -ne 0 -and -not ($heapOut -match '^\[FAIL\]')) { $fails.Add("Test-HeapAllocations Release: exit code $heapCode") }
 
     Say '== 3. image candidates'
     $merged = $true
