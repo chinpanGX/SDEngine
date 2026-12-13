@@ -448,6 +448,7 @@ TEST_CASE("the icon font is the Material Symbols set and has the glyphs for ligh
                              ((static_cast<uint32_t>(static_cast<uint8_t>(glyph[1])) & 0x3F) << 6) |
                              (static_cast<uint32_t>(static_cast<uint8_t>(glyph[2])) & 0x3F);
     CHECK(decoded == RenderPipeline::IconRenderer::GetCodepoint(RenderPipeline::OverlayIconKind::Camera));
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
 }
 
 TEST_CASE("icons are drawn at a constant screen size at the projected position of lights, cameras and volumes")

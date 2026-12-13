@@ -181,4 +181,5 @@ TEST_CASE("an image whose mips do not match the texture is rejected")
     image.mips[0].pixels.pop_back();
     CHECK_FALSE(fixture.uploader->Upload(image).has_value());
     REQUIRE(fixture.frames->EndFrame().has_value());
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
 }

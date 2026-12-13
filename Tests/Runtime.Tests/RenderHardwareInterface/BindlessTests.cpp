@@ -100,4 +100,5 @@ TEST_CASE("descriptor heap allocation returns distinct indices and reuses them o
     CHECK((*heap)->GetLiveResourceIndexCount() == 2);
     (*heap)->ReclaimResourceIndices(1);
     CHECK((*heap)->GetLiveResourceIndexCount() == 1);
+    CHECK((*device)->GetDebugMessageCount() == 0);
 }
