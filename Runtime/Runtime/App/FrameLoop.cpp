@@ -134,6 +134,13 @@ namespace SDEngine::App
                         .debug_layer_warning_count = static_cast<int32_t>(graphics.device->GetDebugWarningCount())});
             }
         }
+
+        // 撮影の依頼があるあいだだけ描くか。描くフレームの数が時間（エディタの待ち時間、フレームレート）で変わると、
+        // 時間方向にためる描画（TAA のジッタの位相、GI のキャッシュ、露出）の絵が、撮るたびに変わる。
+        bool IsCaptureLockstep(const FrameContext& context)
+        {
+            return context.options.capture_lockstep && context.connection.editor && context.debug.frame_capture;
+        }
     } // namespace
 
     std::optional<int32_t> RunFrameLoop(FrameContext& context)
@@ -146,6 +153,14 @@ namespace SDEngine::App
             {
                 break;
             }
+            if (IsCaptureLockstep(context) && !context.debug.frame_capture->HasRequest())
+            {
+                // 描かないあいだも、Debug Layer のメッセージの数をエディタへ届ける（Stats
+                // は描いたフレームの終わりにだけ送るため）。
+                UpdateStats(context, frame_start);
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                continue;
+            }
             UpdateScene(context);
             context.previous_frame = frame_start;
             if (const auto code = RenderFrame(context, frame_start))
@@ -153,6 +168,10 @@ namespace SDEngine::App
                 return code;
             }
             ++context.frame;
+            if (context.debug.frame_capture)
+            {
+                context.debug.frame_capture->EndFrame();
+            }
             if (context.connection.embedded && !context.view_tools.view_surface->IsAttached() &&
                 !context.view_tools.game_surface->IsAttached())
             {
@@ -261,7 +280,16 @@ namespace SDEngine::App
             scene.play_input.collector.Collect(debug.overlay_play_input);
         }
         scene.play_input.play_state = scene.play_controller.GetState();
-        scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame(), &scene.play_input);
+        if (IsCaptureLockstep(context))
+        {
+            // 実時間の経過時間は撮るたびに違うので、露出の適応などが毎回同じになるように固定する。
+            scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame(),
+                                     Scene::STEP_DELTA_SECONDS, &scene.play_input);
+        }
+        else
+        {
+            scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame(), &scene.play_input);
+        }
         SendPlayValues(context);
         // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く。
         // Game View は、上書きする前に抽出したメインカメラで描く。

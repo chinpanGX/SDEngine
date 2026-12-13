@@ -23,8 +23,11 @@ using SDEngine.Tests.VisualCapture;
 const int ExitOk = 0;
 const int ExitFail = 1;
 const int ExitBadArguments = 2;
-// 同期のあと、何回の Stats を待ってから撮るか。時間方向にためる描画（TAA、露出）が落ち着くのを待つ。
+// 同期のあと、Stats の何回分を待ってから撮るか。時間方向にためる描画（TAA、露出）が落ち着くのを待つ。
 const int SettleStatsCount = 3;
+// Stats の 1 回分（0.1 秒）として描くフレームの数。時間で待つと、描くフレームの数が毎回変わり、TAA のジッタの位相や
+// GI のキャッシュの進み方が変わって、同じ絵にならない。フレームの数で待つ。
+const int FramesPerSettleStats = 6;
 // render_scale の画像を描くフレームの数。TAAU の履歴がたまるのを待つ。
 const int HeadlessFrameCount = 32;
 var wait = TimeSpan.FromSeconds(60);
@@ -161,7 +164,8 @@ async Task<int> CaptureAsync(VisualShot shot)
     using var manager = RuntimeConnectionManager.CreateForRealRuntime(
         runtimeExe,
         [
-            "--debug-layer", "--gpu-validation",
+            // 撮影の依頼があるあいだだけ描かせる。依頼の前に描くフレームの数が、同期の待ち時間で変わらないようにする。
+            "--debug-layer", "--gpu-validation", "--capture-lockstep",
             .. item.AssetRoots.SelectMany(folder => new[] { "--asset-root", folder }),
             .. (shot.RenderPipelineAsset ?? item.RenderPipelineAsset) is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
         ]);
@@ -227,20 +231,15 @@ async Task<int> CaptureAsync(VisualShot shot)
 
     async Task SettleAndCaptureAsync(string name, int settleStats)
     {
-        var statsBefore = client.Events<Stats>(Stats.MessageType).Count;
-        var deadline = DateTime.UtcNow + wait;
-        while (client.Events<Stats>(Stats.MessageType).Count < statsBefore + settleStats)
-        {
-            if (DateTime.UtcNow > deadline)
-            {
-                PrintRuntimeLog(name);
-                throw new TimeoutException($"{name}: Stats が届かない（フレームが回っていない）");
-            }
-            await Task.Delay(20);
-        }
         var result = await client.AskAsync<CaptureFrame, CaptureFrameResult>(
             CaptureFrame.MessageType,
-            new CaptureFrame { ViewId = GameViewViewModel.GameViewId, Path = Path.Combine(output, name + ".png"), EditorOverlay = false },
+            new CaptureFrame
+            {
+                ViewId = GameViewViewModel.GameViewId,
+                Path = Path.Combine(output, name + ".png"),
+                EditorOverlay = false,
+                SettleFrames = settleStats * FramesPerSettleStats,
+            },
             wait);
         if (!result.Written)
         {

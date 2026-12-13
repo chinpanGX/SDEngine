@@ -139,6 +139,10 @@ namespace SDEngine
             {
                 options.gpu_validation = true;
             }
+            else if (argument == "--capture-lockstep")
+            {
+                options.capture_lockstep = true;
+            }
             else if (argument == "--path-tracer-display")
             {
                 options.path_tracer_display = true;

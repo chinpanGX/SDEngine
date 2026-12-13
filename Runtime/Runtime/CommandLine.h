@@ -41,6 +41,9 @@ namespace SDEngine
         bool debug_layer = false;
         // GPU-Based Validation は遅いので、付けたときだけ有効にする。
         bool gpu_validation = false;
+        // --editor のとき、CaptureFrame の依頼があるあいだだけ描き、1 フレームの経過時間を固定する。画像テストが、
+        // 描くフレームの数を時間でなく依頼で決めて、毎回同じ絵を撮るためのもの。
+        bool capture_lockstep = false;
         // D3D12 のデバイスを作る前に PIX の GPU キャプチャ用の DLL を読み込む。PIX が無ければ、
         // 警告を出して通常どおり動く。
         bool pix = false;

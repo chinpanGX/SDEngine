@@ -26,8 +26,14 @@ namespace SDEngine::EditorLink
         // 本文が読めない、ビューが違う、前の依頼がまだ終わっていないときは、すぐ written = false で答える。
         bool HandleMessage(const Envelope& envelope);
 
-        // 次のフレームで書く依頼があるか。
+        // 次のフレームで書く依頼があるか。settle_frames の残りがあるあいだは偽。
         [[nodiscard]] bool HasPending() const noexcept;
+
+        // 終わっていない依頼があるか（settle_frames を数えているあいだも真）。
+        [[nodiscard]] bool HasRequest() const noexcept;
+
+        // 1 フレームを描き終えるたびに呼ぶ。依頼の settle_frames の残りを 1 つ減らす。
+        void EndFrame() noexcept;
 
         // 依頼の中身。HasPending が真のときだけ呼ぶ。
         [[nodiscard]] const CaptureFrame& GetPending() const;
@@ -44,5 +50,7 @@ namespace SDEngine::EditorLink
         SendFunction send;
         std::optional<CaptureFrame> pending;
         std::optional<int64_t> pending_corr;
+        // 依頼の絵を書く前に、あと何フレーム描くか。
+        int32_t settle_frames_left = 0;
     };
 }

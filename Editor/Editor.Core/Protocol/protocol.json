@@ -1,5 +1,5 @@
 {
-  "protocolHash": "463cf30328a45c4f",
+  "protocolHash": "c263ba972b378e79",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -452,6 +452,12 @@
           "ftype": "bool",
           "meta": {},
           "name": "editorOverlay"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "settleFrames"
         }
       ],
       "kind": "qry",

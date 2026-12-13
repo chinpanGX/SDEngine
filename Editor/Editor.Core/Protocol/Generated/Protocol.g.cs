@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "463cf30328a45c4f";
+    public const string ProtocolHash = "c263ba972b378e79";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -372,6 +372,9 @@ public sealed record CaptureFrame
 
     [JsonPropertyName("editorOverlay")]
     public bool EditorOverlay { get; init; } = false;
+
+    [JsonPropertyName("settleFrames")]
+    public int SettleFrames { get; init; } = 0;
 }
 
 public sealed record CaptureFrameResult
