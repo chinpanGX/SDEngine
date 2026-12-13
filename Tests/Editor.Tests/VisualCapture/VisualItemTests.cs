@@ -169,4 +169,33 @@ public sealed class VisualItemTests
 
         Assert.Contains(expectedWord, error.Message);
     }
+
+    [Fact]
+    public void Parse_ReadsBuiltinScene()
+    {
+        var item = VisualItem.Parse(
+            "{\"variants\": [{\"name\": \"off\", \"builtin_scene\": \"test_triangle_off\"}, "
+            + "{\"name\": \"file\", \"scene\": \"a.scene\"}]}");
+
+        Assert.True(item.Shots[0].IsBuiltinScene);
+        Assert.Equal("test_triangle_off", item.Shots[0].Scene);
+        Assert.False(item.Shots[1].IsBuiltinScene);
+    }
+
+    [Theory]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"builtin_scene\": \"test_triangle\", \"scene\": \"a.scene\"}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"builtin_scene\": \"\"}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"builtin_scene\": 3}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"builtin_scene\": \"a/b.scene\"}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"builtin_scene\": \"--frames\"}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"builtin_scene\": \"test_triangle\", \"path_tracer_spp\": 16}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"builtin_scene\": \"test_triangle\", \"render_scale\": 0.5}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"builtin_scene\": \"test_triangle\", \"render_pipeline_asset\": \"a.asset\"}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"builtin_scene\": \"test_triangle\", \"steps\": [{\"name\": \"moved\", \"scene\": \"b.scene\"}]}]}")]
+    public void Parse_RejectsBrokenBuiltinScene(string json)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
+
+        Assert.Contains("builtin_scene", error.Message);
+    }
 }

@@ -146,6 +146,9 @@ namespace SDEngine
         // 各頂点は位置と RGBA の順。上から下へ増える画素座標をクリップ座標へ変換した値。
         constexpr std::array<float, 24> TRIANGLE_VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
                                                              0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
+        // 同じ位置で、色だけを 1 色（橙）にした頂点。色の補間が効いているかを、元の三角形との色の比の違いで見る。
+        constexpr std::array<float, 24> TRIANGLE_SINGLE_COLOR_VERTICES = {
+            -0.75f, 0.75f, 0, 1, 1, 0.5f, 0, 1, 0.75f, 0.5f, 0, 1, 1, 0.5f, 0, 1, 0, -0.75f, 0, 1, 1, 0.5f, 0, 1};
 
         // フレームの前後で PIX のキャプチャを始めて終える。途中で戻っても、終える。
         class PixFrameScope
@@ -213,7 +216,9 @@ namespace SDEngine
             return result;
         }
 
-        Result<TestSceneImage> RenderTriangle(Rhi::Device& device, const TestSceneRequest& request)
+        // vertices が nullptr なら、クリアだけで三角形を描かない（描いた画像と比べる基準にする）。
+        Result<TestSceneImage> RenderTriangleWith(Rhi::Device& device, const TestSceneRequest& request,
+                                                  const std::array<float, 24>* vertices)
         {
             const uint32_t frame_count = request.frame_count;
             const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
@@ -272,11 +277,14 @@ namespace SDEngine
                 if (recorded)
                 {
                     (*commands)->ClearRenderTarget(**target, TRIANGLE_CLEAR_COLOR);
-                    (*commands)->SetDescriptorHeaps(**heap);
-                    (*commands)->SetPipeline(**root, **pipeline, **target);
-                    (*commands)->SetRootConstants(TRIANGLE_VERTICES);
-                    (*commands)->SetViewportAndScissor(TRIANGLE_SIZE, TRIANGLE_SIZE);
-                    (*commands)->Draw(3);
+                    if (vertices != nullptr)
+                    {
+                        (*commands)->SetDescriptorHeaps(**heap);
+                        (*commands)->SetPipeline(**root, **pipeline, **target);
+                        (*commands)->SetRootConstants(*vertices);
+                        (*commands)->SetViewportAndScissor(TRIANGLE_SIZE, TRIANGLE_SIZE);
+                        (*commands)->Draw(3);
+                    }
                     (*commands)->CopyTextureToReadback(**target, **readback);
                     recorded = (*commands)->End();
                 }
@@ -298,6 +306,21 @@ namespace SDEngine
                 return std::unexpected(pixels.error());
             }
             return TestSceneImage{.width = TRIANGLE_SIZE, .height = TRIANGLE_SIZE, .pixels = std::move(*pixels)};
+        }
+
+        Result<TestSceneImage> RenderTriangle(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTriangleWith(device, request, &TRIANGLE_VERTICES);
+        }
+
+        Result<TestSceneImage> RenderTriangleOff(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTriangleWith(device, request, nullptr);
+        }
+
+        Result<TestSceneImage> RenderTriangleAdjust(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTriangleWith(device, request, &TRIANGLE_SINGLE_COLOR_VERTICES);
         }
 
         // 16 x 16 の既知の模様（ミップ 1 段）。4 x 4 の市松模様で、縦に 4 つの色の帯（赤、緑、青、黄）に分ける。
@@ -328,8 +351,9 @@ namespace SDEngine
         }
 
         // コードで作った既知の模様のテクスチャを TextureUploader で載せ、
-        // bindless で引いて、線形のサンプラで描く。
-        Result<TestSceneImage> RenderTexturedQuad(Rhi::Device& device, const TestSceneRequest& request)
+        // bindless で引いて、sampler_index のサンプラで描く。値が無ければ、クリアだけで板を描かない。
+        Result<TestSceneImage> RenderTexturedQuadWith(Rhi::Device& device, const TestSceneRequest& request,
+                                                      std::optional<uint32_t> sampler_index)
         {
             const uint32_t frame_count = request.frame_count;
             constexpr uint32_t SIZE = 256;
@@ -405,13 +429,16 @@ namespace SDEngine
                     Rhi::CommandList& commands = (*frames)->GetCommandList();
                     std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> constants = {};
                     constants[0] = texture.GetSrvIndex();
-                    constants[1] = Rhi::LINEAR_SAMPLER_INDEX;
                     commands.ClearRenderTarget(**target, CLEAR_COLOR);
-                    commands.SetDescriptorHeaps(**heap);
-                    commands.SetPipeline(**root, **pipeline, **target);
-                    commands.SetRootConstants(std::span<const uint32_t>(constants));
-                    commands.SetViewportAndScissor(SIZE, SIZE);
-                    commands.Draw(6);
+                    if (sampler_index)
+                    {
+                        constants[1] = *sampler_index;
+                        commands.SetDescriptorHeaps(**heap);
+                        commands.SetPipeline(**root, **pipeline, **target);
+                        commands.SetRootConstants(std::span<const uint32_t>(constants));
+                        commands.SetViewportAndScissor(SIZE, SIZE);
+                        commands.Draw(6);
+                    }
                     commands.CopyTextureToReadback(**target, **readback);
                     recorded = (*frames)->EndFrame();
                 }
@@ -437,9 +464,24 @@ namespace SDEngine
             return TestSceneImage{.width = SIZE, .height = SIZE, .pixels = std::move(*pixels)};
         }
 
+        Result<TestSceneImage> RenderTexturedQuad(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTexturedQuadWith(device, request, Rhi::LINEAR_SAMPLER_INDEX);
+        }
+
+        Result<TestSceneImage> RenderTexturedQuadOff(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTexturedQuadWith(device, request, std::nullopt);
+        }
+
+        Result<TestSceneImage> RenderTexturedQuadAdjust(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTexturedQuadWith(device, request, Rhi::POINT_SAMPLER_INDEX);
+        }
+
         // 3 パス（描く → 反転 → 出力へ写す）を Render Graph で組んで描く。出力先は ImportTexture で宣言し、
-        // ヘッドレスの描画先を SetImportedTexture で結ぶ。
-        Result<TestSceneImage> RenderRenderGraph(Rhi::Device& device, const TestSceneRequest& request)
+        // ヘッドレスの描画先を SetImportedTexture で結ぶ。invert が false なら、反転のパスを外した 2 パスにする。
+        Result<TestSceneImage> RenderRenderGraphWith(Rhi::Device& device, const TestSceneRequest& request, bool invert)
         {
             const uint32_t frame_count = request.frame_count;
             const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
@@ -581,25 +623,31 @@ namespace SDEngine
                         list.SetViewportAndScissor(TRIANGLE_SIZE, TRIANGLE_SIZE);
                         list.Draw(3);
                     });
-                graph.AddPass(
-                    "Invert",
-                    [&a, &b](RenderGraph::RenderGraphBuilder& builder) {
-                        builder.Read(a);
-                        b = builder.Create(
-                            "B", {.width = TRIANGLE_SIZE, .height = TRIANGLE_SIZE, .format = Rhi::Format::Rgba8Unorm});
-                        builder.Write(b);
-                    },
-                    [&draw_full_screen, invert_pointer, &a, &b](RenderGraph::RenderGraphContext& context) {
-                        draw_full_screen(context, *invert_pointer, a, b, DEFAULT_CLEAR_COLOR);
-                    });
+                if (invert)
+                {
+                    graph.AddPass(
+                        "Invert",
+                        [&a, &b](RenderGraph::RenderGraphBuilder& builder) {
+                            builder.Read(a);
+                            b = builder.Create(
+                                "B",
+                                {.width = TRIANGLE_SIZE, .height = TRIANGLE_SIZE, .format = Rhi::Format::Rgba8Unorm});
+                            builder.Write(b);
+                        },
+                        [&draw_full_screen, invert_pointer, &a, &b](RenderGraph::RenderGraphContext& context) {
+                            draw_full_screen(context, *invert_pointer, a, b, DEFAULT_CLEAR_COLOR);
+                        });
+                }
+                const RenderGraph::TextureHandle& copied = invert ? b : a;
                 graph.AddPass(
                     "CopyToOutput",
-                    [&b, imported_output](RenderGraph::RenderGraphBuilder& builder) {
-                        builder.Read(b);
+                    [&copied, imported_output](RenderGraph::RenderGraphBuilder& builder) {
+                        builder.Read(copied);
                         builder.Write(imported_output);
                     },
-                    [&draw_full_screen, quad_pointer, &b, imported_output](RenderGraph::RenderGraphContext& context) {
-                        draw_full_screen(context, *quad_pointer, b, imported_output, TRIANGLE_CLEAR_COLOR);
+                    [&draw_full_screen, quad_pointer, &copied,
+                     imported_output](RenderGraph::RenderGraphContext& context) {
+                        draw_full_screen(context, *quad_pointer, copied, imported_output, TRIANGLE_CLEAR_COLOR);
                     });
 
                 graph.Compile();
@@ -639,6 +687,16 @@ namespace SDEngine
                 return std::unexpected(pixels.error());
             }
             return TestSceneImage{.width = TRIANGLE_SIZE, .height = TRIANGLE_SIZE, .pixels = std::move(*pixels)};
+        }
+
+        Result<TestSceneImage> RenderRenderGraph(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderRenderGraphWith(device, request, true);
+        }
+
+        Result<TestSceneImage> RenderRenderGraphOff(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderRenderGraphWith(device, request, false);
         }
 
         std::optional<std::filesystem::path>& DataDirectoryOverride()
@@ -2466,9 +2524,13 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 64> TEST_SCENES = {
+        constexpr std::array<TestScene, 69> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
+             {"test_triangle_off", &RenderTriangleOff},
+             {"test_triangle_adjust", &RenderTriangleAdjust},
              {"test_textured_quad", &RenderTexturedQuad},
+             {"test_textured_quad_off", &RenderTexturedQuadOff},
+             {"test_textured_quad_adjust", &RenderTexturedQuadAdjust},
              {"test_sponza", &RenderSponza},
              {"test_primitives", &RenderPrimitives},
              {"test_furnace", &RenderFurnace},
@@ -2479,6 +2541,7 @@ namespace SDEngine
              {"test_volume_gizmo", &RenderVolumeGizmoScene},
              {"test_placement", &RenderPlacementScene},
              {"test_render_graph", &RenderRenderGraph},
+             {"test_render_graph_off", &RenderRenderGraphOff},
              {"test_clustered_lights", &RenderClusteredLights},
              {"test_shadows", &RenderShadows},
              {"test_pcss", &RenderPcss},

@@ -66,7 +66,8 @@ try {
             else {
                 # The same size, asset roots and settings as the capture of this variant, so the counted frame is
                 # the one the visual test looks at. A relative --asset-root is read from Tests/Data, so it is absolute.
-                $arguments = @('--scene', (Join-Path $WorkTree $variant.scene), '--count-allocations',
+                # A built-in scene is a name, not a file.
+                $arguments = @('--scene', ($variant.builtin_scene ?? (Join-Path $WorkTree $variant.scene)), '--count-allocations',
                     '--resolution', "$($item.width ?? 640)x$($item.height ?? 360)")
                 foreach ($folder in @($item.capture.asset_roots)) { if ($folder) { $arguments += @('--asset-root', (Join-Path $WorkTree $folder)) } }
                 $pipeline = $variant.render_pipeline_asset ?? $item.capture.render_pipeline_asset

@@ -25,6 +25,13 @@ public sealed record VisualShot(string Name, string Scene)
 
     /// <summary>Runtime に --upscaler で渡す方式（taau、fsr、dlss、xess）。<see cref="RenderScale"/> と一緒に書く。無ければ null。</summary>
     public string? Upscaler { get; init; }
+
+    /// <summary>
+    /// true なら、<see cref="VisualShot.Scene"/> はファイルでなく Runtime.exe の組み込みのシーンの名前で、
+    /// エディタの経路でなく、ヘッドレス（Runtime.exe --scene 名前）で描いた画像にする。
+    /// シーンのシリアライズとエディタの経路を通さずに、RHI と RenderGraph を直接確かめるために使う。
+    /// </summary>
+    public bool IsBuiltinScene { get; init; }
 }
 
 /// <summary>続けて撮る 1 枚。<paramref name="SettleStats"/> は、差を送ってから撮るまでに待つ Stats の数（0 なら、すぐ撮る）。</summary>
@@ -154,7 +161,24 @@ public sealed class VisualItem
                 {
                     throw new InvalidDataException($"variants の name が重なっている: {name}");
                 }
-                if (!variant.TryGetProperty("scene", out var scene))
+                var isBuiltinScene = variant.TryGetProperty("builtin_scene", out var builtinScene);
+                if (isBuiltinScene)
+                {
+                    // 名前は Runtime.exe の引数にそのまま渡る。パスやオプションに読める文字を通さない。
+                    var builtinName = builtinScene.ValueKind == JsonValueKind.String ? builtinScene.GetString()! : "";
+                    if (builtinName.Length == 0 || !builtinName.All(letter => char.IsAsciiLetterOrDigit(letter) || letter == '_'))
+                    {
+                        throw new InvalidDataException($"variants の {name} の builtin_scene は、英数字と _ の名前で書く: {builtinName}");
+                    }
+                    // 組み込みのシーンは、起動ごとに決まった 1 枚を描く。ファイルのシーン向けの指定は効かない。
+                    var conflict = new[] { "scene", "steps", "path_tracer_spp", "render_scale", "upscaler", "render_pipeline_asset" }
+                        .FirstOrDefault(key => variant.TryGetProperty(key, out _));
+                    if (conflict is not null)
+                    {
+                        throw new InvalidDataException($"variants の {name} は、builtin_scene と {conflict} を一緒に持てない");
+                    }
+                }
+                if (!variant.TryGetProperty("scene", out var scene) && !isBuiltinScene)
                 {
                     throw new InvalidDataException($"variants の {name} に scene が無い");
                 }
@@ -231,8 +255,11 @@ public sealed class VisualItem
                         throw new InvalidDataException($"variants の {name} の upscaler は、render_scale と一緒に書く");
                     }
                 }
-                shots.Add(new VisualShot(name, ReadRepositoryPath(scene, $"variants の {name} の scene"))
+                shots.Add(new VisualShot(
+                    name,
+                    isBuiltinScene ? builtinScene.GetString()! : ReadRepositoryPath(scene, $"variants の {name} の scene"))
                 {
+                    IsBuiltinScene = isBuiltinScene,
                     Steps = steps.Count > 0 ? steps : Array.Empty<VisualStep>(),
                     PathTracerSpp = pathTracerSpp,
                     RenderScale = renderScale,

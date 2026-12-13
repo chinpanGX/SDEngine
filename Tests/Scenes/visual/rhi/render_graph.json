@@ -1,0 +1,12 @@
+{
+  "regions": "Tests/Scenes/visual/rhi/rhi.regions.json",
+  "width": 256,
+  "height": 256,
+  "variants": [
+    {"name": "off", "builtin_scene": "test_render_graph_off"},
+    {"name": "on", "builtin_scene": "test_render_graph"}
+  ],
+  "responses": [
+    {"region": "outside", "metric": "luminance_mean", "order": ["off", "on"]}
+  ]
+}
