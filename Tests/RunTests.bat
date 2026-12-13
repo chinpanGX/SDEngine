@@ -23,7 +23,7 @@ set "CONFIG=%~1"
 if "%CONFIG%"=="" set "CONFIG=Debug"
 rem 2nd argument: filter for the L2 UI automation (dotnet test --filter). "none" skips it (D-PH-33). Empty = run all.
 set "UI_FILTER=%~2"
-rem 3rd argument: "noimages" skips the L2 image tests (the Release run at the end of a group, D-PH-51).
+rem 3rd argument: "noimages" skips the L2 image tests (the scheduled tests run Debug and Release with it, D-PH-76, D-PH-77).
 set "IMAGE_MODE=%~3"
 rem 4th argument: build target, ARM64 (default) or x64. x64 runs on the ARM64 machine under emulation.
 set "PLATFORM=%~4"
@@ -464,7 +464,7 @@ goto :l2done
 set "FAILED=1"
 goto :l2done
 :skipimages
->> "%OUT%" echo [SKIP] L2 image tests - noimages (Release at the end of a group runs L0 and L1 only, D-PH-51)
+>> "%OUT%" echo [SKIP] L2 image tests - noimages (the visual tests run in Tools\Test-Images.ps1, D-TST-40)
 set "IMAGES_SKIPPED=1"
 :l2done
 
