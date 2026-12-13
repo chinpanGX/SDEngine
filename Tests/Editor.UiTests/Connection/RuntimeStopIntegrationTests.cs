@@ -44,6 +44,14 @@ public sealed class RuntimeStopIntegrationTests : IDisposable
             BuildOutput.RepositoryRoot, "Editor", "Editor.Core", "Protocol", "schema.json")));
     }
 
+    private static void AddEntity(SceneDocument scene, SchemaDocument schema)
+    {
+        scene.CreateEntity(EntityId.NewId(), null, int.MaxValue, [
+            ComponentData.CreateDefault(schema, "EntityInfo"),
+            ComponentData.CreateDefault(schema, "Transform"),
+        ]);
+    }
+
     [Fact]
     public async Task KillingTheRuntime_KeepsEditorDataDigestAndSaveReload()
     {
@@ -56,8 +64,11 @@ public sealed class RuntimeStopIntegrationTests : IDisposable
         manager.AttachSync(session);
         manager.Start();
         await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
+        // 読み込んだままではなく、保存していない編集がある状態で落とす（失われるとしたら、この編集）。
+        var loaded = SceneDigest.Compute(scene, schema);
+        AddEntity(scene, schema);
         var before = SceneDigest.Compute(scene, schema);
-        Assert.True(before.EntityCount > 0);
+        Assert.NotEqual(loaded, before);
 
         var killed = Stopwatch.StartNew();
         manager.Process!.Kill();
@@ -77,12 +88,21 @@ public sealed class RuntimeStopIntegrationTests : IDisposable
         serializer.Load(saved, reloaded);
         Assert.Equal(before, SceneDigest.Compute(reloaded, schema));
 
+        // 止まっている間も、編集と保存ができる。
+        AddEntity(scene, schema);
+        var editedWhileStopped = SceneDigest.Compute(scene, schema);
+        Assert.NotEqual(before, editedWhileStopped);
+        serializer.Save(scene, saved);
+        var reloadedAfterEdit = new SceneDocument();
+        serializer.Load(saved, reloadedAfterEdit);
+        Assert.Equal(editedWhileStopped, SceneDigest.Compute(reloadedAfterEdit, schema));
+
         // ボタン（RestartCommand）で、Connected に戻る。全体送りがやり直され、データは同じまま。
         var restarted = Stopwatch.StartNew();
         manager.RestartCommand.Execute(null);
         await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
         TestLog.Record("再起動から Connected までの時間", restarted.Elapsed);
-        Assert.Equal(before, SceneDigest.Compute(scene, schema));
+        Assert.Equal(editedWhileStopped, SceneDigest.Compute(scene, schema));
     }
 
     [Fact]

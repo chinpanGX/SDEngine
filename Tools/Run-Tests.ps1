@@ -25,7 +25,7 @@ param(
     # 2nd argument of RunTests.bat: dotnet test --filter for the L2 UI automation, or 'none'. Empty = run all.
     [string]$Filter = '',
 
-    # 3rd argument of RunTests.bat 'noimages': skip the L2 image tests (the Release run at the end of a group, D-PH-51).
+    # 3rd argument of RunTests.bat 'noimages': skip the L2 image tests (the scheduled tests run Debug and Release with it).
     [switch]$NoImages,
 
     # 4th argument of RunTests.bat: the build target. x64 runs under emulation on the ARM64 machine.
