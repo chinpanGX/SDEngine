@@ -1295,8 +1295,9 @@ namespace SDEngine
             }
             RenderPipeline::MaterialCache* material_pointer = material_cache->get();
             Rhi::Texture* depth_pointer = depth->get();
-            // アップスケールの履歴（出力の大きさ）。最後の WaitIdle まで生きる。
-            RenderPipeline::TemporalHistory upscale_history;
+            // このビューの履歴。アップスケールでは出力の大きさ、それ以外では SSR が拾う前のフレームの色。
+            // 最後の WaitIdle まで生きる。
+            RenderPipeline::TemporalHistory view_history;
             ModelLibrary* library_pointer = &library;
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
             const RenderPipeline::VolumeStack* volume_pointer =
@@ -1504,7 +1505,13 @@ namespace SDEngine
                     {
                         render_view.output_width = WIDTH;
                         render_view.output_height = HEIGHT;
-                        render_view.temporal_history = &upscale_history;
+                        render_view.temporal_history = &view_history;
+                    }
+                    else if (render_view.anti_aliasing != RenderPipeline::AntiAliasingMode::TemporalAntiAliasing)
+                    {
+                        // 履歴が無いと SSR のパスが足されない。TAA のカメラには渡さない（渡すと TAA
+                        // が掛かり、ヘッドレスの今までの絵が変わるため）。
+                        render_view.temporal_history = &view_history;
                     }
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
@@ -1588,7 +1595,9 @@ namespace SDEngine
                                                                final_input, WIDTH, HEIGHT);
                     }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
-                    if (averager && frame == 0)
+                    // パスの一覧は、平均する初めのフレームで取る。フレーム 0 は前のフレームの履歴が
+                    // 無く、履歴を読むパス（SSR など）がグラフに入らないため。
+                    if (averager && frame == std::min(capture->discard_frames, request.frame_count - 1))
                     {
                         std::vector<std::string> names;
                         std::vector<std::string> culled_names;

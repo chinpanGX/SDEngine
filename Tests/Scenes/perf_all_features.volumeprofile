@@ -1,0 +1,394 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "VolumeProfile"
+  components:
+  - {fileID: 11400001}
+  - {fileID: 11400002}
+  - {fileID: 11400003}
+  - {fileID: 11400004}
+  - {fileID: 11400005}
+  - {fileID: 11400006}
+  - {fileID: 11400007}
+  - {fileID: 11400008}
+  - {fileID: 11400009}
+  - {fileID: 11400010}
+  - {fileID: 11400011}
+  - {fileID: 11400012}
+  - {fileID: 11400013}
+  - {fileID: 11400014}
+  - {fileID: 11400015}
+  - {fileID: 11400016}
+  - {fileID: 11400017}
+  - {fileID: 11400018}
+  - {fileID: 11400019}
+  - {fileID: 11400020}
+  - {fileID: 11400021}
+  - {fileID: 11400022}
+  - {fileID: 11400023}
+--- !u!114 &11400001
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "SurfaceCacheGlobalIllumination"
+  m_Active: 1
+  m_State:
+    m_OverrideState: 1
+    m_Value: 1
+--- !u!114 &11400002
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "ScreenSpaceAmbientOcclusion"
+  m_Active: 1
+  m_Intensity:
+    m_OverrideState: 1
+    m_Value: 1
+  m_Radius:
+    m_OverrideState: 1
+    m_Value: 0.5
+--- !u!114 &11400003
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "ScreenSpaceReflection"
+  m_Active: 1
+  m_Mode:
+    m_OverrideState: 1
+    m_Value: 1
+  m_ReflectionStrength:
+    m_OverrideState: 1
+    m_Value: 1
+--- !u!114 &11400004
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "ContactShadows"
+  m_Active: 1
+  m_Enable:
+    m_OverrideState: 1
+    m_Value: 1
+  m_Opacity:
+    m_OverrideState: 1
+    m_Value: 1
+  m_Length:
+    m_OverrideState: 1
+    m_Value: 0.15
+--- !u!114 &11400005
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "Bloom"
+  m_Active: 1
+  m_Threshold:
+    m_OverrideState: 1
+    m_Value: 0.8
+  m_Intensity:
+    m_OverrideState: 1
+    m_Value: 1.5
+  m_Scatter:
+    m_OverrideState: 1
+    m_Value: 0.7
+  m_DirtTexture:
+    m_OverrideState: 1
+    m_Value: {fileID: 2800000, guid: 6a00000000000000000000000000f201, type: 3}
+  m_DirtIntensity:
+    m_OverrideState: 1
+    m_Value: 2
+--- !u!114 &11400006
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "ScreenSpaceLensFlare"
+  m_Active: 1
+  m_Intensity:
+    m_OverrideState: 1
+    m_Value: 3
+  m_StreaksIntensity:
+    m_OverrideState: 1
+    m_Value: 1
+--- !u!114 &11400007
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "DepthOfField"
+  m_Active: 1
+  m_Mode:
+    m_OverrideState: 1
+    m_Value: 2
+  m_FocusDistance:
+    m_OverrideState: 1
+    m_Value: 6.2
+  m_Aperture:
+    m_OverrideState: 1
+    m_Value: 1.4
+  m_FocalLength:
+    m_OverrideState: 1
+    m_Value: 50
+--- !u!114 &11400008
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "MotionBlur"
+  m_Active: 1
+  m_Mode:
+    m_OverrideState: 1
+    m_Value: 0
+  m_Quality:
+    m_OverrideState: 1
+    m_Value: 2
+  m_Intensity:
+    m_OverrideState: 1
+    m_Value: 1
+--- !u!114 &11400009
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "PaniniProjection"
+  m_Active: 1
+  m_Distance:
+    m_OverrideState: 1
+    m_Value: 1
+  m_CropToFit:
+    m_OverrideState: 1
+    m_Value: 1
+--- !u!114 &11400010
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "ChromaticAberration"
+  m_Active: 1
+  m_Intensity:
+    m_OverrideState: 1
+    m_Value: 0.6
+--- !u!114 &11400011
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "LensDistortion"
+  m_Active: 1
+  m_Intensity:
+    m_OverrideState: 1
+    m_Value: 0.5
+--- !u!114 &11400012
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "Vignette"
+  m_Active: 1
+  m_Intensity:
+    m_OverrideState: 1
+    m_Value: 0.5
+  m_Smoothness:
+    m_OverrideState: 1
+    m_Value: 0.4
+--- !u!114 &11400013
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "FilmGrain"
+  m_Active: 1
+  m_Type:
+    m_OverrideState: 1
+    m_Value: 2
+  m_Intensity:
+    m_OverrideState: 1
+    m_Value: 0.6
+  m_Response:
+    m_OverrideState: 1
+    m_Value: 0.8
+--- !u!114 &11400014
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "ColorLookup"
+  m_Active: 1
+  m_Texture:
+    m_OverrideState: 1
+    m_Value: {fileID: 2800000, guid: 6a00000000000000000000000000f301, type: 3}
+  m_Contribution:
+    m_OverrideState: 1
+    m_Value: 1
+--- !u!114 &11400015
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "Tonemapping"
+  m_Active: 1
+  m_Mode:
+    m_OverrideState: 1
+    m_Value: 2
+--- !u!114 &11400016
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "ColorAdjustments"
+  m_Active: 1
+  m_PostExposure:
+    m_OverrideState: 1
+    m_Value: 0.5
+  m_Contrast:
+    m_OverrideState: 1
+    m_Value: 30
+  m_ColorFilter:
+    m_OverrideState: 1
+    m_Value: {r: 1, g: 0.9, b: 0.8, a: 1}
+  m_HueShift:
+    m_OverrideState: 1
+    m_Value: 20
+  m_Saturation:
+    m_OverrideState: 1
+    m_Value: 30
+--- !u!114 &11400017
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "ChannelMixer"
+  m_Active: 1
+  m_RedOutRedIn:
+    m_OverrideState: 1
+    m_Value: 60
+  m_RedOutGreenIn:
+    m_OverrideState: 1
+    m_Value: 40
+--- !u!114 &11400018
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "LiftGammaGain"
+  m_Active: 1
+  m_Lift:
+    m_OverrideState: 1
+    m_Value: {x: 1, y: 0.9, z: 1.1, w: 0.05}
+  m_Gamma:
+    m_OverrideState: 1
+    m_Value: {x: 1.2, y: 1, z: 0.9, w: 0}
+  m_Gain:
+    m_OverrideState: 1
+    m_Value: {x: 1.15, y: 1, z: 0.85, w: 0}
+--- !u!114 &11400019
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "ShadowsMidtonesHighlights"
+  m_Active: 1
+  m_Shadows:
+    m_OverrideState: 1
+    m_Value: {x: 1.3, y: 1, z: 1, w: 0}
+  m_Midtones:
+    m_OverrideState: 1
+    m_Value: {x: 1, y: 0.8, z: 1, w: 0}
+  m_Highlights:
+    m_OverrideState: 1
+    m_Value: {x: 1, y: 1, z: 1.2, w: 0}
+--- !u!114 &11400020
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "SplitToning"
+  m_Active: 1
+  m_Shadows:
+    m_OverrideState: 1
+    m_Value: {r: 0.3, g: 0.4, b: 0.7, a: 1}
+  m_Highlights:
+    m_OverrideState: 1
+    m_Value: {r: 0.8, g: 0.6, b: 0.35, a: 1}
+  m_Balance:
+    m_OverrideState: 1
+    m_Value: 25
+--- !u!114 &11400021
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "AerialPerspective"
+  m_Active: 1
+  m_Enabled:
+    m_OverrideState: 1
+    m_Value: 1
+--- !u!114 &11400022
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "ColorCurves"
+  m_Active: 1
+  m_Master:
+    m_OverrideState: 1
+    m_Value:
+      m_Curve:
+      - time: 0
+        value: 0
+        inSlope: 1
+        outSlope: 1
+      - time: 0.5
+        value: 0.6
+        inSlope: 1
+        outSlope: 1
+      - time: 1
+        value: 1
+        inSlope: 1
+        outSlope: 1
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+  m_HueVsHue:
+    m_OverrideState: 1
+    m_Value:
+      m_Curve:
+      - time: 0
+        value: 0.5
+        inSlope: 0
+        outSlope: 0
+      - time: 0.5
+        value: 0.55
+        inSlope: 0
+        outSlope: 0
+      - time: 1
+        value: 0.5
+        inSlope: 0
+        outSlope: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+  m_HueVsSat:
+    m_OverrideState: 1
+    m_Value:
+      m_Curve:
+      - time: 0
+        value: 0.5
+        inSlope: 0
+        outSlope: 0
+      - time: 0.5
+        value: 0.65
+        inSlope: 0
+        outSlope: 0
+      - time: 1
+        value: 0.5
+        inSlope: 0
+        outSlope: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+  m_SatVsSat:
+    m_OverrideState: 1
+    m_Value:
+      m_Curve:
+      - time: 0
+        value: 0.5
+        inSlope: 0
+        outSlope: 0
+      - time: 0.5
+        value: 0.6
+        inSlope: 0
+        outSlope: 0
+      - time: 1
+        value: 0.5
+        inSlope: 0
+        outSlope: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+  m_LumVsSat:
+    m_OverrideState: 1
+    m_Value:
+      m_Curve:
+      - time: 0
+        value: 0.5
+        inSlope: 0
+        outSlope: 0
+      - time: 0.5
+        value: 0.6
+        inSlope: 0
+        outSlope: 0
+      - time: 1
+        value: 0.5
+        inSlope: 0
+        outSlope: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+--- !u!114 &11400023
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "WhiteBalance"
+  m_Active: 1
+  m_Temperature:
+    m_OverrideState: 1
+    m_Value: 20
+  m_Tint:
+    m_OverrideState: 1
+    m_Value: 10

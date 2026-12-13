@@ -1,8 +1,10 @@
 {
-  "description": "Surface Cache GI までの機能を有効にした test_sponza（1080p）。GTAO と Surface Cache GI は Volume で有効にする。",
+  "description": "Surface Cache GI までの機能を有効にした test_sponza（1080p）。Volume の上書きが無いと効かない機能（Surface Cache GI、GTAO、Screen Space Reflection、Contact Shadows、空気遠近、ポストプロセスの各効果）は Volume で有効にする。--asset-root は、Bloom の汚れと Color Lookup のテクスチャを GUID で引くため。",
   "arguments": [
     "--scene", "test_sponza",
     "--resolution", "1920x1080",
-    "--volume-profile", "Tests/Scenes/gtao_and_scgi.volumeprofile"
+    "--volume-profile", "Tests/Scenes/perf_all_features.volumeprofile",
+    "--asset-root", "Material",
+    "--asset-root", "PostProcess"
   ]
 }
