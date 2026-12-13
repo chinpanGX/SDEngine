@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Assets;
@@ -56,6 +57,7 @@ public static class VolumeProfileCommands
         return new ReplaceContentCommand(document, loaded);
     }
 
+    [EditorCommand("VolumeProfile.ReplaceContent")]
     private sealed class ReplaceContentCommand : IUndoableCommand
     {
         private readonly VolumeProfileDocument _document;
@@ -82,6 +84,7 @@ public static class VolumeProfileCommands
         }
     }
 
+    [EditorCommand("VolumeProfile.SetParameter")]
     private sealed class SetParameterCommand : IMergeableCommand
     {
         private readonly VolumeProfileDocument _document;
@@ -128,6 +131,7 @@ public static class VolumeProfileCommands
         }
     }
 
+    [EditorCommand("VolumeProfile.SetActive")]
     private sealed class SetActiveCommand : IUndoableCommand
     {
         private readonly VolumeProfileDocument _document;
@@ -155,6 +159,7 @@ public static class VolumeProfileCommands
         }
     }
 
+    [EditorCommand("VolumeProfile.AddComponent")]
     private sealed class AddComponentCommand : IUndoableCommand
     {
         private readonly VolumeProfileDocument _document;
@@ -179,6 +184,7 @@ public static class VolumeProfileCommands
         }
     }
 
+    [EditorCommand("VolumeProfile.RemoveComponent")]
     private sealed class RemoveComponentCommand : IUndoableCommand
     {
         private readonly VolumeProfileDocument _document;

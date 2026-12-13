@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Undo;
 
@@ -586,6 +587,7 @@ public sealed class PrefabApplyRevert(
     // Prefab のファイルの文字列（Revert は null）と、作り直したインスタンスの形。Undo と Redo は、これを入れ替える。
     private sealed record State(string? FullPath, string? Text, List<InstanceState> Instances);
 
+    [EditorCommand("Prefab.Swap")]
     private sealed class SwapCommand(PrefabApplyRevert owner, string name, State before, State after) : IUndoableCommand
     {
         public string Name => name;

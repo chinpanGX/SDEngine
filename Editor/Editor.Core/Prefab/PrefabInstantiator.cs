@@ -1,6 +1,7 @@
 using System.Numerics;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Undo;
@@ -116,6 +117,7 @@ public sealed class PrefabInstantiator(
     }
 
     /// <summary>展開したインスタンスを、親の末尾に作る。Undo は、根ごと消す。</summary>
+    [EditorCommand("Prefab.Place")]
     private sealed class PlaceCommand(SceneDocument document, string name, EntityId? parent, IReadOnlyList<EntityData> built)
         : IUndoableCommand
     {

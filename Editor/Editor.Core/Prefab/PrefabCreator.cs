@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Undo;
 
@@ -215,6 +216,7 @@ public sealed class PrefabCreator(
     }
 
     /// <summary>元の部分木を消して、展開したインスタンスを同じ場所に作る。Undo は、同じ ID とつながりで元の部分木を作り直す。</summary>
+    [EditorCommand("Prefab.Link")]
     private sealed class LinkCommand(SceneDocument document, EntityId root, IReadOnlyList<EntityData> built) : IUndoableCommand
     {
         private List<Saved>? _saved;

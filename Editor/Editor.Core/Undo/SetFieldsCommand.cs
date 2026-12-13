@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Prefab;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Sync;
 
 namespace SDEngine.Editor.Core.Undo;
@@ -12,6 +13,7 @@ namespace SDEngine.Editor.Core.Undo;
 /// Prefab のインスタンスの中のエンティティなら、変えたフィールドを上書きに入れ、Undo で上書きも戻す。
 /// 値は複製で持つ（呼んだ側が後で値を変えても、Undo の値は変わらない）。前の値は、<see cref="Do"/> の直前の値を複製して控える。
 /// </summary>
+[EditorCommand("SetFields")]
 public sealed class SetFieldsCommand : IMergeableCommand
 {
     private readonly SceneDocument _document;

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 
 namespace SDEngine.Editor.Core.Undo;
 
@@ -11,6 +12,7 @@ namespace SDEngine.Editor.Core.Undo;
 /// ランタイムへは 1 つの <c>Batch</c> で送る（変更のまとまり）。
 /// 写し方（GUID、名前、付け替えたコンポーネント）は最初の <see cref="Do"/> で決めて覚え、Redo は同じ GUID で作り直す。Undo は写したものを消す。
 /// </summary>
+[EditorCommand("DuplicateEntities")]
 public sealed class DuplicateEntitiesCommand : IUndoableCommand
 {
     private readonly SceneDocument _document;

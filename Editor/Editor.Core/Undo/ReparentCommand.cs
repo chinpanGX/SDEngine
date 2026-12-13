@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 
 namespace SDEngine.Editor.Core.Undo;
 
@@ -13,6 +14,7 @@ namespace SDEngine.Editor.Core.Undo;
 /// 親子の変更とローカルの Transform の変更は、1 つの変更のまとまり（<see cref="SceneDocument.BeginChangeGroup"/>）にする
 /// （ランタイムへは 1 つの <c>Batch</c> で送る）。前の親、位置、ローカルの Transform を控えて、Undo で戻す。
 /// </summary>
+[EditorCommand("Reparent")]
 public sealed class ReparentCommand : IUndoableCommand
 {
     private static readonly string[] TransformFields = ["localPosition", "localRotation", "localScale"];

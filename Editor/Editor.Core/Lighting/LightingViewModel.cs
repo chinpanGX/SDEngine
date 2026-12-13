@@ -116,6 +116,7 @@ public sealed partial class LightingViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ReflectionIntensity));
     }
 
+    [EditorCommand("Lighting.Environment")]
     private sealed class EnvironmentCommand(SceneDocument scene, string name, EnvironmentSettings before, EnvironmentSettings after) : IUndoableCommand
     {
         public string Name => name;

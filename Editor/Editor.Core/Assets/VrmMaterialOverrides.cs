@@ -182,11 +182,7 @@ public sealed class VrmMaterialOverrides : ISavableAsset
         {
             throw new IOException($"{Path.GetFileName(_metaPath)} が無いか読めないので、マテリアルの上書きを保存できない。");
         }
-        var items = _overrides.Keys.Union(_textureOverrides.Keys).Order().Select(index => new MetaVrmMaterialOverride(
-            index,
-            _overrides.TryGetValue(index, out var values) ? values : [],
-            _textureOverrides.TryGetValue(index, out var textures) ? textures : []));
-        var next = _meta.WithVrmMaterialOverrides(items);
+        var next = WithOverrides(_meta);
         File.WriteAllText(_metaPath, next.Write(), new UTF8Encoding(false));
         _meta = next;
         if (_dirty)
@@ -194,6 +190,18 @@ public sealed class VrmMaterialOverrides : ISavableAsset
             _dirty = false;
             DirtyChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    /// <summary>今の上書きを入れた <c>.meta</c> の中身（保存するものと同じ）。<c>.meta</c> が無いか読めないときは null。</summary>
+    public string? MetaText() => _meta is null ? null : WithOverrides(_meta).Write();
+
+    private MetaFile WithOverrides(MetaFile meta)
+    {
+        var items = _overrides.Keys.Union(_textureOverrides.Keys).Order().Select(index => new MetaVrmMaterialOverride(
+            index,
+            _overrides.TryGetValue(index, out var values) ? values : [],
+            _textureOverrides.TryGetValue(index, out var textures) ? textures : []));
+        return meta.WithVrmMaterialOverrides(items);
     }
 
     // glb の JSON チャンクを読み、マテリアルの名前、既定値、テクスチャの番号を取る。読めなければ既定値だけで動く。

@@ -1,4 +1,5 @@
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Hierarchy;
@@ -155,6 +156,7 @@ public sealed class HierarchyDrop
     /// <summary>
     /// Do と Undo の全体を 1 つの変更のまとまりにする（Redo も同じ）。ランタイムへの送信が、全部で 1 つの <c>Batch</c> になる。
     /// </summary>
+    [EditorCommand("Hierarchy.Drop")]
     private sealed class GroupedCommand(SceneDocument document, IUndoableCommand inner) : IUndoableCommand
     {
         public string Name => inner.Name;

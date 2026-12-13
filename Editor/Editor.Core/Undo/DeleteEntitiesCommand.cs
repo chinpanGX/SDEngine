@@ -1,4 +1,5 @@
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Registration;
 
 namespace SDEngine.Editor.Core.Undo;
 
@@ -8,6 +9,7 @@ namespace SDEngine.Editor.Core.Undo;
 /// 選んだものの中に親子が混ざっていたら、親の分だけで消す。複数を消しても 1 回の Undo で、ランタイムへは 1 つの <c>Batch</c> で送る（変更のまとまり）。
 /// 写しは <see cref="Do"/> のたびに取り直す（Redo の前の状態は、Undo で戻した状態と同じ）。
 /// </summary>
+[EditorCommand("DeleteEntities")]
 public sealed class DeleteEntitiesCommand : IUndoableCommand
 {
     private readonly SceneDocument _document;

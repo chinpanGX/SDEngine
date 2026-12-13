@@ -1,3 +1,4 @@
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Assets;
@@ -15,6 +16,7 @@ public static class RenderPipelineAssetCommands
         return new SetValuesCommand(document, name, change);
     }
 
+    [EditorCommand("RenderPipelineAsset.SetValues")]
     private sealed class SetValuesCommand(
         RenderPipelineAssetDocument document, string name, Func<RenderPipelineAssetValues, RenderPipelineAssetValues> change)
         : IUndoableCommand
