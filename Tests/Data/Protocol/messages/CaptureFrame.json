@@ -5,6 +5,7 @@
   "body": {
     "viewId": 0,
     "path": "C:/Work/SDEngine/Build/capture/frame.png",
-    "editorOverlay": false
+    "editorOverlay": false,
+    "settleFrames": 0
   }
 }
