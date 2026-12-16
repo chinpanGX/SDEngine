@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Active: 1
   m_State:
     m_OverrideState: 1
-    m_Value: 0.99
+    m_Value: 1
   m_Intensity:
     m_OverrideState: 1
     m_Value: 2
