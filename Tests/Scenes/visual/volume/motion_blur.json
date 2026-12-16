@@ -2,9 +2,12 @@
   "regions": "Tests/Scenes/visual/volume/volume.regions.json",
   "capture": {"asset_roots": ["Tests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/volume/motion_blur.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/volume/motion_blur.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/volume/motion_blur.adjust.scene"}
+    {"name": "off_start", "scene": "Tests/Scenes/visual/volume/motion_blur.off.scene",
+     "steps": [{"name": "off", "scene": "Tests/Scenes/visual/volume/motion_blur.off.moved.scene"}]},
+    {"name": "on_start", "scene": "Tests/Scenes/visual/volume/motion_blur.on.scene",
+     "steps": [{"name": "on", "scene": "Tests/Scenes/visual/volume/motion_blur.on.moved.scene"}]},
+    {"name": "adjust_start", "scene": "Tests/Scenes/visual/volume/motion_blur.adjust.scene",
+     "steps": [{"name": "adjust", "scene": "Tests/Scenes/visual/volume/motion_blur.adjust.moved.scene"}]}
   ],
   "responses": [
     {"region": "cyan", "metric": "luminance_variance", "order": ["on", "adjust", "off"]}
