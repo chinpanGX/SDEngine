@@ -23,7 +23,7 @@ paths:
 ## 1. 方針
 
 - **ソリューションは 1 つ**（Q-EDT-08）。C++ と C# を同じ出力フォルダに出す。
-- **C++ は層ごとの静的ライブラリ**に分ける。理由は、変更した層とその上だけが再ビルドされることと、下の層が上の層を参照する誤りをプロジェクト参照でビルドエラーにできること。
+- **C++ は層ごとの静的ライブラリ**に分ける。理由は、次のとおり。変更した層とその上だけが、再ビルドされる。下の層が上の層を参照する誤りを、プロジェクト参照でビルドエラーにできる。
 - **C++ のライブラリは 7 個**（Core、RenderHardwareInterface、RenderGraph、Asset、Scene、RenderPipeline、EditorLink）。EditorLink は 2026-11-22 に足した（D-ENG-52）。
 - **C# は画面と、画面に依存しない部分に分ける。** 後者を xUnit でテストする（D-TST-06）。
 - **最初は小さく作る。** 分けすぎない。ビルドが遅くなったら測ってから調整する（効果はまだ測っていない一般論）。
@@ -133,10 +133,10 @@ flowchart TD
 
 | 層 | 役割 | 参照先 |
 |---|---|---|
-| Core | 基盤（ログ、メモリ、数学、Reflection、窓・入力・ファイル監視） | なし |
+| Core | 基盤。ログ、メモリ、数学、Reflection、窓・入力・ファイル監視 | なし |
 | RenderHardwareInterface | D3D12 の薄いラッパー | Core |
 | RenderGraph | パスの依存、バリア、一時リソース、GPU タイマ | RenderHardwareInterface |
-| Asset | アセットの管理（GUID と .meta、読み込み、ホットリロード）。シーンの YAML の読み込みも持つ（D-ENG-61）。CPU 側のデータだけ | Core |
+| Asset | アセットの管理。GUID と .meta、読み込み、ホットリロード。シーンの YAML の読み込みも持つ（D-ENG-61）。CPU 側のデータだけ | Core |
 | RenderPipeline | パスの並び、Volume（`VolumeParameter`、`VolumeProfile`、`VolumeManager` など）、Renderer Feature、GI、ポストプロセス、ImGui と ImGuizmo のビルド。アセットの GPU への転送 | RenderGraph、Asset |
 | Scene | 1 つのシーンの実行時の中身。ECS の world とコンポーネント（`Volume` コンポーネントを含む）。Asset が返したシーンの CPU のデータから world を作る（D-ENG-61） | Asset、Core |
 | EditorLink | エディタとつなぐランタイム側。通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作（D-ENG-52） | Scene、RenderPipeline、Core |
@@ -145,9 +145,9 @@ flowchart TD
 | Editor.exe | WPF の画面 | Editor.Core |
 | Tests | 対応する層のテスト | 対応する層 |
 
-- **Scene とは何か:** 1 つのシーン（`.scene` に Unity と同じ YAML で保存する単位。FR-EDT-09、D-ENG-59）の実行時の中身。Unity と違い、複数シーンの同時編集、Prefab、ゲームロジック用のスクリプトは持たない（D-SCOPE-10）。
-- **ECS:** コンポーネントはデータだけで、処理はシステムが持つ（D-ECS-05）。エディタでは Unity と同じ名前のコンポーネントとして見える（D-CNV-06）。
-- **Asset を Scene から分ける理由:** RenderPipeline がシェーダ、テクスチャ、メッシュを読み込むのに、Scene を参照せずに済むようにするため。Scene は、アセットを GUID で参照する。
+- **Scene とは何か:** 1 つのシーンの実行時の中身。シーンは、`.scene` に Unity と同じ YAML で保存する単位（FR-EDT-09、D-ENG-59）。Unity と違い、複数シーンの同時編集、Prefab、ゲームロジック用のスクリプトは持たない（D-SCOPE-10）。
+- **ECS:** コンポーネントは、データだけ。処理は、システムが持つ（D-ECS-05）。エディタでは Unity と同じ名前のコンポーネントとして見える（D-CNV-06）。
+- **Asset を Scene から分ける理由:** RenderPipeline は、シェーダ、テクスチャ、メッシュを読み込む。そのときに、Scene を参照せずに済むようにするため。Scene は、アセットを GUID で参照する。
 - **RenderPipeline は Scene を参照しない。** 計画書 §3.1 の「Scene から RenderScene のスナップショットを取り出す」の形にする。Runtime.exe が両方をつなぐ。
 - **上向きの参照は作らない。** 作ったらビルドエラーにする（プロジェクト参照を書かない）。
 - Editor と Runtime はプロジェクトとして参照しない。別プロセスで、TCP/IP のメッセージだけでつなぐ（D-EDT-05）。
@@ -172,23 +172,23 @@ flowchart TD
 
 利用ライブラリの一覧と版、足し方は [rules/libraries.md](libraries.md)。
 
-- DirectX 系（Agility SDK、DXC、DirectXTex、WinPixEventRuntime）は `packages.config` で入れる（`.vcxproj` は `PackageReference` に正式には対応していないため）。
-- `packages.config` は exe のプロジェクト（`Runtime/Runtime/`、`Tests/Runtime.Tests/`）に置く。版は `Cpp.Packages.props` にも書くので、変えるときは 3 か所を合わせる。
+- DirectX 系（Agility SDK、DXC、DirectXTex、WinPixEventRuntime）は、`packages.config` で入れる。`.vcxproj` が、`PackageReference` に正式には対応していないため。
+- `packages.config` は exe のプロジェクト（`Runtime/Runtime/`、`Tests/Runtime.Tests/`）に置く。版は、`Cpp.Packages.props` にも書く。そのため、版を変えるときは、3 か所を合わせる。
 - 復元は、Visual Studio ではビルドの前に自動で行われる。コマンドラインでは `Tests\RunTests.bat` が最初に行う（`msbuild -t:Restore -p:RestorePackagesConfig=true`）。
-- git submodule のライブラリは、ヘッダの場所を `Cpp.Common.props` に足してある。`.cpp` を持つもの（D3D12 Memory Allocator、meshoptimizer、Dear ImGui、ImGuizmo）のビルドは、使う機能を作るときに足す。
+- git submodule のライブラリは、ヘッダの場所を `Cpp.Common.props` に足してある。`.cpp` を持つものは、D3D12 Memory Allocator、meshoptimizer、Dear ImGui、ImGuizmo。これらのビルドは、使う機能を作るときに足す。
 
 ## 5. ビルドの呼び出し
 
 | 対象 | コマンド | 注意 |
 |---|---|---|
 | まとめてビルドとテスト | `Tests\RunTests.bat [Debug または Release]` | 内部でプロジェクトごとにビルドする。結果は `Build/test-results.txt` |
-| よく使うコマンドの入口 | `Tools/sd.ps1 <build または test または editor または runtime または docs または check> [Debug または Release]` | PowerShell から実行する（Developer PowerShell でなくてもよい）。中では、下の各コマンドを呼ぶ。`Tools/sd.ps1 help` で一覧が出る。`build -Project <プロジェクト名>` で 1 つのプロジェクトだけをビルドし、`build -Quiet` でソリューション全体をビルドする。どちらも error と warning の行と、結果の 1 行だけを出す |
+| よく使うコマンドの入口 | `Tools/sd.ps1 <build または test または editor または runtime または docs または check> [Debug または Release]` | PowerShell から実行する。Developer PowerShell でなくてもよい。中では、下の各コマンドを呼ぶ。`Tools/sd.ps1 help` で一覧が出る。`build -Project <プロジェクト名>` で、1 つのプロジェクトだけをビルドする。`build -Quiet` で、ソリューション全体をビルドする。どちらも、error と warning の行と、結果の 1 行だけを出す |
 | ビルドしてエディタを起動 | `Tools\RunEditor.bat [Debug または Release] [nobuild]` | NuGet の復元、Runtime.exe と Editor.exe のビルドのあと、Editor.exe を起動する。テストは実行しない。`nobuild` を付けると、ビルドせずに起動する |
 | C++ のプロジェクト | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=ARM64`（`vcvarsarm64.bat` のあと。D-ENV-17） | |
 | x64（C++ と C#） | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=x64`（`vcvarsarm64_amd64.bat` のあと）、`dotnet build <.csproj> -p:Platform=x64` | 出力は `Build/x64/`。まとめては `Tools/sd.ps1 build -Platform x64`（D-ENV-17）。今はビルドしない（D-ENV-19。構成は残す） |
 | C# のプロジェクト | `dotnet build <.csproj> -c Debug` | `dotnet build` は `.vcxproj` をビルドできない。ソリューション全体には使わない |
-| MarkdownViewer（Rust） | `Tools/MarkdownViewer/` で `cargo build`（対象は `aarch64-pc-windows-msvc` だけ。x64 は作らない。D-ENV-17） | `cargo` は rustup で入れる（[開発環境.md](../../work/開発環境.md) の §3）。`RunTests.bat` の L0 と L1 が回す |
-| ソリューション全体 | `msbuild SDEngine.slnx -p:Configuration=Debug -p:Platform=ARM64` | Visual Studio の「.NET デスクトップ開発」ワークロードが要る（無いと C# の SDK を解決できない） |
+| MarkdownViewer（Rust） | `Tools/MarkdownViewer/` で `cargo build`（対象は `aarch64-pc-windows-msvc` だけ。x64 は作らない。D-ENV-17） | `cargo` は rustup で入れる（[開発環境.md](../../work/開発環境.md) の §3）。`RunTests.bat` の L0 と L1 が実行する |
+| ソリューション全体 | `msbuild SDEngine.slnx -p:Configuration=Debug -p:Platform=ARM64` | Visual Studio の「.NET デスクトップ開発」ワークロードが要る。無いと、C# の SDK を解決できない |
 
 - **RunTests.bat はソリューション全体ではなくプロジェクトごとにビルドする。** Visual Studio のワークロードに依存せず、AI が確実にビルドできるようにするため。
 - 全体のビルドと Visual Studio での編集には、ワークロードが要る（入れ方は [開発環境.md](../../work/開発環境.md) の §3）。
@@ -201,7 +201,7 @@ flowchart TD
 
 ## 7. 作ったあとの確認
 
-結果は 2026-11-20 のもの（1 は 2026-11-21 に確かめ直した）。
+結果は 2026-11-20 のもの。1 は、2026-11-21 に確かめ直した。
 
 | # | 確認 | 結果 |
 |---|---|---|

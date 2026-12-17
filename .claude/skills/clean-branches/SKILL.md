@@ -20,5 +20,5 @@ description: main にマージ済みのローカルブランチを Tools/Clean-B
 
 ## 注意
 
-- worktree は消さない。実装用の 4 つ（`C:\Work\SDEngine-impl`〜`impl4`）は使い回す（D-PH-43）。ほかの worktree（herdr など）も、頼まれないかぎり触らない。
+- worktree は消さない。実装用の 4 つ（`C:\Work\SDEngine-impl`〜`impl4`）は使い回す（D-PH-43）。ほかの worktree（herdr など）は、頼まれたときだけ触る。
 - `git branch -D`（強制）は使わない。マージしていないブランチは消さない。

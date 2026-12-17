@@ -2,21 +2,21 @@
 
 DirectX 12 と C++23 のレンダラーと、Unity 風の WPF のシーンエディタからなるゲームエンジン。開発中。
 
-機能、構成、動作環境は [SDEngine の概要](docs/概要.md) を参照してください。ほかの文書は [docs/README.md](docs/README.md) から読む。
+機能、構成、動作環境は [SDEngine の概要](docs/概要.md) を参照する。ほかの文書は [docs/README.md](docs/README.md) から読む。
 
-ゲーム制作を始める方は、[エディタ利用ガイド](docs/エディタ利用ガイド.md) を参照してください。初回の準備、普段の起動、最初のシーンを保存するまでの操作をまとめています。
+ゲーム制作を始める人は、[エディタ利用ガイド](docs/エディタ利用ガイド.md) を参照する。このガイドは、初回の準備、普段の起動、最初のシーンを保存するまでの操作をまとめている。
 
 ## ライセンス
 
-ソースコード（`Runtime/`、`Editor/`、`Tests/`、`Tools/` のスクリプト、`docs/`）は、[MIT License](LICENSE)。
+ソースコードは、[MIT License](LICENSE)。ここでのソースコードは、`Runtime/`、`Editor/`、`Tests/`、`Tools/` のスクリプト、`docs/` のこと。
 
 **MIT License は、`Assets/` と `External/` には適用しない。** `Assets/` の資材は、下の表のライセンスに従う。`External/` のライブラリは、それぞれのライセンスに従う。`Tools/AssetConvert/source/` の BVH も、資材と同じ扱い（CC BY-NC 4.0）。
 
 ## 資材のクレジットとライセンス
 
-`Assets/` の資材は、第三者が作ったもので、資材ごとにライセンスが違う。
+`Assets/` の資材は、第三者が作ったもの。資材ごとにライセンスが違う。
 
-**このリポジトリには、非営利に限る資材（歩行のモーション、CC BY-NC 4.0）が入っている。** 収益化した動画や、有償の配布には使えない。
+**このリポジトリには、非営利に限る資材が入っている。その資材は、歩行のモーション（CC BY-NC 4.0）。** 収益化した動画や、有償の配布には使えない。
 
 | 資材 | 場所 | 作者、著作権表示 | ライセンス | 入手元 | 変更 |
 |---|---|---|---|---|---|
@@ -28,6 +28,6 @@ DirectX 12 と C++23 のレンダラーと、Unity 風の WPF のシーンエデ
 
 歩行のモーションの元のデータセットの論文: Makito Kobayashi, Chen-Chieh Liao, Keito Inoue, Sentaro Yojima, Masafumi Takahashi, "Motion Capture Dataset for Practical Use of AI-based Motion Editing and Stylization"（ https://arxiv.org/abs/2306.08861 ）。
 
-歩行の変換に使ったスクリプトと、元の BVH は [Tools/AssetConvert](Tools/AssetConvert/README.md) にある（元の BVH も CC BY-NC 4.0）。
+歩行の変換に使ったスクリプトと、元の BVH は [Tools/AssetConvert](Tools/AssetConvert/README.md) にある。元の BVH も CC BY-NC 4.0。
 
-資材を足したときは、この表に 1 行足し、資材のフォルダにライセンスの原文（または原文の URL を書いたファイル）を置く。
+資材を足したときは、この表に 1 行足す。このとき、資材のフォルダに、ライセンスの原文を置く。原文の代わりに、原文の URL を書いたファイルを置いてもよい。
