@@ -25,7 +25,7 @@
 
 まとまりの終わりは、`Tools/Finish-Group.ps1 -WorkTree <worktree>` が、残ったレビューの確かめと `main` へのマージだけを行う。残ったレビューがあれば、マージしない。手順と終了コードは、`/run-plan` の §3 にある。
 
-全体のテストと候補のコミット、そのマージは、`Tools/Run-ScheduledTests.ps1` が平日 11:00 に行う（D-PH-76）。全体のテストは、Debug、Release、画像テスト、毎フレームのヒープ確保。タスク スケジューラへの登録は `-Register`、外すのは `-Unregister`、すぐ実行するのは `-Force`。結果は `Build/scheduled-results.txt`。
+全体のテストと候補のコミット、そのマージは、`Tools/Run-ScheduledTests.ps1` が平日 11:00 に行う（D-PH-76）。全体のテストは、Debug、Release、画像テスト、毎フレームのヒープ確保。タスク スケジューラへの登録は `-Register`、外すのは `-Unregister`。`-Force` を付けると、`main` が前の実行から進んでいなくても実行する。結果は `Build/scheduled-results.txt`。
 
 絞り方:
 
