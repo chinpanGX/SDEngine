@@ -39,14 +39,14 @@ paths:
 | cgltf | `External/cgltf` | v1.15 | 2026-11-21 | glTF の読み込み | ヘッダだけ。`CGLTF_IMPLEMENTATION` を 1 か所で定義する（未設定） |
 | meshoptimizer | `External/meshoptimizer` | v1.3 | 2026-11-21 | メッシュの最適化。FBX の頂点をまとめる（`generateVertexRemap`。FR-PRJ-06）。ほかの機能は、使うときに足す | `Asset` が `allocator.cpp` と `indexgenerator.cpp` をビルドする。ほかの `.cpp` は未設定 |
 | ufbx | `External/ufbx` | v0.23.1 | 2026-11-23 | FBX の読み込み（D-ENG-16。FR-PRJ-06）。ライセンスは MIT とパブリックドメインの選択（`LICENSE`。2026-11-23 に確かめた）。NFR-08 の台帳には載せない（D-AST-11） | `Asset` が `ufbx.c` を C としてビルドする（警告は出さない設定） |
-| nlohmann/json | `External/json` | v3.12.0 | 2026-11-21 | JSON（通信のメッセージ、型情報（`protocol.json`、`schema.json`）など。Scene と Profile は D-ENG-59 で YAML にしたので使わない） | ヘッダだけ（`single_include`） |
-| Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | RenderPipeline で `imgui.cpp`、`imgui_draw.cpp`、`imgui_tables.cpp`、`imgui_widgets.cpp` をビルド（FR-SV-02）。描画は自前のバックエンド（`RenderPipeline/ImGui/ImGuiRenderer`）で、公式の `backends/` は使わない |
+| nlohmann/json | `External/json` | v3.12.0 | 2026-11-21 | JSON。使い道は、通信のメッセージ、型情報（`protocol.json`、`schema.json`）など。Scene と Profile は、D-ENG-59 で YAML にしたので使わない | ヘッダだけ（`single_include`） |
+| Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | RenderPipeline で `imgui.cpp`、`imgui_draw.cpp`、`imgui_tables.cpp`、`imgui_widgets.cpp` をビルド（FR-SV-02）。描画は、自前のバックエンド（`RenderPipeline/ImGui/ImGuiRenderer`）。公式の `backends/` は使わない |
 | ImGuizmo | `External/ImGuizmo` | master の 105e4fd | 2026-11-21 | ギズモ（D-ENG-08） | RenderPipeline で `ImGuizmo.cpp` をビルドする（D-ENG-52。警告は出さない設定）。新しいタグが無いので、コミットで固定した |
 | rapidyaml | `External/rapidyaml` | v0.16.0 | 2026-11-21 | YAML を読む: `.meta`（D-ENG-14）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） | `Asset` が `.cpp` をビルドする（同梱の c4core を含む） |
 | NVIDIA FLIP（LDR-FLIP） | `External/flip` | v1.6 の 7967578 | 2026-11-29 | 画像比較の CLI の FLIP の平均（`Core/ImageCompare` の `ComputeFlipMean()`。アップスケーラの選択 FR-RND-08。D-GI-11、D-PH-37）。BSD-3-Clause（`LICENSE`。2026-11-23 に確かめた）。テストの期待値 `Tests/Data/Flip/expected.json` は、固定したコミットの `src/tests/test.py` の `expected_ldr_mean` を写した（FR-RND-08 の決めたこと 8） | ヘッダだけ（`src/cpp/FLIP.h`）。公式のリポジトリ https://github.com/NVlabs/flip にタグが無いので、コミットで固定した |
 
-- 「`.cpp` のビルドは未設定」のものは、ヘッダの場所だけを `Cpp.Common.props` に通してある。`.cpp` をどのプロジェクトでビルドするかは、そのライブラリを使う機能を作るときに決めて、この表を書き換える。
-- **rapidyaml は、エラーを例外でしか受けられない**（`RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS` を定義してある）。rapidyaml を呼ぶ関数の中だけで `try` / `catch` し、戻り値に変えて返す（[coding-style.md](coding-style.md) の例外の項。D-ENG-14、D-ENG-24）。
+- 「`.cpp` のビルドは未設定」のものは、ヘッダの場所だけを `Cpp.Common.props` に通してある。`.cpp` をどのプロジェクトでビルドするかは、そのライブラリを使う機能を作るときに決める。決めたら、この表を書き換える。
+- **rapidyaml は、エラーを例外でしか受けられない**（`RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS` を定義してある）。rapidyaml を呼ぶ関数の中だけで、`try` / `catch` する。捕まえたエラーは、戻り値に変えて返す（[coding-style.md](coding-style.md) の例外の項。D-ENG-14、D-ENG-24）。
 
 ## C#（NuGet）
 
@@ -56,39 +56,39 @@ paths:
 | AvalonDock | `Dirkster.AvalonDock` | 5.0.2 | 2026-11-21 | `Editor` | ドッキング（D-EDT-07） |
 | AvalonDock の MVVM 連携 | `Dirkster.AvalonDock.Mvvm.CommunityToolkit` | 5.0.2 | 2026-11-21 | `Editor` | AvalonDock と CommunityToolkit.Mvvm の連携 |
 | AvalonDock のレイアウトの XML 保存 | `Dirkster.AvalonDock.Serializer.Xml` | 5.0.2 | 2026-11-23 | `Editor` | ドッキングのレイアウトの保存と復元（`XmlLayoutSerializer`。FR-EDT-04）。AvalonDock 5.0 でレイアウトの保存が本体から別のパッケージに分かれた。AvalonDock の一部として使う（D-EDT-07） |
-| AvalonDock の VS2013 テーマ | `Dirkster.AvalonDock.Themes.VS2013` | 5.0.2 | 2026-11-23 | `Editor` | ドッキングのテーマ。`Vs2013DarkTheme` を土台に、D-EDT-08 の色で上書きする（`Editor/Editor/Themes/AvalonDockTheme.xaml`。Q-EDT-09、FR-EDT-06）。AvalonDock の一部として使う（D-EDT-07） |
+| AvalonDock の VS2013 テーマ | `Dirkster.AvalonDock.Themes.VS2013` | 5.0.2 | 2026-11-23 | `Editor` | ドッキングのテーマ。`Vs2013DarkTheme` を基にして、D-EDT-08 の色で上書きする（`Editor/Editor/Themes/AvalonDockTheme.xaml`。Q-EDT-09、FR-EDT-06）。AvalonDock の一部として使う（D-EDT-07） |
 | FlaUI | `FlaUI.Core`、`FlaUI.UIA3` | 5.0.0 | 2026-11-23 | `Editor.UiTests` | UI 自動化。xUnit から本物の Editor.exe を起動して操作する（D-ENG-17、`Tests/Editor.UiTests/`、L2）。MIT |
 | VYaml | `VYaml` | 1.6.1 | 2026-11-21 | `Editor.Core` | YAML の読み書き: `.meta`（D-ENG-15）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） |
 | xUnit | `xunit`、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` | 2.9.3、4.0.1、18.12.0 | 2026-11-20 | `Editor.Tests` | 単体テスト |
 
 ## Rust（cargo）
 
-`Tools/MarkdownViewer/` の道具（D-DOC-133）。Rust の版は `Tools/MarkdownViewer/rust-toolchain.toml`（1.100.0、`aarch64-pc-windows-msvc`）で固定する。クレートの版は `Cargo.toml` に書き、`Cargo.lock` を Git に入れて固定する。使わない依存は cargo の警告（`unused_dependencies`）になるので、使う要件で `Cargo.toml` に足し、この表に移す。
+`Tools/MarkdownViewer/` の道具（D-DOC-133）。Rust の版は `Tools/MarkdownViewer/rust-toolchain.toml`（1.100.0、`aarch64-pc-windows-msvc`）で固定する。クレートの版は、`Cargo.toml` に書く。`Cargo.lock` を Git に入れて、版を固定する。使わない依存は、cargo の警告（`unused_dependencies`）になる。そのため、依存は、使う要件で `Cargo.toml` に足す。足したら、この表に移す。
 
 | クレート | 版 | 導入日 | 使い道 |
 |---|---|---|---|
 | ammonia | 4.2.6 | 2026-12-10 | 本文の HTML から、許した要素と属性のほかを消す（FR-DOC-02） |
 | axum（既定の機能を外し、`http1`、`tokio`） | 0.8.9 | 2026-12-10 | 手元のサーバー（`serve`）の HTTP（FR-DOC-07） |
 | clap（`derive`） | 4.6.10 | 2026-12-09 | 引数（`serve`、`build`）を読む（FR-DOC-11） |
-| notify | 8.2.2 | 2026-12-10 | 手元のサーバー（`serve`）が、見せるフォルダの変更を見張る（FR-DOC-08） |
+| notify | 8.2.2 | 2026-12-10 | 手元のサーバー（`serve`）が、見せるフォルダの変更を監視する（FR-DOC-08） |
 | pulldown-cmark（`html`） | 0.13.6 | 2026-12-10 | Markdown を本文の HTML にする（FR-DOC-01） |
 | tokio（`net`、`rt-multi-thread`、`sync`） | 1.54.1 | 2026-12-10 | 手元のサーバー（`serve`）の非同期の実行と待ち受け（FR-DOC-07）。変更の知らせを配る（FR-DOC-08） |
 | tokio-stream（既定の機能を外し、`sync`） | 0.1.19 | 2026-12-10 | 変更の知らせを Server-Sent Events の流れにする（FR-DOC-08） |
 
 ## 入れる予定
 
-使うことが決まっていて、まだ入れていないもの（D-ENG-56）。入れたら、上の表に移して版と導入日を書く。
+使うことが決まっていて、まだ入れていないもの（D-ENG-56）。入れたら、上の表に移す。移したら、版と導入日を書く。
 
 | ライブラリ | 入れ方 | 使い道 | 決定 | 補足 |
 |---|---|---|---|---|
-| ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、この表に書く（NFR-08 の台帳には載せない。D-AST-11） |
-| AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
+| ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前に、ライセンスを確かめる。ライセンスは、この表に書く（NFR-08 の台帳には載せない。D-AST-11） |
+| AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を基にして、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
 | serde、tracing（tracing-subscriber） | Rust のクレート | 設定の読み書き、ログ | D-DOC-133 | 同上 |
-| highlight.js、Mermaid、KaTeX | 版を固定したファイルを `Tools/MarkdownViewer/assets/vendor/` に置いて同梱する（CDN から読まない） | コードの色付け、図、数式 | D-DOC-133 | highlight.js 11.12.0（BSD-3-Clause）、Mermaid 12.4.1（MIT）、KaTeX 0.19.1（MIT）。ファイルと取り方は `Tools/MarkdownViewer/assets/vendor/README.md` |
+| highlight.js、Mermaid、KaTeX | 版を固定したファイルを `Tools/MarkdownViewer/assets/vendor/` に置いて同梱する。CDN から読まない | コードの色付け、図、数式 | D-DOC-133 | highlight.js 11.12.0（BSD-3-Clause）、Mermaid 12.4.1（MIT）、KaTeX 0.19.1（MIT）。ファイルと取り方は `Tools/MarkdownViewer/assets/vendor/README.md` |
 
 ## 足し方と、版の上げ方
 
-**C++ の NuGet**（`.vcxproj` は `PackageReference` に正式には対応していないので、`packages.config` を使う）
+**C++ の NuGet**。`.vcxproj` は、`PackageReference` に正式には対応していない。そのため、`packages.config` を使う。
 
 1. 版を 3 か所に書く: `Cpp.Packages.props`、`Runtime/Runtime/packages.config`、`Tests/Runtime.Tests/packages.config`。
 2. 新しいパッケージは、`Cpp.Packages.props` にヘッダの場所を、`Cpp.Packages.targets` にパッケージの `.targets` の読み込みを足す。
@@ -96,9 +96,9 @@ paths:
 
 **git submodule**
 
-1. `git submodule add <URL> External/<名前>` のあと、タグを checkout して `git add External/<名前>` する。
+1. `git submodule add <URL> External/<名前>` のあと、タグを checkout する。そして、`git add External/<名前>` する。
 2. ヘッダの場所を `Cpp.Common.props` の `AdditionalIncludeDirectories` に足す。
-3. clone したあとは `git submodule update --init --recursive`（rapidyaml は、中に submodule を持つ）。
+3. clone したあとは `git submodule update --init --recursive`。rapidyaml は、中に submodule を持つ。
 
 **C# の NuGet**
 
