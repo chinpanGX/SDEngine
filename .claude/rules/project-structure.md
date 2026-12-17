@@ -15,7 +15,7 @@ paths:
 
 | 項目 | 内容 |
 |---|---|
-| 版 | v0.4（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加）（2026-11-22: EditorLink と、テスト、データ、ツールの置き場所を足した。D-ENG-52、D-TST-09）（2026-11-22: `Runtime/Shaders/Luts/` と `Tests/RunTests.TrxSummary.ps1` を足した。作業の計画の決めたこと（FR-PP-07、FR-TST-03）。D-PH-15）（2026-11-22: シーンとアセットの本体を Unity と同じ YAML にし、テストシーンを `<名前>.scene` に、Render Pipeline Asset を `.renderpipeline` にした。型情報の生成物の書き直しの手順を書いた。D-ENG-59、D-ENG-60、D-EDT-20）（2026-11-22: シーンの YAML は Asset が読んで CPU のデータを返し、Scene がそれでワールドを作る分担を書いた。D-ENG-61）（2026-11-23: `Runtime/Shaders/Luts/` と `Tools/OcioBake/` を消した。D-PP-08） |
+| 版 | v0.4（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加）（2026-11-22: EditorLink と、テスト、データ、ツールの置き場所を足した。D-ENG-52、D-TST-09）（2026-11-22: `Runtime/Shaders/Luts/` と `Tests/RunTests.TrxSummary.ps1` を足した。作業の計画の決めたこと（FR-PP-07、FR-TST-03）。D-PH-15）（2026-11-22: シーンとアセットの本体を Unity と同じ YAML にし、テストシーンを `<名前>.scene` に、Render Pipeline Asset を `.renderpipeline` にした。型情報の生成物の書き直しの手順を書いた。D-ENG-59、D-ENG-60、D-EDT-20）（2026-11-22: シーンの YAML は Asset が読んで CPU のデータを返し、Scene がそれでワールドを作る分担を書いた。D-ENG-61）（2026-11-23: `Runtime/Shaders/Luts/` と `Tools/OcioBake/` を消した。D-PP-08）（2026-12-18: エンジンの DLL `SDEngine.dll` と、スクリプトの DLL の出力先を足した。D-ENG-79） |
 | 対象 | リポジトリの土台で作る、ソリューションとプロジェクトの構成 |
 | 状態 | **作成済み**（2026-11-20）。変更するときは、このファイルを先に書き換える |
 | 関連 | [1次情報/草案/03_decisions.md](../../work/1次情報/草案/03_decisions.md) の D-ENV、D-EDT-05。[開発環境.md](../../work/開発環境.md)。計画書 §3.1（レイヤ構成） |
@@ -25,6 +25,7 @@ paths:
 - **ソリューションは 1 つ**（Q-EDT-08）。C++ と C# を同じ出力フォルダに出す。
 - **C++ は層ごとの静的ライブラリ**に分ける。理由は、次のとおり。変更した層とその上だけが、再ビルドされる。下の層が上の層を参照する誤りを、プロジェクト参照でビルドエラーにできる。
 - **C++ のライブラリは 7 個**（Core、RenderHardwareInterface、RenderGraph、Asset、Scene、RenderPipeline、EditorLink）。EditorLink は 2026-11-22 に足した（D-ENG-52）。
+- **エンジンの DLL `SDEngine.dll`（DynamicLibrary）は、層ごとの静的ライブラリから作る**（D-ENG-79）。材料は、Runtime.exe が使う層の静的ライブラリ。層ごとの静的ライブラリと、層の間の依存の向きは、変えない。Runtime.exe、Runtime.Tests.exe、スクリプトの DLL は、`SDEngine.dll` を使う。exe は、層の静的ライブラリを直にリンクしない。理由は、プロセスの中の型の表を 1 つにするため（FR-SCR-01）。型の表は、TypeRegistry、ComponentRegistry、SystemRegistry。
 - **C# は画面と、画面に依存しない部分に分ける。** 後者を xUnit でテストする（D-TST-06）。
 - **最初は小さく作る。** 分けすぎない。ビルドが遅くなったら測ってから調整する（効果はまだ測っていない一般論）。
 
@@ -84,8 +85,8 @@ Tools/
   New-EditorPackage.ps1       エディタを Release、Arm64（-Platform x64 なら x64）でビルドし、Build/dist/ に配る一式（フォルダと zip）を作る（D-EDT-49）
   MarkdownViewer/             Markdown の閲覧と公開の道具（Rust、cargo。D-DOC-133）。ソリューションに入れず、エンジンのどのプロジェクトにも依存しない。版は rust-toolchain.toml で固定
 Build/                        出力。Git には入れない
-  bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK。最初に導入）を同じ場所に出す
-  lib/<Configuration>/        C++ の静的ライブラリ
+  bin/<Configuration>/        Runtime.exe、Editor.exe、SDEngine.dll、D3D12/（Agility SDK。最初に導入）を同じ場所に出す
+  lib/<Configuration>/        C++ の静的ライブラリと、SDEngine.dll のインポートライブラリ SDEngine.lib（D-ENG-79）
   tests/<Configuration>/      テストの exe と dll（Runtime.Tests.exe、Editor.Tests.dll）
   obj/<project>/              中間ファイル
   Captures/                   PIX のキャプチャ（D-ENG-52）
@@ -98,6 +99,8 @@ Build/                        出力。Git には入れない
 ## 3. 依存の向き
 
 矢印は「参照する」向き。上から下へだけ参照する。
+
+Runtime.exe は、層の静的ライブラリを、エンジンの DLL（`SDEngine.dll`）を通して使う。スクリプトの DLL も、`SDEngine.dll` を使う。層の間の向きは、図のまま（D-ENG-79）。
 
 ```mermaid
 flowchart TD
@@ -145,7 +148,7 @@ flowchart TD
 | Editor.exe | WPF の画面 | Editor.Core |
 | Tests | 対応する層のテスト | 対応する層 |
 
-- **Scene とは何か:** 1 つのシーンの実行時の中身。シーンは、`.scene` に Unity と同じ YAML で保存する単位（FR-EDT-09、D-ENG-59）。Unity と違い、複数シーンの同時編集、Prefab、ゲームロジック用のスクリプトは持たない（D-SCOPE-10）。
+- **Scene とは何か:** 1 つのシーンの実行時の中身。シーンは、`.scene` に Unity と同じ YAML で保存する単位（FR-EDT-09、D-ENG-59）。Unity と違い、複数シーンの同時編集と Prefab は持たない（D-SCOPE-10）。ゲームロジックのスクリプトは、スクリプトの DLL に置く（D-SCOPE-17、FR-SCR-02）。
 - **ECS:** コンポーネントは、データだけ。処理は、システムが持つ（D-ECS-05）。エディタでは Unity と同じ名前のコンポーネントとして見える（D-CNV-06）。
 - **Asset を Scene から分ける理由:** RenderPipeline は、シェーダ、テクスチャ、メッシュを読み込む。そのときに、Scene を参照せずに済むようにするため。Scene は、アセットを GUID で参照する。
 - **RenderPipeline は Scene を参照しない。** 計画書 §3.1 の「Scene から RenderScene のスナップショットを取り出す」の形にする。Runtime.exe が両方をつなぐ。
@@ -161,7 +164,7 @@ flowchart TD
 - 層ごとに**プリコンパイルヘッダ**（`pch.h`）を持つ。`d3d12.h` と標準ライブラリはここに集める
 - **ヘッダの規律:** `d3d12.h` を include するヘッダは RenderHardwareInterface の内側に閉じ込める。公開ヘッダは前方宣言を使う
 - Unity ビルド（複数の .cpp をまとめる方式）は使わない。必要になってから測って入れる
-- 出力先は `Build/bin/`（exe）、`Build/lib/`（静的ライブラリ）、`Build/tests/`（テスト）。設定は `Cpp.Common.props`（C++）と `Directory.Build.props`（C#）
+- 出力先は `Build/bin/`（exe と `SDEngine.dll`）、`Build/lib/`（静的ライブラリと `SDEngine.lib`）、`Build/tests/`（テスト）。スクリプトの DLL は、ゲームのプロジェクトの `Library/ScriptAssemblies/` に出す（FR-SCR-05）。設定は `Cpp.Common.props`（C++）と `Directory.Build.props`（C#）
 
 **C#（`Directory.Build.props`、`Directory.Packages.props`）**
 
