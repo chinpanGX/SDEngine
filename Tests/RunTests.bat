@@ -367,6 +367,12 @@ rem gh pr merge, in that order (checked with -DryRun on a temporary repository, 
 pwsh -NoProfile -File "%ROOT%\Tests\Check-ScheduledTests.ps1" > "%BUILD%\scheduled-tests-check.txt" 2>&1
 call :record "L1 scheduled pr (Check-ScheduledTests.ps1)"
 type "%BUILD%\scheduled-tests-check.txt" >> "%LOG%"
+rem Tests/Check-ScheduledWorkflow.ps1: the scheduled workflow starts only by schedule and workflow_dispatch,
+rem runs on the self-hosted GPU runner with contents: read, one concurrency group and a 360 minute timeout.
+>> "%LOG%" echo ===== L1 scheduled workflow =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-ScheduledWorkflow.ps1" > "%BUILD%\scheduled-workflow-check.txt" 2>&1
+call :record "L1 scheduled workflow (Check-ScheduledWorkflow.ps1)"
+type "%BUILD%\scheduled-workflow-check.txt" >> "%LOG%"
 
 rem Tools/AssetConvert/test_bvh_to_vrma.py: BVH to VRM Animation conversion, fit reference and key edits
 rem (range, stretch, ping-pong, in place). Uses py -3 or python; a SKIP with the reason when neither is found.
