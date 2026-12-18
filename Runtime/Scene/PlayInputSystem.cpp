@@ -18,16 +18,29 @@ namespace SDEngine::Scene
         // 停止中と一時停止中も取り出す（たまった入力が、再生を始めたフレームに流れ込まないように）。
         const InputFrame frame = input.collector.TakeFrame();
         input.has_focus = frame.has_focus;
+        // 読めないフレームも前の状態を写す（読めるようになったフレームに、押したままのボタンを押したと数えないため）。
+        for (size_t pad = 0; pad < GAMEPAD_COUNT; ++pad)
+        {
+            const uint16_t current = input.gamepads[pad].buttons;
+            const uint16_t previous = input.gamepad_previous_buttons[pad];
+            input.gamepad_pressed[pad] = static_cast<uint16_t>(current & ~previous);
+            input.gamepad_released[pad] = static_cast<uint16_t>(previous & ~current);
+            input.gamepad_previous_buttons[pad] = current;
+        }
         // is_playing は、再生中とコマ送りのフレームで真。
-        if (!context.is_playing || !frame.has_focus)
+        input.readable = context.is_playing && frame.has_focus;
+        if (!input.readable)
         {
             input.Clear();
             return;
         }
         input.down = frame.down;
         input.pressed = frame.pressed;
+        input.released = frame.released;
+        input.mouse_position = frame.mouse_position;
         input.mouse_delta = frame.mouse_delta;
         input.wheel_steps = frame.wheel_steps;
         input.right_button = frame.right_button;
+        input.axis_state.Update(input, context.time.delta_seconds);
     }
 }
