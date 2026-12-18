@@ -355,6 +355,13 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-UseWorktree.ps1" > "%BUILD%\use-worktr
 call :record "L1 use worktree (Check-UseWorktree.ps1)"
 type "%BUILD%\use-worktree-check.txt" >> "%LOG%"
 
+rem Tests/Check-ScheduledSkip.ps1: the scheduled run fetches origin, skips an origin/main already tested,
+rem and with -DryRun prints the origin/main commit to test before making the worktree (temp repo, bare origin).
+>> "%LOG%" echo ===== L1 scheduled skip =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-ScheduledSkip.ps1" > "%BUILD%\scheduled-skip-check.txt" 2>&1
+call :record "L1 scheduled skip (Check-ScheduledSkip.ps1)"
+type "%BUILD%\scheduled-skip-check.txt" >> "%LOG%"
+
 rem Tools/AssetConvert/test_bvh_to_vrma.py: BVH to VRM Animation conversion, fit reference and key edits
 rem (range, stretch, ping-pong, in place). Uses py -3 or python; a SKIP with the reason when neither is found.
 set "PYCMD="

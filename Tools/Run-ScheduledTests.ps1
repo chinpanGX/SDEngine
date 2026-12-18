@@ -3,11 +3,13 @@
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1               one run (the scheduled task calls this)
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Force        run even when main has not moved
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -NoMerge      keep the image candidates on the branch
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -DryRun       print the commit to test and stop before step 2
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Register     register the task: weekdays at 11:00
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Unregister   remove the task
 #
 # One run, in the worktree SDEngine-scheduled next to this repository (branch scheduled-tests, made on the first run):
-#   1. Skip when main is at the commit of the last finished run (unless -Force). Nothing is written then.
+#   1. Fetch origin and test origin/main (the local main may be behind). Skip with SCHEDULED SKIP when origin/main
+#      is at the commit of the last finished run (unless -Force). Nothing is written then, so the last results stay.
 #   2. Reset the branch to main (the worktree belongs to this script only; Build\ stays) and update the submodules.
 #   3. RunTests.bat Debug "" noimages and RunTests.bat Release "" noimages, and the visual tests:
 #      Test-Images.ps1 -RefreshCandidates (Debug) and Test-Images.ps1 -Configuration Release (no refresh).
@@ -24,6 +26,7 @@
 param(
     [switch]$Force,
     [switch]$NoMerge,
+    [switch]$DryRun,
     [switch]$Register,
     [switch]$Unregister
 )
@@ -76,15 +79,21 @@ function Finish([string]$word, [int]$code) {
 
 try {
     if ("$(git -C $repo branch --show-current)".Trim() -ne 'main') { Write-Output "$repo is not on main."; exit 2 }
-    $head = "$(git -C $repo rev-parse main)".Trim()
+    # The groups are merged on GitHub, so only origin/main is sure to have them; the local main may not be pulled yet.
+    $fetchOut = @(git -C $repo fetch -q origin 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE -ne 0) { Write-Output "git fetch origin failed: $($fetchOut -join ' ')"; exit 2 }
+    $head = "$(git -C $repo rev-parse --verify -q origin/main)".Trim()
+    if (-not $head) { Write-Output 'origin/main not found.'; exit 2 }
     $last = if (Test-Path -LiteralPath $lastFile) { "$(Get-Content -LiteralPath $lastFile -Raw)".Trim() } else { '' }
-    if ($last -eq $head -and -not $Force) { Write-Output "SKIP: main $($head.Substring(0, 8)) was already tested."; exit 0 }
+    if ($last -eq $head -and -not $Force) { Write-Output "SCHEDULED SKIP: origin/main $($head.Substring(0, 8)) was already tested."; exit 0 }
 
-    Say "SDEngine scheduled tests  $(Get-Date -Format 'yyyy-MM-dd HH:mm')  main $($head.Substring(0, 8))"
+    Say "SDEngine scheduled tests  $(Get-Date -Format 'yyyy-MM-dd HH:mm')  origin/main $($head.Substring(0, 8))"
     Say '== merges tested'
     $logArgs = if ($last) { @("$last..$head") } else { @('-n', '10', $head) }
     $merges = @(git -C $repo log --first-parent --merges --format='%h %s' @logArgs)
     if ($merges.Count -eq 0) { Say 'none (commits on main only)' } else { $merges | ForEach-Object { Say "  $_" } }
+    # Not Finish: a dry run must not overwrite the results of the last real run.
+    if ($DryRun) { Write-Output "test commit: $head"; Write-Output 'SCHEDULED DRYRUN'; exit 0 }
 
     Say "== 1. worktree $wt [$branch]"
     if (-not (Test-Path -LiteralPath $wt)) {
