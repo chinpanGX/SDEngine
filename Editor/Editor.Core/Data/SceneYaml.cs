@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Scripts;
 using SDEngine.Editor.Core.Sync;
 
 namespace SDEngine.Editor.Core.Data;
@@ -33,6 +34,10 @@ public static partial class SceneYaml
     private const int RenderSettingsClassId = 104;
     private const long RenderSettingsFileId = 2;
     private const int ScriptClassId = 114;
+
+    // スクリプトのコンポーネントが、型を宣言する .h を指す鍵と、その fileID（Unity の MonoScript と同じ値）。
+    private const string ScriptKey = "m_Script";
+    private const long ScriptFileId = 11500000;
     private const string EntityInfoType = "EntityInfo";
     private const string TransformType = "Transform";
     private const string Header = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
@@ -45,8 +50,12 @@ public static partial class SceneYaml
 
     // ---- 書く ----
 
+    /// <param name="scripts">
+    /// スクリプトのコンポーネントの型から、型を宣言する <c>.h</c> の GUID を引く表。ファイルに書くときに渡す。
+    /// null のとき（ランタイムへ送る文字列など）と、表に無い型は、型の名前（<c>m_TypeName</c>）で書く。
+    /// </param>
     /// <exception cref="SceneYamlException">型情報が足りない、書けない値があるとき。</exception>
-    public static string Write(SceneDocument scene, SchemaDocument schema)
+    public static string Write(SceneDocument scene, SchemaDocument schema, ScriptTypeMap? scripts = null)
     {
         var builder = new StringBuilder(Header);
         var entityInfoSchema = schema.FindComponent(EntityInfoType)
@@ -76,7 +85,7 @@ public static partial class SceneYaml
                 {
                     referenced ??= ReferencedEntities(scene);
                     WritePrefabInstance(
-                        builder, [.. scene.Entities().Where(member => member.PrefabLink?.Instance == link.Instance)], referenced, schema);
+                        builder, [.. scene.Entities().Where(member => member.PrefabLink?.Instance == link.Instance)], referenced, schema, scripts);
                 }
                 continue;
             }
@@ -97,7 +106,7 @@ public static partial class SceneYaml
                 }
                 else
                 {
-                    WriteComponent(builder, entity, component, schema);
+                    WriteComponent(builder, entity, component, schema, scripts);
                 }
             }
         }
@@ -148,7 +157,8 @@ public static partial class SceneYaml
         builder.Append(CultureInfo.InvariantCulture, $"  m_Father: {{fileID: {father}}}\n");
     }
 
-    private static void WriteComponent(StringBuilder builder, EntityData entity, ComponentData component, SchemaDocument schema)
+    private static void WriteComponent(
+        StringBuilder builder, EntityData entity, ComponentData component, SchemaDocument schema, ScriptTypeMap? scripts)
     {
         var known = schema.FindComponent(component.TypeName);
         var classId = known?.ClassId ?? component.Extras?.ClassId
@@ -163,7 +173,16 @@ public static partial class SceneYaml
         builder.Append(CultureInfo.InvariantCulture, $"  m_GameObject: {{fileID: {entity.Id.LowBits()}}}\n");
         if (classId == ScriptClassId)
         {
-            builder.Append("  m_TypeName: ").Append(YamlTree.Quote(component.TypeName)).Append('\n');
+            // 組み込みの型は、同じ名前の .h がプロジェクトにあっても、型の名前で書く。
+            if ((known is null || schema.IsScript(component.TypeName)) && scripts?.FindGuid(component.TypeName) is { } script)
+            {
+                builder.Append(CultureInfo.InvariantCulture, $"  {ScriptKey}: {{fileID: {ScriptFileId}, guid: {script}, type: 3}}\n");
+            }
+            else if (component.Extras?.Items.Any(item => item.Key == ScriptKey) != true)
+            {
+                builder.Append("  m_TypeName: ").Append(YamlTree.Quote(component.TypeName)).Append('\n');
+            }
+            // 残りは、読んだときに .h を引けなかった m_Script。読んだままの項目として持っていて、AppendExtras が書く。
         }
         if (known is not null)
         {
@@ -345,7 +364,8 @@ public static partial class SceneYaml
     /// <exception cref="SceneYamlException">
     /// ファイルの形が違う、型情報の現行の版と serializedVersion が違う、インスタンスの元の Prefab が引けないとき。
     /// </exception>
-    public static IReadOnlyList<EntityData> Read(string yaml, SchemaDocument schema, Func<string, PrefabAsset?>? prefabs = null)
+    public static IReadOnlyList<EntityData> Read(
+        string yaml, SchemaDocument schema, Func<string, PrefabAsset?>? prefabs = null, ScriptTypeMap? scripts = null)
     {
         var documents = SplitDocuments(yaml);
         var entityInfoSchema = schema.FindComponent(EntityInfoType)
@@ -409,7 +429,7 @@ public static partial class SceneYaml
                 throw new SceneYamlException($"m_GameObject が指す GameObject が無い: {ownerFileId}", document.Line);
             }
             var entity = entities[owner];
-            var component = ReadComponent(document, schema, guids, entity, transformOwner, owner);
+            var component = ReadComponent(document, schema, guids, entity, transformOwner, owner, scripts);
             if (component is not null)
             {
                 entity.ByFileId[document.FileId] = component;
@@ -579,12 +599,26 @@ public static partial class SceneYaml
         return info;
     }
 
+    /// <summary>
+    /// <c>m_Script</c> の GUID から、型の名前を引く。表が無いか、表に無い GUID（<c>.h</c> を消したあとなど）のときは、
+    /// ほかの型と重ならない仮の名前にする。このとき <c>m_Script</c> は、読んだままの項目として残り、書くときにそのまま出る。
+    /// </summary>
+    private static string ScriptTypeName(Document document, ScriptTypeMap? scripts, out bool resolved)
+    {
+        var text = document.Body.Get(ScriptKey)?.GetText("guid")
+            ?? throw new SceneYamlException("MonoBehaviour の m_TypeName が無い（m_Script の guid も無い）", document.Line);
+        var name = Assets.AssetGuid.TryParse(text, out var guid) ? scripts?.FindTypeName(guid) : null;
+        resolved = name is not null;
+        return name ?? $"Script({text})";
+    }
+
     private static ComponentData? ReadComponent(
         Document document, SchemaDocument schema, Dictionary<long, EntityId> guids, ReadEntity entity,
-        Dictionary<long, EntityId> transformOwner, EntityId owner)
+        Dictionary<long, EntityId> transformOwner, EntityId owner, ScriptTypeMap? scripts)
     {
         string typeName;
         ComponentSchema? known;
+        var scriptResolved = false;
         if (document.ClassId == TransformClassId)
         {
             typeName = TransformType;
@@ -592,8 +626,7 @@ public static partial class SceneYaml
         }
         else if (document.ClassId == ScriptClassId)
         {
-            typeName = document.Body.GetText("m_TypeName")
-                ?? throw new SceneYamlException("MonoBehaviour の m_TypeName が無い", document.Line);
+            typeName = document.Body.GetText("m_TypeName") ?? ScriptTypeName(document, scripts, out scriptResolved);
             known = schema.FindComponent(typeName);
         }
         else
@@ -613,6 +646,8 @@ public static partial class SceneYaml
                 case "serializedVersion" or "m_GameObject":
                     break;
                 case "m_TypeName" when document.ClassId == ScriptClassId:
+                    break;
+                case ScriptKey when scriptResolved:
                     break;
                 case "m_Father" when document.ClassId == TransformClassId:
                     entity.Father = TryFileId(node, out var father)

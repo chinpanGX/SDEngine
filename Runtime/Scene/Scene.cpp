@@ -74,9 +74,9 @@ namespace SDEngine::Scene
         this->entity_commands.Destroy(entity);
     }
 
-    void Scene::FlushEntityCommands(const Asset::PrefabTextSource& prefabs)
+    void Scene::FlushEntityCommands(const Asset::PrefabTextSource& prefabs, const Asset::ScriptTypeSource& scripts)
     {
-        this->entity_commands.Flush(*this, prefabs);
+        this->entity_commands.Flush(*this, prefabs, scripts);
     }
 
     Result<void, SceneError> Scene::SetParent(Entity child, Entity parent, uint32_t index)

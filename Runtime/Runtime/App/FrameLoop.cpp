@@ -294,7 +294,7 @@ namespace SDEngine::App
         }
         // システムが頼んだ生成と削除は、すべての Update が終わったここで行う。描画の抽出とエディタへの値の送りが、
         // 同じフレームで新しいエンティティを見られるように、その前に置く。
-        scene.scene_holder.Get().FlushEntityCommands(scene.prefab_source);
+        scene.scene_holder.Get().FlushEntityCommands(scene.prefab_source, scene.script_source);
         SendPlayValues(context);
         // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く。
         // Game View は、上書きする前に抽出したメインカメラで描く。

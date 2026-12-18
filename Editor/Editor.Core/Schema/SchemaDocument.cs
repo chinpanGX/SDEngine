@@ -242,13 +242,16 @@ public sealed class SchemaDocument
     private readonly Dictionary<string, ComponentSchema> _componentsByName;
     private readonly Dictionary<string, ComponentSchema> _volumeOverridesByName;
     private readonly Dictionary<string, EnumSchema> _enumsByName;
+    private readonly HashSet<string> _scriptTypes;
 
     private SchemaDocument(
         string schemaHash,
         IReadOnlyList<ComponentSchema> components,
         IReadOnlyList<ComponentSchema> volumeOverrides,
-        IReadOnlyList<EnumSchema> enums)
+        IReadOnlyList<EnumSchema> enums,
+        IEnumerable<string>? scriptTypes = null)
     {
+        _scriptTypes = [.. scriptTypes ?? []];
         SchemaHash = schemaHash;
         Components = components;
         VolumeOverrides = volumeOverrides;
@@ -284,6 +287,48 @@ public sealed class SchemaDocument
             .Select(ParseEnum)
             .ToList();
         return new SchemaDocument(SchemaJson.RequiredString(root, "schemaHash"), components, volumeOverrides, enums);
+    }
+
+    /// <summary>プロジェクトの中の、スクリプトの型の schema.json の場所。</summary>
+    public static string ProjectSchemaPath(string projectDir)
+        => Path.Combine(projectDir, "Library", "ScriptAssemblies", "schema.json");
+
+    /// <summary>
+    /// エディタの schema.json に、プロジェクトのスクリプトの型の schema.json を合わせて読む。
+    /// プロジェクトが無いか、そのファイルがまだ無いときは、エディタの分だけ。
+    /// </summary>
+    /// <exception cref="System.Text.Json.JsonException">どちらかが JSON として読めないとき。</exception>
+    /// <exception cref="InvalidDataException">どちらかが schema.json の形になっていないとき。</exception>
+    public static SchemaDocument Load(string builtinPath, string? projectDir)
+    {
+        var builtin = Parse(File.ReadAllText(builtinPath));
+        var projectPath = projectDir is null ? null : ProjectSchemaPath(projectDir);
+        return File.Exists(projectPath) ? builtin.MergedWith(Parse(File.ReadAllText(projectPath))) : builtin;
+    }
+
+    /// <summary>
+    /// この型情報に、プロジェクトの型情報を足したもの。
+    /// 名前が重なった型は、こちらの定義を残す（スクリプトが、組み込みの型の意味を変えないようにするため）。
+    /// schemaHash は、こちらの値のまま（ランタイムとの照合は、エディタの schema.json のハッシュで行う）。
+    /// </summary>
+    public SchemaDocument MergedWith(SchemaDocument project)
+    {
+        var added = project.Components.Where(component => !_componentsByName.ContainsKey(component.TypeName)).ToList();
+        return new SchemaDocument(
+            SchemaHash,
+            [.. Components, .. added],
+            [.. VolumeOverrides, .. project.VolumeOverrides.Where(info => !_volumeOverridesByName.ContainsKey(info.TypeName))],
+            [.. Enums, .. project.Enums.Where(info => !_enumsByName.ContainsKey(info.Name))],
+            [.. _scriptTypes, .. added.Select(component => component.TypeName)]);
+    }
+
+    /// <summary>
+    /// プロジェクトのスクリプトが足したコンポーネントの型か（<see cref="MergedWith"/> で足した型）。
+    /// シーンのファイルは、この型だけを <c>.h</c> の GUID で指す。
+    /// </summary>
+    public bool IsScript(string typeName)
+    {
+        return _scriptTypes.Contains(typeName);
     }
 
     public ComponentSchema? FindComponent(string typeName)

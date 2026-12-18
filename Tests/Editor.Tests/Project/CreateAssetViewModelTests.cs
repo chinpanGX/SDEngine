@@ -88,6 +88,31 @@ public sealed class CreateAssetViewModelTests : IDisposable
         Assert.Contains(editor.Project.Items, item => item.RelativePath == path);
     }
 
+    // スクリプトは、作った直後に名前の編集を始めない。一覧のリネームは 1 ファイルだけを動かすので、組と型の名前がずれるため。
+    [Theory]
+    [InlineData(AssetKind.ScriptComponent, "NewComponent", ".h")]
+    [InlineData(AssetKind.ScriptSystem, "NewSystem", ".cpp")]
+    public void Create_of_a_script_selects_it_without_renaming_and_keeps_files_and_type_name_matched(AssetKind kind, string typeName, string extension)
+    {
+        var editor = Open(_sceneSchema);
+
+        var created = editor.Create.Execute(kind)!.Value;
+
+        var stem = "Assets/Profiles/" + typeName;
+        Assert.Equal(stem + extension, created.Path);
+        Assert.Equal(created.Path, editor.Selection.Path);
+        Assert.Null(editor.Project.RenamingItem);
+        editor.Project.CommitRename();   // 編集中でないので、Enter でも何も動かない
+        Assert.True(_files.Exists(stem + ".cpp"));
+        Assert.Contains(typeName, _files.Read(stem + ".cpp"));
+        if (kind == AssetKind.ScriptComponent)
+        {
+            Assert.True(_files.Exists(stem + ".h"));
+            Assert.Contains("struct " + typeName, _files.Read(stem + ".h"));
+            Assert.Contains($"#include \"{typeName}.h\"", _files.Read(stem + ".cpp"));
+        }
+    }
+
     [Fact]
     public void New_scene_has_a_main_camera_and_a_directional_light()
     {

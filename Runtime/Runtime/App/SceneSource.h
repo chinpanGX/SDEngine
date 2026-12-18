@@ -38,6 +38,8 @@ namespace SDEngine::App
         std::optional<std::filesystem::path> project_directory;
         // Prefab の GUID から YAML を引く。プロジェクトが無いときは空（どの Prefab も引けない）。
         Asset::PrefabTextSource prefab_source;
+        // スクリプトの .h の GUID から型名を引く。プロジェクトが無いときは空（m_Script のコンポーネントは読まない）。
+        Asset::ScriptTypeSource script_source;
         RenderPipeline::RenderPipelineAsset render_pipeline_asset;
         std::optional<RenderPipeline::VolumeProfile> default_volume_profile;
         uint64_t applied_pipeline_revision = 0;

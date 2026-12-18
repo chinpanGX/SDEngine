@@ -7,11 +7,13 @@ namespace SDEngine.Editor.Core.Project;
 /// <summary>Create のメニューの 1 項目。</summary>
 /// <param name="Kind">作る種類。</param>
 /// <param name="Header">メニューの文字（Unity と同じ。Scene、Volume Profile、Material）。</param>
-public sealed record CreateAssetItem(AssetKind Kind, string Header);
+/// <param name="Group">入れ子にする親のメニューの文字（Script など）。null なら Create の直下。</param>
+public sealed record CreateAssetItem(AssetKind Kind, string Header, string? Group = null);
 
 /// <summary>
 /// Project の右クリック > Create と <c>+ Create</c>。作る先は、Project で今開いているフォルダ。
 /// 作ったら、そのアセットを選び（<see cref="AssetSelectionService"/>。Inspector に出る）、名前を編集できる状態にする（<c>BeginRename</c>）。
+/// スクリプト（Component、System）は選ぶだけで、名前の編集は始めない。
 /// Undo の対象にしない。ランタイムの接続には依存しない。
 /// </summary>
 public sealed class CreateAssetViewModel
@@ -32,6 +34,8 @@ public sealed class CreateAssetViewModel
             new(AssetKind.Scene, "Scene"),
             new(AssetKind.VolumeProfile, "Volume Profile"),
             new(AssetKind.Material, "Material"),
+            new(AssetKind.ScriptComponent, "Component", "Script"),
+            new(AssetKind.ScriptSystem, "System", "Script"),
         ];
         CreateCommand = new RelayCommand<AssetKind>(kind => Execute(kind));
     }
@@ -66,7 +70,9 @@ public sealed class CreateAssetViewModel
         }
         _project.Refresh();
         _selection?.Select(created.Path);
-        if (_project.FindItem(created.Path) is { } item)
+        // スクリプトは、名前の編集を始めない。一覧のリネームは 1 ファイルだけを動かすので、.h と .cpp の組、
+        // 中の型の名前、#include がファイルの名前とずれて、ビルドが壊れる。
+        if (kind is not (AssetKind.ScriptComponent or AssetKind.ScriptSystem) && _project.FindItem(created.Path) is { } item)
         {
             _project.BeginRename(item);
         }

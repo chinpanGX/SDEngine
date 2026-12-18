@@ -6,4 +6,6 @@ public enum AssetKind
     Scene,
     VolumeProfile,
     Material,
+    ScriptComponent,
+    ScriptSystem,
 }

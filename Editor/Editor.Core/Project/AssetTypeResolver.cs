@@ -15,6 +15,10 @@ public static class AssetTypeResolver
     public const string Scene = "Scene";
     public const string Prefab = "Prefab";
 
+    /// <summary>スクリプトのソース（<c>.cpp</c> と <c>.h</c>）。</summary>
+    public const string Script = "Script";
+    public const string AssemblyDefinition = "AssemblyDefinition";
+
     /// <summary>サブアセットの種類（<c>t:Mesh</c>。拡張子では決まらず、<c>.meta</c> のサブアセットの表から来る）。</summary>
     public const string Mesh = "Mesh";
     public const string Material = "Material";
@@ -25,7 +29,7 @@ public static class AssetTypeResolver
     /// （拡張子はそれぞれの要件が <see cref="ByExtension"/> に足す）。
     /// </summary>
     public static IReadOnlyList<string> KnownTypes { get; } =
-        [Scene, Prefab, VolumeProfile, Material, RenderPipelineAsset, Texture2D, Model, Mesh, Vrm, AnimationClip];
+        [Scene, Prefab, VolumeProfile, Material, RenderPipelineAsset, Texture2D, Model, Mesh, Vrm, AnimationClip, Script, AssemblyDefinition];
 
     private static readonly Dictionary<string, string> ByExtension = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -40,6 +44,9 @@ public static class AssetTypeResolver
         [".scene"] = Scene,   // t:Scene に要る対応だけ（シーンの読み書きは別の機能）
         [".mat"] = Material,
         [".prefab"] = Prefab,
+        [".cpp"] = Script,
+        [".h"] = Script,
+        [".asmdef"] = AssemblyDefinition,
     };
 
     /// <summary>種類の名前。決まらない拡張子（<c>.hlsl</c> など）は null（汎用のアイコンで並べる）。</summary>
