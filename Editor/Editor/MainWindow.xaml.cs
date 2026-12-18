@@ -325,6 +325,13 @@ public partial class MainWindow : Window
             var scriptBuilder = new ScriptBuilder(new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(repositoryRoot));
             _scriptBuild = new ScriptBuildCoordinator(_scriptChanges, repositoryRoot, scriptBuilder.Build);
             _scriptBuild.BuildCompleted += result => console.ApplyBuildResult(result, repositoryRoot);
+            // ランタイムは起動のときにだけスクリプトの DLL を読むので、ビルドが通ったら起動し直す。一時停止も再生中として待つ。
+            var scriptRestart = new ScriptRestartPolicy(
+                () => connection.State != ConnectionState.Stopped,
+                () => _sync.PlayState != PlaybackViewModel.Stopped,
+                () => connection.RestartRunning("Restarting Runtime to load the rebuilt scripts."));
+            _scriptBuild.BuildCompleted += scriptRestart.OnBuildCompleted;
+            _sync.PlayStateChanged += _ => scriptRestart.OnPlayStateChanged();
             // ビルドは UI のスレッドで終わるまで待つ。結果は UI のスレッドで Console に書くので、別スレッドとの受け渡しを持たない形にしている。
             _scriptBuild.BuildOnStartup();
         }

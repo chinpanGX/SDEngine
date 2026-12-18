@@ -362,6 +362,25 @@ public sealed class RuntimeConnectionManager : IDisposable
         Restart();
     }
 
+    /// <summary>
+    /// 動いているランタイム（つないでいる途中を含む）を終わらせて、起動し直す。起動し直したあとは、止まったあとの再起動と同じ流れで、全体を送り直す。
+    /// 止まっているとき、始めていないとき、閉じたあと、ランタイムを起動しない入口（<c>--no-spawn</c>）では何もしない。
+    /// 止まっているランタイムを起動し直すのは、利用者のボタン（<see cref="Restart"/>）だけにするため。
+    /// </summary>
+    /// <param name="reason">起動し直すまでのあいだ、止まった理由として見える文。</param>
+    public void RestartRunning(string reason)
+    {
+        lock (_gate)
+        {
+            if (_state == ConnectionState.Stopped || !_started || !_options.Spawn || _disposed)
+            {
+                return;
+            }
+        }
+        Stop(reason, killProcess: true);
+        Restart();
+    }
+
     /// <summary>状態が <paramref name="state"/> になるまで待つ。<paramref name="timeout"/> までに ならなければ <see cref="TimeoutException"/>。</summary>
     /// <exception cref="InvalidOperationException">待つ前に Stopped になった（<paramref name="state"/> が Stopped のときを除く）。</exception>
     public async Task WaitForStateAsync(ConnectionState state, TimeSpan timeout)
