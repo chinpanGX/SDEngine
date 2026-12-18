@@ -177,8 +177,25 @@ namespace SDEngine::RenderGraph::Detail
                 record.is_imported ? record.initial_state : TRANSIENT_INITIAL_STATE;
         }
 
-        const auto plan_use = [&compiled](const ResourceUse& use, uint32_t stamp, QueueType queue) {
+        const auto plan_use = [&compiled, &resources](const ResourceUse& use, uint32_t stamp, QueueType queue) {
             const uint32_t resource_index = use.handle.index;
+            if (resources[resource_index].kind == ResourceKind::AccelerationStructure)
+            {
+                // TLAS は状態を変えない。scratch_state は「構築のあと、まだ読みの前のバリアを出していない」の印に
+                // 使う（UnorderedAccess が印）。構築のあとの最初の読みの前にだけ、UAV のバリアを 1 つ計画する。
+                if (use.access == Access::AccelerationStructureWrite)
+                {
+                    compiled.scratch_state[resource_index] = ResourceState::UnorderedAccess;
+                }
+                else if (compiled.scratch_state[resource_index] == ResourceState::UnorderedAccess)
+                {
+                    compiled.barriers.push_back({.resource = use.handle,
+                                                 .before = ResourceState::UnorderedAccess,
+                                                 .after = ResourceState::UnorderedAccess});
+                    compiled.scratch_state[resource_index] = ResourceState::Common;
+                }
+                return;
+            }
             ResourceState required = ToResourceState(use.access);
             // Compute のキューは、ピクセルシェーダの読みの状態を受け付けないので、ピクセル以外の読みにする。
             if (queue == QueueType::Compute &&
@@ -224,6 +241,10 @@ namespace SDEngine::RenderGraph::Detail
         for (uint32_t resource_index = 0; resource_index < resources.size(); ++resource_index)
         {
             const ResourceRecord& record = resources[resource_index];
+            if (record.kind == ResourceKind::AccelerationStructure)
+            {
+                continue;
+            }
             // トランジェントは、プールが次のフレームにそのまま使うので、作ったときの状態へ戻す。
             const ResourceState end_state = record.is_imported ? record.final_state : TRANSIENT_INITIAL_STATE;
             if (compiled.scratch_state[resource_index] != end_state)

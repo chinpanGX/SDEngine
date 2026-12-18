@@ -37,6 +37,30 @@ namespace SDEngine::RenderGraph
         }
     }
 
+    void RenderGraphBuilder::Read(BufferHandle handle, Access access)
+    {
+        this->pass.reads.push_back({.handle = this->ToCheckedResource(handle, access), .access = access});
+    }
+
+    void RenderGraphBuilder::Write(BufferHandle handle, Access access)
+    {
+        this->pass.writes.push_back({.handle = this->ToCheckedResource(handle, access), .access = access});
+        // バッファと TLAS は、いつも取り込んだもの。書くパスは出力を持つので、カリングの根にする。
+        this->pass.is_root = true;
+    }
+
+    TextureHandle RenderGraphBuilder::ToCheckedResource(BufferHandle handle, Access access) const
+    {
+        const TextureHandle resource{.index = handle.index};
+        Check(this->graph.IsValidHandle(resource), "グラフに無いバッファか TLAS を宣言しようとした");
+        const ResourceKind kind = this->graph.GetResource(resource).kind;
+        Check(kind != ResourceKind::Texture, "テクスチャを、バッファのハンドルで宣言しようとした");
+        // 使い方が種類と合わないと、バリアの計画が、TLAS に状態の遷移を、バッファに TLAS の UAV のバリアを出す。
+        Check((kind == ResourceKind::AccelerationStructure) == IsAccelerationStructureAccess(access),
+              "TLAS には AccelerationStructureRead か AccelerationStructureWrite を、バッファにはそのほかを渡す");
+        return resource;
+    }
+
     void RenderGraphBuilder::SetQueue(QueueType queue) noexcept
     {
         this->pass.queue = queue;

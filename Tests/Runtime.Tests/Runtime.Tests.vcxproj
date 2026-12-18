@@ -135,6 +135,7 @@
     <ClCompile Include="RenderHardwareInterface\EnhancedBarrierMappingTests.cpp" />
     <ClCompile Include="RenderGraph\AsyncComputePlanTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierPlanTests.cpp" />
+    <ClCompile Include="RenderGraph\BufferImportTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierValidationTests.cpp" />
     <ClCompile Include="RenderGraph\CullingGpuTests.cpp" />
     <ClCompile Include="RenderGraph\CullingTests.cpp" />
