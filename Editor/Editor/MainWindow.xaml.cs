@@ -325,6 +325,7 @@ public partial class MainWindow : Window
             var scriptBuilder = new ScriptBuilder(new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(repositoryRoot));
             _scriptBuild = new ScriptBuildCoordinator(_scriptChanges, repositoryRoot, scriptBuilder.Build);
             _scriptBuild.BuildCompleted += result => console.ApplyBuildResult(result, repositoryRoot);
+            playback.BlockPlayWhile(() => _scriptBuild.HasBuildFailed, message => logs.AddEditorEntry(LogLevel.Error, message));
             // ランタイムは起動のときにだけスクリプトの DLL を読むので、ビルドが通ったら起動し直す。一時停止も再生中として待つ。
             var scriptRestart = new ScriptRestartPolicy(
                 () => connection.State != ConnectionState.Stopped,

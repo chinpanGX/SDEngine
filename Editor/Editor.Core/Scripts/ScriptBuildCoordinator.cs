@@ -12,6 +12,9 @@ public sealed class ScriptBuildCoordinator(ScriptChangeRecorder recorder, string
     /// <summary>直近のビルドの結果。まだビルドしていなければ null。</summary>
     public ScriptBuildResult? LastResult { get; private set; }
 
+    /// <summary>直近のビルドが失敗したか。まだビルドしていなければ false。</summary>
+    public bool HasBuildFailed => LastResult is { Succeeded: false };
+
     /// <summary>ビルドが終わったとき。</summary>
     public event Action<ScriptBuildResult>? BuildCompleted;
 
