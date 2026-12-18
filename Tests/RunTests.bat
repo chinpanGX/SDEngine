@@ -337,6 +337,18 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-McpConfig.ps1" > "%BUILD%\mcp-config-c
 call :record "L1 mcp config (Check-McpConfig.ps1)"
 type "%BUILD%\mcp-config-check.txt" >> "%LOG%"
 
+rem Tests/Check-Hooks.ps1: block-git-push.sh allows pushes to non-main branches and blocks main, force, all, mirror.
+>> "%LOG%" echo ===== L1 hooks =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-Hooks.ps1" > "%BUILD%\hooks-check.txt" 2>&1
+call :record "L1 hooks (Check-Hooks.ps1)"
+type "%BUILD%\hooks-check.txt" >> "%LOG%"
+
+rem Tests/Check-FinishGroup.ps1: Finish-Group.ps1 pushes, merges by PR and fast-forwards main (temp repo, temp origin, fake gh).
+>> "%LOG%" echo ===== L1 finish group =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-FinishGroup.ps1" > "%BUILD%\finish-group-check.txt" 2>&1
+call :record "L1 finish group (Check-FinishGroup.ps1)"
+type "%BUILD%\finish-group-check.txt" >> "%LOG%"
+
 rem Tests/Check-UseWorktree.ps1: Use-Worktree.ps1 fetches origin and merges origin/main (temporary repo and bare origin).
 >> "%LOG%" echo ===== L1 use worktree =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-UseWorktree.ps1" > "%BUILD%\use-worktree-check.txt" 2>&1

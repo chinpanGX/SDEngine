@@ -118,12 +118,12 @@ paths:
 
 | 項目 | 内容 | 状態 |
 |---|---|---|
-| 作業するブランチ | **実装は、実装計画のまとまり（1 ファイル）ごとのブランチ `impl/<ファイルの番号>` で行う。** docs の作業（決定、仕様書、実装計画）は `main` で直接行う（D-ENV-12。D-ENV-11 を置き換え） | 確定 |
+| 作業するブランチ | **実装は、実装計画のまとまり（1 ファイル）ごとのブランチ `impl/<ファイルの番号>` で行う。** docs の作業（決定、仕様書、実装計画）は `work/` の `main` で直接行う（D-ENV-12。D-ENV-11 を置き換え）。SDEngine の `main` には、直接コミットしない。索引、画像の承認の記録、`.claude/` のルールの直しも、`origin/main` から `fix/<名前>` を切ってコミットし、PR でマージする。ローカルの `main` は、`origin/main` に fast-forward で合わせるだけにする。`work/` は対象外（D-PH-85） | 確定 |
 | 作業する場所 | 実装担当は割り当てられた worktree とその `Build/` を使い回す。worktree は、新しく作らない。消さない。ブランチの切り替え、`origin/main` の取り込み、要る submodule だけの更新は、`Tools/Use-Worktree.ps1 -Slot <1-4> -Branch <枝名>` で行う。状態は、`-List` で見る（D-PH-43）。場所と同時実行数は、下の「並列の実装」に従う。ブランチは、「並列のブランチ」に従う。docs は `C:\Work\SDEngine` の `main` で編集する | 確定 |
 | 並列の実装 | worktree は 4 つまで（`C:\Work\SDEngine-impl`〜`C:\Work\SDEngine-impl4`）。1 つの worktree では、同時に 1 つの要件だけを作る（D-PH-34、D-PH-35） | 確定 |
 | 並列にしてよい要件 | 次をすべて満たすもの: (1) 互いに依存しない。作業の計画の「先に要るもの」が、その worktree のブランチで、どれも「未着手」でない。「先に要るもの」が無ければ、本文で表の前にある ID を使う。`pwsh -NoProfile -File Tools/Docs/Get-PlanReady.ps1 -Root <worktree> -Exclude <ほかの worktree で作っている ID>` で出す。(2) 同じファイルやクラスを新しく作らない。同じところを大きく書き換えない。これは、作業の計画の「作るファイルとクラス」で確かめる。登録の行を足すだけの共有のファイル（`.vcxproj`、`.csproj`、`App.xaml.cs`、`main.cpp`、`CommandLine.cpp`、`RunTests.bat`、`protocol.json` など）は、両方が触ってもよい。衝突は、両方の行を残して解く。(3) 同じ作業の単位の要件を、別々の worktree に分けない。作業の単位は、まとまりのファイルの「作業の単位」の節にある（D-PH-56）。単位をまたぐ並列は、(1) と (2) を満たすときだけにする。同じファイルを変える要件は、`pwsh -NoProfile -File Tools/Docs/Get-PlanFileOverlap.ps1 -Group <番号>` で出す | 確定 |
 | 並列のブランチ | 同じまとまりを 2 つ以上の worktree で作るときは、`impl/<番号>` と `impl/<番号><英字>`（例: `impl/03b`）に分ける。このときは、要件をコミットした区切りごとに、互いに `git merge` で取り込む。先のまとまりを作るときは、先に要るもののあるブランチを取り込んでから作る。`main` へのマージは 1 つずつ | 確定 |
-| マージ | まとまりが終わったら、全要件のレビューを終えてから、元のフォルダで `git merge --no-ff impl/<番号>` する（`Tools/Finish-Group.ps1`）。全体検証（D-PH-51、D-PH-77）は、Release でも Debug と同じ範囲を実行する。全体検証は、マージを止めない。全体検証は、定期テストで実行する（D-PH-76）。マージしたブランチは消す | 確定 |
+| マージ | まとまりが終わったら、全要件のレビューを終えてから、GitHub の PR でマージする（`Tools/Finish-Group.ps1`）。スクリプトは、ブランチを push して、`main` への PR を作り（開いた PR があれば使う）、`gh pr merge --merge` でマージする。そして、元のフォルダのローカルの `main` を `git pull --ff-only origin main` で合わせる。衝突は、ブランチに `origin/main` を取り込んで解き、push し直す（D-PH-83）。全体検証（D-PH-51、D-PH-77）は、Release でも Debug と同じ範囲を実行する。全体検証は、マージを止めない。全体検証は、定期テストで実行する（D-PH-76）。マージしたブランチは消す | 確定 |
 | 新しいリポジトリの既定名 | `init.defaultBranch = main`（PC 全体の git 設定） | 確定（設定済み） |
 | 完了の根拠 | 要件は、レビューを終えたこと。要件の状態は、「実装済み・未検証」のまま（D-PH-81）。まとまりは、全要件のレビューを終えたこと。`main` の全体は、定期テスト（`Tools/Run-ScheduledTests.ps1`）で、`Tests/RunTests.bat` と `Tools/Test-Images.ps1` を通した結果。`Tests/RunTests.bat` は、Debug と Release の両方で、画像テストを除いて全部を実行する。`Tools/Test-Images.ps1` は、Debug と Release で FAIL が 0 であること（D-PH-50、D-PH-69、D-PH-76、D-PH-77、D-TST-40） | 確定 |
 | コミットの単位 | 要件ごとに、実装者が関係するビルドとテストを通したら、まとまりのブランチにコミットする。作りかけをコミットするときは、メッセージの 1 行目を「作りかけ:」で始める。このときは、実装計画の状態の欄を変えない（D-ENV-12） | 確定 |
