@@ -1,5 +1,5 @@
 {
-  "schemaHash": "3dc0050598dc39bc",
+  "schemaHash": "4823e955d4593587",
   "builtinAssets": {
     "assets": [
       {
@@ -561,59 +561,6 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "SkinnedMeshRenderer"
-    },
-    {
-      "category": "Rendering",
-      "classId": 114,
-      "fields": [
-        {
-          "default": 0.5,
-          "ftype": "float",
-          "meta": {
-            "range": [
-              0.0,
-              1.0
-            ]
-          },
-          "name": "time"
-        },
-        {
-          "default": 120.0,
-          "ftype": "float",
-          "meta": {
-            "min": 1.0,
-            "unit": "sec"
-          },
-          "name": "dayLength"
-        },
-        {
-          "default": null,
-          "ftype": "ref",
-          "meta": {},
-          "name": "sunSource",
-          "ref": {
-            "kind": "entity",
-            "requires": [
-              "Light"
-            ]
-          }
-        },
-        {
-          "default": 35.0,
-          "ftype": "float",
-          "meta": {
-            "range": [
-              0.0,
-              89.0
-            ],
-            "unit": "deg"
-          },
-          "name": "orbitTilt"
-        }
-      ],
-      "formerNames": [],
-      "serializedVersion": 1,
-      "type": "TimeOfDay"
     },
     {
       "category": "Transform",

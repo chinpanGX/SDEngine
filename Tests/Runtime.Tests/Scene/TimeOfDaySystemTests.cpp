@@ -9,9 +9,9 @@
 #include "Scene/Light.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneDigest.h"
-#include "Scene/TimeOfDay.h"
-#include "Scene/TimeOfDayMath.h"
-#include "Scene/TimeOfDaySystem.h"
+#include "TimeOfDay.h"
+#include "TimeOfDayMath.h"
+#include "TimeOfDaySystem.h"
 #include "Scene/Transform.h"
 
 using SDEngine::Tests::TestGuid;

@@ -60,7 +60,7 @@
 #include "Runtime/HeadlessAssetScan.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
-#include "Runtime/TimeOfDayFields.h"
+#include "Runtime/ScriptTimeOfDayFields.h"
 #include "Scene/Animator.h"
 #include "Scene/AnimatorPlaybackState.h"
 #include "Scene/AnimatorSystem.h"

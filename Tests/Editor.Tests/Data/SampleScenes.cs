@@ -16,6 +16,42 @@ internal static class SampleScenes
     public static readonly EntityId GrandchildId = EntityId.Parse("aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbb");
 
     /// <summary>
+    /// Time Of Day の型情報。Time Of Day は、プロジェクトのスクリプト（Assets/Scripts/TimeOfDay.cpp）の型。エディタは、
+    /// スクリプトをビルドして書いた型情報から読む。単体テストはビルドしないので、同じ内容をここに持つ。
+    /// </summary>
+    public const string TimeOfDayComponentJson = """
+            {
+              "category": "Rendering", "classId": 114, "formerNames": [], "serializedVersion": 1, "type": "TimeOfDay",
+              "fields": [
+                { "default": 0.5, "ftype": "float", "meta": { "range": [0.0, 1.0] }, "name": "time" },
+                { "default": 120.0, "ftype": "float", "meta": { "min": 1.0, "unit": "sec" }, "name": "dayLength" },
+                { "default": null, "ftype": "ref", "meta": {}, "name": "sunSource",
+                  "ref": { "kind": "entity", "requires": ["Light"] } },
+                { "default": 35.0, "ftype": "float", "meta": { "range": [0.0, 89.0], "unit": "deg" }, "name": "orbitTilt" }
+              ]
+            }
+            """;
+
+    /// <summary>
+    /// プロジェクトのスクリプトの型情報（Library/ScriptAssemblies/schema.json）を、Time Of Day だけを入れて書く。
+    /// スクリプトをビルドしたあとのプロジェクトと同じ状態にする。
+    /// </summary>
+    public static void WriteTimeOfDayScriptSchema(string projectDir)
+    {
+        var path = SchemaDocument.ProjectSchemaPath(projectDir);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var root = new JsonObject
+        {
+            ["schemaHash"] = "0000000000000000",
+            ["components"] = new JsonArray(JsonNode.Parse(TimeOfDayComponentJson)),
+            ["enums"] = new JsonArray(),
+            ["structs"] = new JsonArray(),
+            ["volumeOverrides"] = new JsonArray(),
+        };
+        File.WriteAllText(path, root.ToJsonString());
+    }
+
+    /// <summary>
     /// リポジトリの schema.json に、C++ のテストの exe だけが登録するコンポーネント（TestLamp）を足した型情報。
     /// 見本のシーンに、Transform と EntityInfo 以外の 114 のコンポーネントを入れるため。
     /// </summary>
@@ -41,6 +77,7 @@ internal static class SampleScenes
               ]
             }
             """));
+        root["components"]!.AsArray().Add(JsonNode.Parse(TimeOfDayComponentJson));
         root["enums"]!.AsArray().Add(JsonNode.Parse("""
             { "name": "TestMode", "values": [ { "name": "Off", "value": 0 }, { "name": "On", "value": 1 } ] }
             """));

@@ -5,7 +5,7 @@
 #include <format>
 #include <fstream>
 
-#include "Runtime/TimeOfDayFields.h"
+#include "Runtime/ScriptTimeOfDayFields.h"
 #include "Scene/NamedFieldAccess.h"
 
 namespace SDEngine

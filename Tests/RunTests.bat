@@ -170,6 +170,11 @@ call :record "L0 MarkdownViewer (cargo build, clippy -D warnings, fmt --check)"
 popd
 if "!RC!"=="0" set "MD_BUILD_OK=1"
 
+rem ---- L0 scripts: the C++ under Assets\ (Time Of Day) goes to Library\ScriptAssemblies. Runtime.exe loads that DLL, and one folder serves Debug and Release, so it is rebuilt for this configuration before any test runs ----
+>> "%LOG%" echo ===== L0 script build =====
+pwsh -NoProfile -File "%ROOT%\Tools\Build-Scripts.ps1" -WorkTree "%ROOT%" -Configuration %CONFIG% >> "%LOG%" 2>&1
+call :record "L0 script build (Assets to Library\ScriptAssemblies)"
+
 rem ---- L1 unit tests (never run a stale exe: skip when the build failed) ----
 if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 >> "%LOG%" echo ===== L1 doctest =====
@@ -301,6 +306,12 @@ rem Runtime.exe and EditorLink do not include the Time Of Day headers.
 pwsh -NoProfile -File "%ROOT%\Tests\Check-NoTimeOfDayInclude.ps1" > "%BUILD%\no-time-of-day-include.txt" 2>&1
 call :record "L1 no time of day include (Runtime, EditorLink)"
 type "%BUILD%\no-time-of-day-include.txt" >> "%LOG%"
+
+rem The types moved to scripts (Assets\Scripts) leave no file under Runtime\.
+>> "%LOG%" echo ===== L1 moved scripts =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-MovedScripts.ps1" > "%BUILD%\moved-scripts.txt" 2>&1
+call :record "L1 moved scripts (no TimeOfDay file under Runtime)"
+type "%BUILD%\moved-scripts.txt" >> "%LOG%"
 
 rem Runtime.exe and Runtime.Tests.exe use the engine DLL (FR-SCR-01).
 >> "%LOG%" echo ===== L1 engine dll =====

@@ -116,6 +116,8 @@ public sealed class CliComponentTests
     public void TimeOfDayMovesSun()
     {
         using var host = new CliTestHost();
+        // Time Of Day はスクリプトの型なので、CLI はプロジェクトのスクリプトの型情報から読む。
+        SampleScenes.WriteTimeOfDayScriptSchema(host.Root);
         var source = Scene("time_of_day_basic.scene");
         var path = CopySource(host, source);
         var original = Load(source);

@@ -12,7 +12,7 @@
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SceneWriter.h"
-#include "Scene/TimeOfDay.h"
+#include "TimeOfDay.h"
 
 namespace
 {

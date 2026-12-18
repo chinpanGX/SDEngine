@@ -58,8 +58,9 @@ if (!File.Exists(runtimeExe))
     Console.Error.WriteLine($"VisualCapture: Runtime.exe が無い: {runtimeExe}");
     return ExitBadArguments;
 }
-var schema = SchemaDocument.Parse(
-    File.ReadAllText(Path.Combine(root, "Editor", "Editor.Core", "Protocol", "schema.json")));
+// シーンはスクリプトの型（Time Of Day）を持つ。エディタと同じに、プロジェクトのスクリプトの型情報も合わせて読む。
+// 合わせないと、ランタイムだけが型を知っていて、同期の digest が合わない。
+var schema = SchemaDocument.Load(Path.Combine(root, "Editor", "Editor.Core", "Protocol", "schema.json"), root);
 
 var debugLayerMessages = 0;
 try

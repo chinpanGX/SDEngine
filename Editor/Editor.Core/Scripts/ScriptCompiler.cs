@@ -20,6 +20,8 @@ public sealed class ScriptCompiler(BuildTools tools, ScriptBuildEnvironment envi
             debug ? "/MDd" : "/MD",
             "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX",
             debug ? "/D_DEBUG" : "/DNDEBUG",
+            // 登録するコンポーネントに「スクリプト」の印を付ける。印が無いと、スクリプトの型の schema に出ない。
+            "/DSDENGINE_SCRIPT",
             $"/D{assembly.ApiMacro}=__declspec(dllexport)",
         };
         args.AddRange(assembly.References.Select(r => $"/D{ApiMacroName.For(r)}=__declspec(dllimport)"));

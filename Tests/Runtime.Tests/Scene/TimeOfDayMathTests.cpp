@@ -5,7 +5,7 @@
 
 #include <doctest/doctest.h>
 
-#include "Scene/TimeOfDayMath.h"
+#include "TimeOfDayMath.h"
 
 namespace
 {
