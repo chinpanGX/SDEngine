@@ -10,7 +10,7 @@ DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 
 確定していない決定や、docs の食い違いに当たったら、実装せずに報告する。
 
-画像テストの合否は、平均絶対誤差と最大誤差の許容値で自動で決める（D-TST-27）。画像テストは、ビジュアルテスト（`Tests/Images/Visual/`）だけ（D-TST-40）。画像テストは、`Tools/Test-Images.ps1` で実行する。画像テストでは、承認済みの画像の FAIL だけを失敗とする（D-PH-69）。全体のテストと画像テストは、マージを止めない。全体のテストと画像テストは、平日 11:00 の定期テスト（`Tools/Run-ScheduledTests.ps1`）で実行する。FAIL は、`work/タスク/` にタスクとして足す（D-PH-76）。golden の承認は、golden を作るときと変えるときだけ、利用者が行う。進める役は、定期テストが候補をマージしたあとに、未承認の候補を一覧にして利用者に渡す。進める役は、承認を待たずに進む（D-TST-26）。
+画像テストは、ビジュアルテスト（`Tests/Images/Visual/`）だけ（D-TST-40）。全体のテストと画像テストは、マージを止めない。平日 11:00 の定期テストで実行する。FAIL は、タスクにする（D-PH-76）。golden の承認は、利用者が行う（D-TST-26）。詳細は test-tools.md にある。
 
 実装、直し、コードレビューでは、Claude Code が進める役になる。実装、直し、コードレビューは、Claude のサブエージェントに任せる。要件ごとの動作検証はしない。テストは、定期テストで確かめる（D-PH-40、D-PH-81）。役割は development-rules.md §3 に、手順は `/run-plan` にある。
 
@@ -21,6 +21,7 @@ DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 | ファイル | 内容 | 読み込み（`paths:` に合うファイルを触るとき。正は各ファイルの先頭） |
 |---|---|---|
 | [build-and-test.md](.claude/rules/build-and-test.md) | ビルドとテストのコマンド、完了の根拠、検証でやってはいけないこと | 常に |
+| [test-tools.md](.claude/rules/test-tools.md) | 画像テスト、ヒープ確保、配る一式、x64 に戻す手順、定期テストの中身 | `Tools/**`、`Tests/RunTests.bat`、`Tests/*.ps1`、`Tests/Images/**`、`Tests/Scenes/visual/**`、`Tests/VisualCapture/**`、`Tests/tolerances.json`、`.github/**` |
 | [files-and-git.md](.claude/rules/files-and-git.md) | ブランチ、言語、文字コード、Git に入れないもの | 常に |
 | [development-rules.md](.claude/rules/development-rules.md) | 開発の進め方。実装、レビューの順、役割、ブランチを扱う。`/run-plan` は最初に読む | `work/実装計画/**`、`.claude/skills/**`、`.claude/agents/**`、`.claude/workflows/**` |
 | [project-structure.md](.claude/rules/project-structure.md) | プロジェクト構成と依存の向き、ビルドの設定 | `Runtime/**`、`Editor/**`、`Tests/**`、`Assets/**`、`*.slnx`、`*.props`、`*.targets`、`*.vcxproj`、`*.csproj` |
