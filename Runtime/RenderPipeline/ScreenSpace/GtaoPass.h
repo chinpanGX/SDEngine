@@ -71,4 +71,15 @@ namespace SDEngine::RenderPipeline
     [[nodiscard]] RenderGraph::TextureHandle AddGtaoPasses(RenderGraph::RenderGraph& graph, GtaoResources& resources,
                                                            const GtaoInputs& inputs,
                                                            const ScreenSpaceAmbientOcclusion& settings);
+
+    // AddGtaoPasses の 2 つのパスを、別々に足す。compute のキューの "GTAO" と、その結果を読む "GTAO Upsample" の
+    // あいだに graphics のパスを足すと、2 つのキューの仕事が重なる（続けて足すと、graphics は GTAO の完了を待つだけに
+    // なる）。AddGtaoComputePass は半解像度の AO を返す（作れなければ、ログを出して無効なハンドル）。
+    // AddGtaoUpsamplePass には同じ resources と inputs を渡す。half_ao が無効なら、パスを足さずに無効なハンドルを返す。
+    [[nodiscard]] RenderGraph::TextureHandle AddGtaoComputePass(RenderGraph::RenderGraph& graph,
+                                                                GtaoResources& resources, const GtaoInputs& inputs,
+                                                                const ScreenSpaceAmbientOcclusion& settings);
+    [[nodiscard]] RenderGraph::TextureHandle AddGtaoUpsamplePass(RenderGraph::RenderGraph& graph,
+                                                                 GtaoResources& resources, const GtaoInputs& inputs,
+                                                                 RenderGraph::TextureHandle half_ao);
 }

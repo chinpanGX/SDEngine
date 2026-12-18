@@ -12,6 +12,10 @@
 # -RequireDeclared / -DeclaredIfPresent: judges the declared reads and writes instead (accesses[].pass). Each
 # -RequireDeclared pass must be in the graph with one access or more. Each -DeclaredIfPresent pass that is in the graph
 # must have one access or more. -Required and -IfPresent are not used.
+# -RequireGraphicsBetween "A:B",...: judges the order of the passes instead. Between pass A and pass B (the order of
+# passes[]) there must be one pass or more that is not culled and has the queue Graphics. Without it the two queues
+# cannot overlap: the reader of the compute result follows it at once. A pair with a missing pass, or with B not after
+# A, fails. -Required and -IfPresent are not used.
 #   stdout: one [PASS] / [FAIL] / [SKIP] line
 #   stderr: the queue of each named pass
 # Exit code: 1 only for FAIL.
@@ -23,6 +27,7 @@ param(
     [switch]$RequireGraphicsOnly,
     [string[]]$RequireDeclared = @(),
     [string[]]$DeclaredIfPresent = @(),
+    [string[]]$RequireGraphicsBetween = @(),
     [int]$RuntimeExitCode = 0,
     [string]$Label = 'L2 async-queues'
 )
@@ -89,6 +94,43 @@ try {
             exit 1
         }
         Write-Output "[PASS] $Label - the passes declare their reads and writes ($summary)"
+        exit 0
+    }
+    $RequireGraphicsBetween = @($RequireGraphicsBetween | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+    if ($RequireGraphicsBetween.Count -gt 0) {
+        $names = @($passes | ForEach-Object { [string]$_.name })
+        $problems = @()
+        $found = @()
+        foreach ($pair in $RequireGraphicsBetween) {
+            $ends = @($pair -split ':')
+            if ($ends.Count -ne 2 -or -not $ends[0] -or -not $ends[1]) {
+                $problems += "'$pair' is not in the form A:B"
+                continue
+            }
+            $first = [Array]::IndexOf($names, $ends[0])
+            $second = if ($first -ge 0) { [Array]::IndexOf($names, $ends[1], $first + 1) } else { -1 }
+            if ($first -lt 0) {
+                $problems += "$($ends[0]) is not in the graph"
+                continue
+            }
+            if ($second -lt 0) {
+                $problems += "$($ends[1]) is not in the graph after $($ends[0])"
+                continue
+            }
+            $between = @()
+            for ($i = $first + 1; $i -lt $second; $i++) {
+                if (-not $passes[$i].culled -and [string]$passes[$i].queue -eq 'Graphics') { $between += $names[$i] }
+            }
+            [Console]::Error.WriteLine("$pair : $($between -join ', ')")
+            $found += "$pair=$($between.Count)"
+            if ($between.Count -eq 0) { $problems += "no graphics pass between $($ends[0]) and $($ends[1])" }
+        }
+        $summary = $found -join ', '
+        if ($problems.Count -gt 0) {
+            Write-Output "[FAIL] $Label - $($problems -join '; ') ($summary)"
+            exit 1
+        }
+        Write-Output "[PASS] $Label - graphics passes run between each pair ($summary)"
         exit 0
     }
     $problems = @()
