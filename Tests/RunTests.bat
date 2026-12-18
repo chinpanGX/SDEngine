@@ -343,6 +343,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-Hooks.ps1" > "%BUILD%\hooks-check.txt"
 call :record "L1 hooks (Check-Hooks.ps1)"
 type "%BUILD%\hooks-check.txt" >> "%LOG%"
 
+rem Tests/Check-FinishGroup.ps1: Finish-Group.ps1 pushes, merges by PR and fast-forwards main (temp repo, temp origin, fake gh).
+>> "%LOG%" echo ===== L1 finish group =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-FinishGroup.ps1" > "%BUILD%\finish-group-check.txt" 2>&1
+call :record "L1 finish group (Check-FinishGroup.ps1)"
+type "%BUILD%\finish-group-check.txt" >> "%LOG%"
+
 rem Tests/Check-UseWorktree.ps1: Use-Worktree.ps1 fetches origin and merges origin/main (temporary repo and bare origin).
 >> "%LOG%" echo ===== L1 use worktree =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-UseWorktree.ps1" > "%BUILD%\use-worktree-check.txt" 2>&1
