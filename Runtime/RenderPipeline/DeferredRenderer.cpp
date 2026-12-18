@@ -842,6 +842,8 @@ namespace SDEngine::RenderPipeline
             for (uint32_t face = 0; face < 6; ++face)
             {
                 state.graph.Reset();
+                // 撮影は変わったときだけなので、キューを分ける得が無い。全パスを Graphics に固定する。
+                state.graph.SetAsyncComputeEnabled(false);
                 const RenderGraph::TextureHandle output =
                     state.graph.ImportTexture("Probe Output", {.width = SIZE,
                                                                .height = SIZE,
@@ -1415,6 +1417,8 @@ namespace SDEngine::RenderPipeline
         d.cluster_slot = this->render_counter % this->frame_count;
         ++this->render_counter;
         d.cluster_culler->CollectSlot(d.cluster_slot);
+        // ハンドルは、このグラフだけのもの。書くパスを足さない経路（デバッグ表示）で、前のグラフのものを使わない。
+        d.graph_inputs = {};
 
         const RenderGraph::TextureHandle depth =
             graph.ImportTexture("Depth", {.width = view.width,
@@ -1452,25 +1456,32 @@ namespace SDEngine::RenderPipeline
         DepthPyramid pyramid; // SSR も読むので、ブロックの外に置く（作らなければ段の数は 0）
         // 画面空間の AO。SSAO か SSR が効いているときだけ深度のピラミッドを作り、AO は Deferred Lighting が読む。
         // Material の Ambient Occlusion の表示も GTAO と掛けるので、デバッグ表示の経路からも呼ぶ。
-        const auto add_screen_space_occlusion = [&] {
+        // GTAO（compute のキュー）と、その結果を読む GTAO Upsample は、分けて足す。通常の経路は、あいだに graphics
+        // のパスを足して、2 つのキューの仕事を重ねる。
+        GtaoInputs gtao_inputs;
+        RenderGraph::TextureHandle gtao_half;
+        const auto add_gtao_compute = [&] {
             if (NeedsDepthPyramid(screen_space_stack))
             {
                 pyramid = AddDepthPyramidPasses(graph, d.depth_pyramid_resources, d.targets.depth, d.width, d.height);
                 if (screen_space_stack.IsActive<ScreenSpaceAmbientOcclusion>() && pyramid.level_count > 1)
                 {
                     const auto& ssao = screen_space_stack.Get<ScreenSpaceAmbientOcclusion>();
-                    const GtaoInputs inputs{.ring_index = d.ring_index,
-                                            .frame_offset = d.frame_offset,
-                                            .depth = d.targets.depth,
-                                            .half_depth = pyramid.levels[1],
-                                            .gbuffer2 = d.targets.gbuffer[2],
-                                            .width = d.width,
-                                            .height = d.height,
-                                            .toon_receive = d.toon_receive_ssao};
-                    d.ambient_occlusion = AddGtaoPasses(graph, d.gtao_resources, inputs, ssao);
+                    gtao_inputs = {.ring_index = d.ring_index,
+                                   .frame_offset = d.frame_offset,
+                                   .depth = d.targets.depth,
+                                   .half_depth = pyramid.levels[1],
+                                   .gbuffer2 = d.targets.gbuffer[2],
+                                   .width = d.width,
+                                   .height = d.height,
+                                   .toon_receive = d.toon_receive_ssao};
+                    gtao_half = AddGtaoComputePass(graph, d.gtao_resources, gtao_inputs, ssao);
                     d.ao_direct_lighting_strength = ssao.direct_lighting_strength.value;
                 }
             }
+        };
+        const auto add_gtao_upsample = [&] {
+            d.ambient_occlusion = AddGtaoUpsamplePass(graph, d.gtao_resources, gtao_inputs, gtao_half);
         };
         if (view.debug_view_mode != DebugViewMode::None && !UsesExposureAndTonemap(view.debug_view_mode) &&
             !post_taa_view)
@@ -1481,7 +1492,8 @@ namespace SDEngine::RenderPipeline
             if (view.debug_view_mode == DebugViewMode::AmbientOcclusion &&
                 screen_space_stack.IsActive<ScreenSpaceAmbientOcclusion>())
             {
-                add_screen_space_occlusion();
+                add_gtao_compute();
+                add_gtao_upsample();
             }
             // デバッグ表示のフレームは SSR History Copy を足さないので、通常の表示に戻したフレームで古い色を使わない。
             if (keep_ssr_history && view.temporal_history != nullptr)
@@ -1492,6 +1504,12 @@ namespace SDEngine::RenderPipeline
         }
         else
         {
+            // compute のキューのパス（GTAO と SCGI のキャッシュの 4 パス）を先に足し、その結果を読むパス（GTAO
+            // Upsample と SCGI の Resolve）とのあいだに、結果を読まない graphics のパスを置く。Render Graph
+            // は登録の順に実行するので、続けて足すと、graphics のキューは compute の完了を待つだけになる。
+            add_gtao_compute();
+            const std::optional<SurfaceCacheGraphResources> scgi_resources =
+                this->AddSurfaceCacheUpdate(graph, scene, view, models, materials, screen_space_stack);
             AddShadowMapPass(graph, d);
             if (!view.skip_exposure_and_post)
             {
@@ -1499,7 +1517,7 @@ namespace SDEngine::RenderPipeline
             }
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
-            add_screen_space_occlusion();
+            add_gtao_upsample();
             // 接触影。Contact Shadows が無効ならパスを足さない（Deferred Lighting はマスクを 1 として扱う）。
             d.contact_shadows_mask = {};
             d.contact_shadows_opacity = 0.0f;
@@ -1515,8 +1533,9 @@ namespace SDEngine::RenderPipeline
                                                                contact);
                 d.contact_shadows_opacity = contact.opacity.value;
             }
-            d.scgi_irradiance =
-                this->AddSurfaceCacheGlobalIllumination(graph, scene, view, models, materials, screen_space_stack);
+            d.scgi_irradiance = scgi_resources
+                                    ? this->AddSurfaceCacheResolve(graph, *scgi_resources, screen_space_stack)
+                                    : RenderGraph::TextureHandle{};
             AddDeferredLightingPass(graph, d);
             // 空気遠近。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
             // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。
@@ -1657,7 +1676,22 @@ namespace SDEngine::RenderPipeline
         }
     }
 
-    RenderGraph::TextureHandle DeferredRenderer::AddSurfaceCacheGlobalIllumination(
+    namespace
+    {
+        // GatherSamples と Resolve は、同じフレームの入力を読む。
+        SurfaceCacheResolveInputs MakeSurfaceCacheResolveInputs(const DeferredPassData& d)
+        {
+            return {.depth = d.targets.depth,
+                    .normal = d.targets.gbuffer[2],
+                    .motion = d.targets.motion_vectors,
+                    .ring_index = d.ring_index,
+                    .frame_offset = d.frame_offset,
+                    .width = d.width,
+                    .height = d.height};
+        }
+    }
+
+    std::optional<SurfaceCacheGraphResources> DeferredRenderer::AddSurfaceCacheUpdate(
         RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
         std::span<const GpuModel> models, MaterialCache& materials, const VolumeStack& stack)
     {
@@ -1775,10 +1809,18 @@ namespace SDEngine::RenderPipeline
         // 読むので、パスを足す前に受け取り、このフレームの Allocate と Resolve から捨てた状態にする。
         ConsumeSurfaceCacheReset(*this->scgi_cache, this->scgi_resolver.get());
         // TLAS の構築（下の Update）の前に、スキニングした BLAS を今のポーズにする。
-        this->scgi_blas_update.AddPass(graph, *this->scgi_raytracing, scene, models, &materials, *this->skinning);
+        const RenderGraph::BufferHandle acceleration_structures =
+            this->scgi_raytracing->ImportAccelerationStructures(graph);
+        const SurfaceCacheGraphResources resources = this->scgi_cache->ImportResources(graph, acceleration_structures);
+        this->scgi_blas_update.AddPass(graph, *this->scgi_raytracing, scene, models, &materials, *this->skinning,
+                                       acceleration_structures);
         graph.AddPass(
             "SurfaceCacheSceneUpdate",
-            [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            [acceleration_structures](RenderGraph::RenderGraphBuilder& builder) {
+                builder.AllowPassCulling(false);
+                // Prepare が書く表は Upload ヒープで、CPU が記録のときに書き終えるので宣言しない。
+                builder.Write(acceleration_structures, RenderGraph::Access::AccelerationStructureWrite);
+            },
             [this](RenderGraph::RenderGraphContext& context) {
                 const SurfaceCacheFrameInputs& frame = this->scgi_frame;
                 Rhi::CommandList& commands = context.GetCommandList();
@@ -1791,17 +1833,22 @@ namespace SDEngine::RenderPipeline
                 this->scgi_cache->UseGpuSamples(this->scgi_sample_count);
                 this->scgi_cache->Prepare(frame);
             });
-        const SurfaceCacheResolveInputs inputs{.depth = d.targets.depth,
-                                               .normal = d.targets.gbuffer[2],
-                                               .motion = d.targets.motion_vectors,
-                                               .ring_index = d.ring_index,
-                                               .frame_offset = d.frame_offset,
-                                               .width = d.width,
-                                               .height = d.height};
-        this->scgi_resolver->AddGatherPass(graph, *this->scgi_cache, inputs);
-        this->scgi_cache->AddPasses(graph);
+        this->scgi_resolver->AddGatherPass(graph, *this->scgi_cache, resources, MakeSurfaceCacheResolveInputs(d));
+        this->scgi_cache->AddPasses(graph, resources);
+        return resources;
+    }
+
+    RenderGraph::TextureHandle DeferredRenderer::AddSurfaceCacheResolve(RenderGraph::RenderGraph& graph,
+                                                                        const SurfaceCacheGraphResources& resources,
+                                                                        const VolumeStack& stack)
+    {
+        const SurfaceCacheSettings settings = ResolveSurfaceCacheSettings(stack.Get<SurfaceCacheGlobalIllumination>());
         graph.AddPass(
-            "SurfaceCacheStatistics", [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            "SurfaceCacheStatistics",
+            [counters = resources.counters](RenderGraph::RenderGraphBuilder& builder) {
+                builder.AllowPassCulling(false);
+                builder.Read(counters, RenderGraph::Access::CopySource);
+            },
             [this](RenderGraph::RenderGraphContext& context) {
                 // 前に積んだ写しを読んでからパネルへ渡し、今のフレームのカウンタを次のスロットへ写す。
                 if (Report(this->scgi_statistics->Update(), "SCGI の統計を読み戻せない"))
@@ -1809,10 +1856,11 @@ namespace SDEngine::RenderPipeline
                     PushSurfaceCacheDebugStatistics(this->scgi_statistics->GetUsedPatches(),
                                                     this->scgi_statistics->GetPatchCapacity());
                 }
-                this->scgi_statistics->Record(context.GetCommandList(), *this->scgi_cache);
+                this->scgi_statistics->RecordFromCopySource(context.GetCommandList(), *this->scgi_cache);
             });
         const auto irradiance =
-            Report(this->scgi_resolver->AddPasses(graph, *this->scgi_cache, inputs,
+            Report(this->scgi_resolver->AddPasses(graph, *this->scgi_cache, resources,
+                                                  MakeSurfaceCacheResolveInputs(this->data),
                                                   SurfaceCacheResolveSettings{.intensity = settings.intensity}),
                    "SCGI の Resolve のパスを足せない");
         return irradiance ? *irradiance : RenderGraph::TextureHandle{};

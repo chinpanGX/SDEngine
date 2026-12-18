@@ -152,8 +152,8 @@ namespace SDEngine::RenderPipeline
         return CreateR32Pipeline(device, root, compiler, shader_directory / "ScreenSpace" / "GtaoUpsample.hlsl");
     }
 
-    RenderGraph::TextureHandle AddGtaoPasses(RenderGraph::RenderGraph& graph, GtaoResources& resources,
-                                             const GtaoInputs& inputs, const ScreenSpaceAmbientOcclusion& settings)
+    RenderGraph::TextureHandle AddGtaoComputePass(RenderGraph::RenderGraph& graph, GtaoResources& resources,
+                                                  const GtaoInputs& inputs, const ScreenSpaceAmbientOcclusion& settings)
     {
         if (auto ensured = EnsureHalfAo(resources, inputs.half_depth.width, inputs.half_depth.height); !ensured)
         {
@@ -185,7 +185,16 @@ namespace SDEngine::RenderPipeline
                 gtao.output = half_ao;
             },
             std::move(gtao));
+        return half_ao;
+    }
 
+    RenderGraph::TextureHandle AddGtaoUpsamplePass(RenderGraph::RenderGraph& graph, GtaoResources& resources,
+                                                   const GtaoInputs& inputs, RenderGraph::TextureHandle half_ao)
+    {
+        if (!half_ao.IsValid())
+        {
+            return {};
+        }
         GtaoUpsampleExecute upsample{&resources, inputs, half_ao, {}};
         RenderGraph::TextureHandle output;
         graph.AddPass(
@@ -202,5 +211,11 @@ namespace SDEngine::RenderPipeline
             },
             std::move(upsample));
         return output;
+    }
+
+    RenderGraph::TextureHandle AddGtaoPasses(RenderGraph::RenderGraph& graph, GtaoResources& resources,
+                                             const GtaoInputs& inputs, const ScreenSpaceAmbientOcclusion& settings)
+    {
+        return AddGtaoUpsamplePass(graph, resources, inputs, AddGtaoComputePass(graph, resources, inputs, settings));
     }
 }

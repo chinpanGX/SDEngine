@@ -20,10 +20,12 @@
 
 namespace SDEngine::RenderHardwareInterface
 {
+    class Buffer;
     class CommandList;
     class FrameResources;
     class GpuMarkers;
     class Texture;
+    class TopLevelAS;
 }
 
 namespace SDEngine::RenderGraph
@@ -56,8 +58,12 @@ namespace SDEngine::RenderGraph
         std::string name;
         TextureDesc desc;
         bool is_imported = false;
+        // Texture のほかは、いつも取り込んだもの（グラフは、バッファと TLAS を作らない）。
+        ResourceKind kind = ResourceKind::Texture;
         RenderHardwareInterface::Texture* imported_texture = nullptr;
-        // 取り込んだものだけ。ImportedTextureDesc と同じ。
+        RenderHardwareInterface::Buffer* imported_buffer = nullptr;
+        RenderHardwareInterface::TopLevelAS* imported_acceleration_structure = nullptr;
+        // 取り込んだものだけ。ImportedTextureDesc、ImportedBufferDesc と同じ。TLAS は使わない。
         RenderHardwareInterface::ResourceState initial_state = RenderHardwareInterface::ResourceState::Common;
         RenderHardwareInterface::ResourceState final_state = RenderHardwareInterface::ResourceState::Common;
     };
@@ -69,12 +75,19 @@ namespace SDEngine::RenderGraph
         uint32_t depends_on = 0;
     };
 
-    // リソースの状態の遷移の計画。before は計画のうえの前の状態で、Execute は実物の今の状態から出す。
+    // リソースの状態の遷移の計画。before は計画のうえの前の状態で、Execute は、テクスチャでは実物の今の状態から
+    // 出す。バッファは実物が状態を持たないので、before をそのまま使う。resource は、種類によらないリソースの番号。
+    // before と after が同じものは、状態を変えずに書き終わりを待つ UAV のバリア（TLAS の構築と読みのあいだ）。
     struct PlannedBarrier
     {
         TextureHandle resource;
         RenderHardwareInterface::ResourceState before = RenderHardwareInterface::ResourceState::Common;
         RenderHardwareInterface::ResourceState after = RenderHardwareInterface::ResourceState::Common;
+
+        [[nodiscard]] bool IsUavBarrier() const noexcept
+        {
+            return this->before == this->after;
+        }
     };
 
     // CompiledGraph::barriers の中の、連続した範囲。
@@ -176,6 +189,16 @@ namespace SDEngine::RenderGraph
         [[nodiscard]] TextureHandle ImportTexture(std::string_view name, const ImportedTextureDesc& desc);
         // 実物は、記述子と大きさと形式が同じものを、Execute より前に結ぶ。Execute のあいだ生きていること。
         void SetImportedTexture(TextureHandle handle, RenderHardwareInterface::Texture& texture);
+        // グラフの外のバッファを、記述子だけで宣言する。読み書きを宣言したパスだけが、別のキューと順番を守る。
+        [[nodiscard]] BufferHandle ImportBuffer(std::string_view name, const ImportedBufferDesc& desc);
+        // 実物は、記述子の initial_state にしたものを、Execute より前に結ぶ。Execute のあいだ生きていること。
+        // 結んでいなければ、Execute は E_INVALIDARG を返す。
+        void SetImportedBuffer(BufferHandle handle, RenderHardwareInterface::Buffer& buffer);
+        // グラフの外の TLAS を宣言する。使い方は Access::AccelerationStructureRead と AccelerationStructureWrite。
+        [[nodiscard]] BufferHandle ImportAccelerationStructure(std::string_view name);
+        // 実物は Execute より前に結ぶ。結んでいなければ、Execute は E_INVALIDARG を返す。
+        void SetImportedAccelerationStructure(BufferHandle handle,
+                                              RenderHardwareInterface::TopLevelAS& acceleration_structure);
 
         // 実行の計画を作る。戻り値は、次の Reset か Compile まで有効。カリングも行う。
         const CompiledGraph& Compile();
@@ -184,7 +207,7 @@ namespace SDEngine::RenderGraph
         [[nodiscard]] const CompiledGraph& GetCompiledGraph() const;
 
         // 各パスの前に、そのパスのバリアをまとめて 1 回で出し、最後に取り込んだリソースを final_state へ戻す。
-        // 結んでいない取り込みや、記述子と違う実物は、プログラムのバグとして Check で止める。
+        // 結んでいない取り込みのテクスチャや、記述子と違う実物は、プログラムのバグとして Check で止める。
         // Compile のあとに呼ぶ。
         // 実行するパスごとに、マーカーとタイムスタンプを、パスの前のバリアより前から execute の後まで入れる
         // （バリアの時間もパスに含める）。markers と timer はフレームを持つ側が持ち、timer は
@@ -230,6 +253,7 @@ namespace SDEngine::RenderGraph
         RenderPass& BeginPass(std::string_view name);
         TextureHandle AddTransientResource(std::string_view name, const TextureDesc& desc);
         [[nodiscard]] bool IsValidHandle(TextureHandle handle) const noexcept;
+        BufferHandle AddImportedResource(std::string_view name, ResourceKind kind, const ImportedBufferDesc& desc);
         [[nodiscard]] bool IsImported(TextureHandle handle) const;
         // 取り込みと一時リソースの実物を、リソースの番号の順に引く。
         [[nodiscard]] Result<void> ResolveResources(TransientResourcePool& pool);

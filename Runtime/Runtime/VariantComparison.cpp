@@ -5,6 +5,7 @@
 #include <format>
 #include <fstream>
 #include <string>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -13,18 +14,22 @@
 #include "RenderHardwareInterface/Device.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ImageComparison.h"
+#include "Runtime/VariantStatistics.h"
 
 namespace SDEngine
 {
     namespace
     {
-        // 1 つの設定での描画の結果。
+        // 1 つの設定での描画の結果。image、timings、barrier は 1 回目のもの。
         struct VariantRun
         {
             std::string value;
             TestSceneImage image;
             PassTimingCapture timings;
             BarrierReport barrier;
+            // 回ごとの GPU フレーム時間（ミリ秒）と、キューの重なり（マイクロ秒）。
+            std::vector<double> frame_milliseconds;
+            std::vector<double> queue_overlap_us;
         };
 
         const char* BarrierModeName(RenderHardwareInterface::BarrierMode mode)
@@ -58,6 +63,12 @@ namespace SDEngine
                 passes.push_back(
                     {{"name", pass.name}, {"average_ms", pass.average_milliseconds}, {"culled", pass.is_culled}});
             }
+            nlohmann::json repeats = nlohmann::json::array();
+            for (size_t index = 0; index < run.frame_milliseconds.size(); ++index)
+            {
+                repeats.push_back(
+                    {{"frame_ms", run.frame_milliseconds[index]}, {"queueOverlapUs", run.queue_overlap_us[index]}});
+            }
             return {{"value", run.value},
                     {"barrierMode", BarrierModeName(run.barrier.mode)},
                     {"barrierCount", run.barrier.count},
@@ -65,6 +76,9 @@ namespace SDEngine
                     {"sample_count", run.timings.sample_count},
                     {"queueOverlapUs", run.timings.queue_overlap_us},
                     {"clockCalibration", run.timings.clock_calibrated ? "ok" : "unavailable"},
+                    {"runs", std::move(repeats)},
+                    {"median_frame_ms", Median(run.frame_milliseconds).value_or(0.0)},
+                    {"median_queue_overlap_us", Median(run.queue_overlap_us).value_or(0.0)},
                     {"passes", std::move(passes)}};
         }
     }
@@ -84,45 +98,65 @@ namespace SDEngine
         const bool has_timings = options.pass_timings_path.has_value();
         std::array<VariantRun, 2> runs;
         const std::array<std::string, 2> values = {variants.value_a, variants.value_b};
-        for (size_t index = 0; index < runs.size(); ++index)
+        // 測らないときは、くり返しても画像の比べの結果が変わらないので、1 回だけ描く。
+        const uint32_t repeat_count = has_timings ? options.variant_repeat : 1;
+        // 時間とともに変わる負荷や温度が片方の設定だけに乗らないように、設定を交互に描く。
+        for (uint32_t repeat = 0; repeat < repeat_count; ++repeat)
         {
-            VariantRun& run = runs[index];
-            run.value = values[index];
-            CommandLineOptions applied;
-            if (const auto result = ApplyVariantSetting(applied, variants.setting, run.value); !result)
+            for (size_t index = 0; index < runs.size(); ++index)
             {
-                LogError(std::format("--compare-variants: {}", result.error()));
-                return ExitCode::BAD_ARGUMENTS;
-            }
-            TestSceneRequest variant_request = request;
-            variant_request.barrier_mode = applied.barrier_mode;
-            variant_request.async_compute = applied.async_compute;
-            variant_request.surface_cache_trace = applied.surface_cache_trace;
-            variant_request.render_scale = applied.render_scale;
-            variant_request.barrier_report = &run.barrier;
-            if (is_barrier_mode)
-            {
-                // 1 フレーム目には、従来のレイアウトから COMMON へ出す 1 回きりのバリアが入る。
-                // バリアの本数は、それが済んだ 2 フレーム目以降の定常のフレームで数える。
-                variant_request.frame_count = std::max(request.frame_count, 2u);
-            }
-            variant_request.pass_timings = has_timings ? &run.timings : nullptr;
-            LogInfo(std::format("--compare-variants: {}={} で描く", variants.setting, run.value));
-            const auto image = scene(device, variant_request);
-            if (!image)
-            {
-                if (image.error() == TEST_SCENE_DATA_MISSING)
+                VariantRun& run = runs[index];
+                const bool is_first = repeat == 0;
+                run.value = values[index];
+                CommandLineOptions applied;
+                if (const auto result = ApplyVariantSetting(applied, variants.setting, run.value); !result)
                 {
-                    LogWarning("描くのに要るデータが無いので、このテストシーンは SKIP する");
-                    return ExitCode::MISSING_DATA;
+                    LogError(std::format("--compare-variants: {}", result.error()));
+                    return ExitCode::BAD_ARGUMENTS;
                 }
-                return ExitCode::FAIL;
-            }
-            run.image = *image;
-            if (const auto waited = device.WaitForIdle(); !waited)
-            {
-                LogError("終わりの GPU の待ちに失敗した");
-                return ExitCode::FAIL;
+                // 画像の比べとバリアの本数は 1 回目で決める。2 回目からは、時間と重なりだけを取る。
+                PassTimingCapture repeat_timings;
+                BarrierReport repeat_barrier;
+                PassTimingCapture& timings = is_first ? run.timings : repeat_timings;
+                TestSceneRequest variant_request = request;
+                variant_request.barrier_mode = applied.barrier_mode;
+                variant_request.async_compute = applied.async_compute;
+                variant_request.surface_cache_trace = applied.surface_cache_trace;
+                variant_request.render_scale = applied.render_scale;
+                variant_request.barrier_report = is_first ? &run.barrier : &repeat_barrier;
+                if (is_barrier_mode)
+                {
+                    // 1 フレーム目には、従来のレイアウトから COMMON へ出す 1 回きりのバリアが入る。
+                    // バリアの本数は、それが済んだ 2 フレーム目以降の定常のフレームで数える。
+                    variant_request.frame_count = std::max(request.frame_count, 2u);
+                }
+                variant_request.pass_timings = has_timings ? &timings : nullptr;
+                LogInfo(std::format("--compare-variants: {}={} で描く（{}/{} 回目）", variants.setting, run.value,
+                                    repeat + 1, repeat_count));
+                auto image = scene(device, variant_request);
+                if (!image)
+                {
+                    if (image.error() == TEST_SCENE_DATA_MISSING)
+                    {
+                        LogWarning("描くのに要るデータが無いので、このテストシーンは SKIP する");
+                        return ExitCode::MISSING_DATA;
+                    }
+                    return ExitCode::FAIL;
+                }
+                if (is_first)
+                {
+                    run.image = std::move(*image);
+                }
+                if (has_timings)
+                {
+                    run.frame_milliseconds.push_back(timings.result.frame_milliseconds);
+                    run.queue_overlap_us.push_back(timings.queue_overlap_us);
+                }
+                if (const auto waited = device.WaitForIdle(); !waited)
+                {
+                    LogError("終わりの GPU の待ちに失敗した");
+                    return ExitCode::FAIL;
+                }
             }
         }
 
@@ -182,8 +216,6 @@ namespace SDEngine
 
         if (has_timings)
         {
-            const double frame_a = runs[0].timings.result.frame_milliseconds;
-            const double frame_b = runs[1].timings.result.frame_milliseconds;
             const nlohmann::json json = {
                 {"result", is_pass ? "pass" : "fail"},
                 {"setting", variants.setting},
@@ -199,8 +231,8 @@ namespace SDEngine
                   {"within_tolerance", image_matches}}},
                 {"barrier_count_within_legacy", count_is_within},
                 {"variants", nlohmann::json::array({VariantToJson(runs[0]), VariantToJson(runs[1])})},
-                // 2 つ目の設定の frame_ms を、1 つ目で割った比。
-                {"frame_time_ratio", frame_a > 0.0 ? frame_b / frame_a : 0.0},
+                // 2 つ目の設定の frame_ms の中央値を、1 つ目の中央値で割った比。1 回なら、その回の値どうしの比。
+                {"frame_time_ratio", MedianRatio(runs[0].frame_milliseconds, runs[1].frame_milliseconds).value_or(0.0)},
                 {"debug_layer_messages", errors + warnings}};
             if (!WriteTextFile(*options.pass_timings_path, json.dump(2) + "\n"))
             {

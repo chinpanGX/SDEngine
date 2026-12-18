@@ -4,11 +4,14 @@
 
 #include <array>
 #include <cstring>
+#include <string_view>
+#include <tuple>
 
 #include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/ResourceState.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/AtmosphereLuts.h"
@@ -19,9 +22,31 @@ namespace SDEngine::RenderPipeline
 
     void AddEnvironmentPass(RenderGraph::RenderGraph& graph, DeferredPassData& data)
     {
+        static constexpr std::array<std::string_view, LightingGraphInputs::ATMOSPHERE_LUT_COUNT> NAMES = {
+            "Transmittance LUT", "Multi-Scattering LUT",  "Sky-View LUT",   "Environment Cube",
+            "Environment SH9",   "Environment Prefilter", "Environment DFG"};
+        // LUT は UAV のまま読み書きする。最初の Record だけ、作ったときの状態から UAV にする遷移を自分で出す
+        // （テストはグラフを使わずに Record を呼ぶ）。グラフには、いつも UAV のバッファとして取り込む。
+        const auto buffers = data.atmosphere_luts->GetBuffers();
+        static_assert(std::tuple_size_v<decltype(buffers)> == NAMES.size());
+        for (size_t index = 0; index < buffers.size(); ++index)
+        {
+            const RenderGraph::BufferHandle handle =
+                graph.ImportBuffer(NAMES[index], {.initial_state = Rhi::ResourceState::UnorderedAccess,
+                                                  .final_state = Rhi::ResourceState::UnorderedAccess});
+            graph.SetImportedBuffer(handle, *buffers[index]);
+            data.graph_inputs.atmosphere_luts[index] = handle;
+        }
         DeferredPassData* pass_data = &data;
         graph.AddPass(
-            "Environment", [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            "Environment",
+            [pass_data](RenderGraph::RenderGraphBuilder& builder) {
+                builder.AllowPassCulling(false);
+                for (const RenderGraph::BufferHandle handle : pass_data->graph_inputs.atmosphere_luts)
+                {
+                    builder.Write(handle, RenderGraph::Access::UnorderedAccess);
+                }
+            },
             [pass_data](RenderGraph::RenderGraphContext& context) {
                 DeferredPassData& d = *pass_data;
                 const bool rebuilt = !(d.atmosphere_valid && d.atmosphere_params == d.atmosphere_uploaded);
@@ -56,6 +81,7 @@ namespace SDEngine::RenderPipeline
             [pass_data](RenderGraph::RenderGraphBuilder& builder) {
                 builder.Read(pass_data->targets.depth);
                 builder.Write(pass_data->scene_color);
+                ReadAtmosphereLuts(builder, *pass_data);
             },
             [pass_data](RenderGraph::RenderGraphContext& context) {
                 DeferredPassData& d = *pass_data;

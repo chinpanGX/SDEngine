@@ -50,11 +50,30 @@ namespace SDEngine::RenderPipeline
 
     void SurfaceCacheStatistics::Record(RenderHardwareInterface::CommandList& commands, SurfaceCache& cache)
     {
+        this->Record(commands, cache, false);
+    }
+
+    void SurfaceCacheStatistics::RecordFromCopySource(RenderHardwareInterface::CommandList& commands,
+                                                      SurfaceCache& cache)
+    {
+        this->Record(commands, cache, true);
+    }
+
+    void SurfaceCacheStatistics::Record(RenderHardwareInterface::CommandList& commands, SurfaceCache& cache,
+                                        bool is_copy_source)
+    {
         if (this->slots.empty())
         {
             return;
         }
-        commands.CopyBufferToReadback(cache.GetCounterBuffer(), *this->slots[this->next]);
+        if (is_copy_source)
+        {
+            commands.CopyBufferToReadbackFromCopySource(cache.GetCounterBuffer(), *this->slots[this->next]);
+        }
+        else
+        {
+            commands.CopyBufferToReadback(cache.GetCounterBuffer(), *this->slots[this->next]);
+        }
         this->filled[this->next] = true;
         this->recorded_capacity = cache.GetPatchCapacity();
         this->next = (this->next + 1) % static_cast<uint32_t>(this->slots.size());

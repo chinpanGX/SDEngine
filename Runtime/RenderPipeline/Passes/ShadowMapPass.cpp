@@ -5,11 +5,10 @@
 #include <array>
 #include <bit>
 
-#include <d3d12.h>
-
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/ResourceState.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
@@ -47,20 +46,34 @@ namespace SDEngine::RenderPipeline
 
     void AddShadowMapPass(RenderGraph::RenderGraph& graph, DeferredPassData& data)
     {
+        const auto import = [&graph](std::string_view name, Rhi::Texture& texture) {
+            // 作ったばかりのテクスチャ（最初のフレームと、解像度を変えたフレーム）は、深度を書く状態で始まる。
+            // 1 度グラフを通したあとは、読む状態で始まる。
+            const bool is_new = texture.GetState() == Rhi::ToD3D12State(Rhi::ResourceState::DepthWrite);
+            const RenderGraph::TextureHandle handle = graph.ImportTexture(
+                name, {.width = texture.GetWidth(),
+                       .height = texture.GetHeight(),
+                       .format = texture.GetFormat(),
+                       .initial_state = is_new ? Rhi::ResourceState::DepthWrite : Rhi::ResourceState::AllShaderResource,
+                       .final_state = Rhi::ResourceState::AllShaderResource});
+            graph.SetImportedTexture(handle, texture);
+            return handle;
+        };
+        data.graph_inputs.cascade_shadow_map = import("Cascade Shadow Map", *data.cascade_shadow_map);
+        data.graph_inputs.atlas_shadow_map = import("Shadow Atlas", *data.atlas_shadow_map);
         const DeferredPassData* pass_data = &data;
         graph.AddPass(
             "Shadow Map",
-            [](RenderGraph::RenderGraphBuilder& builder) {
-                // 出力のテクスチャはグラフの外にあるので、カリングされないようにする。
+            [pass_data](RenderGraph::RenderGraphBuilder& builder) {
                 builder.AllowPassCulling(false);
+                builder.Write(pass_data->graph_inputs.cascade_shadow_map, RenderGraph::Access::DepthWrite);
+                builder.Write(pass_data->graph_inputs.atlas_shadow_map, RenderGraph::Access::DepthWrite);
             },
             [pass_data](RenderGraph::RenderGraphContext& context) {
                 const DeferredPassData& d = *pass_data;
                 Rhi::CommandList& commands = context.GetCommandList();
                 Rhi::Texture& cascades = *d.cascade_shadow_map;
                 Rhi::Texture& atlas = *d.atlas_shadow_map;
-                commands.Transition(cascades, D3D12_RESOURCE_STATE_DEPTH_WRITE);
-                commands.Transition(atlas, D3D12_RESOURCE_STATE_DEPTH_WRITE);
                 commands.SetDescriptorHeaps(*d.heap);
 
                 const uint32_t cascade_size = d.shadow_settings.resolution;
@@ -94,11 +107,6 @@ namespace SDEngine::RenderPipeline
                                     bias.normal_bias * tile.texel_size_at_unit_distance, bias.position, true);
                     }
                 }
-
-                commands.Transition(cascades, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE |
-                                                  D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-                commands.Transition(atlas, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE |
-                                               D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
             });
     }
 }

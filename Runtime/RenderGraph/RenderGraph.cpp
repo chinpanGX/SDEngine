@@ -6,6 +6,7 @@
 #include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraphCompiler.h"
 #include "RenderGraph/TransientResourcePool.h"
+#include "RenderHardwareInterface/AccelerationStructure.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/FrameResources.h"
 #include "RenderHardwareInterface/GpuMarkers.h"
@@ -44,7 +45,10 @@ namespace SDEngine::RenderGraph
         record.name.assign(name);
         record.desc = desc;
         record.is_imported = false;
+        record.kind = ResourceKind::Texture;
         record.imported_texture = nullptr;
+        record.imported_buffer = nullptr;
+        record.imported_acceleration_structure = nullptr;
         record.initial_state = RenderHardwareInterface::ResourceState::Common;
         record.final_state = RenderHardwareInterface::ResourceState::Common;
         this->is_compiled = false;
@@ -69,6 +73,45 @@ namespace SDEngine::RenderGraph
         ResourceRecord& record = this->resources[handle.index];
         Check(record.is_imported, "取り込んでいないリソースに実物を結ぼうとした");
         record.imported_texture = &texture;
+    }
+
+    BufferHandle RenderGraph::AddImportedResource(std::string_view name, ResourceKind kind,
+                                                  const ImportedBufferDesc& desc)
+    {
+        const TextureHandle handle = this->AddTransientResource(name, {});
+        ResourceRecord& record = this->resources[handle.index];
+        record.is_imported = true;
+        record.kind = kind;
+        record.initial_state = desc.initial_state;
+        record.final_state = desc.final_state;
+        return BufferHandle{.index = handle.index};
+    }
+
+    BufferHandle RenderGraph::ImportBuffer(std::string_view name, const ImportedBufferDesc& desc)
+    {
+        return this->AddImportedResource(name, ResourceKind::Buffer, desc);
+    }
+
+    void RenderGraph::SetImportedBuffer(BufferHandle handle, RenderHardwareInterface::Buffer& buffer)
+    {
+        Check(this->IsValidHandle(TextureHandle{.index = handle.index}), "グラフに無いリソースに実物を結ぼうとした");
+        ResourceRecord& record = this->resources[handle.index];
+        Check(record.kind == ResourceKind::Buffer, "バッファでないリソースに、バッファの実物を結ぼうとした");
+        record.imported_buffer = &buffer;
+    }
+
+    BufferHandle RenderGraph::ImportAccelerationStructure(std::string_view name)
+    {
+        return this->AddImportedResource(name, ResourceKind::AccelerationStructure, {});
+    }
+
+    void RenderGraph::SetImportedAccelerationStructure(BufferHandle handle,
+                                                       RenderHardwareInterface::TopLevelAS& acceleration_structure)
+    {
+        Check(this->IsValidHandle(TextureHandle{.index = handle.index}), "グラフに無いリソースに実物を結ぼうとした");
+        ResourceRecord& record = this->resources[handle.index];
+        Check(record.kind == ResourceKind::AccelerationStructure, "TLAS でないリソースに、TLAS の実物を結ぼうとした");
+        record.imported_acceleration_structure = &acceleration_structure;
     }
 
     bool RenderGraph::IsValidHandle(TextureHandle handle) const noexcept
@@ -231,7 +274,9 @@ namespace SDEngine::RenderGraph
         {
             const ResourceRecord& record = this->resources[resource_index];
             mix_text(record.name);
-            mix(record.is_imported ? 1 : 0);
+            mix((record.is_imported ? 1u : 0u) | (static_cast<uint32_t>(record.kind) << 1u));
+            // バリアの計画は、取り込みの始まりと終わりの状態から作る。状態が違うグラフに、前の計画を使わない。
+            mix(static_cast<uint32_t>(record.initial_state) | (static_cast<uint32_t>(record.final_state) << 16u));
         }
         for (uint32_t pass_index = 0; pass_index < this->pass_count; ++pass_index)
         {
@@ -272,6 +317,20 @@ namespace SDEngine::RenderGraph
         for (uint32_t resource_index = 0; resource_index < this->resource_count; ++resource_index)
         {
             const ResourceRecord& record = this->resources[resource_index];
+            if (record.kind != ResourceKind::Texture)
+            {
+                // バッファと TLAS は今の状態を持たないので、記述子と比べられるものが無い。結んだことだけを確かめる。
+                const bool is_bound = record.kind == ResourceKind::Buffer
+                                          ? record.imported_buffer != nullptr
+                                          : record.imported_acceleration_structure != nullptr;
+                if (!is_bound)
+                {
+                    return std::unexpected(E_INVALIDARG);
+                }
+                this->resolved_textures.push_back(nullptr);
+                this->resolved_srv_indices.push_back(RenderGraphContext::NO_SRV_INDEX);
+                continue;
+            }
             if (record.is_imported)
             {
                 Check(record.imported_texture != nullptr, "取り込んだリソースに実物を結んでいない");
@@ -475,15 +534,31 @@ namespace SDEngine::RenderGraph
         {
             return;
         }
-        // 前の状態は実物が持つ（前のフレームの終わりの状態から始まるトランジェントのため）。計画の before は使わない。
+        // テクスチャの前の状態は実物が持つ（前のフレームの終わりの状態から始まるトランジェントのため）。計画の
+        // before は使わない。バッファは実物が状態を持たないので、計画の before を使う。
         this->transitions.clear();
         for (uint32_t index = range.first; index < range.first + range.count; ++index)
         {
             const PlannedBarrier& barrier = this->compiled.barriers[index];
-            this->transitions.push_back(
-                {.texture = this->resolved_textures[barrier.resource.index], .after = barrier.after});
+            const ResourceRecord& record = this->resources[barrier.resource.index];
+            switch (record.kind)
+            {
+            case ResourceKind::Texture:
+                this->transitions.push_back(
+                    {.texture = this->resolved_textures[barrier.resource.index], .after = barrier.after});
+                break;
+            case ResourceKind::Buffer:
+                commands.TransitionBuffer(*record.imported_buffer, barrier.before, barrier.after);
+                break;
+            case ResourceKind::AccelerationStructure:
+                commands.UavBarrier(record.imported_acceleration_structure->GetResultBuffer());
+                break;
+            }
         }
-        commands.ResourceBarriers(this->transitions);
+        if (!this->transitions.empty())
+        {
+            commands.ResourceBarriers(this->transitions);
+        }
     }
 
     const CompiledGraph& RenderGraph::GetCompiledGraph() const

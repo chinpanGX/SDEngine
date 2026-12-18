@@ -163,12 +163,20 @@ namespace SDEngine::RenderPipeline
 
     void AddClusteredLightCullingPass(RenderGraph::RenderGraph& graph, DeferredPassData& data)
     {
+        // Record は、UAV にして書いたあと、読む状態に戻して終わる。テストはグラフを使わずに Record を呼ぶので、
+        // バリアは Record に残す。グラフには、パスの外ではいつも読む状態のバッファとして取り込む（最初のフレームの
+        // 作ったときの状態からの遷移も Record が出す）。
+        data.graph_inputs.clusters =
+            graph.ImportBuffer("Cluster Light Lists", {.initial_state = Rhi::ResourceState::AllShaderResource,
+                                                       .final_state = Rhi::ResourceState::AllShaderResource});
+        graph.SetImportedBuffer(data.graph_inputs.clusters, data.cluster_culler->GetBuffer());
         DeferredPassData* pass_data = &data;
         graph.AddPass(
             "Clustered Light Culling",
-            [](RenderGraph::RenderGraphBuilder& builder) {
-                // 出力は Render Graph の外のバッファなので、グラフから見ると出力が無い。カリングしない。
+            [pass_data](RenderGraph::RenderGraphBuilder& builder) {
                 builder.AllowPassCulling(false);
+                // 書く宣言で、読むパスがこのパスを待つ。状態はパスの前後で変わらないので、読む状態を渡す。
+                builder.Write(pass_data->graph_inputs.clusters, RenderGraph::Access::ComputeShaderRead);
             },
             [pass_data](RenderGraph::RenderGraphContext& context) {
                 const DeferredPassData& d = *pass_data;

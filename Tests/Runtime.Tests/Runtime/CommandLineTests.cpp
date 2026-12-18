@@ -426,6 +426,25 @@ TEST_CASE("--variant-tolerance names the tolerance row and needs --compare-varia
     CHECK_FALSE(Parse({"--scene", "test_taa", "--variant-tolerance", "upscaler_flip_mean"}).has_value());
 }
 
+TEST_CASE("CommandLine: --variant-repeat is 1 by default, at least 1, and needs --compare-variants")
+{
+    const auto plain = Parse({"--scene", "test_taa", "--compare-variants", "async-compute=off,on"});
+    REQUIRE(plain.has_value());
+    CHECK(plain->variant_repeat == 1);
+    const auto repeated =
+        Parse({"--scene", "test_taa", "--compare-variants", "async-compute=off,on", "--variant-repeat", "5"});
+    REQUIRE(repeated.has_value());
+    CHECK(repeated->variant_repeat == 5);
+    for (const std::string_view bad : {"0", "-1", "x", "1.5"})
+    {
+        CAPTURE(bad);
+        CHECK_FALSE(
+            Parse({"--scene", "test_taa", "--compare-variants", "async-compute=off,on", "--variant-repeat", bad})
+                .has_value());
+    }
+    CHECK_FALSE(Parse({"--scene", "test_taa", "--variant-repeat", "5"}).has_value());
+}
+
 // --count-allocations は、60 フレームを捨てて続く 600 フレームの確保を数える（NFR-11）。
 TEST_CASE("--count-allocations counts the heap allocations of a headless run and draws 660 frames by default")
 {
@@ -463,4 +482,18 @@ TEST_CASE("--volume-profile reads the path of the default profile to lay under t
     CHECK(replaced->volume_profile->generic_string() == "Tests/Scenes/a.volumeprofile");
 
     CHECK_FALSE(Parse({"--scene", "test_primitives", "--volume-profile"}).has_value());
+}
+
+TEST_CASE("CommandLine: --async-compute を付けないときは off")
+{
+    const auto options = Parse({});
+    REQUIRE(options.has_value());
+    CHECK_FALSE(options->async_compute);
+}
+
+TEST_CASE("CommandLine: --async-compute on で on になる")
+{
+    const auto options = Parse({"--async-compute", "on"});
+    REQUIRE(options.has_value());
+    CHECK(options->async_compute);
 }

@@ -3,6 +3,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -171,11 +172,18 @@ namespace SDEngine::RenderPipeline
         // は書き込み済みのライトの並び。
         void PrepareShadows(const RenderScene& scene, const RenderView& view, float aspect,
                             std::span<PunctualLightGpu> punctual_lights);
-        // SCGI（FR-GI-04）のシーンの更新、キャッシュの 4 パス、Resolve 系のパスを足し、フル解像度の放射照度を返す。
-        // SCGI のオーバーライドが Enabled でないとき、DXR 1.1 が無いとき、作れなかったときは無効なハンドル。
-        [[nodiscard]] RenderGraph::TextureHandle AddSurfaceCacheGlobalIllumination(
+        // SCGI のキャッシュの更新（シーンの更新、サンプルの収集、キャッシュの 4 パス）を足す。キャッシュの 4 パスは
+        // compute のキューで動くので、結果を読む AddSurfaceCacheResolve とのあいだに graphics のパスを足すと、2 つの
+        // キューの仕事が重なる。SCGI のオーバーライドが Enabled でないとき、DXR 1.1 が無いとき、作れなかったときは
+        // 値なし（このときは AddSurfaceCacheResolve を呼ばない）。
+        [[nodiscard]] std::optional<SurfaceCacheGraphResources> AddSurfaceCacheUpdate(
             RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
             std::span<const GpuModel> models, MaterialCache& materials, const VolumeStack& stack);
+        // AddSurfaceCacheUpdate の結果を読むパス（統計の読み戻しと Resolve 系）を足し、フル解像度の放射照度を返す。
+        // resources は、同じフレームの AddSurfaceCacheUpdate が返したもの。足せなかったときは無効なハンドル。
+        [[nodiscard]] RenderGraph::TextureHandle AddSurfaceCacheResolve(RenderGraph::RenderGraph& graph,
+                                                                        const SurfaceCacheGraphResources& resources,
+                                                                        const VolumeStack& stack);
 
         // CaptureReflectionProbes が使うリソース（作るのは最初の撮影）。
         struct CaptureState;

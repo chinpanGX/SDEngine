@@ -113,7 +113,7 @@ namespace SDEngine
         // 描いたあとの、Render Graph の方式と最後のフレームで出したバリアの本数の置き場（無ければ書かない）。
         BarrierReport* barrier_report = nullptr;
         // Async Compute（--async-compute）。Render Graph のパスで描くテストシーンだけが当てる。
-        bool async_compute = true;
+        bool async_compute = false;
         // SCGI の Trace の版（--surface-cache-trace）。Deferred 描画のテストシーンだけが当てる。
         RenderPipeline::SurfaceCacheTraceMode surface_cache_trace = RenderPipeline::SurfaceCacheTraceMode::RayQuery;
         // 最後のフレームの Render Graph の JSON の置き場（--dump-render-graph）。無ければ書かない。

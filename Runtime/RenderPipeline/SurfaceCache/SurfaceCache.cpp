@@ -399,6 +399,9 @@ namespace SDEngine::RenderPipeline
         this->prepared = true;
     }
 
+    // Record* が出す UavBarrier は、同じバッファを UAV のまま使うディスパッチどうしの順番を守る。Render Graph の
+    // バリアはパスの境目の状態の遷移だけで、パスの中のディスパッチも、UAV
+    // のまま続くパスどうしも見ないので、ここに残す。
     void SurfaceCache::RecordAllocate(Rhi::CommandList& commands)
     {
         if (!this->prepared)
@@ -498,50 +501,91 @@ namespace SDEngine::RenderPipeline
         this->gpu_sample_count = std::min(count, this->max_samples);
     }
 
-    uint32_t SurfaceCache::BeginGpuSampleWrite(Rhi::CommandList& commands)
+    uint32_t SurfaceCache::GetGpuSampleUavIndex() const noexcept
     {
-        if (this->gpu_sample_stage != 1)
-        {
-            const Rhi::ResourceState before =
-                this->gpu_sample_stage == 0 ? Rhi::ResourceState::Common : Rhi::ResourceState::AllShaderResource;
-            commands.TransitionBuffer(*this->gpu_samples, before, Rhi::ResourceState::UnorderedAccess);
-            this->gpu_sample_stage = 1;
-        }
         return static_cast<uint32_t>(this->gpu_samples->GetUavIndex());
     }
 
-    void SurfaceCache::EndGpuSampleWrite(Rhi::CommandList& commands)
+    SurfaceCacheGraphResources SurfaceCache::ImportResources(RenderGraph::RenderGraph& graph,
+                                                             RenderGraph::BufferHandle acceleration_structures)
     {
-        commands.UavBarrier(*this->gpu_samples);
-        commands.TransitionBuffer(*this->gpu_samples, Rhi::ResourceState::UnorderedAccess,
-                                  Rhi::ResourceState::AllShaderResource);
-        this->gpu_sample_stage = 2;
+        return ImportResources(graph, this, acceleration_structures);
+    }
+
+    SurfaceCacheGraphResources SurfaceCache::ImportResources(RenderGraph::RenderGraph& graph, SurfaceCache* cache,
+                                                             RenderGraph::BufferHandle acceleration_structures)
+    {
+        const RenderGraph::ImportedBufferDesc desc{.initial_state = Rhi::ResourceState::UnorderedAccess,
+                                                   .final_state = Rhi::ResourceState::UnorderedAccess};
+        const SurfaceCacheGraphResources resources{.patches = graph.ImportBuffer("SCGI Patches", desc),
+                                                   .geometry = graph.ImportBuffer("SCGI Geometry", desc),
+                                                   .counters = graph.ImportBuffer("SCGI Counters", desc),
+                                                   .update_list = graph.ImportBuffer("SCGI Update List", desc),
+                                                   .gpu_samples = graph.ImportBuffer("SCGI Samples", desc),
+                                                   .acceleration_structures = acceleration_structures};
+        if (cache != nullptr)
+        {
+            graph.SetImportedBuffer(resources.patches, *cache->patches);
+            graph.SetImportedBuffer(resources.geometry, *cache->geometry);
+            graph.SetImportedBuffer(resources.counters, *cache->counters);
+            graph.SetImportedBuffer(resources.update_list, *cache->update_list);
+            graph.SetImportedBuffer(resources.gpu_samples, *cache->gpu_samples);
+        }
+        return resources;
     }
 
     // Prepare は実行時（前のパスの中）に呼ばれることがあるので、ここでは prepared を見ない。Record* が見る。
-    void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph)
+    void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph, const SurfaceCacheGraphResources& resources)
     {
-        AddPasses(graph, this);
+        AddPasses(graph, this, resources);
     }
 
-    void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph, SurfaceCache* cache)
+    void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph, SurfaceCache* cache,
+                                 const SurfaceCacheGraphResources& resources)
     {
-        // 4 つとも Compute だけなので、async compute のキューで動かす（FR-RG-08）。読み書きを宣言しないので、順番は
-        // 前後の別のキューのパスとの同期で守る。
-        const auto setup = [](RenderGraph::RenderGraphBuilder& builder) {
+        // 4 つとも Compute だけなので、async compute のキューで動かす。シェーダが RWStructuredBuffer で開くバッファは
+        // 書き、StructuredBuffer と TLAS は読み。別のキューのパスとの順番は、この宣言から決まる。
+        using RenderGraph::Access;
+        using Builder = RenderGraph::RenderGraphBuilder;
+        const auto begin = [](Builder& builder) {
             builder.AllowPassCulling(false);
             builder.SetQueue(RenderGraph::QueueType::Compute);
         };
-        graph.AddPass("SurfaceCacheAllocate", setup, [cache](RenderGraph::RenderGraphContext& context) {
+        const auto allocate_setup = [begin, resources](Builder& builder) {
+            begin(builder);
+            builder.Read(resources.gpu_samples, Access::ComputeShaderRead);
+            builder.Write(resources.patches, Access::UnorderedAccess);
+            builder.Write(resources.geometry, Access::UnorderedAccess);
+            builder.Write(resources.counters, Access::UnorderedAccess);
+        };
+        const auto schedule_setup = [begin, resources](Builder& builder) {
+            begin(builder);
+            builder.Write(resources.patches, Access::UnorderedAccess);
+            builder.Write(resources.counters, Access::UnorderedAccess);
+            builder.Write(resources.update_list, Access::UnorderedAccess);
+        };
+        const auto trace_setup = [begin, resources](Builder& builder) {
+            begin(builder);
+            builder.Read(resources.acceleration_structures, Access::AccelerationStructureRead);
+            builder.Write(resources.patches, Access::UnorderedAccess);
+            builder.Write(resources.geometry, Access::UnorderedAccess);
+            builder.Write(resources.counters, Access::UnorderedAccess);
+            builder.Write(resources.update_list, Access::UnorderedAccess);
+        };
+        const auto evict_setup = [begin, resources](Builder& builder) {
+            begin(builder);
+            builder.Write(resources.patches, Access::UnorderedAccess);
+        };
+        graph.AddPass("SurfaceCacheAllocate", allocate_setup, [cache](RenderGraph::RenderGraphContext& context) {
             cache->RecordAllocate(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheSchedule", setup, [cache](RenderGraph::RenderGraphContext& context) {
+        graph.AddPass("SurfaceCacheSchedule", schedule_setup, [cache](RenderGraph::RenderGraphContext& context) {
             cache->RecordSchedule(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheTrace", setup, [cache](RenderGraph::RenderGraphContext& context) {
+        graph.AddPass("SurfaceCacheTrace", trace_setup, [cache](RenderGraph::RenderGraphContext& context) {
             cache->RecordTrace(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheEvict", setup, [cache](RenderGraph::RenderGraphContext& context) {
+        graph.AddPass("SurfaceCacheEvict", evict_setup, [cache](RenderGraph::RenderGraphContext& context) {
             cache->RecordEvict(context.GetCommandList());
         });
     }

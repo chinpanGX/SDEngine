@@ -136,6 +136,7 @@
     <ClCompile Include="RenderHardwareInterface\EnhancedBarrierMappingTests.cpp" />
     <ClCompile Include="RenderGraph\AsyncComputePlanTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierPlanTests.cpp" />
+    <ClCompile Include="RenderGraph\BufferImportTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierValidationTests.cpp" />
     <ClCompile Include="RenderGraph\CullingGpuTests.cpp" />
     <ClCompile Include="RenderGraph\CullingTests.cpp" />
@@ -303,6 +304,10 @@
     <ClCompile Include="Runtime\CommandLineTests.cpp" />
     <!-- Runtime.exe の引数の読み取り。.exe は参照できないので、1 つだけ同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\CommandLine.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Runtime\VariantStatisticsTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\VariantStatistics.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Runtime\HeadlessAssetScanTests.cpp" />

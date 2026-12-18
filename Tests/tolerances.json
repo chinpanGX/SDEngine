@@ -255,5 +255,11 @@
     "unit": "ratio",
     "description": "ビジュアルテストの応答の検査。expect が within の red_blue_ratio の上限。領域の R の平均を B の平均で割った比がこの値以下（B が R 以上）であること（Runtime.exe --visual-item）",
     "source": "44_ビジュアルテスト §3.7「大気散乱の空」（天頂は青）、FR-VT-08"
+  },
+  "async_compute_frame_time_ratio": {
+    "value": 1.00,
+    "unit": "ratio",
+    "description": "Async Compute の性能の判定。Async Compute の off と on を交互に 5 回ずつ測った、GPU のフレーム時間の中央値どうしの比（on / off）の上限。on が off より遅くないこと（Runtime.exe --compare-variants async-compute=off,on --variant-repeat 5、Tools/Test-AsyncComputePerformance.ps1）",
+    "source": "D-RG-11、FR-RG-15"
   }
 }

@@ -22,6 +22,27 @@ namespace SDEngine::RenderGraph
         [[nodiscard]] bool operator==(const TextureHandle&) const noexcept = default;
     };
 
+    // グラフの外のバッファと TLAS の番号。テクスチャと同じリソースの表を指す（依存、バリア、キューの同期の規則を
+    // テクスチャと分けないため）。型を分けるのは、テクスチャだけを受ける関数に渡せないようにするため。
+    struct BufferHandle
+    {
+        uint32_t index = TextureHandle::INVALID_INDEX;
+
+        [[nodiscard]] bool IsValid() const noexcept
+        {
+            return this->index != TextureHandle::INVALID_INDEX;
+        }
+        [[nodiscard]] bool operator==(const BufferHandle&) const noexcept = default;
+    };
+
+    // リソースの表の 1 件が指す実物の種類。バリアの出し方が種類ごとに違う。
+    enum class ResourceKind : uint8_t
+    {
+        Texture,
+        Buffer,
+        AccelerationStructure,
+    };
+
     struct TextureDesc
     {
         uint32_t width = 0;
@@ -46,7 +67,16 @@ namespace SDEngine::RenderGraph
         UnorderedAccess,
         CopySource,
         CopyDest,
+        // TLAS を読む（レイトレーシング）。TLAS は状態を変えないので、遷移は計画しない。
+        AccelerationStructureRead,
+        // TLAS を構築する。あとの読みの前に、構築が書き終わるのを待つ UAV のバリアを計画する。
+        AccelerationStructureWrite,
     };
+
+    [[nodiscard]] constexpr bool IsAccelerationStructureAccess(Access access) noexcept
+    {
+        return access == Access::AccelerationStructureRead || access == Access::AccelerationStructureWrite;
+    }
 
     // 使い方から、そのパスが動くときに要るリソースの状態を決める。
     [[nodiscard]] constexpr RenderHardwareInterface::ResourceState ToResourceState(Access access) noexcept
@@ -70,6 +100,10 @@ namespace SDEngine::RenderGraph
             return State::CopySource;
         case Access::CopyDest:
             return State::CopyDest;
+        // TLAS の状態は変わらない。バリアの計画は、この値を使わずに種類で分ける。
+        case Access::AccelerationStructureRead:
+        case Access::AccelerationStructureWrite:
+            return State::Common;
         }
         return State::Common;
     }
@@ -109,6 +143,14 @@ namespace SDEngine::RenderGraph
         uint32_t width = 0;
         uint32_t height = 0;
         RenderHardwareInterface::Format format = RenderHardwareInterface::Format::Rgba8Unorm;
+        RenderHardwareInterface::ResourceState initial_state = RenderHardwareInterface::ResourceState::Common;
+        RenderHardwareInterface::ResourceState final_state = RenderHardwareInterface::ResourceState::Common;
+    };
+
+    // ImportedTextureDesc と同じ考え方。バッファの実物は今の状態を持たないので、Execute は initial_state を
+    // 確かめられない。呼び出し側が、実物をこの状態にしてから Execute を呼ぶ。
+    struct ImportedBufferDesc
+    {
         RenderHardwareInterface::ResourceState initial_state = RenderHardwareInterface::ResourceState::Common;
         RenderHardwareInterface::ResourceState final_state = RenderHardwareInterface::ResourceState::Common;
     };

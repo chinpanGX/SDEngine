@@ -100,8 +100,9 @@ namespace SDEngine
         // リソースバリアの方式（--barrier-mode <legacy|enhanced>）。既定は enhanced。GPU が Enhanced Barriers
         // に対応しないときは、起動のときにログを書いて legacy にする。
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Enhanced;
-        // 非同期コンピュート（--async-compute <on|off>）。既定は on。off なら compute のパスも graphics で描く。
-        bool async_compute = true;
+        // 非同期コンピュート（--async-compute <on|off>）。既定は off。off なら compute のパスも graphics で描く。
+        // on は今のところ off より遅い。on の性能の判定が通るまで、既定にしない。
+        bool async_compute = false;
         // SCGI の Trace の版（--surface-cache-trace <ray-query|ser>）。既定は ray-query。ser を使えない環境では
         // 終了コード 5（SKIP）で終える。
         RenderPipeline::SurfaceCacheTraceMode surface_cache_trace = RenderPipeline::SurfaceCacheTraceMode::RayQuery;
@@ -118,6 +119,9 @@ namespace SDEngine
         // --compare-variants の判定に使う tolerances.json の行の名前（--variant-tolerance）。無ければ画像テストの行
         // （image_test.mean_absolute_error と max_error）。
         std::optional<std::string> variant_tolerance;
+        // --variant-repeat <回数>（1 以上）。--compare-variants の 2 つの設定を、交互にこの回数ずつ描く。1 回の
+        // フレーム時間はばらつくので、回ごとの値の中央値で比べるために使う。
+        uint32_t variant_repeat = 1;
         // --render-scale <値>（0 より大きく 1 以下）。出力の大きさに掛けた内部解像度で描き、アップスケーラで出力の
         // 大きさに戻す。無ければ Render Pipeline Asset の Render Scale。--scene のときだけ効く。
         std::optional<float> render_scale;

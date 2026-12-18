@@ -159,6 +159,18 @@ try {
     $heapOut | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("Test-HeapAllocations Release: $($Matches[1])") }
     if ($heapCode -ne 0 -and -not ($heapOut -match '^\[FAIL\]')) { $fails.Add("Test-HeapAllocations Release: exit code $heapCode") }
 
+    # Release only: a Debug frame time is not a result. RunTests runs with noimages, which skips the variant
+    # comparisons, so this judgement is a stage of its own. SKIP (not the reference GPU) is shown, not a failure.
+    Say '== 2. Test-AsyncComputePerformance.ps1 -Configuration Release'
+    if (Test-Path -LiteralPath (Join-Path $wt 'Build\bin\Release\Runtime.exe')) {
+        $asyncOut = @(& pwsh -NoProfile -File (Join-Path $wt 'Tools\Test-AsyncComputePerformance.ps1') -WorkTree $wt -Configuration Release 2>&1 | ForEach-Object { "$_" })
+        $asyncCode = $LASTEXITCODE
+        $asyncOut | Where-Object { $_ -match '^\[(PASS|FAIL|SKIP)\]|not found' } | ForEach-Object { Say $_ }
+        $asyncOut | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("Test-AsyncComputePerformance Release: $($Matches[1])") }
+        if ($asyncCode -ne 0 -and -not ($asyncOut -match '^\[FAIL\]')) { $fails.Add("Test-AsyncComputePerformance Release: exit code $asyncCode") }
+    }
+    else { Say 'skipped: Build\bin\Release\Runtime.exe not found (the Release build failed)' }
+
     Say '== 3. image candidates'
     $merged = $true
     $code = 0

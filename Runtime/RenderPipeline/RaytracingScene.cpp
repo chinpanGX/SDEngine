@@ -9,6 +9,7 @@
 
 #include "Core/Assert.h"
 #include "Core/Log.h"
+#include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
@@ -369,5 +370,12 @@ namespace SDEngine::RenderPipeline
             entry.pose_version = pose_version;
         }
         return pending;
+    }
+
+    RenderGraph::BufferHandle RaytracingScene::ImportAccelerationStructures(RenderGraph::RenderGraph& graph)
+    {
+        const RenderGraph::BufferHandle handle = graph.ImportAccelerationStructure("SCGI Acceleration Structures");
+        graph.SetImportedAccelerationStructure(handle, *this->tlas);
+        return handle;
     }
 }

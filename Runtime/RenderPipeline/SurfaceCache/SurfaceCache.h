@@ -8,6 +8,7 @@
 
 #include "Core/Math.h"
 #include "Core/Result.h"
+#include "RenderGraph/RenderGraphResources.h"
 #include "RenderHardwareInterface/RaytracingSupport.h"
 #include "RenderPipeline/Passes/SurfaceCachePass.h"
 
@@ -76,6 +77,20 @@ namespace SDEngine::RenderPipeline
         uint32_t patch_budget = 16384;
     };
 
+    // Render Graph に取り込んだ、キャッシュのバッファのハンドル。パスの setup が、読み書きの宣言に使う。
+    // マテリアル、ライト、空、CPU のサンプルの表は入れない。Upload ヒープのバッファは状態を変えられず、書き込みは
+    // CPU がパスの記録のときに終えるので、バリアもキューの同期も要らない。
+    struct SurfaceCacheGraphResources
+    {
+        RenderGraph::BufferHandle patches;
+        RenderGraph::BufferHandle geometry;
+        RenderGraph::BufferHandle counters;
+        RenderGraph::BufferHandle update_list;
+        RenderGraph::BufferHandle gpu_samples;
+        // Trace がレイを飛ばす TLAS（RaytracingScene::ImportAccelerationStructures の戻り値）。
+        RenderGraph::BufferHandle acceleration_structures;
+    };
+
     // SCGI のキャッシュ本体。ワールド空間のパッチの表を持ち、Allocate、Schedule、Trace、Evict の
     // 4 つの compute で毎フレーム更新する。パッチの放射照度は間接光だけ（パッチ自身への直接光は入れない）。
     class SurfaceCache
@@ -96,9 +111,9 @@ namespace SDEngine::RenderPipeline
         // GPU が GBuffer から書くサンプルの表（gpu_samples）を使う。次の Prepare から、SetSamples の表の代わりに読む。
         // count は表の先頭から読む数（容量で切る）。
         void UseGpuSamples(uint32_t count) noexcept;
-        // gpu_samples を書ける状態にして UAV の番号を返す。書いたら EndGpuSampleWrite で読める状態に戻す。
-        [[nodiscard]] uint32_t BeginGpuSampleWrite(RenderHardwareInterface::CommandList& commands);
-        void EndGpuSampleWrite(RenderHardwareInterface::CommandList& commands);
+        // gpu_samples の UAV の番号。書くパスは、ImportResources の gpu_samples に UnorderedAccess の書きを宣言する
+        // （状態の遷移は Render Graph が出す）。
+        [[nodiscard]] uint32_t GetGpuSampleUavIndex() const noexcept;
         [[nodiscard]] uint32_t GetSampleCapacity() const noexcept
         {
             return this->max_samples;
@@ -116,11 +131,22 @@ namespace SDEngine::RenderPipeline
         }
         // 4 つのパスを順に記録する。Prepare を呼んでいないフレームは何もしない。
         void Record(RenderHardwareInterface::CommandList& commands);
-        // 同じ 4 つのパスを RenderGraph に足す。
-        void AddPasses(RenderGraph::RenderGraph& graph);
+        // キャッシュのバッファを RenderGraph に取り込む。グラフを組むたびに、パスを足す前に呼ぶ。
+        // acceleration_structures は、そのまま戻り値に入れる。
+        // 取り込みの状態は、初めも終わりも UnorderedAccess。グラフの外でこれらのバッファを使うコード（Record）と
+        // 同じ前提で、作ったまま（COMMON）のバッファは、最初の UAV の使用で暗黙に昇格する。
+        [[nodiscard]] SurfaceCacheGraphResources ImportResources(RenderGraph::RenderGraph& graph,
+                                                                 RenderGraph::BufferHandle acceleration_structures);
+        // ImportResources の本体。cache が nullptr なら実物を結ばないので、デバイス無しのテストは宣言だけを
+        // 確かめる（Compile まで。Execute はしない）。
+        [[nodiscard]] static SurfaceCacheGraphResources ImportResources(
+            RenderGraph::RenderGraph& graph, SurfaceCache* cache, RenderGraph::BufferHandle acceleration_structures);
+        // 同じ 4 つのパスを RenderGraph に足す。resources は、同じ graph の ImportResources の戻り値。
+        void AddPasses(RenderGraph::RenderGraph& graph, const SurfaceCacheGraphResources& resources);
         // AddPasses の登録の本体。cache は実行のときだけ使うので、デバイス無しのテストは nullptr で登録だけを
         // 確かめる（Compile まで。Execute はしない）。
-        static void AddPasses(RenderGraph::RenderGraph& graph, SurfaceCache* cache);
+        static void AddPasses(RenderGraph::RenderGraph& graph, SurfaceCache* cache,
+                              const SurfaceCacheGraphResources& resources);
 
         // パッチの表の容量（2 のべき乗。Quality の段の容量。容量を変えるときは作り直す）。
         [[nodiscard]] uint32_t GetPatchCapacity() const noexcept
@@ -189,8 +215,6 @@ namespace SDEngine::RenderPipeline
         bool prepared = false;
         bool use_gpu_samples = false;
         uint32_t gpu_sample_count = 0;
-        // gpu_samples の今の状態。0 は Common（作った直後）、1 は UnorderedAccess、2 は AllShaderResource。
-        uint32_t gpu_sample_stage = 0;
         bool cleared = false;
     };
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -79,6 +80,12 @@ namespace SDEngine::RenderPipeline
                         const RenderHardwareInterface::RootSignature& root, uint32_t params_srv,
                         std::span<const uint32_t> faces, bool swap);
 
+        // 全部の LUT と環境光のバッファ。Render Graph に取り込むときに使う。Record のあとは、どれも UAV の状態。
+        [[nodiscard]] std::array<RenderHardwareInterface::Buffer*, 7> GetBuffers() noexcept
+        {
+            return {this->transmittance.get(), this->multi_scattering.get(), this->sky_view.get(), this->env_cube.get(),
+                    this->sh9.get(),           this->prefilter.get(),        this->dfg.get()};
+        }
         [[nodiscard]] RenderHardwareInterface::Buffer& GetSkyView() noexcept
         {
             return *this->sky_view;

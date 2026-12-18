@@ -20,9 +20,11 @@ namespace SDEngine::RenderPipeline
       public:
         // SkinningPass::Prepare のあとに、毎フレーム呼ぶ。引数は、グラフの実行が終わるまで生かす。
         // material_cache は RaytracingScene::Update と同じ（半透明のプリミティブを BLAS に入れない）。
+        // acceleration_structures は、同じ graph の RaytracingScene::ImportAccelerationStructures の戻り値。
         void AddPass(RenderGraph::RenderGraph& graph, RaytracingScene& raytracing_scene,
                      const RenderScene& render_scene, std::span<const GpuModel> gpu_models,
-                     MaterialCache* material_cache, const SkinningPass& skinning_pass);
+                     MaterialCache* material_cache, const SkinningPass& skinning_pass,
+                     RenderGraph::BufferHandle acceleration_structures);
 
       private:
         // 実行のラムダが捕まえるのを this だけにするために、今のフレームの引数を持つ。
