@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Scripts;
 
 namespace SDEngine.Editor.Tests;
 
@@ -32,12 +33,32 @@ internal static class SampleScenes
             }
             """;
 
+    private const string TimeOfDayHeaderPath = "Assets/Scripts/TimeOfDay.h";
+
+    /// <summary>
+    /// Time Of Day の型の名前と、リポジトリの TimeOfDay.h の GUID の表。テストのシーンは、Time Of Day をこの GUID
+    /// （m_Script）で指す。GUID は .meta から読むので、.meta とシーンが食い違うと、シーンを読むテストが失敗する。
+    /// </summary>
+    public static ScriptTypeMap TimeOfDayScripts()
+    {
+        var meta = RepoFile.Read(TimeOfDayHeaderPath + ".meta");
+        var guid = System.Text.RegularExpressions.Regex.Match(meta, @"^guid: (\w+)", System.Text.RegularExpressions.RegexOptions.Multiline).Groups[1].Value;
+        return new ScriptTypeMap([new(TimeOfDayHeaderPath, SDEngine.Editor.Core.Assets.AssetGuid.Parse(guid))]);
+    }
+
     /// <summary>
     /// プロジェクトのスクリプトの型情報（Library/ScriptAssemblies/schema.json）を、Time Of Day だけを入れて書く。
+    /// 型を宣言する .h と .meta も、リポジトリから写す（シーンが .h の GUID で型を指すため）。
     /// スクリプトをビルドしたあとのプロジェクトと同じ状態にする。
     /// </summary>
     public static void WriteTimeOfDayScriptSchema(string projectDir)
     {
+        foreach (var file in new[] { TimeOfDayHeaderPath, TimeOfDayHeaderPath + ".meta" })
+        {
+            var target = Path.Combine(projectDir, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(Path.Combine(RepoFile.Root, file), target, overwrite: true);
+        }
         var path = SchemaDocument.ProjectSchemaPath(projectDir);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var root = new JsonObject
@@ -77,11 +98,17 @@ internal static class SampleScenes
               ]
             }
             """));
-        root["components"]!.AsArray().Add(JsonNode.Parse(TimeOfDayComponentJson));
         root["enums"]!.AsArray().Add(JsonNode.Parse("""
             { "name": "TestMode", "values": [ { "name": "Off", "value": 0 }, { "name": "On", "value": 1 } ] }
             """));
-        return SchemaDocument.Parse(root.ToJsonString());
+        // Time Of Day は、プロジェクトのスクリプトの型として足す（組み込みの型として足すと、m_Script で書かれない）。
+        var scripts = new JsonObject
+        {
+            ["schemaHash"] = "0000000000000000",
+            ["components"] = new JsonArray(JsonNode.Parse(TimeOfDayComponentJson)),
+            ["enums"] = new JsonArray(),
+        };
+        return SchemaDocument.Parse(root.ToJsonString()).MergedWith(SchemaDocument.Parse(scripts.ToJsonString()));
     }
 
     /// <summary>根 → 子 → 孫の 3 段。Tests/Scenes/ecs06_three_levels.scene と同じ内容。</summary>

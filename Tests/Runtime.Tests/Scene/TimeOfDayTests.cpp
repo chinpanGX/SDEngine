@@ -1,6 +1,7 @@
 #include <optional>
 #include <ostream>
 #include <string>
+#include <string_view>
 
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
@@ -60,7 +61,15 @@ TEST_CASE("the editor's time_of_day_basic scene is loaded and written back byte 
         SDEngine::Tests::ReadAllBytes(SDEngine::Tests::FindRepositoryRoot() / "Tests/Scenes/time_of_day_basic.scene");
     REQUIRE_FALSE(text.empty());
     SDEngine::Scene::Scene scene;
-    REQUIRE(SDEngine::Scene::LoadSceneYaml(scene, text).has_value());
+    // シーンは Time Of Day を .h の GUID で指す。プロジェクトの GUID の表の代わりに、同じ対応を渡す。
+    static constexpr std::string_view HEADER_GUID = "237f44e07dc94f0ea40f31ba6a3b0b00";
+    const auto scripts = [](std::string_view guid) {
+        return guid == HEADER_GUID ? std::optional<std::string>("TimeOfDay") : std::nullopt;
+    };
+    const auto script_guids = [](std::string_view type_name) {
+        return type_name == "TimeOfDay" ? std::optional<std::string>(HEADER_GUID) : std::nullopt;
+    };
+    REQUIRE(SDEngine::Scene::LoadSceneYaml(scene, text, {}, scripts).has_value());
 
     const auto sun = scene.FindEntity(*SDEngine::Guid::Parse("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b201"));
     const auto clock = scene.FindEntity(*SDEngine::Guid::Parse("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b202"));
@@ -72,7 +81,7 @@ TEST_CASE("the editor's time_of_day_basic scene is loaded and written back byte 
     CHECK(time_of_day.sun_source == SDEngine::EntityRef{*SDEngine::Guid::Parse("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b201")});
     CHECK(time_of_day.orbit_tilt == 12.25f);
 
-    const auto written = SDEngine::Scene::WriteSceneYaml(scene);
+    const auto written = SDEngine::Scene::WriteSceneYaml(scene, script_guids);
     REQUIRE(written.has_value());
     CHECK(*written == text);
 }

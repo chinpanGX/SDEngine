@@ -1104,7 +1104,17 @@ namespace SDEngine
             }
             Scene::Scene scene;
             const Asset::PrefabTextSource prefabs = Asset::MakePrefabTextSource(registry, project_root);
-            const Asset::ScriptTypeSource scripts = Asset::MakeScriptTypeSource(registry);
+            // スクリプトの DLL は、シーンごとの走査先に関係なく、起動のときにリポジトリの根から読む。そのため、
+            // スクリプトの .h の GUID も、シーンごとの表に無ければ、同じ根のスクリプトのフォルダから引く。
+            // テストデータだけを走査するシーンでも、プロジェクトのスクリプトのコンポーネントを読めるようにする。
+            Asset::AssetRegistry script_registry;
+            script_registry.Scan(repo_root, "Assets/Scripts");
+            const Asset::ScriptTypeSource scene_scripts = Asset::MakeScriptTypeSource(registry);
+            const Asset::ScriptTypeSource project_scripts = Asset::MakeScriptTypeSource(script_registry);
+            const Asset::ScriptTypeSource scripts = [&](std::string_view guid_text) {
+                auto type_name = scene_scripts(guid_text);
+                return type_name ? type_name : project_scripts(guid_text);
+            };
             if (const auto loaded = Scene::LoadSceneYaml(scene, scene_text, prefabs, scripts); !loaded)
             {
                 LogError(std::format("シーンのファイルを読めない（{} 行目）: {}", loaded.error().line,

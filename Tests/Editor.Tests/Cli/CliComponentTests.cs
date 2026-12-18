@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Mathematics;
@@ -31,20 +32,22 @@ public sealed class CliComponentTests
         return path;
     }
 
-    private static SceneDocument Load(string path)
+    // database は、スクリプトのコンポーネント（.h の GUID で指す）のあるシーンでだけ渡す。
+    private static SceneDocument Load(string path, AssetDatabase? database = null)
     {
         var scene = new SceneDocument();
-        new SceneSerializer(PrefabTestContext.Schema).Load(path, scene);
+        new SceneSerializer(PrefabTestContext.Schema, database: database).Load(path, scene);
         return scene;
     }
 
     // 元のシーンを読み、同じ操作をコマンドで行って保存したファイルのパスを返す。
-    private static string Expected(CliTestHost host, string source, Func<SceneDocument, IUndoableCommand> command)
+    private static string Expected(
+        CliTestHost host, string source, Func<SceneDocument, IUndoableCommand> command, AssetDatabase? database = null)
     {
-        var scene = Load(source);
+        var scene = Load(source, database);
         new UndoStack().Execute(command(scene));
         var path = host.PathOf("expected.scene");
-        new SceneSerializer(PrefabTestContext.Schema).Save(scene, path);
+        new SceneSerializer(PrefabTestContext.Schema, database: database).Save(scene, path);
         return path;
     }
 
@@ -118,9 +121,11 @@ public sealed class CliComponentTests
         using var host = new CliTestHost();
         // Time Of Day はスクリプトの型なので、CLI はプロジェクトのスクリプトの型情報から読む。
         SampleScenes.WriteTimeOfDayScriptSchema(host.Root);
+        var database = new AssetDatabase(host.Root);
+        database.Refresh();
         var source = Scene("time_of_day_basic.scene");
         var path = CopySource(host, source);
-        var original = Load(source);
+        var original = Load(source, database);
         var clock = WithComponent(original, TimeOfDaySunEdit.TypeName).Id;
         var sun = WithComponent(original, "Light").Id;
         var result = host.Run("set-field", path, clock.ToString(), "TimeOfDay.time", "0.25");
@@ -131,10 +136,10 @@ public sealed class CliComponentTests
             var value = JsonNode.Parse("0.25");
             var set = SetFieldsCommand.Create(scene, clock, TimeOfDaySunEdit.TypeName, ("time", value));
             return TimeOfDaySunEdit.Wrap(scene, clock, "time", value, set);
-        });
+        }, database);
         CliTestHost.AssertSameBytes(expected, path);
         var rotationBefore = new TransformView(original.Find(sun)!.FindComponent(TransformView.TypeName)!).LocalRotation;
-        var rotationAfter = new TransformView(Load(path).Find(sun)!.FindComponent(TransformView.TypeName)!).LocalRotation;
+        var rotationAfter = new TransformView(Load(path, database).Find(sun)!.FindComponent(TransformView.TypeName)!).LocalRotation;
         Assert.NotEqual(rotationBefore, rotationAfter);
     }
 
