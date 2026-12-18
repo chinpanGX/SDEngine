@@ -1,5 +1,5 @@
 {
-  "schemaHash": "85ce1af59a8bb840",
+  "schemaHash": "3dc0050598dc39bc",
   "builtinAssets": {
     "assets": [
       {
@@ -191,6 +191,33 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Camera"
+    },
+    {
+      "category": "Camera",
+      "classId": 114,
+      "fields": [
+        {
+          "default": "EaseInOut",
+          "enum": "CameraBlendStyle",
+          "ftype": "enum",
+          "meta": {},
+          "name": "defaultBlendStyle"
+        },
+        {
+          "default": 2.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1000.0
+            ]
+          },
+          "name": "defaultBlendTime"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "CameraBrain"
     },
     {
       "category": "Animation",
@@ -629,6 +656,161 @@
       "type": "Transform"
     },
     {
+      "category": "Camera",
+      "classId": 114,
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "priority"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "trackingTarget",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "Transform"
+            ]
+          }
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "lookAtTarget",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "Transform"
+            ]
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "VirtualCamera"
+    },
+    {
+      "category": "Camera",
+      "classId": 114,
+      "fields": [
+        {
+          "default": [
+            0.0,
+            0.0,
+            -10.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "followOffset"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "positionDamping"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "VirtualCameraFollow"
+    },
+    {
+      "category": "Camera",
+      "classId": 114,
+      "fields": [
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "lookAtOffset"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "VirtualCameraLookAt"
+    },
+    {
+      "category": "Camera",
+      "classId": 114,
+      "fields": [
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "targetOffset"
+        },
+        {
+          "default": 5.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "radius"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -180.0,
+              180.0
+            ]
+          },
+          "name": "horizontalAxis"
+        },
+        {
+          "default": 17.5,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -10.0,
+              45.0
+            ]
+          },
+          "name": "verticalAxis"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "max": 1.0,
+            "min": 1.0
+          },
+          "name": "radialAxis"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "positionDamping"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "VirtualCameraOrbit"
+    },
+    {
       "category": "Rendering",
       "classId": 114,
       "fields": [
@@ -857,6 +1039,39 @@
         {
           "name": "SolidColor",
           "value": 1
+        }
+      ]
+    },
+    {
+      "name": "CameraBlendStyle",
+      "values": [
+        {
+          "name": "Cut",
+          "value": 0
+        },
+        {
+          "name": "EaseInOut",
+          "value": 1
+        },
+        {
+          "name": "EaseIn",
+          "value": 2
+        },
+        {
+          "name": "EaseOut",
+          "value": 3
+        },
+        {
+          "name": "HardIn",
+          "value": 4
+        },
+        {
+          "name": "HardOut",
+          "value": 5
+        },
+        {
+          "name": "Linear",
+          "value": 6
         }
       ]
     },
