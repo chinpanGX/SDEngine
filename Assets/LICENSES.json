@@ -49,6 +49,13 @@
       "checkedBy": "実装者"
     },
     {
+      "path": "Assets/Scripts/",
+      "source": "自作（Runtime/ から移したスクリプトと、エディタが作った .meta）",
+      "license": "自作",
+      "checkedOn": "2026-12-18",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Assets/Settings/",
       "source": "自作",
       "license": "自作",
