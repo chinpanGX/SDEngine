@@ -96,7 +96,8 @@ public partial class MainWindow : Window
     {
         _connection = connection;
         _logs = logs;
-        var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
+        // スクリプトの型は、前のビルドが書いた分を読む。このセッションのビルドで増えた型は、次の起動から出る。
+        var schema = SchemaDocument.Load(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"), FindRepositoryRoot());
         // Scene View。作成メニューの位置が、そのカメラの記録を使うので、先に作る。
         var sceneView = new SceneViewViewModel(Selection, connection.Channel);
         var gameView = new SDEngine.Editor.Core.GameView.GameViewViewModel(connection.Channel, paths.GameViewFile);
@@ -322,7 +323,9 @@ public partial class MainWindow : Window
                 profiles, _assetWatcher, new MessageBoxReloadPrompt(this), _ => _sync.RequestFullResync(SyncReason.DocumentReload), UndoStack, logs);
             // スクリプト:保存のたびではなく、エディタにフォーカスが戻ったときにまとめてビルドし、結果を Console に出す。
             _scriptChanges = new ScriptChangeRecorder(source);
-            var scriptBuilder = new ScriptBuilder(new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(repositoryRoot));
+            var scriptBuilder = new ScriptBuilder(
+                new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(repositoryRoot),
+                new ScriptSchemaGenerator(Path.Combine(AppContext.BaseDirectory, "Runtime.exe")));
             _scriptBuild = new ScriptBuildCoordinator(_scriptChanges, repositoryRoot, scriptBuilder.Build);
             _scriptBuild.BuildCompleted += result => console.ApplyBuildResult(result, repositoryRoot);
             playback.BlockPlayWhile(() => _scriptBuild.HasBuildFailed, message => logs.AddEditorEntry(LogLevel.Error, message));

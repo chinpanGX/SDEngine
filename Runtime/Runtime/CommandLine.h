@@ -125,6 +125,9 @@ namespace SDEngine
         std::optional<RenderPipeline::UpscalerKind> upscaler;
         // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。
         std::string emit_protocol_directory;
+        // 値があるときは、プロジェクトのスクリプトの DLL が登録した型だけの schema.json をこのファイルに書いて終わる
+        // （D3D12 もウィンドウも作らない）。
+        std::optional<std::filesystem::path> emit_script_schema_path;
         // 値があるときは、デバッグパネルの定義とオーバーレイの要素の一覧をこのファイルに書いて終わる
         // （D3D12 もウィンドウも作らない）。
         std::optional<std::filesystem::path> dump_debug_overlay_path;

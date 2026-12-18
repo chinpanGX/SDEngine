@@ -277,6 +277,44 @@ namespace SDEngine
         return WriteSchemaJson(nlohmann::json());
     }
 
+    std::string WriteScriptSchemaJson()
+    {
+        nlohmann::json components = nlohmann::json::array();
+        std::set<std::string> used_enums;
+        std::set<std::string> used_structs;
+        for (const ComponentTypeInfo& component : TypeRegistry::Get().GetComponents())
+        {
+            if (component.is_script && !component.runtime_only)
+            {
+                components.push_back(ComponentToJson(component));
+                for (const FieldInfo& field : component.fields)
+                {
+                    CollectFieldTypeNames(field, used_enums, used_structs);
+                }
+            }
+        }
+        // enum には、どの DLL が登録したかの印が無い。スクリプトのコンポーネントが使うものだけを書く。
+        // 組み込みの enum と構造体を使っていれば、ここにも書かれる（読む側は、組み込みの定義を優先する）。
+        nlohmann::json enums = nlohmann::json::array();
+        for (const std::string& name : used_enums)
+        {
+            const auto info = TypeRegistry::Get().FindEnum(name);
+            Check(info.has_value(), "フィールドが使う enum が登録されていない");
+            enums.push_back(EnumInfoToSchemaJson(info->get()));
+        }
+        nlohmann::json structs = nlohmann::json::array();
+        for (const std::string& name : used_structs)
+        {
+            structs.push_back(StructInfoToSchemaJson(TypeRegistry::Get().FindStruct(name)->get()));
+        }
+        nlohmann::json document = nlohmann::json::object();
+        document["components"] = std::move(components);
+        document["volumeOverrides"] = nlohmann::json::array();
+        document["enums"] = std::move(enums);
+        document["structs"] = std::move(structs);
+        return WriteHashedJson(document, "schemaHash");
+    }
+
     std::string WriteSchemaJson(const nlohmann::json& builtin_assets)
     {
         nlohmann::json components = nlohmann::json::array();

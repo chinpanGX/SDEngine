@@ -9,7 +9,9 @@ public sealed record ScriptBuildResult(IReadOnlyList<ScriptBuildError> Errors, I
 }
 
 /// <summary>プロジェクトのスクリプトを、<c>Library/ScriptAssemblies/</c> に DLL としてビルドする。</summary>
-public sealed class ScriptBuilder(IBuildToolsLocator locator, ScriptBuildEnvironment environment)
+/// <param name="schemaGenerator">ビルドが通ったあとに、スクリプトの型の schema.json を書かせるところ。null なら書かない。</param>
+public sealed class ScriptBuilder(
+    IBuildToolsLocator locator, ScriptBuildEnvironment environment, ScriptSchemaGenerator? schemaGenerator = null)
 {
     public const string BuildToolsMissingMessage =
         "Visual Studio Build Tools（C++ の Arm64 のツール）が見つかりません。"
@@ -67,7 +69,9 @@ public sealed class ScriptBuilder(IBuildToolsLocator locator, ScriptBuildEnviron
             }
         }
 
-        return new ScriptBuildResult([], compiled);
+        // コンパイルが無かったビルドでも書く。前の実行が途中で止まって、DLL より古い schema.json が残っていることがあるため。
+        var schemaError = schemaGenerator?.Generate(projectDir);
+        return new ScriptBuildResult(schemaError is null ? [] : [schemaError], compiled);
     }
 
     private List<ScriptBuildError> BuildAssembly(ScriptCompiler compiler, ScriptAssembly assembly, string assetsDir,

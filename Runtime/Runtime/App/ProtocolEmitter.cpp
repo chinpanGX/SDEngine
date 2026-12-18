@@ -130,6 +130,19 @@ namespace SDEngine::App
         return 0;
     }
 
+    int32_t EmitScriptSchema(const std::filesystem::path& path)
+    {
+        std::error_code error;
+        std::filesystem::create_directories(path.parent_path(), error);
+        if (error)
+        {
+            SDEngine::LogError(
+                std::format("フォルダを作れない: {}（{}）", path.parent_path().string(), error.message()));
+            return 1;
+        }
+        return WriteBinaryFile(path, SDEngine::WriteScriptSchemaJson()) ? 0 : 1;
+    }
+
     int32_t DumpDebugOverlay(const std::filesystem::path& path)
     {
         // 登録の一覧だけから作る（D3D12 もウィンドウも作らない）。エディタと同じ定義の JSON と、

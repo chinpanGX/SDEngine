@@ -133,13 +133,20 @@ public sealed class CliContext
         output.Write('\n');
     }
 
-    private static SchemaDocument LoadSchema()
+    private SchemaDocument LoadSchema()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "schema.json");
         if (!File.Exists(path))
         {
             throw new CliException($"schema.json が無い: {path}");
         }
-        return SchemaDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+        try
+        {
+            return SchemaDocument.Load(path, ProjectRoot);
+        }
+        catch (Exception e) when (e is JsonException or InvalidDataException)
+        {
+            throw new CliException($"schema.json を読めない（{SchemaDocument.ProjectSchemaPath(ProjectRoot)}）: {e.Message}");
+        }
     }
 }

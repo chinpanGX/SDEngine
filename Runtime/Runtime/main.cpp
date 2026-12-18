@@ -53,9 +53,10 @@ int main(int argc, char** argv)
     {
         // スクリプトの DLL は、読んだときにコンポーネントとシステムを登録する。どの実行の種類でも
         // システムの順番を作る前に済むよう、振り分けの前に読む。シーンを動かさない種類では読まない。
-        const bool runs_scene = !options->print_environment && options->emit_protocol_directory.empty() &&
-                                !options->dump_debug_overlay_path;
-        if (const auto project_directory = runs_scene ? SDEngine::App::FindProjectDirectory(*options) : std::nullopt)
+        // スクリプトの型の書き出しは、シーンを動かさないが、DLL の登録を書くので読む。
+        const bool loads_scripts = !options->print_environment && options->emit_protocol_directory.empty() &&
+                                   !options->dump_debug_overlay_path;
+        if (const auto project_directory = loads_scripts ? SDEngine::App::FindProjectDirectory(*options) : std::nullopt)
         {
             SDEngine::LoadScriptAssemblies(*project_directory);
         }
@@ -68,6 +69,10 @@ int main(int argc, char** argv)
         else if (!options->emit_protocol_directory.empty())
         {
             exit_code = SDEngine::App::EmitProtocol(options->emit_protocol_directory);
+        }
+        else if (options->emit_script_schema_path)
+        {
+            exit_code = SDEngine::App::EmitScriptSchema(*options->emit_script_schema_path);
         }
         else if (options->dump_debug_overlay_path)
         {
