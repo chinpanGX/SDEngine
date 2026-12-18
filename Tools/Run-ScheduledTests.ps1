@@ -1,29 +1,34 @@
 # Run the full tests of main on a schedule, instead of before each group merge. ASCII only.
 #
-#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1               one run (the scheduled task calls this)
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1               one run (the workflow .github/workflows/scheduled-tests.yml calls this)
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Force        run even when main has not moved
-#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -NoMerge      keep the image candidates on the branch
-#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Register     register the task: weekdays at 11:00
-#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Unregister   remove the task
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -NoMerge      keep the image candidates on the local branch (no push, no pull request)
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -DryRun       print the commit to test and the step 4 commands, and stop before step 1
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Register     no longer registers; prints that the workflow starts the runs, exit code 2
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Unregister   remove the old Task Scheduler task
 #
 # One run, in the worktree SDEngine-scheduled next to this repository (branch scheduled-tests, made on the first run):
-#   1. Skip when main is at the commit of the last finished run (unless -Force). Nothing is written then.
+#   1. Fetch origin and test origin/main (the local main may be behind). Skip with SCHEDULED SKIP when origin/main
+#      is at the commit of the last finished run (unless -Force). Nothing is written then, so the last results stay.
 #   2. Reset the branch to main (the worktree belongs to this script only; Build\ stays) and update the submodules.
 #   3. RunTests.bat Debug "" noimages and RunTests.bat Release "" noimages, and the visual tests:
 #      Test-Images.ps1 -RefreshCandidates (Debug) and Test-Images.ps1 -Configuration Release (no refresh).
 #      Test-HeapAllocations.ps1 (Release) counts the per-frame heap allocations of the scenes of the visual items.
 #      All of them run even when one fails.
 #      When both RunTests pass, New-EditorPackage.ps1 -NoBuild packs the Release output into Build\dist of this repository.
-#   4. Commit the image candidates on scheduled-tests and merge the branch into main (git merge --no-ff).
-#      A conflict is aborted, so main is never left in a merge. A merge that did not happen is tried again next run.
+#   4. Commit the image candidates on scheduled-tests, push the branch to origin, open a pull request to main (or use
+#      the open one) and merge it with gh pr merge --merge. The local main is not changed; it gets the candidates by
+#      a pull. A pull request that could not be merged stays open, and the merge is tried again next run.
 #   5. Each FAIL gets a task file in main (work, the nested repository) through Tools\Docs\New-Task.ps1, which commits it there,
 #      unless an open task with the same name is there.
 # Results: <this repository>\Build\scheduled-results.txt (merges tested, FAIL lines, image summary, last line SCHEDULED <word>).
-# The task runs in the logged-on session (the GPU and the UI automation need the desktop), so Editor windows open.
-# Exit code: 0 = all passed, 1 = a test FAIL, 2 = could not start, 4 = main refused the merge, 5 = merge conflict (aborted).
+# The self-hosted runner runs in the logged-on session (the GPU and the UI automation need the desktop), so Editor windows open.
+# Exit code: 0 = all passed, 1 = a test FAIL, 2 = could not start,
+#   4 = the candidates were not merged (push, pull request or merge failed, not a conflict), 5 = merge conflict (pull request left open).
 param(
     [switch]$Force,
     [switch]$NoMerge,
+    [switch]$DryRun,
     [switch]$Register,
     [switch]$Unregister
 )
@@ -51,16 +56,9 @@ if ($Unregister) {
     exit 0
 }
 if ($Register) {
-    $pwsh = (Get-Command pwsh).Source
-    $action = New-ScheduledTaskAction -Execute $pwsh -Argument "-NoProfile -WindowStyle Hidden -File `"$PSCommandPath`"" -WorkingDirectory $repo
-    $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At '11:00'
-    # Interactive: the GPU tests and the UI automation need the logged-on desktop.
-    $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-    # StartWhenAvailable: a run missed while the PC was off or asleep starts at the next chance.
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 4) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
-    Write-Output "registered: $taskName (weekdays 11:00, $PSCommandPath)"
-    exit 0
+    # Two starters would run the tests twice on the same GPU, so the task is not registered any more.
+    Write-Output "-Register is gone: the scheduled tests moved to the GitHub Actions workflow .github/workflows/scheduled-tests.yml (weekdays 11:00, self-hosted runner). Remove the old task with -Unregister."
+    exit 2
 }
 
 $resultFile = Join-Path $repo 'Build\scheduled-results.txt'
@@ -76,15 +74,29 @@ function Finish([string]$word, [int]$code) {
 
 try {
     if ("$(git -C $repo branch --show-current)".Trim() -ne 'main') { Write-Output "$repo is not on main."; exit 2 }
-    $head = "$(git -C $repo rev-parse main)".Trim()
+    # The groups are merged on GitHub, so only origin/main is sure to have them; the local main may not be pulled yet.
+    $fetchOut = @(git -C $repo fetch -q origin 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE -ne 0) { Write-Output "git fetch origin failed: $($fetchOut -join ' ')"; exit 2 }
+    $head = "$(git -C $repo rev-parse --verify -q origin/main)".Trim()
+    if (-not $head) { Write-Output 'origin/main not found.'; exit 2 }
     $last = if (Test-Path -LiteralPath $lastFile) { "$(Get-Content -LiteralPath $lastFile -Raw)".Trim() } else { '' }
-    if ($last -eq $head -and -not $Force) { Write-Output "SKIP: main $($head.Substring(0, 8)) was already tested."; exit 0 }
+    if ($last -eq $head -and -not $Force) { Write-Output "SCHEDULED SKIP: origin/main $($head.Substring(0, 8)) was already tested."; exit 0 }
 
-    Say "SDEngine scheduled tests  $(Get-Date -Format 'yyyy-MM-dd HH:mm')  main $($head.Substring(0, 8))"
+    Say "SDEngine scheduled tests  $(Get-Date -Format 'yyyy-MM-dd HH:mm')  origin/main $($head.Substring(0, 8))"
     Say '== merges tested'
     $logArgs = if ($last) { @("$last..$head") } else { @('-n', '10', $head) }
     $merges = @(git -C $repo log --first-parent --merges --format='%h %s' @logArgs)
     if ($merges.Count -eq 0) { Say 'none (commits on main only)' } else { $merges | ForEach-Object { Say "  $_" } }
+    # Not Finish: a dry run must not overwrite the results of the last real run.
+    # The tests do not run, so the dry run cannot know whether there are candidates: it prints the steps for candidates.
+    if ($DryRun) {
+        Write-Output "test commit: $head"
+        Write-Output "== 4. push origin $branch"
+        Write-Output "== 4. gh pr create --base main --head $branch (an open pull request is used instead)"
+        Write-Output '== 4. gh pr merge <number> --merge'
+        Write-Output 'SCHEDULED DRYRUN'
+        exit 0
+    }
 
     Say "== 1. worktree $wt [$branch]"
     if (-not (Test-Path -LiteralPath $wt)) {
@@ -182,23 +194,68 @@ try {
         git -C $wt commit -q -m $jaCandidates
         if ($LASTEXITCODE -ne 0) { Say 'git commit of the image candidates failed.'; Finish 'BAD_START' 2 }
         Say "committed: $(git -C $wt log -1 --format='%h %s')"
-        if ($NoMerge) { Say "not merged (-NoMerge): $branch"; $merged = $false }
+        if ($NoMerge) { Say "not merged (-NoMerge, not pushed): $branch"; $merged = $false }
         else {
-            Say "== 4. merge $branch into main"
-            $mergeOut = @(git -C $repo merge --no-ff -m "$branch $jaMerged" $branch 2>&1 | ForEach-Object { "$_" })
-            if ($LASTEXITCODE -eq 0) { Say "merged: $(git -C $repo log -1 --format='%h %s')" }
-            else {
-                $merged = $false
-                $conflicts = @(git -C $repo diff --name-only --diff-filter=U)
-                if ($conflicts.Count -gt 0) {
-                    git -C $repo merge --abort
-                    Say "MERGE CONFLICT, aborted ($($conflicts.Count) files): $($conflicts -join ', ')"
-                    $code = 5; $word = 'MERGE_CONFLICT'
+            # Every failure here leaves main untouched and is tried again next run; step 5 still runs.
+            $merged = $false
+            $code = 4; $word = 'MAIN_BUSY'
+            # Step 1 rebuilds the branch from origin/main, so a branch left on origin by an unmerged run is not an
+            # ancestor and a plain push is refused. Recording it as a parent with -s ours keeps the push a
+            # fast-forward (no force push) while the tree stays the fresh candidates of this run.
+            $remoteTip = "$(git -C $wt rev-parse --verify -q "refs/remotes/origin/$branch")".Trim()
+            $isAncestor = $false
+            if ($remoteTip) { git -C $wt merge-base --is-ancestor $remoteTip HEAD; $isAncestor = $LASTEXITCODE -eq 0 }
+            $ready = $true
+            if ($remoteTip -and -not $isAncestor) {
+                $oursOut = @(git -C $wt merge -q -s ours --no-edit -m "$branch $jaMerged" $remoteTip 2>&1 | ForEach-Object { "$_" })
+                if ($LASTEXITCODE -ne 0) { $oursOut | Select-Object -First 10 | ForEach-Object { Say $_ }; Say "git merge -s ours origin/$branch failed."; $ready = $false }
+            }
+            if ($ready) {
+                Say "== 4. push origin $branch"
+                $pushOut = @(git -C $wt push -q -u origin $branch 2>&1 | ForEach-Object { "$_" })
+                if ($LASTEXITCODE -ne 0) { $pushOut | Select-Object -First 10 | ForEach-Object { Say $_ }; Say "git push origin $branch failed."; $ready = $false }
+            }
+            if ($ready) {
+                Push-Location -LiteralPath $wt
+                try {
+                    Say "== 4. pull request $branch -> main"
+                    $number = "$(gh pr list --head $branch --base main --state open --json number --jq '.[0].number' 2>$null)".Trim()
+                    if ($LASTEXITCODE -ne 0) { Say 'gh pr list failed.'; $number = ''; $ready = $false }
+                    elseif ($number) { Say "open: #$number" }
+                    else {
+                        # The body goes through a file: cmd wrappers of gh break on new lines and on characters such as & or |.
+                        $bodyFile = New-TemporaryFile
+                        try {
+                            Set-Content -LiteralPath $bodyFile -Value $jaCandidates -Encoding utf8NoBOM
+                            $created = @(gh pr create --base main --head $branch --title $branch --body-file $bodyFile.FullName 2>&1 | ForEach-Object { "$_" })
+                            $createCode = $LASTEXITCODE
+                        }
+                        finally { Remove-Item -LiteralPath $bodyFile -Force -ErrorAction SilentlyContinue }
+                        $m = [regex]::Match(($created -join "`n"), '/pull/(\d+)')
+                        if ($createCode -ne 0 -or -not $m.Success) { $created | Select-Object -First 10 | ForEach-Object { Say $_ }; Say 'gh pr create failed.'; $ready = $false }
+                        else { $number = $m.Groups[1].Value; Say "created: #$number" }
+                    }
+                    if ($ready) {
+                        Say "== 4. merge #$number"
+                        $mergeOut = @(gh pr merge $number --merge --subject "$branch $jaMerged" 2>&1 | ForEach-Object { "$_" })
+                        if ($LASTEXITCODE -eq 0) {
+                            $merged = $true; $code = 0; $word = 'PASS'
+                            Say "merged: #$number $branch $(git -C $wt log -1 --format='%h %s')"
+                        }
+                        else {
+                            $mergeable = "$(gh pr view $number --json mergeable --jq .mergeable 2>$null)".Trim()
+                            if ($mergeable -eq 'CONFLICTING') {
+                                Say "MERGE CONFLICT: pull request #$number stays open and is tried again next run."
+                                $code = 5; $word = 'MERGE_CONFLICT'
+                            }
+                            else {
+                                $mergeOut | Select-Object -First 10 | ForEach-Object { Say $_ }
+                                Say "gh pr merge failed (mergeable: '$mergeable'). Pull request #$number stays open."
+                            }
+                        }
+                    }
                 }
-                else {
-                    $mergeOut | Select-Object -First 10 | ForEach-Object { Say $_ }
-                    $code = 4; $word = 'MAIN_BUSY'
-                }
+                finally { Pop-Location }
             }
         }
     }
