@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -56,9 +57,19 @@ int main(int argc, char** argv)
         // スクリプトの型の書き出しは、シーンを動かさないが、DLL の登録を書くので読む。
         const bool loads_scripts = !options->print_environment && options->emit_protocol_directory.empty() &&
                                    !options->dump_debug_overlay_path;
+        bool all_scripts_loaded = true;
         if (const auto project_directory = loads_scripts ? SDEngine::App::FindProjectDirectory(*options) : std::nullopt)
         {
-            SDEngine::LoadScriptAssemblies(*project_directory);
+            const size_t loaded_count = SDEngine::LoadScriptAssemblies(*project_directory).size();
+            std::error_code error;
+            size_t assembly_count = 0;
+            for (std::filesystem::directory_iterator entry(*project_directory / "Library" / "ScriptAssemblies", error),
+                 end;
+                 !error && entry != end; entry.increment(error))
+            {
+                assembly_count += entry->is_regular_file(error) && entry->path().extension() == ".dll" ? 1 : 0;
+            }
+            all_scripts_loaded = loaded_count == assembly_count;
         }
 
         // 実行の種類を振り分ける: 動作環境の表示、プロトコルの書き出し、ヘッドレス、通常の起動。
@@ -69,6 +80,12 @@ int main(int argc, char** argv)
         else if (!options->emit_protocol_directory.empty())
         {
             exit_code = SDEngine::App::EmitProtocol(options->emit_protocol_directory);
+        }
+        else if (options->emit_script_schema_path && !all_scripts_loaded)
+        {
+            // 読めた DLL の型だけを書いて成功にすると、エディタは型が抜けた理由を知らないまま使う。
+            // 書かずに失敗で終えて、呼び出し側が DLL のエラーのログを見られるようにする。
+            SDEngine::LogError("スクリプトの DLL を読めなかったので、スクリプトの型の schema を書かない");
         }
         else if (options->emit_script_schema_path)
         {
