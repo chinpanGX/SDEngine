@@ -1,0 +1,73 @@
+namespace SDEngine.Editor.Core.Scripts;
+
+/// <summary>
+/// スクリプトのビルドを始める時を決める。エディタにフォーカスが戻ったとき、変更の記録があれば 1 回だけビルドする。
+/// 起動時は、DLL が無いか、どれかのスクリプトより古ければビルドする。
+/// </summary>
+/// <param name="recorder">スクリプトの変更の記録。</param>
+/// <param name="projectDir">プロジェクトのフォルダ（<c>Assets/</c> と <c>Library/</c> を持つ）。</param>
+/// <param name="build">ビルドの本体。テストでは差し替える。</param>
+public sealed class ScriptBuildCoordinator(ScriptChangeRecorder recorder, string projectDir, Func<string, ScriptBuildResult> build)
+{
+    /// <summary>直近のビルドの結果。まだビルドしていなければ null。</summary>
+    public ScriptBuildResult? LastResult { get; private set; }
+
+    /// <summary>ビルドが終わったとき。</summary>
+    public event Action<ScriptBuildResult>? BuildCompleted;
+
+    /// <summary>エディタにフォーカスが戻ったときに呼ぶ。ビルドしたら true。</summary>
+    public bool OnActivated()
+    {
+        if (!recorder.HasChanges)
+        {
+            return false;
+        }
+        Build();
+        return true;
+    }
+
+    /// <summary>起動時に呼ぶ。DLL が無いか古いときだけビルドする。ビルドしたら true。</summary>
+    public bool BuildOnStartup()
+    {
+        if (!IsOutputStale(projectDir))
+        {
+            return false;
+        }
+        Build();
+        return true;
+    }
+
+    /// <summary>スクリプトがあり、DLL が無いか、いちばん古い DLL よりも新しいスクリプトがあるか。</summary>
+    public static bool IsOutputStale(string projectDir)
+    {
+        var assetsDir = Path.Combine(projectDir, "Assets");
+        if (!Directory.Exists(assetsDir))
+        {
+            return false;
+        }
+        var scripts = Directory.EnumerateFiles(assetsDir, "*", SearchOption.AllDirectories)
+            .Where(ScriptChangeRecorder.IsScriptFile)
+            .ToList();
+        if (scripts.Count == 0)
+        {
+            return false;
+        }
+        var outDir = ScriptBuilder.OutputDirectory(projectDir);
+        var dlls = Directory.Exists(outDir) ? Directory.GetFiles(outDir, "*.dll") : [];
+        if (dlls.Length == 0)
+        {
+            return true;
+        }
+        var oldestDll = dlls.Min(File.GetLastWriteTimeUtc);
+        return scripts.Any(script => File.GetLastWriteTimeUtc(script) > oldestDll);
+    }
+
+    private void Build()
+    {
+        // ビルドの途中の保存も次のビルドに入るよう、始める前に消す。
+        recorder.Clear();
+        var result = build(projectDir);
+        LastResult = result;
+        BuildCompleted?.Invoke(result);
+    }
+}
