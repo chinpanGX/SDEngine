@@ -536,9 +536,15 @@ public partial class MainWindow : Window
         _scriptBuild?.OnActivated();
     }
 
-    // エンジンのヘッダとインポートライブラリは、開発のツリーのものを使う。配るエディタの一式での置き場所は、一式に入れるときに決める。
+    // 配るエディタの一式で動くときは、一式の中のヘッダとインポートライブラリを使う。
+    // 一式でなければ、開発のツリーのものを使う。
     private static ScriptBuildEnvironment CreateScriptBuildEnvironment(string repositoryRoot)
     {
+        if (ScriptBuildEnvironment.IsPackage(AppContext.BaseDirectory))
+        {
+            return ScriptBuildEnvironment.FromPackage(AppContext.BaseDirectory);
+        }
+
 #if DEBUG
         const ScriptBuildConfiguration configuration = ScriptBuildConfiguration.Debug;
 #else

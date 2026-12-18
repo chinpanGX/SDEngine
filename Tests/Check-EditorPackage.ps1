@@ -1,6 +1,7 @@
 # Tools/New-EditorPackage.ps1 を、一時フォルダに作った小さなリポジトリと、偽の Build/bin/Release で動かし、次を確かめる。
 #   - SDEngine-Editor-<コミットの短いハッシュ>/ と、同じ名前の zip ができる
-#   - ProtocolGen、Editor.Cli、.lib、.exp は入らず、サブフォルダのファイルは入る
+#   - ProtocolGen、Editor.Cli、.exp、SDEngine.lib でない .lib は入らず、サブフォルダのファイルは入る
+#   - SDEngine.lib と、Runtime の下の .h（include/ の下に構成のまま）が入る。.cpp は入らない
 #   - ARM64 でないネイティブの dll があれば、終了コード 1 で、一式を作らない（.NET の dll は CPU を問わないので通す）
 #   - -Platform x64 なら、偽の Build/x64/bin/Release から名前の終わりが -x64 の一式を作り、ARM64 の dll があれば終了コード 1 で作らない
 # 本物の Build/ には触らない。
@@ -44,6 +45,11 @@ try {
     & git -C $repo commit -q -m 初め
     if ($LASTEXITCODE -ne 0) { throw '一時のリポジトリの最初のコミットに失敗した' }
     $hash = (& git -C $repo rev-parse --short HEAD).Trim()
+    foreach ($rel in 'Runtime/Core/Foo.h', 'Runtime/Core/Foo.cpp') {
+        $path = Join-Path $repo $rel
+        $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path)
+        [System.IO.File]::WriteAllText($path, 'x')
+    }
 
     Write-Pe 'Runtime.exe' 0xAA64
     Write-Pe 'D3D12/D3D12Core.dll' 0xAA64
@@ -53,6 +59,8 @@ try {
     Write-Text 'Runtime.pdb'
     Write-Text 'Runtime.lib'
     Write-Text 'Runtime.exp'
+    Write-Text 'SDEngine.lib'
+    Write-Text 'SDEngine.exp'
     Write-Text 'ProtocolGen.dll'
     Write-Pe 'Editor.Cli.exe' 0xAA64
     Write-Pe 'Editor.Cli.dll' 0x014C -Managed
@@ -70,7 +78,7 @@ try {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $z = [System.IO.Compression.ZipFile]::OpenRead($zip)
         try { $entries = @($z.Entries | ForEach-Object { $_.FullName -replace '\\', '/' } | Sort-Object) } finally { $z.Dispose() }
-        $want = @('D3D12/D3D12Core.dll', 'Editor.dll', 'Editor.exe', 'Layout/Default.xml', 'Runtime.exe', 'Runtime.pdb')
+        $want = @('D3D12/D3D12Core.dll', 'Editor.dll', 'Editor.exe', 'include/Core/Foo.h', 'Layout/Default.xml', 'Runtime.exe', 'Runtime.pdb', 'SDEngine.lib') | Sort-Object
         Assert-True (($entries -join ',') -eq ($want -join ',')) "zip の中身が想定と違う: $($entries -join ', ')"
     }
 
@@ -82,15 +90,23 @@ try {
     Assert-True ((($out | ForEach-Object { "$_" }) -join "`n") -match 'Bad\.dll \(8664\)') "x64 の dll の名前が出ていない: $($out -join ' / ')"
     Assert-True (-not (Test-Path -LiteralPath $dest) -and -not (Test-Path -LiteralPath $zip)) 'x64 の dll があるのに一式を作った'
 
+    # SDEngine.lib が無ければ、スクリプトをリンクできない一式なので作らない
+    Remove-Item -LiteralPath (Join-Path $bin 'Bad.dll'), (Join-Path $bin 'SDEngine.lib') -Force
+    $out = & pwsh -NoProfile -File $script -WorkTree $repo -NoBuild -NoSmoke 2>&1
+    Assert-True ($LASTEXITCODE -eq 1) "SDEngine.lib が無いのに終了コードが 1 でない（$LASTEXITCODE）"
+    Assert-True (-not (Test-Path -LiteralPath $dest)) 'SDEngine.lib が無いのに一式を作った'
+
     # x64 の一式: 出力先と名前が分かれ、ARM64 の dll が混ざったら失敗する
     $bin = Join-Path $repo 'Build/x64/bin/Release'
     Write-Pe 'Editor.exe' 0x8664
     Write-Pe 'Runtime.exe' 0x8664
     Write-Pe 'Editor.dll' 0xAA64 -Managed
+    Write-Text 'SDEngine.lib'
     $x64Dest = Join-Path $repo "Build/dist/SDEngine-Editor-$hash-x64"
     $out = & pwsh -NoProfile -File $script -WorkTree $repo -Platform x64 -NoBuild -NoSmoke 2>&1
     Assert-True ($LASTEXITCODE -eq 0) "x64 の一式が終了コード 0 で終わらない: $LASTEXITCODE $out"
     Assert-True ((Test-Path -LiteralPath (Join-Path $x64Dest 'Runtime.exe')) -and (Test-Path -LiteralPath "$x64Dest.zip")) 'x64 の一式のフォルダか zip（名前の終わりが -x64）が無い'
+    Assert-True ((Test-Path -LiteralPath (Join-Path $x64Dest 'SDEngine.lib')) -and (Test-Path -LiteralPath (Join-Path $x64Dest 'include/Core/Foo.h'))) 'x64 の一式に SDEngine.lib かヘッダが無い'
     Remove-Item -LiteralPath $x64Dest, "$x64Dest.zip" -Recurse -Force -ErrorAction SilentlyContinue
     Write-Pe 'Bad.dll' 0xAA64
     $out = & pwsh -NoProfile -File $script -WorkTree $repo -Platform x64 -NoBuild -NoSmoke 2>&1

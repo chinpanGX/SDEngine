@@ -1,6 +1,7 @@
 # エディタを、ほかの PC で動かせる一式（フォルダと zip）にまとめる。
 # Release、Arm64 でビルドし、Build/bin/Release から Build/dist/SDEngine-Editor-<コミットの短いハッシュ>/ に写して、同じ名前の zip を作る。
-# アセットは含めない（配るのはエディタだけで、プロジェクトは使う人が持つため）。ProtocolGen、Editor.Cli（リポジトリの中で使う道具）とリンク用の .lib、.exp も含めない。
+# アセットは含めない（配るのはエディタだけで、プロジェクトは使う人が持つため）。ProtocolGen、Editor.Cli（リポジトリの中で使う道具）と .exp も含めない。
+# .lib は、スクリプトのリンクに使う SDEngine.lib だけを入れる。スクリプトが include するエンジンのヘッダ（Runtime の下の .h）は、構成のまま include/ に入れる。
 # x64 の dll が混ざると Arm64 の PC で起動に失敗するので、ネイティブの exe と dll がすべて ARM64 であることを確かめ、違えば一式を作らずに失敗する。
 # -Platform x64 なら、Build/x64/bin/Release から SDEngine-Editor-<コミットの短いハッシュ>-x64/ を作り、すべて x64 であることを確かめる（Arm64 の一式の名前は変えない）。
 # 実行: pwsh -NoProfile -File Tools/New-EditorPackage.ps1 [-WorkTree <フォルダ>] [-OutDir <フォルダ>] [-Platform ARM64|x64] [-NoBuild] [-NoSmoke]
@@ -58,7 +59,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $bin 'Editor.exe')) -or -not (Test-P
 }
 
 # 写す前に調べる（対象の CPU でないものがあれば、一式を作らない）
-$exclude = '^(ProtocolGen|Editor\.Cli)\.|\.(lib|exp)$'
+$exclude = '^(ProtocolGen|Editor\.Cli)\.|\.exp$|^(?!SDEngine\.lib$).*\.lib$'
 $files = @(Get-ChildItem -LiteralPath $bin -Recurse -File | Where-Object { $_.Name -notmatch $exclude })
 $bad = @(foreach ($f in $files | Where-Object Extension -in '.exe', '.dll') {
     $m = Get-NativeMachine $f.FullName
@@ -69,6 +70,12 @@ if ($bad.Count -gt 0) {
     Stop-Package "$Platform でないネイティブのファイルが $($bad.Count) 個ある"
 }
 
+$runtimeDir = Join-Path $WorkTree 'Runtime'
+$headers = @(if (Test-Path -LiteralPath $runtimeDir) { Get-ChildItem -LiteralPath $runtimeDir -Recurse -File -Filter '*.h' })
+if ($headers.Count -eq 0) { Stop-Package "エンジンのヘッダが無い: $runtimeDir" }
+# 一式のエディタがスクリプトをリンクできないものを配らない
+if (-not (Test-Path -LiteralPath (Join-Path $bin 'SDEngine.lib'))) { Stop-Package "SDEngine.lib が無い: $bin" }
+
 $null = New-Item -ItemType Directory -Force -Path $OutDir
 $dest = Join-Path $OutDir $name
 $zip = "$dest.zip"
@@ -77,6 +84,12 @@ foreach ($f in $files) {
     $to = Join-Path $dest ([System.IO.Path]::GetRelativePath($bin, $f.FullName))
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to)
     Copy-Item -LiteralPath $f.FullName -Destination $to
+}
+# 開発のツリーでスクリプトに渡す include の根（Runtime）と同じ構成にし、include の書き方を一式でも変えずに済ませる
+foreach ($h in $headers) {
+    $to = Join-Path $dest (Join-Path 'include' ([System.IO.Path]::GetRelativePath($runtimeDir, $h.FullName)))
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to)
+    Copy-Item -LiteralPath $h.FullName -Destination $to
 }
 
 # 起動の確認でエディタがフォルダに書くファイルを zip に混ぜないため、起動の前に zip にする
@@ -108,5 +121,5 @@ if (-not $NoSmoke) {
     }
 }
 
-Write-Output "OK: $dest（$($files.Count) 個）と $zip を作った"
+Write-Output "OK: $dest（$($files.Count) 個とヘッダ $($headers.Count) 個）と $zip を作った"
 exit 0

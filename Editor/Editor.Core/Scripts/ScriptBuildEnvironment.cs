@@ -17,4 +17,28 @@ public enum ScriptBuildConfiguration
 public sealed record ScriptBuildEnvironment(
     IReadOnlyList<string> IncludeDirectories,
     string EngineLibrary,
-    ScriptBuildConfiguration Configuration);
+    ScriptBuildConfiguration Configuration)
+{
+    /// <summary>配るエディタの一式の中で、エンジンのヘッダを置くフォルダの名前。一式を作るスクリプトと合わせる。</summary>
+    public const string PackageIncludeFolder = "include";
+
+    /// <summary>エンジンの DLL のインポートライブラリの名前。</summary>
+    public const string EngineLibraryName = "SDEngine.lib";
+
+    /// <summary>
+    /// 配るエディタの一式のフォルダから、ヘッダ（<c>include</c>）と <c>SDEngine.lib</c> を使う環境を作る。
+    /// 一式は Release でビルドしたエンジンを入れるので、構成の既定は Release にする。
+    /// </summary>
+    public static ScriptBuildEnvironment FromPackage(
+        string packageDirectory, ScriptBuildConfiguration configuration = ScriptBuildConfiguration.Release)
+    {
+        var root = Path.GetFullPath(packageDirectory);
+        return new ScriptBuildEnvironment(
+            [Path.Combine(root, PackageIncludeFolder)], Path.Combine(root, EngineLibraryName), configuration);
+    }
+
+    /// <summary>フォルダが、ヘッダと <c>SDEngine.lib</c> を持つ一式かどうか。</summary>
+    public static bool IsPackage(string directory) =>
+        Directory.Exists(Path.Combine(directory, PackageIncludeFolder))
+        && File.Exists(Path.Combine(directory, EngineLibraryName));
+}
