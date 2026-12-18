@@ -13,6 +13,7 @@ public sealed record CreateAssetItem(AssetKind Kind, string Header, string? Grou
 /// <summary>
 /// Project の右クリック > Create と <c>+ Create</c>。作る先は、Project で今開いているフォルダ。
 /// 作ったら、そのアセットを選び（<see cref="AssetSelectionService"/>。Inspector に出る）、名前を編集できる状態にする（<c>BeginRename</c>）。
+/// スクリプト（Component、System）は選ぶだけで、名前の編集は始めない。
 /// Undo の対象にしない。ランタイムの接続には依存しない。
 /// </summary>
 public sealed class CreateAssetViewModel
@@ -69,7 +70,9 @@ public sealed class CreateAssetViewModel
         }
         _project.Refresh();
         _selection?.Select(created.Path);
-        if (_project.FindItem(created.Path) is { } item)
+        // スクリプトは、名前の編集を始めない。一覧のリネームは 1 ファイルだけを動かすので、.h と .cpp の組、
+        // 中の型の名前、#include がファイルの名前とずれて、ビルドが壊れる。
+        if (kind is not (AssetKind.ScriptComponent or AssetKind.ScriptSystem) && _project.FindItem(created.Path) is { } item)
         {
             _project.BeginRename(item);
         }
