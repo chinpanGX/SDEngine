@@ -3,7 +3,7 @@ export const meta = {
   description: 'SDEngine の作業の計画を egm のレビュー役でレビューし、指摘を直してレビューし直すループを回す（D-PH-87）',
   whenToUse: '/run-plan の進める役が、まとまりの初めに、計画のレビューが済んでいない要件について呼ぶ。args: { plans: [Get-PlanReview.ps1 の「要レビュー」の行] }',
   phases: [
-    { title: 'レビュー', detail: 'egm-implementation-readiness と egm-codebase-details（Opus）' },
+    { title: 'レビュー', detail: 'egm-implementation-readiness、egm-codebase-details、egm-style（Opus、xhigh）' },
     { title: '直し', detail: '計画の直し役（sd-plan-fixer。Opus）' },
     { title: '記録', detail: '計画のレビューの行とコミット（Haiku）' },
   ],
@@ -64,20 +64,26 @@ if (!PLANS.length || PLANS.some(p => !p)) return 'ERROR | 引数が足りない 
 // 直しの回数の上限。レビューは最大でこの数 + 1 回
 const MAX_FIX_ROUNDS = 2
 const ROOT = 'C:\\Work\\SDEngine'
-const REVIEWERS = ['egm:egm-implementation-readiness', 'egm:egm-codebase-details']
+// egm-style は、egm の英語の基準ではなく、利用者の出力スタイルと同じ決まり（style.md）で文体を見る
+const IMPL_STANDARD = 'Standards: egm の implementation-readiness-standard。' +
+  '`~/.claude/plugins/cache/aitools/egm/*/resources/document_standards/implementation-readiness-standard.md` を Glob で探して読む。'
+const REVIEWERS = [
+  { type: 'egm:egm-implementation-readiness', standard: IMPL_STANDARD, context: 'design.md' },
+  { type: 'egm:egm-codebase-details', standard: IMPL_STANDARD, context: 'design.md' },
+  { type: 'egm:egm-style', standard: `Standards: ${ROOT}\\.claude\\review\\style.md（Mode: REVIEW）。`, context: 'style.md' },
+]
 
 const oneLine = s => String(s || '').replace(/\s*\n\s*/g, ' ').replace(/\|/g, '／').trim()
 const fmt = (f, i) => `${i + 1}. [${f.severity}] ${f.line} 行目（${f.aspect}）${f.summary}（理由: ${f.rationale}）`
 
-function reviewPrompt(id, path, contested) {
+function reviewPrompt(id, path, contested, rv) {
   return [
     `TargetFile: ${path}（full file）`,
     `要件 ID: ${id}`,
-    'Standards: egm の implementation-readiness-standard。' +
-      '`~/.claude/plugins/cache/aitools/egm/*/resources/document_standards/implementation-readiness-standard.md` を Glob で探して読む。',
-    `GoldfishContext: ${ROOT}\\.claude\\review\\design.md（SDEngine の計画の観点。基準に足す）、` +
+    rv.standard,
+    `GoldfishContext: ${ROOT}\\.claude\\review\\${rv.context}（SDEngine の観点。基準に足す）、` +
       `${ROOT}\\work\\実装計画\\README.md の「詳細」の決まり、TargetFile がリンクする仕様書のその要件の節。`,
-    '指摘は日本語で書く。aspect には、当たった観点の見出し（design.md の見出しか、egm の基準の項目）を書く。',
+    '指摘は日本語で書く。aspect には、当たった観点の見出し（基準のファイルの見出しか、egm の基準の項目）を書く。',
     '重さは Blocker（このままでは実装者が誤った物を作るか、決めごとを任される）、Major（漏れや曖昧さで、実装の質が下がる）、Nit（書き方）。',
     ...(contested.length ? ['', '前の回に、計画の直し役が次の指摘に反論した。理由に納得できなければ、同じ指摘を根拠を足して出す:', ...contested] : []),
   ].join('\n')
@@ -101,8 +107,9 @@ async function reviewOne({ id, rel }) {
   let contested = []
   let questions = 0
   for (let round = 0; ; round++) {
-    const rs = await parallel(REVIEWERS.map(t => () => agent(reviewPrompt(id, path[0], contested),
-      { agentType: t, schema: FINDINGS_SCHEMA, phase: 'レビュー', label: `${t.split('-').pop()}:${id}${round ? ` ${round + 1} 回目` : ''}`, model: 'opus', effort: 'medium' })))
+    // 計画の漏れは、実装とコードレビューでは見つけにくい。そのため、レビューの effort を上げる
+    const rs = await parallel(REVIEWERS.map(rv => () => agent(reviewPrompt(id, path[0], contested, rv),
+      { agentType: rv.type, schema: FINDINGS_SCHEMA, phase: 'レビュー', label: `${rv.type.split('-').pop()}:${id}${round ? ` ${round + 1} 回目` : ''}`, model: 'opus', effort: 'xhigh' })))
     if (rs.some(r => !r)) return `${id} | 中断 | ${round + 1} | レビュー役が返事を返さなかった`
     const heavy = rs.flatMap(r => r.findings).filter(f => f.severity !== 'Nit')
     if (!heavy.length) {
