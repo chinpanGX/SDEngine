@@ -73,6 +73,7 @@
     <ClCompile Include="DemoRunStats.cpp" />
     <ClCompile Include="ImageComparison.cpp" />
     <ClCompile Include="VariantComparison.cpp" />
+    <ClCompile Include="VariantStatistics.cpp" />
     <ClCompile Include="VisualTest.cpp" />
     <ClCompile Include="HeadlessAssetScan.cpp" />
     <ClCompile Include="ScriptAssemblyLoader.cpp" />
@@ -125,6 +126,7 @@
     <ClInclude Include="ExitCodes.h" />
     <ClInclude Include="ImageComparison.h" />
     <ClInclude Include="VariantComparison.h" />
+    <ClInclude Include="VariantStatistics.h" />
     <ClInclude Include="VisualTest.h" />
     <ClInclude Include="HeadlessAssetScan.h" />
     <ClInclude Include="ScriptAssemblyLoader.h" />

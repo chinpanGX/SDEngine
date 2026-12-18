@@ -16,9 +16,12 @@
 # GPU); otherwise the values are printed and the result is SKIP (not counted as PASS).
 #   stdout: one [PASS] / [FAIL] / [SKIP] line
 #   stderr: per variant frame_ms, barrier mode and count, the ratio and the limit
-# -RequireOverlap (FR-RG-08): the graphics and compute passes must run at the same time in some variant
-# (queueOverlapUs > 0). When a variant could not calibrate the queue clocks (clockCalibration "unavailable"), the result
-# is SKIP.
+# With --variant-repeat, frame_time_ratio is the ratio of the medians of the repeated runs, and each variant has
+# median_frame_ms and median_queue_overlap_us (printed to stderr when present).
+# -RequireOverlap: the graphics and compute passes must run at the same time. When the second variant has
+# median_queue_overlap_us, that value must be > 0. A JSON without it (written before --variant-repeat) is judged as
+# before: queueOverlapUs > 0 in some variant. When a variant could not calibrate the queue clocks (clockCalibration
+# "unavailable"), the result is SKIP.
 # Exit code: 1 only for FAIL.
 param(
     [Parameter(Mandatory = $true)][string]$JsonPath,
@@ -60,7 +63,11 @@ try {
     }
     $ratio = [double]$json.frame_time_ratio
     $detail = ($variants | ForEach-Object {
-            '{0}: frame {1:F4} ms, barrierMode {2}, barrierCount {3}, overlap {4} us, clock {5}' -f $_.value, $_.frame_ms, $_.barrierMode, $_.barrierCount, $_.queueOverlapUs, $_.clockCalibration
+            $text = '{0}: frame {1:F4} ms, barrierMode {2}, barrierCount {3}, overlap {4} us, clock {5}' -f $_.value, $_.frame_ms, $_.barrierMode, $_.barrierCount, $_.queueOverlapUs, $_.clockCalibration
+            if ($null -ne $_.PSObject.Properties['median_frame_ms']) {
+                $text += ', median of {0} runs: frame {1:F4} ms, overlap {2} us' -f @($_.runs).Count, $_.median_frame_ms, $_.median_queue_overlap_us
+            }
+            $text
         }) -join '; '
     $numbers = '{0}; ratio {1:F4} (limit {2}); {3}x{4}; adapter: {5}' -f $detail, $ratio, $limit, $json.width, $json.height, $json.adapter
     [Console]::Error.WriteLine("frame time ratio: $numbers")
@@ -80,7 +87,12 @@ try {
             Write-Output "[SKIP] $Label - the queue clocks cannot be calibrated (not counted as PASS). $numbers"
             exit 0
         }
-        $overlap = ($variants | ForEach-Object { [double]$_.queueOverlapUs } | Measure-Object -Maximum).Maximum
+        $medianOverlap = $variants[1].PSObject.Properties['median_queue_overlap_us']
+        if ($null -ne $medianOverlap) {
+            $overlap = [double]$medianOverlap.Value
+        } else {
+            $overlap = ($variants | ForEach-Object { [double]$_.queueOverlapUs } | Measure-Object -Maximum).Maximum
+        }
         if ($overlap -le 0) {
             Write-Output "[FAIL] $Label - the graphics and compute queues never ran at the same time $numbers"
             exit 1

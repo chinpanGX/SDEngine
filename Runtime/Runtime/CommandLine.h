@@ -119,6 +119,9 @@ namespace SDEngine
         // --compare-variants の判定に使う tolerances.json の行の名前（--variant-tolerance）。無ければ画像テストの行
         // （image_test.mean_absolute_error と max_error）。
         std::optional<std::string> variant_tolerance;
+        // --variant-repeat <回数>（1 以上）。--compare-variants の 2 つの設定を、交互にこの回数ずつ描く。1 回の
+        // フレーム時間はばらつくので、回ごとの値の中央値で比べるために使う。
+        uint32_t variant_repeat = 1;
         // --render-scale <値>（0 より大きく 1 以下）。出力の大きさに掛けた内部解像度で描き、アップスケーラで出力の
         // 大きさに戻す。無ければ Render Pipeline Asset の Render Scale。--scene のときだけ効く。
         std::optional<float> render_scale;

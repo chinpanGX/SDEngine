@@ -128,6 +128,8 @@ namespace SDEngine
     Result<CommandLineOptions, std::string> ParseCommandLine(std::span<const std::string_view> arguments)
     {
         CommandLineOptions options;
+        // 既定と同じ 1 を渡したときも、組み合わせの検査で見分けるために持つ。
+        bool has_variant_repeat = false;
         for (uint32_t index = 0; index < arguments.size(); ++index)
         {
             const std::string_view argument = arguments[index];
@@ -239,10 +241,11 @@ namespace SDEngine
                      argument == "--day-length" || argument == "--frame-stats" || argument == "--camera-motion" ||
                      argument == "--render-scale" || argument == "--upscaler" || argument == "--visual-item" ||
                      argument == "--visual-images" || argument == "--variant-tolerance" ||
-                     argument == "--render-pipeline-asset" || argument == "--volume-profile" ||
-                     argument == "--dump-debug-overlay" || argument == "--async-compute" ||
-                     argument == "--dump-render-graph" || argument == "--surface-cache-trace" ||
-                     argument == "--time-of-day" || argument == "--indirect-diffuse-frames")
+                     argument == "--variant-repeat" || argument == "--render-pipeline-asset" ||
+                     argument == "--volume-profile" || argument == "--dump-debug-overlay" ||
+                     argument == "--async-compute" || argument == "--dump-render-graph" ||
+                     argument == "--surface-cache-trace" || argument == "--time-of-day" ||
+                     argument == "--indirect-diffuse-frames")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -471,6 +474,17 @@ namespace SDEngine
                 {
                     options.variant_tolerance = std::string(*value);
                 }
+                else if (argument == "--variant-repeat")
+                {
+                    uint32_t number = 0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), number);
+                    if (error != std::errc() || end != value->data() + value->size() || number < 1)
+                    {
+                        return std::unexpected(std::format("--variant-repeat の値が 1 以上の整数でない: {}", *value));
+                    }
+                    options.variant_repeat = number;
+                    has_variant_repeat = true;
+                }
                 else if (argument == "--pass-timings")
                 {
                     options.pass_timings_path = std::filesystem::path(*value);
@@ -664,6 +678,10 @@ namespace SDEngine
         if (options.variant_tolerance && !options.compare_variants)
         {
             return std::unexpected("--variant-tolerance は --compare-variants と一緒に使う");
+        }
+        if (has_variant_repeat && !options.compare_variants)
+        {
+            return std::unexpected("--variant-repeat は --compare-variants と一緒に使う");
         }
         if (options.compare_variants && (options.capture_path || options.compare_path))
         {
