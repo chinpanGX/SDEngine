@@ -842,6 +842,8 @@ namespace SDEngine::RenderPipeline
             for (uint32_t face = 0; face < 6; ++face)
             {
                 state.graph.Reset();
+                // 撮影は変わったときだけなので、キューを分ける得が無い。全パスを Graphics に固定する。
+                state.graph.SetAsyncComputeEnabled(false);
                 const RenderGraph::TextureHandle output =
                     state.graph.ImportTexture("Probe Output", {.width = SIZE,
                                                                .height = SIZE,

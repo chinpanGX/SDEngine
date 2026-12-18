@@ -78,6 +78,10 @@ namespace SDEngine::App
             render.pending_material_edits.clear();
             render.scene_view->graph_pool = std::move(*graph_pool);
             render.scene_view->game_graph_pool = std::move(*game_graph_pool);
+            // グラフの既定は有効なので、起動の引数の値を当てる。当てないと、引数なしでも Compute のキューに載る。
+            // Reset は、この設定を残す。
+            render.scene_view->graph.SetAsyncComputeEnabled(graphics.async_compute);
+            render.scene_view->game_graph.SetAsyncComputeEnabled(graphics.async_compute);
 
             auto renderer =
                 RenderPipeline::EditorMeshRenderer::Create(*graphics.device, *graphics.heap, *graphics.frames);
