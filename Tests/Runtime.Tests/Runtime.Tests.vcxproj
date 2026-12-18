@@ -258,6 +258,7 @@
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
     <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
     <ClCompile Include="Asset\AssetRegistryTests.cpp" />
+    <ClCompile Include="Scene\EntityCommandBufferTests.cpp" />
     <ClCompile Include="Scene\SceneLoaderTests.cpp" />
     <ClCompile Include="Core\FieldJsonTests.cpp" />
     <ClCompile Include="Core\FieldJsonCollectionTests.cpp" />
@@ -302,6 +303,10 @@
     </ClCompile>
     <ClCompile Include="Runtime\HeadlessAssetScanTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\HeadlessAssetScan.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Runtime\ScriptAssemblyLoaderTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\ScriptAssemblyLoader.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Demo\DemoRunStatsTests.cpp" />
@@ -416,6 +421,10 @@
     <ProjectReference Include="..\..\Runtime\SDEngine\SDEngine.vcxproj" />
     <!-- テスト用のスクリプトの DLL。実行のときに LoadLibrary で読むので、ビルドの順だけを決めて、リンクはしない -->
     <ProjectReference Include="ScriptFixture\ScriptFixture.vcxproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+    <ProjectReference Include="ScriptLoadOrderA\ScriptLoadOrderA.vcxproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>

@@ -14,6 +14,7 @@
 #include "Core/Guid.h"
 #include "Core/Result.h"
 #include "Scene/Entity.h"
+#include "Scene/EntityCommandBuffer.h"
 #include "Scene/RenderSettings.h"
 #include "Scene/SceneError.h"
 
@@ -56,6 +57,18 @@ namespace SDEngine::Scene
         [[nodiscard]] std::optional<Entity> FindEntityByPickId(uint32_t pick_id);
 
         [[nodiscard]] uint32_t GetEntityCount() const noexcept;
+
+        // システムの Update の中から呼ぶ、エンティティの生成と削除。その場では何も変えず、FlushEntityCommands
+        // まで貯める（Update の中では、エンティティを増減できないため）。
+        // Instantiate は、Prefab を展開した根のエンティティの GUID をすぐ返す。position と rotation は、親から
+        // 見た値。parent が空の GUID なら根に置く。Destroy は、子孫ごと消す。
+        [[nodiscard]] Guid Instantiate(const Guid& prefab, const Vector3& position, const Quaternion& rotation,
+                                       const Guid& parent);
+        void Destroy(const Guid& entity);
+
+        // 貯めた生成と削除を行う。すべてのシステムの Update が終わったあとに、フレームごとに 1 回呼ぶ。
+        // ForEach の中からは呼ばない。prefabs は、シーンの読み込みと同じもの。貯めたものが無ければ、何もしない。
+        void FlushEntityCommands(const Asset::PrefabTextSource& prefabs);
 
         // この Scene を区別する番号（プロセスの中で重ならない）。digest のキャッシュが、別の Scene
         // の値を使わないために読む。
@@ -117,5 +130,6 @@ namespace SDEngine::Scene
         // GUID から entity を引く表。entity から GUID は EntityGuid で引く。
         std::unordered_map<Guid, entt::entity, GuidHash> entities;
         std::vector<Guid> root_order;
+        EntityCommandBuffer entity_commands;
     };
 }

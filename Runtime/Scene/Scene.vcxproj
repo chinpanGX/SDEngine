@@ -59,6 +59,7 @@
     <ClCompile Include="ComponentRegistry.cpp" />
     <ClCompile Include="EngineComponents.cpp" />
     <ClCompile Include="Entity.cpp" />
+    <ClCompile Include="EntityCommandBuffer.cpp" />
     <ClCompile Include="EntityInfo.cpp" />
     <ClCompile Include="Hierarchy.cpp" />
     <ClCompile Include="Scene.cpp" />
@@ -107,6 +108,7 @@
     <ClInclude Include="ComponentRegistration.h" />
     <ClInclude Include="ComponentRegistry.h" />
     <ClInclude Include="Entity.h" />
+    <ClInclude Include="EntityCommandBuffer.h" />
     <ClInclude Include="EntityInfo.h" />
     <ClInclude Include="Hierarchy.h" />
     <ClInclude Include="LocalToWorld.h" />
