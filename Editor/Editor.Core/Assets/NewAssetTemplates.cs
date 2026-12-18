@@ -15,6 +15,7 @@ public static class NewAssetTemplates
     public const string MaterialName = "New Material";
     public const string ScriptComponentName = "NewComponent";
     public const string ScriptSystemName = "NewSystem";
+    public const string InputManagerName = "InputManager";
     public const string ScriptHeaderExtension = ".h";
     public const string ScriptSourceExtension = ".cpp";
 
@@ -44,6 +45,7 @@ public static class NewAssetTemplates
             AssetKind.Material => (MaterialName, ".mat"),
             AssetKind.ScriptComponent => (ScriptComponentName, ScriptHeaderExtension),
             AssetKind.ScriptSystem => (ScriptSystemName, ScriptSourceExtension),
+            AssetKind.InputManager => (InputManagerName, ".asset"),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
     }

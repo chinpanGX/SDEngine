@@ -282,6 +282,10 @@ namespace SDEngine::App
             scene.play_input.collector.Collect(debug.overlay_play_input);
         }
         scene.play_input.play_state = scene.play_controller.GetState();
+        if (scene.input_axes_reloader)
+        {
+            static_cast<void>(scene.input_axes_reloader->Update(scene.play_input.axis_settings));
+        }
         if (IsCaptureLockstep(context))
         {
             // 実時間の経過時間は撮るたびに違うので、露出の適応などが毎回同じになるように固定する。

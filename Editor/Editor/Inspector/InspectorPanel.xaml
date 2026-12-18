@@ -6,6 +6,7 @@
              xmlns:material="clr-namespace:SDEngine.Editor.Inspector.Material"
              xmlns:volume="clr-namespace:SDEngine.Editor.Inspector.Volume"
              xmlns:rpa="clr-namespace:SDEngine.Editor.Inspector.RenderPipeline"
+             xmlns:input="clr-namespace:SDEngine.Editor.Inspector.InputManager"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:InspectorPanelViewModel}"
@@ -21,6 +22,7 @@
                 <volume:VolumeEditorView />
                 <local:AssetInspectors />
                 <rpa:RenderPipelineAssetInspectorView />
+                <input:InputManagerInspectorView />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         </ResourceDictionary>

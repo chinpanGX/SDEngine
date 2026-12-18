@@ -102,6 +102,7 @@
     <ClCompile Include="OrbitCameraMath.cpp" />
     <ClCompile Include="OrbitCameraSystem.cpp" />
     <ClCompile Include="ClipKeyInputSystem.cpp" />
+    <ClCompile Include="InputAxisSettings.cpp" />
     <ClCompile Include="PlayInputSystem.cpp" />
     <ClCompile Include="SystemRegistry.cpp" />
     <ClCompile Include="SystemRunner.cpp" />
@@ -170,6 +171,7 @@
     <ClInclude Include="OrbitCameraSystem.h" />
     <ClInclude Include="ClipKeyInputSystem.h" />
     <ClInclude Include="PlayInput.h" />
+    <ClInclude Include="InputAxisSettings.h" />
     <ClInclude Include="PlayInputSystem.h" />
     <ClInclude Include="PlayState.h" />
     <ClInclude Include="System.h" />

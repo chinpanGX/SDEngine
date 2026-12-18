@@ -18,6 +18,7 @@
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "Runtime/App/SceneView.h"
 #include "Scene/PlayController.h"
+#include "Scene/InputAxisSettings.h"
 #include "Scene/PlayInput.h"
 #include "Scene/SceneHolder.h"
 #include "Scene/SystemRunner.h"
@@ -49,6 +50,9 @@ namespace SDEngine::App
         Scene::PlayController play_controller;
         // 再生中の入力。フレームごとに、Game View の入力を集めてシステムに渡す。
         Scene::PlayInput play_input;
+        // 入力の設定のファイルの変更を受けて、play_input
+        // の軸を読み直す。プロジェクトが無いとき、監視を始められないときは空。
+        std::unique_ptr<Scene::InputAxisSettingsReloader> input_axes_reloader;
     };
 
     // 既定の Volume Profile を、Render Pipeline Asset の今の中身から読み直す。

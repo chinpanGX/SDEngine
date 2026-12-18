@@ -257,6 +257,7 @@
     <ClCompile Include="Asset\ScriptReferenceTests.cpp" />
     <ClCompile Include="Asset\MetaFileTests.cpp" />
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
+    <ClCompile Include="Asset\InputManagerFileTests.cpp" />
     <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
     <ClCompile Include="Asset\AssetRegistryTests.cpp" />
     <ClCompile Include="Scene\EntityCommandBufferTests.cpp" />

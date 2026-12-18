@@ -38,6 +38,11 @@ public static class EditorStateDigest
         return Text("RenderPipelineAsset", RenderPipelineAssetSerializer.Write(document));
     }
 
+    public static ulong InputManagerAsset(InputManagerAssetDocument document)
+    {
+        return Text("InputManagerAsset", InputManagerAssetSerializer.Write(document));
+    }
+
     /// <summary>VRM のマテリアルの上書きの digest。上書きは <c>.meta</c> に保存するので、保存する <c>.meta</c> の中身で数える。</summary>
     public static ulong VrmMaterialOverrides(VrmMaterialOverrides document)
     {

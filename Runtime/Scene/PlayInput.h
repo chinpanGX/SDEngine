@@ -4,6 +4,7 @@
 
 #include "Core/InputCollector.h"
 #include "Core/Math.h"
+#include "Scene/InputAxisSettings.h"
 #include "Scene/PlayState.h"
 
 namespace SDEngine::Scene
@@ -50,5 +51,8 @@ namespace SDEngine::Scene
         bool has_focus = false;
         // 再生の状態。ランタイムが、システムを回す前に書く。
         PlayState play_state = PlayState::Stopped;
+        // 入力の設定の軸。ランタイムが、起動したときと、入力の設定のファイルが変わったときに入れる。Clear
+        // では変えない。
+        InputAxisSettings axis_settings;
     };
 }

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector.Material;
+using SDEngine.Editor.Core.Inspector.InputManager;
 using SDEngine.Editor.Core.Inspector.RenderPipeline;
 using SDEngine.Editor.Core.Inspector.Volume;
 using SDEngine.Editor.Core.Platform;
@@ -43,6 +44,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private string? _multiSelectionMessage;
     private object? _assetView;
     private readonly Func<string, RenderPipelineAssetDocument?>? _pipelineOpener;
+    private readonly Func<string, InputManagerAssetDocument?>? _inputManagerOpener;
     private readonly Func<string, int, MToonMaterialInspectorViewModel?>? _mtoonOpener;
     private readonly PlayValueStore? _playValues;
     private EntityHeaderViewModel? _header;
@@ -59,8 +61,9 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null,
         Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null,
         PlayValueStore? playValues = null, Func<string, string?>? prefabPathOfGuid = null,
-        PrefabApplyRevert? prefabs = null)
+        PrefabApplyRevert? prefabs = null, Func<string, InputManagerAssetDocument?>? inputManagerOpener = null)
     {
+        _inputManagerOpener = inputManagerOpener;
         _prefabPathOfGuid = prefabPathOfGuid;
         _prefabs = prefabs;
         if (_prefabs is not null)
@@ -89,6 +92,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         Rebuild();
         RebuildMaterial();
         RebuildPipelineAsset();
+        RebuildInputManager();
     }
 
     /// <summary>
@@ -255,6 +259,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
         RebuildMaterial();
         RebuildPipelineAsset();
+        RebuildInputManager();
         RebuildMToon();
     }
 
@@ -279,6 +284,20 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             ShowAsset(new RenderPipelineAssetInspectorViewModel(document, _undo, _assets));
         }
         else if (_assetView is RenderPipelineAssetInspectorViewModel)
+        {
+            ShowAsset(null);
+        }
+    }
+
+    // 入力の設定は .asset なので、拡張子では決めず、開く側（ファイルの中身を見る）に任せる。
+    private void RebuildInputManager()
+    {
+        if (_assetSelection?.Path is { } path && _inputManagerOpener is not null
+            && path.EndsWith(".asset", StringComparison.OrdinalIgnoreCase) && _inputManagerOpener(path) is { } document)
+        {
+            ShowAsset(new InputManagerInspectorViewModel(document, _undo));
+        }
+        else if (_assetView is InputManagerInspectorViewModel)
         {
             ShowAsset(null);
         }

@@ -115,6 +115,17 @@ namespace SDEngine::App
                 scene.render_pipeline_asset.SetDesc(std::move(*loaded));
                 LogInfo(std::format("Render Pipeline Asset: {}", asset_file->generic_string()));
             }
+
+            scene.play_input.axis_settings = Scene::LoadInputAxisSettings(*scene.project_directory);
+            if (auto reloader = Scene::InputAxisSettingsReloader::Create(*scene.project_directory); reloader)
+            {
+                scene.input_axes_reloader = std::move(*reloader);
+            }
+            else
+            {
+                LogWarning(std::format("入力の設定の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(reloader.error())));
+            }
         }
         ReloadDefaultVolumeProfile(scene);
         scene.applied_pipeline_revision = scene.render_pipeline_asset.GetRevision();
