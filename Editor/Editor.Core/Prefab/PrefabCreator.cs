@@ -136,7 +136,8 @@ public sealed class PrefabCreator(
             {
                 PrefabLink = !variant && ReferenceEquals(entity.PrefabLink?.Instance, root.PrefabLink?.Instance) ? null : entity.PrefabLink,
             })),
-            schema);
+            schema,
+            database);
         // 書いたものを読み戻して展開する（シーンを読み直したときと、同じエンティティになる）。
         PrefabAsset prefab;
         try

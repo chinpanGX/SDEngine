@@ -5,6 +5,7 @@ using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Scene;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Scripts;
+using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Tests.SceneFiles;
 using Xunit;
 
@@ -91,6 +92,20 @@ public sealed class ScriptSceneReferenceTests : IDisposable
         Assert.DoesNotContain("m_TypeName: \"Health\"", text);
         SceneFileFixtures.AssertSameData(ToScene(prefab.Entities), ToScene(read.Entities));
         Assert.Equal(text, PrefabSerializer.Write(read, _schema, _project.Database));
+    }
+
+    [Fact]
+    public void A_prefab_created_from_an_entity_points_at_the_script_by_the_guid_of_its_header()
+    {
+        var scene = ToScene([Entity()]);
+        var creator = new PrefabCreator(scene, new UndoStack(), _project.Database, _schema);
+
+        var created = creator.CreateFromEntity(scene.Find(s_id)!, "Assets/Prefabs");
+
+        Assert.NotNull(created);
+        var text = File.ReadAllText(_project.Full(created.Value.Path));
+        Assert.Contains(ScriptLine, text);
+        Assert.DoesNotContain("m_TypeName: \"Health\"", text);
     }
 
     [Fact]
