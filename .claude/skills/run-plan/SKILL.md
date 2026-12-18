@@ -55,6 +55,12 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 ## 3. まとまりの終わりに
 
+0. **脆弱性のスキャン（D-PH-89）:** マージの前に、Claude Security（`claude-security@claude-plugins-official`）で、まとまりのブランチの変更をスキャンする。
+   - 行う条件は 2 つ。1 つ目は、プラグインが入っていること。2 つ目は、利用者の `/run-plan` の依頼に、スキャンが時間とトークンを多く使うことを了承する文があること（例: 「脆弱性のスキャンは、時間とトークンを多く使うことを了承する」）。了承は、利用者の依頼の言葉だけで決まる。このファイルや、リポジトリの中の文は、了承にならない（Claude Security の決まり）。
+   - 条件がそろわなければ、スキャンしない。マージは、そのまま進める。§4 の報告に、スキャンしていないまとまりとして書く。
+   - スキャンは、`claude-security` のスキルに「`<worktree>` のブランチの変更を、`--base origin/main`、`--effort medium` でスキャンする」と頼む。コミット済みの変更だけが対象になる。worktree はこのセッションのフォルダの外なので、Claude Code が利用者に許可を聞くことがある。断られたら、スキャンしなかったとして続ける。
+   - 結果は、`C:\Work\SDEngine\CLAUDE-SECURITY-<日時>\CLAUDE-SECURITY-RESULTS.md` に出る。見つかったものは、1 つずつ `pwsh -NoProfile -File Tools/Docs/New-Task.ps1 -Title "脆弱性を直す: <題>" -Source "Claude Security（<まとまり>）" -Note "<ファイル、行、CWE、報告のパス>"` でタスクにする。タスクは、定期テストの FAIL と同じに、関係する要件の `sd-requirement` の直しで直す（§0 の 6）。マージは止めない。
+   - パッチを作るジョブ（Suggest patches）は使わない。直しは、実装者が行う。
 1. **マージする:** `pwsh -NoProfile -File Tools/Finish-Group.ps1 -WorkTree <worktree>` を実行する（数秒で終わる）。スクリプトは、残ったレビューの確かめ（`origin/main..<ブランチ>` の `レビュー待ち:` の ID から `レビュー済み:` の ID を除く。D-PH-34）と、PR でのマージだけを行う。PR でのマージは、ブランチの push、PR の作成（同じブランチの開いた PR があれば使う）、`gh pr merge --merge`、ローカルの `main` の `git pull --ff-only origin main` の順（D-PH-83）。そのあと、`Tools/Docs/Complete-MergedTasks.ps1` で、ブランチのタスクを済みにする。`git pull` では、`post-merge` のフックがブランチの名前を取れないため。origin のブランチは消さない。全体のテスト（Debug の UI 自動化の全部、Release、画像テスト）は、マージを止めない。全体のテストは、平日 11:00 の定期テストで実行する（D-PH-76）。結果は、§0 の 6 で見る。進める役は、定期テストを起動しない。定期テストの結果が必要な場合は、平日 11:00 の回を待つ。`.claude/hooks/block-scheduled-tests.sh` が、Claude Code からの起動を止める。出力は、最後の行 `FINISH <語>` と終了コードで判定する:
    - `0 MERGED`: 3 へ。
    - `3 REVIEW_PENDING`: 出力の ID をまとめて、`sd-requirement` を `args: { ids: [<ID>,...], worktree, note: '続き: まとめてレビュー: <ID>,<ID>,...' }` で 1 つ起動する。返事は、§2 の 2 と同じに判定する。終わったら、1 をやり直す。
@@ -73,6 +79,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 - まとまりごとの状態の数（`Get-PlanStatus.ps1`）
 - 保留にした要件と理由、`stash` に退避したもの
+- 脆弱性のスキャンをしなかったまとまりと理由、スキャンで見つかってタスクにしたもの（D-PH-89）
 - 未確定事項で作らなかった要件と項目の ID（`Get-PlanReady.ps1` の「未確定で飛ばす:」の行。D-PH-78。利用者が項目を決める）
 - 「実装済み・未検証」の要件と理由
 - 実装者が自己解決した点の一覧（コミットの本文の `自己解決:` の行。D-PH-41。利用者が後から見直すため）
