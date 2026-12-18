@@ -581,8 +581,7 @@ public partial class MainWindow : Window
 #else
         const ScriptBuildConfiguration configuration = ScriptBuildConfiguration.Release;
 #endif
-        var library = Path.Combine(repositoryRoot, "Build", "bin", configuration.ToString(), "SDEngine.lib");
-        return new ScriptBuildEnvironment([Path.Combine(repositoryRoot, "Runtime")], library, configuration);
+        return ScriptBuildEnvironment.FromRepository(repositoryRoot, configuration);
     }
 
     protected override void OnClosed(EventArgs e)

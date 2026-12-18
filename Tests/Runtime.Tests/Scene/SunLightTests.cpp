@@ -9,7 +9,8 @@
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SunLight.h"
-#include "Scene/TimeOfDay.h"
+#include "TimeOfDay.h"
+#include "TimeOfDaySystem.h"
 
 using SDEngine::Tests::TestGuid;
 using namespace SDEngine::Scene;

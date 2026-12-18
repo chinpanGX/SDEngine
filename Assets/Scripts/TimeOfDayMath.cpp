@@ -1,11 +1,10 @@
-#include "pch.h"
-#include "Scene/TimeOfDayMath.h"
+#include "TimeOfDayMath.h"
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-#include "Scene/TimeOfDay.h"
+#include "TimeOfDay.h"
 
 namespace SDEngine::Scene
 {

@@ -1,5 +1,4 @@
-#include "pch.h"
-#include "Scene/OrbitCamera.h"
+#include "OrbitCamera.h"
 
 #include "Core/Reflection/Reflect.h"
 #include "Scene/ComponentRegistration.h"

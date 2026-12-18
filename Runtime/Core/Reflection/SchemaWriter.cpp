@@ -315,7 +315,7 @@ namespace SDEngine
         return WriteHashedJson(document, "schemaHash");
     }
 
-    std::string WriteSchemaJson(const nlohmann::json& builtin_assets)
+    std::string WriteSchemaJson(const nlohmann::json& builtin_assets, bool include_script_types)
     {
         nlohmann::json components = nlohmann::json::array();
         // コンポーネントのフィールドが使う構造体だけを書く（メッセージだけの構造体は protocol.json に書く）。
@@ -323,7 +323,7 @@ namespace SDEngine
         std::set<std::string> used_structs;
         for (const ComponentTypeInfo& component : TypeRegistry::Get().GetComponents())
         {
-            if (!component.runtime_only)
+            if (!component.runtime_only && (include_script_types || !component.is_script))
             {
                 components.push_back(ComponentToJson(component));
                 for (const FieldInfo& field : component.fields)

@@ -13,7 +13,9 @@ namespace SDEngine::EditorLink
 {
     std::string WriteEditorSchemaJson()
     {
-        return WriteSchemaJson(Asset::BuiltinAssets::ToSchemaJson());
+        // スクリプトの型は、プロジェクトごとに違う。エディタの schema.json と照合するハッシュに入れると、スクリプトを
+        // 持つプロジェクトで合わなくなる。スクリプトの型は、プロジェクトのスクリプトの型の schema に書く。
+        return WriteSchemaJson(Asset::BuiltinAssets::ToSchemaJson(), false);
     }
 
     std::string WriteProtocolJson()

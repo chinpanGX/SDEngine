@@ -1,5 +1,4 @@
-#include "pch.h"
-#include "Scene/ClipKeyInput.h"
+#include "ClipKeyInput.h"
 
 #include "Core/Reflection/Reflect.h"
 #include "Scene/ComponentRegistration.h"

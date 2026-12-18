@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -18,10 +20,10 @@
 #include "Scene/Animator.h"
 #include "Scene/AnimatorPlaybackState.h"
 #include "Scene/AnimatorSystem.h"
-#include "Scene/ClipKeyInput.h"
+#include "ClipKeyInput.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/MainCamera.h"
-#include "Scene/OrbitCamera.h"
+#include "OrbitCamera.h"
 #include "Scene/PlayController.h"
 #include "Scene/PlayInput.h"
 #include "Scene/Scene.h"
@@ -46,14 +48,36 @@ namespace
     constexpr double TOLERANCE = 1e-5;
     constexpr double PIVOT_HEIGHT = 1.0;
 
-    // demo_outdoor.scene を読み、names のシステムだけを、前後の指定を外して再生中で回す。
+    // Assets/Scripts の .h.meta から、m_Script の GUID を型名（.h のファイル名）にする。Runtime.exe が
+    // プロジェクトの GUID の表で引くのと同じ決まり。
+    std::optional<std::string> FindScriptType(std::string_view guid_text)
+    {
+        const std::string guid_line = "guid: " + std::string(guid_text);
+        const auto scripts = SDEngine::Tests::FindRepositoryRoot() / "Assets" / "Scripts";
+        for (const auto& entry : std::filesystem::directory_iterator(scripts))
+        {
+            const std::string name = entry.path().filename().string();
+            if (!name.ends_with(".h.meta"))
+            {
+                continue;
+            }
+            const auto meta = SDEngine::Tests::ReadAllBytes(entry.path());
+            if (std::string_view(meta).find(guid_line) != std::string_view::npos)
+            {
+                return name.substr(0, name.size() - std::string_view(".h.meta").size());
+            }
+        }
+        return std::nullopt;
+    }
+
+    // demo_outdoor.scene を読み、names のシステムだけを、再生中で回す。
     template <size_t N> struct DemoFixture
     {
         explicit DemoFixture(const std::array<std::string_view, N>& names)
         {
             const auto bytes = SDEngine::Tests::ReadAllBytes(SDEngine::Tests::FindRepositoryRoot() / "Assets" /
                                                              "Scenes" / "demo_outdoor.scene");
-            REQUIRE(Scn::LoadSceneYaml(this->scene, bytes).has_value());
+            REQUIRE(Scn::LoadSceneYaml(this->scene, bytes, {}, FindScriptType).has_value());
 
             std::array<Scn::SystemDesc, N> table;
             for (size_t i = 0; i < N; ++i)
@@ -61,8 +85,12 @@ namespace
                 const auto desc = Scn::SystemRegistry::Get().Find(names[i]);
                 REQUIRE(desc.has_value());
                 table[i] = desc->get();
-                table[i].before.clear();
-                table[i].after.clear();
+                // 表に無いシステムへの前後の指定だけを外す。表の中どうしの順番は、登録どおりにする。
+                const auto outside = [&names](const auto& name) {
+                    return std::ranges::find(names, std::string_view(name)) == names.end();
+                };
+                std::erase_if(table[i].before, outside);
+                std::erase_if(table[i].after, outside);
             }
             const auto schedule = Scn::BuildSchedule(table);
             REQUIRE(schedule.has_value());
@@ -175,7 +203,8 @@ TEST_CASE("demo scene Character switches Current Clip with number keys")
 // デモのシーンの Orbit Camera は、Character を中心に回る
 TEST_CASE("demo scene orbit camera circles around Character")
 {
-    DemoFixture<1> fixture({"OrbitCameraSystem"});
+    // Orbit Camera のスクリプトが軸を書き、CameraMotionSystem が仮想カメラの Transform を決める。
+    DemoFixture<2> fixture({"OrbitCameraSystem", "CameraMotionSystem"});
     const auto character = fixture.FindWith<Scn::EntityInfo>("Character");
     const auto camera = fixture.FindWith<Scn::OrbitCamera>();
     REQUIRE(character.has_value());

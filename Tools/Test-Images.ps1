@@ -51,6 +51,11 @@ if ($Determinism -and $RefreshCandidates) { Write-Host '-Determinism does not to
 # The golden images and their candidates come from ARM64 only; x64 is compared against them and never replaces them.
 if ($Platform -eq 'x64' -and $RefreshCandidates) { Write-Host '-RefreshCandidates is for ARM64 only (x64 uses the ARM64 golden images)'; exit 2 }
 if (-not (Test-Path -LiteralPath $exe)) { Write-Host "Runtime.exe not found: $exe (build it first)"; exit 2 }
+# Runtime.exe loads the script DLL of the project (Time Of Day). Library\ScriptAssemblies is shared by Debug and Release, so it is rebuilt for this configuration.
+if ($Platform -ne 'x64') {
+    & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Build-Scripts.ps1') -WorkTree $WorkTree -Configuration $Configuration | Write-Host
+    if ($LASTEXITCODE -ne 0) { Write-Host 'The script build failed (build Editor.Cli and Runtime first)'; exit 2 }
+}
 
 # Visual test items: one JSON per item in Tests/Scenes/visual/<feature>/ (the name is <feature>/<item>), so adding
 # a file adds an item. An item with run_only_when_filtered (it exists to show a FAIL) runs only with a filter.

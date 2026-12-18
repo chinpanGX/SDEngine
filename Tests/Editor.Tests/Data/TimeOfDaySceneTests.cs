@@ -14,7 +14,7 @@ public class TimeOfDaySceneTests
     {
         var schema = SampleScenes.LoadSchema();
 
-        Assert.Equal(RepoFile.Read(Path), SceneYaml.Write(SampleScenes.TimeOfDayBasic(schema), schema));
+        Assert.Equal(RepoFile.Read(Path), SceneYaml.Write(SampleScenes.TimeOfDayBasic(schema), schema, SampleScenes.TimeOfDayScripts()));
     }
 
     [Theory]
@@ -27,12 +27,13 @@ public class TimeOfDaySceneTests
             ? SampleScenes.TimeOfDayBasic(schema)
             : SampleScenes.TimeOfDayWith(schema, ComponentData.CreateDefault(schema, "TimeOfDay"));
 
-        var yaml = SceneYaml.Write(scene, schema);
-        var reloaded = SceneYaml.Read(yaml, schema);
+        var scripts = SampleScenes.TimeOfDayScripts();
+        var yaml = SceneYaml.Write(scene, schema, scripts);
+        var reloaded = SceneYaml.Read(yaml, schema, scripts: scripts);
         var again = new SceneDocument();
         again.ReplaceAll(reloaded);
 
-        Assert.Equal(yaml, SceneYaml.Write(again, schema));
+        Assert.Equal(yaml, SceneYaml.Write(again, schema, scripts));
         var before = scene.Find(SampleScenes.ClockId)!.FindComponent("TimeOfDay")!;
         var after = again.Find(SampleScenes.ClockId)!.FindComponent("TimeOfDay")!;
         foreach (var field in new[] { "time", "dayLength", "orbitTilt" })
@@ -52,7 +53,7 @@ public class TimeOfDaySceneTests
     {
         var schema = SampleScenes.LoadSchema();
 
-        var entities = SceneYaml.Read(RepoFile.Read(Path), schema);
+        var entities = SceneYaml.Read(RepoFile.Read(Path), schema, scripts: SampleScenes.TimeOfDayScripts());
 
         var clock = entities.Single(entity => entity.Id == SampleScenes.ClockId).FindComponent("TimeOfDay")!;
         Assert.Equal(0.8125, clock.Get("time")!.GetValue<double>());

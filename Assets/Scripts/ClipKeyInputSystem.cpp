@@ -1,11 +1,14 @@
-#include "pch.h"
-#include "Scene/ClipKeyInputSystem.h"
+#include "ClipKeyInputSystem.h"
 
 #include <array>
+#include <cstdint>
 #include <optional>
 
+// 仮想キーコード（VK_NUMPAD1 など）のため。
+#include <Windows.h>
+
+#include "ClipKeyInput.h"
 #include "Scene/Animator.h"
-#include "Scene/ClipKeyInput.h"
 #include "Scene/PlayInput.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"

@@ -1,6 +1,7 @@
 # Tools/New-EditorPackage.ps1 を、一時フォルダに作った小さなリポジトリと、偽の Build/bin/Release、Build/lib/Release で動かし、次を確かめる。
 #   - SDEngine-Editor-<コミットの短いハッシュ>/ と、同じ名前の zip ができる
-#   - ProtocolGen、Editor.Cli、.exp、bin の .lib は入らず、サブフォルダのファイルは入る
+#   - ProtocolGen、.exp、bin の .lib は入らず、サブフォルダのファイルは入る
+#   - Editor.Cli.exe、Editor.Mcp.exe と、その 2 つが読む ModelContextProtocol の dll は入る
 #   - Build/lib/Release の SDEngine.lib と、Runtime の下の .h（include/ の下に構成のまま）が入る。.cpp は入らない
 #   - ARM64 でないネイティブの dll があれば、終了コード 1 で、一式を作らない（.NET の dll は CPU を問わないので通す）
 #   - -Platform x64 なら、偽の Build/x64/bin/Release から名前の終わりが -x64 の一式を作り、ARM64 の dll があれば終了コード 1 で作らない
@@ -68,6 +69,9 @@ try {
     Write-Pe 'Editor.Cli.dll' 0x014C -Managed
     Write-Text 'Editor.Cli.deps.json'
     Write-Text 'Editor.Cli.runtimeconfig.json'
+    Write-Pe 'Editor.Mcp.exe' 0xAA64
+    Write-Pe 'Editor.Mcp.dll' 0x014C -Managed
+    Write-Pe 'ModelContextProtocol.dll' 0x014C -Managed
     Write-Text 'Layout/Default.xml'
 
     $out = & pwsh -NoProfile -File $script -WorkTree $repo -NoBuild -NoSmoke 2>&1
@@ -80,7 +84,7 @@ try {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $z = [System.IO.Compression.ZipFile]::OpenRead($zip)
         try { $entries = @($z.Entries | ForEach-Object { $_.FullName -replace '\\', '/' } | Sort-Object) } finally { $z.Dispose() }
-        $want = @('D3D12/D3D12Core.dll', 'Editor.dll', 'Editor.exe', 'include/Core/Foo.h', 'Layout/Default.xml', 'Runtime.exe', 'Runtime.pdb', 'SDEngine.lib') | Sort-Object
+        $want = @('D3D12/D3D12Core.dll', 'Editor.Cli.deps.json', 'Editor.Cli.dll', 'Editor.Cli.exe', 'Editor.Cli.runtimeconfig.json', 'Editor.dll', 'Editor.exe', 'Editor.Mcp.dll', 'Editor.Mcp.exe', 'ModelContextProtocol.dll', 'include/Core/Foo.h', 'Layout/Default.xml', 'Runtime.exe', 'Runtime.pdb', 'SDEngine.lib') | Sort-Object
         Assert-True (($entries -join ',') -eq ($want -join ',')) "zip の中身が想定と違う: $($entries -join ', ')"
     }
 

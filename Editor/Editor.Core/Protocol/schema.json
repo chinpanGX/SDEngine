@@ -1,5 +1,5 @@
 {
-  "schemaHash": "3dc0050598dc39bc",
+  "schemaHash": "15e6c64771c82226",
   "builtinAssets": {
     "assets": [
       {
@@ -220,14 +220,6 @@
       "type": "CameraBrain"
     },
     {
-      "category": "Animation",
-      "classId": 114,
-      "fields": [],
-      "formerNames": [],
-      "serializedVersion": 1,
-      "type": "ClipKeyInput"
-    },
-    {
       "category": "Core",
       "classId": 1,
       "fields": [
@@ -442,27 +434,6 @@
       "type": "MeshRenderer"
     },
     {
-      "category": "Camera",
-      "classId": 114,
-      "fields": [
-        {
-          "default": null,
-          "ftype": "ref",
-          "meta": {},
-          "name": "target",
-          "ref": {
-            "kind": "entity",
-            "requires": [
-              "Transform"
-            ]
-          }
-        }
-      ],
-      "formerNames": [],
-      "serializedVersion": 1,
-      "type": "OrbitCamera"
-    },
-    {
       "category": "Rendering",
       "classId": 215,
       "fields": [
@@ -561,59 +532,6 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "SkinnedMeshRenderer"
-    },
-    {
-      "category": "Rendering",
-      "classId": 114,
-      "fields": [
-        {
-          "default": 0.5,
-          "ftype": "float",
-          "meta": {
-            "range": [
-              0.0,
-              1.0
-            ]
-          },
-          "name": "time"
-        },
-        {
-          "default": 120.0,
-          "ftype": "float",
-          "meta": {
-            "min": 1.0,
-            "unit": "sec"
-          },
-          "name": "dayLength"
-        },
-        {
-          "default": null,
-          "ftype": "ref",
-          "meta": {},
-          "name": "sunSource",
-          "ref": {
-            "kind": "entity",
-            "requires": [
-              "Light"
-            ]
-          }
-        },
-        {
-          "default": 35.0,
-          "ftype": "float",
-          "meta": {
-            "range": [
-              0.0,
-              89.0
-            ],
-            "unit": "deg"
-          },
-          "name": "orbitTilt"
-        }
-      ],
-      "formerNames": [],
-      "serializedVersion": 1,
-      "type": "TimeOfDay"
     },
     {
       "category": "Transform",
@@ -780,11 +698,33 @@
           "ftype": "float",
           "meta": {
             "range": [
-              -10.0,
-              45.0
+              -89.0,
+              89.0
             ]
           },
           "name": "verticalAxis"
+        },
+        {
+          "default": -10.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -89.0,
+              89.0
+            ]
+          },
+          "name": "verticalAxisMin"
+        },
+        {
+          "default": 45.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -89.0,
+              89.0
+            ]
+          },
+          "name": "verticalAxisMax"
         },
         {
           "default": 1.0,

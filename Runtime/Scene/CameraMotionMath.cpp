@@ -4,12 +4,12 @@
 #include <cmath>
 #include <numbers>
 
-#include "Scene/OrbitCameraMath.h"
-
 namespace SDEngine::Scene
 {
     namespace
     {
+        constexpr double RADIANS_PER_DEGREE = std::numbers::pi / 180.0;
+
         // Cinemachine の Damper と同じく、damping 秒で残りが 1% になる指数の減衰にする。
         // フレームの時間が揺れても、同じ時間のあとの位置がほぼ同じになる。
         float DampAxis(float current, float target, float damping, float delta_seconds)
@@ -22,6 +22,22 @@ namespace SDEngine::Scene
             const double kept = std::exp(-rate * delta_seconds);
             return static_cast<float>(target + (static_cast<double>(current) - target) * kept);
         }
+    }
+
+    // 許容値（1e-5）に float の三角関数の誤差を足さないよう、double で計算してから float にする。
+    Vector3 ComputeOrbitalPosition(const Vector3& target, const Vector3& offset, float radius, float horizontal_degrees,
+                                   float vertical_degrees, float radial) noexcept
+    {
+        const double yaw = horizontal_degrees * RADIANS_PER_DEGREE;
+        const double pitch = vertical_degrees * RADIANS_PER_DEGREE;
+        // カメラの前（中心への向き）。カメラは、中心からその逆へ distance だけ離れる。
+        const double forward_x = std::cos(pitch) * std::sin(yaw);
+        const double forward_y = -std::sin(pitch);
+        const double forward_z = std::cos(pitch) * std::cos(yaw);
+        const double distance = static_cast<double>(radius) * radial;
+        return Vector3{static_cast<float>(static_cast<double>(target.x) + offset.x - distance * forward_x),
+                       static_cast<float>(static_cast<double>(target.y) + offset.y - distance * forward_y),
+                       static_cast<float>(static_cast<double>(target.z) + offset.z - distance * forward_z)};
     }
 
     float WrapAxis(float value, float min, float max) noexcept
@@ -37,16 +53,6 @@ namespace SDEngine::Scene
             shifted += range;
         }
         return static_cast<float>(shifted + min);
-    }
-
-    // 回すカメラの置き方は Orbit Camera と同じ（yaw 0 で中心の −Z 側、pitch が正で上）なので、その式を使う。
-    Vector3 ComputeOrbitalPosition(const Vector3& target, const Vector3& offset, float radius, float horizontal_degrees,
-                                   float vertical_degrees, float radial) noexcept
-    {
-        const Float3 center{target.x + offset.x, target.y + offset.y, target.z + offset.z};
-        const OrbitAngles angles{
-            .yaw_degrees = horizontal_degrees, .pitch_degrees = vertical_degrees, .distance = radius * radial};
-        return ComputeOrbitTransform(center, angles).position;
     }
 
     Vector3 DampPosition(const Vector3& current, const Vector3& target, const Vector3& damping,
@@ -67,12 +73,13 @@ namespace SDEngine::Scene
         {
             return fallback;
         }
-        // 前 = (cos pitch sin yaw, −sin pitch, cos pitch cos yaw) になる yaw と pitch を求め、Orbit Camera
-        // の回転の式に渡す。
-        const double degrees_per_radian = 180.0 / std::numbers::pi;
-        const OrbitAngles angles{.yaw_degrees = static_cast<float>(std::atan2(x, z) * degrees_per_radian),
-                                 .pitch_degrees = static_cast<float>(std::atan2(-y, horizontal) * degrees_per_radian),
-                                 .distance = 0.0f};
-        return ComputeOrbitTransform(Float3{}, angles).rotation;
+        // 前 = (cos pitch sin yaw, −sin pitch, cos pitch cos yaw) になる yaw と pitch。
+        const double half_yaw = std::atan2(x, z) * 0.5;
+        const double half_pitch = std::atan2(-y, horizontal) * 0.5;
+        // X 軸まわりに pitch、そのあと Y 軸まわりに yaw（ロールなし）。外積を使わないので、真上に近くても崩れない。
+        return Quaternion{static_cast<float>(std::cos(half_yaw) * std::sin(half_pitch)),
+                          static_cast<float>(std::sin(half_yaw) * std::cos(half_pitch)),
+                          static_cast<float>(-std::sin(half_yaw) * std::sin(half_pitch)),
+                          static_cast<float>(std::cos(half_yaw) * std::cos(half_pitch))};
     }
 }

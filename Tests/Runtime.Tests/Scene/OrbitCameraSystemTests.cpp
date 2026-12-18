@@ -12,8 +12,7 @@
 #include "Core/Reflection/TypeRegistry.h"
 #include "Core/TaskScheduler.h"
 #include "Scene/Animator.h"
-#include "Scene/Camera.h"
-#include "Scene/OrbitCamera.h"
+#include "OrbitCamera.h"
 #include "Scene/PlayController.h"
 #include "Scene/PlayInput.h"
 #include "Scene/Scene.h"
@@ -22,18 +21,24 @@
 #include "Scene/SystemSchedule.h"
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
+#include "Scene/VirtualCamera.h"
+#include "Scene/VirtualCameraLookAt.h"
+#include "Scene/VirtualCameraOrbit.h"
 
-// Orbit Camera を付けたカメラが、再生中に、中心のまわりを回る。
+// Orbit Camera を付けた仮想カメラが、再生中に、中心のまわりを回る。Orbit Camera のスクリプトは、回すコンポーネントの
+// 軸を書くだけなので、Transform を決める CameraMotionSystem も一緒に回して、Transform を比べる。
 //  期待値は Common/OrbitReference.h が、実装と別に double で計算する。
 namespace
 {
     using SDEngine::Int2;
     using SDEngine::Vector3;
     using SDEngine::Scene::Animator;
-    using SDEngine::Scene::Camera;
     using SDEngine::Scene::Entity;
     using SDEngine::Scene::OrbitCamera;
     using SDEngine::Scene::Transform;
+    using SDEngine::Scene::VirtualCamera;
+    using SDEngine::Scene::VirtualCameraLookAt;
+    using SDEngine::Scene::VirtualCameraOrbit;
     using SDEngine::Tests::Double3;
     using SDEngine::Tests::OrbitReference;
     using SDEngine::Tests::OrbitStart;
@@ -48,7 +53,8 @@ namespace
     // 中心の高さ（暫定値。Target の根の位置 + 上へ 1.0 m）。
     constexpr double PIVOT_HEIGHT = 1.0;
 
-    // 自己登録された OrbitCameraSystem を、ランタイムと同じ SystemRunner で 1 フレームずつ回す（再生中）。
+    // 自己登録された OrbitCameraSystem と CameraMotionSystem を、ランタイムと同じ SystemRunner で 1
+    // フレームずつ回す（再生中）。
     struct OrbitFixture
     {
         OrbitFixture()
@@ -57,11 +63,15 @@ namespace
             REQUIRE(desc.has_value());
             CHECK(desc->get().timing == SDEngine::FrameTiming::Simulation);
             CHECK(desc->get().run_mode == SDEngine::Scene::SystemRunMode::PlayingOnly);
-            std::array<SDEngine::Scene::SystemDesc, 1> table = {desc->get()};
-            // AnimatorSystem と TransformSystem はこの表に入れないので、前後の指定を外す。
+            const auto motion = SDEngine::Scene::SystemRegistry::Get().Find("CameraMotionSystem");
+            REQUIRE(motion.has_value());
+            std::array<SDEngine::Scene::SystemDesc, 2> table = {desc->get(), motion->get()};
+            // AnimatorSystem と TransformSystem はこの表に入れないので、その前後の指定を外す。
             // 登録どおりの順番は、下の「runs after the Animator system」が確かめる。
-            table[0].before.clear();
+            table[0].before = {"CameraMotionSystem"};
             table[0].after.clear();
+            table[1].before.clear();
+            table[1].after.clear();
             const auto schedule = SDEngine::Scene::BuildSchedule(table);
             REQUIRE(schedule.has_value());
             this->runner.emplace(*schedule);
@@ -85,7 +95,12 @@ namespace
         Entity AddCamera(const SDEngine::Guid& guid, const Vector3& position, bool orbit)
         {
             Entity entity = this->AddEntity(guid, position);
-            entity.Add(Camera{});
+            // デモのシーンと同じ組み方: 中心は Target の根 + 上へ 1.0 m、上下は 80 度まで、位置は遅らせない。
+            entity.Add(VirtualCamera{});
+            entity.Add(VirtualCameraOrbit{.target_offset = {0.0f, static_cast<float>(PIVOT_HEIGHT), 0.0f},
+                                          .vertical_axis_max = 80.0f,
+                                          .position_damping = {0.0f, 0.0f, 0.0f}});
+            entity.Add(VirtualCameraLookAt{.look_at_offset = {0.0f, static_cast<float>(PIVOT_HEIGHT), 0.0f}});
             if (orbit)
             {
                 entity.Add(OrbitCamera{});
@@ -306,12 +321,16 @@ TEST_CASE("orbit camera system runs after the Animator system and before the Tra
     const auto order = schedule->GetOrder(SDEngine::FrameTiming::Simulation);
     const auto animator = std::ranges::find(order, std::string("AnimatorSystem"));
     const auto orbit = std::ranges::find(order, std::string("OrbitCameraSystem"));
+    const auto motion = std::ranges::find(order, std::string("CameraMotionSystem"));
     const auto transform = std::ranges::find(order, std::string("TransformSystem"));
     REQUIRE(animator != order.end());
     REQUIRE(orbit != order.end());
     REQUIRE(transform != order.end());
     CHECK(animator < orbit);
     CHECK(orbit < transform);
+    // 書いた軸を、同じフレームの CameraMotionSystem が使う。
+    REQUIRE(motion != order.end());
+    CHECK(orbit < motion);
 }
 
 TEST_CASE("orbit camera is listed under Camera with a Target field and class ID 114")

@@ -30,6 +30,9 @@ $exe = Join-Path $buildDir "bin\$Configuration\Runtime.exe"
 $resultPath = Join-Path $buildDir 'heap-results.txt'
 $logPath = Join-Path $buildDir 'heap-log.txt'
 if (-not (Test-Path -LiteralPath $exe)) { Write-Host "Runtime.exe not found: $exe (build it first)"; exit 2 }
+# Runtime.exe loads the script DLL of the project (Time Of Day). Library\ScriptAssemblies is shared by Debug and Release, so it is rebuilt for this configuration.
+& pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Build-Scripts.ps1') -WorkTree $WorkTree -Configuration $Configuration | Write-Host
+if ($LASTEXITCODE -ne 0) { Write-Host 'The script build failed (build Editor.Cli and Runtime first)'; exit 2 }
 
 $visualRoot = Join-Path $WorkTree 'Tests\Scenes\visual'
 $visualItems = @()

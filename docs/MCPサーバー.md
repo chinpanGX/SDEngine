@@ -1,0 +1,66 @@
+# MCP サーバー
+
+SDEngine の MCP サーバー（`Editor.Mcp.exe`）は、AI の道具（Claude Code など）からシーンやアセットを操作するためのものです。`Editor.Cli` の命令を、1 つずつ MCP のツールとして出します。ファイルだけを読み書きします。動いているエディタには命令を送りません。エディタで同じシーンを開いているときは、エディタで開き直してください。
+
+## ビルドする
+
+リポジトリのフォルダーで次を実行します。`Editor.Mcp.exe` は、`Build/bin/Debug/` にできます。
+
+```powershell
+pwsh -NoProfile -File Tools/sd.ps1 build -Project Editor.Mcp
+pwsh -NoProfile -File Tools/sd.ps1 build -Project Runtime
+```
+
+`render` のツールは、`Editor.Mcp.exe` と同じフォルダーの `Runtime.exe` を使います。そのため、`Runtime` もビルドしてください。
+
+## Claude Code に登録する
+
+### リポジトリで使うとき
+
+リポジトリの根に `.mcp.json` があります。Claude Code でリポジトリのフォルダーを開くと、`sdengine` の MCP サーバーが見つかります。初めて開いたときは、Claude Code がこのサーバーを使ってよいかを尋ねます。許可してください。
+
+```json
+{
+  "mcpServers": {
+    "sdengine": {
+      "command": "Build/bin/Debug/Editor.Mcp.exe",
+      "args": ["--project", "."]
+    }
+  }
+}
+```
+
+`--project` は、`Assets/` のあるフォルダーです。`Assets/` が無いと、サーバーは起動しません。
+
+サーバーが見つからないときは、絶対パスで手で登録します。リポジトリのフォルダーで次を実行します。
+
+```powershell
+claude mcp add sdengine -- "$PWD\Build\bin\Debug\Editor.Mcp.exe" --project "$PWD"
+```
+
+### 配る一式を使うとき
+
+配る一式（`SDEngine-Editor-<ハッシュ>/`）には、`Editor.Mcp.exe` と `Runtime.exe` が入っています。ゲームのプロジェクトのフォルダーで次を実行します。`<一式>` は、配る一式を置いたフォルダーです。
+
+```powershell
+claude mcp add sdengine -- "<一式>\Editor.Mcp.exe" --project "$PWD"
+```
+
+## ツールの名前
+
+ツールの名前は `<グループ>_<動詞>` です。`Editor.Cli` の命令 `<グループ> <動詞>` に当たります。動詞の `-` は `_` にします。グループの無い命令（シーンの操作）は、グループを `scene` にします。
+
+| Editor.Cli の命令 | MCP のツール |
+|---|---|
+| `render` | `scene_render` |
+| `add-component` | `scene_add_component` |
+| `prefab create` | `prefab_create` |
+| `asset rename` | `asset_rename` |
+
+ツールの引数は、命令の引数とオプションと同じです。すべてのツールに `out` があります。`out` を指定すると、元のファイルを変えずに、結果をそのファイルに書きます。命令の一覧と説明は、`Editor.Cli.exe help` で確かめられます。
+
+## render の画像
+
+`scene_render` は、シーンをヘッドレスで描画して PNG に書きます。`out` に PNG のパスを指定します（必須）。`resolution`（既定は `1280x720`）と `frames`（既定は `1`）も指定できます。
+
+結果には、テキストの JSON と、描いた PNG の画像の 2 つが入ります。AI の道具は、画像を見て描画を確かめられます。PNG を読めなかったときは、テキストの結果だけを返します。

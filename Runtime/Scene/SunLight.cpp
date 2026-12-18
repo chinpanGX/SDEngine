@@ -6,8 +6,6 @@
 #include "Scene/Light.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
-#include "Scene/TimeOfDay.h"
-#include "Scene/TimeOfDaySystem.h"
 
 namespace SDEngine::Scene
 {
@@ -72,21 +70,5 @@ namespace SDEngine::Scene
             }
         }
         return FindBrightestDirectionalLight(scene);
-    }
-
-    void CheckSunSourceMismatch(Scene& scene, SunSourceMismatchState& state)
-    {
-        bool mismatch = false;
-        if (const std::optional<Entity> clock = FindFirstTimeOfDay(scene, state.stack))
-        {
-            const std::optional<Entity> sun = ResolveSunLight(scene);
-            mismatch = sun.has_value() && clock->Read<TimeOfDay>().sun_source.guid != sun->GetGuid();
-        }
-        if (mismatch && !state.warned)
-        {
-            LogWarning("TimeOfDay", "Time Of Day の Sun Source が、Lighting の Sun Source "
-                                    "と別のライトを指している。空と影は Lighting 側に従う");
-        }
-        state.warned = mismatch;
     }
 }

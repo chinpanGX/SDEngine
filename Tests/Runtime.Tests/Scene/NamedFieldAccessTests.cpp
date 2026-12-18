@@ -7,7 +7,7 @@
 #include "Core/Guid.h"
 #include "Scene/NamedFieldAccess.h"
 #include "Scene/Scene.h"
-#include "Scene/TimeOfDay.h"
+#include "TimeOfDay.h"
 #include "Scene/Transform.h"
 
 using SDEngine::Tests::TestGuid;
