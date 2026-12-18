@@ -12,27 +12,24 @@ namespace SDEngine
             switch (event.type)
             {
             case InputEventType::KeyDown:
-                // 押したままのくり返し（オートリピート）は、押した瞬間に数えない。
-                if (!this->frame.down.Test(event.key))
-                {
-                    this->frame.pressed.Set(event.key, true);
-                }
-                this->frame.down.Set(event.key, true);
+                this->Press(event.key);
                 break;
             case InputEventType::KeyUp:
-                this->frame.down.Set(event.key, false);
+                this->Release(event.key);
                 break;
             case InputEventType::MouseDown:
                 if (event.button == MouseButton::Right)
                 {
                     this->frame.right_button = true;
                 }
+                this->Press(MouseButtonKey(event.button));
                 break;
             case InputEventType::MouseUp:
                 if (event.button == MouseButton::Right)
                 {
                     this->frame.right_button = false;
                 }
+                this->Release(MouseButtonKey(event.button));
                 break;
             case InputEventType::MouseMove:
                 if (this->has_position)
@@ -41,6 +38,7 @@ namespace SDEngine
                     this->frame.mouse_delta.y += static_cast<int32_t>(std::lround(event.y - this->last_position.y));
                 }
                 this->last_position = {event.x, event.y};
+                this->frame.mouse_position = this->last_position;
                 this->has_position = true;
                 break;
             case InputEventType::MouseWheel:
@@ -67,9 +65,29 @@ namespace SDEngine
     {
         const InputFrame result = this->frame;
         this->frame.pressed.Clear();
+        this->frame.released.Clear();
         this->frame.mouse_delta = {};
         this->frame.wheel_steps = 0.0f;
         return result;
+    }
+
+    void InputCollector::Press(int32_t key) noexcept
+    {
+        // 押したままのくり返し（オートリピート）は、押した瞬間に数えない。
+        if (!this->frame.down.Test(key))
+        {
+            this->frame.pressed.Set(key, true);
+        }
+        this->frame.down.Set(key, true);
+    }
+
+    void InputCollector::Release(int32_t key) noexcept
+    {
+        if (this->frame.down.Test(key))
+        {
+            this->frame.released.Set(key, true);
+        }
+        this->frame.down.Set(key, false);
     }
 
     void InputCollector::ReleaseAll() noexcept

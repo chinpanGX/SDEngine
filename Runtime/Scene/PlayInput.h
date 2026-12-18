@@ -1,13 +1,29 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 #include "Core/InputCollector.h"
 #include "Core/Math.h"
+#include "Scene/InputAxisSettings.h"
+#include "Scene/InputAxisState.h"
 #include "Scene/PlayState.h"
 
 namespace SDEngine::Scene
 {
+    inline constexpr size_t GAMEPAD_COUNT = 4;
+    // XInput の項目の並び（左トリガー、右トリガー、左スティックの左右、上下、右スティックの左右、上下）。
+    inline constexpr size_t GAMEPAD_AXIS_COUNT = 6;
+
+    // ゲームパッド 1 台の状態。スティックは -1〜1（上と右が正）、トリガーは 0〜1。
+    struct GamepadState
+    {
+        // XInput の wButtons と同じビットの並び。
+        uint16_t buttons = 0;
+        std::array<float, GAMEPAD_AXIS_COUNT> axes{};
+    };
+
     // 再生中の入力。SystemContext::play_input でシステムに渡す。
     // PlayInputSystem が、フレームの初め（Initialization）に collector から写す。再生中で、Game View
     // にフォーカスがあるときだけ値が入り、ほかのときは空（キー、ボタン、移動量、ホイールが 0）。
@@ -31,16 +47,26 @@ namespace SDEngine::Scene
         {
             this->down.Clear();
             this->pressed.Clear();
+            this->released.Clear();
+            this->mouse_position = {};
             this->mouse_delta = {};
             this->wheel_steps = 0.0f;
             this->right_button = false;
+            this->gamepad_pressed = {};
+            this->gamepad_released = {};
+            this->axis_state.Reset();
         }
 
         // Game View の入力をためる所。ランタイムが、フレームごとに Game View の InputQueue の中身を渡す。
         InputCollector collector;
 
+        // キーとマウスのボタン（VK_LBUTTON、VK_RBUTTON、VK_MBUTTON）の状態。
         KeySet down;
         KeySet pressed;
+        // このフレームに離したキーとボタン（離した瞬間だけ真）。
+        KeySet released;
+        // マウスの位置（Game View の画素。左上が原点）。
+        Float2 mouse_position;
         // このフレームのマウスの移動量（画素）。
         Int2 mouse_delta;
         // このフレームのホイールの量（ノッチの数）。
@@ -50,5 +76,19 @@ namespace SDEngine::Scene
         bool has_focus = false;
         // 再生の状態。ランタイムが、システムを回す前に書く。
         PlayState play_state = PlayState::Stopped;
+        // 入力の設定の軸。ランタイムが、起動したときと、入力の設定のファイルが変わったときに入れる。Clear
+        // では変えない。
+        InputAxisSettings axis_settings;
+
+        // ゲームパッドの状態。読む所（とテスト）が、システムを回す前に書く。Clear では変えない。
+        std::array<GamepadState, GAMEPAD_COUNT> gamepads;
+        // このフレームに押した、離したゲームパッドのボタン。PlayInputSystem が、前のフレームとの差から出す。
+        std::array<uint16_t, GAMEPAD_COUNT> gamepad_pressed{};
+        std::array<uint16_t, GAMEPAD_COUNT> gamepad_released{};
+        std::array<uint16_t, GAMEPAD_COUNT> gamepad_previous_buttons{};
+        // 軸の値。PlayInputSystem が、読めるフレームごとに進める。
+        InputAxisState axis_state;
+        // 再生中（コマ送りのフレームを含む）で、Game View にフォーカスがあるか。Input は、真のときだけ読む。
+        bool readable = false;
     };
 }

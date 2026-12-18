@@ -92,6 +92,14 @@ public static partial class CliApp
         {
             ["build"] = new("Build the C++ scripts under Assets/ without the editor", "", 0, s_noOptions, ScriptVerbs.Build),
         },
+        ["input"] = new(StringComparer.Ordinal)
+        {
+            ["create"] = new("Create the input settings asset with its .meta (always Assets/Settings/InputManager.asset)", "<folder>", 1, s_noOptions, InputVerbs.Create),
+            ["list"] = new("List the axes of the input settings", "[<asset>]", 0, s_noOptions, InputVerbs.List),
+            ["set"] = new("Set a field of an axis (YAML field name)", "[<asset>] <axis-index>.<field> <value>", 2, s_noOptions, InputVerbs.Set),
+            ["add"] = new("Add an empty axis at the end", "[<asset>]", 0, new Dictionary<string, bool> { ["name"] = true }, InputVerbs.Add),
+            ["remove"] = new("Remove an axis", "[<asset>] <axis-index>", 1, s_noOptions, InputVerbs.Remove),
+        },
     };
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
@@ -123,7 +131,7 @@ public static partial class CliApp
             or SceneYamlException or SceneMigrationException or JsonException or MaterialException
             // 次の 3 つは Volume Profile の文書が投げる（読めない、型情報と合わない値、無いオーバーライドかパラメータ）。
             or VolumeProfileException or ArgumentException or KeyNotFoundException
-            or RenderPipelineAssetException)
+            or RenderPipelineAssetException or InputManagerAssetException)
         {
             error.Write(OneLine(e.Message) + "\n");
             return 1;

@@ -33,6 +33,10 @@ public sealed class AssetFactory(AssetDatabase database, SchemaDocument schema)
         {
             return CreateScript(kind, folderPath, directory, AssetNaming.ToCppIdentifier(name ?? defaultName, defaultName));
         }
+        if (kind == AssetKind.InputManager)
+        {
+            return CreateInputManager();
+        }
         var unique = AssetNaming.MakeUnique(directory, name ?? defaultName, extension);
         var path = folderPath + "/" + unique + extension;
         var full = database.FullPath(path);
@@ -77,6 +81,19 @@ public sealed class AssetFactory(AssetDatabase database, SchemaDocument schema)
         File.WriteAllText(database.FullPath(source), NewAssetTemplates.ScriptComponentSource(unique));
         Track(source, database.FullPath(source));
         return Track(header, database.FullPath(header));
+    }
+
+    // Runtime は決まった場所の 1 つだけを読むので、置き場所と名前は固定し、あれば上書きせずにそれを返す。
+    private CreatedAsset CreateInputManager()
+    {
+        var path = RenderPipelineAssetLocator.SettingsFolder + "/" + InputManagerAssetSerializer.FileName;
+        var full = database.FullPath(path);
+        if (!File.Exists(full))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            new InputManagerAssetDocument(full).Save();
+        }
+        return Track(path, full);
     }
 
     private CreatedAsset Track(string path, string full)

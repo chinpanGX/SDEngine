@@ -8,4 +8,5 @@ public enum AssetKind
     Material,
     ScriptComponent,
     ScriptSystem,
+    InputManager,
 }

@@ -50,8 +50,12 @@ namespace SDEngine
         KeySet down;
         // このフレームに押したキー（押した瞬間だけ真）。
         KeySet pressed;
+        // このフレームに離したキー（離した瞬間だけ真）。
+        KeySet released;
         // このフレームのマウスの移動量（画素）。
         Int2 mouse_delta;
+        // 最後に届いたマウスの位置（描画先の画素）。
+        Float2 mouse_position;
         // このフレームのホイールの量（ノッチの数）。
         float wheel_steps = 0.0f;
         // 右ボタンを押したままか。
@@ -59,6 +63,21 @@ namespace SDEngine
         // ウィンドウがキーボードのフォーカスを持っているか。
         bool has_focus = false;
     };
+
+    // マウスのボタンを、キーと同じ KeySet で持つときの値（Windows の VK_LBUTTON、VK_RBUTTON、VK_MBUTTON と同じ）。
+    [[nodiscard]] constexpr int32_t MouseButtonKey(MouseButton button) noexcept
+    {
+        switch (button)
+        {
+        case MouseButton::Left:
+            return 0x01;
+        case MouseButton::Right:
+            return 0x02;
+        case MouseButton::Middle:
+            return 0x04;
+        }
+        return 0;
+    }
 
     // InputQueue から取り出した入力を、フレームごとの値にまとめる。
     // 固定の大きさの状態だけを持ち、確保しない。メインスレッドで使う。
@@ -70,11 +89,14 @@ namespace SDEngine
         // FocusLost と Reset は、押したままのキーと右ボタンを離したことにする（WM_KEYUP が届かないため）。
         void Collect(std::span<const InputEvent> events) noexcept;
 
-        // たまった値を返し、フレームごとの値（pressed、mouse_delta、wheel_steps）を 0 に戻す。
+        // マウスのボタンは、MouseButtonKey の値のキーとしても down、pressed、released に入れる。
+        // たまった値を返し、フレームごとの値（pressed、released、mouse_delta、wheel_steps）を 0 に戻す。
         // 押したままのキー、右ボタン、フォーカスは残す。フレームに 1 回呼ぶ。
         [[nodiscard]] InputFrame TakeFrame() noexcept;
 
       private:
+        void Press(int32_t key) noexcept;
+        void Release(int32_t key) noexcept;
         void ReleaseAll() noexcept;
 
         InputFrame frame;

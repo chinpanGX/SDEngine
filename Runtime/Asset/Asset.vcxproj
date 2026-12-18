@@ -176,6 +176,7 @@
     <ClCompile Include="BuiltinAssets.cpp" />
     <ClCompile Include="BuiltinPrimitives.cpp" />
     <ClCompile Include="MaterialLoader.cpp" />
+    <ClCompile Include="InputManagerFile.cpp" />
     <ClCompile Include="RenderPipelineAssetLoader.cpp" />
     <ClCompile Include="MeshCompare.cpp" />
     <ClCompile Include="ModelData.cpp" />
@@ -197,6 +198,7 @@
     <ClInclude Include="LitMaterialDesc.h" />
     <ClInclude Include="MaterialLoader.h" />
     <ClInclude Include="RenderPipelineAssetDesc.h" />
+    <ClInclude Include="InputManagerFile.h" />
     <ClInclude Include="RenderPipelineAssetLoader.h" />
     <ClInclude Include="MeshCompare.h" />
     <ClInclude Include="ModelData.h" />

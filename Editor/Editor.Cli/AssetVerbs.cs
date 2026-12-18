@@ -119,13 +119,13 @@ public static class AssetVerbs
         return new JsonObject { ["assets"] = assets };
     }
 
-    private static AssetDatabase RequireDatabase(CliContext context)
+    internal static AssetDatabase RequireDatabase(CliContext context)
     {
         return context.Database ?? throw new CliException($"Assets/ が無い: {context.ProjectRoot}");
     }
 
     // 引数のパスを、資産の表のパスの形（プロジェクトからの相対、「/」区切り）にする。プロジェクトの外は失敗。
-    private static string Relative(CliContext context, string path)
+    internal static string Relative(CliContext context, string path)
     {
         var relative = context.Display(context.Resolve(path));
         return relative == ".." || relative.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(relative)
@@ -149,7 +149,7 @@ public static class AssetVerbs
         return AssetJson(path, database.TryGetGuid(path, out var guid) ? guid : null);
     }
 
-    private static JsonObject AssetJson(string path, AssetGuid? guid)
+    internal static JsonObject AssetJson(string path, AssetGuid? guid)
     {
         return new JsonObject { ["path"] = path, ["guid"] = guid?.ToString() };
     }

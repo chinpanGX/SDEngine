@@ -174,7 +174,8 @@ public partial class MainWindow : Window
             Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog, materials, assetSelection,
             path => _pipelineDocument is not null && IsSameFile(_pipelineDocument.Path, path, repositoryRoot) ? _pipelineDocument : null,
             (path, index) => OpenVrmMaterial(repositoryRoot, path, index, connection.Channel, assetCatalog),
-            playValues, pathOfGuid, prefabOverrides);
+            playValues, pathOfGuid, prefabOverrides,
+            path => OpenInputManager(repositoryRoot, path));
         // モデルのドラッグ配置:ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
         // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す。
         RuntimeRequiredGuard? runtimeGuard = null;
@@ -456,6 +457,36 @@ public partial class MainWindow : Window
         catch (Exception exception) when (exception is RenderPipelineAssetException or IOException)
         {
             Trace.TraceError($"Render Pipeline Asset を読めない: {path}: {exception.Message}");
+            return null;
+        }
+    }
+
+    private readonly Dictionary<string, InputManagerAssetDocument> _inputManagers = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 入力の設定の <c>.asset</c> を開く。ファイルごとに 1 つの文書を持ち、未保存の一覧に載せる。別の種類の <c>.asset</c> と、読めないときは null。
+    /// Runtime はファイルの変更を監視して読み直すので、送り手は作らない。
+    /// </summary>
+    private InputManagerAssetDocument? OpenInputManager(string? repositoryRoot, string path)
+    {
+        var full = Path.IsPathRooted(path) || repositoryRoot is null ? path : Path.Combine(repositoryRoot, path);
+        if (_inputManagers.TryGetValue(full, out var opened))
+        {
+            return opened;
+        }
+        try
+        {
+            if (InputManagerAssetSerializer.TryReadFile(full) is not { } document)
+            {
+                return null;
+            }
+            _inputManagers.Add(full, document);
+            DirtyAssets.Register(document);
+            return document;
+        }
+        catch (Exception exception) when (exception is InputManagerAssetException or IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceError($"入力の設定を読めない: {full}: {exception.Message}");
             return null;
         }
     }

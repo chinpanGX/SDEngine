@@ -84,6 +84,7 @@
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/GuidTextureTable.h"
 #include "RenderPipeline/ShaderHotReload.h"
+#include "Scene/GamepadPoller.h"
 #include "Scene/PlayController.h"
 #include "Scene/PlayInput.h"
 #include "Scene/EntityInfo.h"
@@ -190,6 +191,7 @@ namespace SDEngine::App
         uint32_t frame = 0;
         Clock::time_point previous_frame = Clock::now();
         SDEngine::Scene::PlayInput play_input;
+        SDEngine::Scene::GamepadPoller gamepad_poller;
         while (options.frame_count == 0 || frame < options.frame_count)
         {
             editor.SetHeartbeatFrameIndex(static_cast<int32_t>(frame));
@@ -221,6 +223,7 @@ namespace SDEngine::App
             scheduler.BeginFrame();
             // Game View の入力（InjectInput）を、再生中の入力に渡す。
             play_input.collector.Collect(camera_service.DrainGameInput());
+            gamepad_poller.Poll(play_input.gamepads);
             play_input.play_state = play_controller.GetState();
             system_runner.Run(scene_holder.Get(), play_controller.BeginFrame(), &play_input);
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
