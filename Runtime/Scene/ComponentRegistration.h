@@ -15,6 +15,14 @@
 #include "Scene/ComponentRegistry.h"
 #include "Scene/Entity.h"
 
+// スクリプトの DLL のビルドだけが SDENGINE_SCRIPT を定義する。登録の書き方を組み込みと同じにするため、
+// 印はマクロの引数にせず、ビルドの定義から決める。
+#if defined(SDENGINE_SCRIPT)
+#define SDENGINE_DETAIL_IS_SCRIPT true
+#else
+#define SDENGINE_DETAIL_IS_SCRIPT false
+#endif
+
 namespace SDEngine::Scene
 {
     // 型 T を、Core の TypeRegistry（型情報）と Scene の ComponentRegistry（操作）に登録する。
@@ -25,12 +33,13 @@ namespace SDEngine::Scene
     {
       public:
         ComponentRegistration(std::string_view type_name, std::string_view category, ClassId class_id,
-                              bool runtime_only, std::vector<FieldInfo> fields)
+                              bool runtime_only, bool is_script, std::vector<FieldInfo> fields)
         {
             ComponentTypeInfo info;
             info.type_name = std::string(type_name);
             info.category = std::string(category);
             info.runtime_only = runtime_only;
+            info.is_script = is_script;
             info.class_id = static_cast<int32_t>(class_id);
             info.fields = std::move(fields);
             info.default_to_json = [name = std::string(type_name)]() {
@@ -99,11 +108,12 @@ namespace SDEngine::Scene
     namespace                                                                                                          \
     {                                                                                                                  \
         [[maybe_unused]] const ::SDEngine::Scene::ComponentRegistration<Type> SDENGINE_DETAIL_CONCAT(                  \
-            sd_component_registration_, __COUNTER__)(#Type, category, class_id, false, []() {                          \
-            using SdSelf = Type;                                                                                       \
-            [[maybe_unused]] constexpr bool SdAllowJson = false;                                                       \
-            return std::vector<::SDEngine::FieldInfo>{__VA_ARGS__};                                                    \
-        }());                                                                                                          \
+            sd_component_registration_, __COUNTER__)(#Type, category, class_id, false, SDENGINE_DETAIL_IS_SCRIPT,      \
+                                                     []() {                                                            \
+                                                         using SdSelf = Type;                                          \
+                                                         [[maybe_unused]] constexpr bool SdAllowJson = false;          \
+                                                         return std::vector<::SDEngine::FieldInfo>{__VA_ARGS__};       \
+                                                     }());                                                             \
     }
 
 // 保存と digest の対象外で、フィールドを持たないコンポーネントを登録する（EntityGuid など）。
@@ -111,5 +121,6 @@ namespace SDEngine::Scene
     namespace                                                                                                          \
     {                                                                                                                  \
         [[maybe_unused]] const ::SDEngine::Scene::ComponentRegistration<Type> SDENGINE_DETAIL_CONCAT(                  \
-            sd_component_registration_, __COUNTER__)(#Type, "", class_id, true, std::vector<::SDEngine::FieldInfo>{}); \
+            sd_component_registration_, __COUNTER__)(#Type, "", class_id, true, SDENGINE_DETAIL_IS_SCRIPT,             \
+                                                     std::vector<::SDEngine::FieldInfo>{});                            \
     }

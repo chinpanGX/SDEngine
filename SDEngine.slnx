@@ -23,6 +23,7 @@
     <Project Path="Tools/ProtocolGen/ProtocolGen.csproj" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="Tests/Runtime.Tests/ScriptFixture/ScriptFixture.vcxproj" Id="b7c4d2e1-5a3f-4c8b-9e6d-2f1a0b3c4d5e" />
     <Project Path="Tests/Runtime.Tests/Runtime.Tests.vcxproj" Id="8469f752-d446-4a18-8a56-1fdf1d90f924" />
     <Project Path="Tests/Editor.Tests/Editor.Tests.csproj" />
     <Project Path="Tests/Editor.UiTests/Editor.UiTests.csproj" />

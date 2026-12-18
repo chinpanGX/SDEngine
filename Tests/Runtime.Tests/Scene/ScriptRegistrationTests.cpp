@@ -1,0 +1,101 @@
+#include <algorithm>
+#include <string>
+
+#include <Windows.h>
+
+#include <doctest/doctest.h>
+#include <nlohmann/json.hpp>
+
+#include "Core/Guid.h"
+#include "Core/Reflection/TypeRegistry.h"
+#include "Scene/ComponentRegistry.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Scene.h"
+#include "Scene/SceneLoader.h"
+#include "Scene/SceneWriter.h"
+#include "Scene/SystemRegistry.h"
+#include "Scene/SystemSchedule.h"
+#include "Scene/Transform.h"
+
+namespace
+{
+    // 同じ名前の登録は 2 回できないので、DLL を読むのはプロセスで 1 回だけにする。DLL は外さない。
+    bool LoadScriptFixture()
+    {
+        static const HMODULE module = LoadLibraryA("ScriptFixture.dll");
+        return module != nullptr;
+    }
+}
+
+TEST_CASE("ScriptRegistration: a component from a script DLL is registered like a built-in one and marked as script")
+{
+    REQUIRE(LoadScriptFixture());
+
+    const auto info = SDEngine::TypeRegistry::Get().FindComponent("FixtureComponent");
+    REQUIRE(info.has_value());
+    CHECK(info->get().is_script);
+    CHECK(info->get().category == "Script");
+    CHECK(info->get().fields.size() == 3);
+    CHECK(info->get().default_to_json() == nlohmann::json{{"speed", 1.5f}, {"count", 3}, {"label", "fixture"}});
+    CHECK(SDEngine::Scene::ComponentRegistry::Get().Find("FixtureComponent").has_value());
+
+    // 組み込みと、テストの exe の中のコンポーネントには、印が付かない。
+    for (const char* name : {"Transform", "TestPose"})
+    {
+        CAPTURE(name);
+        const auto other = SDEngine::TypeRegistry::Get().FindComponent(name);
+        REQUIRE(other.has_value());
+        CHECK_FALSE(other->get().is_script);
+    }
+}
+
+TEST_CASE("ScriptRegistration: a system from a script DLL appears in the schedule at the specified position")
+{
+    REQUIRE(LoadScriptFixture());
+
+    const auto& systems = SDEngine::Scene::SystemRegistry::Get();
+    REQUIRE(systems.Find("FixtureSystem").has_value());
+    const auto schedule = SDEngine::Scene::BuildSchedule(systems.GetSystems());
+    REQUIRE(schedule.has_value());
+    const auto order = schedule->GetOrder(SDEngine::FrameTiming::Simulation);
+    const auto transform = std::ranges::find(order, "TransformSystem");
+    const auto fixture = std::ranges::find(order, "FixtureSystem");
+    const auto dummy = std::ranges::find(order, "TestDummySystem");
+    REQUIRE(transform != order.end());
+    REQUIRE(fixture != order.end());
+    REQUIRE(dummy != order.end());
+    CHECK(transform < fixture);
+    CHECK(fixture < dummy);
+}
+
+TEST_CASE("ScriptRegistration: RoundTrip of an entity with a script component through the scene file is identical")
+{
+    REQUIRE(LoadScriptFixture());
+    const auto found = SDEngine::Scene::ComponentRegistry::Get().Find("FixtureComponent");
+    REQUIRE(found.has_value());
+    const SDEngine::Scene::ComponentOps& operations = found->get();
+
+    SDEngine::Scene::Scene scene;
+    const SDEngine::Guid guid = *SDEngine::Guid::Parse("00000000000000000000000000000001");
+    const auto entity = scene.CreateEntity(guid);
+    REQUIRE(entity.has_value());
+    entity->Add(SDEngine::Scene::EntityInfo{.name = "scripted"});
+    entity->Add(SDEngine::Scene::Transform{});
+    // 型は DLL の中にあるので、名前で引いた操作から付ける。
+    const nlohmann::json value = {{"speed", 2.5f}, {"count", 7}, {"label", "a \"quoted\" label"}};
+    REQUIRE(operations.AddFromJson(*entity, value).has_value());
+    REQUIRE(operations.Has(*entity));
+
+    const auto text = SDEngine::Scene::WriteSceneYaml(scene);
+    REQUIRE(text.has_value());
+
+    SDEngine::Scene::Scene loaded;
+    const auto result = SDEngine::Scene::LoadSceneYaml(loaded, *text);
+    INFO((result.has_value() ? std::string() : result.error().message));
+    REQUIRE(result.has_value());
+    const auto loaded_entity = loaded.FindEntity(guid);
+    REQUIRE(loaded_entity.has_value());
+    REQUIRE(operations.Has(*loaded_entity));
+    CHECK(operations.ToJson(*loaded_entity) == value);
+    CHECK(*SDEngine::Scene::WriteSceneYaml(loaded) == *text);
+}
