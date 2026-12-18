@@ -14,6 +14,7 @@
 #include "Scene/Component.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/Entity.h"
+#include "Scene/Scene.h"
 
 // スクリプトの DLL のビルドだけが SDENGINE_SCRIPT を定義する。登録の書き方を組み込みと同じにするため、
 // 印はマクロの引数にせず、ビルドの定義から決める。
@@ -87,7 +88,12 @@ namespace SDEngine::Scene
                     entity.Get<T>() = std::move(component);
                     return {};
                 };
+                table.read_pointer = [](const Entity& entity) -> const void* { return &entity.Read<T>(); };
+                table.write_pointer = [](const Entity& entity) -> void* { return &entity.Get<T>(); };
             }
+            table.collect = [](Scene& scene, std::vector<Entity>& out) {
+                scene.ForEach<T>([&out](Entity entity) { out.push_back(entity); });
+            };
             return table;
         }
 

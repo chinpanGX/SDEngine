@@ -29,6 +29,9 @@ namespace SDEngine::Scene
             std::function<nlohmann::json(const Entity&)> to_json;
             std::function<Result<void, FieldError>(const Entity&, const nlohmann::json&)> add_from_json;
             std::function<Result<void, FieldError>(const Entity&, const nlohmann::json&)> set_from_json;
+            std::function<const void*(const Entity&)> read_pointer;
+            std::function<void*(const Entity&)> write_pointer;
+            std::function<void(Scene&, std::vector<Entity>&)> collect;
         };
 
         // 追加、削除、書き換えができない型（EntityGuid）の処理。追加と削除と書き換えはバグとして止め、書き出しは空のオブジェクト。
@@ -53,6 +56,16 @@ namespace SDEngine::Scene
         // value に書いてあるフィールドだけを書き込む。失敗したときは、どのフィールドも変えない。
         // 持っていない型を渡すのはバグとして止める。
         [[nodiscard]] Result<void, FieldError> SetFromJson(const Entity& entity, const nlohmann::json& value) const;
+
+        // 実体へのポインタ（型情報の FieldInfo の read と write に渡す）。JSON を作らずに 1
+        // つのフィールドを触るために使う。 ReadPointer は世代番号を進めず、WritePointer は進める。寿命は
+        // Entity::Read、Entity::Get と同じ。
+        // 持っていない型と、書き換えができない型（EntityGuid）を渡すのはバグとして止める。
+        [[nodiscard]] const void* ReadPointer(const Entity& entity) const;
+        [[nodiscard]] void* WritePointer(const Entity& entity) const;
+
+        // この型を持つエンティティを、型が追加された順に out の後ろへ足す。out に空きがあれば、ヒープを確保しない。
+        void Collect(Scene& scene, std::vector<Entity>& out) const;
 
       private:
         std::string type_name;

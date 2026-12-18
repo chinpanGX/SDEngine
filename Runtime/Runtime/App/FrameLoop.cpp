@@ -8,9 +8,9 @@
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/FrameSetup.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Runtime/TimeOfDayFields.h"
+#include "Scene/NamedFieldAccess.h"
 #include "Scene/PlayState.h"
-#include "Scene/TimeOfDay.h"
-#include "Scene/TimeOfDaySystem.h"
 
 namespace SDEngine::App
 {
@@ -247,9 +247,11 @@ namespace SDEngine::App
                 sender->Reset();
                 return;
             }
-            if (const auto clock = Scene::FindFirstTimeOfDay(scene, context.debug.play_values_stack))
+            using namespace TimeOfDayFields;
+            const auto clock = Scene::FindFirstWithComponent(scene, COMPONENT, context.debug.play_values_stack);
+            if (const auto time = clock ? Scene::ReadFloatField(*clock, COMPONENT, TIME) : std::nullopt)
             {
-                sender->Update(FrameClock::now(), clock->GetGuid(), clock->Read<Scene::TimeOfDay>().time);
+                sender->Update(FrameClock::now(), clock->GetGuid(), *time);
             }
         }
 
