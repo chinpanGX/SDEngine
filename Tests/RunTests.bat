@@ -373,6 +373,12 @@ rem runs on the self-hosted GPU runner with contents: read, one concurrency grou
 pwsh -NoProfile -File "%ROOT%\Tests\Check-ScheduledWorkflow.ps1" > "%BUILD%\scheduled-workflow-check.txt" 2>&1
 call :record "L1 scheduled workflow (Check-ScheduledWorkflow.ps1)"
 type "%BUILD%\scheduled-workflow-check.txt" >> "%LOG%"
+rem Tests/Check-TestRunner.ps1: Install-TestRunner.ps1 -Check reports runner online, label sdengine-gpu,
+rem fork PR approval all_external_contributors and no scheduled task (fake gh and schtasks, no network).
+>> "%LOG%" echo ===== L1 test runner =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-TestRunner.ps1" > "%BUILD%\test-runner-check.txt" 2>&1
+call :record "L1 test runner (Check-TestRunner.ps1)"
+type "%BUILD%\test-runner-check.txt" >> "%LOG%"
 
 rem Tools/AssetConvert/test_bvh_to_vrma.py: BVH to VRM Animation conversion, fit reference and key edits
 rem (range, stretch, ping-pong, in place). Uses py -3 or python; a SKIP with the reason when neither is found.

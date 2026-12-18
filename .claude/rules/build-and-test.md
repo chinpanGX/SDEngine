@@ -28,6 +28,8 @@
 
 全体のテストと候補のコミット、その PR のマージは、`Tools/Run-ScheduledTests.ps1` が平日 11:00 に行う（D-PH-76）。全体のテストは、Debug、Release、画像テスト、毎フレームのヒープ確保。タスク スケジューラへの登録は `-Register`、外すのは `-Unregister`。`-Force` を付けると、`main` が前の実行から進んでいなくても実行する。結果は `Build/scheduled-results.txt`。
 
+定期テストを動かす self-hosted runner は、`pwsh -NoProfile -File Tools/Install-TestRunner.ps1` で入れる（FR-TST-08）。runner は `C:\actions-runner\sdengine` に入り、ラベル `sdengine-gpu` で登録される。Windows のサービスにはしない。スタートアップのフォルダの `SDEngine test runner.cmd` が、ログオンしたときに `run.cmd` を対話のプロセスとして起動する。版は、入れるときの最新の Arm64 版。登録は、利用者が `!` で実行する。Claude Code からは実行しない。`-Check` を付けると、次の 4 つを `OK:` か `FAIL:` の 1 行ずつで出す。runner が online、ラベルに `sdengine-gpu`、fork の PR の承認の設定が `all_external_contributors`、タスク スケジューラに `SDEngine scheduled tests` が無い。FAIL があれば、終了コード 1。`-Check` の判定は、`Tests/Check-TestRunner.ps1`（`RunTests.bat` の L1）が偽の `gh` と `schtasks` で確かめる。
+
 絞り方:
 
 - ビルド: `pwsh -NoProfile -File Tools/sd.ps1 build -Project <名前>`（`.vcxproj` か `.csproj` の名前。例: `Core`、`Editor.Core`）。
