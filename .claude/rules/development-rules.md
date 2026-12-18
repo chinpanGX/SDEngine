@@ -116,7 +116,7 @@ paths:
 | 項目 | 内容 | 状態 |
 |---|---|---|
 | 作業するブランチ | **実装は、実装計画のまとまり（1 ファイル）ごとのブランチ `impl/<ファイルの番号>` で行う。** docs の作業（決定、仕様書、実装計画）は `main` で直接行う（D-ENV-12。D-ENV-11 を置き換え） | 確定 |
-| 作業する場所 | 実装担当は割り当てられた worktree とその `Build/` を使い回す。worktree は、新しく作らない。消さない。ブランチの切り替え、`main` の取り込み、要る submodule だけの更新は、`Tools/Use-Worktree.ps1 -Slot <1-4> -Branch <枝名>` で行う。状態は、`-List` で見る（D-PH-43）。場所と同時実行数は、下の「並列の実装」に従う。ブランチは、「並列のブランチ」に従う。docs は `C:\Work\SDEngine` の `main` で編集する | 確定 |
+| 作業する場所 | 実装担当は割り当てられた worktree とその `Build/` を使い回す。worktree は、新しく作らない。消さない。ブランチの切り替え、`origin/main` の取り込み、要る submodule だけの更新は、`Tools/Use-Worktree.ps1 -Slot <1-4> -Branch <枝名>` で行う。状態は、`-List` で見る（D-PH-43）。場所と同時実行数は、下の「並列の実装」に従う。ブランチは、「並列のブランチ」に従う。docs は `C:\Work\SDEngine` の `main` で編集する | 確定 |
 | 並列の実装 | worktree は 4 つまで（`C:\Work\SDEngine-impl`〜`C:\Work\SDEngine-impl4`）。1 つの worktree では、同時に 1 つの要件だけを作る（D-PH-34、D-PH-35） | 確定 |
 | 並列にしてよい要件 | 次をすべて満たすもの: (1) 互いに依存しない。作業の計画の「先に要るもの」が、その worktree のブランチで、どれも「未着手」でない。「先に要るもの」が無ければ、本文で表の前にある ID を使う。`pwsh -NoProfile -File Tools/Docs/Get-PlanReady.ps1 -Root <worktree> -Exclude <ほかの worktree で作っている ID>` で出す。(2) 同じファイルやクラスを新しく作らない。同じところを大きく書き換えない。これは、作業の計画の「作るファイルとクラス」で確かめる。登録の行を足すだけの共有のファイル（`.vcxproj`、`.csproj`、`App.xaml.cs`、`main.cpp`、`CommandLine.cpp`、`RunTests.bat`、`protocol.json` など）は、両方が触ってもよい。衝突は、両方の行を残して解く。(3) 同じ作業の単位の要件を、別々の worktree に分けない。作業の単位は、まとまりのファイルの「作業の単位」の節にある（D-PH-56）。単位をまたぐ並列は、(1) と (2) を満たすときだけにする。同じファイルを変える要件は、`pwsh -NoProfile -File Tools/Docs/Get-PlanFileOverlap.ps1 -Group <番号>` で出す | 確定 |
 | 並列のブランチ | 同じまとまりを 2 つ以上の worktree で作るときは、`impl/<番号>` と `impl/<番号><英字>`（例: `impl/03b`）に分ける。このときは、要件をコミットした区切りごとに、互いに `git merge` で取り込む。先のまとまりを作るときは、先に要るもののあるブランチを取り込んでから作る。`main` へのマージは 1 つずつ | 確定 |

@@ -35,7 +35,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 まとまり（`work/実装計画/未完了/<番号>_<名前>.md`）ごとに行う。
 
-1. **ブランチ:** `pwsh -NoProfile -File Tools/Use-Worktree.ps1 -Slot <1-4> -Branch <割り当てた枝名>`（D-PH-43）。このスクリプトは、worktree が無ければ作る。worktree があれば、ブランチを切り替える（ブランチが無ければ main から作る）。そして、`main` を取り込む。要る submodule だけを更新する。`Build/` は残るので、次のビルドは差分で済む。`BUSY`（未コミットの変更がある）なら触らずに、別の slot を使う。`MERGE CONFLICT` なら §3 の 2 と同じに解く。
+1. **ブランチ:** `pwsh -NoProfile -File Tools/Use-Worktree.ps1 -Slot <1-4> -Branch <割り当てた枝名>`（D-PH-43）。このスクリプトは、worktree が無ければ作る。worktree があれば、ブランチを切り替える（ブランチが無ければ `origin/main` から作る）。そして、`git fetch origin` のあとに `origin/main` を取り込む。要る submodule だけを更新する。`Build/` は残るので、次のビルドは差分で済む。`BUSY`（未コミットの変更がある）なら触らずに、別の slot を使う。`MERGE CONFLICT` なら §3 の 2 と同じに解く。
 2. **作業の計画が骨組みなら詳しくする**（04〜15。README の「詳細」の形）。Opus のサブエージェントを、1 つ起動する。そのサブエージェントに、次を渡して書かせる。そのまとまりの要件の作業の計画のファイルの一覧、仕様書、`.claude/rules/spec-writing.md` と README の「詳細」の決まり。決まっていないことは、書かずに「確認したいこと」に残させる。**`main`（`C:\Work\SDEngine`）で**書く。`Test-PlanOrder.ps1`、`Update-DocsIndex.ps1`、`Test-Docs.ps1` を通す。そのファイルだけを、`main` にコミットする。そのあと、worktree で `git merge main`。
 3. **確認したいことを片付ける:** `pwsh -NoProfile -File Tools/Docs/Get-PlanQuestions.ps1 -Group <番号>`。それぞれ、決定記録、仕様書、`.claude/rules/` で答えが決まるかを調べる。決まるものは、作業の計画に、その答えと根拠の ID を書く。**決まらないものを自分で決めない。** その要件と、それに依存する要件は、保留にする。保留は、`Set-PlanStatus.ps1 -Id <ID> -Status 未着手 -Note "保留: <理由>"`（下の「状態の書き換え」）で、補足に書く（development-rules §1）。
 4. **任意の要件**（D-PH-22）: FR-RND-09、FR-RND-10、FR-DBG-12、FR-GI-07-SER は、ほかの要件と同じに作る。受け入れ条件は、`work/仕様書/任意/描画.md` にある。FR-GI-08 は作らない。補足は、「保留: 作らない（D-PH-22）」のままにする。

@@ -343,6 +343,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-Hooks.ps1" > "%BUILD%\hooks-check.txt"
 call :record "L1 hooks (Check-Hooks.ps1)"
 type "%BUILD%\hooks-check.txt" >> "%LOG%"
 
+rem Tests/Check-UseWorktree.ps1: Use-Worktree.ps1 fetches origin and merges origin/main (temporary repo and bare origin).
+>> "%LOG%" echo ===== L1 use worktree =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-UseWorktree.ps1" > "%BUILD%\use-worktree-check.txt" 2>&1
+call :record "L1 use worktree (Check-UseWorktree.ps1)"
+type "%BUILD%\use-worktree-check.txt" >> "%LOG%"
+
 rem Tools/AssetConvert/test_bvh_to_vrma.py: BVH to VRM Animation conversion, fit reference and key edits
 rem (range, stretch, ping-pong, in place). Uses py -3 or python; a SKIP with the reason when neither is found.
 set "PYCMD="
