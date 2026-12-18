@@ -52,8 +52,7 @@ public static class ScriptVerbs
 #else
         const ScriptBuildConfiguration configuration = ScriptBuildConfiguration.Release;
 #endif
-        var library = Path.Combine(repositoryRoot, "Build", "bin", configuration.ToString(), "SDEngine.lib");
-        var environment = new ScriptBuildEnvironment([Path.Combine(repositoryRoot, "Runtime")], library, configuration);
+        var environment = ScriptBuildEnvironment.FromRepository(repositoryRoot, configuration);
         return new ScriptBuilder(new VswhereBuildToolsLocator(), environment,
             new ScriptSchemaGenerator(Path.Combine(RenderVerbs.RuntimeDirectory, "Runtime.exe")));
     }

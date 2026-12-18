@@ -54,6 +54,9 @@ public sealed class CliAppTests
     public void SaveWithoutChangesMatchesEveryCurrentScene()
     {
         using var host = new CliTestHost();
+        // time_of_day_basic.scene は、Time Of Day を .h の GUID で指す。プロジェクトに .h が無いと型を引けず、
+        // コンポーネントの fileID（型の名前から作る）が変わるので、スクリプトのあるプロジェクトにする。
+        SampleScenes.WriteTimeOfDayScriptSchema(host.Root);
         foreach (var name in CurrentScenes)
         {
             var source = Path.Combine(ScenesFolder, name);

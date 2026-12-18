@@ -1,5 +1,7 @@
-#include "pch.h"
-#include "Scene/TimeOfDaySystem.h"
+#include "TimeOfDaySystem.h"
+
+#include <cstdint>
+#include <string_view>
 
 #include <DirectXMath.h>
 
@@ -9,10 +11,11 @@
 #include "Scene/Light.h"
 #include "Scene/NamedFieldAccess.h"
 #include "Scene/Scene.h"
+#include "Scene/SunLight.h"
 #include "Scene/SystemRegistry.h"
-#include "Scene/TimeOfDay.h"
-#include "Scene/TimeOfDayMath.h"
 #include "Scene/Transform.h"
+#include "TimeOfDay.h"
+#include "TimeOfDayMath.h"
 
 namespace SDEngine::Scene
 {
@@ -59,6 +62,22 @@ namespace SDEngine::Scene
     void SetFixedTimeOfDay(Scene& scene, float time)
     {
         SetFixedFloatField(scene, TYPE_NAME, TIME_FIELD, time);
+    }
+
+    void CheckSunSourceMismatch(Scene& scene, SunSourceMismatchState& state)
+    {
+        bool mismatch = false;
+        if (const std::optional<Entity> clock = FindFirstTimeOfDay(scene, state.stack))
+        {
+            const std::optional<Entity> sun = ResolveSunLight(scene);
+            mismatch = sun.has_value() && clock->Read<TimeOfDay>().sun_source.guid != sun->GetGuid();
+        }
+        if (mismatch && !state.warned)
+        {
+            LogWarning("TimeOfDay", "Time Of Day の Sun Source が、Lighting の Sun Source "
+                                    "と別のライトを指している。空と影は Lighting 側に従う");
+        }
+        state.warned = mismatch;
     }
 
     void TimeOfDaySystem::Update(SystemContext& context)

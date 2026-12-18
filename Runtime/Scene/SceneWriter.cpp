@@ -26,7 +26,8 @@ namespace SDEngine::Scene
         }
 
         Asset::SceneDocumentData MakeComponentDocument(const Guid& guid, const ComponentTypeInfo& info,
-                                                       std::string fields_yaml)
+                                                       std::string fields_yaml,
+                                                       const ScriptGuidSource& script_guids = {})
         {
             const bool is_script = info.class_id == static_cast<int32_t>(ClassId::Script);
             Asset::SceneDocumentData document;
@@ -38,13 +39,17 @@ namespace SDEngine::Scene
             if (is_script)
             {
                 document.type_name = info.type_name;
+                if (script_guids)
+                {
+                    document.script_guid = script_guids(info.type_name);
+                }
             }
             document.fields_yaml = std::move(fields_yaml);
             return document;
         }
     }
 
-    Result<std::string, SceneLoadError> WriteSceneYaml(Scene& scene)
+    Result<std::string, SceneLoadError> WriteSceneYaml(Scene& scene, const ScriptGuidSource& script_guids)
     {
         const ComponentTypeInfo& entity_info_type = TypeRegistry::Get().FindComponent(ENTITY_INFO_TYPE)->get();
         const ComponentTypeInfo& transform_type = TypeRegistry::Get().FindComponent(TRANSFORM_TYPE)->get();
@@ -139,7 +144,7 @@ namespace SDEngine::Scene
                 {
                     return fail(type_name, yaml.error());
                 }
-                components.push_back(MakeComponentDocument(guid, info->get(), std::move(*yaml)));
+                components.push_back(MakeComponentDocument(guid, info->get(), std::move(*yaml), script_guids));
             }
 
             Asset::SceneDocumentData game_object;

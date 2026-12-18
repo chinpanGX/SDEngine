@@ -5,7 +5,7 @@
 
 #include "Common/OrbitReference.h"
 #include "Core/Math.h"
-#include "Scene/OrbitCameraMath.h"
+#include "OrbitCameraMath.h"
 
 // Orbit Camera の式（暫定値）。期待値は Common/OrbitReference.h が double で別に計算する。
 namespace

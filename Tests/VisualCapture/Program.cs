@@ -58,8 +58,9 @@ if (!File.Exists(runtimeExe))
     Console.Error.WriteLine($"VisualCapture: Runtime.exe が無い: {runtimeExe}");
     return ExitBadArguments;
 }
-var schema = SchemaDocument.Parse(
-    File.ReadAllText(Path.Combine(root, "Editor", "Editor.Core", "Protocol", "schema.json")));
+// シーンはスクリプトの型（Time Of Day）を持つ。エディタと同じに、プロジェクトのスクリプトの型情報も合わせて読む。
+// 合わせないと、ランタイムだけが型を知っていて、同期の digest が合わない。
+var schema = SchemaDocument.Load(Path.Combine(root, "Editor", "Editor.Core", "Protocol", "schema.json"), root);
 
 var debugLayerMessages = 0;
 try
@@ -160,8 +161,21 @@ int CaptureHeadless(VisualShot shot, string[] mode, string what)
 // 画像ごとに Runtime を起こし直す。前の画像の露出や履歴を持ち越さないため。
 async Task<int> CaptureAsync(VisualShot shot)
 {
+    // シーンは Profile とスクリプトのコンポーネントの型（.h）を GUID で指す。.meta のあるものだけを表に載せる
+    // （全体を走査すると、.meta の無いファイルに .meta を作る）。
+    var database = new AssetDatabase(root);
+    foreach (var profile in Directory.EnumerateFiles(Path.Combine(root, "Tests", "Scenes"), "*.volumeprofile", SearchOption.AllDirectories))
+    {
+        database.Track(Path.GetRelativePath(root, profile));
+    }
+    const string HeaderMeta = ".h.meta";
+    foreach (var meta in Directory.EnumerateFiles(Path.Combine(root, "Assets"), "*" + HeaderMeta, SearchOption.AllDirectories))
+    {
+        database.Track(Path.GetRelativePath(root, meta[..^".meta".Length]));
+    }
+    var serializer = new SceneSerializer(schema, database: database);
     var scene = new SceneDocument();
-    new SceneSerializer(schema).Load(Path.Combine(root, shot.Scene), scene);
+    serializer.Load(Path.Combine(root, shot.Scene), scene);
     using var parent = TestParentWindow.Create();
     using var manager = RuntimeConnectionManager.CreateForRealRuntime(
         runtimeExe,
@@ -172,12 +186,6 @@ async Task<int> CaptureAsync(VisualShot shot)
             .. (shot.RenderPipelineAsset ?? item.RenderPipelineAsset) is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
         ]);
     // シーンの Volume が指す Profile は、エディタと同じく、全体送りのドキュメントとして運ぶ。
-    // シーンは Profile を GUID で指す。Profile の .meta だけを表に載せる（全体を走査すると、.meta の無いファイルに .meta を作る）。
-    var database = new AssetDatabase(root);
-    foreach (var profile in Directory.EnumerateFiles(Path.Combine(root, "Tests", "Scenes"), "*.volumeprofile", SearchOption.AllDirectories))
-    {
-        database.Track(Path.GetRelativePath(root, profile));
-    }
     var documents = new VolumeProfileSyncSource(new VolumeProfileStore(schema, root, database: database));
     using var session = new SyncSession(manager.Channel, scene, schema, documents, TimeProvider.System);
     manager.AttachSync(session);
@@ -209,7 +217,7 @@ async Task<int> CaptureAsync(VisualShot shot)
         // 起こし直さずに、シーンの差だけを Inspector の編集と同じ命令で送る。ランタイムが持つ履歴（GI のキャッシュ）を残したまま、
         // 動かしたあとの絵を撮る。
         var target = new SceneDocument();
-        new SceneSerializer(schema).Load(Path.Combine(root, step.Scene), target);
+        serializer.Load(Path.Combine(root, step.Scene), target);
         foreach (var entity in target.Entities())
         {
             var current = scene.Find(entity.Id)

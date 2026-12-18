@@ -60,7 +60,7 @@ Transform:
 MonoBehaviour:
   serializedVersion: 1
   m_GameObject: {fileID: -5570193308531903998}
-  m_TypeName: "TimeOfDay"
+  m_Script: {fileID: 11500000, guid: 237f44e07dc94f0ea40f31ba6a3b0b00, type: 3}
   m_Time: 0.8125
   m_DayLength: 37.5
   m_SunSource: {fileID: -5570193308531903999}

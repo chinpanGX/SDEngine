@@ -1,5 +1,4 @@
-#include "pch.h"
-#include "Scene/TimeOfDay.h"
+#include "TimeOfDay.h"
 
 #include "Core/Reflection/Reflect.h"
 #include "Scene/ComponentRegistration.h"

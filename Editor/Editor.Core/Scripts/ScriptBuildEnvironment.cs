@@ -37,6 +37,22 @@ public sealed record ScriptBuildEnvironment(
             [Path.Combine(root, PackageIncludeFolder)], Path.Combine(root, EngineLibraryName), configuration);
     }
 
+    /// <summary>
+    /// 開発のツリー（リポジトリの根）から、エンジンのヘッダと、ビルドした <c>SDEngine.lib</c> を使う環境を作る。
+    /// エンジンのヘッダが読む外部のライブラリのヘッダも入れる。
+    /// </summary>
+    public static ScriptBuildEnvironment FromRepository(string repositoryRoot, ScriptBuildConfiguration configuration)
+    {
+        var root = Path.GetFullPath(repositoryRoot);
+        return new ScriptBuildEnvironment(
+            [
+                Path.Combine(root, "Runtime"),
+                Path.Combine(root, "External", "json", "single_include"),
+                Path.Combine(root, "External", "entt", "src"),
+            ],
+            Path.Combine(root, "Build", "lib", configuration.ToString(), EngineLibraryName), configuration);
+    }
+
     /// <summary>フォルダが、ヘッダと <c>SDEngine.lib</c> を持つ一式かどうか。</summary>
     public static bool IsPackage(string directory) =>
         Directory.Exists(Path.Combine(directory, PackageIncludeFolder))

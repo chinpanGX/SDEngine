@@ -161,6 +161,23 @@ TEST_CASE("CameraMotion: the horizontal axis wraps and the vertical axis is clam
     CHECK(camera.Read<VirtualCameraOrbit>().vertical_axis == 45.0f);
 }
 
+TEST_CASE("CameraMotion: the vertical axis is clamped to the range of the component")
+{
+    MotionFixture fixture;
+    fixture.AddTarget(Vector3{});
+    Entity camera = fixture.AddCamera();
+    camera.Add(VirtualCameraOrbit{.vertical_axis = 50.0f, .vertical_axis_max = 80.0f});
+    fixture.Run();
+    CHECK(camera.Read<VirtualCameraOrbit>().vertical_axis == 50.0f);
+    camera.Get<VirtualCameraOrbit>().vertical_axis = 85.0f;
+    fixture.Run();
+    CHECK(camera.Read<VirtualCameraOrbit>().vertical_axis == 80.0f);
+    camera.Get<VirtualCameraOrbit>().vertical_axis_min = -5.0f;
+    camera.Get<VirtualCameraOrbit>().vertical_axis = -30.0f;
+    fixture.Run();
+    CHECK(camera.Read<VirtualCameraOrbit>().vertical_axis == -5.0f);
+}
+
 TEST_CASE("CameraMotion: the follow places the camera at the tracking target plus the offset")
 {
     MotionFixture fixture;
@@ -256,6 +273,8 @@ TEST_CASE("CameraMotion: new components have the Cinemachine defaults")
     CHECK(orbit.radius == 5.0f);
     CHECK(orbit.horizontal_axis == 0.0f);
     CHECK(orbit.vertical_axis == 17.5f);
+    CHECK(orbit.vertical_axis_min == -10.0f);
+    CHECK(orbit.vertical_axis_max == 45.0f);
     CHECK(orbit.radial_axis == 1.0f);
     CHECK(orbit.position_damping == Vector3{1.0f, 1.0f, 1.0f});
     CHECK(entity.Read<VirtualCameraFollow>().follow_offset == Vector3{0.0f, 0.0f, -10.0f});

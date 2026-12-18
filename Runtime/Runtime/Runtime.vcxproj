@@ -107,7 +107,7 @@
   <ItemGroup>
     <ClInclude Include="CommandLine.h" />
     <ClInclude Include="DemoRunStats.h" />
-    <ClInclude Include="TimeOfDayFields.h" />
+    <ClInclude Include="ScriptTimeOfDayFields.h" />
     <ClInclude Include="App\AppCommon.h" />
     <ClInclude Include="App\EditorConnection.h" />
     <ClInclude Include="App\DebugTools.h" />

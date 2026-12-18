@@ -3,7 +3,7 @@ using System.Numerics;
 namespace SDEngine.Editor.Core.Mathematics;
 
 /// <summary>
-/// 太陽の向きと Directional Light の回転（Runtime/Scene/TimeOfDayMath.cpp の C# への移植）。
+/// 太陽の向きと Directional Light の回転（Assets/Scripts/TimeOfDayMath.cpp の C# への移植）。
 /// 停止中に Sun Source の回転を書くのはエディタだけなので、ランタイムと同じ式をここに持つ。
 /// 式を変えるときは、両方と、Tests の共通の表（SunLightRotationTests.cs、TimeOfDayMathTests.cpp）を直す。
 /// </summary>

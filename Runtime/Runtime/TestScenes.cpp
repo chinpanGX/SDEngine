@@ -60,12 +60,11 @@
 #include "Runtime/HeadlessAssetScan.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
-#include "Runtime/TimeOfDayFields.h"
+#include "Runtime/ScriptTimeOfDayFields.h"
 #include "Scene/Animator.h"
 #include "Scene/AnimatorPlaybackState.h"
 #include "Scene/AnimatorSystem.h"
 #include "Scene/Camera.h"
-#include "Scene/ClipKeyInput.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/MainCamera.h"
 #include "Scene/NamedFieldAccess.h"
@@ -87,12 +86,17 @@ namespace SDEngine
         std::optional<Scene::Entity> FindDemoCharacter(Scene::Scene& scene)
         {
             std::optional<Scene::Entity> found;
-            scene.ForEach<Scene::ClipKeyInput>([&found](Scene::Entity entity) {
-                if (!found && entity.Has<Scene::Animator>())
+            // ClipKeyInput はプロジェクトのスクリプトの型なので、C++ の型ではなく名前で引く。
+            std::vector<Scene::Entity> key_input_entities;
+            Scene::CollectWithComponent(scene, "ClipKeyInput", key_input_entities);
+            for (const Scene::Entity& entity : key_input_entities)
+            {
+                if (entity.Has<Scene::Animator>())
                 {
                     found = entity;
+                    break;
                 }
-            });
+            }
             if (!found)
             {
                 scene.ForEach<Scene::Animator>([&found](Scene::Entity entity) {
@@ -1104,7 +1108,17 @@ namespace SDEngine
             }
             Scene::Scene scene;
             const Asset::PrefabTextSource prefabs = Asset::MakePrefabTextSource(registry, project_root);
-            const Asset::ScriptTypeSource scripts = Asset::MakeScriptTypeSource(registry);
+            // スクリプトの DLL は、シーンごとの走査先に関係なく、起動のときにリポジトリの根から読む。そのため、
+            // スクリプトの .h の GUID も、シーンごとの表に無ければ、同じ根のスクリプトのフォルダから引く。
+            // テストデータだけを走査するシーンでも、プロジェクトのスクリプトのコンポーネントを読めるようにする。
+            Asset::AssetRegistry script_registry;
+            script_registry.Scan(repo_root, "Assets/Scripts");
+            const Asset::ScriptTypeSource scene_scripts = Asset::MakeScriptTypeSource(registry);
+            const Asset::ScriptTypeSource project_scripts = Asset::MakeScriptTypeSource(script_registry);
+            const Asset::ScriptTypeSource scripts = [&](std::string_view guid_text) {
+                auto type_name = scene_scripts(guid_text);
+                return type_name ? type_name : project_scripts(guid_text);
+            };
             if (const auto loaded = Scene::LoadSceneYaml(scene, scene_text, prefabs, scripts); !loaded)
             {
                 LogError(std::format("シーンのファイルを読めない（{} 行目）: {}", loaded.error().line,

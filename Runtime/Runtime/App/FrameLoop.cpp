@@ -8,7 +8,7 @@
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/FrameSetup.h"
 #include "Runtime/RenderExtractSystem.h"
-#include "Runtime/TimeOfDayFields.h"
+#include "Runtime/ScriptTimeOfDayFields.h"
 #include "Scene/NamedFieldAccess.h"
 #include "Scene/PlayState.h"
 

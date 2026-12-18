@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Scripts;
 
 namespace SDEngine.Editor.Tests;
 
@@ -14,6 +15,85 @@ internal static class SampleScenes
     public static readonly EntityId RootId = EntityId.Parse("0123456789abcdef0123456789abcdef");
     public static readonly EntityId ChildId = EntityId.Parse("11111111111111112222222222222222");
     public static readonly EntityId GrandchildId = EntityId.Parse("aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbb");
+
+    /// <summary>
+    /// Time Of Day の型情報。Time Of Day は、プロジェクトのスクリプト（Assets/Scripts/TimeOfDay.cpp）の型。エディタは、
+    /// スクリプトをビルドして書いた型情報から読む。単体テストはビルドしないので、同じ内容をここに持つ。
+    /// </summary>
+    public const string TimeOfDayComponentJson = """
+            {
+              "category": "Rendering", "classId": 114, "formerNames": [], "serializedVersion": 1, "type": "TimeOfDay",
+              "fields": [
+                { "default": 0.5, "ftype": "float", "meta": { "range": [0.0, 1.0] }, "name": "time" },
+                { "default": 120.0, "ftype": "float", "meta": { "min": 1.0, "unit": "sec" }, "name": "dayLength" },
+                { "default": null, "ftype": "ref", "meta": {}, "name": "sunSource",
+                  "ref": { "kind": "entity", "requires": ["Light"] } },
+                { "default": 35.0, "ftype": "float", "meta": { "range": [0.0, 89.0], "unit": "deg" }, "name": "orbitTilt" }
+              ]
+            }
+            """;
+
+    private const string TimeOfDayHeaderPath = "Assets/Scripts/TimeOfDay.h";
+
+    /// <summary>
+    /// Time Of Day の型の名前と、リポジトリの TimeOfDay.h の GUID の表。テストのシーンは、Time Of Day をこの GUID
+    /// （m_Script）で指す。GUID は .meta から読むので、.meta とシーンが食い違うと、シーンを読むテストが失敗する。
+    /// </summary>
+    public static ScriptTypeMap TimeOfDayScripts()
+    {
+        var meta = RepoFile.Read(TimeOfDayHeaderPath + ".meta");
+        var guid = System.Text.RegularExpressions.Regex.Match(meta, @"^guid: (\w+)", System.Text.RegularExpressions.RegexOptions.Multiline).Groups[1].Value;
+        return new ScriptTypeMap([new(TimeOfDayHeaderPath, SDEngine.Editor.Core.Assets.AssetGuid.Parse(guid))]);
+    }
+
+    /// <summary>
+    /// Clip Key Input の型情報。Time Of Day と同じく、プロジェクトのスクリプト（Assets/Scripts/ClipKeyInput.cpp）の型。
+    /// </summary>
+    public const string ClipKeyInputComponentJson = """
+            {
+              "category": "Animation", "classId": 114, "formerNames": [], "serializedVersion": 1, "type": "ClipKeyInput",
+              "fields": []
+            }
+            """;
+
+    /// <summary>
+    /// Orbit Camera の型情報。Time Of Day と同じく、プロジェクトのスクリプト（Assets/Scripts/OrbitCamera.cpp）の型。
+    /// </summary>
+    public const string OrbitCameraComponentJson = """
+            {
+              "category": "Camera", "classId": 114, "formerNames": [], "serializedVersion": 1, "type": "OrbitCamera",
+              "fields": [
+                { "default": null, "ftype": "ref", "meta": {}, "name": "target",
+                  "ref": { "kind": "entity", "requires": ["Transform"] } }
+              ]
+            }
+            """;
+
+    /// <summary>
+    /// プロジェクトのスクリプトの型情報（Library/ScriptAssemblies/schema.json）を、Time Of Day だけを入れて書く。
+    /// 型を宣言する .h と .meta も、リポジトリから写す（シーンが .h の GUID で型を指すため）。
+    /// スクリプトをビルドしたあとのプロジェクトと同じ状態にする。
+    /// </summary>
+    public static void WriteTimeOfDayScriptSchema(string projectDir)
+    {
+        foreach (var file in new[] { TimeOfDayHeaderPath, TimeOfDayHeaderPath + ".meta" })
+        {
+            var target = Path.Combine(projectDir, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(Path.Combine(RepoFile.Root, file), target, overwrite: true);
+        }
+        var path = SchemaDocument.ProjectSchemaPath(projectDir);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var root = new JsonObject
+        {
+            ["schemaHash"] = "0000000000000000",
+            ["components"] = new JsonArray(JsonNode.Parse(TimeOfDayComponentJson)),
+            ["enums"] = new JsonArray(),
+            ["structs"] = new JsonArray(),
+            ["volumeOverrides"] = new JsonArray(),
+        };
+        File.WriteAllText(path, root.ToJsonString());
+    }
 
     /// <summary>
     /// リポジトリの schema.json に、C++ のテストの exe だけが登録するコンポーネント（TestLamp）を足した型情報。
@@ -44,7 +124,15 @@ internal static class SampleScenes
         root["enums"]!.AsArray().Add(JsonNode.Parse("""
             { "name": "TestMode", "values": [ { "name": "Off", "value": 0 }, { "name": "On", "value": 1 } ] }
             """));
-        return SchemaDocument.Parse(root.ToJsonString());
+        // Time Of Day と Clip Key Input と Orbit Camera は、プロジェクトのスクリプトの型として足す（組み込みの型として足すと、m_Script で書かれない）。
+        var scripts = new JsonObject
+        {
+            ["schemaHash"] = "0000000000000000",
+            ["components"] = new JsonArray(JsonNode.Parse(TimeOfDayComponentJson), JsonNode.Parse(ClipKeyInputComponentJson),
+                JsonNode.Parse(OrbitCameraComponentJson)),
+            ["enums"] = new JsonArray(),
+        };
+        return SchemaDocument.Parse(root.ToJsonString()).MergedWith(SchemaDocument.Parse(scripts.ToJsonString()));
     }
 
     /// <summary>根 → 子 → 孫の 3 段。Tests/Scenes/ecs06_three_levels.scene と同じ内容。</summary>
