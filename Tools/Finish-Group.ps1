@@ -4,15 +4,25 @@
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Finish-Group.ps1 -WorkTree <worktree> -NoMerge     only the review check
 #
 # Steps:
-#   1. Reviews left: IDs with "review wait" lines in main..HEAD and no "review done" line.
-#   2. git merge --no-ff <branch> in main (this repository).
+#   0. git fetch origin in main (this repository). Stop if local main has commits that origin/main does not have:
+#      local main must only follow origin/main, or step 5 can not fast-forward.
+#   1. Reviews left: IDs with "review wait" lines in origin/main..<branch> and no "review done" line.
+#   2. git push -u origin <branch> from the worktree.
+#   3. Use the open pull request of the branch into main, or create one (gh pr create).
+#   4. gh pr merge --merge, with the subject "<branch> was merged" in Japanese.
+#   5. git pull --ff-only origin main in main, then Tools\Docs\Complete-MergedTasks.ps1 for the branch:
+#      the post-merge hook can not do it because git pull does not record the branch name.
 # The full tests (Debug, Release, images) do not run here: Tools\Run-ScheduledTests.ps1 runs them on main
 # on weekdays at 11:00 and merges the image candidates.
 # It does not resolve merge conflicts, ask for image approval, or delete the branch: the caller does those.
+# gh runs in the worktree, so it uses the GitHub repository of the origin remote.
 #
 # Output: one line per step and a last line FINISH <word>.
-# Exit code: 0 = merged (or -NoMerge and no review left), 2 = could not start,
-#            3 = reviews left, 4 = main refused the merge (uncommitted changes there), 5 = merge conflict (left in progress).
+# Exit code: 0 = merged (or -NoMerge and no review left),
+#            2 = could not start (also: fetch, push or pull request creation failed, or local main has its own commits),
+#            3 = reviews left,
+#            4 = GitHub refused the merge for a reason other than a conflict, or local main could not fast-forward,
+#            5 = merge conflict (the pull request stays open; merge origin/main into the branch and run again).
 param(
     [Parameter(Mandatory)][string]$WorkTree,
     [string]$Branch = '',
@@ -30,6 +40,15 @@ $jaMerged = "`u{3092}`u{30DE}`u{30FC}`u{30B8}`u{3057}`u{305F}"                  
 
 function Finish([string]$word, [int]$code) { Write-Output "FINISH $word"; exit $code }
 
+# Runs a native command, returns its output as strings, and prints the first lines when it fails.
+# Write-Host, not Write-Output: the callers keep the return value, which must hold only the command output.
+function Invoke-Native([scriptblock]$command) {
+    $out = @(& $command 2>&1 | ForEach-Object { "$_" })
+    $script:nativeCode = $LASTEXITCODE
+    if ($script:nativeCode -ne 0) { $out | Select-Object -First 10 | ForEach-Object { Write-Host "  $_" } }
+    $out
+}
+
 $repo = Split-Path -Parent $PSScriptRoot
 $WorkTree = (Resolve-Path -LiteralPath $WorkTree).Path
 if (-not $Branch) { $Branch = "$(git -C $WorkTree branch --show-current)".Trim() }
@@ -38,8 +57,13 @@ if ("$(git -C $repo branch --show-current)".Trim() -ne 'main') { Write-Output "$
 $dirty = @(git -C $WorkTree status --porcelain)
 if ($dirty.Count -gt 0) { Write-Output "The worktree has uncommitted changes ($($dirty.Count)). Commit or stash them first."; Finish 'BAD_START' 2 }
 
+Write-Output '== 0. fetch origin'
+$null = Invoke-Native { git -C $repo fetch origin }
+if ($nativeCode -ne 0) { Write-Output 'git fetch origin failed.'; Finish 'BAD_START' 2 }
+
+# origin/main, not local main: local main may be behind, and the branch may already contain newer origin/main.
 Write-Output "== 1. reviews left ($Branch)"
-$bodies = @(git -C $WorkTree log "main..$Branch" --format=%B)
+$bodies = @(git -C $WorkTree log "origin/main..$Branch" --format=%B)
 $wait = @($bodies | Where-Object { $_ -match "^${jaReviewWait}:\s*(.+)$" } | ForEach-Object { $Matches[1] -split '[,\s]+' } | Where-Object { $_ })
 $done = @($bodies | Where-Object { $_ -match "^${jaReviewDone}:\s*(.+)$" } | ForEach-Object { $Matches[1] -split '[,\s]+' } | Where-Object { $_ })
 $left = @($wait | Where-Object { $_ -notin $done } | Sort-Object -Unique)
@@ -48,14 +72,67 @@ Write-Output 'none'
 
 if ($NoMerge) { Finish 'READY' 0 }
 
-Write-Output "== 2. merge $Branch into main"
-$mergeOut = @(git -C $repo merge --no-ff -m "$Branch $jaMerged" $Branch 2>&1 | ForEach-Object { "$_" })
-if ($LASTEXITCODE -eq 0) { Write-Output "merged: $(git -C $repo log -1 --format='%h %s')"; Finish 'MERGED' 0 }
-$conflicts = @(git -C $repo diff --name-only --diff-filter=U)
-if ($conflicts.Count -gt 0) {
-    Write-Output "MERGE CONFLICT ($($conflicts.Count) files, merge left in progress):"
-    $conflicts | ForEach-Object { Write-Output "  $_" }
-    Finish 'MERGE_CONFLICT' 5
+$localOnly = @(git -C $repo log --format='%h %s' 'origin/main..main')
+if ($localOnly.Count -gt 0) {
+    Write-Output "Local main has $($localOnly.Count) commits that origin/main does not have. Move them to a branch first:"
+    $localOnly | Select-Object -First 10 | ForEach-Object { Write-Output "  $_" }
+    Finish 'BAD_START' 2
 }
-$mergeOut | Select-Object -First 10 | ForEach-Object { Write-Output $_ }
-Finish 'MAIN_BUSY' 4
+
+Write-Output "== 2. push $Branch"
+$null = Invoke-Native { git -C $WorkTree push -u origin $Branch }
+if ($nativeCode -ne 0) { Write-Output "git push origin $Branch failed."; Finish 'BAD_START' 2 }
+
+Push-Location -LiteralPath $WorkTree
+try {
+    Write-Output "== 3. pull request $Branch -> main"
+    $number = "$(Invoke-Native { gh pr list --head $Branch --base main --state open --json number --jq '.[0].number' })".Trim()
+    if ($nativeCode -ne 0) { Write-Output 'gh pr list failed.'; Finish 'BAD_START' 2 }
+    if ($number) {
+        Write-Output "open: #$number"
+    }
+    else {
+        # The body goes through a file: cmd wrappers of gh break on new lines and on characters such as & or |.
+        $bodyFile = New-TemporaryFile
+        try {
+            $subjects = @(git -C $WorkTree log --reverse --format='- %s' "origin/main..$Branch")
+            Set-Content -LiteralPath $bodyFile -Value $subjects -Encoding utf8NoBOM
+            $created = Invoke-Native { gh pr create --base main --head $Branch --title $Branch --body-file $bodyFile.FullName }
+        }
+        finally { Remove-Item -LiteralPath $bodyFile -Force -ErrorAction SilentlyContinue }
+        if ($nativeCode -ne 0) { Write-Output 'gh pr create failed.'; Finish 'BAD_START' 2 }
+        $m = [regex]::Match(($created -join "`n"), '/pull/(\d+)')
+        if (-not $m.Success) { Write-Output "gh pr create did not print the pull request URL: $($created -join ' ')"; Finish 'BAD_START' 2 }
+        $number = $m.Groups[1].Value
+        Write-Output "created: #$number"
+    }
+
+    Write-Output "== 4. merge #$number"
+    $null = Invoke-Native { gh pr merge $number --merge --subject "$Branch $jaMerged" }
+    if ($nativeCode -ne 0) {
+        $mergeable = "$(gh pr view $number --json mergeable --jq .mergeable 2>$null)".Trim()
+        if ($mergeable -eq 'CONFLICTING') {
+            Write-Output "MERGE CONFLICT: pull request #$number stays open. Merge origin/main into $Branch, push it, and run again."
+            Finish 'MERGE_CONFLICT' 5
+        }
+        Write-Output "gh pr merge failed (mergeable: '$mergeable')."
+        Finish 'MAIN_BUSY' 4
+    }
+}
+finally { Pop-Location }
+
+Write-Output '== 5. fast-forward local main'
+$null = Invoke-Native { git -C $repo pull --ff-only origin main }
+if ($nativeCode -ne 0) { Write-Output "Merged on origin, but local main did not fast-forward. Run git pull --ff-only origin main in $repo."; Finish 'MAIN_BUSY' 4 }
+$mergeCommit = "$(git -C $repo rev-parse HEAD)".Trim()
+Write-Output "merged: $(git -C $repo log -1 --format='%h %s')"
+
+$tasks = Join-Path $repo 'Tools/Docs/Complete-MergedTasks.ps1'
+if (Test-Path -LiteralPath $tasks) {
+    # A task failure does not undo the merge, so it only prints the output, as the post-merge hook does.
+    Push-Location -LiteralPath $repo
+    try { $null = Invoke-Native { pwsh -NoProfile -File $tasks -Branch $Branch -Commit $mergeCommit } }
+    finally { Pop-Location }
+    if ($nativeCode -ne 0) { Write-Output "Complete-MergedTasks.ps1 failed. Run it by hand with -Branch $Branch -Commit $mergeCommit." }
+}
+Finish 'MERGED' 0
