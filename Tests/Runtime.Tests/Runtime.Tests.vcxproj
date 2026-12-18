@@ -304,6 +304,10 @@
     <ClCompile Include="..\..\Runtime\Runtime\HeadlessAssetScan.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="Runtime\ScriptAssemblyLoaderTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\ScriptAssemblyLoader.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Demo\DemoRunStatsTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\DemoRunStats.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
@@ -416,6 +420,10 @@
     <ProjectReference Include="..\..\Runtime\SDEngine\SDEngine.vcxproj" />
     <!-- テスト用のスクリプトの DLL。実行のときに LoadLibrary で読むので、ビルドの順だけを決めて、リンクはしない -->
     <ProjectReference Include="ScriptFixture\ScriptFixture.vcxproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+    <ProjectReference Include="ScriptLoadOrderA\ScriptLoadOrderA.vcxproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>

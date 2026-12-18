@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -10,12 +11,14 @@
 #include "Core/Log.h"
 #include "Core/TaskScheduler.h"
 #include "Core/TerminateHandler.h"
+#include "Runtime/App/AppCommon.h"
 #include "Runtime/App/HeadlessRun.h"
 #include "Runtime/App/PrintEnvironment.h"
 #include "Runtime/App/ProtocolEmitter.h"
 #include "Runtime/App/RuntimeApp.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
+#include "Runtime/ScriptAssemblyLoader.h"
 
 int main(int argc, char** argv)
 {
@@ -48,6 +51,15 @@ int main(int argc, char** argv)
     int32_t exit_code = SDEngine::ExitCode::FAIL;
     if (const auto options = SDEngine::ParseCommandLine(arguments))
     {
+        // スクリプトの DLL は、読んだときにコンポーネントとシステムを登録する。どの実行の種類でも
+        // システムの順番を作る前に済むよう、振り分けの前に読む。シーンを動かさない種類では読まない。
+        const bool runs_scene = !options->print_environment && options->emit_protocol_directory.empty() &&
+                                !options->dump_debug_overlay_path;
+        if (const auto project_directory = runs_scene ? SDEngine::App::FindProjectDirectory(*options) : std::nullopt)
+        {
+            SDEngine::LoadScriptAssemblies(*project_directory);
+        }
+
         // 実行の種類を振り分ける: 動作環境の表示、プロトコルの書き出し、ヘッドレス、通常の起動。
         if (options->print_environment)
         {

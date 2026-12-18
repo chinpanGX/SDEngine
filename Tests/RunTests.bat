@@ -357,6 +357,10 @@ rem A Debug Layer message makes the Debug Runtime.exe exit with non-zero, which 
 >> "%LOG%" echo ===== L2 Editor.Cli render =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-CliRender.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L2 Editor.Cli render writes a PNG of the requested size"
+rem Script DLLs built in a temporary project are loaded by a headless Runtime.exe from a per-process copy (FR-SCR-07).
+>> "%LOG%" echo ===== L2 script load =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-ScriptLoad.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L2 script DLL is loaded by headless Runtime.exe and stays overwritable"
 goto :runtimedone
 :skipruntime
 >> "%OUT%" echo [SKIP] L1 Runtime.exe startup - Runtime.exe build failed
