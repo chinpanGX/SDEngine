@@ -1417,6 +1417,8 @@ namespace SDEngine::RenderPipeline
         d.cluster_slot = this->render_counter % this->frame_count;
         ++this->render_counter;
         d.cluster_culler->CollectSlot(d.cluster_slot);
+        // ハンドルは、このグラフだけのもの。書くパスを足さない経路（デバッグ表示）で、前のグラフのものを使わない。
+        d.graph_inputs = {};
 
         const RenderGraph::TextureHandle depth =
             graph.ImportTexture("Depth", {.width = view.width,

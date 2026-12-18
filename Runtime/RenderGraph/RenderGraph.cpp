@@ -275,6 +275,8 @@ namespace SDEngine::RenderGraph
             const ResourceRecord& record = this->resources[resource_index];
             mix_text(record.name);
             mix((record.is_imported ? 1u : 0u) | (static_cast<uint32_t>(record.kind) << 1u));
+            // バリアの計画は、取り込みの始まりと終わりの状態から作る。状態が違うグラフに、前の計画を使わない。
+            mix(static_cast<uint32_t>(record.initial_state) | (static_cast<uint32_t>(record.final_state) << 16u));
         }
         for (uint32_t pass_index = 0; pass_index < this->pass_count; ++pass_index)
         {

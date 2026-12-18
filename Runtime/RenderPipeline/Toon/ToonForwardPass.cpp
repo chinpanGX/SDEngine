@@ -30,6 +30,7 @@ namespace SDEngine::RenderPipeline
                 builder.Write(pass_data->scene_color);
                 builder.Write(pass_data->targets.motion_vectors);
                 builder.Write(depth, RenderGraph::Access::DepthWrite);
+                ReadLightingInputs(builder, *pass_data);
                 if (pass_data->toon_receive_ssao && pass_data->ambient_occlusion.IsValid())
                 {
                     builder.Read(pass_data->ambient_occlusion);

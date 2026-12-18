@@ -605,6 +605,13 @@ type "%SD_LINES%" >> "%OUT%"
 type "%SD_LINES%" >> "%LOG%"
 findstr /b /l /c:"[SKIP]" "%SD_LINES%" > nul 2>&1
 if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
+set "OD_LINES=%BUILD%\perf\overlap_declared_result.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tools\Test-RenderGraphQueues.ps1" -JsonPath "%AQ_JSON%" -RuntimeExitCode %AQ_RC% -RequireDeclared "Shadow Map","Clustered Light Culling",Environment,"Exposure Prepare" -Label "L2 overlap-declared" > "%OD_LINES%" 2>> "%LOG%"
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
+type "%OD_LINES%" >> "%OUT%"
+type "%OD_LINES%" >> "%LOG%"
+findstr /b /l /c:"[SKIP]" "%OD_LINES%" > nul 2>&1
+if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
 set "AD_JSON=%BUILD%\perf\async_default.json"
 if exist "%AD_JSON%" del "%AD_JSON%"
 >> "%LOG%" echo ----- L2 async-default-off -----

@@ -255,8 +255,20 @@ namespace SDEngine::RenderPipeline
         ExposureState* state = &exposure;
         Rhi::DescriptorHeap* heap_pointer = &heap;
         const Rhi::RootSignature* root_pointer = &root;
+        // 露出のバッファは、フレームの定数を通して、色を出すほとんどのパスが読む。読むパスの全部に宣言を足す
+        // 代わりに、パスの外ではいつも読む状態のバッファとして取り込む。UAV にして書く遷移と、読む状態に戻す
+        // 遷移は、このパスの中の RecordAdapt と RecordPrepare が出す（最初のフレームの遷移も同じ）。
+        const RenderGraph::BufferHandle buffer =
+            graph.ImportBuffer("Exposure", {.initial_state = Rhi::ResourceState::AllShaderResource,
+                                            .final_state = Rhi::ResourceState::AllShaderResource});
+        graph.SetImportedBuffer(buffer, exposure.GetBuffer());
         graph.AddPass(
-            "Exposure Prepare", [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            "Exposure Prepare",
+            [buffer](RenderGraph::RenderGraphBuilder& builder) {
+                builder.AllowPassCulling(false);
+                // 書く宣言で、このバッファを読むと宣言したパスがこのパスを待つ。状態はパスの前後で変わらない。
+                builder.Write(buffer, RenderGraph::Access::ComputeShaderRead);
+            },
             [state, heap_pointer, root_pointer](RenderGraph::RenderGraphContext& context) {
                 context.GetCommandList().SetDescriptorHeaps(*heap_pointer);
                 // Fixed と Physical Camera の露出は、シーンの色を見ずに決まる。照明の前に書かないと、露出を変えた

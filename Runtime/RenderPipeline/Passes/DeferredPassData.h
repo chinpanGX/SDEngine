@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "RenderGraph/RenderGraphBuilder.h"
 #include "RenderGraph/RenderGraphResources.h"
 #include "RenderHardwareInterface/DescriptorIndexAllocator.h"
 #include "RenderPipeline/EnvironmentCubeSchedule.h"
@@ -43,6 +44,19 @@ namespace SDEngine::RenderPipeline
     {
         Full,
         IndirectDiffuseOnly,
+    };
+
+    // ライティングの前のパスが書く、グラフの外のリソースのハンドル。Render ごとに無効に戻し、書くパスが取り込む。
+    // 書くパスを足さなかったグラフでは、無効のまま。
+    struct LightingGraphInputs
+    {
+        // AtmosphereLuts::GetBuffers の数。
+        static constexpr size_t ATMOSPHERE_LUT_COUNT = 7;
+
+        RenderGraph::TextureHandle cascade_shadow_map;
+        RenderGraph::TextureHandle atlas_shadow_map;
+        RenderGraph::BufferHandle clusters;
+        std::array<RenderGraph::BufferHandle, ATMOSPHERE_LUT_COUNT> atmosphere_luts;
     };
 
     // 描く 1 回分（プリミティブ 1 つ）。物体の定数は、アップロードのリングの object_offset にある。
@@ -108,6 +122,7 @@ namespace SDEngine::RenderPipeline
         // 影のテクスチャ（Directional の CSM の配列と、Point と Spot のアトラス）。Create で作る。
         std::unique_ptr<RenderHardwareInterface::Texture> cascade_shadow_map;
         std::unique_ptr<RenderHardwareInterface::Texture> atlas_shadow_map;
+        LightingGraphInputs graph_inputs;
         ShadowSettings shadow_settings;
         ShadowAtlas shadow_atlas;
         // 影を割り当てるライトの作業用（容量は使い回す）。punctual_biases は PunctualLightGpu の並びの番号ごとの
@@ -231,4 +246,37 @@ namespace SDEngine::RenderPipeline
         bool toon_receive_ssao = false;
         bool toon_receive_ssr = false;
     };
+
+    // 大気の LUT と環境光を読むパスの setup で呼ぶ。LUT は UAV のまま読むので、状態は変えない。
+    inline void ReadAtmosphereLuts(RenderGraph::RenderGraphBuilder& builder, const DeferredPassData& data)
+    {
+        for (const RenderGraph::BufferHandle handle : data.graph_inputs.atmosphere_luts)
+        {
+            if (handle.IsValid())
+            {
+                builder.Read(handle, RenderGraph::Access::UnorderedAccess);
+            }
+        }
+    }
+
+    // ライトを計算するパス（影、クラスタのライトリスト、環境光を読む）の setup で呼ぶ。宣言しないと、別のキューの
+    // パスになったときに、書くパスを待たない。
+    inline void ReadLightingInputs(RenderGraph::RenderGraphBuilder& builder, const DeferredPassData& data)
+    {
+        const LightingGraphInputs& inputs = data.graph_inputs;
+        // 影は、ピクセルとピクセル以外の両方のシェーダが読める状態にする（ShaderRead はピクセルだけ）。
+        if (inputs.cascade_shadow_map.IsValid())
+        {
+            builder.Read(inputs.cascade_shadow_map, RenderGraph::Access::ComputeShaderRead);
+        }
+        if (inputs.atlas_shadow_map.IsValid())
+        {
+            builder.Read(inputs.atlas_shadow_map, RenderGraph::Access::ComputeShaderRead);
+        }
+        if (inputs.clusters.IsValid())
+        {
+            builder.Read(inputs.clusters, RenderGraph::Access::ComputeShaderRead);
+        }
+        ReadAtmosphereLuts(builder, data);
+    }
 }

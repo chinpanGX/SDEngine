@@ -47,6 +47,7 @@ namespace SDEngine::RenderPipeline
                 // （書き込みの状態）で結ぶ（GBuffer と同じ。PSO は深度に書かない）。
                 builder.Write(pass_data->scene_color);
                 builder.Write(depth, RenderGraph::Access::DepthWrite);
+                ReadLightingInputs(builder, *pass_data);
             },
             [pass_data](RenderGraph::RenderGraphContext& context) {
                 const DeferredPassData& d = *pass_data;

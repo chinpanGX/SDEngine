@@ -46,6 +46,7 @@ namespace SDEngine::RenderPipeline
                                                                         .format = SCENE_COLOR_FORMAT,
                                                                         .clear_color = {0.0f, 0.0f, 0.0f, 0.0f}});
                 builder.Write(pass_data->scene_color);
+                ReadLightingInputs(builder, *pass_data);
             },
             [pass_data](RenderGraph::RenderGraphContext& context) {
                 const DeferredPassData& d = *pass_data;
