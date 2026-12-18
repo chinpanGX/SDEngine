@@ -229,7 +229,7 @@ public partial class MainWindow : Window
         testScene?.ApplyAssetSelection(assetSelection);
         // シーンの保存と読み込み:File メニューの New Scene、Open Scene、Save、Save As と、終了時の保存確認。
         // Save は、シーンと一緒に未保存のアセット（Profile）もすべて書く。別のシーンに替えたら、ランタイムへ全体を送り直す。
-        var serializer = new SceneSerializer(schema);
+        var serializer = new SceneSerializer(schema, database: database);
         var dialogs = new WpfSceneDialogs(this, repositoryRoot);
         var saveService = new SaveService(Scene, serializer, DirtyAssets, dialogs, database);
         var guard = new UnsavedChangesGuard(Scene, DirtyAssets, dialogs, saveService);

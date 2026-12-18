@@ -90,7 +90,8 @@ namespace SDEngine::Scene
         this->destroys.push_back(entity);
     }
 
-    void EntityCommandBuffer::Flush(Scene& scene, const Asset::PrefabTextSource& prefabs)
+    void EntityCommandBuffer::Flush(Scene& scene, const Asset::PrefabTextSource& prefabs,
+                                    const Asset::ScriptTypeSource& scripts)
     {
         if (this->instantiates.empty() && this->destroys.empty())
         {
@@ -107,7 +108,7 @@ namespace SDEngine::Scene
             {
                 const std::string text =
                     std::format(INSTANCE_YAML_FORMAT, command.instance_file_id, command.prefab.ToString());
-                auto file = Asset::ParseSceneYaml(text, prefabs);
+                auto file = Asset::ParseSceneYaml(text, prefabs, scripts);
                 if (!file)
                 {
                     failure = file.error().message;

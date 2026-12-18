@@ -93,7 +93,7 @@ public sealed class PrefabCreator(
             }
             // 根ごと元の Prefab のインスタンスにして書く（ファイルには、PrefabInstance と上書きだけが残る）。
             var instance = new PrefabInstanceData(EntityId.NewId().LowBits(), guid.ToString());
-            var text = PrefabSerializer.Write(new PrefabAsset(PrefabInstanceBuilder.Build(source, instance, schema)), schema);
+            var text = PrefabSerializer.Write(new PrefabAsset(PrefabInstanceBuilder.Build(source, instance, schema)), schema, database);
             return WriteFile(Path.GetDirectoryName(AssetDatabase.Normalize(path)) ?? string.Empty, name, text);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SceneYamlException)
@@ -141,7 +141,7 @@ public sealed class PrefabCreator(
         PrefabAsset prefab;
         try
         {
-            prefab = PrefabSerializer.Read(text, schema, PrefabSerializer.Loader(database, schema));
+            prefab = PrefabSerializer.Read(text, schema, PrefabSerializer.Loader(database, schema), database);
         }
         catch (SceneYamlException exception)
         {

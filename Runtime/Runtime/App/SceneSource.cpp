@@ -89,7 +89,8 @@ namespace SDEngine::App
             LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
                                 scene.project_directory->generic_string()));
             scene.prefab_source = Asset::MakePrefabTextSource(scene.asset_registry, *scene.project_directory);
-            scene.sync_receiver.SetPrefabSource(scene.prefab_source);
+            scene.script_source = Asset::MakeScriptTypeSource(scene.asset_registry);
+            scene.sync_receiver.SetPrefabSource(scene.prefab_source, scene.script_source);
 
             // Render Pipeline Asset。
             // --render-pipeline-asset があれば、プロジェクトの外のファイルでもそれを読む（FR-RND-09）。

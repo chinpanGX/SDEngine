@@ -30,7 +30,7 @@ namespace SDEngine::Scene
         // 貯めた生成をすべて行ってから、貯めた削除を行う（子孫ごと消す）。
         // 生成は、シーンの読み込みと同じ Prefab の展開を通る。元の Prefab が引けないときは、読み込みと同じく
         // 「Missing Prefab」になる。作れなかった生成は、エラーのログを出して、作りかけを残さず捨てる。
-        void Flush(Scene& scene, const Asset::PrefabTextSource& prefabs);
+        void Flush(Scene& scene, const Asset::PrefabTextSource& prefabs, const Asset::ScriptTypeSource& scripts = {});
 
       private:
         struct InstantiateCommand

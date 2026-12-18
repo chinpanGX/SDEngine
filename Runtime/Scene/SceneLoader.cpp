@@ -271,13 +271,14 @@ namespace SDEngine::Scene
     }
 
     Result<void, SceneLoadError> LoadSceneYaml(Scene& scene, std::string_view text,
-                                               const Asset::PrefabTextSource& prefabs)
+                                               const Asset::PrefabTextSource& prefabs,
+                                               const Asset::ScriptTypeSource& scripts)
     {
         // ファイルを読む関数の境目。想定外の例外（ryml、nlohmann、標準ライブラリ）は、ここで捕まえて Result
         // に変える。
         try
         {
-            const auto file = Asset::ParseSceneYaml(text, prefabs);
+            const auto file = Asset::ParseSceneYaml(text, prefabs, scripts);
             if (!file)
             {
                 return Fail(file.error().line, nullptr, file.error().message);

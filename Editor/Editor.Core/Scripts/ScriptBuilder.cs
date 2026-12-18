@@ -70,8 +70,42 @@ public sealed class ScriptBuilder(
         }
 
         // コンパイルが無かったビルドでも書く。前の実行が途中で止まって、DLL より古い schema.json が残っていることがあるため。
-        var schemaError = schemaGenerator?.Generate(projectDir);
-        return new ScriptBuildResult(schemaError is null ? [] : [schemaError], compiled);
+        if (schemaGenerator is null)
+        {
+            return new ScriptBuildResult([], compiled);
+        }
+        if (schemaGenerator.Generate(projectDir) is { } schemaError)
+        {
+            return new ScriptBuildResult([schemaError], compiled);
+        }
+        // コンポーネントの型の名前は、DLL を読んで書いた型情報からしか分からないので、ビルドの最後に確かめる。
+        return new ScriptBuildResult(CheckComponentHeaders(projectDir), compiled);
+    }
+
+    /// <summary>
+    /// スクリプトのコンポーネントの型ごとに、型の名前と同じ名前の <c>.h</c> が <c>Assets/</c> にちょうど 1 つあるかを確かめる。
+    /// 型の名前は、ビルドのあとに書いたスクリプトの型情報から取る。型情報がまだ無いプロジェクトは、エラーなし。
+    /// </summary>
+    public static IReadOnlyList<ScriptBuildError> CheckComponentHeaders(string projectDir)
+    {
+        var schemaPath = Schema.SchemaDocument.ProjectSchemaPath(projectDir);
+        var assetsDir = Path.Combine(projectDir, "Assets");
+        if (!File.Exists(schemaPath) || !Directory.Exists(assetsDir))
+        {
+            return [];
+        }
+        Schema.SchemaDocument schema;
+        try
+        {
+            schema = Schema.SchemaDocument.Parse(File.ReadAllText(schemaPath));
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidDataException or IOException)
+        {
+            return [new ScriptBuildError(schemaPath, 0, $"スクリプトの型情報（schema.json）を読めません: {e.Message}")];
+        }
+        var headers = Directory.EnumerateFiles(assetsDir, "*" + ScriptTypeMap.HeaderExtension, SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(projectDir, path).Replace('\\', '/'));
+        return ScriptTypeMap.Check(schema.Components.Select(component => component.TypeName), headers);
     }
 
     private List<ScriptBuildError> BuildAssembly(ScriptCompiler compiler, ScriptAssembly assembly, string assetsDir,

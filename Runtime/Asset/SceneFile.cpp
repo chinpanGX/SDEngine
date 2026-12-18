@@ -16,6 +16,8 @@ namespace SDEngine::Asset
         constexpr std::string_view FILE_HEADER = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
         constexpr std::string_view DOCUMENT_PREFIX = "--- !u!";
         constexpr std::string_view STRIPPED_SUFFIX = " stripped";
+        // m_Script が指す先の fileID（Unity の MonoScript と同じ値）。
+        constexpr int64_t SCRIPT_FILE_ID = 11500000;
 
         template <typename T> std::optional<T> ParseInteger(std::string_view text)
         {
@@ -203,6 +205,14 @@ namespace SDEngine::Asset
                     }
                     document.type_name = std::string(ToView(item.val()));
                 }
+                else if (key == "m_Script")
+                {
+                    if (!item.is_map() || !item.has_child("guid") || !item["guid"].has_val())
+                    {
+                        return Fail(line, "m_Script が {fileID: ..., guid: ..., type: ...} の形でない");
+                    }
+                    document.script_guid = std::string(ToView(item["guid"].val()));
+                }
                 else if (key == "m_StaticEditorFlags")
                 {
                     const auto flags = item.has_val() ? ParseInteger<int64_t>(ToView(item.val())) : std::nullopt;
@@ -343,12 +353,30 @@ namespace SDEngine::Asset
         return data;
     }
 
-    Result<SceneFileData, SceneFileError> ParseSceneYaml(std::string_view text, const PrefabTextSource& source)
+    void ResolveScriptTypes(SceneFileData& data, const ScriptTypeSource& scripts)
+    {
+        if (!scripts)
+        {
+            return;
+        }
+        for (SceneDocumentData& document : data.documents)
+        {
+            if (document.script_guid && !document.type_name)
+            {
+                document.type_name = scripts(*document.script_guid);
+            }
+        }
+    }
+
+    Result<SceneFileData, SceneFileError> ParseSceneYaml(std::string_view text, const PrefabTextSource& source,
+                                                         const ScriptTypeSource& scripts)
     {
         auto data = ParseSceneYaml(text);
         if (data)
         {
-            if (const auto expanded = ExpandPrefabs(*data, source); !expanded)
+            // 展開は、コンポーネントの fileID を型名から作るので、先に型名を引く。
+            ResolveScriptTypes(*data, scripts);
+            if (const auto expanded = ExpandPrefabs(*data, source, scripts); !expanded)
             {
                 return std::unexpected(expanded.error());
             }
@@ -400,7 +428,12 @@ namespace SDEngine::Asset
             {
                 text += std::format("  m_GameObject: {{fileID: {}}}\n", *document.game_object);
             }
-            if (document.type_name)
+            if (document.script_guid)
+            {
+                text += std::format("  m_Script: {{fileID: {}, guid: {}, type: 3}}\n", SCRIPT_FILE_ID,
+                                    *document.script_guid);
+            }
+            else if (document.type_name)
             {
                 text += std::format("  m_TypeName: {}\n", QuoteYamlString(*document.type_name));
             }

@@ -10,20 +10,23 @@ namespace SDEngine.Editor.Core.Prefab;
 /// </summary>
 public static class PrefabSerializer
 {
+    /// <param name="database">GUID の表。あれば、スクリプトのコンポーネントを <c>.h</c> の GUID（<c>m_Script</c>）で書く。</param>
     /// <exception cref="SceneYamlException">型情報が足りない、書けない値があるとき。</exception>
-    public static string Write(PrefabAsset prefab, SchemaDocument schema)
+    public static string Write(PrefabAsset prefab, SchemaDocument schema, AssetDatabase? database = null)
     {
-        return SceneYaml.Write(prefab.Document, schema);
+        return SceneYaml.Write(prefab.Document, schema, Scripts.ScriptTypeMap.From(database));
     }
 
     /// <param name="prefabs">
     /// 中に置いた Prefab のインスタンス（入れ子）の元を、GUID から引く関数（<see cref="Loader"/>）。
     /// null のときは、入れ子を持つファイルを読めない。
     /// </param>
+    /// <param name="database">GUID の表。<c>m_Script</c> の GUID から、スクリプトのコンポーネントの型を引く。</param>
     /// <exception cref="SceneYamlException">ファイルの形が違う、根のエンティティが 1 つでない、入れ子の元の Prefab が無い。</exception>
-    public static PrefabAsset Read(string yaml, SchemaDocument schema, Func<string, PrefabAsset?>? prefabs = null)
+    public static PrefabAsset Read(
+        string yaml, SchemaDocument schema, Func<string, PrefabAsset?>? prefabs = null, AssetDatabase? database = null)
     {
-        var entities = SceneYaml.Read(yaml, schema, prefabs);
+        var entities = SceneYaml.Read(yaml, schema, prefabs, Scripts.ScriptTypeMap.From(database));
         var roots = entities.Count(entity => entity.Parent is null);
         if (roots != 1)
         {
@@ -51,7 +54,7 @@ public static class PrefabSerializer
             }
             try
             {
-                return Read(File.ReadAllText(database.FullPath(path)), schema, Load);
+                return Read(File.ReadAllText(database.FullPath(path)), schema, Load, database);
             }
             finally
             {

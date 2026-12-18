@@ -75,6 +75,7 @@ namespace SDEngine::Asset
         struct Context
         {
             const PrefabTextSource& source;
+            const ScriptTypeSource& scripts;
             std::vector<std::string> chain;
             std::unordered_map<std::string, std::optional<SceneFileData>> cache;
         };
@@ -606,6 +607,7 @@ namespace SDEngine::Asset
             }
             else
             {
+                ResolveScriptTypes(*prefab, context.scripts);
                 context.chain.push_back(guid);
                 const auto nested = ExpandDocuments(*prefab, context);
                 context.chain.pop_back();
@@ -731,9 +733,10 @@ namespace SDEngine::Asset
         }
     }
 
-    Result<void, SceneFileError> ExpandPrefabs(SceneFileData& data, const PrefabTextSource& source)
+    Result<void, SceneFileError> ExpandPrefabs(SceneFileData& data, const PrefabTextSource& source,
+                                               const ScriptTypeSource& scripts)
     {
-        Context context{.source = source, .chain = {}, .cache = {}};
+        Context context{.source = source, .scripts = scripts, .chain = {}, .cache = {}};
         return ExpandDocuments(data, context);
     }
 
@@ -748,6 +751,21 @@ namespace SDEngine::Asset
         }
         const uint64_t low = Hash64(std::span<const std::byte>(bytes));
         return *Guid::Parse(std::format("{:016x}{:016x}", Mix64(low), low));
+    }
+
+    ScriptTypeSource MakeScriptTypeSource(const AssetRegistry& registry)
+    {
+        return [&registry](std::string_view guid_text) -> std::optional<std::string> {
+            static constexpr std::string_view HEADER_EXTENSION = ".h";
+            const std::optional<std::string_view> path = registry.FindPath(guid_text);
+            if (!path || !path->ends_with(HEADER_EXTENSION))
+            {
+                return std::nullopt;
+            }
+            const size_t slash = path->find_last_of('/');
+            const size_t start = slash == std::string_view::npos ? 0 : slash + 1;
+            return std::string(path->substr(start, path->size() - start - HEADER_EXTENSION.size()));
+        };
     }
 
     PrefabTextSource MakePrefabTextSource(const AssetRegistry& registry, std::filesystem::path project_root)

@@ -113,7 +113,7 @@ public sealed class PrefabStage : ObservableObject
         PrefabAsset prefab;
         try
         {
-            prefab = PrefabSerializer.Read(File.ReadAllText(fullPath, s_utf8), _schema, PrefabSerializer.Loader(_database, _schema));
+            prefab = PrefabSerializer.Read(File.ReadAllText(fullPath, s_utf8), _schema, PrefabSerializer.Loader(_database, _schema), _database);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SceneYamlException)
         {
@@ -168,7 +168,7 @@ public sealed class PrefabStage : ObservableObject
         }
         try
         {
-            File.WriteAllText(fullPath, PrefabSerializer.Write(new PrefabAsset(_document.Entities()), _schema), s_utf8);
+            File.WriteAllText(fullPath, PrefabSerializer.Write(new PrefabAsset(_document.Entities()), _schema, _database), s_utf8);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or SceneYamlException)
         {

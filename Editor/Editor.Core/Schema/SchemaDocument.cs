@@ -242,13 +242,16 @@ public sealed class SchemaDocument
     private readonly Dictionary<string, ComponentSchema> _componentsByName;
     private readonly Dictionary<string, ComponentSchema> _volumeOverridesByName;
     private readonly Dictionary<string, EnumSchema> _enumsByName;
+    private readonly HashSet<string> _scriptTypes;
 
     private SchemaDocument(
         string schemaHash,
         IReadOnlyList<ComponentSchema> components,
         IReadOnlyList<ComponentSchema> volumeOverrides,
-        IReadOnlyList<EnumSchema> enums)
+        IReadOnlyList<EnumSchema> enums,
+        IEnumerable<string>? scriptTypes = null)
     {
+        _scriptTypes = [.. scriptTypes ?? []];
         SchemaHash = schemaHash;
         Components = components;
         VolumeOverrides = volumeOverrides;
@@ -310,11 +313,22 @@ public sealed class SchemaDocument
     /// </summary>
     public SchemaDocument MergedWith(SchemaDocument project)
     {
+        var added = project.Components.Where(component => !_componentsByName.ContainsKey(component.TypeName)).ToList();
         return new SchemaDocument(
             SchemaHash,
-            [.. Components, .. project.Components.Where(component => !_componentsByName.ContainsKey(component.TypeName))],
+            [.. Components, .. added],
             [.. VolumeOverrides, .. project.VolumeOverrides.Where(info => !_volumeOverridesByName.ContainsKey(info.TypeName))],
-            [.. Enums, .. project.Enums.Where(info => !_enumsByName.ContainsKey(info.Name))]);
+            [.. Enums, .. project.Enums.Where(info => !_enumsByName.ContainsKey(info.Name))],
+            [.. _scriptTypes, .. added.Select(component => component.TypeName)]);
+    }
+
+    /// <summary>
+    /// プロジェクトのスクリプトが足したコンポーネントの型か（<see cref="MergedWith"/> で足した型）。
+    /// シーンのファイルは、この型だけを <c>.h</c> の GUID で指す。
+    /// </summary>
+    public bool IsScript(string typeName)
+    {
+        return _scriptTypes.Contains(typeName);
     }
 
     public ComponentSchema? FindComponent(string typeName)

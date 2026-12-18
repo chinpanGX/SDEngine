@@ -42,7 +42,7 @@ public sealed class CliContext
 
     public SchemaDocument Schema => _schema ??= LoadSchema();
 
-    public SceneSerializer SceneSerializer => new(Schema);
+    public SceneSerializer SceneSerializer => new(Schema, database: Database);
 
     /// <summary>
     /// 資産の表。エディタを開いたときと同じく、<c>.meta</c> の無いファイルに作ってから使う。

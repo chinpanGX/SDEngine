@@ -68,7 +68,7 @@ namespace SDEngine::Scene
 
         // 貯めた生成と削除を行う。すべてのシステムの Update が終わったあとに、フレームごとに 1 回呼ぶ。
         // ForEach の中からは呼ばない。prefabs は、シーンの読み込みと同じもの。貯めたものが無ければ、何もしない。
-        void FlushEntityCommands(const Asset::PrefabTextSource& prefabs);
+        void FlushEntityCommands(const Asset::PrefabTextSource& prefabs, const Asset::ScriptTypeSource& scripts = {});
 
         // この Scene を区別する番号（プロセスの中で重ならない）。digest のキャッシュが、別の Scene
         // の値を使わないために読む。
