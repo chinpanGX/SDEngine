@@ -325,7 +325,7 @@ public partial class MainWindow : Window
             var scriptBuilder = new ScriptBuilder(new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(repositoryRoot));
             _scriptBuild = new ScriptBuildCoordinator(_scriptChanges, repositoryRoot, scriptBuilder.Build);
             _scriptBuild.BuildCompleted += result => console.ApplyBuildResult(result, repositoryRoot);
-            // shortcut: ビルドは UI のスレッドで終わるまで待つ。大きなスクリプトで止まりが目立つなら、別スレッドに移す。
+            // ビルドは UI のスレッドで終わるまで待つ。結果は UI のスレッドで Console に書くので、別スレッドとの受け渡しを持たない形にしている。
             _scriptBuild.BuildOnStartup();
         }
         // Rendering Debugger:ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。

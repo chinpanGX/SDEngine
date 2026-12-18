@@ -104,6 +104,28 @@ public sealed class ScriptBuildCoordinatorTests : IDisposable
         Assert.Equal(2, _builds);
     }
 
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    [InlineData(typeof(InvalidOperationException))]
+    public void BuildThrows_FocusReturnReportsFailureWithoutThrowing(Type exceptionType)
+    {
+        var coordinator = new ScriptBuildCoordinator(_recorder, _projectDir,
+            _ => throw (Exception)Activator.CreateInstance(exceptionType, "書き込めません")!);
+        ScriptBuildResult? reported = null;
+        coordinator.BuildCompleted += result => reported = result;
+        _source.Raise(new FileChange(AssetPath("Player.cpp"), FileChangeKind.Changed));
+
+        Assert.True(coordinator.OnActivated());
+
+        Assert.NotNull(reported);
+        Assert.False(reported.Succeeded);
+        var error = Assert.Single(reported.Errors);
+        Assert.Contains("書き込めません", error.Message);
+        Assert.Same(reported, coordinator.LastResult);
+        Assert.False(_recorder.HasChanges);
+    }
+
     [Fact]
     public void Startup_NoScripts_DoesNotBuild()
     {

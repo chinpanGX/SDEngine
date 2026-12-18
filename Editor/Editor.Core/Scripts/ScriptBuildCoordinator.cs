@@ -29,8 +29,17 @@ public sealed class ScriptBuildCoordinator(ScriptChangeRecorder recorder, string
     /// <summary>起動時に呼ぶ。DLL が無いか古いときだけビルドする。ビルドしたら true。</summary>
     public bool BuildOnStartup()
     {
-        if (!IsOutputStale(projectDir))
+        try
         {
+            if (!IsOutputStale(projectDir))
+            {
+                return false;
+            }
+        }
+        catch (Exception ex) when (IsFileOrProcessFailure(ex))
+        {
+            // 古いかどうかを調べられないときも、起動は続ける。ビルドはしていないので false を返す。
+            Complete(Failure(ex));
             return false;
         }
         Build();
@@ -66,8 +75,29 @@ public sealed class ScriptBuildCoordinator(ScriptChangeRecorder recorder, string
     {
         // ビルドの途中の保存も次のビルドに入るよう、始める前に消す。
         recorder.Clear();
-        var result = build(projectDir);
+        ScriptBuildResult result;
+        try
+        {
+            result = build(projectDir);
+        }
+        catch (Exception ex) when (IsFileOrProcessFailure(ex))
+        {
+            result = Failure(ex);
+        }
+        Complete(result);
+    }
+
+    private void Complete(ScriptBuildResult result)
+    {
         LastResult = result;
         BuildCompleted?.Invoke(result);
     }
+
+    // ファイルの書き込み、フォルダの列挙、コンパイラの起動の失敗は、ウィンドウの処理まで抜けるとエディタが異常終了する。
+    // そのため、ビルドの失敗として Console に出す。それ以外の例外は、バグなので握りつぶさない。
+    private static bool IsFileOrProcessFailure(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException or InvalidOperationException;
+
+    private static ScriptBuildResult Failure(Exception ex) =>
+        new([new ScriptBuildError("", 0, $"スクリプトのビルドを実行できませんでした: {ex.Message}")], []);
 }
