@@ -188,3 +188,6 @@ Tests/Data/Generated/
 # ツールの索引（個人の環境）
 .codegraph/
 .serena/
+
+# Claude Security の報告（run-plan のまとまりの終わりのスキャン。D-PH-89）
+CLAUDE-SECURITY-*/
