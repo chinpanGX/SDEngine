@@ -320,6 +320,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-EditorPackage.ps1" > "%BUILD%\editor-p
 call :record "L1 editor package (New-EditorPackage.ps1)"
 type "%BUILD%\editor-package-check.txt" >> "%LOG%"
 
+rem Tests/Check-McpConfig.ps1: .mcp.json registers the sdengine MCP server, docs/MCP page is linked.
+>> "%LOG%" echo ===== L1 mcp config =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-McpConfig.ps1" > "%BUILD%\mcp-config-check.txt" 2>&1
+call :record "L1 mcp config (Check-McpConfig.ps1)"
+type "%BUILD%\mcp-config-check.txt" >> "%LOG%"
+
 rem Tools/AssetConvert/test_bvh_to_vrma.py: BVH to VRM Animation conversion, fit reference and key edits
 rem (range, stretch, ping-pong, in place). Uses py -3 or python; a SKIP with the reason when neither is found.
 set "PYCMD="
