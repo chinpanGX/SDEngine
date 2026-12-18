@@ -13,6 +13,10 @@ public static class NewAssetTemplates
     public const string SceneName = "New Scene";
     public const string VolumeProfileName = "New Volume Profile";
     public const string MaterialName = "New Material";
+    public const string ScriptComponentName = "NewComponent";
+    public const string ScriptSystemName = "NewSystem";
+    public const string ScriptHeaderExtension = ".h";
+    public const string ScriptSourceExtension = ".cpp";
 
     public const string MainCameraName = "Main Camera";
     public const string MainCameraTag = "MainCamera";
@@ -38,6 +42,8 @@ public static class NewAssetTemplates
             AssetKind.Scene => (SceneName, ".scene"),
             AssetKind.VolumeProfile => (VolumeProfileName, ".volumeprofile"),
             AssetKind.Material => (MaterialName, ".mat"),
+            AssetKind.ScriptComponent => (ScriptComponentName, ScriptHeaderExtension),
+            AssetKind.ScriptSystem => (ScriptSystemName, ScriptSourceExtension),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
     }
@@ -77,6 +83,49 @@ public static class NewAssetTemplates
     {
         return MaterialDocument.CreateLit(name, fullPath);
     }
+
+    /// <summary>
+    /// スクリプトのコンポーネントの <c>.h</c>。型の名前とファイルの名前を同じにする（シーンは <c>.h</c> で型を指す）。
+    /// 例のフィールドは、Inspector に出る形を見せるためのもの。
+    /// </summary>
+    public static string ScriptComponentHeader(string typeName) => $$"""
+        #pragma once
+
+        struct {{typeName}}
+        {
+            float value = 1.0f;
+        };
+
+        """;
+
+    /// <summary>スクリプトのコンポーネントの <c>.cpp</c>。<c>.h</c> の型を登録する。</summary>
+    public static string ScriptComponentSource(string typeName) => $$"""
+        #include "{{typeName}}.h"
+
+        #include "Core/Reflection/ClassId.h"
+        #include "Core/Reflection/Reflect.h"
+        #include "Scene/ComponentRegistration.h"
+
+        SDENGINE_COMPONENT({{typeName}}, "Script", SDEngine::ClassId::Script, SDENGINE_FIELD(value))
+
+        """;
+
+    /// <summary>スクリプトのシステムの <c>.cpp</c>。登録と、空の Update。</summary>
+    public static string ScriptSystemSource(string typeName) => $$"""
+        #include "Core/FrameTiming.h"
+        #include "Scene/System.h"
+        #include "Scene/SystemRegistry.h"
+
+        struct {{typeName}} final : SDEngine::Scene::ISystem
+        {
+            void Update([[maybe_unused]] SDEngine::Scene::SystemContext& context) override
+            {
+            }
+        };
+
+        SDENGINE_SYSTEM({{typeName}}, SDEngine::FrameTiming::Simulation)
+
+        """;
 
     private static List<ComponentData> Basic(SchemaDocument schema, string name, Vector3 position, Quaternion rotation)
     {

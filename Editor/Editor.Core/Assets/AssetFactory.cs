@@ -29,6 +29,10 @@ public sealed class AssetFactory(AssetDatabase database, SchemaDocument schema)
         var (defaultName, extension) = NewAssetTemplates.NameOf(kind);
         var folderPath = AssetDatabase.Normalize(folder).TrimEnd('/');
         var directory = database.FullPath(folderPath);
+        if (kind is AssetKind.ScriptComponent or AssetKind.ScriptSystem)
+        {
+            return CreateScript(kind, folderPath, directory, AssetNaming.ToCppIdentifier(name ?? defaultName, defaultName));
+        }
         var unique = AssetNaming.MakeUnique(directory, name ?? defaultName, extension);
         var path = folderPath + "/" + unique + extension;
         var full = database.FullPath(path);
@@ -47,6 +51,36 @@ public sealed class AssetFactory(AssetDatabase database, SchemaDocument schema)
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
         }
+        return Track(path, full);
+    }
+
+    // ファイルの名前が型の名前になるので、番号は空白なしで足す。.h と .cpp のどちらかがあれば使用中とみなし、
+    // コンポーネントの組がそろって同じ名前になり、システムの型もコンポーネントの型とぶつからないようにする。
+    // 戻りは、コンポーネントなら .h（シーンが型を指す GUID）、システムなら .cpp。
+    private CreatedAsset CreateScript(AssetKind kind, string folderPath, string directory, string typeName)
+    {
+        var taken = AssetNaming.TakenNames(directory);
+        var unique = AssetNaming.MakeUnique(typeName, "",
+            candidate => taken.Contains(candidate + NewAssetTemplates.ScriptHeaderExtension)
+                || taken.Contains(candidate + NewAssetTemplates.ScriptSourceExtension),
+            separator: "");
+        Directory.CreateDirectory(directory);
+        var stem = folderPath + "/" + unique;
+        var source = stem + NewAssetTemplates.ScriptSourceExtension;
+        if (kind == AssetKind.ScriptSystem)
+        {
+            File.WriteAllText(database.FullPath(source), NewAssetTemplates.ScriptSystemSource(unique));
+            return Track(source, database.FullPath(source));
+        }
+        var header = stem + NewAssetTemplates.ScriptHeaderExtension;
+        File.WriteAllText(database.FullPath(header), NewAssetTemplates.ScriptComponentHeader(unique));
+        File.WriteAllText(database.FullPath(source), NewAssetTemplates.ScriptComponentSource(unique));
+        Track(source, database.FullPath(source));
+        return Track(header, database.FullPath(header));
+    }
+
+    private CreatedAsset Track(string path, string full)
+    {
         FileWritten?.Invoke(full);
         database.Track(path);   // .meta を書く（AssetDatabase.FileWritten が控えに足す）
         if (!database.TryGetGuid(path, out var guid))

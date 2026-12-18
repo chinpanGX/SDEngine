@@ -102,6 +102,10 @@
                         <MenuItem Header="Scene" Tag="Scene" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_Scene" />
                         <MenuItem Header="Volume Profile" Tag="VolumeProfile" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_VolumeProfile" />
                         <MenuItem Header="Material" Tag="Material" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_Material" />
+                        <MenuItem Header="Script" AutomationProperties.AutomationId="Project_CreateButton_Script">
+                            <MenuItem Header="Component" Tag="ScriptComponent" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_ScriptComponent" />
+                            <MenuItem Header="System" Tag="ScriptSystem" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_ScriptSystem" />
+                        </MenuItem>
                         <MenuItem x:Name="CreateButtonVariantItem" Header="Prefab Variant" Click="OnCreateVariantClick"
                                   ToolTip="選んでいる Prefab を引き継ぐ Prefab を、同じフォルダに作る"
                                   AutomationProperties.AutomationId="Project_CreateButton_PrefabVariant" />
@@ -146,6 +150,10 @@
                             <MenuItem Header="Scene" Tag="Scene" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_Scene" />
                             <MenuItem Header="Volume Profile" Tag="VolumeProfile" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_VolumeProfile" />
                             <MenuItem Header="Material" Tag="Material" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_Material" />
+                            <MenuItem Header="Script" AutomationProperties.AutomationId="Project_Create_Script">
+                                <MenuItem Header="Component" Tag="ScriptComponent" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_ScriptComponent" />
+                                <MenuItem Header="System" Tag="ScriptSystem" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_ScriptSystem" />
+                            </MenuItem>
                             <MenuItem x:Name="CreateVariantItem" Header="Prefab Variant" Click="OnCreateVariantClick"
                                       ToolTip="選んでいる Prefab を引き継ぐ Prefab を、同じフォルダに作る"
                                       AutomationProperties.AutomationId="Project_Create_PrefabVariant" />

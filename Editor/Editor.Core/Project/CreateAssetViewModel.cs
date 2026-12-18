@@ -7,7 +7,8 @@ namespace SDEngine.Editor.Core.Project;
 /// <summary>Create のメニューの 1 項目。</summary>
 /// <param name="Kind">作る種類。</param>
 /// <param name="Header">メニューの文字（Unity と同じ。Scene、Volume Profile、Material）。</param>
-public sealed record CreateAssetItem(AssetKind Kind, string Header);
+/// <param name="Group">入れ子にする親のメニューの文字（Script など）。null なら Create の直下。</param>
+public sealed record CreateAssetItem(AssetKind Kind, string Header, string? Group = null);
 
 /// <summary>
 /// Project の右クリック > Create と <c>+ Create</c>。作る先は、Project で今開いているフォルダ。
@@ -32,6 +33,8 @@ public sealed class CreateAssetViewModel
             new(AssetKind.Scene, "Scene"),
             new(AssetKind.VolumeProfile, "Volume Profile"),
             new(AssetKind.Material, "Material"),
+            new(AssetKind.ScriptComponent, "Component", "Script"),
+            new(AssetKind.ScriptSystem, "System", "Script"),
         ];
         CreateCommand = new RelayCommand<AssetKind>(kind => Execute(kind));
     }
