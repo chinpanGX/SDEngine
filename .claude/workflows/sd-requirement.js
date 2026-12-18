@@ -68,6 +68,31 @@ const REVIEW_SCHEMA = {
   },
 }
 
+// まとまりのレビュー役の返事。指摘ごとに、直すときに触る要件の ID を持つ
+const GROUP_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['verdict', 'findings', 'checked'],
+  properties: {
+    verdict: { type: 'string', enum: ['指摘なし', '指摘あり'] },
+    findings: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['severity', 'file', 'line', 'summary', 'basis', 'fix', 'ids'],
+        properties: {
+          severity: { type: 'string', enum: ['重大', '要修正', '軽微'] },
+          file: { type: 'string' },
+          line: { type: 'integer' },
+          summary: { type: 'string' },
+          basis: { type: 'string' },
+          fix: { type: 'string' },
+          ids: { type: 'array', items: { type: 'string' } },
+        },
+      },
+    },
+    checked: { type: 'string' },
+  },
+}
+
 const A = args || {}
 const WT = A.worktree
 const NOTE = (A.note || 'なし').trim()
@@ -310,11 +335,59 @@ async function batchReview(bids) {
     (missing.length ? `レビュー待ちのコミットが見つからない: ${missing.join(',')}` : ''))
 }
 
+// ---- まとまりのレビュー（D-PH-90）。要件ごとのレビューでは見えない、要件をまたぐ問題を見る ----
+async function groupReview(gids) {
+  const greview = async (range, prev) => {
+    const r = await agent(
+      `worktree: ${WT}\nまとまりの要件: ${gids.join(',')}\n範囲: ${range}\n` +
+      (prev && prev.length ? `\n前のレビューの重大・要修正:\n${prev.map(fmtFinding).join('\n')}\n` : ''),
+      { agentType: 'sd-group-reviewer', schema: GROUP_SCHEMA, phase: 'レビュー', label: `group-review${prev ? ' 再' : ''}` })
+    if (!r) throw new Error('中断: まとまりのレビュー役が返事を返さなかった')
+    return r
+  }
+  // 指摘が要件 ID を持たなければ、まとまりの全部の要件を渡す（実装者は ID から作業の計画を探すため）
+  const targetIds = fs => { const s = [...new Set(fs.flatMap(f => f.ids || []).filter(id => gids.includes(id)))]; return s.length ? s : gids }
+
+  let r = await greview('Base=origin/main Head=HEAD（まとまり全体）')
+  let ser = serious(r)
+  let gaveUp = ''
+  let fixed = false
+  const self = []
+  for (let trip = 0; ser.length && trip < 2; trip++) {
+    fixed = true
+    const snap = await snapshot()
+    const fx = await implement(targetIds(ser).join(','), '直し',
+      `直す内容: まとまりのレビューの指摘（重大と要修正）を直す。\n${ser.map(fmtFinding).join('\n')}\n（進める役の補足: ${NOTE}）`)
+    self.push(...fx.selfResolved)
+    if (fx.stopped) return line(gids[0], '判断が要る', null, `まとまりのレビューの直しで止めた: ${fx.stopped}`)
+    if (fx.gaveUp) { gaveUp = fx.gaveUp; break }
+    r = await greview(`再レビュー Since=${snap}`, ser)
+    ser = serious(r)
+  }
+  const why = gaveUp || (ser.length ? 'まとまりのレビューの指摘が残った' : '')
+  const h = await commit('group', [
+    `${fixed ? 'まとまりのレビューの指摘を直した' : 'まとまりのレビューをした'}: ${gids.join(',')}`, '',
+    `まとまりのレビュー済み: ${gids.join(',')}`,
+    ...(why ? [`残った: ${why}`] : []),
+    ...ser.map(f => `残った指摘: ${fmtFinding(f)}`),
+    ...minor(r).map(f => `軽微: ${fmtFinding(f)}`),
+    ...[...new Set(self)].map(x => `自己解決: ${oneLine(x)}`),
+  ].join('\n'), [], true)
+  return line(gids[0], '実装済み・未検証', h,
+    `まとまりのレビュー済み。${fixed ? '指摘を直した。' : '指摘なし。'}${why ? `${why}（${ser.length} 件）。` : ''}`)
+}
+
 // ---- 入口 ----
 const errLine = (id, e) => {
   const m = String(e?.message || e)
   const state = m.startsWith('止めた') ? '止めた' : '中断'
   return line(id, state, null, m.replace(/^(止めた|中断):\s*/, ''))
+}
+
+const groupMatch = NOTE.match(/まとまりのレビュー[:：]\s*([A-Za-z0-9_\-,\s]+)/)
+if (A.groupReview || groupMatch) {
+  const gids = A.groupReview ? IDS : groupMatch[1].split(',').map(s => s.trim()).filter(Boolean)
+  try { return await groupReview(gids) } catch (e) { return errLine(gids[0], e) }
 }
 
 const batchMatch = NOTE.match(/まとめてレビュー[:：]\s*([A-Za-z0-9_\-,\s]+)/)
