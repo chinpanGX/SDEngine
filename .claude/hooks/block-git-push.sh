@@ -29,7 +29,8 @@ flat=${flat//'`\n'/}
 flat=${flat//'\n'/$'\n'}
 strip=$'[\x01\\\\`"\']'
 flat=${flat//$strip/}
-same_line="git[^"$'\n'"]*push"
+# $ を含む語（pu$@sh、$(echo push)）は、展開のあとで push になりうるので、下の読みに回す。
+same_line="git[^"$'\n'"]*(push|[$])"
 [[ $flat =~ $same_line ]] || exit 0
 
 block() {
@@ -109,10 +110,46 @@ check_segment() {
   done
 }
 
+# 引用符と ` を印（\x02）に置き換えた区切りで、git の語とサブコマンドの語を読む。
+# シェルは ` ' " $ を外して語を作るので（g`it、$'push'、pu$@sh）、外した形が git と push に当たるのに、
+# 語にその文字が残っている区切りは止める。形を 1 つずつ見分けず、読めないものは止める側に倒す。
+check_marked() {
+  local -a t
+  local n i j w g o sub m=$'\x02'
+  read -ra t <<< "$1"
+  n=${#t[@]}
+  for ((i = 0; i < n; i++)); do
+    w=${t[i]//[$m\$]/}
+    g=${w//\\/}
+    case "$w" in
+      git|git.exe|*/git|*/git.exe|*\\git|*\\git.exe) ;;
+      *) case "$g" in git|git.exe|*/git|*/git.exe) ;; *) continue ;; esac ;;
+    esac
+    j=$((i + 1))
+    while ((j < n)); do
+      o=${t[j]//[$m\$\\]/}
+      case "$o" in
+        -C|-c|--git-dir|--work-tree|--namespace|--config-env) j=$((j + 2)) ;;
+        -*) j=$((j + 1)) ;;
+        *) break ;;
+      esac
+    done
+    ((j >= n)) && continue
+    # サブコマンドの語の $ は、展開のあとの形を知れない（$cmd、pu$@sh、$(echo push)）。
+    [[ ${t[j]} == *\$* ]] && block "subcommand with \$"
+    sub=${t[j]//[$m\\]/}
+    [[ $sub == push ]] || continue
+    [[ ${t[i]} == *[$m\$]* || ${t[j]} == *$m* ]] && block "quoted or escaped git push"
+  done
+}
+
 # JSON のエスケープを戻しながら、引用符の外を ; && || | & 改行 ( ) { } ` で区切る。
 # 引用符の中の空白は _ にして、1 つの引数のままにする。引用符の中の文字は quoted にも集める。
 segs=()
 seg=''
+msegs=()
+mseg=''
+mark=$'\x02'
 quoted=''
 q=''
 esc=0
@@ -141,44 +178,52 @@ while ((i < n)); do
       quoted+=$c
       [[ $c == [[:space:]] ]] && c='_'
       seg+=$c
+      mseg+=$c
     elif [[ $c == $'\n' ]]; then
       # 語の途中の行の継ぎ（pu\<改行>sh）は、bash では 1 語になる。\ を残して、下の語の判定に渡す。
-      if [[ -n $seg && ${seg: -1} != ' ' && -n ${cmd:i:1} && ${cmd:i:1} != ' ' ]]; then seg+='\'; else seg+=' '; fi
+      if [[ -n $seg && ${seg: -1} != ' ' && -n ${cmd:i:1} && ${cmd:i:1} != ' ' ]]; then seg+='\'; mseg+='\'; else seg+=' '; mseg+=' '; fi
     else
       seg+="\\$c"
+      mseg+="\\$c"
     fi
     continue
   fi
   if [[ $q == "'" ]]; then
-    if [[ $c == "'" ]]; then q=''; quoted+=$'\n'; continue; fi
+    if [[ $c == "'" ]]; then q=''; quoted+=$'\n'; mseg+=$mark; continue; fi
     quoted+=$c
     [[ $c == [[:space:]] ]] && c='_'
     seg+=$c
+    mseg+=$c
     continue
   fi
   if [[ $q == '"' ]]; then
-    if [[ $c == '"' ]]; then q=''; quoted+=$'\n'; continue; fi
+    if [[ $c == '"' ]]; then q=''; quoted+=$'\n'; mseg+=$mark; continue; fi
     if [[ $c == '\' ]]; then esc=1; continue; fi
     quoted+=$c
     [[ $c == [[:space:]] ]] && c='_'
     seg+=$c
+    mseg+=$c
     continue
   fi
   case "$c" in
-    "'"|'"') q=$c ;;
+    "'"|'"') q=$c; mseg+=$mark ;;
     '\') esc=1 ;;
-    ';'|'&'|'|'|$'\n'|'('|')'|'{'|'}') segs+=("$seg"); seg='' ;;
+    ';'|'&'|'|'|$'\n'|'('|')'|'{'|'}') segs+=("$seg"); seg=''; msegs+=("$mseg"); mseg='' ;;
     # ` は bash では区切り、PowerShell ではエスケープ。区切ったうえで、前後の語に ` を付けたまま残す。
     # 語から離すと、pu`sh が pu と sh に分かれて、push と分からなくなるため。
-    '`') segs+=("$seg\`"); seg='`' ;;
-    *) seg+=$c ;;
+    '`') segs+=("$seg\`"); seg='`'; mseg+=$mark ;;
+    *) seg+=$c; mseg+=$c ;;
   esac
 done
 segs+=("$seg")
+msegs+=("$mseg")
 
 if printf '%s' "$quoted" | grep -Eq '\bgit([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+|[[:space:]]+--?[^[:space:]]+)*[[:space:]]+push\b'; then
   block "git push inside quotes"
 fi
+for s in "${msegs[@]}"; do
+  check_marked "$s"
+done
 for s in "${segs[@]}"; do
   check_segment "$s"
 done
