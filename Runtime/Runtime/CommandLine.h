@@ -100,8 +100,9 @@ namespace SDEngine
         // リソースバリアの方式（--barrier-mode <legacy|enhanced>）。既定は enhanced。GPU が Enhanced Barriers
         // に対応しないときは、起動のときにログを書いて legacy にする。
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Enhanced;
-        // 非同期コンピュート（--async-compute <on|off>）。既定は on。off なら compute のパスも graphics で描く。
-        bool async_compute = true;
+        // 非同期コンピュート（--async-compute <on|off>）。既定は off。off なら compute のパスも graphics で描く。
+        // on は今のところ off より遅い。on の性能の判定が通るまで、既定にしない。
+        bool async_compute = false;
         // SCGI の Trace の版（--surface-cache-trace <ray-query|ser>）。既定は ray-query。ser を使えない環境では
         // 終了コード 5（SKIP）で終える。
         RenderPipeline::SurfaceCacheTraceMode surface_cache_trace = RenderPipeline::SurfaceCacheTraceMode::RayQuery;

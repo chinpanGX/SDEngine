@@ -464,3 +464,17 @@ TEST_CASE("--volume-profile reads the path of the default profile to lay under t
 
     CHECK_FALSE(Parse({"--scene", "test_primitives", "--volume-profile"}).has_value());
 }
+
+TEST_CASE("CommandLine: --async-compute を付けないときは off")
+{
+    const auto options = Parse({});
+    REQUIRE(options.has_value());
+    CHECK_FALSE(options->async_compute);
+}
+
+TEST_CASE("CommandLine: --async-compute on で on になる")
+{
+    const auto options = Parse({"--async-compute", "on"});
+    REQUIRE(options.has_value());
+    CHECK(options->async_compute);
+}

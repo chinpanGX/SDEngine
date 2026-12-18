@@ -589,7 +589,7 @@ set "AQ_JSON=%BUILD%\perf\render_graph.json"
 if not exist "%BUILD%\perf" mkdir "%BUILD%\perf"
 if exist "%AQ_JSON%" del "%AQ_JSON%"
 >> "%LOG%" echo ----- L2 async-queues -----
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_cornell_box_gi --volume-profile Tests/Scenes/gtao_and_scgi.volumeprofile --resolution 1920x1080 --dump-render-graph "%AQ_JSON%" --debug-layer >> "%LOG%" 2>&1
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_cornell_box_gi --volume-profile Tests/Scenes/gtao_and_scgi.volumeprofile --resolution 1920x1080 --async-compute on --dump-render-graph "%AQ_JSON%" --debug-layer >> "%LOG%" 2>&1
 set "AQ_RC=%ERRORLEVEL%"
 set "AQ_LINES=%BUILD%\perf\async_queues_result.txt"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tools\Test-RenderGraphQueues.ps1" -JsonPath "%AQ_JSON%" -RuntimeExitCode %AQ_RC% > "%AQ_LINES%" 2>> "%LOG%"
@@ -597,6 +597,18 @@ if not "!ERRORLEVEL!"=="0" set "FAILED=1"
 type "%AQ_LINES%" >> "%OUT%"
 type "%AQ_LINES%" >> "%LOG%"
 findstr /b /l /c:"[SKIP]" "%AQ_LINES%" > nul 2>&1
+if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
+set "AD_JSON=%BUILD%\perf\async_default.json"
+if exist "%AD_JSON%" del "%AD_JSON%"
+>> "%LOG%" echo ----- L2 async-default-off -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_cornell_box_gi --volume-profile Tests/Scenes/gtao_and_scgi.volumeprofile --resolution 1920x1080 --dump-render-graph "%AD_JSON%" --debug-layer >> "%LOG%" 2>&1
+set "AD_RC=%ERRORLEVEL%"
+set "AD_LINES=%BUILD%\perf\async_default_result.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tools\Test-RenderGraphQueues.ps1" -JsonPath "%AD_JSON%" -RuntimeExitCode %AD_RC% -RequireGraphicsOnly -Label "L2 async-default-off" > "%AD_LINES%" 2>> "%LOG%"
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
+type "%AD_LINES%" >> "%OUT%"
+type "%AD_LINES%" >> "%LOG%"
+findstr /b /l /c:"[SKIP]" "%AD_LINES%" > nul 2>&1
 if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
 exit /b 0
 

@@ -7,6 +7,8 @@
 # -Required: each pass must be in the graph and its queue must be Compute. The default is GTAO and the four SCGI cache
 # passes: the judged scene must draw both (Tests\RunTests.bat :l2asyncqueues).
 # -IfPresent: each pass that is in the graph must have the queue Compute (for a scene that may not draw it).
+# -RequireGraphicsOnly: judges the opposite instead. Every pass that is not culled must have the queue
+# Graphics. -Required and -IfPresent are not used.
 #   stdout: one [PASS] / [FAIL] / [SKIP] line
 #   stderr: the queue of each named pass
 # Exit code: 1 only for FAIL.
@@ -15,6 +17,7 @@ param(
     [string[]]$Required = @('GTAO', 'SurfaceCacheAllocate', 'SurfaceCacheSchedule', 'SurfaceCacheTrace',
         'SurfaceCacheEvict'),
     [string[]]$IfPresent = @(),
+    [switch]$RequireGraphicsOnly,
     [int]$RuntimeExitCode = 0,
     [string]$Label = 'L2 async-queues'
 )
@@ -36,6 +39,22 @@ try {
     }
     $json = Get-Content -LiteralPath $JsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $passes = @($json.passes)
+    if ($RequireGraphicsOnly) {
+        $live = @($passes | Where-Object { -not $_.culled })
+        $offGraphics = @($live | Where-Object { [string]$_.queue -ne 'Graphics' })
+        foreach ($pass in $offGraphics) { [Console]::Error.WriteLine("$($pass.name) : queue $($pass.queue)") }
+        # An empty graph would pass without judging anything.
+        if ($live.Count -eq 0) {
+            Write-Output "[FAIL] $Label - the render graph has no pass that is not culled"
+            exit 1
+        }
+        if ($offGraphics.Count -gt 0) {
+            Write-Output "[FAIL] $Label - not on the graphics queue: $(@($offGraphics | ForEach-Object { $_.name }) -join ', ')"
+            exit 1
+        }
+        Write-Output "[PASS] $Label - all $($live.Count) passes run on the graphics queue"
+        exit 0
+    }
     $problems = @()
     $found = @()
     foreach ($name in @($Required) + @($IfPresent)) {
