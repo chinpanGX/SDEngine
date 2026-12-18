@@ -17,10 +17,9 @@ namespace SDEngine::Scene
     SDENGINE_RUNTIME_ONLY_COMPONENT(VirtualCameraState, ClassId::Script)
     SDENGINE_RUNTIME_ONLY_COMPONENT(CameraBrainState, ClassId::Script)
 
-    // 仮想カメラの動きのコンポーネントのシステムは、OrbitCameraSystem と同じ並び（AnimatorSystem のあと）に置き、
-    // このシステムの after に足す。
+    // 仮想カメラの動きのコンポーネントが書いた Transform を読むので、CameraMotionSystem のあとに動く。
     SDENGINE_SYSTEM(CameraBrainSystem, FrameTiming::Simulation, .before = {"TransformSystem"},
-                    .after = {"AnimatorSystem"})
+                    .after = {"AnimatorSystem", "CameraMotionSystem"})
 
     namespace
     {

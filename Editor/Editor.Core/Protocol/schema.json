@@ -1,5 +1,5 @@
 {
-  "schemaHash": "eac89691aaee078d",
+  "schemaHash": "3dc0050598dc39bc",
   "builtinAssets": {
     "assets": [
       {
@@ -693,6 +693,122 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "VirtualCamera"
+    },
+    {
+      "category": "Camera",
+      "classId": 114,
+      "fields": [
+        {
+          "default": [
+            0.0,
+            0.0,
+            -10.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "followOffset"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "positionDamping"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "VirtualCameraFollow"
+    },
+    {
+      "category": "Camera",
+      "classId": 114,
+      "fields": [
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "lookAtOffset"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "VirtualCameraLookAt"
+    },
+    {
+      "category": "Camera",
+      "classId": 114,
+      "fields": [
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "targetOffset"
+        },
+        {
+          "default": 5.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "radius"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -180.0,
+              180.0
+            ]
+          },
+          "name": "horizontalAxis"
+        },
+        {
+          "default": 17.5,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -10.0,
+              45.0
+            ]
+          },
+          "name": "verticalAxis"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "max": 1.0,
+            "min": 1.0
+          },
+          "name": "radialAxis"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "positionDamping"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "VirtualCameraOrbit"
     },
     {
       "category": "Rendering",
