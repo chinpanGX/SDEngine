@@ -32,6 +32,22 @@ public sealed class ConsoleEntryViewModel : ObservableObject
     /// <summary>全文。</summary>
     public string Message { get; }
 
+    /// <summary>スクリプトのビルドエラーの行か。ビルドエラーの行は、ファイルと行を出す。</summary>
+    public bool IsBuildError { get; private init; }
+
+    /// <summary>ビルドエラーのファイル（プロジェクトからの相対パス）。ファイルが無ければ空。</summary>
+    public string RelativePath => Entry.File;
+
+    /// <summary>ビルドエラーの行（1 から）。行が無ければ 0。</summary>
+    public int Line => Entry.Line;
+
+    /// <summary>一覧に出す場所。<c>Scripts\Player.cpp(12)</c> の形。ビルドエラーでファイルが無ければ空。</summary>
+    public string LocationText => !IsBuildError || RelativePath.Length == 0 ? ""
+        : Line > 0 ? $"{RelativePath}({Line})" : RelativePath;
+
+    /// <summary>ビルドエラーの行を作る。<paramref name="entry"/> の File と Line に、相対パスと行を入れておく。</summary>
+    internal static ConsoleEntryViewModel ForBuildError(LogEntry entry) => new(entry) { IsBuildError = true };
+
     /// <summary>Collapse のときの回数。Collapse していないときは 1。</summary>
     public int Count
     {

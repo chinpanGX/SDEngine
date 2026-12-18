@@ -26,6 +26,7 @@ using SDEngine.Editor.Core.SceneView;
 using SDEngine.Editor.Core.Shortcuts;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Scene;
+using SDEngine.Editor.Core.Scripts;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
@@ -64,6 +65,8 @@ public partial class MainWindow : Window
     private readonly GizmoSession _gizmo;
     private readonly IDisposable? _assetSource;
     private readonly AssetWatcher? _assetWatcher;
+    private readonly ScriptChangeRecorder? _scriptChanges;
+    private readonly ScriptBuildCoordinator? _scriptBuild;
     private readonly DocumentReloader? _documentReloader;
     private readonly SceneFileCommands _sceneFiles;
     private readonly WindowTitleViewModel _title;
@@ -317,6 +320,21 @@ public partial class MainWindow : Window
             };
             _documentReloader = new DocumentReloader(
                 profiles, _assetWatcher, new MessageBoxReloadPrompt(this), _ => _sync.RequestFullResync(SyncReason.DocumentReload), UndoStack, logs);
+            // スクリプト:保存のたびではなく、エディタにフォーカスが戻ったときにまとめてビルドし、結果を Console に出す。
+            _scriptChanges = new ScriptChangeRecorder(source);
+            var scriptBuilder = new ScriptBuilder(new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(repositoryRoot));
+            _scriptBuild = new ScriptBuildCoordinator(_scriptChanges, repositoryRoot, scriptBuilder.Build);
+            _scriptBuild.BuildCompleted += result => console.ApplyBuildResult(result, repositoryRoot);
+            playback.BlockPlayWhile(() => _scriptBuild.HasBuildFailed, message => logs.AddEditorEntry(LogLevel.Error, message));
+            // ランタイムは起動のときにだけスクリプトの DLL を読むので、ビルドが通ったら起動し直す。一時停止も再生中として待つ。
+            var scriptRestart = new ScriptRestartPolicy(
+                () => connection.State != ConnectionState.Stopped,
+                () => _sync.PlayState != PlaybackViewModel.Stopped,
+                () => connection.RestartRunning("Restarting Runtime to load the rebuilt scripts."));
+            _scriptBuild.BuildCompleted += scriptRestart.OnBuildCompleted;
+            _sync.PlayStateChanged += _ => scriptRestart.OnPlayStateChanged();
+            // ビルドは UI のスレッドで終わるまで待つ。結果は UI のスレッドで Console に書くので、別スレッドとの受け渡しを持たない形にしている。
+            _scriptBuild.BuildOnStartup();
         }
         // Rendering Debugger:ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
         var debugger = new RenderingDebuggerViewModel(connection.Channel);
@@ -509,9 +527,28 @@ public partial class MainWindow : Window
         }
     }
 
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        _scriptBuild?.OnActivated();
+    }
+
+    // エンジンのヘッダとインポートライブラリは、開発のツリーのものを使う。配るエディタの一式での置き場所は、一式に入れるときに決める。
+    private static ScriptBuildEnvironment CreateScriptBuildEnvironment(string repositoryRoot)
+    {
+#if DEBUG
+        const ScriptBuildConfiguration configuration = ScriptBuildConfiguration.Debug;
+#else
+        const ScriptBuildConfiguration configuration = ScriptBuildConfiguration.Release;
+#endif
+        var library = Path.Combine(repositoryRoot, "Build", "bin", configuration.ToString(), "SDEngine.lib");
+        return new ScriptBuildEnvironment([Path.Combine(repositoryRoot, "Runtime")], library, configuration);
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        _scriptChanges?.Dispose();
         _inspector.Dispose();
         _lighting.Dispose();
         _hierarchy.Dispose();

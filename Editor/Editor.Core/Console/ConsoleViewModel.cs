@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Layout;
+using SDEngine.Editor.Core.Scripts;
 
 namespace SDEngine.Editor.Core.Console;
 
@@ -18,6 +19,7 @@ public sealed partial class ConsoleViewModel : ObservableObject
     private readonly List<ConsoleEntryViewModel> _all = [];                       // 届いた順、1 件 1 行
     private readonly List<ConsoleEntryViewModel> _groups = [];                    // Collapse 用。最初に届いた順
     private readonly Dictionary<(LogLevel, string), ConsoleEntryViewModel> _groupByKey = [];
+    private readonly List<ConsoleEntryViewModel> _buildErrors = [];               // 最後のビルドのエラー。Clear では消さない
     private LogStore? _attached;
 
     [ObservableProperty]
@@ -100,6 +102,31 @@ public sealed partial class ConsoleViewModel : ObservableObject
     }
 
     /// <summary>
+    /// スクリプトのビルドの結果を出す。前のビルドエラーを消し、この結果のビルドエラーを Error で 1 件ずつ出す。
+    /// ビルドエラーは Clear で消えず、Collapse でも畳まない。一覧では、ほかのログより前に出す。
+    /// </summary>
+    /// <param name="projectDir">ファイルを相対パスにするときの基準（プロジェクトのフォルダ）。</param>
+    public void ApplyBuildResult(ScriptBuildResult result, string projectDir)
+    {
+        ErrorCount -= _buildErrors.Count;
+        _buildErrors.Clear();
+        var now = DateTimeOffset.Now;
+        foreach (var error in result.Errors)
+        {
+            // cl はフルパスを出すことも、出さないこともある。フルパスのときだけプロジェクトからの相対にする。
+            var relative = Path.IsPathFullyQualified(error.File)
+                ? Path.GetRelativePath(projectDir, error.File)
+                : error.File;
+            var entry = new LogEntry(LogLevel.Error, now, BuildErrorCategory, error.Message, relative, error.Line);
+            _buildErrors.Add(ConsoleEntryViewModel.ForBuildError(entry));
+        }
+        ErrorCount += _buildErrors.Count;
+        Rebuild();
+    }
+
+    private const string BuildErrorCategory = "ScriptBuild";
+
+    /// <summary>
     /// <see cref="LogStore"/> につなぐ。それまでのログを足し、以後に足されるログも受ける。
     /// つなぐのは 1 回だけ。
     /// </summary>
@@ -156,16 +183,16 @@ public sealed partial class ConsoleViewModel : ObservableObject
         _groupByKey.Clear();
         InfoCount = 0;
         WarningCount = 0;
-        ErrorCount = 0;
-        VisibleEntries.Clear();
+        ErrorCount = _buildErrors.Count;
         SelectedEntry = null;
+        Rebuild();
     }
 
     private void Rebuild()
     {
         var source = IsCollapsed ? _groups : _all;
         VisibleEntries.Clear();
-        foreach (var row in source)
+        foreach (var row in _buildErrors.Concat(source))
         {
             if (IsShown(row.Level))
             {

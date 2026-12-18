@@ -177,7 +177,24 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
     /// ランタイムが確認した再生の状態（<c>stopped</c> / <c>playing</c> / <c>paused</c>）。digest の確認は、Stopped のときだけ行う
     /// （<see cref="WriterPolicy.IsDigestCheckAllowed"/>）。<see cref="PlaybackViewModel"/> が <c>PlayStateChanged</c> を受けて更新する。
     /// </summary>
-    public string PlayState { get; set; } = Playback.PlaybackViewModel.Stopped;
+    public string PlayState
+    {
+        get => _playState;
+        set
+        {
+            if (_playState == value)
+            {
+                return;
+            }
+            _playState = value;
+            PlayStateChanged?.Invoke(value);
+        }
+    }
+
+    private string _playState = Playback.PlaybackViewModel.Stopped;
+
+    /// <summary><see cref="PlayState"/> が変わったとき。引数は、新しい状態。設定したスレッドで呼ぶ。</summary>
+    public event Action<string>? PlayStateChanged;
 
     /// <summary>再生中か。<see cref="PlayState"/> の <c>playing</c> かどうか（設定すると <c>playing</c> / <c>stopped</c> にする）。</summary>
     public bool IsPlaying

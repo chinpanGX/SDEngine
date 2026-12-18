@@ -49,17 +49,23 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="64" />
                             <ColumnDefinition Width="60" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="{Binding TimeText}" Foreground="{DynamicResource SubTextColorBrush}" />
                         <TextBlock Grid.Column="1" Text="{Binding Level}"
                                    Foreground="{DynamicResource SubTextColorBrush}" />
-                        <TextBlock Grid.Column="2" Text="{Binding FirstLine}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Column="3" Text="{Binding Count}" x:Name="CountText" Visibility="Collapsed"
+                        <TextBlock Grid.Column="2" Text="{Binding LocationText}" x:Name="LocationText" Visibility="Collapsed"
+                                   Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                        <TextBlock Grid.Column="3" Text="{Binding FirstLine}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="4" Text="{Binding Count}" x:Name="CountText" Visibility="Collapsed"
                                    Margin="8,0,0,0" Foreground="{DynamicResource SubTextColorBrush}" />
                     </Grid>
                     <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsBuildError}" Value="True">
+                            <Setter TargetName="LocationText" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding Count, Converter={x:Static local:GreaterThanOneConverter.Instance}}" Value="True">
                             <Setter TargetName="CountText" Property="Visibility" Value="Visible" />
                         </DataTrigger>

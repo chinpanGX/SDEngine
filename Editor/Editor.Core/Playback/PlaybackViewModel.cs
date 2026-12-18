@@ -20,6 +20,9 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
 {
     public const string Stopped = "stopped";
     public const string Playing = "playing";
+
+    /// <summary>スクリプトのビルドが失敗している間に再生を押したときの Error。</summary>
+    public const string PlayBlockedByBuildErrorMessage = "スクリプトのビルドエラーを直すまで、再生を始められません";
     public const string Paused = "paused";
 
     /// <summary>Time Scale の範囲。丸めはエディタが行い、ランタイムは受け取った値をそのまま使う。</summary>
@@ -35,6 +38,8 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
     private SyncSession? _sync;
     private string _state = Stopped;
     private double _timeScale = 1.0;
+    private Func<bool>? _isPlayBlocked;
+    private Action<string>? _reportError;
 
     /// <param name="send">メッセージを送る関数。つながっていないときに送るかどうかは、呼ぶ側が決める。</param>
     public PlaybackViewModel(Action<Envelope> send)
@@ -65,6 +70,17 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
                 SendTimeScale();
             }
         };
+    }
+
+    /// <summary>
+    /// 再生を始めない条件と、そのときの Error の出し先を結ぶ。条件を持つもの（スクリプトのビルド）は、
+    /// この ViewModel より後に作られることがあるので、コンストラクタではなく後から結ぶ。
+    /// 再生のボタンは無効にせず、押されたときに Error を出す（押しても反応しない理由を見せるため）。
+    /// </summary>
+    public void BlockPlayWhile(Func<bool> isBlocked, Action<string> reportError)
+    {
+        _isPlayBlocked = isBlocked;
+        _reportError = reportError;
     }
 
     /// <summary>再生する。再生中に押すと停止（<see cref="StopCommand"/>）になる。</summary>
@@ -154,6 +170,10 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
         if (_state == Playing)
         {
             Stop();
+        }
+        else if (_isPlayBlocked?.Invoke() == true)
+        {
+            _reportError?.Invoke(PlayBlockedByBuildErrorMessage);
         }
         else
         {
