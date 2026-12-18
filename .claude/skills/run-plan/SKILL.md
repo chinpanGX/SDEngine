@@ -55,7 +55,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 ## 3. まとまりの終わりに
 
-1. **マージする:** `pwsh -NoProfile -File Tools/Finish-Group.ps1 -WorkTree <worktree>` を実行する（数秒で終わる）。スクリプトは、残ったレビューの確かめ（`レビュー待ち:` の ID から `レビュー済み:` の ID を除く。D-PH-34）と、`main` での `git merge --no-ff` だけを行う。全体のテスト（Debug の UI 自動化の全部、Release、画像テスト）は、マージを止めない。全体のテストは、平日 11:00 の定期テストで実行する（D-PH-76）。結果は、§0 の 6 で見る。進める役は、定期テストを起動しない。定期テストの結果が要る要件は、平日 11:00 の回を待つ。`.claude/hooks/block-scheduled-tests.sh` が、Claude Code からの起動を止める。出力は、最後の行 `FINISH <語>` と終了コードで判定する:
+1. **マージする:** `pwsh -NoProfile -File Tools/Finish-Group.ps1 -WorkTree <worktree>` を実行する（数秒で終わる）。スクリプトは、残ったレビューの確かめ（`レビュー待ち:` の ID から `レビュー済み:` の ID を除く。D-PH-34）と、`main` での `git merge --no-ff` だけを行う。全体のテスト（Debug の UI 自動化の全部、Release、画像テスト）は、マージを止めない。全体のテストは、平日 11:00 の定期テストで実行する（D-PH-76）。結果は、§0 の 6 で見る。進める役は、定期テストを起動しない。定期テストの結果が必要な場合は、平日 11:00 の回を待つ。`.claude/hooks/block-scheduled-tests.sh` が、Claude Code からの起動を止める。出力は、最後の行 `FINISH <語>` と終了コードで判定する:
    - `0 MERGED`: 3 へ。
    - `3 REVIEW_PENDING`: 出力の ID をまとめて、`sd-requirement` を `args: { ids: [<ID>,...], worktree, note: '続き: まとめてレビュー: <ID>,<ID>,...' }` で 1 つ起動する。返事は、§2 の 2 と同じに判定する。終わったら、1 をやり直す。
    - `5 MERGE_CONFLICT`: マージは途中のまま残っている。2 の決まりで解く。
