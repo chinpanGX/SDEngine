@@ -5,15 +5,19 @@
 
 #include "Core/AllocationCounting.h"
 
-// 毎フレームのヒープ確保を数えるため（NFR-11）、グローバルの operator new を Runtime.exe でだけ置き換える。
+// 毎フレームのヒープ確保を数えるため（NFR-11）、グローバルの operator new を置き換える。
+// 置き換えは、モジュール（exe と DLL）ごとに効く。そのため、このファイルを Runtime.exe と SDEngine.dll の両方に入れる。
+// 数は、どちらからも SDEngine.dll の中の 1 つのカウンタに入る。
 // 静的ライブラリに置くと、テストの exe の置き換え（Tests/Runtime.Tests/Common/AllocationCounter.cpp）と重なる。
 // 数える区間（--count-allocations）の外では、RecordAllocation は何もしない。
+// スレッドごとの数（RecordThreadAllocation）は、テストが見る。テストの exe は、DLL の中の確保をこの数で知る。
 
 namespace
 {
     // 確保に失敗したら、標準の operator new と同じく new_handler を呼んでやり直す（D-ENG-49 のメモリ不足の処理）。
     template <typename AllocateFunction> void* AllocateOrThrow(AllocateFunction allocate)
     {
+        SDEngine::AllocationCounting::RecordThreadAllocation();
         SDEngine::AllocationCounting::RecordAllocation();
         for (;;)
         {

@@ -296,6 +296,18 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-LocalMath.ps1" > "%BUILD%\local-math.t
 call :record "L1 local math (Float3 operations)"
 type "%BUILD%\local-math.txt" >> "%LOG%"
 
+rem Runtime.exe and EditorLink do not include the Time Of Day headers.
+>> "%LOG%" echo ===== L1 no time of day include =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-NoTimeOfDayInclude.ps1" > "%BUILD%\no-time-of-day-include.txt" 2>&1
+call :record "L1 no time of day include (Runtime, EditorLink)"
+type "%BUILD%\no-time-of-day-include.txt" >> "%LOG%"
+
+rem Runtime.exe and Runtime.Tests.exe use the engine DLL (FR-SCR-01).
+>> "%LOG%" echo ===== L1 engine dll =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-EngineDll.ps1" -Configuration %CONFIG% -Platform %PLATFORM% > "%BUILD%\engine-dll.txt" 2>&1
+call :record "L1 engine dll (dumpbin /dependents)"
+type "%BUILD%\engine-dll.txt" >> "%LOG%"
+
 rem Tools/Docs/Sync-PlanFolders.ps1 on a temporary work repo: moves, link fixes, commit contents.
 >> "%LOG%" echo ===== L1 plan folder sync =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-SyncPlanFolders.ps1" > "%BUILD%\sync-plan-check.txt" 2>&1

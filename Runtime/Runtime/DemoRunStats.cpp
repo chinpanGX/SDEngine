@@ -5,13 +5,17 @@
 #include <format>
 #include <fstream>
 
-#include "Scene/TimeOfDay.h"
+#include "Runtime/TimeOfDayFields.h"
+#include "Scene/NamedFieldAccess.h"
 
 namespace SDEngine
 {
     float DemoRunFrameTime(float start, uint32_t frame, double fixed_delta, float day_length)
     {
-        const double length = std::max(day_length, Scene::TimeOfDay::MIN_DAY_LENGTH);
+        // 時刻を進めるシステムと同じ下限を使うために、型情報に書いた Day Length の下限を引く。
+        const double length = std::max(
+            day_length,
+            Scene::FindFloatFieldMin(TimeOfDayFields::COMPONENT, TimeOfDayFields::DAY_LENGTH).value_or(day_length));
         const double time = static_cast<double>(start) + static_cast<double>(frame) * fixed_delta / length;
         // 1 日を回し切ったフレーム（double でも 1 をわずかに越えることがある）は、0 に戻さず 1 にする。
         constexpr double END_TOLERANCE = 1e-6;

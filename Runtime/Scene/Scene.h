@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -69,16 +71,12 @@ namespace SDEngine::Scene
             this->render_settings = settings;
         }
 
-        // 固定した Time Of Day の時刻（FR-DEMO-02）。値があるあいだ、TimeOfDaySystem は時刻を進めず、この値にする。
-        // ヘッドレスの検証のための状態で、シーンのファイルには書かない。
-        [[nodiscard]] std::optional<float> GetFixedTimeOfDay() const noexcept
-        {
-            return this->fixed_time_of_day;
-        }
-        void SetFixedTimeOfDay(std::optional<float> time) noexcept
-        {
-            this->fixed_time_of_day = time;
-        }
+        // 型の名前とフィールドの名前で指した、固定の値。値があるあいだ、その型のシステムは値を進めず、この値にする
+        // （Time Of Day の時刻）。ヘッドレスの検証のための状態で、シーンのファイルには書かない。
+        // 読むほうは毎フレーム呼べる（ヒープを確保しない）。同じ名前にもう一度書くと、値が替わる。
+        [[nodiscard]] std::optional<float> GetFixedFloatField(std::string_view type_name,
+                                                              std::string_view field_name) const noexcept;
+        void SetFixedFloatField(std::string_view type_name, std::string_view field_name, float value);
 
         // T を持つエンティティを、T が追加された順に function(Entity) へ渡す。T を消すと、最後に追加した 1 つが空いた
         // 位置に入るので、消したあとの順番は追加順と変わることがある。
@@ -106,7 +104,14 @@ namespace SDEngine::Scene
         uint64_t next_revision = 1;
         uint64_t id = 0;
         RenderSettings render_settings;
-        std::optional<float> fixed_time_of_day;
+        struct FixedFloatField
+        {
+            std::string type_name;
+            std::string field_name;
+            float value = 0.0f;
+        };
+        // 数個までなので、並びを端から探す。
+        std::vector<FixedFloatField> fixed_float_fields;
 
         entt::registry registry;
         // GUID から entity を引く表。entity から GUID は EntityGuid で引く。

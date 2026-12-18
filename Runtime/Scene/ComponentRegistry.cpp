@@ -18,6 +18,14 @@ namespace SDEngine::Scene
             return {};
         };
         table.set_from_json = table.add_from_json;
+        table.read_pointer = [](const Entity&) -> const void* {
+            Check(false, "実体を触れないコンポーネントのポインタを取った");
+            return nullptr;
+        };
+        table.write_pointer = [](const Entity&) -> void* {
+            Check(false, "実体を触れないコンポーネントのポインタを取った");
+            return nullptr;
+        };
         return table;
     }
 
@@ -55,6 +63,21 @@ namespace SDEngine::Scene
         return this->table.set_from_json(entity, value);
     }
 
+    const void* ComponentOps::ReadPointer(const Entity& entity) const
+    {
+        return this->table.read_pointer(entity);
+    }
+
+    void* ComponentOps::WritePointer(const Entity& entity) const
+    {
+        return this->table.write_pointer(entity);
+    }
+
+    void ComponentOps::Collect(Scene& scene, std::vector<Entity>& out) const
+    {
+        this->table.collect(scene, out);
+    }
+
     ComponentRegistry& ComponentRegistry::Get()
     {
         // 静的初期化の順番が決まっていないので、最初に呼ばれたときに作る。
@@ -64,8 +87,8 @@ namespace SDEngine::Scene
 
     void ComponentRegistry::Register(ComponentOps ops)
     {
-        const auto position = std::ranges::lower_bound(
-            this->operations, ops.GetTypeName(), {}, [](const ComponentOps& item) { return item.GetTypeName(); });
+        const auto position = std::ranges::lower_bound(this->operations, ops.GetTypeName(), {},
+                                                       [](const ComponentOps& item) { return item.GetTypeName(); });
         Check(position == this->operations.end() || position->GetTypeName() != ops.GetTypeName(),
               "同じ名前のコンポーネントの操作を 2 回登録した");
         this->operations.insert(position, std::move(ops));
@@ -73,8 +96,8 @@ namespace SDEngine::Scene
 
     std::optional<std::reference_wrapper<const ComponentOps>> ComponentRegistry::Find(std::string_view type_name) const
     {
-        const auto position = std::ranges::lower_bound(
-            this->operations, type_name, {}, [](const ComponentOps& item) { return item.GetTypeName(); });
+        const auto position = std::ranges::lower_bound(this->operations, type_name, {},
+                                                       [](const ComponentOps& item) { return item.GetTypeName(); });
         if (position == this->operations.end() || position->GetTypeName() != type_name)
         {
             return std::nullopt;

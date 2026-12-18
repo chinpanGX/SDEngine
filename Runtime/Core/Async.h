@@ -261,7 +261,7 @@ namespace SDEngine::Detail
         void Abandon() noexcept
         {
             // 個別の完了元が消えても、まだ勝てる入力がある。終了時は再開せずに連鎖をたどって破棄する。
-            if (continuation_destruction_reason == ContinuationDestructionReason::SchedulerStopped ||
+            if (CurrentContinuationDestructionReason() == ContinuationDestructionReason::SchedulerStopped ||
                 this->inputs_not_abandoned.fetch_sub(1, std::memory_order_relaxed) == 1)
             {
                 CompletionSourceAccess::Abandon(this->source);

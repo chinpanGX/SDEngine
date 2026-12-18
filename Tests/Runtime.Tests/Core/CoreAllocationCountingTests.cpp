@@ -1,4 +1,5 @@
 #include <atomic>
+#include <memory>
 #include <string>
 #include <thread>
 
@@ -108,4 +109,18 @@ TEST_CASE("AllocationCounting finishes admitted records before EndRegion returns
     CHECK(count == 1);
     REQUIRE(traces.size() == 1);
     CHECK_FALSE(traces.front().empty());
+}
+
+TEST_CASE("GetThreadAllocationCount counts allocations made inside the engine DLL as well as in the test exe")
+{
+    // 残した呼び出し履歴の入れ物を手放させる。次の BeginRegion が、DLL の中で入れ物を確保し直す。
+    (void)AllocationCounting::TakeStacktraces();
+    const auto before_engine = AllocationCounting::GetThreadAllocationCount();
+    AllocationCounting::BeginRegion();
+    AllocationCounting::EndRegion();
+    CHECK(AllocationCounting::GetThreadAllocationCount() > before_engine);
+
+    const auto before_exe = AllocationCounting::GetThreadAllocationCount();
+    const auto allocated = std::make_unique<int>(0);
+    CHECK(AllocationCounting::GetThreadAllocationCount() == before_exe + 1);
 }

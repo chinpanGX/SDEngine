@@ -222,6 +222,9 @@ namespace SDEngine
         std::function<std::unique_ptr<IDebugPanel>()> create;
     };
 
+    // exe が自分の一覧を持たないよう、エンジンの DLL の一覧を使う。
+    SDENGINE_IMPORT_TEMPLATE(AutoRegistry<DebugPanelEntry>);
+
     // 登録の 1 件を作る（SDENGINE_DEBUG_PANEL が使う）。名前は、作ったパネルの Describe から取る。
     template <typename Panel> [[nodiscard]] DebugPanelEntry MakeDebugPanelEntry()
     {

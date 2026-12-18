@@ -7,6 +7,7 @@
 #include "Scene/Entity.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/Light.h"
+#include "Scene/NamedFieldAccess.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/TimeOfDay.h"
@@ -17,6 +18,10 @@ namespace SDEngine::Scene
 {
     namespace
     {
+        // 型を知らない呼び出し側と同じ固定の値を見るために、型情報の名前で引く。
+        constexpr std::string_view TYPE_NAME = "TimeOfDay";
+        constexpr std::string_view TIME_FIELD = "time";
+
         DirectX::XMVECTOR Load(const Quaternion& q)
         {
             return DirectX::XMVectorSet(q.x, q.y, q.z, q.w);
@@ -48,45 +53,12 @@ namespace SDEngine::Scene
 
     std::optional<Entity> FindFirstTimeOfDay(Scene& scene, std::vector<Guid>& stack)
     {
-        // Hierarchy の順（根から深さ優先）で、最初の Time Of Day を探す。
-        std::optional<Entity> clock;
-        stack.clear();
-        stack.reserve(scene.GetEntityCount());
-        const std::span<const Guid> roots = scene.GetRootGuids();
-        for (auto it = roots.rbegin(); it != roots.rend(); ++it)
-        {
-            stack.push_back(*it);
-        }
-        while (!stack.empty() && !clock.has_value())
-        {
-            const Guid guid = stack.back();
-            stack.pop_back();
-            const std::optional<Entity> found = scene.FindEntity(guid);
-            if (!found.has_value())
-            {
-                continue;
-            }
-            if (found->Has<TimeOfDay>())
-            {
-                clock = found;
-                break;
-            }
-            if (found->Has<Children>())
-            {
-                const std::vector<Guid>& children = found->Read<Children>().children;
-                for (auto it = children.rbegin(); it != children.rend(); ++it)
-                {
-                    stack.push_back(*it);
-                }
-            }
-        }
-        return clock;
+        return FindFirstWithComponent(scene, TYPE_NAME, stack);
     }
 
     void SetFixedTimeOfDay(Scene& scene, float time)
     {
-        scene.ForEach<TimeOfDay>([time](Entity entity) { entity.Get<TimeOfDay>().time = time; });
-        scene.SetFixedTimeOfDay(time);
+        SetFixedFloatField(scene, TYPE_NAME, TIME_FIELD, time);
     }
 
     void TimeOfDaySystem::Update(SystemContext& context)
@@ -108,7 +80,7 @@ namespace SDEngine::Scene
         }
         this->warned_multiple = count > 1;
 
-        const std::optional<float> fixed = scene.GetFixedTimeOfDay();
+        const std::optional<float> fixed = scene.GetFixedFloatField(TYPE_NAME, TIME_FIELD);
         if (fixed.has_value())
         {
             // 時刻の固定（--time-of-day。FR-DEMO-02）はヘッドレスの実行だけが使う。再生しても進めず、

@@ -19,6 +19,7 @@ namespace SDEngine::AllocationCounting
         std::vector<std::stacktrace> stacktraces;
         // 呼び出し元を記録する処理の確保を、数え直さないため。
         thread_local bool recording = false;
+        thread_local uint64_t thread_allocation_count = 0;
     }
 
     void BeginRegion()
@@ -78,6 +79,16 @@ namespace SDEngine::AllocationCounting
         {
             region_state.notify_all();
         }
+    }
+
+    void RecordThreadAllocation() noexcept
+    {
+        ++thread_allocation_count;
+    }
+
+    uint64_t GetThreadAllocationCount() noexcept
+    {
+        return thread_allocation_count;
     }
 
     uint64_t GetCount() noexcept

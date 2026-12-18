@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "Core/EngineApi.h"
+
 namespace SDEngine::RenderPipeline
 {
     // トゥーンのデバッグ表示の種類。値は Shaders/MToonShading.h の MTOON_DEBUG_* と同じ（OutlineOnly は
@@ -43,7 +45,8 @@ namespace SDEngine::RenderPipeline
         ToonDebugViewMode view = ToonDebugViewMode::Off;
     };
 
-    [[nodiscard]] inline ToonDebugSettings& GetToonDebugSettings()
+    // パネルとレンダラが共有する設定（プロセスに 1 つ）。
+    [[nodiscard]] SDENGINE_API inline ToonDebugSettings& GetToonDebugSettings()
     {
         static ToonDebugSettings settings;
         return settings;

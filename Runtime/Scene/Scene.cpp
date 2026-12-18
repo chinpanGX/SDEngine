@@ -152,4 +152,31 @@ namespace SDEngine::Scene
     {
         return static_cast<uint32_t>(this->entities.size());
     }
+
+    std::optional<float> Scene::GetFixedFloatField(std::string_view type_name,
+                                                   std::string_view field_name) const noexcept
+    {
+        for (const FixedFloatField& fixed : this->fixed_float_fields)
+        {
+            if (fixed.type_name == type_name && fixed.field_name == field_name)
+            {
+                return fixed.value;
+            }
+        }
+        return std::nullopt;
+    }
+
+    void Scene::SetFixedFloatField(std::string_view type_name, std::string_view field_name, float value)
+    {
+        for (FixedFloatField& fixed : this->fixed_float_fields)
+        {
+            if (fixed.type_name == type_name && fixed.field_name == field_name)
+            {
+                fixed.value = value;
+                return;
+            }
+        }
+        this->fixed_float_fields.push_back(
+            {.type_name = std::string(type_name), .field_name = std::string(field_name), .value = value});
+    }
 }

@@ -85,6 +85,11 @@
 #include "RenderPipeline/TemporalAA/JitterSequence.h"
 #include "RenderPipeline/TemporalAA/TemporalHistory.h"
 
+namespace SDEngine
+{
+    template class SDENGINE_API AutoRegistry<RenderPipeline::RenderFeatureEntry>;
+}
+
 namespace SDEngine::RenderPipeline
 {
     namespace

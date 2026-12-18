@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Core/AutoRegistry.h"
+#include "Core/EngineApi.h"
 #include "Core/FrameTiming.h"
 #include "Core/Reflection/Reflect.h"
 #include "Scene/System.h"
@@ -42,13 +43,17 @@ namespace SDEngine::Scene
         std::function<std::unique_ptr<ISystem>()> factory;
     };
 
+    // exe が自分の一覧を持たないよう、エンジンの DLL の一覧を使う。
+    SDENGINE_IMPORT_TEMPLATE(AutoRegistry<SystemDesc>);
+
     // 自己登録されたシステムの表。中身は
     // AutoRegistry<SystemDesc>。登録は静的初期化のあいだ（単一スレッド）だけに行う。
     // 並びは名前の順（登録の順は翻訳単位の順で決まるので使わない）で、実行順ではない。順番は BuildSchedule が決める。
     class SystemRegistry
     {
       public:
-        [[nodiscard]] static SystemRegistry& Get();
+        // 表はプロセスに 1 つ。実体は、エンジンの DLL の中にある。
+        [[nodiscard]] SDENGINE_API static SystemRegistry& Get();
 
         // 同じ名前を 2 回登録するのはバグ。AutoRegistry が、最初に一覧を読むとき（BuildSchedule など）に止める。
         void Register(SystemDesc desc);

@@ -2,6 +2,8 @@
 
 #include <string_view>
 
+#include "Core/AutoRegistry.h"
+#include "Core/EngineApi.h"
 #include "RenderGraph/RenderGraphResources.h"
 
 namespace SDEngine::RenderGraph
@@ -22,4 +24,10 @@ namespace SDEngine::RenderPipeline
         std::string_view name;
         void (*add_passes)(RenderGraph::RenderGraph& graph, RenderGraph::TextureHandle depth, DeferredPassData& data);
     };
+}
+
+namespace SDEngine
+{
+    // exe が自分の一覧を持たないよう、エンジンの DLL の一覧を使う。実体化は DeferredRenderer.cpp にある。
+    SDENGINE_IMPORT_TEMPLATE(AutoRegistry<RenderPipeline::RenderFeatureEntry>);
 }

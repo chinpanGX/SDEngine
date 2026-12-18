@@ -60,6 +60,7 @@
 #include "Runtime/HeadlessAssetScan.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Runtime/TimeOfDayFields.h"
 #include "Scene/Animator.h"
 #include "Scene/AnimatorPlaybackState.h"
 #include "Scene/AnimatorSystem.h"
@@ -67,13 +68,12 @@
 #include "Scene/ClipKeyInput.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/MainCamera.h"
+#include "Scene/NamedFieldAccess.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
-#include "Scene/TimeOfDay.h"
-#include "Scene/TimeOfDaySystem.h"
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
 
@@ -1112,7 +1112,8 @@ namespace SDEngine
             }
             if (request.fixed_time_of_day)
             {
-                Scene::SetFixedTimeOfDay(scene, *request.fixed_time_of_day);
+                Scene::SetFixedFloatField(scene, TimeOfDayFields::COMPONENT, TimeOfDayFields::TIME,
+                                          *request.fixed_time_of_day);
             }
             const auto schedule = Scene::BuildSchedule(Scene::SystemRegistry::Get().GetSystems());
             if (!schedule)
@@ -1434,14 +1435,18 @@ namespace SDEngine
             // フレーム k は始めから k 回進めた時刻。float を毎フレーム足すと誤差が溜まり、1 日の終わりで 0 に戻る。
             const bool counts_time_of_day = request.day_length > 0.0f && request.fixed_delta.has_value();
             std::vector<float> day_start_times;
+            // Time Of Day を持つエンティティの置き場。フレームごとに集め直すので、確保を使い回す。
+            std::vector<Scene::Entity> clocks;
             if (request.day_length > 0.0f)
             {
-                const float day_length = request.day_length;
-                scene.ForEach<Scene::TimeOfDay>([day_length, &day_start_times](Scene::Entity entity) {
-                    auto& time_of_day = entity.Get<Scene::TimeOfDay>();
-                    time_of_day.day_length = day_length;
-                    day_start_times.push_back(time_of_day.time);
-                });
+                Scene::CollectWithComponent(scene, TimeOfDayFields::COMPONENT, clocks);
+                for (const Scene::Entity& clock : clocks)
+                {
+                    Scene::WriteFloatField(clock, TimeOfDayFields::COMPONENT, TimeOfDayFields::DAY_LENGTH,
+                                           request.day_length);
+                    day_start_times.push_back(
+                        Scene::ReadFloatField(clock, TimeOfDayFields::COMPONENT, TimeOfDayFields::TIME).value_or(0.0f));
+                }
             }
             // --frame-stats: フレームごとに Final の入力を数え、GPU の完了を待って読む。記録は先に確保する。
             std::unique_ptr<RenderPipeline::FrameStatistics> frame_statistics;
@@ -1503,13 +1508,14 @@ namespace SDEngine
                     else if (counts_time_of_day)
                     {
                         // 1 つ前のフレームの時刻に戻してから、システムに 1 回分だけ進めさせる。
-                        size_t index = 0;
-                        scene.ForEach<Scene::TimeOfDay>([&](Scene::Entity entity) {
-                            auto& time_of_day = entity.Get<Scene::TimeOfDay>();
-                            const float previous = DemoRunFrameTime(day_start_times[index++], frame - 1,
+                        Scene::CollectWithComponent(scene, TimeOfDayFields::COMPONENT, clocks);
+                        for (size_t index = 0; index < clocks.size(); ++index)
+                        {
+                            const float previous = DemoRunFrameTime(day_start_times[index], frame - 1,
                                                                     *request.fixed_delta, request.day_length);
-                            time_of_day.time = previous >= 1.0f ? 0.0f : previous;
-                        });
+                            Scene::WriteFloatField(clocks[index], TimeOfDayFields::COMPONENT, TimeOfDayFields::TIME,
+                                                   previous >= 1.0f ? 0.0f : previous);
+                        }
                     }
                     system_runner.Run(scene, Scene::FrameAdvance{.run_play_only = playing}, delta);
                 }
@@ -1741,14 +1747,13 @@ namespace SDEngine
                         }
                         else
                         {
-                            bool found = false;
-                            scene.ForEach<Scene::TimeOfDay>([&record, &found](Scene::Entity entity) {
-                                if (!found)
-                                {
-                                    record.time = entity.Read<Scene::TimeOfDay>().time;
-                                    found = true;
-                                }
-                            });
+                            Scene::CollectWithComponent(scene, TimeOfDayFields::COMPONENT, clocks);
+                            if (!clocks.empty())
+                            {
+                                record.time = Scene::ReadFloatField(clocks.front(), TimeOfDayFields::COMPONENT,
+                                                                    TimeOfDayFields::TIME)
+                                                  .value_or(record.time);
+                            }
                         }
                         if (demo_character)
                         {

@@ -60,12 +60,6 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup>
-    <Link>
-      <!-- 自己登録の .obj をリンカが捨てないようにする（FR-ECS-05。D-PH-15） -->
-      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:RenderPipeline.lib /WHOLEARCHIVE:EditorLink.lib /WHOLEARCHIVE:RenderGraph.lib %(AdditionalOptions)</AdditionalOptions>
-    </Link>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup>
     <PostBuildEvent>
       <!-- 型情報とメッセージの出力を Build/protocol/ に書く。リポジトリの生成物とは L1 が比べる（D-EDT-20） -->
       <Command>"$(TargetPath)" --emit-protocol "$(SDBuildDir)protocol"</Command>
@@ -106,17 +100,13 @@
     <ClCompile Include="App\SceneViewTools.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\RenderGraph\RenderGraph.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\RenderPipeline\RenderPipeline.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\EditorLink\EditorLink.vcxproj" />
+    <!-- 層の静的ライブラリは、エンジンの DLL を通して使う。直にリンクすると、型の表が exe と DLL で 2 つになる -->
+    <ProjectReference Include="..\..\Runtime\SDEngine\SDEngine.vcxproj" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="CommandLine.h" />
     <ClInclude Include="DemoRunStats.h" />
+    <ClInclude Include="TimeOfDayFields.h" />
     <ClInclude Include="App\AppCommon.h" />
     <ClInclude Include="App\EditorConnection.h" />
     <ClInclude Include="App\DebugTools.h" />

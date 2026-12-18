@@ -181,6 +181,8 @@ namespace SDEngine
         std::string category;
         // true のコンポーネントは、保存と digest の対象外。
         bool runtime_only = false;
+        // true のコンポーネントは、スクリプトの DLL が登録した。登録の形は組み込みと同じで、違いはこの印だけ。
+        bool is_script = false;
         std::vector<std::string> former_names;
         // YAML のクラス ID。
         int32_t class_id = static_cast<int32_t>(ClassId::Script);

@@ -66,12 +66,6 @@
       <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
     </ClCompile>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup>
-    <Link>
-      <!-- 自己登録の .obj をリンカが捨てないようにする（FR-ECS-05。D-PH-15） -->
-      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:RenderPipeline.lib /WHOLEARCHIVE:EditorLink.lib /WHOLEARCHIVE:RenderGraph.lib %(AdditionalOptions)</AdditionalOptions>
-    </Link>
-  </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="BuildConfiguration.cpp" />
@@ -334,6 +328,7 @@
     <ClCompile Include="Scene\DeterministicStepTests.cpp" />
     <ClCompile Include="Scene\DummySystems.cpp" />
     <ClCompile Include="Scene\SelfRegistrationTests.cpp" />
+    <ClCompile Include="Scene\ScriptRegistrationTests.cpp" />
     <ClCompile Include="Scene\TestComponents.cpp" />
     <ClCompile Include="Scene\SceneComponentTests.cpp" />
     <ClCompile Include="Scene\SceneEntityTests.cpp" />
@@ -361,6 +356,7 @@
     <ClCompile Include="Scene\TimeOfDayMathTests.cpp" />
     <ClCompile Include="Scene\TimeOfDaySystemTests.cpp" />
     <ClCompile Include="Scene\FixedTimeOfDayTests.cpp" />
+    <ClCompile Include="Scene\NamedFieldAccessTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
@@ -416,13 +412,13 @@
     <ClInclude Include="RenderPipeline\LensDistortionReference.h" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\RenderGraph\RenderGraph.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\RenderPipeline\RenderPipeline.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\EditorLink\EditorLink.vcxproj" />
+    <!-- 層の静的ライブラリは、エンジンの DLL を通して使う。直にリンクすると、型の表が exe と DLL で 2 つになる -->
+    <ProjectReference Include="..\..\Runtime\SDEngine\SDEngine.vcxproj" />
+    <!-- テスト用のスクリプトの DLL。実行のときに LoadLibrary で読むので、ビルドの順だけを決めて、リンクはしない -->
+    <ProjectReference Include="ScriptFixture\ScriptFixture.vcxproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
@@ -446,6 +442,8 @@
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
+    <!-- テストの exe は bin とは別のフォルダに出る。起動のときに読めるよう、エンジンの DLL を隣に置く -->
+    <Copy SourceFiles="$(SDBuildDir)bin\$(Configuration)\SDEngine.dll;$(SDBuildDir)bin\$(Configuration)\SDEngine.pdb" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(RaytracingShader)" DestinationFolder="$(OutDir)Shaders\Raytracing" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PathTracerShader)" DestinationFolder="$(OutDir)Shaders\PathTracer" SkipUnchangedFiles="true" />

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "Core/Assert.h"
+#include "Core/EngineApi.h"
 #include "Core/Log.h"
 #include "Core/MacroConcat.h"
 

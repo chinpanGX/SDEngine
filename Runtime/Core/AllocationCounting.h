@@ -21,6 +21,13 @@ namespace SDEngine::AllocationCounting
     // 区間のあいだだけ、回数を 1 増やし、上限まで呼び出し履歴を残す。
     void RecordAllocation() noexcept;
 
+    // 今のスレッドの確保の回数を 1 増やす。区間とは関係なく、いつでも数える。
+    // operator new の置き換えは、モジュール（exe と DLL）ごとに別になる。どのモジュールの置き換えからもこれを呼び、
+    // 数を 1 つにまとめる。そうしないと、テストの exe は、エンジンの DLL の中の確保を見落とす。
+    void RecordThreadAllocation() noexcept;
+    // 今のスレッドの確保の回数。ほかのスレッドの確保は入らない。
+    [[nodiscard]] uint64_t GetThreadAllocationCount() noexcept;
+
     // 直近の区間で数えた回数。
     [[nodiscard]] uint64_t GetCount() noexcept;
     // 直近の区間で残した呼び出し履歴を取り出す（取り出したあとは空）。
