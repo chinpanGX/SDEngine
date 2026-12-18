@@ -18,6 +18,7 @@
     <Project Path="Editor/Editor.Core/Editor.Core.csproj" />
     <Project Path="Editor/Editor/Editor.csproj" />
     <Project Path="Editor/Editor.Cli/Editor.Cli.csproj" />
+    <Project Path="Editor/Editor.Mcp/Editor.Mcp.csproj" />
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="Tools/ProtocolGen/ProtocolGen.csproj" />

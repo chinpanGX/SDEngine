@@ -58,6 +58,7 @@ paths:
 | AvalonDock のレイアウトの XML 保存 | `Dirkster.AvalonDock.Serializer.Xml` | 5.0.2 | 2026-11-23 | `Editor` | ドッキングのレイアウトの保存と復元（`XmlLayoutSerializer`。FR-EDT-04）。AvalonDock 5.0 でレイアウトの保存が本体から別のパッケージに分かれた。AvalonDock の一部として使う（D-EDT-07） |
 | AvalonDock の VS2013 テーマ | `Dirkster.AvalonDock.Themes.VS2013` | 5.0.2 | 2026-11-23 | `Editor` | ドッキングのテーマ。`Vs2013DarkTheme` を基にして、D-EDT-08 の色で上書きする（`Editor/Editor/Themes/AvalonDockTheme.xaml`。Q-EDT-09、FR-EDT-06）。AvalonDock の一部として使う（D-EDT-07） |
 | FlaUI | `FlaUI.Core`、`FlaUI.UIA3` | 5.0.0 | 2026-11-23 | `Editor.UiTests` | UI 自動化。xUnit から本物の Editor.exe を起動して操作する（D-ENG-17、`Tests/Editor.UiTests/`、L2）。MIT |
+| MCP の C# SDK | `ModelContextProtocol` | 2.5.0 | 2026-12-18 | `Editor.Mcp` | MCP サーバー。AI の道具に Editor.Cli の命令をツールとして見せる。通信は標準入出力（D-EDT-59）。Apache-2.0 |
 | VYaml | `VYaml` | 1.6.1 | 2026-11-21 | `Editor.Core` | YAML の読み書き: `.meta`（D-ENG-15）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） |
 | xUnit | `xunit`、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` | 2.9.3、4.0.1、18.12.0 | 2026-11-20 | `Editor.Tests` | 単体テスト |
 

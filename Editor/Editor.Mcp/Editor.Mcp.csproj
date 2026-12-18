@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- AI の道具に Editor.Cli の命令を MCP のツールとして見せる exe。通信は標準入出力 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Editor.Mcp</AssemblyName>
+    <RootNamespace>SDEngine.Editor.Mcp</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Editor.Cli\Editor.Cli.csproj" />
+  </ItemGroup>
+</Project>
