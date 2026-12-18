@@ -5,10 +5,22 @@
       "PowerShell"
     ],
     "deny": [
-      "Bash(git push*)",
-      "Bash(git -C * push*)",
-      "PowerShell(git push*)",
-      "PowerShell(git -C * push*)"
+      "Bash(git push)",
+      "Bash(git push * main)",
+      "Bash(git push * HEAD:main)",
+      "Bash(git push * refs/heads/main)",
+      "Bash(git push -f *)",
+      "Bash(git push --force*)",
+      "Bash(git push --all*)",
+      "Bash(git push --mirror*)",
+      "PowerShell(git push)",
+      "PowerShell(git push * main)",
+      "PowerShell(git push * HEAD:main)",
+      "PowerShell(git push * refs/heads/main)",
+      "PowerShell(git push -f *)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push --all*)",
+      "PowerShell(git push --mirror*)"
     ]
   },
   "hooks": {
