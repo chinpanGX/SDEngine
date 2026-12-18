@@ -1,7 +1,7 @@
-# Tools/New-EditorPackage.ps1 を、一時フォルダに作った小さなリポジトリと、偽の Build/bin/Release で動かし、次を確かめる。
+# Tools/New-EditorPackage.ps1 を、一時フォルダに作った小さなリポジトリと、偽の Build/bin/Release、Build/lib/Release で動かし、次を確かめる。
 #   - SDEngine-Editor-<コミットの短いハッシュ>/ と、同じ名前の zip ができる
-#   - ProtocolGen、Editor.Cli、.exp、SDEngine.lib でない .lib は入らず、サブフォルダのファイルは入る
-#   - SDEngine.lib と、Runtime の下の .h（include/ の下に構成のまま）が入る。.cpp は入らない
+#   - ProtocolGen、Editor.Cli、.exp、bin の .lib は入らず、サブフォルダのファイルは入る
+#   - Build/lib/Release の SDEngine.lib と、Runtime の下の .h（include/ の下に構成のまま）が入る。.cpp は入らない
 #   - ARM64 でないネイティブの dll があれば、終了コード 1 で、一式を作らない（.NET の dll は CPU を問わないので通す）
 #   - -Platform x64 なら、偽の Build/x64/bin/Release から名前の終わりが -x64 の一式を作り、ARM64 の dll があれば終了コード 1 で作らない
 # 本物の Build/ には触らない。
@@ -11,6 +11,8 @@ $ErrorActionPreference = 'Stop'
 $script = Join-Path (Split-Path -Parent $PSScriptRoot) 'Tools/New-EditorPackage.ps1'
 $repo = Join-Path ([System.IO.Path]::GetTempPath()) ("editor-package-check-" + [guid]::NewGuid().ToString('N'))
 $bin = Join-Path $repo 'Build/bin/Release'
+# インポート ライブラリは、本物のビルドでは bin でなく lib/<構成> に出る。bin から見た場所は、x64 でも同じ
+$sdEngineLib = '../../lib/Release/SDEngine.lib'
 $errors = [System.Collections.Generic.List[string]]::new()
 
 function Assert-True([bool]$Ok, [string]$Message) { if (-not $Ok) { $errors.Add($Message) } }
@@ -59,7 +61,7 @@ try {
     Write-Text 'Runtime.pdb'
     Write-Text 'Runtime.lib'
     Write-Text 'Runtime.exp'
-    Write-Text 'SDEngine.lib'
+    Write-Text $sdEngineLib
     Write-Text 'SDEngine.exp'
     Write-Text 'ProtocolGen.dll'
     Write-Pe 'Editor.Cli.exe' 0xAA64
@@ -91,7 +93,7 @@ try {
     Assert-True (-not (Test-Path -LiteralPath $dest) -and -not (Test-Path -LiteralPath $zip)) 'x64 の dll があるのに一式を作った'
 
     # SDEngine.lib が無ければ、スクリプトをリンクできない一式なので作らない
-    Remove-Item -LiteralPath (Join-Path $bin 'Bad.dll'), (Join-Path $bin 'SDEngine.lib') -Force
+    Remove-Item -LiteralPath (Join-Path $bin 'Bad.dll'), (Join-Path $bin $sdEngineLib) -Force
     $out = & pwsh -NoProfile -File $script -WorkTree $repo -NoBuild -NoSmoke 2>&1
     Assert-True ($LASTEXITCODE -eq 1) "SDEngine.lib が無いのに終了コードが 1 でない（$LASTEXITCODE）"
     Assert-True (-not (Test-Path -LiteralPath $dest)) 'SDEngine.lib が無いのに一式を作った'
@@ -101,7 +103,7 @@ try {
     Write-Pe 'Editor.exe' 0x8664
     Write-Pe 'Runtime.exe' 0x8664
     Write-Pe 'Editor.dll' 0xAA64 -Managed
-    Write-Text 'SDEngine.lib'
+    Write-Text $sdEngineLib
     $x64Dest = Join-Path $repo "Build/dist/SDEngine-Editor-$hash-x64"
     $out = & pwsh -NoProfile -File $script -WorkTree $repo -Platform x64 -NoBuild -NoSmoke 2>&1
     Assert-True ($LASTEXITCODE -eq 0) "x64 の一式が終了コード 0 で終わらない: $LASTEXITCODE $out"

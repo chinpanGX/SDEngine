@@ -17,7 +17,10 @@ if (-not $WorkTree) { $WorkTree = Split-Path -Parent $PSScriptRoot }
 $WorkTree = (Resolve-Path -LiteralPath $WorkTree).Path
 if (-not $OutDir) { $OutDir = Join-Path $WorkTree 'Build\dist' }
 $isX64 = $Platform -eq 'x64'
-$bin = Join-Path $WorkTree ($isX64 ? 'Build\x64\bin\Release' : 'Build\bin\Release')
+$buildRoot = Join-Path $WorkTree ($isX64 ? 'Build\x64' : 'Build')
+$bin = Join-Path $buildRoot 'bin\Release'
+# インポート ライブラリは、bin でなく lib/<構成> に出る
+$sdEngineLib = Join-Path $buildRoot 'lib\Release\SDEngine.lib'
 # 一式に入れてよいネイティブのファイルの CPU（PE の Machine）
 $machine = $isX64 ? '8664' : 'AA64'
 
@@ -59,7 +62,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $bin 'Editor.exe')) -or -not (Test-P
 }
 
 # 写す前に調べる（対象の CPU でないものがあれば、一式を作らない）
-$exclude = '^(ProtocolGen|Editor\.Cli)\.|\.exp$|^(?!SDEngine\.lib$).*\.lib$'
+$exclude = '^(ProtocolGen|Editor\.Cli)\.|\.(exp|lib)$'
 $files = @(Get-ChildItem -LiteralPath $bin -Recurse -File | Where-Object { $_.Name -notmatch $exclude })
 $bad = @(foreach ($f in $files | Where-Object Extension -in '.exe', '.dll') {
     $m = Get-NativeMachine $f.FullName
@@ -74,7 +77,7 @@ $runtimeDir = Join-Path $WorkTree 'Runtime'
 $headers = @(if (Test-Path -LiteralPath $runtimeDir) { Get-ChildItem -LiteralPath $runtimeDir -Recurse -File -Filter '*.h' })
 if ($headers.Count -eq 0) { Stop-Package "エンジンのヘッダが無い: $runtimeDir" }
 # 一式のエディタがスクリプトをリンクできないものを配らない
-if (-not (Test-Path -LiteralPath (Join-Path $bin 'SDEngine.lib'))) { Stop-Package "SDEngine.lib が無い: $bin" }
+if (-not (Test-Path -LiteralPath $sdEngineLib)) { Stop-Package "SDEngine.lib が無い: $sdEngineLib" }
 
 $null = New-Item -ItemType Directory -Force -Path $OutDir
 $dest = Join-Path $OutDir $name
@@ -85,6 +88,7 @@ foreach ($f in $files) {
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to)
     Copy-Item -LiteralPath $f.FullName -Destination $to
 }
+Copy-Item -LiteralPath $sdEngineLib -Destination $dest
 # 開発のツリーでスクリプトに渡す include の根（Runtime）と同じ構成にし、include の書き方を一式でも変えずに済ませる
 foreach ($h in $headers) {
     $to = Join-Path $dest (Join-Path 'include' ([System.IO.Path]::GetRelativePath($runtimeDir, $h.FullName)))
