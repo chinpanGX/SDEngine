@@ -1,10 +1,12 @@
-# .claude/hooks/block-git-push.sh に、Claude Code と同じ形の JSON を標準入力で渡し、終了コードを確かめる。
+# .claude/hooks/ のフック（block-git-push.sh、block-scheduled-tests.sh）に、Claude Code と同じ形の JSON を
+# 標準入力で渡し、終了コードを確かめる。
 #   - 許す形は 0、止める形は 2 で終わること
 # 実行: pwsh -NoProfile -File Tests/Check-Hooks.ps1
 # 終了コード: 0 = 通った、1 = 食い違いがあった
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$hook = Join-Path $root '.claude/hooks/block-git-push.sh'
+$pushHook = Join-Path $root '.claude/hooks/block-git-push.sh'
+$scheduledHook = Join-Path $root '.claude/hooks/block-scheduled-tests.sh'
 $errors = [System.Collections.Generic.List[string]]::new()
 
 # Claude Code がフックに使うのは Git の bash。System32 の bash.exe（WSL）を呼ぶと別の環境で動くので避ける。
@@ -96,20 +98,47 @@ $block = @(
     'bash -c "git push origin impl/29"'
 )
 
-function Invoke-Hook([string]$command) {
+# 定期テストは GitHub Actions のワークフローだけが起動する。起動しない参照（一覧、実行の履歴）は止めない。
+$scheduledAllow = @(
+    'gh workflow list',
+    'gh run list --workflow scheduled-tests.yml',
+    'gh workflow view scheduled-tests.yml',
+    'git log -- .github/workflows/scheduled-tests.yml',
+    'pwsh -NoProfile -File Tests/Check-ScheduledTests.ps1'
+)
+$scheduledBlock = @(
+    'gh workflow run scheduled-tests.yml',
+    'gh workflow run scheduled-tests',
+    'gh workflow run "scheduled-tests.yml"',
+    'gh workflow run --ref main scheduled-tests.yml',
+    'gh workflow run scheduled-tests.yml --ref main',
+    'gh -R owner/SDEngine workflow run scheduled-tests.yml',
+    'cd /c/Work/SDEngine && gh workflow run scheduled-tests.yml',
+    'pwsh -NoProfile -File Tools/Run-ScheduledTests.ps1',
+    'schtasks /run /tn "SDEngine scheduled tests"',
+    "Start-ScheduledTask -TaskName 'SDEngine scheduled tests'"
+)
+
+function Invoke-Hook([string]$hook, [string]$command) {
     $json = @{ tool_input = @{ command = $command } } | ConvertTo-Json -Compress
     $json | & $bash $hook 2>$null | Out-Null
     return $LASTEXITCODE
 }
 
-foreach ($c in $allow) {
-    $code = Invoke-Hook $c
-    if ($code -ne 0) { $errors.Add("許す形が止まった（終了コード $code）: $c") }
+function Test-HookCases([string]$hook, [string[]]$allowCases, [string[]]$blockCases) {
+    $label = Split-Path -Leaf $hook
+    foreach ($c in $allowCases) {
+        $code = Invoke-Hook $hook $c
+        if ($code -ne 0) { $errors.Add("${label}: 許す形が止まった（終了コード $code）: $c") }
+    }
+    foreach ($c in $blockCases) {
+        $code = Invoke-Hook $hook $c
+        if ($code -ne 2) { $errors.Add("${label}: 止める形が通った（終了コード $code）: $c") }
+    }
 }
-foreach ($c in $block) {
-    $code = Invoke-Hook $c
-    if ($code -ne 2) { $errors.Add("止める形が通った（終了コード $code）: $c") }
-}
+
+Test-HookCases $pushHook $allow $block
+Test-HookCases $scheduledHook $scheduledAllow $scheduledBlock
 
 # settings.json の deny はフックより先に効くので、許す形に当たる行があると、フックが許しても止まる。
 $settings = Get-Content -LiteralPath (Join-Path $root '.claude/settings.json') -Raw -Encoding utf8 | ConvertFrom-Json
@@ -125,5 +154,5 @@ if ($errors.Count -gt 0) {
     $errors | ForEach-Object { Write-Output "FAIL: $_" }
     exit 1
 }
-Write-Output "PASS: フックの判定（許す $($allow.Count) 件、止める $($block.Count) 件）"
+Write-Output "PASS: フックの判定（push: 許す $($allow.Count) 件、止める $($block.Count) 件。定期テスト: 許す $($scheduledAllow.Count) 件、止める $($scheduledBlock.Count) 件）"
 exit 0

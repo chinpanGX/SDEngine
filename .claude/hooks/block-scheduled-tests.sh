@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # PreToolUse のフック: Bash と PowerShell のツールから定期テストを起動させない。
-# 定期テストは、タスク スケジューラが平日 11:00 に起動する回だけにする（利用者の決定）。
-# タスク スケジューラの回は Claude Code を通らないので、このフックでは止まらない。
-# スクリプトの実行と、スケジューラのタスクの手での起動だけを止める。
+# 定期テストは、GitHub Actions のワークフロー（.github/workflows/scheduled-tests.yml）が
+# 平日 11:00 に self-hosted runner で起動する回だけにする（利用者の決定）。
+# その回は Claude Code を通らないので、このフックでは止まらない。
+# スクリプトの実行と、gh workflow run でのワークフローの手での起動を止める。
+# 古いタスク スケジューラのタスクが残っている PC もあるので、その手での起動も止めたままにする。
 # ファイルを読む、探す、git で扱うコマンド（grep、git log など）は止めない。
 # pwsh を起こさず bash と grep と sed だけで判定する（呼び出しのたびの起動を軽くするため）。
 raw=$(cat)
@@ -18,8 +20,10 @@ args='([[:space:]]+[-A-Za-z0-9_./\\:"'"'"'=]+)*[[:space:]]+[\\"'"'"']*'
 run_script="(\\b(pwsh|powershell|PowerShell)(\\.exe)?${args}[^[:space:];&|]*|(^|[;&|][[:space:]]*)(&[[:space:]]*)?[^[:space:];&|]*)Run-ScheduledTests\\.ps1"
 # schtasks /run と Start-ScheduledTask で、スケジューラのタスクを手で起動する形。
 run_task="(\\bschtasks(\\.exe)?([[:space:]]+[^[:space:]]+)*[[:space:]]+/[Rr][Uu][Nn]${args}|\\bStart-ScheduledTask${args})SDEngine scheduled tests"
-if printf '%s' "$cmd" | grep -Eq "$run_script|$run_task"; then
-  echo 'Scheduled tests run only from Task Scheduler (weekdays 11:00). Do not start Run-ScheduledTests.ps1 or the scheduled task from Claude Code. Wait for the next run, or ask the user.' >&2
+# gh workflow run でワークフローを起動する形。gh run list --workflow ... のような参照は止めない。
+run_gh="\\bgh(\\.exe)?${args}workflow[[:space:]]+run${args}scheduled-tests(\\.yml)?([^-A-Za-z0-9_.]|$)"
+if printf '%s' "$cmd" | grep -Eq "$run_script|$run_task|$run_gh"; then
+  echo 'Scheduled tests run only from the GitHub Actions workflow .github/workflows/scheduled-tests.yml (weekdays 11:00, self-hosted runner). Do not start Run-ScheduledTests.ps1, the workflow (gh workflow run) or the old scheduled task from Claude Code. Wait for the next run, or ask the user.' >&2
   exit 2
 fi
 exit 0

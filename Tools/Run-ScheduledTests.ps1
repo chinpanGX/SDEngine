@@ -1,11 +1,11 @@
 # Run the full tests of main on a schedule, instead of before each group merge. ASCII only.
 #
-#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1               one run (the scheduled task calls this)
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1               one run (the workflow .github/workflows/scheduled-tests.yml calls this)
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Force        run even when main has not moved
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -NoMerge      keep the image candidates on the local branch (no push, no pull request)
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -DryRun       print the commit to test and the step 4 commands, and stop before step 1
-#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Register     register the task: weekdays at 11:00
-#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Unregister   remove the task
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Register     no longer registers; prints that the workflow starts the runs, exit code 2
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Unregister   remove the old Task Scheduler task
 #
 # One run, in the worktree SDEngine-scheduled next to this repository (branch scheduled-tests, made on the first run):
 #   1. Fetch origin and test origin/main (the local main may be behind). Skip with SCHEDULED SKIP when origin/main
@@ -22,7 +22,7 @@
 #   5. Each FAIL gets a task file in main (work, the nested repository) through Tools\Docs\New-Task.ps1, which commits it there,
 #      unless an open task with the same name is there.
 # Results: <this repository>\Build\scheduled-results.txt (merges tested, FAIL lines, image summary, last line SCHEDULED <word>).
-# The task runs in the logged-on session (the GPU and the UI automation need the desktop), so Editor windows open.
+# The self-hosted runner runs in the logged-on session (the GPU and the UI automation need the desktop), so Editor windows open.
 # Exit code: 0 = all passed, 1 = a test FAIL, 2 = could not start,
 #   4 = the candidates were not merged (push, pull request or merge failed, not a conflict), 5 = merge conflict (pull request left open).
 param(
@@ -56,16 +56,9 @@ if ($Unregister) {
     exit 0
 }
 if ($Register) {
-    $pwsh = (Get-Command pwsh).Source
-    $action = New-ScheduledTaskAction -Execute $pwsh -Argument "-NoProfile -WindowStyle Hidden -File `"$PSCommandPath`"" -WorkingDirectory $repo
-    $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At '11:00'
-    # Interactive: the GPU tests and the UI automation need the logged-on desktop.
-    $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-    # StartWhenAvailable: a run missed while the PC was off or asleep starts at the next chance.
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 4) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
-    Write-Output "registered: $taskName (weekdays 11:00, $PSCommandPath)"
-    exit 0
+    # Two starters would run the tests twice on the same GPU, so the task is not registered any more.
+    Write-Output "-Register is gone: the scheduled tests moved to the GitHub Actions workflow .github/workflows/scheduled-tests.yml (weekdays 11:00, self-hosted runner). Remove the old task with -Unregister."
+    exit 2
 }
 
 $resultFile = Join-Path $repo 'Build\scheduled-results.txt'

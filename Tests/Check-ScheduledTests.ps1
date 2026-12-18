@@ -2,6 +2,7 @@
 # 画像の候補を main に入れる段が、push、PR の作成、PR のマージの順に出ることを確かめる。
 # -DryRun は候補の有無を知らないので、候補があるときの段を出す。
 # 写したスクリプトだけを動かす。PATH の先頭に偽の gh を置き、-DryRun が gh も push も呼ばないことも確かめる。
+# -Register が、ワークフローに移ったことを出して終了コード 2 で終わり、タスク スケジューラに触らないことも確かめる。
 # 本物の SDEngine-scheduled にも、GitHub にも触らない。
 # 実行: pwsh -NoProfile -File Tests/Check-ScheduledTests.ps1
 # 終了コード: 0 = 通った、1 = 食い違いがあった
@@ -69,6 +70,26 @@ try {
     if (Test-Path -LiteralPath $ghMark) { $errors.Add("-DryRun なのに gh が呼ばれた: $(Get-Content -LiteralPath $ghMark -Raw)") }
     if (@(git -C $origin branch --list 'scheduled-tests').Count -gt 0) { $errors.Add('-DryRun なのに origin に scheduled-tests が push された') }
     if (Test-Path -LiteralPath (Join-Path $wt '.git')) { $errors.Add('-DryRun なのに worktree が作られた') }
+
+    # -Register はワークフローに移ったことを出して終わり、タスク スケジューラに触らないこと。
+    # 本物のタスクの有無と中身を前後で比べる。登録すると、写したスクリプトのパスに書き換わる。
+    $taskName = 'SDEngine scheduled tests'
+    function Get-TaskState {
+        $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+        if (-not $task) { return '(none)' }
+        return (@($task.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments) $($_.WorkingDirectory)" }) -join '|')
+    }
+    $before = Get-TaskState
+    $env:PATH = "$bin;$savedPath"
+    $regOut = @(& pwsh -NoProfile -File (Join-Path $repo "Tools/$name") -Register 2>&1 | ForEach-Object { "$_" })
+    $regCode = $LASTEXITCODE
+    $env:PATH = $savedPath
+    $regText = $regOut -join "`n"
+    if ($regCode -ne 2) { $errors.Add("-Register の終了コードが $regCode（2 のはず）: $regText") }
+    if ($regText -notmatch 'scheduled-tests\.yml') { $errors.Add("-Register がワークフロー（scheduled-tests.yml）を案内していない: $regText") }
+    $after = Get-TaskState
+    if ($after -ne $before) { $errors.Add("-Register でタスク スケジューラのタスクが変わった: 前 $before / 後 $after") }
+    if (Test-Path -LiteralPath $ghMark) { $errors.Add("-Register で gh が呼ばれた: $(Get-Content -LiteralPath $ghMark -Raw)") }
 } catch {
     $errors.Add("実行できなかった: $_")
 } finally {
@@ -80,5 +101,5 @@ if ($errors.Count -gt 0) {
     $errors | ForEach-Object { Write-Output "FAIL: $_" }
     exit 1
 }
-Write-Output 'PASS: 定期テストの -DryRun が、候補の push、PR の作成、PR のマージの順に段を出す'
+Write-Output 'PASS: 定期テストの -DryRun が、候補の push、PR の作成、PR のマージの順に段を出す。-Register は終了コード 2 で、タスクに触らない'
 exit 0
