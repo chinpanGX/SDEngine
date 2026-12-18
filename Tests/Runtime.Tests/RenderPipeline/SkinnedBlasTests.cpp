@@ -206,7 +206,8 @@ namespace
             RenderGraph::RenderGraph graph;
             this->skinning->AddPass(graph);
             const uint32_t before = graph.GetPassCount();
-            this->blas_update.AddPass(graph, *this->raytracing, scene, span, nullptr, *this->skinning);
+            this->blas_update.AddPass(graph, *this->raytracing, scene, span, nullptr, *this->skinning,
+                                      this->raytracing->ImportAccelerationStructures(graph));
             const bool registered = graph.GetPassCount() != before;
             Rhi::CommandList& commands = this->frames->GetCommandList();
             REQUIRE(this->timer->BeginFrame(commands).has_value());

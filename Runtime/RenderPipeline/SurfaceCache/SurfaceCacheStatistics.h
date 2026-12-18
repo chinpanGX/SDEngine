@@ -34,8 +34,12 @@ namespace SDEngine::RenderPipeline
 
         // 次に書くスロットに前に積んだ写しを読む。BeginFrame の後（そのスロットの GPU の完了を待った後）に呼ぶ。
         [[nodiscard]] Result<void> Update();
-        // カウンタを次のスロットへ写すコマンドを積む。
+        // カウンタを次のスロットへ写すコマンドを積む。カウンタのバッファは UAV の状態で渡す（コピーの前後の遷移は
+        // ここで出す）。Render Graph の外で使う。
         void Record(RenderHardwareInterface::CommandList& commands, SurfaceCache& cache);
+        // Record の、状態を変えない版。Render Graph のパスが、SurfaceCacheGraphResources の counters に CopySource
+        // の読みを宣言して呼ぶ。
+        void RecordFromCopySource(RenderHardwareInterface::CommandList& commands, SurfaceCache& cache);
 
         [[nodiscard]] uint32_t GetUsedPatches() const noexcept
         {
@@ -51,6 +55,8 @@ namespace SDEngine::RenderPipeline
         }
 
       private:
+        void Record(RenderHardwareInterface::CommandList& commands, SurfaceCache& cache, bool is_copy_source);
+
         SurfaceCacheStatistics() = default;
 
         std::vector<std::unique_ptr<RenderHardwareInterface::ReadbackBuffer>> slots;

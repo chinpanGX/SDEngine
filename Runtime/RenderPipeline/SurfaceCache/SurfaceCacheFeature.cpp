@@ -19,9 +19,9 @@ namespace SDEngine::RenderPipeline
     {
         // キャッシュを持つ側（RaytracingScene を持つレンダラ）が data.surface_cache を入れたフレームだけ、4
         // つのパスを足す。
-        if (data.surface_cache != nullptr)
+        if (data.surface_cache != nullptr && data.surface_cache_resources != nullptr)
         {
-            data.surface_cache->AddPasses(graph);
+            data.surface_cache->AddPasses(graph, *data.surface_cache_resources);
         }
     }
 }

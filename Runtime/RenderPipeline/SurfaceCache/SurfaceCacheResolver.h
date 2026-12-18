@@ -31,6 +31,7 @@ namespace SDEngine::RenderGraph
 namespace SDEngine::RenderPipeline
 {
     class SurfaceCache;
+    struct SurfaceCacheGraphResources;
 
     // Resolve が読むフレームの入力。motion は無くてよい（IsValid でないとき、履歴は同じ画素を読む）。
     struct SurfaceCacheResolveInputs
@@ -57,14 +58,16 @@ namespace SDEngine::RenderPipeline
         SurfaceCacheResolver& operator=(const SurfaceCacheResolver&) = delete;
 
         // パスを足し、フル解像度の放射照度の取り込みのハンドルを返す。大きさが変わったら持続テクスチャを作り直し、履歴を捨てる。
+        // resources は、同じ graph の cache.ImportResources の戻り値（AddGatherPass も同じ）。
         [[nodiscard]] Result<RenderGraph::TextureHandle> AddPasses(RenderGraph::RenderGraph& graph,
                                                                    const SurfaceCache& cache,
+                                                                   const SurfaceCacheGraphResources& resources,
                                                                    const SurfaceCacheResolveInputs& inputs,
                                                                    const SurfaceCacheResolveSettings& settings);
         // GBuffer の深度と法線から、半解像度の画素ごとのサンプルを cache の gpu_samples に書くパスを足す
         // （FR-GI-03 決めたこと 5）。cache の Allocate より前に足す。
         void AddGatherPass(RenderGraph::RenderGraph& graph, SurfaceCache& cache,
-                           const SurfaceCacheResolveInputs& inputs);
+                           const SurfaceCacheGraphResources& resources, const SurfaceCacheResolveInputs& inputs);
 
         // 次のフレームは履歴を混ぜない（シーンの読み直し、カメラの瞬間移動、テストの初期化）。
         void InvalidateHistory() noexcept;

@@ -138,6 +138,9 @@ namespace SDEngine::RenderHardwareInterface
         // buffer は allow_unordered_access で作ったもので、コンピュートが書いたあとに呼ぶ（UAV の状態から
         // コピー元の状態へ遷移させ、また UAV に戻す。作ったまま（COMMON）から UAV へ暗黙に昇格した状態として扱う）。
         void CopyBufferToReadback(Buffer& buffer, const ReadbackBuffer& readback);
+        // CopyBufferToReadback の、状態を変えない版。buffer は、呼び出し側（Render Graph の宣言）がコピー元の状態に
+        // してある。
+        void CopyBufferToReadbackFromCopySource(Buffer& buffer, const ReadbackBuffer& readback);
         // バッファの状態を before から after へ遷移させる（バッファは今の状態を持たないので、呼び出し側が覚えて渡す）。
         // 同じ状態なら何もしない。
         void TransitionBuffer(Buffer& buffer, ResourceState before, ResourceState after);

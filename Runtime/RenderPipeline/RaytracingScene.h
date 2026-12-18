@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Core/Result.h"
+#include "RenderGraph/RenderGraphResources.h"
 #include "RenderHardwareInterface/AccelerationStructure.h"
 #include "RenderHardwareInterface/Buffer.h"
 #include "RenderPipeline/ModelUploader.h"
@@ -17,6 +18,11 @@ namespace SDEngine::RenderHardwareInterface
     class CommandList;
     class DescriptorHeap;
     class Device;
+}
+
+namespace SDEngine::RenderGraph
+{
+    class RenderGraph;
 }
 
 namespace SDEngine::RenderPipeline
@@ -57,6 +63,11 @@ namespace SDEngine::RenderPipeline
         {
             return *this->tlas;
         }
+        // TLAS と、TLAS が指す BLAS の全体を、1 つのリソースとして graph に取り込む。グラフを組むたびに呼ぶ。
+        // BLAS を構築か refit するパスと Update を呼ぶパスは AccelerationStructureWrite を、レイを飛ばすパスは
+        // AccelerationStructureRead を宣言する。BLAS を分けないのは、レイが TLAS を通してだけ BLAS を読むため
+        // （BLAS ごとの UAV のバリアは、構築と refit のコマンドが自分で出す）。
+        [[nodiscard]] RenderGraph::BufferHandle ImportAccelerationStructures(RenderGraph::RenderGraph& graph);
         // slot のインスタンスの表の SRV の番号（StructuredBuffer<RaytracingInstanceData>）。
         [[nodiscard]] uint32_t GetInstanceTableSrvIndex(uint32_t slot) const noexcept;
         [[nodiscard]] uint32_t GetInstanceCount(uint32_t slot) const noexcept

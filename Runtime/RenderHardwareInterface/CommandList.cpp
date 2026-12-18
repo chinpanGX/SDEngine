@@ -699,8 +699,6 @@ namespace SDEngine::RenderHardwareInterface
     void CommandList::CopyBufferToReadback(Buffer& buffer, const ReadbackBuffer& readback)
     {
         Check(buffer.GetDesc().allow_unordered_access, "UAV にできないバッファを読み戻した");
-        Check(readback.GetBufferSize() > 0 && readback.GetBufferSize() <= buffer.GetSize(),
-              "読み戻しのバッファがバッファより大きい");
         D3D12_RESOURCE_BARRIER barrier = {};
         barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
         barrier.Transition.pResource = buffer.GetResource();
@@ -708,11 +706,18 @@ namespace SDEngine::RenderHardwareInterface
         barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
         barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_SOURCE;
         this->list->ResourceBarrier(1, &barrier);
-        this->list->CopyBufferRegion(readback.GetResource(), 0, buffer.GetResource(), 0, readback.GetBufferSize());
+        this->CopyBufferToReadbackFromCopySource(buffer, readback);
         // 次の使い方のために UAV へ戻す。
         barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_SOURCE;
         barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
         this->list->ResourceBarrier(1, &barrier);
+    }
+
+    void CommandList::CopyBufferToReadbackFromCopySource(Buffer& buffer, const ReadbackBuffer& readback)
+    {
+        Check(readback.GetBufferSize() > 0 && readback.GetBufferSize() <= buffer.GetSize(),
+              "読み戻しのバッファがバッファより大きい");
+        this->list->CopyBufferRegion(readback.GetResource(), 0, buffer.GetResource(), 0, readback.GetBufferSize());
     }
 
     void CommandList::CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback)

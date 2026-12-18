@@ -35,6 +35,7 @@ namespace SDEngine::RenderPipeline
     class AtmosphereLuts;
     class ClusteredLightCuller;
     class SurfaceCache;
+    struct SurfaceCacheGraphResources;
 
     // Deferred Lighting が出す項（FR-GI-04）。IndirectDiffuseOnly は間接拡散の項だけを出す（受け入れ条件 4 と、
     // GI デバッグパネル（FR-DBG-11）の GI Only）。DebugViewMode のライティングの表示があればそちらを優先する。
@@ -196,6 +197,8 @@ namespace SDEngine::RenderPipeline
         RenderGraph::TextureHandle debug_view;
         // SCGI のキャッシュ。無ければ SurfaceCacheGI の機能は何も足さない。
         SurfaceCache* surface_cache = nullptr;
+        // surface_cache のバッファを、今のグラフに取り込んだハンドル。surface_cache を入れる側が一緒に入れる。
+        const SurfaceCacheGraphResources* surface_cache_resources = nullptr;
         // SCGI の放射照度（Upsample の出力。フル解像度）。無効なら Deferred Lighting は SH9 の拡散を使う。Render
         // ごとに決める。
         RenderGraph::TextureHandle scgi_irradiance;

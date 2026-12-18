@@ -25,7 +25,8 @@ namespace
     TraceRegistration CaptureTraceRegistration()
     {
         Rg::RenderGraph graph;
-        SurfaceCache::AddPasses(graph, nullptr);
+        const Rg::BufferHandle acceleration_structures = graph.ImportAccelerationStructure("Acceleration Structures");
+        SurfaceCache::AddPasses(graph, nullptr, SurfaceCache::ImportResources(graph, nullptr, acceleration_structures));
         static_cast<void>(graph.Compile());
         const Rg::RenderGraphSnapshot snapshot = graph.CaptureSnapshot();
         TraceRegistration result;

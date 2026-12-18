@@ -9,6 +9,9 @@
 # -IfPresent: each pass that is in the graph must have the queue Compute (for a scene that may not draw it).
 # -RequireGraphicsOnly: judges the opposite instead. Every pass that is not culled must have the queue
 # Graphics. -Required and -IfPresent are not used.
+# -RequireDeclared / -DeclaredIfPresent: judges the declared reads and writes instead (accesses[].pass). Each
+# -RequireDeclared pass must be in the graph with one access or more. Each -DeclaredIfPresent pass that is in the graph
+# must have one access or more. -Required and -IfPresent are not used.
 #   stdout: one [PASS] / [FAIL] / [SKIP] line
 #   stderr: the queue of each named pass
 # Exit code: 1 only for FAIL.
@@ -18,6 +21,8 @@ param(
         'SurfaceCacheEvict'),
     [string[]]$IfPresent = @(),
     [switch]$RequireGraphicsOnly,
+    [string[]]$RequireDeclared = @(),
+    [string[]]$DeclaredIfPresent = @(),
     [int]$RuntimeExitCode = 0,
     [string]$Label = 'L2 async-queues'
 )
@@ -53,6 +58,37 @@ try {
             exit 1
         }
         Write-Output "[PASS] $Label - all $($live.Count) passes run on the graphics queue"
+        exit 0
+    }
+    # powershell -File passes "A,B" as one string, not as an array.
+    $RequireDeclared = @($RequireDeclared | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+    $DeclaredIfPresent = @($DeclaredIfPresent | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+    if ($RequireDeclared.Count -gt 0 -or $DeclaredIfPresent.Count -gt 0) {
+        $accesses = @($json.accesses)
+        $problems = @()
+        $found = @()
+        foreach ($name in @($RequireDeclared) + @($DeclaredIfPresent)) {
+            if (@($passes | Where-Object { $_.name -eq $name }).Count -eq 0) {
+                [Console]::Error.WriteLine("$name : not in the graph")
+                if ($RequireDeclared -contains $name) { $problems += "$name is not in the graph" }
+                continue
+            }
+            $count = @($accesses | Where-Object { $_.pass -eq $name }).Count
+            [Console]::Error.WriteLine("$name : $count accesses")
+            $found += "$name=$count"
+            if ($count -eq 0) { $problems += "$name declares no access" }
+        }
+        $summary = $found -join ', '
+        if ($problems.Count -gt 0) {
+            Write-Output "[FAIL] $Label - $($problems -join '; ') ($summary)"
+            exit 1
+        }
+        # No named pass in the graph would pass without judging anything.
+        if ($found.Count -eq 0) {
+            Write-Output "[FAIL] $Label - none of the named passes is in the graph"
+            exit 1
+        }
+        Write-Output "[PASS] $Label - the passes declare their reads and writes ($summary)"
         exit 0
     }
     $problems = @()

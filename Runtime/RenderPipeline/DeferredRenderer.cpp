@@ -1777,10 +1777,18 @@ namespace SDEngine::RenderPipeline
         // 読むので、パスを足す前に受け取り、このフレームの Allocate と Resolve から捨てた状態にする。
         ConsumeSurfaceCacheReset(*this->scgi_cache, this->scgi_resolver.get());
         // TLAS の構築（下の Update）の前に、スキニングした BLAS を今のポーズにする。
-        this->scgi_blas_update.AddPass(graph, *this->scgi_raytracing, scene, models, &materials, *this->skinning);
+        const RenderGraph::BufferHandle acceleration_structures =
+            this->scgi_raytracing->ImportAccelerationStructures(graph);
+        const SurfaceCacheGraphResources resources = this->scgi_cache->ImportResources(graph, acceleration_structures);
+        this->scgi_blas_update.AddPass(graph, *this->scgi_raytracing, scene, models, &materials, *this->skinning,
+                                       acceleration_structures);
         graph.AddPass(
             "SurfaceCacheSceneUpdate",
-            [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            [acceleration_structures](RenderGraph::RenderGraphBuilder& builder) {
+                builder.AllowPassCulling(false);
+                // Prepare が書く表は Upload ヒープで、CPU が記録のときに書き終えるので宣言しない。
+                builder.Write(acceleration_structures, RenderGraph::Access::AccelerationStructureWrite);
+            },
             [this](RenderGraph::RenderGraphContext& context) {
                 const SurfaceCacheFrameInputs& frame = this->scgi_frame;
                 Rhi::CommandList& commands = context.GetCommandList();
@@ -1800,10 +1808,14 @@ namespace SDEngine::RenderPipeline
                                                .frame_offset = d.frame_offset,
                                                .width = d.width,
                                                .height = d.height};
-        this->scgi_resolver->AddGatherPass(graph, *this->scgi_cache, inputs);
-        this->scgi_cache->AddPasses(graph);
+        this->scgi_resolver->AddGatherPass(graph, *this->scgi_cache, resources, inputs);
+        this->scgi_cache->AddPasses(graph, resources);
         graph.AddPass(
-            "SurfaceCacheStatistics", [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            "SurfaceCacheStatistics",
+            [counters = resources.counters](RenderGraph::RenderGraphBuilder& builder) {
+                builder.AllowPassCulling(false);
+                builder.Read(counters, RenderGraph::Access::CopySource);
+            },
             [this](RenderGraph::RenderGraphContext& context) {
                 // 前に積んだ写しを読んでからパネルへ渡し、今のフレームのカウンタを次のスロットへ写す。
                 if (Report(this->scgi_statistics->Update(), "SCGI の統計を読み戻せない"))
@@ -1811,10 +1823,10 @@ namespace SDEngine::RenderPipeline
                     PushSurfaceCacheDebugStatistics(this->scgi_statistics->GetUsedPatches(),
                                                     this->scgi_statistics->GetPatchCapacity());
                 }
-                this->scgi_statistics->Record(context.GetCommandList(), *this->scgi_cache);
+                this->scgi_statistics->RecordFromCopySource(context.GetCommandList(), *this->scgi_cache);
             });
         const auto irradiance =
-            Report(this->scgi_resolver->AddPasses(graph, *this->scgi_cache, inputs,
+            Report(this->scgi_resolver->AddPasses(graph, *this->scgi_cache, resources, inputs,
                                                   SurfaceCacheResolveSettings{.intensity = settings.intensity}),
                    "SCGI の Resolve のパスを足せない");
         return irradiance ? *irradiance : RenderGraph::TextureHandle{};
