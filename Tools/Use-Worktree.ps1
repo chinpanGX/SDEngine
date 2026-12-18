@@ -7,11 +7,14 @@
 # (the folder next to the main repository, so the paths follow the main repository if it moves).
 #
 # -Branch does, in this order:
+#   0. git fetch origin. When it fails (no network), a warning is printed and the local origin/main is used.
 #   1. The worktree is missing: git worktree add (the only time the submodules are cloned in full).
 #   2. The worktree has uncommitted changes: stop with exit 1 and touch nothing (an agent may be working there).
-#   3. Switch to the branch: the current one stays, an existing branch is checked out, a new one starts from main.
-#   4. git merge main (skip with -NoMergeMain). A conflict stops with exit 1 and leaves the merge for the caller.
+#   3. Switch to the branch: the current one stays, an existing branch is checked out, a new one starts from origin/main.
+#   4. git merge origin/main (skip with -NoMergeMain), also right after step 1. A conflict stops with exit 1
+#      and leaves the merge for the caller.
 #   5. git submodule update only for submodules whose commit differs (fast when nothing changed).
+# Commits only on the local main reach the branches after they are pushed to origin.
 # Build\ is kept, so the next build is incremental.
 param(
     [switch]$List,
@@ -62,16 +65,26 @@ if ($List) {
 if (-not $Slot -or -not $Branch) { throw 'Give -List, or both -Slot and -Branch.' }
 $path = Get-SlotPath $Slot
 
+# 0. Start from what origin has, so branches include merged pull requests even when the local main is behind.
+$r = Invoke-Git $mainRoot @('fetch', '--quiet', 'origin')
+if ($r.Code -ne 0) {
+    Write-Output "WARNING: git fetch origin failed. Using the local origin/main:"
+    $r.Out | Select-Object -Last 5
+}
+if ((Invoke-Git $mainRoot @('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main')).Code -ne 0) {
+    Write-Output 'origin/main is missing. Add the origin remote and fetch it first.'
+    exit 1
+}
+
 # 1. Make the worktree only when it is missing.
 if (-not (Test-Path -LiteralPath (Join-Path $path '.git'))) {
     $exists = (Invoke-Git $mainRoot @('rev-parse', '--verify', '--quiet', "refs/heads/$Branch")).Code -eq 0
-    $addArgs = if ($exists) { @('worktree', 'add', $path, $Branch) } else { @('worktree', 'add', $path, '-b', $Branch, 'main') }
+    $addArgs = if ($exists) { @('worktree', 'add', $path, $Branch) } else { @('worktree', 'add', $path, '-b', $Branch, 'origin/main') }
     $r = Invoke-Git $mainRoot $addArgs
     if ($r.Code -ne 0) { $r.Out; exit 1 }
     $r = Invoke-Git $path @('submodule', 'update', '--init', '--recursive')
     if ($r.Code -ne 0) { $r.Out; exit 1 }
     Write-Output "CREATED $path [$Branch]"
-    exit 0
 }
 
 # 2. Never touch a worktree with uncommitted changes.
@@ -86,16 +99,16 @@ if ($dirty.Count -gt 0) {
 $current = ((Invoke-Git $path @('branch', '--show-current')).Out | Select-Object -First 1)
 if ($current -ne $Branch) {
     $exists = (Invoke-Git $path @('rev-parse', '--verify', '--quiet', "refs/heads/$Branch")).Code -eq 0
-    $swArgs = if ($exists) { @('switch', $Branch) } else { @('switch', '-c', $Branch, 'main') }
+    $swArgs = if ($exists) { @('switch', $Branch) } else { @('switch', '-c', $Branch, 'origin/main') }
     $r = Invoke-Git $path $swArgs
     if ($r.Code -ne 0) { $r.Out; exit 1 }
 }
 
-# 4. Bring main in.
+# 4. Bring origin/main in.
 if (-not $NoMergeMain) {
-    $r = Invoke-Git $path @('merge', '--no-edit', 'main')
+    $r = Invoke-Git $path @('merge', '--no-edit', 'origin/main')
     if ($r.Code -ne 0) {
-        Write-Output "MERGE CONFLICT in $path while merging main into $Branch. Resolve it there (the merge is left in progress):"
+        Write-Output "MERGE CONFLICT in $path while merging origin/main into $Branch. Resolve it there (the merge is left in progress):"
         $r.Out | Select-Object -Last 15
         exit 1
     }
