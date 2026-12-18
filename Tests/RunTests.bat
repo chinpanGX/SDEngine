@@ -337,6 +337,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-McpConfig.ps1" > "%BUILD%\mcp-config-c
 call :record "L1 mcp config (Check-McpConfig.ps1)"
 type "%BUILD%\mcp-config-check.txt" >> "%LOG%"
 
+rem Tests/Check-Hooks.ps1: block-git-push.sh allows pushes to non-main branches and blocks main, force, all, mirror.
+>> "%LOG%" echo ===== L1 hooks =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-Hooks.ps1" > "%BUILD%\hooks-check.txt" 2>&1
+call :record "L1 hooks (Check-Hooks.ps1)"
+type "%BUILD%\hooks-check.txt" >> "%LOG%"
+
 rem Tools/AssetConvert/test_bvh_to_vrma.py: BVH to VRM Animation conversion, fit reference and key edits
 rem (range, stretch, ping-pong, in place). Uses py -3 or python; a SKIP with the reason when neither is found.
 set "PYCMD="
