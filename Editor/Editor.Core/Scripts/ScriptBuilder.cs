@@ -46,10 +46,20 @@ public sealed class ScriptBuilder(IBuildToolsLocator locator, ScriptBuildEnviron
 
         var compiler = new ScriptCompiler(tools, environment);
         var outDir = OutputDirectory(projectDir);
+        var fullAssetsDir = Path.GetFullPath(assetsDir);
+        // コンパイルしない（最新の）.cpp やエラーで止まった後の .cpp も補完できるよう、ビルドの前に全部を書く。
+        CompileCommandsWriter.Write(projectDir,
+            assemblies.SelectMany(assembly => assembly.Sources.Select(source =>
+            {
+                var (obj, dependencies) = ObjectPaths(ObjectDirectory(outDir, assembly), fullAssetsDir, source);
+                return new CompileCommand(Path.GetFullPath(projectDir), source,
+                    compiler.CompileCommandLine(assembly, source, obj, dependencies));
+            })));
+
         var compiled = new List<string>();
         foreach (var assembly in assemblies)
         {
-            var errors = BuildAssembly(compiler, assembly, Path.GetFullPath(assetsDir), outDir, compiled);
+            var errors = BuildAssembly(compiler, assembly, fullAssetsDir, outDir, compiled);
             // 後の DLL は、この DLL のインポートライブラリを要ることがあるので、ここで止める。
             if (errors.Count > 0)
             {
@@ -63,8 +73,7 @@ public sealed class ScriptBuilder(IBuildToolsLocator locator, ScriptBuildEnviron
     private List<ScriptBuildError> BuildAssembly(ScriptCompiler compiler, ScriptAssembly assembly, string assetsDir,
         string outDir, List<string> compiled)
     {
-        // 構成ごとに分けて、Debug と Release を切り替えても互いの obj を使わないようにする。
-        var objDir = Path.Combine(outDir, "obj", environment.Configuration.ToString(), assembly.Name);
+        var objDir = ObjectDirectory(outDir, assembly);
         Directory.CreateDirectory(objDir);
         var compileStamp = Path.Combine(objDir, "compile.args");
         var compileArgs = string.Join('\n', compiler.CompileArguments(assembly));
@@ -74,10 +83,7 @@ public sealed class ScriptBuilder(IBuildToolsLocator locator, ScriptBuildEnviron
         var objects = new List<string>();
         foreach (var source in assembly.Sources)
         {
-            // フォルダを写して、別のフォルダの同じ名前の .cpp がぶつからないようにする。
-            var relative = Path.GetRelativePath(assetsDir, source);
-            var obj = Path.Combine(objDir, Path.ChangeExtension(relative, ".obj"));
-            var dependencies = Path.Combine(objDir, relative + ".json");
+            var (obj, dependencies) = ObjectPaths(objDir, assetsDir, source);
             objects.Add(obj);
             if (!forceCompile && IncrementalState.IsObjectUpToDate(source, obj, dependencies))
             {
@@ -126,6 +132,17 @@ public sealed class ScriptBuilder(IBuildToolsLocator locator, ScriptBuildEnviron
 
         File.WriteAllText(linkStamp, linkText);
         return errors;
+    }
+
+    /// <summary>構成ごとに分けて、Debug と Release を切り替えても互いの obj を使わないようにする。</summary>
+    private string ObjectDirectory(string outDir, ScriptAssembly assembly)
+        => Path.Combine(outDir, "obj", environment.Configuration.ToString(), assembly.Name);
+
+    /// <summary>フォルダを写して、別のフォルダの同じ名前の .cpp がぶつからないようにする。</summary>
+    private static (string Obj, string Dependencies) ObjectPaths(string objDir, string assetsDir, string source)
+    {
+        var relative = Path.GetRelativePath(assetsDir, source);
+        return (Path.Combine(objDir, Path.ChangeExtension(relative, ".obj")), Path.Combine(objDir, relative + ".json"));
     }
 
     /// <summary>失敗したのにエラーの行が読めないときも、出力をそのまま 1 件のエラーにして失敗を伝える。</summary>

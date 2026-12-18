@@ -30,10 +30,16 @@ public sealed class ScriptCompiler(BuildTools tools, ScriptBuildEnvironment envi
     /// <summary>.cpp を 1 つコンパイルし、include したファイルの一覧を <paramref name="dependencies"/> に書く。</summary>
     public ToolResult Compile(ScriptAssembly assembly, string source, string obj, string dependencies)
     {
-        var args = CompileArguments(assembly).ToList();
-        args.AddRange(["/Fo" + obj, "/sourceDependencies", dependencies, source]);
-        return ToolProcess.Run(tools.ClPath, args, tools.Environment);
+        var commandLine = CompileCommandLine(assembly, source, obj, dependencies);
+        return ToolProcess.Run(commandLine[0], commandLine.Skip(1), tools.Environment);
     }
+
+    /// <summary>
+    /// <see cref="Compile"/> が実行するコマンドライン。先頭は cl.exe のパス。
+    /// compile_commands.json にも同じものを書き、clangd が実際のビルドと同じ設定で読むようにする。
+    /// </summary>
+    public IReadOnlyList<string> CompileCommandLine(ScriptAssembly assembly, string source, string obj, string dependencies)
+        => [tools.ClPath, .. CompileArguments(assembly), "/Fo" + obj, "/sourceDependencies", dependencies, source];
 
     /// <summary>link.exe の引数。参照する DLL のインポートライブラリは、DLL が何も出さないときは作られないので、あるものだけ渡す。</summary>
     public IReadOnlyList<string> LinkArguments(string dll, string importLibrary, IEnumerable<string> objects,
