@@ -37,7 +37,8 @@ public static partial class SceneYaml
     /// </summary>
     /// <param name="members">同じインスタンスのエンティティ。深さ優先の順で、先頭が根。</param>
     private static void WritePrefabInstance(
-        StringBuilder builder, IReadOnlyList<EntityData> members, HashSet<EntityId> referenced, SchemaDocument schema)
+        StringBuilder builder, IReadOnlyList<EntityData> members, HashSet<EntityId> referenced, SchemaDocument schema,
+        Scripts.ScriptTypeMap? scripts)
     {
         var root = members[0];
         var instance = root.PrefabLink!.Instance;
@@ -124,7 +125,7 @@ public static partial class SceneYaml
         }
         foreach (var (owner, component) in addedDocuments)
         {
-            WriteComponent(builder, owner, component, schema);
+            WriteComponent(builder, owner, component, schema, scripts);
         }
     }
 

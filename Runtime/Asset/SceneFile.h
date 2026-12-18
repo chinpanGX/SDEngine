@@ -37,6 +37,10 @@ namespace SDEngine::Asset
         // コンポーネントのドキュメント: m_GameObject（持ち主の GameObject の fileID）、m_TypeName（114 の型名）。
         std::optional<int64_t> game_object;
         std::optional<std::string> type_name;
+        // スクリプトのコンポーネントのドキュメント: m_Script の guid（型を宣言する .h の GUID。ハイフンなし、小文字の
+        // 16 進数 32 桁）。このドキュメントは m_TypeName を持たない。type_name は、ResolveScriptTypes が GUID
+        // から引いて入れる。
+        std::optional<std::string> script_guid;
 
         // Transform のドキュメント: m_Children と m_Father（どちらも Transform の fileID。根の親は 0）。
         std::optional<std::vector<int64_t>> children;
@@ -65,10 +69,19 @@ namespace SDEngine::Asset
     // Prefab の GUID（ハイフンなし、小文字の 16 進数 32 桁）から、`.prefab` の YAML を引く。無ければ std::nullopt。
     using PrefabTextSource = std::function<std::optional<std::string>(std::string_view guid_text)>;
 
-    // 読んだあとに ExpandPrefabs（Asset/PrefabExpander.h）で PrefabInstance をエンティティに展開する。
-    // source が空のときは、どのインスタンスも元の Prefab が無いものとして扱う。
+    // スクリプトの .h の GUID（ハイフンなし、小文字の 16 進数 32 桁）から、その .h
+    // が宣言するコンポーネントの型名を引く。 無ければ std::nullopt。
+    using ScriptTypeSource = std::function<std::optional<std::string>(std::string_view guid_text)>;
+
+    // m_Script で指すドキュメントの type_name を、scripts で引いて入れる。scripts が空のときと、引けない GUID
+    // のドキュメントは、type_name が空のまま残る（読み込む側は、登録の無い型として捨てる）。
+    void ResolveScriptTypes(SceneFileData& data, const ScriptTypeSource& scripts);
+
+    // 読んだあとに、m_Script の型名を scripts で引き、ExpandPrefabs（Asset/PrefabExpander.h）で PrefabInstance
+    // をエンティティに展開する。source が空のときは、どのインスタンスも元の Prefab が無いものとして扱う。
     [[nodiscard]] Result<SceneFileData, SceneFileError> ParseSceneYaml(std::string_view text,
-                                                                       const PrefabTextSource& source);
+                                                                       const PrefabTextSource& source,
+                                                                       const ScriptTypeSource& scripts = {});
 
     // GameObject の fileID。エンティティの GUID の下位 64 bit（表記の後ろ 16 桁）を符号付きにしたもの。
     [[nodiscard]] int64_t EntityFileId(const Guid& guid) noexcept;

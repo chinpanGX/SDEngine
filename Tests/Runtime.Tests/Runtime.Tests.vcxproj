@@ -254,6 +254,7 @@
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
     <ClCompile Include="Asset\PrefabExpanderTests.cpp" />
     <ClCompile Include="Asset\SceneFileTests.cpp" />
+    <ClCompile Include="Asset\ScriptReferenceTests.cpp" />
     <ClCompile Include="Asset\MetaFileTests.cpp" />
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
     <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
@@ -296,6 +297,7 @@
     <ClCompile Include="EditorLink\PickingTests.cpp" />
     <ClCompile Include="EditorLink\GizmoControllerTests.cpp" />
     <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
+    <ClCompile Include="Runtime\EmitScriptSchemaTests.cpp" />
     <ClCompile Include="Runtime\CommandLineTests.cpp" />
     <!-- Runtime.exe の引数の読み取り。.exe は参照できないので、1 つだけ同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\CommandLine.cpp">

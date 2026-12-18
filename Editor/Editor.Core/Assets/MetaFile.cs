@@ -67,6 +67,10 @@ public sealed class MetaFile
             [".fbx"] = (ModelImporter, ModelDefaults),
             [".vrm"] = (ModelImporter, ModelDefaults),
             [".vrma"] = (ModelImporter, ModelDefaults),
+            // スクリプトのファイル。取り込みの設定は無く、GUID だけが要る（シーンが .h を GUID で指す）。
+            [".cpp"] = (DefaultImporter, () => [Entry("userData", YamlNode.Scalar(string.Empty, quoted: true))]),
+            [".h"] = (DefaultImporter, () => [Entry("userData", YamlNode.Scalar(string.Empty, quoted: true))]),
+            [".asmdef"] = (DefaultImporter, () => [Entry("userData", YamlNode.Scalar(string.Empty, quoted: true))]),
         };
 
     private readonly YamlNode _importerBody;

@@ -88,6 +88,10 @@ public static partial class CliApp
             ["path"] = new("Show the path of an asset GUID", "<guid>", 1, s_noOptions, AssetVerbs.PathOf),
             ["list"] = new("List the assets, optionally in a folder or of a kind", "[<folder>]", 0, new Dictionary<string, bool> { ["kind"] = true }, AssetVerbs.List),
         },
+        ["script"] = new(StringComparer.Ordinal)
+        {
+            ["build"] = new("Build the C++ scripts under Assets/ without the editor", "", 0, s_noOptions, ScriptVerbs.Build),
+        },
     };
 
     public static int Run(string[] args, TextWriter output, TextWriter error)

@@ -1104,7 +1104,8 @@ namespace SDEngine
             }
             Scene::Scene scene;
             const Asset::PrefabTextSource prefabs = Asset::MakePrefabTextSource(registry, project_root);
-            if (const auto loaded = Scene::LoadSceneYaml(scene, scene_text, prefabs); !loaded)
+            const Asset::ScriptTypeSource scripts = Asset::MakeScriptTypeSource(registry);
+            if (const auto loaded = Scene::LoadSceneYaml(scene, scene_text, prefabs, scripts); !loaded)
             {
                 LogError(std::format("シーンのファイルを読めない（{} 行目）: {}", loaded.error().line,
                                      loaded.error().message));

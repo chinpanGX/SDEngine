@@ -135,8 +135,8 @@ public sealed class PrefabApplyRevert(
             }
 
             // 書いた文字列から読み直す（足したエンティティの ID が、ファイルに残る形になる）。
-            newText = PrefabSerializer.Write(new PrefabAsset(prefab.Document.Entities()), schema);
-            prefab = PrefabSerializer.Read(newText, schema, PrefabSerializer.Loader(database, schema));
+            newText = PrefabSerializer.Write(new PrefabAsset(prefab.Document.Entities()), schema, database);
+            prefab = PrefabSerializer.Read(newText, schema, PrefabSerializer.Loader(database, schema), database);
         }
 
         instance.Modifications.RemoveAll(pick.Modifications.Contains);
@@ -228,7 +228,7 @@ public sealed class PrefabApplyRevert(
         {
             var fullPath = database.FullPath(path);
             var text = File.ReadAllText(fullPath);
-            return (fullPath, text, PrefabSerializer.Read(text, schema, PrefabSerializer.Loader(database, schema)));
+            return (fullPath, text, PrefabSerializer.Read(text, schema, PrefabSerializer.Loader(database, schema), database));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SceneYamlException)
         {

@@ -107,7 +107,7 @@ public sealed class PrefabInstantiator(
         }
         try
         {
-            return PrefabSerializer.Read(File.ReadAllText(database.FullPath(path)), schema, PrefabSerializer.Loader(database, schema));
+            return PrefabSerializer.Read(File.ReadAllText(database.FullPath(path)), schema, PrefabSerializer.Loader(database, schema), database);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SceneYamlException)
         {

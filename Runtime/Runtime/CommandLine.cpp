@@ -227,22 +227,22 @@ namespace SDEngine
             }
             else if (argument == "--frames" || argument == "--scene" || argument == "--capture" ||
                      argument == "--compare" || argument == "--shader-dir" || argument == "--emit-protocol" ||
-                     argument == "--editor" || argument == "--session" || argument == "--editor-pid" ||
-                     argument == "--connect-retry" || argument == "--init-delay-ms" || argument == "--data-dir" ||
-                     argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
-                     argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file" ||
-                     argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
-                     argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
-                     argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
-                     argument == "--path-tracer" || argument == "--spp" || argument == "--seed" ||
-                     argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
-                     argument == "--camera-motion" || argument == "--render-scale" || argument == "--upscaler" ||
-                     argument == "--visual-item" || argument == "--visual-images" ||
-                     argument == "--variant-tolerance" || argument == "--render-pipeline-asset" ||
-                     argument == "--volume-profile" || argument == "--dump-debug-overlay" ||
-                     argument == "--async-compute" || argument == "--dump-render-graph" ||
-                     argument == "--surface-cache-trace" || argument == "--time-of-day" ||
-                     argument == "--indirect-diffuse-frames")
+                     argument == "--emit-script-schema" || argument == "--editor" || argument == "--session" ||
+                     argument == "--editor-pid" || argument == "--connect-retry" || argument == "--init-delay-ms" ||
+                     argument == "--data-dir" || argument == "--gltf" || argument == "--project-dir" ||
+                     argument == "--fault" || argument == "--pass-timings" || argument == "--resolution" ||
+                     argument == "--scene-file" || argument == "--measure-latency" || argument == "--asset-root" ||
+                     argument == "--draw-mode" || argument == "--debug-view" || argument == "--barrier-mode" ||
+                     argument == "--compare-variants" || argument == "--animation-time" ||
+                     argument == "--fixed-delta" || argument == "--capture-texture" || argument == "--path-tracer" ||
+                     argument == "--spp" || argument == "--seed" || argument == "--report-exposure" ||
+                     argument == "--day-length" || argument == "--frame-stats" || argument == "--camera-motion" ||
+                     argument == "--render-scale" || argument == "--upscaler" || argument == "--visual-item" ||
+                     argument == "--visual-images" || argument == "--variant-tolerance" ||
+                     argument == "--render-pipeline-asset" || argument == "--volume-profile" ||
+                     argument == "--dump-debug-overlay" || argument == "--async-compute" ||
+                     argument == "--dump-render-graph" || argument == "--surface-cache-trace" ||
+                     argument == "--time-of-day" || argument == "--indirect-diffuse-frames")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -570,6 +570,10 @@ namespace SDEngine
                 else if (argument == "--emit-protocol")
                 {
                     options.emit_protocol_directory = std::string(*value);
+                }
+                else if (argument == "--emit-script-schema")
+                {
+                    options.emit_script_schema_path = std::filesystem::path(*value);
                 }
                 else if (argument == "--dump-debug-overlay")
                 {

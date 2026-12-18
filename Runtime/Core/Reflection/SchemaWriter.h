@@ -16,6 +16,9 @@ namespace SDEngine
     // builtinAssets の節（内蔵アセットの GUID と fileID）を足した schema.json。Core は Asset
     // を参照しないので、 節の中身は呼び出し側（EditorLink）が渡す。null のときは節を書かない。
     [[nodiscard]] std::string WriteSchemaJson(const nlohmann::json& builtin_assets);
+    // スクリプトの DLL が登録したコンポーネントと、そのフィールドが使う enum と構造体だけの schema.json。
+    // 節の形は WriteSchemaJson と同じ。volumeOverrides は空で、builtinAssets は書かない。
+    [[nodiscard]] std::string WriteScriptSchemaJson();
 
     // schema.json と protocol.json が同じ形で書く、フィールドと enum の JSON。
     [[nodiscard]] nlohmann::json FieldInfoToSchemaJson(const FieldInfo& field);

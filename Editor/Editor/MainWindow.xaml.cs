@@ -96,7 +96,8 @@ public partial class MainWindow : Window
     {
         _connection = connection;
         _logs = logs;
-        var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
+        // スクリプトの型は、前のビルドが書いた分を読む。このセッションのビルドで増えた型は、次の起動から出る。
+        var schema = SchemaDocument.Load(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"), FindRepositoryRoot());
         // Scene View。作成メニューの位置が、そのカメラの記録を使うので、先に作る。
         var sceneView = new SceneViewViewModel(Selection, connection.Channel);
         var gameView = new SDEngine.Editor.Core.GameView.GameViewViewModel(connection.Channel, paths.GameViewFile);
@@ -228,7 +229,7 @@ public partial class MainWindow : Window
         testScene?.ApplyAssetSelection(assetSelection);
         // シーンの保存と読み込み:File メニューの New Scene、Open Scene、Save、Save As と、終了時の保存確認。
         // Save は、シーンと一緒に未保存のアセット（Profile）もすべて書く。別のシーンに替えたら、ランタイムへ全体を送り直す。
-        var serializer = new SceneSerializer(schema);
+        var serializer = new SceneSerializer(schema, database: database);
         var dialogs = new WpfSceneDialogs(this, repositoryRoot);
         var saveService = new SaveService(Scene, serializer, DirtyAssets, dialogs, database);
         var guard = new UnsavedChangesGuard(Scene, DirtyAssets, dialogs, saveService);
@@ -322,7 +323,9 @@ public partial class MainWindow : Window
                 profiles, _assetWatcher, new MessageBoxReloadPrompt(this), _ => _sync.RequestFullResync(SyncReason.DocumentReload), UndoStack, logs);
             // スクリプト:保存のたびではなく、エディタにフォーカスが戻ったときにまとめてビルドし、結果を Console に出す。
             _scriptChanges = new ScriptChangeRecorder(source);
-            var scriptBuilder = new ScriptBuilder(new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(repositoryRoot));
+            var scriptBuilder = new ScriptBuilder(
+                new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(repositoryRoot),
+                new ScriptSchemaGenerator(Path.Combine(AppContext.BaseDirectory, "Runtime.exe")));
             _scriptBuild = new ScriptBuildCoordinator(_scriptChanges, repositoryRoot, scriptBuilder.Build);
             _scriptBuild.BuildCompleted += result => console.ApplyBuildResult(result, repositoryRoot);
             playback.BlockPlayWhile(() => _scriptBuild.HasBuildFailed, message => logs.AddEditorEntry(LogLevel.Error, message));
@@ -533,9 +536,15 @@ public partial class MainWindow : Window
         _scriptBuild?.OnActivated();
     }
 
-    // エンジンのヘッダとインポートライブラリは、開発のツリーのものを使う。配るエディタの一式での置き場所は、一式に入れるときに決める。
+    // 配るエディタの一式で動くときは、一式の中のヘッダとインポートライブラリを使う。
+    // 一式でなければ、開発のツリーのものを使う。
     private static ScriptBuildEnvironment CreateScriptBuildEnvironment(string repositoryRoot)
     {
+        if (ScriptBuildEnvironment.IsPackage(AppContext.BaseDirectory))
+        {
+            return ScriptBuildEnvironment.FromPackage(AppContext.BaseDirectory);
+        }
+
 #if DEBUG
         const ScriptBuildConfiguration configuration = ScriptBuildConfiguration.Debug;
 #else
