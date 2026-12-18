@@ -47,6 +47,16 @@ internal static class SampleScenes
     }
 
     /// <summary>
+    /// Clip Key Input の型情報。Time Of Day と同じく、プロジェクトのスクリプト（Assets/Scripts/ClipKeyInput.cpp）の型。
+    /// </summary>
+    public const string ClipKeyInputComponentJson = """
+            {
+              "category": "Animation", "classId": 114, "formerNames": [], "serializedVersion": 1, "type": "ClipKeyInput",
+              "fields": []
+            }
+            """;
+
+    /// <summary>
     /// プロジェクトのスクリプトの型情報（Library/ScriptAssemblies/schema.json）を、Time Of Day だけを入れて書く。
     /// 型を宣言する .h と .meta も、リポジトリから写す（シーンが .h の GUID で型を指すため）。
     /// スクリプトをビルドしたあとのプロジェクトと同じ状態にする。
@@ -101,11 +111,11 @@ internal static class SampleScenes
         root["enums"]!.AsArray().Add(JsonNode.Parse("""
             { "name": "TestMode", "values": [ { "name": "Off", "value": 0 }, { "name": "On", "value": 1 } ] }
             """));
-        // Time Of Day は、プロジェクトのスクリプトの型として足す（組み込みの型として足すと、m_Script で書かれない）。
+        // Time Of Day と Clip Key Input は、プロジェクトのスクリプトの型として足す（組み込みの型として足すと、m_Script で書かれない）。
         var scripts = new JsonObject
         {
             ["schemaHash"] = "0000000000000000",
-            ["components"] = new JsonArray(JsonNode.Parse(TimeOfDayComponentJson)),
+            ["components"] = new JsonArray(JsonNode.Parse(TimeOfDayComponentJson), JsonNode.Parse(ClipKeyInputComponentJson)),
             ["enums"] = new JsonArray(),
         };
         return SchemaDocument.Parse(root.ToJsonString()).MergedWith(SchemaDocument.Parse(scripts.ToJsonString()));

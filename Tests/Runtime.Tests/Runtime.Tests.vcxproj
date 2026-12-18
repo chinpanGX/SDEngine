@@ -365,6 +365,8 @@
     <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
     <ClCompile Include="RenderPipeline\UrpReferenceTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />
+    <ClCompile Include="..\..\Assets\Scripts\ClipKeyInput.cpp" />
+    <ClCompile Include="..\..\Assets\Scripts\ClipKeyInputSystem.cpp" />
     <ClCompile Include="..\..\Assets\Scripts\TimeOfDay.cpp" />
     <ClCompile Include="..\..\Assets\Scripts\TimeOfDayMath.cpp" />
     <ClCompile Include="..\..\Assets\Scripts\TimeOfDaySystem.cpp" />

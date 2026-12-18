@@ -88,7 +88,6 @@
     <ClCompile Include="TransformMath.cpp" />
     <ClCompile Include="GameClock.cpp" />
     <ClCompile Include="PlayController.cpp" />
-    <ClCompile Include="ClipKeyInput.cpp" />
     <ClCompile Include="CameraBlendMath.cpp" />
     <ClCompile Include="CameraBrain.cpp" />
     <ClCompile Include="CameraBrainSystem.cpp" />
@@ -101,7 +100,6 @@
     <ClCompile Include="VirtualCameraOrbit.cpp" />
     <ClCompile Include="OrbitCameraMath.cpp" />
     <ClCompile Include="OrbitCameraSystem.cpp" />
-    <ClCompile Include="ClipKeyInputSystem.cpp" />
     <ClCompile Include="InputAxisSettings.cpp" />
     <ClCompile Include="GamepadPoller.cpp" />
     <ClCompile Include="InputAxisState.cpp" />
@@ -154,7 +152,6 @@
     <ClInclude Include="FrameTime.h" />
     <ClInclude Include="GameClock.h" />
     <ClInclude Include="PlayController.h" />
-    <ClInclude Include="ClipKeyInput.h" />
     <ClInclude Include="CameraBlendMath.h" />
     <ClInclude Include="CameraBrain.h" />
     <ClInclude Include="CameraBrainState.h" />
@@ -169,7 +166,6 @@
     <ClInclude Include="OrbitCameraMath.h" />
     <ClInclude Include="OrbitCameraState.h" />
     <ClInclude Include="OrbitCameraSystem.h" />
-    <ClInclude Include="ClipKeyInputSystem.h" />
     <ClInclude Include="PlayInput.h" />
     <ClInclude Include="InputAxisSettings.h" />
     <ClInclude Include="GamepadPoller.h" />

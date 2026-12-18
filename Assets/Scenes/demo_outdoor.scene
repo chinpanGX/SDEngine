@@ -524,7 +524,7 @@ MonoBehaviour:
 MonoBehaviour:
   serializedVersion: 1
   m_GameObject: {fileID: -3386706919782612989}
-  m_TypeName: "ClipKeyInput"
+  m_Script: {fileID: 11500000, guid: ce2b2763a0f042fca73849e61b5bc7c6, type: 3}
 --- !u!114 &-6111382711359142790
 MonoBehaviour:
   serializedVersion: 1

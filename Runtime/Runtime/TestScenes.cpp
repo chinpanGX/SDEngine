@@ -65,7 +65,6 @@
 #include "Scene/AnimatorPlaybackState.h"
 #include "Scene/AnimatorSystem.h"
 #include "Scene/Camera.h"
-#include "Scene/ClipKeyInput.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/MainCamera.h"
 #include "Scene/NamedFieldAccess.h"
@@ -87,12 +86,17 @@ namespace SDEngine
         std::optional<Scene::Entity> FindDemoCharacter(Scene::Scene& scene)
         {
             std::optional<Scene::Entity> found;
-            scene.ForEach<Scene::ClipKeyInput>([&found](Scene::Entity entity) {
-                if (!found && entity.Has<Scene::Animator>())
+            // ClipKeyInput はプロジェクトのスクリプトの型なので、C++ の型ではなく名前で引く。
+            std::vector<Scene::Entity> key_input_entities;
+            Scene::CollectWithComponent(scene, "ClipKeyInput", key_input_entities);
+            for (const Scene::Entity& entity : key_input_entities)
+            {
+                if (entity.Has<Scene::Animator>())
                 {
                     found = entity;
+                    break;
                 }
-            });
+            }
             if (!found)
             {
                 scene.ForEach<Scene::Animator>([&found](Scene::Entity entity) {

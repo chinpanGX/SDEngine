@@ -1,5 +1,6 @@
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -18,7 +19,7 @@
 #include "Scene/Animator.h"
 #include "Scene/AnimatorPlaybackState.h"
 #include "Scene/AnimatorSystem.h"
-#include "Scene/ClipKeyInput.h"
+#include "ClipKeyInput.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/MainCamera.h"
 #include "Scene/OrbitCamera.h"
@@ -46,6 +47,28 @@ namespace
     constexpr double TOLERANCE = 1e-5;
     constexpr double PIVOT_HEIGHT = 1.0;
 
+    // Assets/Scripts の .h.meta から、m_Script の GUID を型名（.h のファイル名）にする。Runtime.exe が
+    // プロジェクトの GUID の表で引くのと同じ決まり。
+    std::optional<std::string> FindScriptType(std::string_view guid_text)
+    {
+        const std::string guid_line = "guid: " + std::string(guid_text);
+        const auto scripts = SDEngine::Tests::FindRepositoryRoot() / "Assets" / "Scripts";
+        for (const auto& entry : std::filesystem::directory_iterator(scripts))
+        {
+            const std::string name = entry.path().filename().string();
+            if (!name.ends_with(".h.meta"))
+            {
+                continue;
+            }
+            const auto meta = SDEngine::Tests::ReadAllBytes(entry.path());
+            if (std::string_view(meta).find(guid_line) != std::string_view::npos)
+            {
+                return name.substr(0, name.size() - std::string_view(".h.meta").size());
+            }
+        }
+        return std::nullopt;
+    }
+
     // demo_outdoor.scene を読み、names のシステムだけを、前後の指定を外して再生中で回す。
     template <size_t N> struct DemoFixture
     {
@@ -53,7 +76,7 @@ namespace
         {
             const auto bytes = SDEngine::Tests::ReadAllBytes(SDEngine::Tests::FindRepositoryRoot() / "Assets" /
                                                              "Scenes" / "demo_outdoor.scene");
-            REQUIRE(Scn::LoadSceneYaml(this->scene, bytes).has_value());
+            REQUIRE(Scn::LoadSceneYaml(this->scene, bytes, {}, FindScriptType).has_value());
 
             std::array<Scn::SystemDesc, N> table;
             for (size_t i = 0; i < N; ++i)

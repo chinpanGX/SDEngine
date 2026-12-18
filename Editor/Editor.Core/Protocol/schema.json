@@ -1,5 +1,5 @@
 {
-  "schemaHash": "4823e955d4593587",
+  "schemaHash": "ad4b78c4af2b07cf",
   "builtinAssets": {
     "assets": [
       {
@@ -218,14 +218,6 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "CameraBrain"
-    },
-    {
-      "category": "Animation",
-      "classId": 114,
-      "fields": [],
-      "formerNames": [],
-      "serializedVersion": 1,
-      "type": "ClipKeyInput"
     },
     {
       "category": "Core",

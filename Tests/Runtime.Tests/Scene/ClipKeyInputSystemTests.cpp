@@ -12,7 +12,7 @@
 #include "Core/Reflection/TypeRegistry.h"
 #include "Core/TaskScheduler.h"
 #include "Scene/Animator.h"
-#include "Scene/ClipKeyInput.h"
+#include "ClipKeyInput.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/PlayController.h"
 #include "Scene/PlayInput.h"
