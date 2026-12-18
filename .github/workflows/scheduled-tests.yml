@@ -1,0 +1,48 @@
+# 開発機の self-hosted runner で、平日に定期テストを回す。
+# runner は public のリポジトリにつながるため、起動は schedule と手動だけにし、外の人が起動できる契機を置かない。
+# 起動の条件と権限は Tests/Check-ScheduledWorkflow.ps1 が確かめる。
+name: scheduled-tests
+
+on:
+  schedule:
+    # UTC の 2:00 は、日本時間の 11:00
+    - cron: '0 2 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-tests
+  cancel-in-progress: false
+
+jobs:
+  scheduled:
+    runs-on: [self-hosted, sdengine-gpu]
+    # 1 回に 2 時間あまりかかるため、その 2 倍あまりで打ち切る
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      # checkout はしない。定期テストは、開発機の元のフォルダにある work/（入れ子のリポジトリ）、
+      # 隣の SDEngine-scheduled の worktree、前の回の記録を使うため。テストする commit は、スクリプトが origin/main から取る。
+      SDENGINE_ROOT: C:\Work\SDEngine
+    steps:
+      - name: Run scheduled tests
+        run: |
+          & (Join-Path $env:SDENGINE_ROOT 'Tools\Run-ScheduledTests.ps1')
+          exit $LASTEXITCODE
+
+      - name: Summary
+        if: always()
+        run: |
+          $results = Join-Path $env:SDENGINE_ROOT 'Build\scheduled-results.txt'
+          if (Test-Path -LiteralPath $results) {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '```text'
+            Get-Content -LiteralPath $results | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '```'
+          }
+          else {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "結果のファイルが無い: $results"
+          }
