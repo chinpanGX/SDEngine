@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # PreToolUse のフック: Bash と PowerShell のツールから、main への push と危ない push を止める。
 # main 以外のブランチへの、押し先を書いた push だけを許す。
-# 止めるもの: main、HEAD:main、refs/heads/main への push。押し先を書かない push（引数なし、リモートだけ）。
+# 止めるもの: main、HEAD:main、main で終わる ref（refs/heads/main、heads/main）への push。
+#   git が短い名前を remote の ref と照らして補うので、完全一致では足りない。
+#   押し先を書かない push（引数なし、リモートだけ）。引用符の外の \ と ` を含む引数（シェルが外したあとの形を知れない）。
 #   --force、-f、--force-with-lease、+ の付いた push。--all、--mirror の push。
 #   押し先が HEAD（今のブランチが main かを知れない）、ブランチを消す push、タグの push、
 #   $ や * を含む引数（中身をここで知れない）、許す一覧に無いオプション。
@@ -18,8 +20,17 @@ cmd=$(printf '%s' "$raw" | sed -n 's/.*"command"[[:space:]]*:[[:space:]]*"\(\([^
 [ -z "$cmd" ] && exit 0
 # 下の 1 文字ずつの読みは長いコマンドで秒の単位になるので、git と push が同じ行に無いコマンドはすぐ通す。
 # 行の継ぎ（bash の \ と PowerShell の ` の直後の改行）は、先に 1 行につなぐ。
-case "$cmd" in *push*) ;; *) exit 0 ;; esac
-printf '%s' "$cmd" | sed -e 's/\\\\\\n/ /g' -e 's/`\\n/ /g' -e 's/\\[nr]/\n/g' | grep -q 'git.*push' || exit 0
+# シェルは pu\sh、pu`sh、pu"sh" を push にするので、\ と ` と引用符を除いた形で探す。
+# JSON の \\（\ そのもの）は先に印に置き換える。C:\repo の \r を改行と取り違えると、git と push が別の行に分かれるため。
+flat=${cmd//'\\'/$'\x01'}
+flat=${flat//'\r'/}
+flat=${flat//$'\x01\\n'/}
+flat=${flat//'`\n'/}
+flat=${flat//'\n'/$'\n'}
+strip=$'[\x01\\\\`"\']'
+flat=${flat//$strip/}
+same_line="git[^"$'\n'"]*push"
+[[ $flat =~ $same_line ]] || exit 0
 
 block() {
   echo "git push to main (or without an explicit non-main branch) is not allowed from Claude Code. Ask the user to push. ($1)" >&2
@@ -43,7 +54,8 @@ check_push() {
       [[ $a =~ ^[0-9]*[\<\>]+$ ]] && skip=1
       continue
     fi
-    case "$a" in *'$'*|*'*'*|+*) block "refspec $a" ;; esac
+    # \ と ` はシェルのエスケープで、ma\in も ma`in もシェルが main にする。戻した形をここで知れないので止める。
+    case "$a" in *'$'*|*'*'*|*'\'*|*'`'*|+*) block "refspec $a" ;; esac
     if [[ -z $remote ]]; then remote=$a; continue; fi
     refs=1
     if [[ $a == *:* ]]; then
@@ -54,7 +66,7 @@ check_push() {
       dst=$a
     fi
     case "$dst" in
-      main|refs/heads/main|HEAD|@|refs/heads/HEAD|tag|refs/tags/*|tags/*|*:*) block "destination $dst" ;;
+      main|*/main|HEAD|@|refs/heads/HEAD|tag|refs/tags/*|tags/*|*:*) block "destination $dst" ;;
     esac
   done
   ((refs)) || block "no destination"
@@ -63,21 +75,36 @@ check_push() {
 # 1 つの区切りの中の git を探し、サブコマンドが push なら引数を判定する。
 check_segment() {
   local -a t
-  local n i j
+  local n i j w g o sub
   read -ra t <<< "$1"
   n=${#t[@]}
   for ((i = 0; i < n; i++)); do
-    case "${t[i]}" in git|git.exe|*/git|*/git.exe|*\\git|*\\git.exe) ;; *) continue ;; esac
+    # git、オプション、サブコマンドの語は、シェルが外す \ と ` を除いた形でも比べる（g\it、-\C、pu\sh、pu`sh）。
+    # パスの \ は残して比べる（C:\tools\git.exe）。
+    w=${t[i]//\`/}
+    g=${w//\\/}
+    case "$w" in
+      git|git.exe|*/git|*/git.exe|*\\git|*\\git.exe) ;;
+      *) case "$g" in git|git.exe|*/git|*/git.exe) ;; *) continue ;; esac ;;
+    esac
     j=$((i + 1))
     while ((j < n)); do
-      case "${t[j]}" in
+      o=${t[j]//[\\\`]/}
+      case "$o" in
         -C|-c|--git-dir|--work-tree|--namespace|--config-env) j=$((j + 2)) ;;
         -*) j=$((j + 1)) ;;
         *) break ;;
       esac
     done
-    ((j < n)) || continue
-    [[ ${t[j]} == push ]] || continue
+    if ((j >= n)); then
+      # オプションの途中で ` に切られたときは、続きが push かを知れない（PowerShell の git -C `x push）。
+      ((j > i + 1)) && [[ ${t[n - 1]} == *\` ]] && block "git options cut by backtick"
+      continue
+    fi
+    sub=${t[j]//[\\\`]/}
+    # サブコマンドの語が ` で切れて push の頭と同じなら、PowerShell では push になりうる（pu`sh、`push）。
+    [[ ${t[j]} == *\` && push == "$sub"* ]] && block "subcommand ${t[j]}"
+    [[ $sub == push ]] || continue
     check_push "${t[@]:j+1}"
   done
 }
@@ -115,7 +142,8 @@ while ((i < n)); do
       [[ $c == [[:space:]] ]] && c='_'
       seg+=$c
     elif [[ $c == $'\n' ]]; then
-      seg+=' '
+      # 語の途中の行の継ぎ（pu\<改行>sh）は、bash では 1 語になる。\ を残して、下の語の判定に渡す。
+      if [[ -n $seg && ${seg: -1} != ' ' && -n ${cmd:i:1} && ${cmd:i:1} != ' ' ]]; then seg+='\'; else seg+=' '; fi
     else
       seg+="\\$c"
     fi
@@ -139,7 +167,10 @@ while ((i < n)); do
   case "$c" in
     "'"|'"') q=$c ;;
     '\') esc=1 ;;
-    ';'|'&'|'|'|$'\n'|'('|')'|'{'|'}'|'`') segs+=("$seg"); seg='' ;;
+    ';'|'&'|'|'|$'\n'|'('|')'|'{'|'}') segs+=("$seg"); seg='' ;;
+    # ` は bash では区切り、PowerShell ではエスケープ。区切ったうえで、前後の語に ` を付けたまま残す。
+    # 語から離すと、pu`sh が pu と sh に分かれて、push と分からなくなるため。
+    '`') segs+=("$seg\`"); seg='`' ;;
     *) seg+=$c ;;
   esac
 done

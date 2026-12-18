@@ -35,7 +35,9 @@ $allow = @(
     'git push origin main-fix',
     'git push origin impl/29:impl/29',
     'git commit -m "fix"',
-    'git status'
+    'git status',
+    'echo `git rev-parse HEAD`',
+    'C:\tools\git.exe -C C:\repo push origin impl/29'
 )
 $block = @(
     'git push',
@@ -57,6 +59,20 @@ $block = @(
     'git push origin --delete x',
     'git push origin :x',
     'git push origin $branch',
+    'git push origin ma\in',
+    'git push origin ma`in',
+    'git pu\sh origin main',
+    'git pu`sh origin main',
+    'git `push origin main',
+    'g\it push origin main',
+    'git pu"sh" origin main',
+    'git -\C x push origin main',
+    'git -`C x push origin main',
+    'git -C `x push origin main',
+    'git -C C:\repo push origin main',
+    "git pu\`nsh origin main",
+    'git push origin x:heads/main',
+    'git push origin refs/remotes/origin/main',
     'git push origin > out.txt',
     'cd x && git push origin main',
     'git status; git push origin main',
