@@ -1,6 +1,11 @@
 #include "pch.h"
 #include "Scene/SystemRegistry.h"
 
+namespace SDEngine
+{
+    template class SDENGINE_API AutoRegistry<Scene::SystemDesc>;
+}
+
 namespace SDEngine::Scene
 {
     SystemRegistry& SystemRegistry::Get()

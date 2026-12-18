@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "Core/Assert.h"
+#include "Core/EngineApi.h"
 #include "Core/OperationCanceledException.h"
 #include "Core/UnobservedExceptionHandler.h"
 
@@ -37,7 +38,8 @@ namespace SDEngine
     namespace Detail
     {
         // 生きているコルーチンのフレームの数。フレームが漏れないことを、単体テストで確かめるために数える。
-        inline std::atomic<int64_t> live_task_frame_count = 0;
+        // 実体は TaskScheduler.cpp に 1 つだけ置く。inline 変数にすると、exe と DLL が別々に数える。
+        SDENGINE_API extern std::atomic<int64_t> live_task_frame_count;
 
         // Task と TaskVoid のフレームの確保と解放を数える。
         struct TaskFrameCounter
@@ -230,8 +232,9 @@ namespace SDEngine
         };
 
         // フレーム内のデストラクタから別の待ち合わせを破棄するときも、連鎖の起点の理由を引き継ぐ。
-        inline thread_local ContinuationDestructionReason continuation_destruction_reason =
-            ContinuationDestructionReason::SourceAbandoned;
+        // スレッドごとの値。実体は TaskScheduler.cpp に 1 つだけ置き、関数で渡す。
+        // thread_local の変数は DLL から export できない。inline 変数にすると、exe と DLL が別々の値を持つ。
+        [[nodiscard]] SDENGINE_API ContinuationDestructionReason& CurrentContinuationDestructionReason() noexcept;
 
         // 列に積む続き。再開せずに捨てるときの破棄の関数を、型が分かるうちに持たせる。
         struct QueuedContinuation
@@ -245,11 +248,12 @@ namespace SDEngine
                 return {handle, &DestroyFrameChain<Promise>};
             }
 
-            void Destroy(ContinuationDestructionReason reason = continuation_destruction_reason) const noexcept
+            void Destroy(ContinuationDestructionReason reason = CurrentContinuationDestructionReason()) const noexcept
             {
-                const auto previous = std::exchange(continuation_destruction_reason, reason);
+                ContinuationDestructionReason& current = CurrentContinuationDestructionReason();
+                const auto previous = std::exchange(current, reason);
                 this->destroy(this->handle);
-                continuation_destruction_reason = previous;
+                current = previous;
             }
         };
     }

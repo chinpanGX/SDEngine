@@ -115,6 +115,7 @@
     <ClInclude Include="StringHash.h" />
     <ClInclude Include="OperationCanceledException.h" />
     <ClInclude Include="SyncWait.h" />
+    <ClInclude Include="EngineApi.h" />
     <ClInclude Include="Task.h" />
     <ClInclude Include="TaskCompletionSource.h" />
     <ClInclude Include="TaskScheduler.h" />

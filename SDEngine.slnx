@@ -11,6 +11,7 @@
     <Project Path="Runtime/Scene/Scene.vcxproj" Id="e21c84e9-4d52-4613-b2bf-10991643cfc2" />
     <Project Path="Runtime/RenderPipeline/RenderPipeline.vcxproj" Id="c6537d32-4988-449a-b984-6c9abb11c32c" />
     <Project Path="Runtime/EditorLink/EditorLink.vcxproj" Id="5b0e6c4a-3f1d-4e7b-9a52-7c8d1e2f3a64" />
+    <Project Path="Runtime/SDEngine/SDEngine.vcxproj" Id="6a3efc4a-8823-482c-bf6b-dc4b5002266d" />
     <Project Path="Runtime/Runtime/Runtime.vcxproj" Id="12800c52-33cd-45a8-b7f8-5d461a81e61c" />
   </Folder>
   <Folder Name="/Editor/">

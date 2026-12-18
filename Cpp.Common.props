@@ -41,6 +41,13 @@
     </Manifest>
   </ItemDefinitionGroup>
 
+  <!-- 層の静的ライブラリは、すべてエンジンの DLL（SDEngine.dll）に入る。DLL を作る側として、SDENGINE_API を export にする -->
+  <ItemDefinitionGroup Condition="'$(ConfigurationType)' != 'Application'">
+    <ClCompile>
+      <PreprocessorDefinitions>SDENGINE_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
   <ItemDefinitionGroup Condition="'$(Configuration)' == 'Debug'">
     <ClCompile>
       <Optimization>Disabled</Optimization>

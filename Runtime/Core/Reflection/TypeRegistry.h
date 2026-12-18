@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "Core/EngineApi.h"
 #include "Core/Reflection/TypeInfo.h"
 
 namespace SDEngine
@@ -15,7 +16,8 @@ namespace SDEngine
     class TypeRegistry
     {
       public:
-        [[nodiscard]] static TypeRegistry& Get();
+        // 表はプロセスに 1 つ。実体は、エンジンの DLL の中にある。
+        [[nodiscard]] SDENGINE_API static TypeRegistry& Get();
 
         // 同じ名前を 2 回登録するのはバグとして止める。
         void RegisterComponent(ComponentTypeInfo info);

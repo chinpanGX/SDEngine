@@ -7,6 +7,8 @@
 
 namespace SDEngine
 {
+    template class SDENGINE_API AutoRegistry<DebugPanelEntry>;
+
     std::string_view ToString(DebugWidgetKind kind)
     {
         switch (kind)

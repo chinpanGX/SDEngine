@@ -9,6 +9,7 @@
 
 #include <nlohmann/json_fwd.hpp>
 
+#include "Core/EngineApi.h"
 #include "Core/Reflection/TypeInfo.h"
 #include "Core/Result.h"
 #include "Scene/Entity.h"
@@ -62,7 +63,8 @@ namespace SDEngine::Scene
     class ComponentRegistry
     {
       public:
-        [[nodiscard]] static ComponentRegistry& Get();
+        // 表はプロセスに 1 つ。実体は、エンジンの DLL の中にある。
+        [[nodiscard]] SDENGINE_API static ComponentRegistry& Get();
 
         // 同じ名前を 2 回登録するのはバグとして止める。
         void Register(ComponentOps ops);

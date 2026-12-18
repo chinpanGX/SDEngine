@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "Core/EngineApi.h"
+
 namespace SDEngine::RenderPipeline
 {
     class DebugViewSettings;
@@ -18,7 +20,7 @@ namespace SDEngine::RenderPipeline
     };
 
     // パネルとレンダラが共有する設定（プロセスに 1 つ）。
-    [[nodiscard]] inline PostTaaDebugSettings& GetPostTaaDebugSettings()
+    [[nodiscard]] SDENGINE_API inline PostTaaDebugSettings& GetPostTaaDebugSettings()
     {
         static PostTaaDebugSettings settings;
         return settings;

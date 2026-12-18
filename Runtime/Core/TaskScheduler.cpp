@@ -4,9 +4,18 @@
 #include <optional>
 
 #include "Core/Assert.h"
+#include "Core/Task.h"
 
 namespace SDEngine
 {
+    std::atomic<int64_t> Detail::live_task_frame_count = 0;
+
+    Detail::ContinuationDestructionReason& Detail::CurrentContinuationDestructionReason() noexcept
+    {
+        thread_local ContinuationDestructionReason reason = ContinuationDestructionReason::SourceAbandoned;
+        return reason;
+    }
+
     namespace
     {
         std::atomic<TaskScheduler*> current_scheduler = nullptr;
