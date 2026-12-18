@@ -20,9 +20,9 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 6. **定期テストの結果を見る（D-PH-76、D-PH-77、D-TST-40）:** 全体のテストは、平日 11:00 に、タスク スケジューラの `SDEngine scheduled tests` が `Tools/Run-ScheduledTests.ps1` で実行する。実行の場所は、専用の worktree `C:\Work\SDEngine-scheduled`、ブランチ `scheduled-tests`。`Build/scheduled-results.txt` の最後の行 `SCHEDULED <語>` を見る。
    - `PASS`、`SKIP`（前の回から main が変わっていない）: なにもしない。
    - `TEST_FAIL`: FAIL は、`work/タスク/未着手/` に「定期テストの FAIL を直す: ...」のファイルで足されている。そのファイルは、work にコミット済み（`New-Task.ps1`）。FAIL ごとに、関係する要件で `sd-requirement` を起動する。ただし、保留と未検証の要件の分は除く。FAIL は、`note` の「続き: 直す内容: <FAIL の行>」で渡して直す（D-PH-33）。直しでは、全体を実行し直さない。FAIL になった項目と、直しが触ったプロジェクトだけを、FAIL になった構成で絞って実行する（D-PH-51）。直しに着手したら、タスクのファイルの `状態:` を `作業中`、`ブランチ:` を直しのブランチにする。そのブランチを `main` にマージすると、フックが、状態を「済み」にする。フックは、そのタスクを `work/タスク/完了/` に移す。
-   - `MAIN_BUSY`、`MERGE_CONFLICT`: 画像の候補のマージができなかった。定期テストは、次の回にやり直す。そのため、続けて 2 回出たら報告する。
+   - `MAIN_BUSY`、`MERGE_CONFLICT`: 画像の候補の PR をマージできなかった（push、PR の作成、`gh pr merge` の失敗か、衝突）。PR は開いたまま残る。定期テストは、次の回にやり直す。そのため、続けて 2 回出たら報告する。
    - `BAD_START`: 出力の理由を報告する。
-   - 定期テストが画像の候補を main にマージしたあと（結果の `merged` の行）は、未承認の画像を一覧にして利用者に渡す。渡し方は、§3 の 3 と同じ（D-TST-26）。
+   - 定期テストが画像の候補の PR を `gh pr merge --merge` でマージしたあと（結果の `merged` の行）は、未承認の画像を一覧にして利用者に渡す。候補は origin の `main` にだけ入るので、先にローカルの `main` を `git pull --ff-only origin main` で合わせてから読む。渡し方は、§3 の 3 と同じ（D-TST-26）。
 
 ## 0.5 並行して進める（D-PH-34、D-PH-35、D-PH-56）
 
