@@ -52,7 +52,9 @@ namespace SDEngine::Scene
         {
             VirtualCameraOrbit orbit = entity.Read<VirtualCameraOrbit>();
             const float horizontal = WrapAxis(orbit.horizontal_axis, ORBIT_HORIZONTAL_MIN, ORBIT_HORIZONTAL_MAX);
-            const float vertical = std::clamp(orbit.vertical_axis, ORBIT_VERTICAL_MIN, ORBIT_VERTICAL_MAX);
+            // min が max より大きい範囲では std::clamp が使えないので、max を min まで上げる。
+            const float vertical = std::clamp(orbit.vertical_axis, orbit.vertical_axis_min,
+                                              std::max(orbit.vertical_axis_min, orbit.vertical_axis_max));
             const float radial = std::clamp(orbit.radial_axis, ORBIT_RADIAL_MIN, ORBIT_RADIAL_MAX);
             if (horizontal != orbit.horizontal_axis || vertical != orbit.vertical_axis || radial != orbit.radial_axis)
             {

@@ -7,8 +7,12 @@ namespace SDEngine::Scene
     // 回すもの（VirtualCameraOrbit）の軸の範囲（度）。Inspector の範囲とシステムの収め方の両方がここを使う。
     inline constexpr float ORBIT_HORIZONTAL_MIN = -180.0f;
     inline constexpr float ORBIT_HORIZONTAL_MAX = 180.0f;
+    // 上下の範囲（vertical_axis_min、vertical_axis_max）の、新しく付けたときの値。
     inline constexpr float ORBIT_VERTICAL_MIN = -10.0f;
     inline constexpr float ORBIT_VERTICAL_MAX = 45.0f;
+    // 上下の範囲に書ける値の端。Inspector の範囲に使う。
+    inline constexpr float ORBIT_VERTICAL_LIMIT_MIN = -89.0f;
+    inline constexpr float ORBIT_VERTICAL_LIMIT_MAX = 89.0f;
     inline constexpr float ORBIT_RADIAL_MIN = 1.0f;
     inline constexpr float ORBIT_RADIAL_MAX = 1.0f;
 

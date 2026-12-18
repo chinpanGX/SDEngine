@@ -1,29 +1,30 @@
-#include "pch.h"
-#include "Scene/OrbitCameraSystem.h"
+#include "OrbitCameraSystem.h"
 
 #include <optional>
 #include <span>
 
 #include "Core/Log.h"
 #include "Scene/Animator.h"
-#include "Scene/Camera.h"
 #include "Scene/ComponentRegistration.h"
 #include "Scene/Entity.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/LocalToWorld.h"
-#include "Scene/OrbitCamera.h"
-#include "Scene/OrbitCameraMath.h"
-#include "Scene/OrbitCameraState.h"
+#include "OrbitCamera.h"
+#include "OrbitCameraMath.h"
+#include "OrbitCameraState.h"
 #include "Scene/PlayInput.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/Transform.h"
+#include "Scene/VirtualCamera.h"
+#include "Scene/VirtualCameraOrbit.h"
 
 namespace SDEngine::Scene
 {
     SDENGINE_RUNTIME_ONLY_COMPONENT(OrbitCameraState, ClassId::Script)
 
-    SDENGINE_SYSTEM(OrbitCameraSystem, FrameTiming::Simulation, .before = {"TransformSystem"},
+    // 書いた軸を、同じフレームの CameraMotionSystem が使う。
+    SDENGINE_SYSTEM(OrbitCameraSystem, FrameTiming::Simulation, .before = {"CameraMotionSystem", "TransformSystem"},
                     .after = {"AnimatorSystem"})
 
     namespace
@@ -63,20 +64,15 @@ namespace SDEngine::Scene
             return std::nullopt;
         }
 
-        // 中心 = Target（空なら最初の Animator）のワールドの位置 + 上へ pivot_height。決まらなければ空。
-        // 中心の決め方を変えるときは、ここだけを変える。
-        std::optional<Float3> FindOrbitCenter(Scene& scene, const OrbitCamera& orbit,
-                                              const std::optional<Entity>& first_animator,
-                                              const OrbitSettings& settings)
+        // 中心 = target のワールドの位置 + offset。target が無いか、LocalToWorld が無ければ空。
+        std::optional<Float3> FindOrbitCenter(const std::optional<Entity>& target, const Vector3& offset)
         {
-            const std::optional<Entity> target =
-                orbit.target.guid == Guid{} ? first_animator : scene.FindEntity(orbit.target.guid);
             if (!target.has_value() || !target->Has<LocalToWorld>())
             {
                 return std::nullopt;
             }
             const DirectX::XMFLOAT4X4& matrix = target->Read<LocalToWorld>().matrix;
-            return Float3{matrix._41, matrix._42 + settings.pivot_height, matrix._43};
+            return Float3{matrix._41 + offset.x, matrix._42 + offset.y, matrix._43 + offset.z};
         }
     }
 
@@ -107,7 +103,7 @@ namespace SDEngine::Scene
         bool searched = false;
         bool no_center = false;
         scene.ForEach<OrbitCamera>([&](Entity entity) {
-            if (!entity.Has<Camera>() || !entity.Has<Transform>())
+            if (!entity.Has<VirtualCamera>() || !entity.Has<VirtualCameraOrbit>() || !entity.Has<Transform>())
             {
                 return;
             }
@@ -117,32 +113,46 @@ namespace SDEngine::Scene
                 first_animator = FindFirstAnimator(scene, this->stack);
                 searched = true;
             }
-            const std::optional<Float3> center = FindOrbitCenter(scene, orbit, first_animator, settings);
+            const std::optional<Entity> target =
+                orbit.target.guid == Guid{} ? first_animator : scene.FindEntity(orbit.target.guid);
+
+            // 仮想カメラの追う先と向く先を Target に合わせる。Target が決まらないときも書いて、前の Target を
+            // 追い続けないようにする（指す先が無ければ、CameraMotionSystem は Transform を書かない）。
+            // 同じ値なら Get しない（世代番号を進めない）。
+            const Guid target_guid = target.has_value() ? target->GetGuid() : orbit.target.guid;
+            const VirtualCamera& camera = entity.Read<VirtualCamera>();
+            if (camera.tracking_target.guid != target_guid || camera.look_at_target.guid != target_guid)
+            {
+                VirtualCamera& written = entity.Get<VirtualCamera>();
+                written.tracking_target.guid = target_guid;
+                written.look_at_target.guid = target_guid;
+            }
+
+            const VirtualCameraOrbit& axes = entity.Read<VirtualCameraOrbit>();
+            const std::optional<Float3> center = FindOrbitCenter(target, axes.target_offset);
             if (!center.has_value())
             {
                 no_center = true;
                 return;
             }
 
-            const Transform& current = entity.Read<Transform>();
-            OrbitCameraState state = entity.Read<OrbitCameraState>();
-            if (!state.initialized)
+            // 今の角度と距離は、回すコンポーネントの軸から読む（Inspector で変えた値もそのまま使う）。
+            OrbitAngles angles{
+                .yaw_degrees = axes.horizontal_axis, .pitch_degrees = axes.vertical_axis, .distance = axes.radius};
+            if (!entity.Read<OrbitCameraState>().initialized)
             {
-                const Vector3& position = current.local_position;
-                state.angles = ComputeInitialOrbit({position.x, position.y, position.z}, *center, settings);
-                state.initialized = true;
+                const Vector3& position = entity.Read<Transform>().local_position;
+                angles = ComputeInitialOrbit({position.x, position.y, position.z}, *center, settings);
+                entity.Get<OrbitCameraState>().initialized = true;
             }
-            state.angles = ApplyOrbitInput(state.angles, drag, wheel, settings);
-            entity.Get<OrbitCameraState>() = state;
-
-            // shortcut: カメラが根にある前提でローカルに書く。親を持つカメラを回すときは、親の逆行列を掛ける。
-            const OrbitTransform placed = ComputeOrbitTransform(*center, state.angles);
-            // 同じ値なら Get しない（世代番号を進めない）。
-            if (current.local_position != placed.position || current.local_rotation != placed.rotation)
+            angles = ApplyOrbitInput(angles, drag, wheel, settings);
+            if (axes.horizontal_axis != angles.yaw_degrees || axes.vertical_axis != angles.pitch_degrees ||
+                axes.radius != angles.distance)
             {
-                Transform& transform = entity.Get<Transform>();
-                transform.local_position = placed.position;
-                transform.local_rotation = placed.rotation;
+                VirtualCameraOrbit& written = entity.Get<VirtualCameraOrbit>();
+                written.horizontal_axis = angles.yaw_degrees;
+                written.vertical_axis = angles.pitch_degrees;
+                written.radius = angles.distance;
             }
         });
 

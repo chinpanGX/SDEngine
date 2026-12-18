@@ -8,8 +8,6 @@ namespace SDEngine::Scene
     // Orbit Camera の暫定値。変えるときはここだけを変える。角度は度、長さは m。
     struct OrbitSettings
     {
-        // 中心 = Target のルートの位置 + (0, pivot_height, 0)。
-        float pivot_height = 1.0f;
         float pitch_min = -10.0f;
         float pitch_max = 80.0f;
         // 右ドラッグ 1 画素で回す角度。

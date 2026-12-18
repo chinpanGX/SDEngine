@@ -1,5 +1,4 @@
-#include "pch.h"
-#include "Scene/OrbitCameraMath.h"
+#include "OrbitCameraMath.h"
 
 #include <algorithm>
 #include <cmath>

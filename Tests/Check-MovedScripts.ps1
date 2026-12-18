@@ -6,7 +6,7 @@ param(
     [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 $ErrorActionPreference = 'Stop'
-$MOVED_PREFIXES = @('TimeOfDay', 'ClipKeyInput')
+$MOVED_PREFIXES = @('TimeOfDay', 'ClipKeyInput', 'OrbitCamera')
 
 $runtime = Join-Path $Root 'Runtime'
 if (-not (Test-Path -LiteralPath $runtime)) {

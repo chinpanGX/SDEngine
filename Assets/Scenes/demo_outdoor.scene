@@ -5385,7 +5385,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3227099489886907110}
   - component: {fileID: -8254593113573473560}
-  - component: {fileID: -8957075483285775650}
+  - component: {fileID: -5459597730472801573}
 --- !u!4 &3227099489886907110
 Transform:
   serializedVersion: 1
@@ -5412,12 +5412,70 @@ Camera:
   m_Iso: 200
   m_Dithering: 0
   m_Antialiasing: 1
---- !u!114 &-8957075483285775650
+--- !u!114 &-5459597730472801573
 MonoBehaviour:
   serializedVersion: 1
   m_GameObject: {fileID: -3314649325744685055}
-  m_TypeName: "OrbitCamera"
+  m_TypeName: "CameraBrain"
+  m_DefaultBlendStyle: 1
+  m_DefaultBlendTime: 2
+--- !u!1 &-3314649325744685046
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d200000000000000d20000000000000a
+  m_Name: "Orbit Camera"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 687262315446895242}
+  - component: {fileID: -297120094276567377}
+  - component: {fileID: 563074591444152076}
+  - component: {fileID: 5007388371692422512}
+  - component: {fileID: -153274900929515694}
+--- !u!4 &687262315446895242
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -3314649325744685046}
+  m_LocalPosition: {x: 0, y: 1.6, z: -5}
+  m_LocalRotation: {x: -0.087156, y: 0, z: 0, w: 0.996195}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &-297120094276567377
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -3314649325744685046}
+  m_Script: {fileID: 11500000, guid: 62b9e9e949fb49b88232aa144eb15ee5, type: 3}
   m_Target: {fileID: -3386706919782612989}
+--- !u!114 &563074591444152076
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -3314649325744685046}
+  m_TypeName: "VirtualCamera"
+  m_Priority: 0
+  m_TrackingTarget: {fileID: -3386706919782612989}
+  m_LookAtTarget: {fileID: -3386706919782612989}
+--- !u!114 &5007388371692422512
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -3314649325744685046}
+  m_TypeName: "VirtualCameraLookAt"
+  m_LookAtOffset: {x: 0, y: 1, z: 0}
+--- !u!114 &-153274900929515694
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -3314649325744685046}
+  m_TypeName: "VirtualCameraOrbit"
+  m_TargetOffset: {x: 0, y: 1, z: 0}
+  m_Radius: 5
+  m_HorizontalAxis: 0
+  m_VerticalAxis: 17.5
+  m_VerticalAxisMin: -10
+  m_VerticalAxisMax: 80
+  m_RadialAxis: 1
+  m_PositionDamping: {x: 0, y: 0, z: 0}
 --- !u!1 &-3314649325744685053
 GameObject:
   serializedVersion: 1

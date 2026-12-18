@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -22,7 +23,7 @@
 #include "ClipKeyInput.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/MainCamera.h"
-#include "Scene/OrbitCamera.h"
+#include "OrbitCamera.h"
 #include "Scene/PlayController.h"
 #include "Scene/PlayInput.h"
 #include "Scene/Scene.h"
@@ -69,7 +70,7 @@ namespace
         return std::nullopt;
     }
 
-    // demo_outdoor.scene を読み、names のシステムだけを、前後の指定を外して再生中で回す。
+    // demo_outdoor.scene を読み、names のシステムだけを、再生中で回す。
     template <size_t N> struct DemoFixture
     {
         explicit DemoFixture(const std::array<std::string_view, N>& names)
@@ -84,8 +85,12 @@ namespace
                 const auto desc = Scn::SystemRegistry::Get().Find(names[i]);
                 REQUIRE(desc.has_value());
                 table[i] = desc->get();
-                table[i].before.clear();
-                table[i].after.clear();
+                // 表に無いシステムへの前後の指定だけを外す。表の中どうしの順番は、登録どおりにする。
+                const auto outside = [&names](const auto& name) {
+                    return std::ranges::find(names, std::string_view(name)) == names.end();
+                };
+                std::erase_if(table[i].before, outside);
+                std::erase_if(table[i].after, outside);
             }
             const auto schedule = Scn::BuildSchedule(table);
             REQUIRE(schedule.has_value());
@@ -198,7 +203,8 @@ TEST_CASE("demo scene Character switches Current Clip with number keys")
 // デモのシーンの Orbit Camera は、Character を中心に回る
 TEST_CASE("demo scene orbit camera circles around Character")
 {
-    DemoFixture<1> fixture({"OrbitCameraSystem"});
+    // Orbit Camera のスクリプトが軸を書き、CameraMotionSystem が仮想カメラの Transform を決める。
+    DemoFixture<2> fixture({"OrbitCameraSystem", "CameraMotionSystem"});
     const auto character = fixture.FindWith<Scn::EntityInfo>("Character");
     const auto camera = fixture.FindWith<Scn::OrbitCamera>();
     REQUIRE(character.has_value());
