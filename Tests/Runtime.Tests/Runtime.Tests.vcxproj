@@ -258,6 +258,7 @@
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
     <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
     <ClCompile Include="Asset\AssetRegistryTests.cpp" />
+    <ClCompile Include="Scene\EntityCommandBufferTests.cpp" />
     <ClCompile Include="Scene\SceneLoaderTests.cpp" />
     <ClCompile Include="Core\FieldJsonTests.cpp" />
     <ClCompile Include="Core\FieldJsonCollectionTests.cpp" />

@@ -64,6 +64,21 @@ namespace SDEngine::Scene
         }
     }
 
+    Guid Scene::Instantiate(const Guid& prefab, const Vector3& position, const Quaternion& rotation, const Guid& parent)
+    {
+        return this->entity_commands.Instantiate(prefab, position, rotation, parent);
+    }
+
+    void Scene::Destroy(const Guid& entity)
+    {
+        this->entity_commands.Destroy(entity);
+    }
+
+    void Scene::FlushEntityCommands(const Asset::PrefabTextSource& prefabs)
+    {
+        this->entity_commands.Flush(*this, prefabs);
+    }
+
     Result<void, SceneError> Scene::SetParent(Entity child, Entity parent, uint32_t index)
     {
         Check(child.scene == this && parent.scene == this, "別の Scene の Entity を親子にした");
