@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -48,9 +49,35 @@ public static class McpTools
             }
 
             var invocation = await invoker.RunAsync(args, cancellationToken).ConfigureAwait(false);
-            return invocation.ExitCode == 0
-                ? Result(invocation.Output, isError: false)
-                : Result(invocation.Error, isError: true);
+            if (invocation.ExitCode != 0)
+            {
+                return Result(invocation.Error, isError: true);
+            }
+
+            var result = Result(invocation.Output, isError: false);
+            if (command.Group is null && command.Verb == "render" && ReadRenderedPng(invocation.Output) is { } png)
+            {
+                result.Content.Add(ImageContentBlock.FromBytes(png, "image/png"));
+            }
+
+            return result;
+        }
+
+        // PNG のパスは引数でなく結果の JSON から取る。相対パスの解き方を Editor.Cli と二重に持たないため。
+        // 読めないときは画像を付けないだけにする。描画そのものは成功しており、text に結果が残るため。
+        private static byte[]? ReadRenderedPng(string output)
+        {
+            try
+            {
+                using var json = JsonDocument.Parse(output);
+                return json.RootElement.TryGetProperty("path", out var path) && path.GetString() is { } file
+                    ? File.ReadAllBytes(file)
+                    : null;
+            }
+            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         private static CallToolResult Result(string text, bool isError) => new()

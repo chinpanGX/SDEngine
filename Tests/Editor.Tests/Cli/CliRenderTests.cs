@@ -5,6 +5,7 @@ using Xunit;
 namespace SDEngine.Editor.Tests.Cli;
 
 /// <summary><c>render</c>: Runtime.exe に渡す引数の並びと、失敗の扱い。Runtime.exe は起こさず、起こすところを差し替える。</summary>
+[Collection(RenderLauncherCollection.Name)]
 public sealed class CliRenderTests : IDisposable
 {
     private readonly CliTestHost _host = new();
