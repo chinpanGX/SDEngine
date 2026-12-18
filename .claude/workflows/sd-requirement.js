@@ -33,9 +33,22 @@ const IMPL_SCHEMA = {
   },
 }
 const REVIEW_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['verdict', 'findings', 'checked'],
+  type: 'object', additionalProperties: false, required: ['verdict', 'findings', 'selfResolvedChecks', 'checked'],
   properties: {
     verdict: { type: 'string', enum: ['指摘なし', '指摘あり'] },
+    // 自己解決の行ごとの判定。観点に反する行は、ここではなく findings に書かせる
+    selfResolvedChecks: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['text', 'verdict', 'reason'],
+        properties: {
+          text: { type: 'string' },
+          verdict: { type: 'string', enum: ['妥当', '利用者が決める'] },
+          reason: { type: 'string' },
+        },
+      },
+    },
     findings: {
       type: 'array',
       items: {
@@ -66,6 +79,9 @@ const line = (id, state, hash, summary) => `${id} | ${state} | ${hash || 'なし
 const fmtFinding = f => `[${f.severity}] ${f.file}:${f.line} ${f.summary}（根拠: ${f.basis}）直し方: ${f.fix}`
 const serious = r => (r?.findings || []).filter(f => f.severity !== '軽微')
 const minor = r => (r?.findings || []).filter(f => f.severity === '軽微')
+// 最後の報告で利用者に見せるのは、この行だけ。自己解決の全部は多すぎて見直せないため
+const userAsks = r => (r?.selfResolvedChecks || []).filter(c => c.verdict === '利用者が決める')
+  .map(c => `利用者の判断: ${oneLine(c.text).replace(/^自己解決:\s*/, '')}（${oneLine(c.reason)}）`)
 
 // ---- 操作の担当（Haiku） ----
 async function ops(label, steps, want) {
@@ -120,9 +136,12 @@ async function implement(id, kind, note, model) {
 }
 
 // ---- レビュー（Opus） ----
-async function review(id, range, prev) {
+// selfResolved: まだコミットに書かれていない自己解決の行（直しの分）と、コミットしたばかりの実装の分
+async function review(id, range, prev, selfResolved) {
+  const sr = (selfResolved || []).filter(s => s.trim())
   const r = await agent(
     `要件 ID: ${id}\nworktree: ${WT}\n範囲: ${range}\n動作検証の結果: なし（D-PH-81。要件ごとの動作検証はしない）\n` +
+    (sr.length ? `\n自己解決の行:\n${sr.map(s => `自己解決: ${oneLine(s)}`).join('\n')}\n` : '') +
     (prev && prev.length ? `\n前のレビューの重大・要修正:\n${prev.map(fmtFinding).join('\n')}\n` : ''),
     { agentType: 'sd-reviewer', schema: REVIEW_SCHEMA, phase: 'レビュー', label: `review:${id}` })
   if (!r) throw new Error('中断: レビューのサブエージェントが返事を返さなかった')
@@ -135,12 +154,13 @@ const checkLine = ctx => ctx.checks ? [`実装者のビルドとテスト: ${one
 
 // 要件 1 件のレビュー（手順 6）。返り値は 1 行。直したあとも動作検証はしない（D-PH-81）
 async function reviewStep(ctx, hash) {
-  let r = await review(ctx.id, `Base=${hash}~1 Head=${hash}`)
+  let r = await review(ctx.id, `Base=${hash}~1 Head=${hash}`, null, ctx.selfResolved)
   let ser = serious(r)
+  const asks = userAsks(r)
   if (!ser.length) {
     const h = await commit(`reviewed:${ctx.id}`,
-      [`レビューした: ${ctx.id}`, '', `レビュー済み: ${ctx.id}`, ...minor(r).map(f => `軽微: ${fmtFinding(f)}`)].join('\n'), [], true)
-    return line(ctx.id, '実装済み・未検証', h, `レビュー: 指摘なし${minor(r).length ? `（軽微 ${minor(r).length} 件）` : ''}`)
+      [`レビューした: ${ctx.id}`, '', `レビュー済み: ${ctx.id}`, ...minor(r).map(f => `軽微: ${fmtFinding(f)}`), ...asks].join('\n'), [], true)
+    return line(ctx.id, '実装済み・未検証', h, `レビュー: 指摘なし${minor(r).length ? `（軽微 ${minor(r).length} 件）` : ''}${asks.length ? `（利用者の判断 ${asks.length} 件）` : ''}`)
   }
   ctx.selfResolved = []
   ctx.checks = ''
@@ -153,8 +173,9 @@ async function reviewStep(ctx, hash) {
     if (fx.checks) ctx.checks = fx.checks
     if (fx.stopped) return line(ctx.id, '判断が要る', hash, `レビューの直しで止めた: ${fx.stopped}`)
     if (fx.gaveUp) { gaveUp = fx.gaveUp; break }
-    r = await review(ctx.id, `再レビュー Since=${snap}`, ser)
+    r = await review(ctx.id, `再レビュー Since=${snap}`, ser, fx.selfResolved)
     ser = serious(r)
+    asks.push(...userAsks(r))
   }
   const why = gaveUp || (ser.length ? 'レビューの指摘が残った' : '')
   const h = await commit(`review-fix:${ctx.id}`, [
@@ -165,8 +186,9 @@ async function reviewStep(ctx, hash) {
     ...ser.map(f => `残った指摘: ${fmtFinding(f)}`),
     ...minor(r).map(f => `軽微: ${fmtFinding(f)}`),
     ...selfLines(ctx),
+    ...asks,
   ].join('\n'), why ? [{ id: ctx.id, status: '実装済み・未検証', note: why }] : [])
-  return line(ctx.id, '実装済み・未検証', h, `レビュー: 直した${why ? `（${why}）` : ''}`)
+  return line(ctx.id, '実装済み・未検証', h, `レビュー: 直した${why ? `（${why}）` : ''}${asks.length ? `（利用者の判断 ${asks.length} 件）` : ''}`)
 }
 
 // ---- 要件 1 件（手順 0〜7） ----
@@ -242,7 +264,8 @@ async function batchReview(bids) {
 
   const reviews = await parallel(targets.map(id => () => review(id, `Base=${map[id]}~1 Head=${map[id]}`)))
   const state = {}
-  targets.forEach((id, i) => { state[id] = { r: reviews[i], ser: serious(reviews[i]), gaveUp: '', selfResolved: [] } })
+  // まとめてレビューでは、自己解決の行はレビュー役がコミットの本文から読む（sd-reviewer.md）
+  targets.forEach((id, i) => { state[id] = { r: reviews[i], ser: serious(reviews[i]), gaveUp: '', selfResolved: [], asks: userAsks(reviews[i]) } })
   const dead = targets.filter(id => !state[id].r)
   if (dead.length) return line(bids[0], '中断', null, `レビューのサブエージェントが返事を返さなかった: ${dead.join(',')}`)
 
@@ -258,10 +281,10 @@ async function batchReview(bids) {
     todo.forEach(id => state[id].selfResolved.push(...fx.selfResolved))
     if (fx.stopped) return line(bids[0], '判断が要る', null, `まとめてレビューの直しで止めた: ${fx.stopped}`)
     if (fx.gaveUp) { todo.forEach(id => { state[id].gaveUp = fx.gaveUp }); continue }
-    const rr = await parallel(todo.map(id => () => review(id, `再レビュー Since=${snap}`, state[id].ser)))
+    const rr = await parallel(todo.map(id => () => review(id, `再レビュー Since=${snap}`, state[id].ser, fx.selfResolved)))
     todo.forEach((id, i) => {
       if (!rr[i]) { state[id].gaveUp = '再レビューが中断した'; return }
-      state[id].r = rr[i]; state[id].ser = serious(rr[i])
+      state[id].r = rr[i]; state[id].ser = serious(rr[i]); state[id].asks.push(...userAsks(rr[i]))
     })
   }
 
@@ -275,6 +298,7 @@ async function batchReview(bids) {
     body.push(...s.ser.map(f => `残った指摘（${id}）: ${fmtFinding(f)}`))
     body.push(...minor(s.r).map(f => `軽微（${id}）: ${fmtFinding(f)}`))
     body.push(...[...new Set(s.selfResolved)].map(x => `自己解決: ${oneLine(x)}`))
+    body.push(...[...new Set(s.asks)].map(a => a.replace(/^利用者の判断:/, `利用者の判断（${id}）:`)))
     if (why) statuses.push({ id, status: '実装済み・未検証', note: why })
   }
   const title = `${fixed ? 'まとめてレビューの指摘を直した' : 'まとめてレビューした'}: ${targets.join(',')}`
