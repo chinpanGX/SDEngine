@@ -281,6 +281,7 @@ namespace SDEngine::App
             }
             scene.play_input.collector.Collect(debug.overlay_play_input);
         }
+        scene.gamepad_poller.Poll(scene.play_input.gamepads);
         scene.play_input.play_state = scene.play_controller.GetState();
         if (scene.input_axes_reloader)
         {
