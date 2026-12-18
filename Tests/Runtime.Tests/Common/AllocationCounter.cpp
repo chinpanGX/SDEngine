@@ -5,13 +5,20 @@
 
 #include <malloc.h>
 
+#include "Core/AllocationCounting.h"
+
 namespace
 {
-    thread_local uint64_t thread_allocation_count = 0;
+    // 数は、エンジンの DLL の中の 1 つのカウンタに入れる。DLL の operator new も同じカウンタを進めるので、
+    // エンジンの中の確保も、テストの exe の中の確保も、同じ数に入る。
+    void CountAllocation() noexcept
+    {
+        SDEngine::AllocationCounting::RecordThreadAllocation();
+    }
 
     void* AllocateOrThrow(std::size_t size)
     {
-        ++thread_allocation_count;
+        CountAllocation();
         for (;;)
         {
             if (void* memory = std::malloc(size == 0 ? 1 : size))
@@ -29,7 +36,7 @@ namespace
 
     void* AllocateAlignedOrThrow(std::size_t size, std::align_val_t alignment)
     {
-        ++thread_allocation_count;
+        CountAllocation();
         for (;;)
         {
             if (void* memory = _aligned_malloc(size == 0 ? 1 : size, static_cast<std::size_t>(alignment)))
@@ -50,7 +57,7 @@ namespace SDEngine::Tests
 {
     uint64_t GetThreadAllocationCount() noexcept
     {
-        return thread_allocation_count;
+        return AllocationCounting::GetThreadAllocationCount();
     }
 }
 
@@ -82,13 +89,13 @@ void* operator new[](std::size_t size, std::align_val_t alignment)
 
 void* operator new(std::size_t size, const std::nothrow_t&) noexcept
 {
-    ++thread_allocation_count;
+    CountAllocation();
     return std::malloc(size == 0 ? 1 : size);
 }
 
 void* operator new[](std::size_t size, const std::nothrow_t&) noexcept
 {
-    ++thread_allocation_count;
+    CountAllocation();
     return std::malloc(size == 0 ? 1 : size);
 }
 
