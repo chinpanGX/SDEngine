@@ -1,0 +1,137 @@
+namespace SDEngine.Editor.Core.Scripts;
+
+/// <summary>スクリプトのビルドの結果。</summary>
+/// <param name="Errors">ビルドエラー。空なら成功。</param>
+/// <param name="CompiledSources">このビルドでコンパイルした .cpp のフルパス。</param>
+public sealed record ScriptBuildResult(IReadOnlyList<ScriptBuildError> Errors, IReadOnlyList<string> CompiledSources)
+{
+    public bool Succeeded => Errors.Count == 0;
+}
+
+/// <summary>プロジェクトのスクリプトを、<c>Library/ScriptAssemblies/</c> に DLL としてビルドする。</summary>
+public sealed class ScriptBuilder(IBuildToolsLocator locator, ScriptBuildEnvironment environment)
+{
+    public const string BuildToolsMissingMessage =
+        "Visual Studio Build Tools（C++ の Arm64 のツール）が見つかりません。"
+        + "Visual Studio Installer で「C++ によるデスクトップ開発」と「MSVC の ARM64 のビルドツール」を入れてください。";
+
+    /// <summary>プロジェクトの中の、スクリプトの DLL の出力先。</summary>
+    public static string OutputDirectory(string projectDir) => Path.Combine(projectDir, "Library", "ScriptAssemblies");
+
+    public ScriptBuildResult Build(string projectDir)
+    {
+        var assetsDir = Path.Combine(projectDir, "Assets");
+        if (!Directory.Exists(assetsDir))
+        {
+            return new ScriptBuildResult([], []);
+        }
+
+        var graph = ScriptAssemblyGraph.Load(assetsDir);
+        if (!graph.Succeeded)
+        {
+            return new ScriptBuildResult(graph.Errors, []);
+        }
+
+        var assemblies = graph.Assemblies.Where(a => a.Sources.Count > 0).ToList();
+        if (assemblies.Count == 0)
+        {
+            return new ScriptBuildResult([], []);
+        }
+
+        var tools = locator.Locate();
+        if (tools is null)
+        {
+            return new ScriptBuildResult([new ScriptBuildError("", 0, BuildToolsMissingMessage)], []);
+        }
+
+        var compiler = new ScriptCompiler(tools, environment);
+        var outDir = OutputDirectory(projectDir);
+        var compiled = new List<string>();
+        foreach (var assembly in assemblies)
+        {
+            var errors = BuildAssembly(compiler, assembly, Path.GetFullPath(assetsDir), outDir, compiled);
+            // 後の DLL は、この DLL のインポートライブラリを要ることがあるので、ここで止める。
+            if (errors.Count > 0)
+            {
+                return new ScriptBuildResult(errors, compiled);
+            }
+        }
+
+        return new ScriptBuildResult([], compiled);
+    }
+
+    private List<ScriptBuildError> BuildAssembly(ScriptCompiler compiler, ScriptAssembly assembly, string assetsDir,
+        string outDir, List<string> compiled)
+    {
+        // 構成ごとに分けて、Debug と Release を切り替えても互いの obj を使わないようにする。
+        var objDir = Path.Combine(outDir, "obj", environment.Configuration.ToString(), assembly.Name);
+        Directory.CreateDirectory(objDir);
+        var compileStamp = Path.Combine(objDir, "compile.args");
+        var compileArgs = string.Join('\n', compiler.CompileArguments(assembly));
+        var forceCompile = IncrementalState.ArgumentsChanged(compileStamp, compileArgs);
+
+        var errors = new List<ScriptBuildError>();
+        var objects = new List<string>();
+        foreach (var source in assembly.Sources)
+        {
+            // フォルダを写して、別のフォルダの同じ名前の .cpp がぶつからないようにする。
+            var relative = Path.GetRelativePath(assetsDir, source);
+            var obj = Path.Combine(objDir, Path.ChangeExtension(relative, ".obj"));
+            var dependencies = Path.Combine(objDir, relative + ".json");
+            objects.Add(obj);
+            if (!forceCompile && IncrementalState.IsObjectUpToDate(source, obj, dependencies))
+            {
+                continue;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(obj)!);
+            // 失敗したときに古い obj が残ると、次のビルドで最新に見えてしまう。
+            File.Delete(obj);
+            compiled.Add(source);
+            var result = compiler.Compile(assembly, source, obj, dependencies);
+            if (result.ExitCode != 0)
+            {
+                errors.AddRange(ErrorsOf(result, source));
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            return errors;
+        }
+
+        File.WriteAllText(compileStamp, compileArgs);
+
+        var dll = Path.Combine(outDir, assembly.Name + ".dll");
+        var importLibrary = Path.Combine(outDir, assembly.Name + ".lib");
+        var referenceLibraries = assembly.References
+            .Select(r => Path.Combine(outDir, r + ".lib"))
+            .Where(File.Exists)
+            .ToList();
+        var linkArgs = compiler.LinkArguments(dll, importLibrary, objects, referenceLibraries);
+        var linkStamp = Path.Combine(objDir, "link.args");
+        var linkText = string.Join('\n', linkArgs);
+        var inputs = objects.Append(environment.EngineLibrary).Concat(referenceLibraries);
+        if (IncrementalState.IsOutputUpToDate(dll, inputs, linkStamp, linkText))
+        {
+            return errors;
+        }
+
+        File.Delete(linkStamp);
+        var link = compiler.Link(linkArgs);
+        if (link.ExitCode != 0)
+        {
+            return ErrorsOf(link, "").ToList();
+        }
+
+        File.WriteAllText(linkStamp, linkText);
+        return errors;
+    }
+
+    /// <summary>失敗したのにエラーの行が読めないときも、出力をそのまま 1 件のエラーにして失敗を伝える。</summary>
+    private static IEnumerable<ScriptBuildError> ErrorsOf(ToolResult result, string file)
+    {
+        var errors = CompilerOutputParser.Parse(result.Output);
+        return errors.Count > 0 ? errors : [new ScriptBuildError(file, 0, result.Output.Trim())];
+    }
+}
