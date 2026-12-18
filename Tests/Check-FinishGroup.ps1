@@ -4,6 +4,8 @@
 #   (3) マージできなければ FINISH MERGE_CONFLICT（5）。PR は開いたまま、ローカルの main は変わらない
 #   (4) ローカルの main にだけコミットがあれば、push と PR の作成をせずに FINISH BAD_START（2）
 #   (5) 同じブランチの開いた PR があれば、作らずに使う
+#   (6) origin でマージしたあとに fast-forward だけ失敗したら FINISH MAIN_BUSY（4）。やり直すと、PR を作らずに FINISH MERGED（0）
+#   (7) コミットの無いブランチは、マージ済みと扱わない。FINISH BAD_START（2）で、タスクを済みにしない
 # 本物の GitHub に触れないため、origin はローカルのフォルダ、gh は PATH の先頭に置いた gh.cmd にする。
 # 実行: pwsh -NoProfile -File Tests/Check-FinishGroup.ps1
 # 終了コード: 0 = 通った、1 = 食い違いがあった
@@ -44,6 +46,8 @@ switch ("$($args[0]) $($args[1])") {
         exit 0
     }
     'pr create' {
+        # 本物の gh と同じく、main に無いコミットが 1 つも無ければ作れない
+        if (-not "$(git -C $origin rev-list -1 "main..$(Get-Opt '--head')")".Trim()) { [Console]::Error.WriteLine('No commits between main and the head branch'); exit 1 }
         $n = "$($prs.Count + 1)"
         $prs += [pscustomobject]@{ N = $n; B = (Get-Opt '--head'); S = 'open' }
         Save
@@ -87,6 +91,7 @@ function New-Fixture([string]$name, [string]$body) {
     $f = [pscustomobject]@{
         Origin = Join-Path $dir 'origin.git'; Seed = Join-Path $dir 'seed'; Repo = Join-Path $dir 'repo'
         Wt = Join-Path $dir 'wt'; Log = Join-Path $dir 'gh-log.txt'; State = Join-Path $dir 'gh-state.txt'
+        Tasks = Join-Path $dir 'tasks-log.txt'
     }
     New-Item -ItemType Directory -Path $dir | Out-Null
     Invoke-Git $dir init -q --bare -b main $f.Origin | Out-Null
@@ -100,6 +105,9 @@ function New-Fixture([string]$name, [string]$body) {
     Invoke-Git $f.Seed push -q origin main | Out-Null
     Invoke-Git $dir clone -q $f.Origin $f.Repo | Out-Null
     Invoke-Git $f.Repo config core.hooksPath .no-hooks | Out-Null
+    # 偽の Complete-MergedTasks.ps1。呼ばれたことを、受けた引数で tasks-log.txt に残す。Git には入れない
+    New-Item -ItemType Directory -Path (Join-Path $f.Repo 'Tools/Docs') | Out-Null
+    Set-Content -LiteralPath (Join-Path $f.Repo 'Tools/Docs/Complete-MergedTasks.ps1') -Encoding utf8NoBOM -Value "Add-Content -LiteralPath '$($f.Tasks)' -Value (`$args -join ' ')"
     Invoke-Git $f.Repo worktree add -q -b $branch $f.Wt main | Out-Null
     Set-Content -LiteralPath (Join-Path $f.Wt 'a.txt') -Value 'branch' -Encoding utf8NoBOM
     Invoke-Git $f.Wt add -A | Out-Null
@@ -139,6 +147,8 @@ try {
     git -C $f.Repo merge-base --is-ancestor $branch main
     Check '(1)' ($LASTEXITCODE -eq 0) 'ローカルの main が impl/x のコミットを含まない' $null
     Check '(1)' ("$(git -C $f.Origin log -1 --format=%s main)".Trim() -eq $subject) "マージのコミットの件名が「$subject」でない" $null
+    $tasks = @(if (Test-Path -LiteralPath $f.Tasks) { Get-Content -LiteralPath $f.Tasks })
+    Check '(1)' ($tasks.Count -eq 1 -and $tasks[0] -eq "-Branch $branch -Commit $originMain") "Complete-MergedTasks.ps1 を、ブランチとマージのコミットで 1 回呼んでいない: $($tasks -join ' / ')" $null
 
     # (2) レビューが残れば、push も PR も作らない
     $f = New-Fixture 'pending' 'レビュー待ち: REQ-X1'
@@ -181,6 +191,28 @@ try {
     $log = Get-GhLog $f
     Check '(5)' (@($log | Where-Object { $_ -match '^pr create' }).Count -eq 0) 'PR を新しく作った' $null
     Check '(5)' (@($log | Where-Object { $_ -match '^pr merge 7 ' }).Count -eq 1) '開いた PR 7 をマージしていない' $null
+
+    # (6) ローカルの main の未コミットの変更で fast-forward だけが失敗し、変更を除いてやり直す
+    $f = New-Fixture 'retry' 'branch'
+    Set-Content -LiteralPath (Join-Path $f.Repo 'a.txt') -Value 'uncommitted' -Encoding utf8NoBOM
+    $r = Invoke-Finish $f
+    Check '(6)' ($r.Code -eq 4 -and $r.Last -eq 'FINISH MAIN_BUSY') "終了コード 4 と FINISH MAIN_BUSY でない（$($r.Code)、$($r.Last)）" $r
+    Invoke-Git $f.Repo checkout -q -- a.txt | Out-Null
+    $r = Invoke-Finish $f
+    Check '(6)' ($r.Code -eq 0 -and $r.Last -eq 'FINISH MERGED') "やり直しが終了コード 0 と FINISH MERGED でない（$($r.Code)、$($r.Last)）" $r
+    $log = Get-GhLog $f
+    Check '(6)' (@($log | Where-Object { $_ -match '^pr create' }).Count -eq 1) "やり直しで gh pr create を呼んだ: $($log -join ' / ')" $null
+    Check '(6)' (@($log | Where-Object { $_ -match '^pr merge' }).Count -eq 1) "やり直しで gh pr merge を呼んだ: $($log -join ' / ')" $null
+    Check '(6)' ("$(git -C $f.Repo rev-parse main)".Trim() -eq (Get-OriginRef $f 'main')) 'やり直しのあと、ローカルの main が origin/main と違う' $null
+
+    # (7) origin/main から切っただけで、コミットの無いブランチ。origin/main の祖先だが、マージはしていない
+    $f = New-Fixture 'nocommit' 'branch'
+    Invoke-Git $f.Wt reset -q --hard main | Out-Null
+    $originBefore = Get-OriginRef $f 'main'
+    $r = Invoke-Finish $f
+    Check '(7)' ($r.Code -eq 2 -and $r.Last -eq 'FINISH BAD_START') "終了コード 2 と FINISH BAD_START でない（$($r.Code)、$($r.Last)）" $r
+    Check '(7)' (-not (Test-Path -LiteralPath $f.Tasks)) 'Complete-MergedTasks.ps1 を呼んだ' $null
+    Check '(7)' ((Get-OriginRef $f 'main') -eq $originBefore) 'origin の main が変わった' $null
 }
 finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

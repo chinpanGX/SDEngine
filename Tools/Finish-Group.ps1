@@ -10,6 +10,7 @@
 #   2. git push -u origin <branch> from the worktree.
 #   3. Use the open pull request of the branch into main, or create one (gh pr create).
 #   4. gh pr merge --merge, with the subject "<branch> was merged" in Japanese.
+#      Steps 2 to 4 are skipped when origin/main already has the merge commit of the branch tip (a run that stopped in step 5).
 #   5. git pull --ff-only origin main in main, then Tools\Docs\Complete-MergedTasks.ps1 for the branch:
 #      the post-merge hook can not do it because git pull does not record the branch name.
 # The full tests (Debug, Release, images) do not run here: Tools\Run-ScheduledTests.ps1 runs them on main
@@ -79,51 +80,62 @@ if ($localOnly.Count -gt 0) {
     Finish 'BAD_START' 2
 }
 
-Write-Output "== 2. push $Branch"
-$null = Invoke-Native { git -C $WorkTree push -u origin $Branch }
-if ($nativeCode -ne 0) { Write-Output "git push origin $Branch failed."; Finish 'BAD_START' 2 }
-
-Push-Location -LiteralPath $WorkTree
-try {
-    Write-Output "== 3. pull request $Branch -> main"
-    $number = "$(Invoke-Native { gh pr list --head $Branch --base main --state open --json number --jq '.[0].number' })".Trim()
-    if ($nativeCode -ne 0) { Write-Output 'gh pr list failed.'; Finish 'BAD_START' 2 }
-    if ($number) {
-        Write-Output "open: #$number"
-    }
-    else {
-        # The body goes through a file: cmd wrappers of gh break on new lines and on characters such as & or |.
-        $bodyFile = New-TemporaryFile
-        try {
-            $subjects = @(git -C $WorkTree log --reverse --format='- %s' "origin/main..$Branch")
-            Set-Content -LiteralPath $bodyFile -Value $subjects -Encoding utf8NoBOM
-            $created = Invoke-Native { gh pr create --base main --head $Branch --title $Branch --body-file $bodyFile.FullName }
-        }
-        finally { Remove-Item -LiteralPath $bodyFile -Force -ErrorAction SilentlyContinue }
-        if ($nativeCode -ne 0) { Write-Output 'gh pr create failed.'; Finish 'BAD_START' 2 }
-        $m = [regex]::Match(($created -join "`n"), '/pull/(\d+)')
-        if (-not $m.Success) { Write-Output "gh pr create did not print the pull request URL: $($created -join ' ')"; Finish 'BAD_START' 2 }
-        $number = $m.Groups[1].Value
-        Write-Output "created: #$number"
-    }
-
-    Write-Output "== 4. merge #$number"
-    $null = Invoke-Native { gh pr merge $number --merge --subject "$Branch $jaMerged" }
-    if ($nativeCode -ne 0) {
-        $mergeable = "$(gh pr view $number --json mergeable --jq .mergeable 2>$null)".Trim()
-        if ($mergeable -eq 'CONFLICTING') {
-            Write-Output "MERGE CONFLICT: pull request #$number stays open. Merge origin/main into $Branch, push it, and run again."
-            Finish 'MERGE_CONFLICT' 5
-        }
-        Write-Output "gh pr merge failed (mergeable: '$mergeable')."
-        Finish 'MAIN_BUSY' 4
-    }
+# A run that merged on origin but stopped in step 5 must be able to run again: the pull request is closed,
+# so steps 2 to 4 would try to create one with no commits and fail.
+# Being an ancestor of origin/main is not enough: a branch with no commits of its own is one too, and it
+# was never merged. Only a merge commit on origin/main whose second parent is the branch tip counts.
+$tip = "$(git -C $repo rev-parse $Branch)".Trim()
+$mergedTips = @(git -C $repo log origin/main --first-parent --merges --format=%P | ForEach-Object { ($_ -split ' ')[1] })
+if ($tip -and $tip -in $mergedTips) {
+    Write-Output "== 2-4. skipped: origin/main already has the merge of $Branch"
 }
-finally { Pop-Location }
+else {
+    Write-Output "== 2. push $Branch"
+    $null = Invoke-Native { git -C $WorkTree push -u origin $Branch }
+    if ($nativeCode -ne 0) { Write-Output "git push origin $Branch failed."; Finish 'BAD_START' 2 }
+
+    Push-Location -LiteralPath $WorkTree
+    try {
+        Write-Output "== 3. pull request $Branch -> main"
+        $number = "$(Invoke-Native { gh pr list --head $Branch --base main --state open --json number --jq '.[0].number' })".Trim()
+        if ($nativeCode -ne 0) { Write-Output 'gh pr list failed.'; Finish 'BAD_START' 2 }
+        if ($number) {
+            Write-Output "open: #$number"
+        }
+        else {
+            # The body goes through a file: cmd wrappers of gh break on new lines and on characters such as & or |.
+            $bodyFile = New-TemporaryFile
+            try {
+                $subjects = @(git -C $WorkTree log --reverse --format='- %s' "origin/main..$Branch")
+                Set-Content -LiteralPath $bodyFile -Value $subjects -Encoding utf8NoBOM
+                $created = Invoke-Native { gh pr create --base main --head $Branch --title $Branch --body-file $bodyFile.FullName }
+            }
+            finally { Remove-Item -LiteralPath $bodyFile -Force -ErrorAction SilentlyContinue }
+            if ($nativeCode -ne 0) { Write-Output 'gh pr create failed.'; Finish 'BAD_START' 2 }
+            $m = [regex]::Match(($created -join "`n"), '/pull/(\d+)')
+            if (-not $m.Success) { Write-Output "gh pr create did not print the pull request URL: $($created -join ' ')"; Finish 'BAD_START' 2 }
+            $number = $m.Groups[1].Value
+            Write-Output "created: #$number"
+        }
+
+        Write-Output "== 4. merge #$number"
+        $null = Invoke-Native { gh pr merge $number --merge --subject "$Branch $jaMerged" }
+        if ($nativeCode -ne 0) {
+            $mergeable = "$(gh pr view $number --json mergeable --jq .mergeable 2>$null)".Trim()
+            if ($mergeable -eq 'CONFLICTING') {
+                Write-Output "MERGE CONFLICT: pull request #$number stays open. Merge origin/main into $Branch, push it, and run again."
+                Finish 'MERGE_CONFLICT' 5
+            }
+            Write-Output "gh pr merge failed (mergeable: '$mergeable')."
+            Finish 'MAIN_BUSY' 4
+        }
+    }
+    finally { Pop-Location }
+}
 
 Write-Output '== 5. fast-forward local main'
 $null = Invoke-Native { git -C $repo pull --ff-only origin main }
-if ($nativeCode -ne 0) { Write-Output "Merged on origin, but local main did not fast-forward. Run git pull --ff-only origin main in $repo."; Finish 'MAIN_BUSY' 4 }
+if ($nativeCode -ne 0) { Write-Output "Merged on origin, but local main did not fast-forward. Clear what blocks git pull --ff-only origin main in $repo and run again."; Finish 'MAIN_BUSY' 4 }
 $mergeCommit = "$(git -C $repo rev-parse HEAD)".Trim()
 Write-Output "merged: $(git -C $repo log -1 --format='%h %s')"
 
