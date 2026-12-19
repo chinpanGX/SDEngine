@@ -18,6 +18,7 @@ using SDEngine.Tests.VisualCapture;
 // render_scale を持つ画像は、単体の Runtime.exe（--scene --render-scale）で描かせる（Game View は Render Scale を当てない）。
 // それ以外の画像ごとに、シーンのファイルをエディタと同じ読み込みで読み、本物の Runtime.exe（editor モード）に送り、
 // Game View の絵を CaptureFrame で <フォルダ>/<画像の名前>.png に書かせる。判定はしない（Runtime.exe --visual-item が行う）。
+// エディタの項目（kind が editor）は、ランタイムを起こさず、パネルの画面を WPF で作って撮る（EditorPanelCapture）。
 // 終了コード: 0 = 全部撮れた、1 = 撮れなかった、2 = 引数か項目が誤り。
 
 const int ExitOk = 0;
@@ -50,6 +51,23 @@ catch (Exception error) when (error is InvalidDataException or IOException)
 }
 var output = Path.GetFullPath(args[1]);
 Directory.CreateDirectory(output);
+if (item.EditorProject is not null)
+{
+    try
+    {
+        // テスト用のプロジェクトは、スクリプトを持たない。組み込みの型情報だけを読む。
+        var editorSchema = SchemaDocument.Load(Path.Combine(root, "Editor", "Editor.Core", "Protocol", "schema.json"), null);
+        EditorPanelCapture.Capture(root, editorSchema, item, output);
+    }
+    catch (Exception error) when (error is TimeoutException or InvalidOperationException or IOException)
+    {
+        Console.Error.WriteLine($"VisualCapture: 撮れなかった: {error.Message}");
+        return ExitFail;
+    }
+    // ランタイムを起こさないので、Debug Layer のメッセージは無い。
+    WriteCaptureReport(0);
+    return ExitOk;
+}
 // 出力のフォルダの名前が構成（Build/visualcapture/<構成>/）。同じ構成の Runtime.exe を起こす。
 var configuration = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)).Name;
 var runtimeExe = Path.Combine(root, "Build", "bin", configuration, "Runtime.exe");
@@ -81,10 +99,14 @@ catch (Exception error) when (error is TimeoutException or InvalidOperationExcep
     Console.Error.WriteLine($"VisualCapture: 撮れなかった: {error.Message}");
     return ExitFail;
 }
-File.WriteAllText(
-    Path.Combine(output, "capture.json"),
-    JsonSerializer.Serialize(new Dictionary<string, int> { ["debug_layer_messages"] = debugLayerMessages }) + "\n");
+WriteCaptureReport(debugLayerMessages);
 return ExitOk;
+
+// 全部撮れた印。Runtime.exe --visual-item は、このファイルが無い項目を判定しない。
+void WriteCaptureReport(int messageCount) =>
+    File.WriteAllText(
+        Path.Combine(output, "capture.json"),
+        JsonSerializer.Serialize(new Dictionary<string, int> { ["debug_layer_messages"] = messageCount }) + "\n");
 
 // 基準の画像を、ヘッドレスのリファレンス・パストレーサで描く（エディタの経路には、パストレーサで描く命令が無い）。
 // --path-tracer-display で、Game View の既定の表示（物理カメラの露出、トーンマップなし、sRGB）に合わせる。

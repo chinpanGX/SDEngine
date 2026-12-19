@@ -1,0 +1,18 @@
+{
+  "kind": "editor",
+  "project": "Tests/Data/EditorPanels",
+  "width": 940,
+  "height": 240,
+  "variants": [
+    {
+      "name": "default",
+      "scene": "Tests/Data/EditorPanels/Assets/Scenes/panels.scene",
+      "panel": "Console",
+      "console_lines": [
+        {"level": "Info", "time": "12:00:01", "message": "Scene loaded: EditorVisual"},
+        {"level": "Warning", "time": "12:00:02", "message": "Texture is missing: Assets/Textures/Floor.png\nThe default texture is used."},
+        {"level": "Error", "time": "12:00:03", "message": "Shader compile failed: Lit.hlsl\nLit.hlsl(12): error X3004: undeclared identifier 'albedo'"}
+      ]
+    }
+  ]
+}

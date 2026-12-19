@@ -1,0 +1,13 @@
+{
+  "kind": "editor",
+  "project": "Tests/Data/EditorPanels",
+  "width": 1267,
+  "height": 30,
+  "variants": [
+    {
+      "name": "default",
+      "scene": "Tests/Data/EditorPanels/Assets/Scenes/panels.scene",
+      "panel": "MainToolbar"
+    }
+  ]
+}

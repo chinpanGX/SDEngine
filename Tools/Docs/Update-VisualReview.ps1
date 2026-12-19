@@ -84,7 +84,7 @@ foreach ($entry in $items) {
             $lines.Add("- 応答の検査: $verdict（$(if ($isMultiRegion) { '領域どうし' } else { $response.region }) の $($response.metric): $values。閾値は相対で $('{0:0.####}' -f $response.threshold)）")
         }
         if ($report.debug_layer_messages -gt 0) { $lines.Add("- Debug Layer のメッセージ: $($report.debug_layer_messages) 件") }
-        if ($report.response -ne 'pass') {
+        if ($report.response -notin 'pass', 'none') {
             $approved = '**承認できない**（応答の検査が FAIL。パラメータが絵に効いていない）'
             $blocked++
         }

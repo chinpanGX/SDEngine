@@ -8,6 +8,7 @@
 # Runtime.exe must be built first (Tools\sd.ps1 build -Project Runtime). This script does not build.
 # The scene list is the one of the visual tests: every variant of Tests/Scenes/visual/<feature>/<item>.json
 # (the same items and the same filter as Tools\Test-Images.ps1), so adding a visual item adds its scenes here.
+# The items of kind "editor" are left out: they are images of editor panels, and no game draws them every frame.
 # Each scene runs alone, without the editor: Runtime.exe --scene <.scene> --count-allocations discards the first
 # 60 frames, counts the allocations (operator new and ImGui) of the next 600 and prints "allocation_count=N".
 # Result kinds, one line per variant:
@@ -41,7 +42,7 @@ if (Test-Path -LiteralPath $visualRoot) {
             Where-Object { $_.Name -notlike '*.regions.json' } |
             ForEach-Object { [pscustomobject]@{ Name = "$($_.Directory.Name)/$($_.BaseName)"
                     Item = (Get-Content -Raw -Encoding utf8 $_.FullName | ConvertFrom-Json) } } |
-            Where-Object { $_.Name -match $Filter -and ($Filter -or $_.Item.run_only_when_filtered -ne $true) } |
+            Where-Object { $_.Item.kind -ne 'editor' -and $_.Name -match $Filter -and ($Filter -or $_.Item.run_only_when_filtered -ne $true) } |
             Sort-Object Name)
 }
 if ($visualItems.Count -eq 0) { Write-Host "No visual item matches the filter: $Filter"; exit 2 }
