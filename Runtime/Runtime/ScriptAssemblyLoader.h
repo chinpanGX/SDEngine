@@ -23,4 +23,9 @@ namespace SDEngine
     // 戻り値は、読めた DLL のファイル名。
     std::vector<std::string> LoadScriptAssemblies(const std::filesystem::path& project_directory,
                                                   std::string_view folder_name = SCRIPT_ASSEMBLIES_FOLDER);
+
+    // Library/ の下の folder_name のフォルダの DLL を、すべて読めたら true。DLL が 0 個のときも true。
+    // 読めた DLL だけで進むと、型やテストが抜けた理由が分からなくなる実行の種類が、これで止める。
+    [[nodiscard]] bool LoadAllScriptAssemblies(const std::filesystem::path& project_directory,
+                                               std::string_view folder_name);
 }

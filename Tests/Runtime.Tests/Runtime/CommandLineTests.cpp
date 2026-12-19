@@ -1,3 +1,6 @@
+#include <filesystem>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -496,4 +499,73 @@ TEST_CASE("CommandLine: --async-compute on で on になる")
     const auto options = Parse({"--async-compute", "on"});
     REQUIRE(options.has_value());
     CHECK(options->async_compute);
+}
+
+TEST_CASE("CommandLine: --run-tests reads the project, the result file and the filter")
+{
+    for (const bool with_filter : {true, false})
+    {
+        CAPTURE(with_filter);
+        std::vector<std::string_view> arguments = {"--run-tests", "edit", "--project-dir", "P", "--test-results", "R"};
+        if (with_filter)
+        {
+            arguments.insert(arguments.end(), {"--test-filter", "Foo"});
+        }
+        const auto options = Parse(arguments);
+        REQUIRE(options.has_value());
+        CHECK(options->run_tests == SDEngine::ScriptTestMode::Edit);
+        CHECK(options->project_dir == std::filesystem::path("P"));
+        CHECK(options->test_results_path == std::filesystem::path("R"));
+        CHECK(options->test_filter == (with_filter ? std::optional<std::string>("Foo") : std::nullopt));
+    }
+}
+
+TEST_CASE("CommandLine: --run-tests refuses bad combinations")
+{
+    struct Case
+    {
+        std::vector<std::string_view> arguments;
+        // 失敗の文に、すべて入る文字。
+        std::vector<std::string_view> expected;
+    };
+    // 基本の列は --run-tests edit --project-dir P --test-results R。別の理由の失敗で合格しないよう、
+    // 1 通りに誤りを 1 つだけ入れる。
+    const std::vector<Case> cases = {
+        {{"--run-tests", "edit", "--project-dir", "P"}, {"--run-tests", "--test-results"}},
+        {{"--run-tests", "edit", "--test-results", "R"}, {"--run-tests", "--project-dir"}},
+        {{"--run-tests", "play", "--project-dir", "P", "--test-results", "R"}, {"--run-tests", "play"}},
+        {{"--run-tests", "abc", "--project-dir", "P", "--test-results", "R"}, {"--run-tests", "abc"}},
+        {{"--run-tests", "edit", "--project-dir", "P", "--test-results", "R", "--test-filter", "["}, {"--test-filter"}},
+        {{"--test-filter", "Foo"}, {"--run-tests", "--test-filter"}},
+        {{"--test-results", "R"}, {"--run-tests", "--test-results"}},
+        {{"--run-tests", "edit", "--project-dir", "P", "--test-results", "R", "--scene", "S"},
+         {"--run-tests", "--scene"}},
+        {{"--run-tests", "edit", "--project-dir", "P", "--test-results", "R", "--editor", "127.0.0.1:5000"},
+         {"--run-tests", "--editor"}},
+        // --visual-images も付けるのは、--visual-item との組の検査で失敗させないため。
+        {{"--run-tests", "edit", "--project-dir", "P", "--test-results", "R", "--visual-item", "V", "--visual-images",
+          "I"},
+         {"--run-tests", "--visual-item"}},
+        {{"--run-tests", "edit", "--project-dir", "P", "--test-results", "R", "--print-environment"},
+         {"--run-tests", "--print-environment"}},
+        {{"--run-tests", "edit", "--project-dir", "P", "--test-results", "R", "--emit-protocol", "D"},
+         {"--run-tests", "--emit-protocol"}},
+        {{"--run-tests", "edit", "--project-dir", "P", "--test-results", "R", "--emit-script-schema", "D"},
+         {"--run-tests", "--emit-script-schema"}},
+        {{"--run-tests", "edit", "--project-dir", "P", "--test-results", "R", "--dump-debug-overlay", "D"},
+         {"--run-tests", "--dump-debug-overlay"}},
+    };
+    REQUIRE(Parse({"--run-tests", "edit", "--project-dir", "P", "--test-results", "R"}).has_value());
+    for (size_t index = 0; index < cases.size(); ++index)
+    {
+        CAPTURE(index);
+        SDEngine::Result<SDEngine::CommandLineOptions, std::string> options = SDEngine::CommandLineOptions{};
+        REQUIRE_NOTHROW(options = Parse(cases[index].arguments));
+        REQUIRE_FALSE(options.has_value());
+        for (const std::string_view expected : cases[index].expected)
+        {
+            CAPTURE(options.error());
+            CHECK(options.error().find(expected) != std::string::npos);
+        }
+    }
 }

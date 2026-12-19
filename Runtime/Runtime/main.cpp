@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -20,6 +21,7 @@
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ScriptAssemblyLoader.h"
+#include "Runtime/ScriptTestRunner.h"
 
 int main(int argc, char** argv)
 {
@@ -60,16 +62,8 @@ int main(int argc, char** argv)
         bool all_scripts_loaded = true;
         if (const auto project_directory = loads_scripts ? SDEngine::App::FindProjectDirectory(*options) : std::nullopt)
         {
-            const size_t loaded_count = SDEngine::LoadScriptAssemblies(*project_directory).size();
-            std::error_code error;
-            size_t assembly_count = 0;
-            for (std::filesystem::directory_iterator entry(*project_directory / "Library" / "ScriptAssemblies", error),
-                 end;
-                 !error && entry != end; entry.increment(error))
-            {
-                assembly_count += entry->is_regular_file(error) && entry->path().extension() == ".dll" ? 1 : 0;
-            }
-            all_scripts_loaded = loaded_count == assembly_count;
+            all_scripts_loaded =
+                SDEngine::LoadAllScriptAssemblies(*project_directory, SDEngine::SCRIPT_ASSEMBLIES_FOLDER);
         }
 
         // 実行の種類を振り分ける: 動作環境の表示、プロトコルの書き出し、ヘッドレス、通常の起動。
@@ -80,6 +74,27 @@ int main(int argc, char** argv)
         else if (!options->emit_protocol_directory.empty())
         {
             exit_code = SDEngine::App::EmitProtocol(options->emit_protocol_directory);
+        }
+        else if (std::error_code error;
+                 options->run_tests && !std::filesystem::is_directory(*options->project_dir, error))
+        {
+            // 無いフォルダを空のプロジェクトとして扱うと、テストが 0 件の成功になる。
+            SDEngine::LogError(std::format("--project-dir のフォルダが無い: {}", options->project_dir->string()));
+            exit_code = SDEngine::ExitCode::BAD_ARGUMENTS;
+        }
+        else if (options->run_tests &&
+                 !(all_scripts_loaded &&
+                   SDEngine::LoadAllScriptAssemblies(*options->project_dir, SDEngine::TEST_ASSEMBLIES_FOLDER)))
+        {
+            // テスト用の DLL は、ゲームの DLL を参照する。ゲームの DLL を読めないときは、読みにいかない。
+            SDEngine::LogError("スクリプトの DLL を読めなかったので、テストを実行しない");
+            exit_code = SDEngine::ExitCode::BAD_ARGUMENTS;
+        }
+        else if (options->run_tests)
+        {
+            exit_code = SDEngine::RunScriptTestsToFile(
+                {.project_directory = *options->project_dir, .filter = options->test_filter.value_or("")},
+                *options->test_results_path);
         }
         else if (options->emit_script_schema_path && !all_scripts_loaded)
         {

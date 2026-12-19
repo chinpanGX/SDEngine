@@ -2,6 +2,7 @@
 # テスト用のアセンブリの DLL が Library/TestAssemblies にできることと、通常の実行がその DLL を読まないことを確かめる。
 # そのあと、テスト用の DLL を Library/ScriptAssemblies に写して動かす。
 # テスト用のシステムのログが出れば、前の実行でログが出なかった理由が、システムの書き間違いではないと分かる。
+# 最後に、同じプロジェクトで Runtime.exe --run-tests edit を動かし、終了コードと結果のファイルを確かめる。
 param(
     [string]$BinDir = (Join-Path $PSScriptRoot '..\Build\bin\Debug')
 )
@@ -97,6 +98,123 @@ namespace $Namespace
     if (-not (Test-Marker $log $TEST_MARKER)) {
         throw 'テスト用の DLL を Library/ScriptAssemblies に置いても、テスト用のシステムのログが出ない'
     }
+
+    # ここから、EditMode のテストの実行。テストは、ゲームのアセンブリの関数を呼ぶ。
+    # 先に読んだゲームの DLL への参照が解けることを確かめるため。
+    function Write-Source([string]$Path, [string]$Text) {
+        Set-Content -Path (Join-Path $project $Path) -Encoding utf8NoBOM -Value $Text
+    }
+    # 終了コードを返す。標準エラーは、標準出力とは別のファイルに書く。エラーのログは標準エラーに出るため。
+    function Invoke-RunTests([string]$Case, [string[]]$Arguments) {
+        $script:process = Start-Process -FilePath $runtime -PassThru -NoNewWindow -WorkingDirectory $project `
+            -RedirectStandardOutput (Join-Path $project "runtime-$Case.log") `
+            -RedirectStandardError (Join-Path $project "runtime-$Case.err") -ArgumentList $Arguments
+        if (-not $script:process.WaitForExit($TIMEOUT_SECONDS * 1000)) {
+            throw "Runtime.exe が $TIMEOUT_SECONDS 秒で終わらない（ケース $Case）"
+        }
+        $script:process.ExitCode
+    }
+    # 結果のファイルは、ケースごとに別の名前にする。前のケースのファイルが残ると、「できない」を判定できないため。
+    function Get-ResultsPath([string]$Case) { Join-Path $project "results-$Case.json" }
+    function Get-BaseArguments([string]$Case) {
+        @('--run-tests', 'edit', '--project-dir', $project, '--test-results', (Get-ResultsPath $Case))
+    }
+    function Assert-ExitCode([string]$Case, [int]$Actual, [int]$Expected) {
+        if ($Actual -ne $Expected) {
+            $errors = Join-Path $project "runtime-$Case.err"
+            $tail = if (Test-Path $errors) { (Get-Content $errors -Tail 5) -join ' / ' } else { '(出力なし)' }
+            throw "ケース ${Case}: 終了コードが $Actual（期待は $Expected。標準エラーの最後の行: $tail）"
+        }
+    }
+    function Assert-NoResults([string]$Case) {
+        if (Test-Path (Get-ResultsPath $Case)) { throw "ケース ${Case}: 結果のファイルができた" }
+    }
+    function Assert-ErrorText([string]$Case, [string]$Text) {
+        if (-not (Test-Marker (Join-Path $project "runtime-$Case.err") $Text)) {
+            throw "ケース ${Case}: 標準エラーに $Text が無い"
+        }
+    }
+    function Build-Scripts {
+        $build = (Invoke-Cli script build) -join "`n"
+        if (-not ($build | ConvertFrom-Json).ok) { throw "スクリプトのビルドが失敗した: $build" }
+    }
+
+    New-Item -ItemType Directory -Force (Join-Path $project 'Assets\Scripts') | Out-Null
+    Write-Source 'Assets\GameTests\GameTests.asmdef' '{"testAssembly": true, "references": ["Assembly-Cpp"]}'
+    Write-Source 'Assets\Scripts\GameRule.h' "#pragma once`nASSEMBLY_CPP_API int GameRuleValue();"
+    Write-Source 'Assets\Scripts\GameRule.cpp' "#include `"GameRule.h`"`nint GameRuleValue() { return 7; }"
+    Write-Source 'Assets\GameTests\GameRuleTests.cpp' @"
+#include "Scene/ScriptTest.h"
+
+#include "../Scripts/GameRule.h"
+
+SDENGINE_TEST(Pass_One)
+{
+    SDENGINE_CHECK_EQ(GameRuleValue(), 7);
+}
+
+SDENGINE_TEST(Fail_One)
+{
+    SDENGINE_CHECK_EQ(GameRuleValue(), 8);
+}
+"@
+    Build-Scripts
+    if (-not (Test-Path (Join-Path $gameFolder 'Assembly-Cpp.dll'))) { throw 'Assembly-Cpp.dll が Library/ScriptAssemblies にできていない' }
+    if (-not (Test-Path $testDll)) { throw 'テスト用の DLL が Library/TestAssemblies にできていない（2 回目のビルド）' }
+    # 前の流れで写した DLL が残ると、同じテストが 2 回登録される。
+    if (Test-Path (Join-Path $gameFolder 'GameTests.dll')) { throw 'ビルドのあとも、写したテスト用の DLL が Library/ScriptAssemblies に残っている' }
+
+    Assert-ExitCode '1' (Invoke-RunTests '1' (Get-BaseArguments '1')) 1
+    $tests = @((Get-Content -Raw (Get-ResultsPath '1') | ConvertFrom-Json).tests)
+    $summary = ($tests | ForEach-Object { "$($_.assembly).$($_.name)=$($_.passed)" }) -join ','
+    if ($summary -ne 'GameTests.Fail_One=False,GameTests.Pass_One=True') { throw "ケース 1: 結果が違う: $summary" }
+
+    Assert-ExitCode '2' (Invoke-RunTests '2' ((Get-BaseArguments '2') + @('--test-filter', 'Pass_One'))) 0
+    $tests = @((Get-Content -Raw (Get-ResultsPath '2') | ConvertFrom-Json).tests)
+    $summary = ($tests | ForEach-Object { "$($_.name)=$($_.passed)" }) -join ','
+    if ($summary -ne 'Pass_One=True') { throw "ケース 2: 結果が違う: $summary" }
+
+    Assert-ExitCode '3' (Invoke-RunTests '3' @('--run-tests', 'edit', '--project-dir', $project)) 2
+
+    $missing = Join-Path $project 'missing'
+    Assert-ExitCode '4' (Invoke-RunTests '4' @('--run-tests', 'edit', '--project-dir', $project, '--test-results',
+            (Join-Path $missing 'results.json'))) 2
+    if (Test-Path $missing) { throw 'ケース 4: 結果のファイルのフォルダができた' }
+
+    $brokenTest = Join-Path $project 'Library\TestAssemblies\Broken.dll'
+    Set-Content -Path $brokenTest -Encoding utf8NoBOM -Value 'DLL ではない中身'
+    Assert-ExitCode '5' (Invoke-RunTests '5' (Get-BaseArguments '5')) 2
+    Assert-NoResults '5'
+    Remove-Item $brokenTest
+
+    $brokenGame = Join-Path $gameFolder 'Broken.dll'
+    Set-Content -Path $brokenGame -Encoding utf8NoBOM -Value 'DLL ではない中身'
+    Assert-ExitCode '6' (Invoke-RunTests '6' (Get-BaseArguments '6')) 2
+    Assert-NoResults '6'
+    Remove-Item $brokenGame
+
+    $duplicate = Join-Path $project 'Assets\GameTests\DuplicateTests.cpp'
+    Write-Source 'Assets\GameTests\DuplicateTests.cpp' "#include `"Scene/ScriptTest.h`"`n`nSDENGINE_TEST(Pass_One)`n{`n}"
+    Build-Scripts
+    Assert-ExitCode '7' (Invoke-RunTests '7' (Get-BaseArguments '7')) 2
+    Assert-ErrorText '7' 'GameTests.Pass_One'
+    Assert-NoResults '7'
+    Remove-Item $duplicate
+
+    # テスト用でないアセンブリでは、マクロを使った場所がコンパイルエラーになる。
+    $notATest = Join-Path $project 'Assets\Scripts\NotATest.cpp'
+    Write-Source 'Assets\Scripts\NotATest.cpp' "#include `"Scene/ScriptTest.h`"`n`nSDENGINE_TEST(Not_A_Test)`n{`n}"
+    $build = (& $cli script build --project $project 2>&1) -join "`n"
+    if (($build | ConvertFrom-Json).ok) { throw 'ケース 8: テスト用でないアセンブリで SDENGINE_TEST を使っても、ビルドが通った' }
+    if ($build -notmatch 'NotATest\.cpp' -or $build -notmatch 'C2338') { throw "ケース 8: エラーが NotATest.cpp の C2338 でない: $build" }
+    Remove-Item $notATest
+
+    $missingProject = Join-Path $project 'missing-project'
+    Assert-ExitCode '9' (Invoke-RunTests '9' @('--run-tests', 'edit', '--project-dir', $missingProject,
+            '--test-results', (Get-ResultsPath '9'))) 2
+    Assert-ErrorText '9' 'missing-project'
+    Assert-NoResults '9'
+
     Write-Output 'Script tests OK'
 }
 catch {

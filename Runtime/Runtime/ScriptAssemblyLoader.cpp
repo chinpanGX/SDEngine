@@ -136,4 +136,17 @@ namespace SDEngine
         }
         return loaded;
     }
+
+    bool LoadAllScriptAssemblies(const std::filesystem::path& project_directory, std::string_view folder_name)
+    {
+        const size_t loaded_count = LoadScriptAssemblies(project_directory, folder_name).size();
+        std::error_code error;
+        size_t assembly_count = 0;
+        for (std::filesystem::directory_iterator entry(project_directory / "Library" / folder_name, error), end;
+             !error && entry != end; entry.increment(error))
+        {
+            assembly_count += entry->is_regular_file(error) && entry->path().extension() == ".dll" ? 1 : 0;
+        }
+        return loaded_count == assembly_count;
+    }
 }
