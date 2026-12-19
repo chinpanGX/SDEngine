@@ -16,6 +16,8 @@ public static class AssetVerbs
         ["scene"] = AssetKind.Scene,
         ["volume"] = AssetKind.VolumeProfile,
         ["material"] = AssetKind.Material,
+        ["component"] = AssetKind.ScriptComponent,
+        ["system"] = AssetKind.ScriptSystem,
     };
 
     /// <summary><c>asset create &lt;種類&gt; &lt;フォルダ&gt; [--name]</c>: 新規作成と同じ中身と <c>.meta</c> を作る。</summary>
@@ -24,12 +26,34 @@ public static class AssetVerbs
         var kindName = arguments.Positionals[0];
         if (!s_kinds.TryGetValue(kindName, out var kind))
         {
-            throw new CliException($"作れない種類: {kindName}（scene、volume、material のどれか）");
+            throw new CliException($"作れない種類: {kindName}（scene、volume、material、component、system のどれか）");
         }
-        var database = RequireDatabase(context);
+        var name = arguments.Get("name");
         var folder = Relative(context, arguments.Positionals[1]);
-        var created = new AssetFactory(database, context.Schema).Create(kind, folder, arguments.Get("name"));
+        if (kind is AssetKind.ScriptComponent or AssetKind.ScriptSystem)
+        {
+            RequireFreeScriptName(context, kindName, kind, folder, name);
+        }
+        var created = new AssetFactory(RequireDatabase(context), context.Schema).Create(kind, folder, name);
         return AssetJson(created.Path, created.Guid);
+    }
+
+    // AssetFactory は名前が重なると番号を足すので、先に調べて失敗にする。資産の表を読むと .meta が増えるので、その前に呼ぶ。
+    private static void RequireFreeScriptName(CliContext context, string kindName, AssetKind kind, string folder, string? name)
+    {
+        if (name is null)
+        {
+            throw new CliUsageException($"{kindName} には --name <名前> が要る");
+        }
+        var typeName = AssetNaming.ToCppIdentifier(name, NewAssetTemplates.NameOf(kind).Name);
+        var taken = AssetNaming.TakenNames(context.Resolve(folder));
+        foreach (var extension in new[] { NewAssetTemplates.ScriptHeaderExtension, NewAssetTemplates.ScriptSourceExtension })
+        {
+            if (taken.Contains(typeName + extension))
+            {
+                throw new CliException($"同じ名前のファイルがある: {folder}/{typeName}{extension}");
+            }
+        }
     }
 
     /// <summary><c>asset rename &lt;パス&gt; &lt;新しい名前&gt;</c>: 名前（拡張子を除く）を変える。</summary>

@@ -79,7 +79,7 @@ public static partial class CliApp
         },
         ["asset"] = new(StringComparer.Ordinal)
         {
-            ["create"] = new("Create a new asset with its .meta", "scene|volume|material <folder>", 2, new Dictionary<string, bool> { ["name"] = true }, AssetVerbs.Create),
+            ["create"] = new("Create a new asset with its .meta (component and system require --name)", "scene|volume|material|component|system <folder>", 2, new Dictionary<string, bool> { ["name"] = true }, AssetVerbs.Create),
             ["rename"] = new("Rename an asset and its .meta", "<path> <new-name>", 2, s_noOptions, AssetVerbs.Rename),
             ["move"] = new("Move an asset and its .meta to a folder", "<path> <folder>", 2, s_noOptions, AssetVerbs.Move),
             ["duplicate"] = new("Duplicate an asset with a new GUID", "<path>", 1, s_noOptions, AssetVerbs.Duplicate),

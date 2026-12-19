@@ -55,9 +55,20 @@ claude mcp add sdengine -- "<一式>\Editor.Mcp.exe" --project "$PWD"
 | `render` | `scene_render` |
 | `add-component` | `scene_add_component` |
 | `prefab create` | `prefab_create` |
+| `asset create` | `asset_create` |
 | `asset rename` | `asset_rename` |
 
 ツールの引数は、命令の引数とオプションと同じです。すべてのツールに `out` があります。`out` を指定すると、元のファイルを変えずに、結果をそのファイルに書きます。命令の一覧と説明は、`Editor.Cli.exe help` で確かめられます。
+
+## スクリプトの雛形を作る
+
+`asset_create` の種類に `component` か `system` を渡すと、C++ のスクリプトの雛形ができます。この 2 種類では、`name` が必須です。
+
+同じ名前の `.h` か `.cpp` がフォルダーにあると、失敗します。名前に番号を足して作ることはしません。
+
+渡した `name` は、`asset_create` が C++ の識別子に直します。例えば、`Player Health` は `PlayerHealth` になります。使える文字が 1 つも無いときは、`NewComponent` か `NewSystem` の名前で作ります。作った名前は、結果の `path` で分かります。
+
+`component` の結果の `path` と `guid` は、`.h` のものです。`.cpp` は、同じフォルダーに同じ名前でできます。`system` では `.cpp` だけができ、`path` と `guid` も `.cpp` のものです。
 
 ## render の画像
 

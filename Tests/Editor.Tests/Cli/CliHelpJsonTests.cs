@@ -19,6 +19,16 @@ public sealed class CliHelpJsonTests
             .Select(c => ((string?)c["group"], (string)c["verb"]!, c))];
 
     [Fact]
+    public void AssetCreateListsScriptKinds()
+    {
+        using var host = new CliTestHost();
+        var command = Commands(HelpJson(host)).Single(c => c.Group == "asset" && c.Verb == "create").Command;
+
+        Assert.Equal("scene|volume|material|component|system", (string)command["arguments"]![0]!["name"]!);
+        Assert.Contains("component and system require --name", (string)command["summary"]!);
+    }
+
+    [Fact]
     public void CommandsMatchAcceptedVerbs()
     {
         using var host = new CliTestHost();
