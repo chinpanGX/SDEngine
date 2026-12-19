@@ -41,22 +41,38 @@ function Invoke-Cli {
     $output
 }
 
-# 一式を作る。配る一式を作るコマンドができたら、この関数の中身だけを、その呼び出しに差し替える。
+# 一式を作る。
 function New-PlayerPackage {
-    function Copy-Required([string]$Source, [string]$Destination, [switch]$Recurse) {
-        if (-not (Test-Path $Source)) { throw "一式に写すものが無い: $Source" }
-        New-Item -ItemType Directory -Force $Destination | Out-Null
-        Copy-Item $Source $Destination -Recurse:$Recurse -Force
+    # Invoke-Cli は標準エラーの警告も返す。結果の JSON は標準出力の 1 行だけ。
+    $lines = @(Invoke-Cli build player Assets/Scenes/main.scene --out $package)
+    $json = @($lines | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] }) -join "`n"
+    if (-not ($json | ConvertFrom-Json).ok) { throw "build player が失敗した: $lines" }
+}
+
+# フォルダの下のファイルの相対パスの一覧。
+function Get-RelativeFiles([string]$Folder, [string]$Filter = '*') {
+    if (-not (Test-Path $Folder)) { return }
+    Get-ChildItem $Folder -Recurse -File -Force -Filter $Filter |
+        ForEach-Object { [IO.Path]::GetRelativePath($Folder, $_.FullName) }
+}
+
+function Assert-SameNames([string]$What, [string[]]$Expected, [string[]]$Actual) {
+    if ($Expected.Count -eq 0) { throw "${What}: 比べる元が空" }
+    $differences = @(Compare-Object $Expected @($Actual | Where-Object { $_ }) | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
+    if ($differences.Count -gt 0) { throw "${What}: 一式の中身が違う（<= は足りない、=> は余計）: $($differences -join ', ')" }
+}
+
+# 開発機の Runtime.exe は、元のフォルダの Shaders/ と Resources/ を読む。写し漏れは起動だけでは見つからないので、中身を比べる。
+function Assert-PackageContents {
+    Assert-SameNames '直下' @(
+        'Assets', 'D3D12', 'Fonts', 'Library', 'Resources', 'Shaders', 'Runtime.exe', 'SDEngine.dll',
+        'dxcompiler.dll', 'dxil.dll', 'WinPixEventRuntime.dll', 'player.json'
+    ) (Get-ChildItem $package -Force).Name
+    foreach ($folder in 'Shaders', 'Resources', 'Fonts') {
+        Assert-SameNames $folder (Get-RelativeFiles (Join-Path $BinDir $folder)) (Get-RelativeFiles (Join-Path $package $folder))
     }
-    foreach ($name in 'Runtime.exe', 'SDEngine.dll', 'WinPixEventRuntime.dll', 'dxcompiler.dll', 'dxil.dll') {
-        Copy-Required (Join-Path $BinDir $name) $package
-    }
-    Copy-Required (Join-Path $BinDir 'D3D12\*.dll') (Join-Path $package 'D3D12')
-    Copy-Required (Join-Path $BinDir 'Shaders') $package -Recurse
-    Copy-Required (Join-Path $BinDir 'Resources') $package -Recurse
-    Copy-Required (Join-Path $project 'Assets') $package -Recurse
-    Copy-Required (Join-Path $project 'Library\ScriptAssemblies\*.dll') (Join-Path $package 'Library\ScriptAssemblies')
-    Set-StartScene 'Assets/Scenes/main.scene'
+    Assert-SameNames 'D3D12' (Get-RelativeFiles (Join-Path $BinDir 'D3D12') '*.dll') (Get-RelativeFiles (Join-Path $package 'D3D12'))
+    Assert-SameNames 'Library' @('ScriptAssemblies\Assembly-Cpp.dll') (Get-RelativeFiles (Join-Path $package 'Library'))
 }
 
 function Set-PlayerJson([string]$Content) {
@@ -248,6 +264,7 @@ namespace PlayerCheckTests
     if ($testAssemblies.Count -eq 0) { throw 'テスト用の DLL が Library/TestAssemblies にできていない' }
 
     New-PlayerPackage
+    Assert-PackageContents
     # 開発機では、元のフォルダの Resources/ を読むので、写し漏れは起動だけでは見つからない。
     if (-not (Test-Path (Join-Path $package 'Resources\PostProcess\FilmGrain\Thin1.png'))) {
         throw '一式に Resources\PostProcess\FilmGrain\Thin1.png が無い'

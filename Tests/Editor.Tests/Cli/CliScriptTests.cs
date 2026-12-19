@@ -7,6 +7,7 @@ using Xunit;
 namespace SDEngine.Editor.Tests.Cli;
 
 /// <summary><c>script build</c>: エディタを起こさずにスクリプトをビルドし、結果を JSON で返す。</summary>
+[Collection(RenderLauncherCollection.Name)]
 public sealed class CliScriptTests : IDisposable
 {
     private const string HealthSource = """
