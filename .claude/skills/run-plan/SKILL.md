@@ -23,7 +23,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
    - `MAIN_BUSY`、`MERGE_CONFLICT`: 画像の候補の PR をマージできなかった（push、PR の作成、`gh pr merge` の失敗か、衝突）。PR は開いたまま残る。定期テストは、次の回にやり直す。そのため、続けて 2 回出たら報告する。
    - `BAD_START`: 出力の理由を報告する。
    - 定期テストが画像の候補の PR を `gh pr merge --merge` でマージしたあと（結果の `merged` の行）は、未承認の画像を一覧にして利用者に渡す。候補は origin の `main` にだけ入るので、先にローカルの `main` を `git pull --ff-only origin main` で合わせてから読む。渡し方は、§3 の 3 と同じ（D-TST-26）。
-7. **作業の計画のレビューを確かめる（D-PH-87）:** 進めるまとまりで、§1 の 3 を先に行う。途中から続けるまとまりも同じ。計画のレビューが済んでいない未着手の要件は、実装に入れない。
+7. **作業の計画のレビューを確かめる（D-PH-87、D-PH-93）:** 要件を実装に渡す前に、その要件について §1 の 3 を行う。途中から続けるまとまりも同じ。計画のレビューが済んでいない未着手の要件は、実装に入れない。
 
 ## 0.5 並行して進める（D-PH-34、D-PH-35、D-PH-56）
 
@@ -38,10 +38,10 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 1. **ブランチ:** `pwsh -NoProfile -File Tools/Use-Worktree.ps1 -Slot <1-4> -Branch <割り当てた枝名>`（D-PH-43）。このスクリプトは、worktree が無ければ作る。worktree があれば、ブランチを切り替える（ブランチが無ければ `origin/main` から作る）。そして、`git fetch origin` のあとに `origin/main` を取り込む。要る submodule だけを更新する。`Build/` は残るので、次のビルドは差分で済む。`BUSY`（未コミットの変更がある）なら触らずに、別の slot を使う。`MERGE CONFLICT` なら §3 の 2 と同じに解く。
 2. **作業の計画が骨組みなら詳しくする**（04〜15。README の「詳細」の形）。Opus のサブエージェントを、1 つ起動する。そのサブエージェントに、次を渡して書かせる。そのまとまりの要件の作業の計画のファイルの一覧、仕様書、`.claude/rules/spec-writing.md` と README の「詳細」の決まり。決まっていないことは、書かずに「確認したいこと」に残させる。**`main`（`C:\Work\SDEngine`）で**書く。`Test-PlanOrder.ps1`、`Update-DocsIndex.ps1`、`Test-Docs.ps1` を通す。そのファイルだけを、`main` にコミットする。そのあと、worktree で `git merge main`。
-3. **作業の計画のレビュー（D-PH-87）:** 実装の前に、まとまりの未着手の要件の作業の計画が、egm のレビューを通ったかを確かめる。`pwsh -NoProfile -File Tools/Docs/Get-PlanReview.ps1 -Group <番号>` を実行する。最後の行が `PLAN_REVIEW done=<数> todo=0 missing=0` なら、4 へ進む。
-   - 「計画なし」の要件があれば、2 で作業の計画を書く。そのあと、もう一度 `Get-PlanReview.ps1` を実行する。
-   - 「要レビュー」の行があれば、その行をそのまま並べて、`Workflow({ name: 'sd-plan-review', args: { plans: ['<要レビューの行>', ...] } })` を起動する。Workflow は、egm のレビュー役（`egm-implementation-readiness`、`egm-codebase-details`、`egm-style`。Opus、effort xhigh。D-PH-88）でレビューする。重い指摘（Blocker、Major）があれば、計画の直し役（`sd-plan-fixer`）が直す。そして、もう一度レビューする。直しは 2 回まで。観点は、egm の基準と `.claude/review/design.md`。`egm-style` の基準は、`.claude/review/style.md`（利用者の出力スタイルと同じ決まり）。終わると、作業の計画の冒頭の表に「計画のレビュー」の行を書いて、work にコミットする。
-   - 返ってきた 1 行（`<ID> | <結果> | <回数> | <要約>`）で判定する。`済み` は、次へ。`残った` は、その要件を `Set-PlanStatus.ps1 -Id <ID> -Status 未着手 -Note "保留: 計画のレビューの指摘が残った"` で保留にする。§4 の報告に書く。`中断` は、その行だけを渡して起動し直す（2 回まで）。
+3. **作業の計画のレビュー（D-PH-87、D-PH-93）:** 次に実装する要件の作業の計画が、egm のレビューを通ったかを確かめる。次に実装する要件は、空いた worktree にこれから渡す要件。1 回に 2 件まで。**まとまりの全部の要件を、まとめてレビューしない。** 5 時間の上限に当たるため。`pwsh -NoProfile -File Tools/Docs/Get-PlanReview.ps1 -Group <番号>` を実行し、その要件の行だけを見る。どれも「済み」なら、4 へ進む。作業の単位の要件も、レビューが済んだものだけを `sd-requirement` の `ids` に渡す。次の要件は、渡す前にこの手順をもう一度行う。
+   - その要件が「計画なし」なら、2 で作業の計画を書く。そのあと、もう一度 `Get-PlanReview.ps1` を実行する。
+   - その要件が「要レビュー」なら、その行をそのまま並べて、`Workflow({ name: 'sd-plan-review', args: { plans: ['<要レビューの行>', ...] } })` を起動する。`sd-plan-review` は、同時に 1 つだけ動かす。Workflow は、egm のレビュー役（`egm-implementation-readiness`、`egm-codebase-details`、`egm-style`。Opus、effort medium。D-PH-93）でレビューする。重い指摘（Blocker、Major）があれば、計画の直し役（`sd-plan-fixer`）が直す。そして、重い指摘を出したレビュー役だけが、もう一度レビューする。直しは 2 回まで。観点は、egm の基準と `.claude/review/design.md`。`egm-style` の基準は、`.claude/review/style.md`（利用者の出力スタイルと同じ決まり）。終わると、作業の計画の冒頭の表に「計画のレビュー」の行を書いて、work にコミットする。
+   - 返ってきた 1 行（`<ID> | <結果> | <回数> | <要約>`）で判定する。`済み` は、次へ。`残った` は、その要件を `Set-PlanStatus.ps1 -Id <ID> -Status 未着手 -Note "保留: 計画のレビューの指摘が残った"` で保留にする。§4 の報告に書く。`中断` は、その行だけを渡して起動し直す（2 回まで）。利用の上限なら、リセットの時刻まで待ってから起動し直す。
    - 直し役が「確認したいこと」に足した点は、4 で片付ける。
 4. **確認したいことを片付ける:** `pwsh -NoProfile -File Tools/Docs/Get-PlanQuestions.ps1 -Group <番号>`。それぞれ、決定記録、仕様書、`.claude/rules/` で答えが決まるかを調べる。決まるものは、作業の計画に、その答えと根拠の ID を書く。**決まらないものを自分で決めない。** その要件と、それに依存する要件は、保留にする。保留は、`Set-PlanStatus.ps1 -Id <ID> -Status 未着手 -Note "保留: <理由>"`（下の「状態の書き換え」）で、補足に書く（development-rules §1）。
 5. **任意の要件**（D-PH-22）: FR-RND-09、FR-RND-10、FR-DBG-12、FR-GI-07-SER は、ほかの要件と同じに作る。受け入れ条件は、`work/仕様書/任意/描画.md` にある。FR-GI-08 は作らない。補足は、「保留: 作らない（D-PH-22）」のままにする。

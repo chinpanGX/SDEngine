@@ -1,9 +1,9 @@
 export const meta = {
   name: 'sd-plan-review',
   description: 'SDEngine の作業の計画を egm のレビュー役でレビューし、指摘を直してレビューし直すループを回す（D-PH-87）',
-  whenToUse: '/run-plan の進める役が、まとまりの初めに、計画のレビューが済んでいない要件について呼ぶ。args: { plans: [Get-PlanReview.ps1 の「要レビュー」の行] }',
+  whenToUse: '/run-plan の進める役が、次に実装する要件のうち、計画のレビューが済んでいないものについて呼ぶ。args: { plans: [Get-PlanReview.ps1 の「要レビュー」の行] }',
   phases: [
-    { title: 'レビュー', detail: 'egm-implementation-readiness、egm-codebase-details、egm-style（Opus、xhigh）' },
+    { title: 'レビュー', detail: 'egm-implementation-readiness、egm-codebase-details、egm-style（Opus、medium）' },
     { title: '直し', detail: '計画の直し役（sd-plan-fixer。Opus）' },
     { title: '記録', detail: '計画のレビューの行とコミット（Haiku）' },
   ],
@@ -63,6 +63,8 @@ if (!PLANS.length || PLANS.some(p => !p)) return 'ERROR | 引数が足りない 
 
 // 直しの回数の上限。レビューは最大でこの数 + 1 回
 const MAX_FIX_ROUNDS = 2
+// 全部を同時に始めると、1 件も終わらないうちに 5 時間の上限に当たる
+const MAX_PARALLEL_PLANS = 2
 const ROOT = 'C:\\Work\\SDEngine'
 // egm-style は、egm の英語の基準ではなく、利用者の出力スタイルと同じ決まり（style.md）で文体を見る
 const IMPL_STANDARD = 'Standards: egm の implementation-readiness-standard。' +
@@ -106,12 +108,15 @@ async function reviewOne({ id, rel }) {
   const fixedLog = []
   let contested = []
   let questions = 0
+  let reviewers = REVIEWERS
   for (let round = 0; ; round++) {
-    // 計画の漏れは、実装とコードレビューでは見つけにくい。そのため、レビューの effort を上げる
-    const rs = await parallel(REVIEWERS.map(rv => () => agent(reviewPrompt(id, path[0], contested, rv),
-      { agentType: rv.type, schema: FINDINGS_SCHEMA, phase: 'レビュー', label: `${rv.type.split('-').pop()}:${id}${round ? ` ${round + 1} 回目` : ''}`, model: 'opus', effort: 'xhigh' })))
+    const rs = await parallel(reviewers.map(rv => () => agent(reviewPrompt(id, path[0], contested, rv),
+      { agentType: rv.type, schema: FINDINGS_SCHEMA, phase: 'レビュー', label: `${rv.type.split('-').pop()}:${id}${round ? ` ${round + 1} 回目` : ''}`, model: 'opus', effort: 'medium' })))
     if (rs.some(r => !r)) return `${id} | 中断 | ${round + 1} | レビュー役が返事を返さなかった`
-    const heavy = rs.flatMap(r => r.findings).filter(f => f.severity !== 'Nit')
+    const isHeavy = f => f.severity !== 'Nit'
+    const heavy = rs.flatMap(r => r.findings).filter(isHeavy)
+    // 重い指摘を出さなかったレビュー役は、次の回に動かさない。計画を読み直すたびに、使用量が増えるため
+    reviewers = reviewers.filter((_, i) => rs[i].findings.some(isHeavy))
     if (!heavy.length) {
       await record(id, '済み', [`レビュー ${round + 1} 回。`, ...fixedLog].join(' '))
       return `${id} | 済み | ${round + 1} | 直した ${fixedLog.length} 件${questions ? `、確認したいこと ${questions} 件` : ''}`
@@ -132,7 +137,14 @@ async function reviewOne({ id, rel }) {
   }
 }
 
-const out = await parallel(PLANS.map(p => () => reviewOne(p).catch(e => `${p.id} | 中断 | 0 | ${oneLine(e.message)}`)))
-const lines = out.map((l, i) => l || `${PLANS[i].id} | 中断 | 0 | 返事が無い`)
+const out = []
+let next = 0
+await parallel(Array.from({ length: MAX_PARALLEL_PLANS }, () => async () => {
+  while (next < PLANS.length) {
+    const i = next++
+    out[i] = await reviewOne(PLANS[i]).catch(e => `${PLANS[i].id} | 中断 | 0 | ${oneLine(e.message)}`)
+  }
+}))
+const lines = PLANS.map((p, i) => out[i] || `${p.id} | 中断 | 0 | 返事が無い`)
 lines.forEach(l => log(l))
 return lines.join('\n')
