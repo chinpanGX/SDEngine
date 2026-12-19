@@ -2,8 +2,7 @@ namespace SDEngine.Editor.Core.Project;
 
 /// <summary>
 /// 拡張子から、アセットの種類を決める。種類の名前は、検索の <c>t:</c> の名前と同じ。
-/// 対応は表（<see cref="ByExtension"/>）に 1 行足すだけで増やせる。Material、RenderPipelineAsset の拡張子は、
-/// あとの機能（アセットの作成など）が足す。
+/// 対応は表（<see cref="ByExtension"/>）に 1 行足すだけで増やせる。
 /// </summary>
 public static class AssetTypeResolver
 {
@@ -25,8 +24,8 @@ public static class AssetTypeResolver
     public const string RenderPipelineAsset = "RenderPipelineAsset";
 
     /// <summary>
-    /// <c>t:</c> に書ける種類名。Material と RenderPipelineAsset は、当たるアセットがまだ無い
-    /// （拡張子はそれぞれの要件が <see cref="ByExtension"/> に足す）。
+    /// <c>t:</c> に書ける種類名。検索の型のフィルタは、この順に並べる。
+    /// <see cref="Mesh"/> のほかは、<see cref="ByExtension"/> に拡張子がある。
     /// </summary>
     public static IReadOnlyList<string> KnownTypes { get; } =
         [Scene, Prefab, VolumeProfile, Material, RenderPipelineAsset, Texture2D, Model, Mesh, Vrm, AnimationClip, Script, AssemblyDefinition];
@@ -43,6 +42,7 @@ public static class AssetTypeResolver
         [".vrma"] = AnimationClip,
         [".scene"] = Scene,   // t:Scene に要る対応だけ（シーンの読み書きは別の機能）
         [".mat"] = Material,
+        [".renderpipeline"] = RenderPipelineAsset,
         [".prefab"] = Prefab,
         [".cpp"] = Script,
         [".h"] = Script,

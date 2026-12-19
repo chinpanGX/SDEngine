@@ -35,21 +35,60 @@ public sealed class AssetSearchQuery
         var types = new List<string>();
         foreach (var word in (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
         {
-            if (word.StartsWith(TypePrefix, StringComparison.OrdinalIgnoreCase))
-            {
-                var type = word[TypePrefix.Length..];
-                if (type.Length > 0)   // 「t:」だけは、まだ種類を打っている途中なので何も足さない
-                {
-                    types.Add(Canonical(type));
-                }
-            }
-            else
+            if (TypeOf(word) is not { } type)
             {
                 names.Add(word);
+            }
+            else if (type.Length > 0)   // 「t:」だけは、まだ種類を打っている途中なので何も足さない
+            {
+                types.Add(type);
             }
         }
         return new AssetSearchQuery(names, types);
     }
+
+    /// <summary>
+    /// 種類の語を足した（もうあれば、すべて外した）検索の文字。<paramref name="type"/> は <see cref="AssetTypeResolver.KnownTypes"/> の名前。
+    /// ほかの語、空白、順番は変えない。足してから外すと、元の文字に戻る。
+    /// </summary>
+    public static string Toggle(string text, string type)
+    {
+        var result = text;
+        var found = false;
+        // 後ろから外すので、まだ見ていない前の部分の位置は、text と result で同じ。
+        for (var end = text.Length; end > 0;)
+        {
+            if (char.IsWhiteSpace(text[end - 1]))
+            {
+                end--;
+                continue;
+            }
+            var start = end;
+            while (start > 0 && !char.IsWhiteSpace(text[start - 1]))
+            {
+                start--;
+            }
+            if (TypeOf(text[start..end]) == type)
+            {
+                found = true;
+                // 区切りの空白も 1 文字だけ消す。ふつうは語の前、先頭の語では語の後ろ。
+                result = start > 0
+                    ? result.Remove(start - 1, end - start + 1)
+                    : result.Remove(0, Math.Min(end + 1, result.Length));
+            }
+            end = start;
+        }
+        if (found)
+        {
+            return result;
+        }
+        // 終わりがすでに空白でも 1 つ足す。外すときに 1 つ消すので、元の文字に戻る。
+        return text.Length == 0 ? TypePrefix + type : $"{text} {TypePrefix}{type}";
+    }
+
+    /// <summary>語が指す種類の名前。名前の語なら null、「t:」だけなら空。</summary>
+    private static string? TypeOf(string word) =>
+        word.StartsWith(TypePrefix, StringComparison.OrdinalIgnoreCase) ? Canonical(word[TypePrefix.Length..]) : null;
 
     private static string Canonical(string type)
     {

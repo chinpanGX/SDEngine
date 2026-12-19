@@ -128,8 +128,12 @@ public partial class ProjectPanel : UserControl
         return e.CursorLeft < 0;
     }
 
-    // + Create: 押した位置の下にメニューを開く。
-    private void OnCreateButtonClick(object sender, RoutedEventArgs e)
+    private void OnCreateButtonClick(object sender, RoutedEventArgs e) => OpenMenuBelow(sender);
+
+    private void OnTypeFilterButtonClick(object sender, RoutedEventArgs e) => OpenMenuBelow(sender);
+
+    // ボタンに付いたメニューを、押した位置ではなく、ボタンの下に開く。
+    private static void OpenMenuBelow(object sender)
     {
         if (sender is Button { ContextMenu: { } menu } button)
         {

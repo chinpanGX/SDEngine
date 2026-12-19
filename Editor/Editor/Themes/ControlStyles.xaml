@@ -43,14 +43,17 @@
         <Border x:Name="Root" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <ContentPresenter x:Name="HeaderHost" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
-                <TextBlock x:Name="Gesture" Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center"
+                <Path x:Name="Check" Width="10" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed"
+                      Data="M1,4 L4,7 L9,1" Stroke="{DynamicResource TextColorBrush}" StrokeThickness="1.5" />
+                <ContentPresenter x:Name="HeaderHost" Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                <TextBlock x:Name="Gesture" Grid.Column="2" Margin="24,0,0,0" VerticalAlignment="Center"
                            Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource SubTextColorBrush}" />
-                <Path x:Name="Arrow" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                <Path x:Name="Arrow" Grid.Column="3" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
                       Data="M0,0 L4,4 L0,8 Z" Fill="{DynamicResource TextColorBrush}" />
                 <Popup x:Name="PART_Popup" Placement="Right" AllowsTransparency="True" Focusable="False" PopupAnimation="None"
                        IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
@@ -71,6 +74,13 @@
             </Trigger>
             <Trigger Property="Role" Value="SubmenuHeader">
                 <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <!-- 印の無いときも場所を取り、付け外しで文字が動かないようにする。後ろのトリガーが勝つので、この順に書く。 -->
+            <Trigger Property="IsCheckable" Value="True">
+                <Setter TargetName="Check" Property="Visibility" Value="Hidden" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Check" Property="Visibility" Value="Visible" />
             </Trigger>
             <Trigger Property="IsHighlighted" Value="True">
                 <Setter TargetName="Root" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />

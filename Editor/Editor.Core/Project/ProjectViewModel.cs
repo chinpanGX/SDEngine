@@ -60,6 +60,7 @@ public sealed partial class ProjectViewModel : ObservableObject
         _settingsFile = settingsFile;
         _iconSize = NormalizeIconSize(ProjectViewSettings.Load(settingsFile));
         Root = root;
+        TypeFilters = [.. AssetTypeResolver.KnownTypes.Select(type => new AssetTypeFilterItem(type, this))];
         NavigateCommand = new RelayCommand<string>(Navigate);
         Refresh();
     }
@@ -224,6 +225,10 @@ public sealed partial class ProjectViewModel : ObservableObject
             _searchText = text;
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsSearching));
+            foreach (var filter in TypeFilters)
+            {
+                filter.NotifySelectionChanged();
+            }
             if (IsSearching)
             {
                 ApplySearch();
@@ -234,6 +239,9 @@ public sealed partial class ProjectViewModel : ObservableObject
             }
         }
     }
+
+    /// <summary>型のフィルタの項目。並びは <see cref="AssetTypeResolver.KnownTypes"/> と同じで、増減しない。</summary>
+    public IReadOnlyList<AssetTypeFilterItem> TypeFilters { get; }
 
     /// <summary>検索の結果を出している最中か（空白だけの文字は、検索にしない）。</summary>
     public bool IsSearching => !AssetSearchQuery.Parse(_searchText).IsEmpty;
