@@ -3,7 +3,7 @@ export const meta = {
   description: 'SDEngine の作業の計画を egm のレビュー役でレビューし、指摘を直してレビューし直すループを回す（D-PH-87）',
   whenToUse: '/run-plan の進める役が、次に実装する要件のうち、計画のレビューが済んでいないものについて呼ぶ。args: { plans: [Get-PlanReview.ps1 の「要レビュー」の行] }',
   phases: [
-    { title: 'レビュー', detail: 'egm-implementation-readiness、egm-codebase-details、egm-style（Opus、medium）' },
+    { title: 'レビュー', detail: 'egm-implementation-readiness（Opus、medium）' },
     { title: '直し', detail: '計画の直し役（sd-plan-fixer。Opus）' },
     { title: '記録', detail: '計画のレビューの行とコミット（Haiku）' },
   ],
@@ -67,25 +67,21 @@ const MAX_REVIEWS = 2
 // 全部を同時に始めると、1 件も終わらないうちに 5 時間の上限に当たる
 const MAX_PARALLEL_PLANS = 2
 const ROOT = 'C:\\Work\\SDEngine'
-// egm-style は、egm の英語の基準ではなく、利用者の出力スタイルと同じ決まり（style.md）で文体を見る。
-// 文体の指摘は直しても減らないので、gate を付けず、最初の 1 回だけ動かして合否に使わない
-const IMPL_STANDARD = 'Standards: egm の implementation-readiness-standard。' +
+// レビュー役は 1 つだけにする。役を増やすと、どの役も同じ計画と同じコードを読み、使用量が役の数だけ増えるため。
+// 計画と今のコードの食い違いは、design.md の観点で見る
+const REVIEWER = 'egm:egm-implementation-readiness'
+const STANDARD = 'Standards: egm の implementation-readiness-standard。' +
   '`~/.claude/plugins/cache/aitools/egm/*/resources/document_standards/implementation-readiness-standard.md` を Glob で探して読む。'
-const REVIEWERS = [
-  { type: 'egm:egm-implementation-readiness', standard: IMPL_STANDARD, context: 'design.md', gate: true },
-  { type: 'egm:egm-codebase-details', standard: IMPL_STANDARD, context: 'design.md', gate: true },
-  { type: 'egm:egm-style', standard: `Standards: ${ROOT}\\.claude\\review\\style.md（Mode: REVIEW）。`, context: 'style.md' },
-]
 
 const oneLine = s => String(s || '').replace(/\s*\n\s*/g, ' ').replace(/\|/g, '／').trim()
 const fmt = (f, i) => `${i + 1}. [${f.severity}] ${f.line} 行目（${f.aspect}）${f.summary}（理由: ${f.rationale}）`
 
-function reviewPrompt(id, path, contested, rv) {
+function reviewPrompt(id, path, contested) {
   return [
     `TargetFile: ${path}（full file）`,
     `要件 ID: ${id}`,
-    rv.standard,
-    `GoldfishContext: ${ROOT}\\.claude\\review\\${rv.context}（SDEngine の観点。基準に足す）、` +
+    STANDARD,
+    `GoldfishContext: ${ROOT}\\.claude\\review\\design.md（SDEngine の観点。基準に足す）、` +
       `${ROOT}\\work\\実装計画\\README.md の「詳細」の決まり、TargetFile がリンクする仕様書のその要件の節。`,
     '指摘は日本語で書く。aspect には、当たった観点の見出し（基準のファイルの見出しか、egm の基準の項目）を書く。',
     '重さは Blocker（このままでは実装者が誤った物を作るか、決めごとを任される）、Major（漏れや曖昧さで、実装の質が下がる）、Nit（書き方）。',
@@ -110,16 +106,12 @@ async function reviewOne({ id, rel }) {
   const fixedLog = []
   let contested = []
   let questions = 0
-  let reviewers = REVIEWERS
   for (let round = 0; ; round++) {
-    const rs = await parallel(reviewers.map(rv => () => agent(reviewPrompt(id, path[0], contested, rv),
-      { agentType: rv.type, schema: FINDINGS_SCHEMA, phase: 'レビュー', label: `${rv.type.split('-').pop()}:${id}${round ? ` ${round + 1} 回目` : ''}`, model: 'opus', effort: 'medium' })))
-    if (rs.some(r => !r)) return `${id} | 中断 | ${round + 1} | レビュー役が返事を返さなかった`
-    const isHeavy = f => f.severity !== 'Nit'
-    const heavy = rs.flatMap((r, i) => r.findings.filter(isHeavy).map(f => ({ ...f, gate: !!reviewers[i].gate })))
-    // 重い指摘を出さなかったレビュー役は、次の回に動かさない。計画を読み直すたびに、使用量が増えるため
-    reviewers = reviewers.filter((rv, i) => rv.gate && rs[i].findings.some(isHeavy))
-    const lastFix = !reviewers.length || round + 1 >= MAX_REVIEWS
+    const r = await agent(reviewPrompt(id, path[0], contested),
+      { agentType: REVIEWER, schema: FINDINGS_SCHEMA, phase: 'レビュー', label: `review:${id}${round ? ` ${round + 1} 回目` : ''}`, model: 'opus', effort: 'medium' })
+    if (!r) return `${id} | 中断 | ${round + 1} | レビュー役が返事を返さなかった`
+    const heavy = r.findings.filter(f => f.severity !== 'Nit')
+    const lastFix = round + 1 >= MAX_REVIEWS
     if (!heavy.length) {
       await record(id, '済み', [`レビュー ${round + 1} 回。`, ...fixedLog].join(' '))
       return `${id} | 済み | ${round + 1} | 直した ${fixedLog.length} 件${questions ? `、確認したいこと ${questions} 件` : ''}`
@@ -135,7 +127,7 @@ async function reviewOne({ id, rel }) {
     questions += fx.results.filter(x => x.action === '確認したいこと').length
     if (lastFix) {
       const handled = new Set(fx.results.filter(x => x.action !== '反論').map(x => x.index))
-      const left = heavy.filter((f, i) => f.gate && !handled.has(i + 1))
+      const left = heavy.filter((f, i) => !handled.has(i + 1))
       if (left.length) {
         await record(id, '残った', [`レビュー ${round + 1} 回。直し役が直さなかった重い指摘が残った。`, ...left.map(fmt)].join(' '))
         return `${id} | 残った | ${round + 1} | 重い指摘 ${left.length} 件: ${oneLine(left.map(f => f.summary).join('。'))}`
@@ -143,8 +135,7 @@ async function reviewOne({ id, rel }) {
       await record(id, '済み', [`レビュー ${round + 1} 回。最後の直しはレビューしていない。`, ...fixedLog].join(' '))
       return `${id} | 済み | ${round + 1} | 直した ${fixedLog.length} 件${questions ? `、確認したいこと ${questions} 件` : ''}。最後の直しはレビューしていない`
     }
-    // 次の回に egm-style は動かないので、文体への反論は渡さない
-    contested = fx.results.filter(x => x.action === '反論' && heavy[x.index - 1]?.gate).map(x => `- ${oneLine(byIndex(x.index))}: ${oneLine(x.detail)}`)
+    contested = fx.results.filter(x => x.action === '反論').map(x => `- ${oneLine(byIndex(x.index))}: ${oneLine(x.detail)}`)
   }
 }
 
