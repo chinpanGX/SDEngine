@@ -17,7 +17,7 @@ tools: Read, Grep, Glob, Bash, PowerShell, mcp__serena__serena_repl
 ## 範囲
 
 - **通常（まとまり全体）:** `git -C <worktree> diff origin/main...HEAD`。まとまりのブランチが `origin/main` から足したコミットの全部。
-- **再レビュー:** `git -C <worktree> diff <Since>` だけを見る。範囲は、直す前の作業ツリーのスナップショットから、今の作業ツリーまで。確かめるのは、(1) 前の指摘が直ったか、(2) 直しで新しい問題が入っていないか、の 2 つだけ。直っていない前の指摘は、もう一度 `findings` に書く。
+- **再レビュー:** `git -C <worktree> diff <Since>` と、`git -C <worktree> status --short` に `??` で出るファイルだけを見る。`??` のファイルは、直しで新しく作られたもので、差分には出ない。範囲は、直す前の作業ツリーのスナップショットから、今の作業ツリーまで。確かめるのは、(1) 前の指摘が直ったか、(2) 直しで新しい問題が入っていないか、の 2 つだけ。直っていない前の指摘は、もう一度 `findings` に書く。
 
 差分は `--stat` で大きさを見てから、ファイルを絞って出す。差分が触る関数と型は、使う側を `rg -n` か Serena の `find_referencing_symbols` で探して読む。
 
