@@ -1,5 +1,5 @@
 # 実装計画のまとまりを、済んだかどうかで 実装計画/未完了/ と 実装計画/完了/ に分けて置く。どこまで済んだかを、ファイルを開かずにフォルダで見分けるため。
-# 表の行が 1 つ以上あり、全行が「検証済み」か「承認済み」のまとまりは 完了/、ほかは 未完了/ に置く。まとまりのファイル（NN_名前.md）と、要件ごとの作業の計画のフォルダ（NN_名前/）を一緒に移す。
+# 表の行が 1 つ以上あり、全行が「検証済み」か「承認済み」のまとまりは 完了/、ほかと 00 は 未完了/ に置く。まとまりのファイル（NN_名前.md）と、要件ごとの作業の計画のフォルダ（NN_名前/）を一緒に移す。
 # 移したら、work の文書（1次情報/ も、リンク先だけは直してよいので含む）の中の、移したものへのリンクと、移したファイルからのリンクを直し、index.md を作り直して、work にコミットする。
 # 実行: pwsh -NoProfile -File Tools/Docs/Sync-PlanFolders.ps1 [-NoCommit] [-DryRun] [-WorkRoot <フォルダ>]
 #   -NoCommit: 移してリンクを直すが、コミットしない
@@ -21,7 +21,8 @@ $names = [System.Collections.Generic.List[string]]::new()
 $groups = @(Get-ChildItem -LiteralPath $planDir -File -Filter *.md | Where-Object Name -match '^\d{2}_') + @(Get-PlanGroupFiles $planDir)
 foreach ($f in $groups) {
     $states = @(Read-DocLines $f.FullName | ForEach-Object { if ($_ -match $rowRe) { $Matches.state } })
-    $done = $states.Count -gt 0 -and -not ($states | Where-Object { $_ -notin '検証済み', '承認済み' })
+    # 00（全体を通して守るもの）は、どのまとまりを作るときにも読むので、全行が済んでも移さない
+    $done = $f.Name -notmatch '^00_' -and $states.Count -gt 0 -and -not ($states | Where-Object { $_ -notin '検証済み', '承認済み' })
     $to = Join-Path $planDir $(if ($done) { '完了' } else { '未完了' })
     if ($f.DirectoryName -eq $to) { continue }
     $moves.Add([pscustomobject]@{ Old = $f.FullName; New = Join-Path $to $f.Name })
