@@ -1,0 +1,15 @@
+{
+  "kind": "editor",
+  "project": "Tests/Data/EditorPanels",
+  "width": 292,
+  "height": 402,
+  "variants": [
+    {
+      "name": "default",
+      "scene": "Tests/Data/EditorPanels/Assets/Scenes/panels.scene",
+      "panel": "Hierarchy",
+      "expand": ["Environment"],
+      "select": "Directional Light"
+    }
+  ]
+}

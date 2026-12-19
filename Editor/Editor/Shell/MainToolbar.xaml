@@ -1,0 +1,142 @@
+<UserControl x:Class="SDEngine.Editor.Shell.MainToolbar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:SDEngine.Editor"
+             xmlns:shell="clr-namespace:SDEngine.Editor.Core.Shell;assembly=Editor.Core"
+             xmlns:themes="clr-namespace:SDEngine.Editor.Themes">
+    <UserControl.Resources>
+        <local:EnumEqualsConverter x:Key="EnumEquals" />
+        <FontFamily x:Key="IconFont">/Fonts/#Material Symbols Outlined</FontFamily>
+
+        <!-- アイコンだけのツールバーのボタン。名前はツールチップに出す -->
+        <Style x:Key="IconText" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ToolRadio" TargetType="RadioButton" BasedOn="{StaticResource {x:Static ToolBar.RadioButtonStyleKey}}">
+            <Setter Property="MinWidth" Value="26" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Margin" Value="1,0" />
+        </Style>
+        <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource {x:Static ToolBar.ButtonStyleKey}}">
+            <Setter Property="MinWidth" Value="26" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Margin" Value="1,0" />
+        </Style>
+        <!-- ツールバーのグループの間の区切り -->
+        <Style x:Key="ToolbarDivider" TargetType="Border">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Margin" Value="6,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource BorderColorBrush}" />
+        </Style>
+    </UserControl.Resources>
+    <!-- 再生のグループを窓の中央に置くため、ToolBarTray に入れずに幅いっぱいに広げ、中身は 3 列の Grid に並べる -->
+    <ToolBar AutomationProperties.AutomationId="MainToolbar">
+        <ToolBar.Template>
+            <ControlTemplate TargetType="ToolBar">
+                <Border Background="{TemplateBinding Background}" Padding="4,2">
+                    <ItemsPresenter />
+                </Border>
+            </ControlTemplate>
+        </ToolBar.Template>
+        <ToolBar.ItemsPanel>
+            <ItemsPanelTemplate>
+                <Grid />
+            </ItemsPanelTemplate>
+        </ToolBar.ItemsPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal">
+                <RadioButton Style="{StaticResource ToolRadio}" GroupName="Tool" ToolTip="Hand (Q)"
+                             AutomationProperties.AutomationId="Tool.Hand" AutomationProperties.Name="Hand"
+                             Command="{Binding SelectToolCommand}"
+                             CommandParameter="{x:Static shell:TransformTool.Hand}"
+                             IsChecked="{Binding Tools.Current, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Hand}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE764;" />
+                </RadioButton>
+                <RadioButton Style="{StaticResource ToolRadio}" GroupName="Tool" ToolTip="Move (W)"
+                             AutomationProperties.AutomationId="Tool.Move" AutomationProperties.Name="Move"
+                             Command="{Binding SelectToolCommand}"
+                             CommandParameter="{x:Static shell:TransformTool.Move}"
+                             IsChecked="{Binding Tools.Current, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Move}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE89F;" />
+                </RadioButton>
+                <RadioButton Style="{StaticResource ToolRadio}" GroupName="Tool" ToolTip="Rotate (E)"
+                             AutomationProperties.AutomationId="Tool.Rotate" AutomationProperties.Name="Rotate"
+                             Command="{Binding SelectToolCommand}"
+                             CommandParameter="{x:Static shell:TransformTool.Rotate}"
+                             IsChecked="{Binding Tools.Current, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Rotate}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE41A;" />
+                </RadioButton>
+                <RadioButton Style="{StaticResource ToolRadio}" GroupName="Tool" ToolTip="Scale (R)"
+                             AutomationProperties.AutomationId="Tool.Scale" AutomationProperties.Name="Scale"
+                             Command="{Binding SelectToolCommand}"
+                             CommandParameter="{x:Static shell:TransformTool.Scale}"
+                             IsChecked="{Binding Tools.Current, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Scale}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE85B;" />
+                </RadioButton>
+                <Border Style="{StaticResource ToolbarDivider}" />
+                <RadioButton Style="{StaticResource ToolRadio}" GroupName="Pivot" ToolTip="Pivot"
+                             AutomationProperties.AutomationId="Pivot.Pivot" AutomationProperties.Name="Pivot"
+                             Command="{Binding SelectPivotCommand}"
+                             CommandParameter="{x:Static shell:PivotMode.Pivot}"
+                             IsChecked="{Binding Tools.Pivot, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Pivot}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xF14D;" />
+                </RadioButton>
+                <RadioButton Style="{StaticResource ToolRadio}" GroupName="Pivot" ToolTip="Center"
+                             AutomationProperties.AutomationId="Pivot.Center" AutomationProperties.Name="Center"
+                             Command="{Binding SelectPivotCommand}"
+                             CommandParameter="{x:Static shell:PivotMode.Center}"
+                             IsChecked="{Binding Tools.Pivot, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Center}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE3B4;" />
+                </RadioButton>
+                <RadioButton Style="{StaticResource ToolRadio}" GroupName="Space" ToolTip="Global"
+                             AutomationProperties.AutomationId="Space.Global" AutomationProperties.Name="Global"
+                             Command="{Binding SelectSpaceCommand}"
+                             CommandParameter="{x:Static shell:ToolSpace.Global}"
+                             IsChecked="{Binding Tools.Space, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Global}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE80B;" />
+                </RadioButton>
+                <RadioButton Style="{StaticResource ToolRadio}" GroupName="Space" ToolTip="Local"
+                             AutomationProperties.AutomationId="Space.Local" AutomationProperties.Name="Local"
+                             Command="{Binding SelectSpaceCommand}"
+                             CommandParameter="{x:Static shell:ToolSpace.Local}"
+                             IsChecked="{Binding Tools.Space, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Local}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE84D;" />
+                </RadioButton>
+                <Border Style="{StaticResource ToolbarDivider}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Style="{StaticResource ToolButton}" ToolTip="Play" Command="{Binding Playback.PlayCommand}"
+                        themes:ToolHighlight.IsOn="{Binding Playback.IsPlayHighlighted}"
+                        AutomationProperties.AutomationId="Playback.Play" AutomationProperties.Name="Play">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE037;" />
+                </Button>
+                <Button Style="{StaticResource ToolButton}" ToolTip="Pause" Command="{Binding Playback.PauseCommand}"
+                        themes:ToolHighlight.IsOn="{Binding Playback.IsPauseHighlighted}"
+                        AutomationProperties.AutomationId="Playback.Pause" AutomationProperties.Name="Pause">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE034;" />
+                </Button>
+                <Button Style="{StaticResource ToolButton}" ToolTip="Step" Command="{Binding Playback.StepCommand}"
+                        AutomationProperties.AutomationId="Playback.Step" AutomationProperties.Name="Step">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE044;" />
+                </Button>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Border Style="{StaticResource ToolbarDivider}" />
+                <TextBlock Text="Time Scale" VerticalAlignment="Center" Margin="8,0,4,0" />
+                <TextBox Style="{StaticResource {x:Static ToolBar.TextBoxStyleKey}}" Width="48" VerticalAlignment="Center" AutomationProperties.AutomationId="Playback.TimeScale"
+                         ToolTip="Time Scale (0 - 4)"
+                         Text="{Binding Playback.TimeScale, Mode=TwoWay, StringFormat=0.##, UpdateSourceTrigger=LostFocus}" />
+            </StackPanel>
+        </Grid>
+    </ToolBar>
+</UserControl>

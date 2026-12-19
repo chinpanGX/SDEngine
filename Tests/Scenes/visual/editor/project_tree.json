@@ -1,0 +1,16 @@
+{
+  "kind": "editor",
+  "project": "Tests/Data/EditorVisual",
+  "width": 973,
+  "height": 300,
+  "variants": [
+    {
+      "name": "default",
+      "scene": "Tests/Data/EditorVisual/Assets/Scenes/EditorVisual.scene",
+      "panel": "Project",
+      "element": "Project_Tree",
+      "expand": ["Assets/Characters"],
+      "select": "Assets/Materials"
+    }
+  ]
+}

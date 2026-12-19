@@ -14,8 +14,9 @@ $planDir = Join-Path $root '実装計画'
 if (-not (Test-Path -LiteralPath $planDir)) { Write-Output '実装計画のフォルダが無い: work/実装計画/'; exit 1 }
 
 # 見出しの次の行から、次の見出しまで。項目は「- 」か「1. 」で始まる行（字下げした続きの行は数えない）。
+# 「なし。」だけの行は、確認することが無い印なので数えない。「なし（補足）」は、補足を読む必要があるので数える。
 $headingRe = '^###\s*確認したいこと'
-$itemRe = '^(?:-|\d+\.)\s+(?<text>.+)$'
+$itemRe = '^(?:-|\d+\.)\s+(?!\s*なし。?\s*$)(?<text>.+)$'
 
 $total = 0
 foreach ($dir in (Get-PlanGroupDirs $planDir)) {
