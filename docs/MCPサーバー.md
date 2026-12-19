@@ -1,6 +1,6 @@
 # MCP サーバー
 
-SDEngine の MCP サーバー（`Editor.Mcp.exe`）は、AI の道具（Claude Code など）からシーンやアセットを操作するためのものです。`Editor.Cli` の命令を、1 つずつ MCP のツールとして出します。ファイルだけを読み書きします。動いているエディタには命令を送りません。エディタで同じシーンを開いているときは、エディタで開き直してください。
+SDEngine の MCP サーバー（`Editor.Mcp.exe`）は、AI の道具（Claude Code など）からシーンやアセットを操作するためのものです。`Editor.Cli` の命令を、1 つずつ MCP のツールとして出します。`editor_open` はエディタを起動します。ほかのツールは、エディタを起動しません。動いているエディタには命令を送りません。エディタで同じシーンを開いているときは、エディタで開き直してください。
 
 ## ビルドする
 
@@ -9,9 +9,12 @@ SDEngine の MCP サーバー（`Editor.Mcp.exe`）は、AI の道具（Claude C
 ```powershell
 pwsh -NoProfile -File Tools/sd.ps1 build -Project Editor.Mcp
 pwsh -NoProfile -File Tools/sd.ps1 build -Project Runtime
+pwsh -NoProfile -File Tools/sd.ps1 build -Project Editor
 ```
 
 `render` のツールは、`Editor.Mcp.exe` と同じフォルダーの `Runtime.exe` を使います。そのため、`Runtime` もビルドしてください。
+
+`editor_open` のツールは、`Editor.Mcp.exe` と同じフォルダーの `Editor.exe` を使います。そのため、`Editor` もビルドしてください。
 
 ## Claude Code に登録する
 
@@ -57,6 +60,7 @@ claude mcp add sdengine -- "<一式>\Editor.Mcp.exe" --project "$PWD"
 | `prefab create` | `prefab_create` |
 | `asset create` | `asset_create` |
 | `asset rename` | `asset_rename` |
+| `editor open` | `editor_open` |
 
 ツールの引数は、命令の引数とオプションと同じです。すべてのツールに `out` があります。`out` を指定すると、元のファイルを変えずに、結果をそのファイルに書きます。命令の一覧と説明は、`Editor.Cli.exe help` で確かめられます。
 
@@ -69,6 +73,18 @@ claude mcp add sdengine -- "<一式>\Editor.Mcp.exe" --project "$PWD"
 渡した `name` は、`asset_create` が C++ の識別子に直します。例えば、`Player Health` は `PlayerHealth` になります。使える文字が 1 つも無いときは、`NewComponent` か `NewSystem` の名前で作ります。作った名前は、結果の `path` で分かります。
 
 `component` の結果の `path` と `guid` は、`.h` のものです。`.cpp` は、同じフォルダーに同じ名前でできます。`system` では `.cpp` だけができ、`path` と `guid` も `.cpp` のものです。
+
+## エディタを開く
+
+`editor_open` は、`Editor.exe` を起動します。エディタの終わりを待たずに、`started` と `pid` を返します。`started` は、起動したかどうかです。`pid` は、エディタのプロセスの ID です。
+
+同じパスの `Editor.exe` が動いていれば、起動しません。このときは、`started` が偽になり、`pid` は動いているエディタのものになります。
+
+`Editor.exe` が開くプロジェクトは、`Editor.exe` のフォルダーから上へ `SDEngine.slnx` を探したフォルダーです。そのフォルダーとサーバーの `--project` が違うと、失敗します。エディタが動いていても、失敗します。
+
+配る一式を `SDEngine.slnx` の無い場所に置くと、失敗します。
+
+`out` は、結果に影響しません。
 
 ## render の画像
 
