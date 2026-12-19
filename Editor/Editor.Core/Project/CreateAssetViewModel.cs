@@ -29,20 +29,22 @@ public sealed class CreateAssetViewModel
         _factory = factory;
         _project = project;
         _selection = selection;
-        Items =
-        [
-            new(AssetKind.Scene, "Scene"),
-            new(AssetKind.VolumeProfile, "Volume Profile"),
-            new(AssetKind.Material, "Material"),
-            new(AssetKind.ScriptComponent, "Component", "Script"),
-            new(AssetKind.ScriptSystem, "System", "Script"),
-            new(AssetKind.InputManager, "Input Manager"),
-        ];
         CreateCommand = new RelayCommand<AssetKind>(kind => Execute(kind));
     }
 
-    /// <summary>メニューの項目（並びの順）。</summary>
-    public IReadOnlyList<CreateAssetItem> Items { get; }
+    /// <summary>メニューの項目（並びの順）。メインメニューは、プロジェクトを開くより前に作るので、インスタンスが無くても読めるようにする。</summary>
+    public static IReadOnlyList<CreateAssetItem> AllItems { get; } =
+    [
+        new(AssetKind.Scene, "Scene"),
+        new(AssetKind.VolumeProfile, "Volume Profile"),
+        new(AssetKind.Material, "Material"),
+        new(AssetKind.ScriptComponent, "Component", "Script"),
+        new(AssetKind.ScriptSystem, "System", "Script"),
+        new(AssetKind.InputManager, "Input Manager"),
+    ];
+
+    /// <summary><see cref="AllItems"/> と同じ。</summary>
+    public IReadOnlyList<CreateAssetItem> Items => AllItems;
 
     /// <summary>引数は <see cref="AssetKind"/>。</summary>
     public IRelayCommand<AssetKind> CreateCommand { get; }

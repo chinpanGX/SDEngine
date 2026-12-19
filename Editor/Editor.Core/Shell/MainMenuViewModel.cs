@@ -1,11 +1,12 @@
 using SDEngine.Editor.Core.Layout;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Registration;
 
 namespace SDEngine.Editor.Core.Shell;
 
 /// <summary>
-/// 最上位の 7 つ（File / Edit / Assets / GameObject / Component / Window / Help）と中の項目。
-/// Assets、Component は、あとの機能が項目を足す。GameObject は、作成メニューの項目を並べる。
+/// 最上位の 6 つ（File / Edit / Assets / GameObject / Window / Help）と中の項目。
+/// Assets には、Project の Create と同じ項目を並べる。GameObject は、作成メニューの項目を並べる。
 /// Window には、登録したパネルを並べる。
 /// </summary>
 public sealed class MainMenuViewModel
@@ -40,9 +41,11 @@ public sealed class MainMenuViewModel
                 new MenuItemViewModel("Delete", commands.Delete, "Delete"),
                 new MenuItemViewModel("Rename", commands.Rename, "F2"),
             ]),
-            new MenuItemViewModel("Assets"),
+            new MenuItemViewModel("Assets", children:
+            [
+                new MenuItemViewModel("Create", children: CreateAssetItems(commands)),
+            ]),
             new MenuItemViewModel("GameObject", children: gameObjectItems),
-            new MenuItemViewModel("Component"),
             new MenuItemViewModel("Window", children:
             [
                 .. panels.Where(panel => panel.Id != PanelIds.Lighting).Select(panel => CreatePanelItem(commands, panel)),
@@ -55,6 +58,17 @@ public sealed class MainMenuViewModel
                 new MenuItemViewModel("About", commands.About),
             ]),
         ]);
+    }
+
+    // Group のある項目は、その名前の入れ子にまとめる。並びは、はじめに出てきた順。
+    private static IReadOnlyList<MenuItemViewModel> CreateAssetItems(IShellCommands commands)
+    {
+        MenuItemViewModel Leaf(CreateAssetItem item) => new(item.Header, commands.CreateAsset(item.Kind));
+        return
+        [
+            .. CreateAssetViewModel.AllItems.GroupBy(item => item.Group ?? item.Header).Select(group =>
+                group.First().Group is null ? Leaf(group.First()) : new MenuItemViewModel(group.Key, children: [.. group.Select(Leaf)])),
+        ];
     }
 
     // Rendering Debugger は、下段のタブのほかに別ウィンドウでも開けるので、専用のコマンドにつなぐ。

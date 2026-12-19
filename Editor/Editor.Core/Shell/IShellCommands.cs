@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
+using SDEngine.Editor.Core.Assets;
 
 namespace SDEngine.Editor.Core.Shell;
 
@@ -44,6 +45,9 @@ public interface IShellCommands
     /// <summary>Window メニューの登録したパネルの項目。開いていれば前に出し、閉じていればフロートで出す。</summary>
     ICommand OpenPanel(string panelId);
 
+    /// <summary>Assets > Create の項目。Project の Create と同じく、今開いているフォルダにアセットを作る。</summary>
+    ICommand CreateAsset(AssetKind kind);
+
     ICommand About { get; }
 }
 
@@ -75,6 +79,8 @@ public class UnavailableShellCommands : IShellCommands
     public virtual ICommand About { get; } = Unavailable();
 
     public virtual ICommand OpenPanel(string panelId) => Unavailable();
+
+    public virtual ICommand CreateAsset(AssetKind kind) => Unavailable();
 
     private static RelayCommand Unavailable()
     {

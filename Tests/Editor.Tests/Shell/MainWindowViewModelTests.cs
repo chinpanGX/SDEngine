@@ -15,7 +15,7 @@ public sealed class MainWindowViewModelTests
         Assert.Same(window.Tools, window.Toolbar.Tools);
         window.Tools.SelectTool(TransformTool.Scale);
         Assert.Equal(GizmoTool.Scale, channel.LastSent<SetTool>().Tool);
-        Assert.Equal(7, window.Menu.Items.Count);
+        Assert.Equal(6, window.Menu.Items.Count);
         Assert.Equal("Runtime: Stopped", window.StatusBar.ConnectionText);
     }
 }

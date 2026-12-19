@@ -287,6 +287,7 @@ public partial class MainWindow : Window
         {
             assetFactory = new AssetFactory(database, schema);
             project.CreateAsset = new CreateAssetViewModel(assetFactory, project, assetSelection);
+            shellCommands.AttachCreateAsset(project.CreateAsset);
             project.PrefabCreator = new PrefabCreator(Scene, UndoStack, database, schema, new MessageBoxPrefabCreateChoice(this), WriteWarning);
         }
         // ファイル監視とホットリロード:Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して

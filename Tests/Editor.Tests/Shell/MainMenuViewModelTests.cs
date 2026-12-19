@@ -11,11 +11,38 @@ namespace SDEngine.Editor.Tests.Shell;
 public sealed class MainMenuViewModelTests
 {
     [Fact]
-    public void TopLevelMenusAreTheSevenUnityMenus()
+    public void TopLevelMenusAreTheSixMenus()
     {
         var menu = MainMenuViewModel.Create(new FakeShellCommands(), FakeShellCommands.SamplePanels);
-        Assert.Equal(["File", "Edit", "Assets", "GameObject", "Component", "Window", "Help"],
+        Assert.Equal(["File", "Edit", "Assets", "GameObject", "Window", "Help"],
                      menu.Items.Select(item => item.Header));
+    }
+
+    // 期待値は直書きする。メニューは AllItems から作るので、AllItems から取ると項目の欠けや順の誤りを見つけられない。
+    [Fact]
+    public void AssetsCreateListsTheProjectCreateItemsInOrder()
+    {
+        var assets = MainMenuViewModel.Create(new FakeShellCommands(), FakeShellCommands.SamplePanels).Items.Single(item => item.Header == "Assets");
+
+        var create = Assert.Single(assets.Children);
+        Assert.Equal("Create", create.Header);
+        Assert.Equal(["Scene", "Volume Profile", "Material", "Script", "Input Manager"], create.Children.Select(item => item.Header));
+        Assert.Equal(["Component", "System"], create.Children.Single(item => item.Header == "Script").Children.Select(item => item.Header));
+    }
+
+    [Fact]
+    public void AssetsCreateItemsAreUnavailableBeforeAttach()
+    {
+        var assets = MainMenuViewModel.Create(new UnavailableShellCommands(), FakeShellCommands.SamplePanels).Items.Single(item => item.Header == "Assets");
+
+        var create = Assert.Single(assets.Children);
+        var leaves = create.Children.SelectMany(item => item.Children.Count == 0 ? [item] : item.Children).ToList();
+        Assert.Equal(6, leaves.Count);
+        Assert.All(leaves, leaf =>
+        {
+            Assert.NotNull(leaf.Command);
+            Assert.False(leaf.Command.CanExecute(null), leaf.Header);
+        });
     }
 
     [Fact]

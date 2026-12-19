@@ -1,4 +1,5 @@
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
 using SDEngine.Editor.UiTests.SceneView;
 using Xunit;
@@ -8,19 +9,20 @@ namespace SDEngine.Editor.UiTests.Shell;
 // メニュー・ツールバー・ステータスバーの補助:XAML の結び付けの確認。本物の Editor.exe を起動する（L2）。
 public class MainWindowUiTests
 {
-    private static readonly string[] s_menus = ["File", "Edit", "Assets", "GameObject", "Component", "Window", "Help"];
+    private static readonly string[] s_menus = ["File", "Edit", "Assets", "GameObject", "Window", "Help"];
 
     [DesktopFact]
-    public void SevenMenusAndToolbarButtonsAreFoundAndMoveButtonSelectsOnlyMove()
+    public void SixMenusAndToolbarButtonsAreFoundAndMoveButtonSelectsOnlyMove()
     {
         using var settings = TempFolder.Create();
         using var app = EditorApp.Launch(settings.Path);
         var window = app.MainWindow;
 
-        foreach (var menu in s_menus)
-        {
-            Assert.NotNull(window.FindFirstDescendant(cf => cf.ByAutomationId($"Menu.{menu}")));
-        }
+        var mainMenu = window.FindFirstDescendant(cf => cf.ByAutomationId("MainMenu"));
+        Assert.NotNull(mainMenu);
+        Assert.Equal(
+            s_menus.Select(menu => $"Menu.{menu}"),
+            mainMenu.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem)).Select(item => item.AutomationId));
 
         string[] tools = ["Hand", "Move", "Rotate", "Scale"];
         foreach (var tool in tools)
