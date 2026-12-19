@@ -393,7 +393,7 @@ public partial class MainWindow : Window
         BindFileMenuGestures(viewModel.Menu);
     }
 
-    // 表の 11 個を、窓の InputBindings にする。Q / W / E / R、F、F2、Delete は、文字の入力と区別が付かないので、入力欄にフォーカスがあるあいだは受けない。
+    // 表の 11 個を、窓の InputBindings にする。Q / W / E / R、F、F2、Delete は、文字の入力と区別が付かないので、入力欄から来たキーは受けない。
     private void BindShortcuts(ShortcutMap map)
     {
         foreach (var (chord, command) in map.Commands)
@@ -406,8 +406,10 @@ public partial class MainWindow : Window
             var modifiers = (chord.Ctrl ? ModifierKeys.Control : ModifierKeys.None)
                 | (chord.Shift ? ModifierKeys.Shift : ModifierKeys.None)
                 | (chord.Alt ? ModifierKeys.Alt : ModifierKeys.None);
-            // 修飾キーの無いキーは、KeyGesture の規則（Ctrl か Alt が要る）に合わないので、Key と Modifiers で作る。
-            InputBindings.Add(new KeyBinding { Command = chord.HasCommandModifier ? command : new TextInputGuardCommand(command), Key = key, Modifiers = modifiers });
+            // KeyBinding は、入力欄から来たキーも処理済みにする。そのため、修飾キーの無いキーは、入力欄を外す PlainKeyGesture で受ける。
+            InputBindings.Add(chord.HasCommandModifier
+                ? new KeyBinding { Command = command, Key = key, Modifiers = modifiers }
+                : new InputBinding(command, new PlainKeyGesture(key)));
         }
     }
 
