@@ -56,6 +56,8 @@ namespace SDEngine
         {
             std::vector<Variant> variants;
             std::vector<Response> responses;
+            // エディタのパネルの項目。描画のパラメータを持たないので、応答の検査をしない。
+            bool is_editor = false;
         };
 
         struct Shot
@@ -110,20 +112,42 @@ namespace SDEngine
             try
             {
                 const auto item = nlohmann::json::parse(*item_text);
-                const std::filesystem::path regions_path = repo_root / item.at("regions").get<std::string>();
-                const auto regions_text = ReadTextFile(regions_path);
-                if (!regions_text)
+                Plan plan;
+                if (const auto kind = item.find("kind"); kind != item.end())
                 {
-                    return std::unexpected(regions_text.error());
+                    // 知らない kind をランタイムの項目として読むと、書き誤りが別の判定になる。
+                    if (!kind->is_string() || kind->get<std::string>() != "editor")
+                    {
+                        return std::unexpected("項目の kind は editor だけを受ける");
+                    }
+                    // 黙って捨てると、応答の検査をしたつもりの項目ができる。
+                    for (const char* key : {"regions", "responses"})
+                    {
+                        if (item.contains(key))
+                        {
+                            return std::unexpected(std::format("kind が editor の項目に {} は置けない", key));
+                        }
+                    }
+                    plan.is_editor = true;
                 }
-                const auto regions = nlohmann::json::parse(*regions_text);
+                std::filesystem::path regions_path;
+                nlohmann::json regions;
+                if (!plan.is_editor)
+                {
+                    regions_path = repo_root / item.at("regions").get<std::string>();
+                    const auto regions_text = ReadTextFile(regions_path);
+                    if (!regions_text)
+                    {
+                        return std::unexpected(regions_text.error());
+                    }
+                    regions = nlohmann::json::parse(*regions_text);
+                }
                 const auto tolerances = nlohmann::json::parse(*tolerances_text);
                 // 画像ごとの違いは、画像ごとのシーンのファイルに持つ。値の上書きは、エディタの保存と読み込みを通らない。
                 if (item.contains("scene"))
                 {
                     return std::unexpected("項目に共通の scene は置けない。variants ごとに scene を持つ");
                 }
-                Plan plan;
                 for (const auto& variant_json : item.at("variants"))
                 {
                     if (variant_json.contains("overrides"))
@@ -155,7 +179,8 @@ namespace SDEngine
                         }
                     }
                 }
-                for (const auto& response_json : item.at("responses"))
+                const nlohmann::json no_responses = nlohmann::json::array();
+                for (const auto& response_json : plan.is_editor ? no_responses : item.at("responses"))
                 {
                     Response response;
                     response.metric = response_json.at("metric").get<std::string>();
@@ -236,7 +261,8 @@ namespace SDEngine
                     response.threshold = tolerance->at("value").get<float>();
                     plan.responses.push_back(std::move(response));
                 }
-                if (plan.variants.empty() || plan.responses.empty())
+                // ランタイムの項目の空の responses は、書き忘れとして断る。
+                if (plan.variants.empty() || (!plan.is_editor && plan.responses.empty()))
                 {
                     return std::unexpected("項目には、variants と responses が 1 つ以上要る");
                 }
@@ -467,7 +493,7 @@ namespace SDEngine
                                       {"values", std::move(values_json)}});
         }
 
-        const std::string_view response_result = is_response_passed ? "pass" : "fail";
+        const std::string_view response_result = plan->is_editor ? "none" : is_response_passed ? "pass" : "fail";
         const nlohmann::json result_json = {{"name", key},
                                             {"approved", is_approved},
                                             {"vrt", vrt},

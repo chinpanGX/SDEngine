@@ -20,6 +20,8 @@
     <ProjectReference Include="..\..\Editor\Editor.Core\Editor.Core.csproj" />
     <!-- Editor.exe を先にビルドするための参照。dll は参照しない（テストを WPF に依存させない） -->
     <ProjectReference Include="..\..\Editor\Editor\Editor.csproj" ReferenceOutputAssembly="false" />
+    <!-- VisualCapture.exe を先にビルドするための参照（エディタの見た目の項目のテストが起動する） -->
+    <ProjectReference Include="..\VisualCapture\VisualCapture.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <!-- S-01 の期待値は Editor.Tests と同じファイルを使う（二重に持たない） -->

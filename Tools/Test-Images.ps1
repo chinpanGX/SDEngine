@@ -14,6 +14,8 @@
 # Build\visual\<feature>\<item>\, then Runtime.exe --visual-item --visual-images compares each image with
 # Tests/Images/Visual/<feature>/<item>/ (VRT, tolerances in Tests/tolerances.json) and checks that the measured
 # region responds to the parameter. The line shows both: "vrt pass, response pass".
+# The items of editor/ (kind "editor") are images of editor panels: VisualCapture.exe draws the panel with WPF and
+# does not start Runtime.exe. They have no response check, so the line shows only "vrt pass".
 # Result kinds:
 #   PASS     the images are within the tolerances and the response check passed
 #   FAIL     an approved image differs, the response check failed, Debug Layer messages, a failed capture, or a crash
@@ -197,8 +199,9 @@ try {
         if ($code -eq 5) { $kind = 'SKIP'; $note = 'missing test data' }
         elseif (-not $report) { $kind = 'FAIL'; $note = "exit code $code" }
         else {
-            $note = "vrt $($report.vrt), response $($report.response)"
-            if ($report.response -ne 'pass' -or $report.debug_layer_messages -gt 0) { $kind = 'FAIL' }
+            $note = "vrt $($report.vrt)"
+            if ($report.response -ne 'none') { $note = "$note, response $($report.response)" }
+            if ($report.response -notin 'pass', 'none' -or $report.debug_layer_messages -gt 0) { $kind = 'FAIL' }
             elseif ($report.vrt -eq 'fail') { $kind = if ($report.approved -eq $true -or $refreshed) { 'FAIL' } else { 'CHANGED' } }
             elseif ($refreshed) { $kind = 'CHANGED'; $note = "$note, candidates replaced" }
             elseif ($report.vrt -eq 'new') { $kind = 'NEW' }

@@ -61,7 +61,7 @@ Tests/
   Runtime.Tests/              doctest の exe。ライブラリごとにフォルダを分ける
   Editor.Tests/               xUnit。フォルダはエディタの機能ごと
   Editor.UiTests/             UI 自動化（FlaUI）と、プロセスをまたぐ統合テスト（D-TST-09）
-  VisualCapture/              ビジュアルテストの撮り手の exe。エディタと同じ経路（SceneSerializer、Runtime.exe の editor モード、CaptureFrame）で画像を撮る。出力は Build/visualcapture/（D-TST-37）
+  VisualCapture/              ビジュアルテストの撮り手の exe。エディタと同じ経路（SceneSerializer、Runtime.exe の editor モード、CaptureFrame）で画像を撮る。出力は Build/visualcapture/（D-TST-37）。エディタの項目（`kind` が `editor`）は、`Editor` を参照し、パネルを WPF の `RenderTargetBitmap` で撮る
   Data/<機能>/                C++ と C# で共有するテスト用のデータ。Sponza/ の本体は Tools/GetSponza.ps1 で取り、Git に入れない。エディタの `AssetDatabase` と同じ形の `.meta` だけを入れる（D-TST-09、FR-ECS-04、D-ENG-74）
   Scenes/                     テストシーン（<名前>.scene。Unity と同じ YAML）（D-TST-09、D-ENG-59）
   Images/                     Visual/ にビジュアルテストの golden と manifest.json（D-TST-35）。Reference/ に SCGI の精度テストの基準の pfm（D-TST-40）
