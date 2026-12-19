@@ -56,8 +56,10 @@ if ($List) {
         $b = ((Invoke-Git $path @('branch', '--show-current')).Out | Select-Object -First 1)
         $head = ((Invoke-Git $path @('log', '-1', '--format=%h %cd %s', '--date=format:%m-%d %H:%M')).Out | Select-Object -First 1)
         $dirty = @((Invoke-Git $path @('status', '--porcelain')).Out | Where-Object { $_ }).Count
-        $state = if ($dirty -gt 0) { "busy: $dirty changed" } elseif ($merged -contains $b) { 'free (merged into main)' } else { 'clean' }
-        Write-Output ("slot {0}  {1}  [{2}]  {3}  {4}" -f $n, $path, $b, $state, $head)
+        # Finish-Group.ps1 leaves a detached HEAD after it deletes the merged branch.
+        $free = if ($b) { $merged -contains $b } else { (Invoke-Git $path @('merge-base', '--is-ancestor', 'HEAD', 'main')).Code -eq 0 }
+        $state = if ($dirty -gt 0) { "busy: $dirty changed" } elseif ($free) { 'free (merged into main)' } else { 'clean' }
+        Write-Output ("slot {0}  {1}  [{2}]  {3}  {4}" -f $n, $path, $(if ($b) { $b } else { 'detached' }), $state, $head)
     }
     exit 0
 }

@@ -63,7 +63,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 0. **まとまりのレビュー（D-PH-90）:** 要件ごとのレビューが全部済んだら、マージの前に 1 回、まとまり全体をレビューする。`sd-requirement` を `args: { ids: [<まとまりの要件 ID>,...], worktree, note: '続き: まとまりのレビュー: <ID>,<ID>,...' }` で起動する。Workflow は、`sd-group-reviewer`（Fable、effort xhigh）に、`origin/main` からのまとまりの差分全体を見せる。見るのは、要件をまたぐ影響、層の依存の向き、同じ処理の重複、使う側の取り残し、まとまりとしての抜け。重大と要修正は、実装者が直す。直したあと、もう一度レビューする（直しは 2 回まで）。返事は、§2 の 2 と同じに判定する。指摘が残っても、マージは止めない。残った指摘は、§4 の報告に書く。
 0.5. **脆弱性のスキャン（D-PH-91）:** まとまりのレビューのあと、マージの前に、`/security-scan` のスキルで、まとまりのブランチの変更をスキャンする。スクリプト `Tools/Invoke-SecurityScan.ps1 -WorkTree <worktree>` を、バックグラウンドで動かす。マージは待たずに進める。差分が攻撃を受けうる場所に触らなければ、スキャンせずに `SECURITY_SCAN SKIP` で終わる。見つかったものは、スクリプトがタスクにする。タスクは、定期テストの FAIL と同じに、関係する要件の `sd-requirement` の直しで直す（§0 の 6）。読むのは、最後の行 `SECURITY_SCAN <語>` だけ。
-1. **マージする:** `pwsh -NoProfile -File Tools/Finish-Group.ps1 -WorkTree <worktree>` を実行する（数秒で終わる）。スクリプトは、残ったレビューの確かめ（`origin/main..<ブランチ>` の `レビュー待ち:` の ID から `レビュー済み:` の ID を除く。D-PH-34）と、PR でのマージだけを行う。PR でのマージは、ブランチの push、PR の作成（同じブランチの開いた PR があれば使う）、`gh pr merge --merge`、ローカルの `main` の `git pull --ff-only origin main` の順（D-PH-83）。そのあと、`Tools/Docs/Complete-MergedTasks.ps1` で、ブランチのタスクを済みにする。`git pull` では、`post-merge` のフックがブランチの名前を取れないため。origin のブランチは消さない。全体のテスト（Debug の UI 自動化の全部、Release、画像テスト）は、マージを止めない。全体のテストは、平日 11:00 の定期テストで実行する（D-PH-76）。結果は、§0 の 6 で見る。進める役は、定期テストを起動しない。定期テストの結果が必要な場合は、平日 11:00 の回を待つ。`.claude/hooks/block-scheduled-tests.sh` が、Claude Code からの起動を止める。出力は、最後の行 `FINISH <語>` と終了コードで判定する:
+1. **マージする:** `pwsh -NoProfile -File Tools/Finish-Group.ps1 -WorkTree <worktree>` を実行する（数秒で終わる）。スクリプトは、残ったレビューの確かめ（`origin/main..<ブランチ>` の `レビュー待ち:` の ID から `レビュー済み:` の ID を除く。D-PH-34）と、PR でのマージだけを行う。PR でのマージは、ブランチの push、PR の作成（同じブランチの開いた PR があれば使う）、`gh pr merge --merge`、ローカルの `main` の `git pull --ff-only origin main` の順（D-PH-83）。そのあと、`Tools/Docs/Complete-MergedTasks.ps1` で、ブランチのタスクを済みにする。`git pull` では、`post-merge` のフックがブランチの名前を取れないため。最後に、マージしたブランチを origin とローカルから消す（D-PH-95）。worktree は、どのブランチにもいない状態で残る。`WARNING:` の行が出たら、消せなかったブランチを報告する。全体のテスト（Debug の UI 自動化の全部、Release、画像テスト）は、マージを止めない。全体のテストは、平日 11:00 の定期テストで実行する（D-PH-76）。結果は、§0 の 6 で見る。進める役は、定期テストを起動しない。定期テストの結果が必要な場合は、平日 11:00 の回を待つ。`.claude/hooks/block-scheduled-tests.sh` が、Claude Code からの起動を止める。出力は、最後の行 `FINISH <語>` と終了コードで判定する:
    - `0 MERGED`: 3 へ。
    - `3 REVIEW_PENDING`: 出力の ID をまとめて、`sd-requirement` を `args: { ids: [<ID>,...], worktree, note: '続き: まとめてレビュー: <ID>,<ID>,...' }` で 1 つ起動する。返事は、§2 の 2 と同じに判定する。終わったら、1 をやり直す。
    - `5 MERGE_CONFLICT`: PR は開いたまま。ローカルの `main` は変わっていない。2 の決まりで、ブランチの側で解く。
@@ -73,7 +73,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
    - docs だけの衝突は、両方の内容を残して直す（決定記録は両方の行を残す）。コードの衝突のうち、両方の変更の意図がはっきりしているものは、両方を残して解く。意図がはっきりしているものは、ビルドのファイル（`.vcxproj`、`.csproj`、`.slnx`）に両方が足したファイルの行と、別々の関数や項目を足しただけの所。解いたら、そのブランチで Debug の `RunTests.bat` を通してからコミットする（D-ENV-16）。同じ所を両方が違う形に書き換えていて、どちらを取るか決められない衝突は、マージを中止する。そして、報告して終わる。マージする前に、相手の worktree で `sd-requirement` が動いていないことを確かめる（作業中の worktree に `main` をマージしない）。
 3. マージ後、進める役は [利用者への画像承認の依頼](../../../work/実装計画/未完了/99_人の確認.md#利用者への画像承認の依頼) を実行する。対象がある場合は、一覧を利用者に渡す。返事は待たずに、4 と 5 へ進む。そして、次のまとまりに入る。返事が来たら、そのときに記録と差し戻し対応を行う（D-TST-26）。
 4. `main` で `Update-DocsIndex.ps1` と `Test-Docs.ps1` を実行する。そして、この判定で更新したマニフェスト、変更履歴、索引などを、まとめてコミットする。
-5. `git branch -d impl/<番号>`。worktree は消さない。次のまとまりで、`Use-Worktree.ps1` が別のブランチに切り替える（D-PH-43）。次のまとまりへ進む（§1）。
+5. ブランチは、1 のスクリプトが消している（D-PH-95）。worktree は消さない。次のまとまりで、`Use-Worktree.ps1` が別のブランチに切り替える（D-PH-43）。次のまとまりへ進む（§1）。
 
 ## 4. 最後に
 
