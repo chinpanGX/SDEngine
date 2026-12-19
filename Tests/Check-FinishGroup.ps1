@@ -7,6 +7,7 @@
 #   (6) origin でマージしたあとに fast-forward だけ失敗したら FINISH MAIN_BUSY（4）。やり直すと、PR を作らずに FINISH MERGED（0）
 #   (7) コミットの無いブランチは、マージ済みと扱わない。FINISH BAD_START（2）で、タスクを済みにしない
 #   (8) マージのあとに origin のブランチへ push されたコミットがあれば、origin のブランチを消さない
+#   (9) マージした要件のうち、レビューしたものだけを「検証済み」にする。条件未達のものは変えない
 # 本物の GitHub に触れないため、origin はローカルのフォルダ、gh は PATH の先頭に置いた gh.cmd にする。
 # 実行: pwsh -NoProfile -File Tests/Check-FinishGroup.ps1
 # 終了コード: 0 = 通った、1 = 食い違いがあった
@@ -235,7 +236,34 @@ try {
     $r = Invoke-Finish $f
     Check '(8)' ($r.Code -eq 0 -and $r.Last -eq 'FINISH MERGED') "終了コード 0 と FINISH MERGED でない（$($r.Code)、$($r.Last)）" $r
     Check '(8)' ((Get-OriginRef $f "refs/heads/$branch") -eq $late) 'マージしていないコミットのある origin の impl/x を消した' $r
-}
+
+    # (9) レビューした要件だけが「検証済み」になり、全部済んだまとまりが 完了/ に移る。状態の書き換えは本物のスクリプトで動かす
+    $f = New-Fixture 'plans' 'レビュー済み: FR-A, FR-B
+
+レビュー済み: FR-C'
+    foreach ($n in 'DocsLib.ps1', 'Set-PlanStatus.ps1', 'Sync-PlanFolders.ps1', 'Update-DocsIndex.ps1', 'Complete-MergedPlans.ps1') {
+        Copy-Item -LiteralPath (Join-Path $root "Tools/Docs/$n") -Destination (Join-Path $f.Repo "Tools/Docs/$n")
+    }
+    $work = Join-Path $f.Repo 'work'
+    $open = Join-Path $work '実装計画/未完了'
+    New-Item -ItemType Directory -Path $open, (Join-Path $work '仕様書') | Out-Null
+    $head = "| 機能名 | ID | 仕様書 | 補足 | 状態 |`n|---|---|---|---|---|`n"
+    [System.IO.File]::WriteAllText((Join-Path $open '01_済み.md'), $head + "| A | FR-A | x | あと | 実装済み・未検証 |`n")
+    [System.IO.File]::WriteAllText((Join-Path $open '02_途中.md'), $head + "| B | FR-B | x | 条件未達: 精度 | 実装済み・未検証 |`n| C | FR-C | x | | 実装済み・未検証 |`n| D | FR-D | x | | 実装済み・未検証 |`n")
+    Invoke-Git $f.Repo init -q -b main $work | Out-Null
+    Invoke-Git $work config core.hooksPath .no-hooks | Out-Null
+    Invoke-Git $work config core.quotepath false | Out-Null
+    Invoke-Git $work add -A | Out-Null
+    Invoke-Git $work commit -q -m 'base' | Out-Null
+    $r = Invoke-Finish $f
+    Check '(9)' ($r.Code -eq 0 -and $r.Last -eq 'FINISH MERGED') "終了コード 0 と FINISH MERGED でない（$($r.Code)、$($r.Last)）" $r
+    $doneFile = Join-Path $work '実装計画/完了/01_済み.md'
+    Check '(9)' ((Test-Path -LiteralPath $doneFile) -and (Get-Content -LiteralPath $doneFile -Raw) -match 'FR-A .*\| 検証済み \|') 'FR-A が「検証済み」にならないか、まとまりが 完了/ に移っていない' $r
+    $left = Get-Content -LiteralPath (Join-Path $open '02_途中.md') -Raw
+    Check '(9)' ($left -match 'FR-B .*\| 実装済み・未検証 \|') '条件未達の FR-B の状態を変えた' $r
+    Check '(9)' ($left -match 'FR-C .*\| 検証済み \|') '2 つ目の「レビュー済み:」の行の FR-C が「検証済み」にならない' $r
+    Check '(9)' ($left -match 'FR-D .*\| 実装済み・未検証 \|') 'レビューしていない FR-D の状態を変えた' $r
+    Check '(9)' (@($r.Out | Where-Object { $_ -match '残した: FR-B' }).Count -eq 1) '残した要件 FR-B を出していない' $r}
 finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
