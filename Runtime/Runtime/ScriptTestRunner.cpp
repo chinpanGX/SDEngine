@@ -27,8 +27,7 @@ namespace SDEngine
     namespace
     {
         // body の例外を、失敗の記録にする。file と line は、例外のときの失敗の場所。
-        template <typename Body>
-        void RunGuarded(std::string_view file, uint32_t line, Body&& body)
+        template <typename Body> void RunGuarded(std::string_view file, uint32_t line, Body&& body)
         {
             try
             {
@@ -51,7 +50,7 @@ namespace SDEngine
 
         // 実行するテストを、実行の順に並べて返す。
         template <typename Test>
-        Result<std::vector<Test>, std::string> SelectTests(std::span<const Test> registered, const std::string& filter)
+        Result<std::vector<Test>, std::string> SelectTests(std::span<const Test> registered, std::string_view filter)
         {
             std::vector<Test> tests(registered.begin(), registered.end());
             std::ranges::sort(tests, [](const Test& left, const Test& right) {
@@ -71,7 +70,7 @@ namespace SDEngine
             {
                 try
                 {
-                    const std::regex pattern(filter);
+                    const std::regex pattern(filter.begin(), filter.end());
                     std::erase_if(tests, [&pattern](const Test& test) {
                         return !std::regex_search(test.assembly + "." + test.name, pattern);
                     });
@@ -135,14 +134,14 @@ namespace SDEngine
             }
             schedule.emplace(std::move(*built));
         }
-        auto edit_tests = SelectTests(is_play ? std::span<const Testing::EditTest>() : Testing::GetEditTests(),
-                                      request.filter);
+        auto edit_tests =
+            SelectTests(is_play ? std::span<const Testing::EditTest>() : Testing::GetEditTests(), request.filter);
         if (!edit_tests)
         {
             return std::unexpected(std::move(edit_tests.error()));
         }
-        auto play_tests = SelectTests(is_play ? Testing::GetPlayTests() : std::span<const Testing::PlayTest>(),
-                                      request.filter);
+        auto play_tests =
+            SelectTests(is_play ? Testing::GetPlayTests() : std::span<const Testing::PlayTest>(), request.filter);
         if (!play_tests)
         {
             return std::unexpected(std::move(play_tests.error()));

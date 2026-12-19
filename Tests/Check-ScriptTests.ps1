@@ -2,7 +2,7 @@
 # テスト用のアセンブリの DLL が Library/TestAssemblies にできることと、通常の実行がその DLL を読まないことを確かめる。
 # そのあと、テスト用の DLL を Library/ScriptAssemblies に写して動かす。
 # テスト用のシステムのログが出れば、前の実行でログが出なかった理由が、システムの書き間違いではないと分かる。
-# 最後に、同じプロジェクトで Runtime.exe --run-tests edit を動かし、終了コードと結果のファイルを確かめる。
+# 最後に、同じプロジェクトで Runtime.exe --run-tests play と edit を動かし、終了コードと結果のファイルを確かめる。
 param(
     [string]$BinDir = (Join-Path $PSScriptRoot '..\Build\bin\Debug')
 )
@@ -164,6 +164,89 @@ SDENGINE_TEST(Fail_One)
     # 前の流れで写した DLL が残ると、同じテストが 2 回登録される。
     if (Test-Path (Join-Path $gameFolder 'GameTests.dll')) { throw 'ビルドのあとも、写したテスト用の DLL が Library/ScriptAssemblies に残っている' }
 
+    # ここから、PlayMode のテストの実行。値を毎フレーム 1 足すシステムはゲームのアセンブリに置き、テストは
+    # テスト用のアセンブリに置く。シーンの Cube は、描画のシステムが GPU なしで動くことも確かめる。
+    Write-Source 'Assets\Scripts\PlayModeValue.h' @"
+#pragma once
+
+#include <cstdint>
+
+struct PlayModeValue
+{
+    int32_t value = 0;
+};
+"@
+    Write-Source 'Assets\Scripts\PlayModeValue.h.meta' "fileFormatVersion: 2`nguid: cccccccccccccccccccccccccccccccc`nDefaultImporter:`n  userData: `"`""
+    Write-Source 'Assets\Scripts\PlayModeValue.cpp' @"
+#include "PlayModeValue.h"
+
+#include "Core/Reflection/ClassId.h"
+#include "Core/Reflection/Reflect.h"
+#include "Scene/ComponentRegistration.h"
+
+SDENGINE_COMPONENT(PlayModeValue, "Script", SDEngine::ClassId::Script, SDENGINE_FIELD(value))
+"@
+    Write-Source 'Assets\Scripts\PlayModeValueSystem.cpp' @"
+#include "PlayModeValue.h"
+
+#include "Core/FrameTiming.h"
+#include "Scene/Scene.h"
+#include "Scene/System.h"
+#include "Scene/SystemRegistry.h"
+
+struct PlayModeValueSystem final : SDEngine::Scene::ISystem
+{
+    void Update(SDEngine::Scene::SystemContext& context) override
+    {
+        context.scene.ForEach<PlayModeValue>(
+            [](SDEngine::Scene::Entity entity) { entity.Get<PlayModeValue>().value += 1; });
+    }
+};
+
+SDENGINE_SYSTEM(PlayModeValueSystem, SDEngine::FrameTiming::Simulation)
+"@
+    Write-Source 'Assets\GameTests\PlayModeValueTests.cpp' @"
+#include "Scene/Scene.h"
+#include "Scene/ScriptTest.h"
+
+#include "../Scripts/PlayModeValue.h"
+
+SDENGINE_PLAY_TEST(PlayModeValueSteps, "Assets/Scenes/main.scene")
+{
+    int32_t entity_count = 0;
+    int32_t value = 0;
+    const auto read = [&](SDEngine::Scene::Entity entity) {
+        ++entity_count;
+        value = entity.Get<PlayModeValue>().value;
+    };
+    ctx.GetScene().ForEach<PlayModeValue>(read);
+    SDENGINE_CHECK_EQ(entity_count, 1);
+    SDENGINE_CHECK_EQ(value, 5);
+
+    ctx.Step(10);
+    ctx.GetScene().ForEach<PlayModeValue>(read);
+    SDENGINE_CHECK_EQ(entity_count, 2);
+    SDENGINE_CHECK_EQ(value, 15);
+}
+"@
+    # add-component が使う型情報と、テスト用の DLL の両方を、ここで新しくする。
+    Build-Scripts
+    $created = (Invoke-Cli create Assets/Scenes/main.scene CreateEmpty --name PlayModeValue) -join "`n"
+    $valueEntity = ($created | ConvertFrom-Json).id
+    if (-not $valueEntity) { throw "PlayMode の準備: create の出力に id が無い: $created" }
+    Invoke-Cli add-component Assets/Scenes/main.scene $valueEntity PlayModeValue | Out-Null
+    Invoke-Cli set-field Assets/Scenes/main.scene $valueEntity PlayModeValue.value 5 | Out-Null
+
+    Assert-ExitCode 'play' (Invoke-RunTests 'play' @('--run-tests', 'play', '--project-dir', $project,
+            '--test-results', (Get-ResultsPath 'play'))) 0
+    $play = Get-Content -Raw (Get-ResultsPath 'play') | ConvertFrom-Json
+    $tests = @($play.tests)
+    $summary = ($tests | ForEach-Object { "$($_.assembly).$($_.name)=$($_.passed),frames=$($_.frames)" }) -join ';'
+    if ($play.mode -ne 'play' -or $summary -ne 'GameTests.PlayModeValueSteps=True,frames=10') {
+        throw "ケース play: 結果が違う: mode=$($play.mode) $summary"
+    }
+
+    # PlayMode のテストを足しても、edit の結果の件数は変わらない。
     Assert-ExitCode '1' (Invoke-RunTests '1' (Get-BaseArguments '1')) 1
     $tests = @((Get-Content -Raw (Get-ResultsPath '1') | ConvertFrom-Json).tests)
     $summary = ($tests | ForEach-Object { "$($_.assembly).$($_.name)=$($_.passed)" }) -join ','

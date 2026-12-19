@@ -520,6 +520,13 @@ TEST_CASE("CommandLine: --run-tests reads the project, the result file and the f
     }
 }
 
+TEST_CASE("CommandLine: --run-tests play selects the PlayMode tests")
+{
+    const auto options = Parse({"--run-tests", "play", "--project-dir", "P", "--test-results", "R"});
+    REQUIRE(options.has_value());
+    CHECK(options->run_tests == SDEngine::ScriptTestMode::Play);
+}
+
 TEST_CASE("CommandLine: --run-tests refuses bad combinations")
 {
     struct Case
@@ -533,7 +540,6 @@ TEST_CASE("CommandLine: --run-tests refuses bad combinations")
     const std::vector<Case> cases = {
         {{"--run-tests", "edit", "--project-dir", "P"}, {"--run-tests", "--test-results"}},
         {{"--run-tests", "edit", "--test-results", "R"}, {"--run-tests", "--project-dir"}},
-        {{"--run-tests", "play", "--project-dir", "P", "--test-results", "R"}, {"--run-tests", "play"}},
         {{"--run-tests", "abc", "--project-dir", "P", "--test-results", "R"}, {"--run-tests", "abc"}},
         {{"--run-tests", "edit", "--project-dir", "P", "--test-results", "R", "--test-filter", "["}, {"--test-filter"}},
         {{"--test-filter", "Foo"}, {"--run-tests", "--test-filter"}},

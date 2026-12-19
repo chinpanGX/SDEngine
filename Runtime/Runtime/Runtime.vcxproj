@@ -78,6 +78,7 @@
     <ClCompile Include="HeadlessAssetScan.cpp" />
     <ClCompile Include="ScriptAssemblyLoader.cpp" />
     <ClCompile Include="ScriptTestRunner.cpp" />
+    <ClCompile Include="ScriptTestPlayContext.cpp" />
     <ClCompile Include="TestScenes.cpp" />
     <ClCompile Include="VolumeInputBuilder.cpp" />
     <ClCompile Include="AnimationLibrary.cpp" />
@@ -132,6 +133,7 @@
     <ClInclude Include="HeadlessAssetScan.h" />
     <ClInclude Include="ScriptAssemblyLoader.h" />
     <ClInclude Include="ScriptTestRunner.h" />
+    <ClInclude Include="ScriptTestPlayContext.h" />
     <ClInclude Include="TestScenes.h" />
     <ClInclude Include="VolumeInputBuilder.h" />
     <ClInclude Include="AnimationLibrary.h" />

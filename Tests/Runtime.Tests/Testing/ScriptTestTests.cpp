@@ -438,6 +438,12 @@ TEST_CASE("ScriptTest: LoadScene stops the test when the scene cannot be read")
         CHECK(failure.file == paths[index]);
         CHECK(failure.line == lines[index]);
     }
+    CHECK(results[0].failures[0].message == "シーンを読めない: Assets/Missing.scene: ファイルを開けない");
+    // 読み込みの失敗の文に、呼ぶ側がもう一度パスを足していない。
+    const std::string& broken_message = results[1].failures[0].message;
+    const size_t first_path = broken_message.find(paths[1]);
+    CHECK(first_path != std::string::npos);
+    CHECK(broken_message.find(paths[1], first_path + 1) == std::string::npos);
     CHECK_FALSE(reached_after_missing_scene);
     CHECK_FALSE(reached_after_broken_scene);
 }

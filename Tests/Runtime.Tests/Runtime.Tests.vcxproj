@@ -322,6 +322,10 @@
     <ClCompile Include="..\..\Runtime\Runtime\ScriptTestRunner.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="Testing\PlayTestTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\ScriptTestPlayContext.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Demo\DemoRunStatsTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\DemoRunStats.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
