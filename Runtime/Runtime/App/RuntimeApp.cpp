@@ -1,6 +1,11 @@
 #include "Runtime/App/RuntimeApp.h"
 
 #include <format>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <string_view>
 
 #include "Core/Log.h"
 #include "Runtime/App/AppCommon.h"
@@ -8,8 +13,13 @@
 #include "Runtime/App/EditorConnection.h"
 #include "Runtime/App/FrameLoop.h"
 #include "Runtime/App/GraphicsContext.h"
+#include "Runtime/App/PlayerAssets.h"
+#include "Runtime/App/PlayerConfig.h"
+#include "Runtime/App/PlayerInput.h"
 #include "Runtime/App/SceneSource.h"
 #include "Runtime/App/SceneViewTools.h"
+#include "Runtime/ExitCodes.h"
+#include "Scene/WorldSwap.h"
 
 namespace SDEngine::App
 {
@@ -52,52 +62,113 @@ namespace SDEngine::App
             // Debug Layer のエラーと警告を 0 にする決まりを、RunTests.bat が終了コードで確かめる。
             return errors + warnings == 0 ? 0 : 1;
         }
+        // プレイヤーの最初のシーンを、ファイルから読んで入れる。値があれば、その終了コードで終える。
+        std::optional<int32_t> LoadStartScene(SceneSource& scene, std::string_view start_scene)
+        {
+            std::ifstream stream(*scene.project_directory /
+                                     std::filesystem::path(std::u8string(start_scene.begin(), start_scene.end())),
+                                 std::ios::binary);
+            if (!stream)
+            {
+                LogError(std::format("プレイヤー: 最初のシーンを開けない: {}", start_scene));
+                return ExitCode::BAD_ARGUMENTS;
+            }
+            const std::string text{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+            auto loaded = Scene::RebuildFromSceneYaml(text, scene.prefab_source, scene.script_source);
+            if (!loaded)
+            {
+                LogError(std::format("プレイヤー: 最初のシーンを読めない（{} 行目）: {}", loaded.error().line,
+                                     loaded.error().message));
+                return ExitCode::BAD_ARGUMENTS;
+            }
+            scene.scene_holder.Replace(std::move(*loaded));
+            LogInfo(std::format("プレイヤー: 最初のシーンを読んだ: {}", start_scene));
+            return std::nullopt;
+        }
+
+        // start_scene があれば、プレイヤーとして動く。部品を作る順と後片付けは、どちらの起動でも同じにする。
+        int32_t Run(const CommandLineOptions& options, std::optional<std::string_view> start_scene)
+        {
+            // 作る順に並べる。局所変数は逆順に壊れるので、メンバーの宣言の順と同じ壊す順になる。
+            auto scene = SceneSource::Create(options);
+            if (!scene)
+            {
+                return scene.error();
+            }
+            // 読めないシーンで窓を出さないよう、窓を作る前に読む。
+            if (start_scene)
+            {
+                if (const auto code = LoadStartScene(**scene, *start_scene))
+                {
+                    return *code;
+                }
+            }
+            auto connection = EditorConnection::Create(options, **scene);
+            if (!connection)
+            {
+                return connection.error();
+            }
+            auto graphics = GraphicsContext::Create(options, **scene, **connection);
+            if (!graphics)
+            {
+                return graphics.error();
+            }
+            if (start_scene)
+            {
+                // 窓は、scene より後に作ったので先に壊れる。壊れた collector に入力を渡すことは無い。
+                ConnectPlayerInput(*(*graphics)->window, (*scene)->play_input.collector);
+            }
+            auto view_tools = SceneViewTools::Create(options, **scene, **connection, **graphics);
+            if (!view_tools)
+            {
+                return view_tools.error();
+            }
+            auto debug = DebugTools::Create(options, **scene, **connection, **graphics);
+            if (!debug)
+            {
+                return debug.error();
+            }
+            auto render = SceneRender::Create(options, **scene, **view_tools, **graphics);
+            if (!render)
+            {
+                return render.error();
+            }
+            // SceneRender::Create が入れたエディタ用の Volume Profile の引き方を、ファイルから引くものに置き換える。
+            // そのため、render より後に作る。
+            std::optional<PlayerAssets> player_assets;
+            if (start_scene)
+            {
+                player_assets.emplace((*scene)->asset_registry, *(*scene)->project_directory);
+            }
+            FrameContext context{.options = options,
+                                 .scene = **scene,
+                                 .connection = **connection,
+                                 .graphics = **graphics,
+                                 .view_tools = **view_tools,
+                                 .debug = **debug,
+                                 .render = **render,
+                                 .is_player = start_scene.has_value()};
+            if (const auto code = RunFrameLoop(context))
+            {
+                return *code;
+            }
+            return Shutdown(context);
+        }
     } // namespace
 
     int32_t RunApp(const CommandLineOptions& options)
     {
-        // 作る順に並べる。局所変数は逆順に壊れるので、メンバーの宣言の順と同じ壊す順になる。
-        auto scene = SceneSource::Create(options);
-        if (!scene)
+        return Run(options, std::nullopt);
+    }
+
+    int32_t RunPlayer(const CommandLineOptions& options)
+    {
+        const auto config = LoadPlayerConfig(*options.project_dir / "player.json");
+        if (!config)
         {
-            return scene.error();
+            LogError(config.error());
+            return ExitCode::BAD_ARGUMENTS;
         }
-        auto connection = EditorConnection::Create(options, **scene);
-        if (!connection)
-        {
-            return connection.error();
-        }
-        auto graphics = GraphicsContext::Create(options, **scene, **connection);
-        if (!graphics)
-        {
-            return graphics.error();
-        }
-        auto view_tools = SceneViewTools::Create(options, **scene, **connection, **graphics);
-        if (!view_tools)
-        {
-            return view_tools.error();
-        }
-        auto debug = DebugTools::Create(options, **scene, **connection, **graphics);
-        if (!debug)
-        {
-            return debug.error();
-        }
-        auto render = SceneRender::Create(options, **scene, **view_tools, **graphics);
-        if (!render)
-        {
-            return render.error();
-        }
-        FrameContext context{.options = options,
-                             .scene = **scene,
-                             .connection = **connection,
-                             .graphics = **graphics,
-                             .view_tools = **view_tools,
-                             .debug = **debug,
-                             .render = **render};
-        if (const auto code = RunFrameLoop(context))
-        {
-            return *code;
-        }
-        return Shutdown(context);
+        return Run(options, config->start_scene);
     }
 } // namespace SDEngine::App

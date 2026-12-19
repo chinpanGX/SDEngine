@@ -14,7 +14,7 @@ namespace SDEngine
         constexpr const wchar_t* WINDOW_CLASS_NAME = L"SDEngine.Window";
 
         // 修飾キーの状態。get_modifiers があればそれ（テスト）、無ければ実際のキーボード。
-        ModifierKeys ReadModifiers(const ChildWindowEvents& events)
+        ModifierKeys ReadModifiers(const WindowEvents& events)
         {
             if (events.get_modifiers)
             {
@@ -25,7 +25,7 @@ namespace SDEngine
                     .alt = GetKeyState(VK_MENU) < 0};
         }
 
-        void PushInput(const ChildWindowEvents& events, InputEvent event)
+        void PushInput(const WindowEvents& events, InputEvent event)
         {
             if (!events.on_input)
             {
@@ -175,9 +175,9 @@ namespace SDEngine
                      SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE | SWP_ASYNCWINDOWPOS);
     }
 
-    void Window::SetChildEvents(ChildWindowEvents events)
+    void Window::SetEvents(WindowEvents new_events)
     {
-        this->child_events = std::move(events);
+        this->events = std::move(new_events);
     }
 
     HWND__* Window::GetHandle() const noexcept
@@ -216,10 +216,19 @@ namespace SDEngine
             window->closed = true;
             return 0;
         }
-        if (window != nullptr && window->is_child)
+        // 最上位の窓は、入力の受け手を設定したとき（プレイヤー）だけ、子ウィンドウと同じ入力を知らせる。
+        if (window != nullptr && (window->is_child || window->events.on_input))
         {
             switch (message)
             {
+            case WM_SYSCOMMAND:
+                // Alt か F10 だけを押すと、既定の処理がメニューの操作に入り、次の操作までメッセージの処理から戻らない。
+                // 描画が止まり、キーも届かなくなるので、渡さない。Alt+Space と Alt+F4 は lparam が 0 でないので通る。
+                if ((wparam & 0xFFF0) == SC_KEYMENU && lparam == 0)
+                {
+                    return 0;
+                }
+                break;
             case WM_ERASEBKGND:
                 // 描くのはスワップチェーン。背景を消すと、リサイズでちらつく。
                 return 1;
@@ -228,9 +237,9 @@ namespace SDEngine
             case WM_RBUTTONDOWN: {
                 // 別プロセスの子ウィンドウは、クリックだけではキーボードフォーカスを受けない。
                 SetFocus(handle);
-                if (window->child_events.on_focus)
+                if (window->events.on_focus)
                 {
-                    window->child_events.on_focus(true);
+                    window->events.on_focus(true);
                 }
                 const MouseButton button = message == WM_LBUTTONDOWN   ? MouseButton::Left
                                            : message == WM_RBUTTONDOWN ? MouseButton::Right
@@ -239,10 +248,10 @@ namespace SDEngine
                 {
                     SetCapture(handle);
                 }
-                PushInput(window->child_events, {.type = InputEventType::MouseDown,
-                                                 .button = button,
-                                                 .x = static_cast<float>(GET_X_LPARAM(lparam)),
-                                                 .y = static_cast<float>(GET_Y_LPARAM(lparam))});
+                PushInput(window->events, {.type = InputEventType::MouseDown,
+                                           .button = button,
+                                           .x = static_cast<float>(GET_X_LPARAM(lparam)),
+                                           .y = static_cast<float>(GET_Y_LPARAM(lparam))});
                 break;
             }
             case WM_LBUTTONUP:
@@ -256,41 +265,40 @@ namespace SDEngine
                 {
                     ReleaseCapture();
                 }
-                PushInput(window->child_events, {.type = InputEventType::MouseUp,
-                                                 .button = button,
-                                                 .x = static_cast<float>(GET_X_LPARAM(lparam)),
-                                                 .y = static_cast<float>(GET_Y_LPARAM(lparam))});
+                PushInput(window->events, {.type = InputEventType::MouseUp,
+                                           .button = button,
+                                           .x = static_cast<float>(GET_X_LPARAM(lparam)),
+                                           .y = static_cast<float>(GET_Y_LPARAM(lparam))});
                 break;
             }
             case WM_MOUSEMOVE:
-                PushInput(window->child_events, {.type = InputEventType::MouseMove,
-                                                 .x = static_cast<float>(GET_X_LPARAM(lparam)),
-                                                 .y = static_cast<float>(GET_Y_LPARAM(lparam))});
+                PushInput(window->events, {.type = InputEventType::MouseMove,
+                                           .x = static_cast<float>(GET_X_LPARAM(lparam)),
+                                           .y = static_cast<float>(GET_Y_LPARAM(lparam))});
                 break;
             case WM_MOUSEWHEEL:
-                PushInput(window->child_events, {.type = InputEventType::MouseWheel,
-                                                 .wheel = static_cast<float>(GET_WHEEL_DELTA_WPARAM(wparam)) /
-                                                          static_cast<float>(WHEEL_DELTA)});
+                PushInput(window->events, {.type = InputEventType::MouseWheel,
+                                           .wheel = static_cast<float>(GET_WHEEL_DELTA_WPARAM(wparam)) /
+                                                    static_cast<float>(WHEEL_DELTA)});
                 break;
             case WM_KEYUP:
             case WM_SYSKEYUP:
-                PushInput(window->child_events, {.type = InputEventType::KeyUp, .key = static_cast<int32_t>(wparam)});
+                PushInput(window->events, {.type = InputEventType::KeyUp, .key = static_cast<int32_t>(wparam)});
                 break;
             case WM_SYSKEYDOWN:
                 // 30 ビット目は、押しっぱなしの繰り返し。カメラの操作には 1 回目だけ渡す。
                 if ((lparam & (1 << 30)) == 0)
                 {
-                    PushInput(window->child_events,
-                              {.type = InputEventType::KeyDown, .key = static_cast<int32_t>(wparam)});
+                    PushInput(window->events, {.type = InputEventType::KeyDown, .key = static_cast<int32_t>(wparam)});
                 }
                 break;
             case WM_COPYDATA:
-                if (window->child_events.on_test_input)
+                if (window->events.on_test_input)
                 {
                     const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
                     if (data != nullptr && data->dwData == TEST_INPUT_COPYDATA_ID && data->lpData != nullptr)
                     {
-                        window->child_events.on_test_input(
+                        window->events.on_test_input(
                             std::string_view(static_cast<const char*>(data->lpData), data->cbData));
                         return TRUE;
                     }
@@ -298,16 +306,16 @@ namespace SDEngine
                 break;
             case WM_SETFOCUS:
             case WM_KILLFOCUS:
-                if (window->child_events.on_focus)
+                if (window->events.on_focus)
                 {
-                    window->child_events.on_focus(message == WM_SETFOCUS);
+                    window->events.on_focus(message == WM_SETFOCUS);
                 }
                 if (message == WM_KILLFOCUS)
                 {
                     // 押したままのキーとボタンを、カメラに残さない。
-                    if (window->child_events.on_input)
+                    if (window->events.on_input)
                     {
-                        window->child_events.on_input({.type = InputEventType::Reset});
+                        window->events.on_input({.type = InputEventType::Reset});
                     }
                 }
                 break;
@@ -316,8 +324,7 @@ namespace SDEngine
                 // が分ける。
                 if ((lparam & (1 << 30)) == 0)
                 {
-                    PushInput(window->child_events,
-                              {.type = InputEventType::KeyDown, .key = static_cast<int32_t>(wparam)});
+                    PushInput(window->events, {.type = InputEventType::KeyDown, .key = static_cast<int32_t>(wparam)});
                 }
                 break;
             default:

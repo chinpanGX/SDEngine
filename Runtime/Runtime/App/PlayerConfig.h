@@ -1,0 +1,32 @@
+#pragma once
+
+#include <filesystem>
+#include <optional>
+#include <string>
+
+#include "Core/Result.h"
+#include "Runtime/CommandLine.h"
+
+namespace SDEngine::App
+{
+    // 配るゲームのフォルダに置く player.json の中身。
+    struct PlayerConfig
+    {
+        // Runtime.exe のフォルダからの相対パス（UTF-8）。
+        std::string start_scene;
+    };
+
+    // 失敗の理由（日本語）を返す。ログは書かない（呼び出し側が書く）。
+    // start_scene のファイルがあるかは見ない（シーンを読む側が確かめる）。
+    [[nodiscard]] Result<PlayerConfig, std::string> LoadPlayerConfig(const std::filesystem::path& file);
+
+    // 実行の種類を決める引数（--scene、--editor、--gltf など）が、1 つも無いか。
+    // --frames や --debug-layer のような、動き方だけを変える引数は、付いていてもよい。
+    [[nodiscard]] bool AllowsPlayer(const CommandLineOptions& options);
+
+    // プレイヤーとして動くなら executable_directory、動かないなら空。
+    // player.json が読めるかは見ない。「無い」（今までの起動に進む）と「あるが読めない」（失敗で終える）を
+    // 分けるため、ファイルがあるかだけで決める。
+    [[nodiscard]] std::optional<std::filesystem::path> FindPlayerDirectory(
+        const CommandLineOptions& options, const std::filesystem::path& executable_directory);
+} // namespace SDEngine::App

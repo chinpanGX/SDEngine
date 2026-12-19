@@ -425,6 +425,10 @@ rem A test assembly (testAssembly in the asmdef) is built to Library\TestAssembl
 >> "%LOG%" echo ===== L1 script tests =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-ScriptTests.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L1 script tests (Check-ScriptTests.ps1)"
+rem A packaged game folder starts as a player and plays its first scene (FR-AID-09).
+>> "%LOG%" echo ===== L1 player build =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-PlayerBuild.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L1 packaged Runtime.exe plays the first scene as a player"
 goto :runtimedone
 :skipruntime
 >> "%OUT%" echo [SKIP] L1 Runtime.exe startup - Runtime.exe build failed

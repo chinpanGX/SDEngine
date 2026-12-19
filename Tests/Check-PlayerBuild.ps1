@@ -1,0 +1,334 @@
+# 配るゲームの一式（Runtime.exe、それが読むファイル、Assets/、スクリプトの DLL、player.json）を一時フォルダに作り、
+# Runtime.exe がプレイヤーとして最初のシーンを再生することを確かめる。
+# 一時プロジェクトも一式も、リポジトリの外に作る。リポジトリの下に置くと、SDEngine.slnx が見つかって、
+# プロジェクトの根を誤っていても気づけないため。
+param(
+    [string]$BinDir = (Join-Path $PSScriptRoot '..\Build\bin\Debug')
+)
+$ErrorActionPreference = 'Stop'
+$TIMEOUT_SECONDS = 120
+$LOADED = 'プレイヤー: 最初のシーンを読んだ: Assets/Scenes/main.scene'
+$NO_CAMERA = 'プレイヤー: 描くカメラが無い'
+$GOT_KEY = 'PlayerCheckSystem got key'
+$BROKEN_PROFILE_GUID = '5d0e1f2a3b4c4d5e8f9a0b1c2d3e4f70'
+
+$BinDir = (Resolve-Path $BinDir).Path
+$cli = Join-Path $BinDir 'Editor.Cli.exe'
+if (-not (Test-Path $cli)) {
+    Write-Output "Player build FAIL: ファイルが無い: $cli"
+    exit 1
+}
+$root = Join-Path ([IO.Path]::GetTempPath()) "sdengine-player-build-$PID"
+$project = Join-Path $root 'project'
+$package = Join-Path $root 'package'
+$logs = Join-Path $root 'logs'
+# player.json の無い、空のフォルダ。--project-dir に渡して、プレイヤーの根が変わらないことを確かめる。
+$other = Join-Path $root 'other'
+$runtime = Join-Path $package 'Runtime.exe'
+$process = $null
+
+Add-Type -Namespace SDEngineCheck -Name PlayerWindow -MemberDefinition @'
+[DllImport("user32.dll")]
+public static extern bool PostMessageW(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
+'@
+$WM_SETFOCUS = 0x0007
+$WM_CLOSE = 0x0010
+$WM_KEYDOWN = 0x0100
+
+function Invoke-Cli {
+    $output = & $cli @args --project $project 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "Editor.Cli $($args -join ' ') が終了コード $LASTEXITCODE で終わった: $output" }
+    $output
+}
+
+# 一式を作る。配る一式を作るコマンドができたら、この関数の中身だけを、その呼び出しに差し替える。
+function New-PlayerPackage {
+    function Copy-Required([string]$Source, [string]$Destination, [switch]$Recurse) {
+        if (-not (Test-Path $Source)) { throw "一式に写すものが無い: $Source" }
+        New-Item -ItemType Directory -Force $Destination | Out-Null
+        Copy-Item $Source $Destination -Recurse:$Recurse -Force
+    }
+    foreach ($name in 'Runtime.exe', 'SDEngine.dll', 'WinPixEventRuntime.dll', 'dxcompiler.dll', 'dxil.dll') {
+        Copy-Required (Join-Path $BinDir $name) $package
+    }
+    Copy-Required (Join-Path $BinDir 'D3D12\*.dll') (Join-Path $package 'D3D12')
+    Copy-Required (Join-Path $BinDir 'Shaders') $package -Recurse
+    Copy-Required (Join-Path $BinDir 'Resources') $package -Recurse
+    Copy-Required (Join-Path $project 'Assets') $package -Recurse
+    Copy-Required (Join-Path $project 'Library\ScriptAssemblies\*.dll') (Join-Path $package 'Library\ScriptAssemblies')
+    Set-StartScene 'Assets/Scenes/main.scene'
+}
+
+function Set-PlayerJson([string]$Content) {
+    Set-Content -Path (Join-Path $package 'player.json') -Encoding utf8NoBOM -Value $Content
+}
+
+function Set-StartScene([string]$Scene) {
+    Set-PlayerJson (@{ startScene = $Scene } | ConvertTo-Json -Compress)
+}
+
+function Start-Player([string]$Name, [string[]]$Arguments) {
+    $parameters = @{
+        FilePath               = $runtime
+        PassThru               = $true
+        NoNewWindow            = $true
+        WorkingDirectory       = $package
+        RedirectStandardOutput = (Join-Path $logs "$Name.out")
+        RedirectStandardError  = (Join-Path $logs "$Name.err")
+    }
+    if ($Arguments) { $parameters.ArgumentList = $Arguments }
+    $script:process = Start-Process @parameters
+}
+
+# 情報のログは標準出力に、警告とエラーのログは標準エラーに出る。行の有無も行数も、2 つを合わせた行で確かめる。
+function Get-PlayerLog([string]$Name) {
+    @('out', 'err' | ForEach-Object { Join-Path $logs "$Name.$_" } | Where-Object { Test-Path $_ } |
+            ForEach-Object { Get-Content $_ })
+}
+
+function Get-LineCount([string[]]$Lines, [string]$Text) {
+    @($Lines | Where-Object { $_.Contains($Text) }).Count
+}
+
+function Assert-LineCount([string]$Name, [string[]]$Lines, [string]$Text, [int]$Expected) {
+    $count = Get-LineCount $Lines $Text
+    if ($count -ne $Expected) {
+        $tail = ($Lines | Select-Object -Last 5) -join ' / '
+        throw "${Name}: 「$Text」のログが $count 行ある（期待は $Expected 行。最後の行: $tail）"
+    }
+}
+
+function Assert-HasLine([string]$Name, [string[]]$Lines, [string]$Text) {
+    if ((Get-LineCount $Lines $Text) -eq 0) {
+        throw "${Name}: 「$Text」のログが無い（最後の行: $(($Lines | Select-Object -Last 5) -join ' / ')）"
+    }
+}
+
+# Runtime.exe を終わりまで動かし、終了コードを確かめて、ログの行を返す。
+function Invoke-Player([string]$Name, [int]$ExpectedExitCode, [string[]]$Arguments = @('--frames', '30')) {
+    Start-Player $Name $Arguments
+    if (-not $script:process.WaitForExit($TIMEOUT_SECONDS * 1000)) {
+        throw "${Name}: Runtime.exe が $TIMEOUT_SECONDS 秒で終わらない"
+    }
+    $lines = Get-PlayerLog $Name
+    if ($script:process.ExitCode -ne $ExpectedExitCode) {
+        $tail = ($lines | Select-Object -Last 5) -join ' / '
+        throw "${Name}: 終了コードが $($script:process.ExitCode)（期待は $ExpectedExitCode。最後の行: $tail）"
+    }
+    $lines
+}
+
+# ログに Text が出るまで待つ。出る前にプロセスが終わるか、上限を超えたら失敗。
+function Wait-PlayerLog([string]$Name, [string]$Text) {
+    $deadline = (Get-Date).AddSeconds($TIMEOUT_SECONDS)
+    while ((Get-Date) -lt $deadline) {
+        # ログの行を待つ間隔。プロセスが終わっていたら、すぐに戻る。
+        $exited = $script:process.WaitForExit(200)
+        if ((Get-LineCount (Get-PlayerLog $Name) $Text) -gt 0) { return }
+        if ($exited) { throw "${Name}: 「$Text」のログが出る前に Runtime.exe が終わった" }
+    }
+    $tail = (Get-PlayerLog $Name | Select-Object -Last 5) -join ' / '
+    throw "${Name}: 「$Text」のログが $TIMEOUT_SECONDS 秒で出ない（最後の行: $tail）"
+}
+
+# Prefix で始まる行のパスが、どれも一式の中か。区切りと、大文字と小文字の違いは無視する。
+function Assert-PathInPackage([string]$Name, [string[]]$Lines, [string]$Prefix) {
+    $expected = $package.Replace('\', '/').TrimEnd('/').ToLowerInvariant()
+    $found = @($Lines | Where-Object { $_.Contains($Prefix) })
+    if ($found.Count -eq 0) { throw "${Name}: 「$Prefix」のログが無い" }
+    foreach ($line in $found) {
+        if (-not $line.Replace('\', '/').ToLowerInvariant().Contains($expected)) {
+            throw "${Name}: 一式の外を読んでいる: $line"
+        }
+    }
+}
+
+try {
+    New-Item -ItemType Directory -Force (Join-Path $project 'Assets\Scenes'), (Join-Path $project 'Assets\Scripts'),
+        (Join-Path $project 'Assets\Tests'), (Join-Path $project 'Assets\Settings'), $logs, $other | Out-Null
+    Invoke-Cli asset create scene Assets/Scenes --name main | Out-Null
+    Invoke-Cli create Assets/Scenes/main.scene Cube | Out-Null
+    $settings = Join-Path $project 'Assets\Settings'
+    Copy-Item (Join-Path $PSScriptRoot '..\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
+
+    # 壊れた Volume Profile を引く Volume。Profile をファイルから引いたことが、警告のログで分かる。
+    Set-Content -Path (Join-Path $settings 'broken.volumeprofile') -Encoding utf8NoBOM -NoNewline -Value '[broken'
+    Copy-Item (Join-Path $PSScriptRoot 'Data\VolumeProfile\test_pp_bloom.volumeprofile.meta') `
+        (Join-Path $settings 'broken.volumeprofile.meta')
+    $volume = ((Invoke-Cli create Assets/Scenes/main.scene GlobalVolume) -join "`n" | ConvertFrom-Json).id
+    Invoke-Cli set-field Assets/Scenes/main.scene $volume Volume.profile "`"$BROKEN_PROFILE_GUID`"" | Out-Null
+
+    # カメラの無いシーン。
+    Invoke-Cli asset create scene Assets/Scenes --name nocamera | Out-Null
+    $entities = ((Invoke-Cli list Assets/Scenes/nocamera.scene) -join "`n" | ConvertFrom-Json).entities
+    $camera = @($entities | Where-Object { $_.name -eq 'Main Camera' })
+    if ($camera.Count -ne 1) { throw "新しいシーンの Main Camera が $($camera.Count) 個ある" }
+    Invoke-Cli delete Assets/Scenes/nocamera.scene $camera[0].id | Out-Null
+    Set-Content -Path (Join-Path $project 'Assets\Scenes\broken.scene') -Encoding utf8NoBOM -NoNewline -Value '[broken'
+
+    # 再生中だけ動くシステム。シーンを読んだこと、アニメーションの提供者があること、キーが届いたことをログに書く。
+    Set-Content -Path (Join-Path $project 'Assets\Scripts\PlayerCheckSystem.cpp') -Encoding utf8NoBOM -Value @'
+#include <vector>
+
+#include "Core/FrameTiming.h"
+#include "Core/Guid.h"
+#include "Core/Log.h"
+#include "Scene/Animation/AnimationProvider.h"
+#include "Scene/Input.h"
+#include "Scene/KeyCode.h"
+#include "Scene/NamedFieldAccess.h"
+#include "Scene/System.h"
+#include "Scene/SystemRegistry.h"
+
+namespace PlayerCheck
+{
+    struct PlayerCheckSystem final : SDEngine::Scene::ISystem
+    {
+        bool found_mesh = false;
+        bool found_animation_provider = false;
+        std::vector<SDEngine::Guid> stack;
+
+        void Update(SDEngine::Scene::SystemContext& context) override
+        {
+            if (!this->found_mesh &&
+                SDEngine::Scene::FindFirstWithComponent(context.scene, "MeshRenderer", this->stack))
+            {
+                SDEngine::LogInfo("PlayerCheckSystem found mesh");
+                this->found_mesh = true;
+            }
+            if (!this->found_animation_provider && SDEngine::Scene::GetAnimationProvider() != nullptr)
+            {
+                SDEngine::LogInfo("PlayerCheckSystem found animation provider");
+                this->found_animation_provider = true;
+            }
+            if (SDEngine::Scene::Input(context.play_input).GetKeyDown(SDEngine::Scene::KeyCode::A))
+            {
+                SDEngine::LogInfo("PlayerCheckSystem got key");
+            }
+        }
+    };
+
+    SDENGINE_SYSTEM(PlayerCheckSystem, SDEngine::FrameTiming::Simulation, .after = {"TransformSystem"})
+}
+'@
+    # テスト用のアセンブリ。一式に DLL を置いても、プレイヤーが読まないことを確かめる。
+    Set-Content -Path (Join-Path $project 'Assets\Tests\PlayerCheckTests.asmdef') -Encoding utf8NoBOM `
+        -Value '{"testAssembly": true}'
+    Set-Content -Path (Join-Path $project 'Assets\Tests\PlayerCheckTestSystem.cpp') -Encoding utf8NoBOM -Value @'
+#include "Core/FrameTiming.h"
+#include "Core/Log.h"
+#include "Scene/System.h"
+#include "Scene/SystemRegistry.h"
+
+namespace PlayerCheckTests
+{
+    struct PlayerCheckTestSystem final : SDEngine::Scene::ISystem
+    {
+        bool logged = false;
+
+        void Update(SDEngine::Scene::SystemContext&) override
+        {
+            if (!this->logged)
+            {
+                SDEngine::LogInfo("PlayerCheckTestSystem loaded");
+                this->logged = true;
+            }
+        }
+    };
+
+    SDENGINE_SYSTEM(PlayerCheckTestSystem, SDEngine::FrameTiming::Simulation, .after = {"TransformSystem"})
+}
+'@
+    $build = (Invoke-Cli script build) -join "`n"
+    if (-not ($build | ConvertFrom-Json).ok) { throw "スクリプトのビルドが失敗した: $build" }
+    $testAssemblies = @(Get-ChildItem (Join-Path $project 'Library\TestAssemblies') -Filter *.dll -ErrorAction Ignore)
+    if (@(Get-ChildItem (Join-Path $project 'Library\ScriptAssemblies') -Filter *.dll -ErrorAction Ignore).Count -eq 0) {
+        throw 'スクリプトの DLL が Library/ScriptAssemblies にできていない'
+    }
+    if ($testAssemblies.Count -eq 0) { throw 'テスト用の DLL が Library/TestAssemblies にできていない' }
+
+    New-PlayerPackage
+    # 開発機では、元のフォルダの Resources/ を読むので、写し漏れは起動だけでは見つからない。
+    if (-not (Test-Path (Join-Path $package 'Resources\PostProcess\FilmGrain\Thin1.png'))) {
+        throw '一式に Resources\PostProcess\FilmGrain\Thin1.png が無い'
+    }
+    # 読まないことを確かめるために、わざと置く。
+    New-Item -ItemType Directory -Force (Join-Path $package 'Library\TestAssemblies') | Out-Null
+    Copy-Item $testAssemblies.FullName (Join-Path $package 'Library\TestAssemblies')
+
+    $lines = Invoke-Player 'main' 0
+    Assert-LineCount 'main' $lines $LOADED 1
+    Assert-LineCount 'main' $lines 'PlayerCheckSystem found mesh' 1
+    Assert-LineCount 'main' $lines 'PlayerCheckSystem found animation provider' 1
+    Assert-LineCount 'main' $lines 'プレイヤー: Volume Profile を読めない: Assets/Settings/broken.volumeprofile' 1
+    Assert-LineCount 'main' $lines $NO_CAMERA 0
+    Assert-LineCount 'main' $lines 'PlayerCheckTestSystem loaded' 0
+    Assert-LineCount 'main' $lines 'エディタにつないだ' 0
+    Assert-PathInPackage 'main' $lines 'GUID の表: '
+    Assert-PathInPackage 'main' $lines 'シェーダのフォルダ: '
+
+    $lines = Invoke-Player 'project-dir' 0 @('--frames', '30', '--project-dir', $other)
+    Assert-LineCount 'project-dir' $lines $LOADED 1
+    Assert-LineCount 'project-dir' $lines 'プレイヤーでは --project-dir を使わない' 1
+    Assert-PathInPackage 'project-dir' $lines 'GUID の表: '
+
+    Set-StartScene 'Assets/Scenes/nocamera.scene'
+    $lines = Invoke-Player 'nocamera' 0
+    Assert-LineCount 'nocamera' $lines $NO_CAMERA 1
+
+    Set-StartScene 'Assets/Scenes/none.scene'
+    $lines = Invoke-Player 'none' 2
+    Assert-HasLine 'none' $lines 'プレイヤー: 最初のシーンを開けない: Assets/Scenes/none.scene'
+    Assert-LineCount 'none' $lines '最初のシーンを読んだ' 0
+
+    Set-StartScene 'Assets/Scenes/broken.scene'
+    $lines = Invoke-Player 'broken-scene' 2
+    Assert-HasLine 'broken-scene' $lines 'プレイヤー: 最初のシーンを読めない'
+
+    Set-PlayerJson '{'
+    $lines = Invoke-Player 'broken-json' 2
+    Assert-HasLine 'broken-json' $lines 'JSON として読めない'
+
+    # 入力。本物のキーボードは使わず、窓にメッセージを送る。
+    Set-StartScene 'Assets/Scenes/main.scene'
+    Start-Player 'input' @()
+    Wait-PlayerLog 'input' 'PlayerCheckSystem found mesh'
+    $process.Refresh()
+    $window = $process.MainWindowHandle
+    if ($window -eq [IntPtr]::Zero) { throw 'input: Runtime.exe の窓が見つからない' }
+    # 窓を出した直後は、OS が本物のフォーカスの知らせを送ることがある。送ったキーの後ろに、フォーカスを失った知らせが
+    # 入ると、押したキーが消える。そのため、ログが出るまで送り直す。キーが残っていれば、送り直しても押した扱いは増えない。
+    $deadline = (Get-Date).AddSeconds($TIMEOUT_SECONDS)
+    while ((Get-LineCount (Get-PlayerLog 'input') $GOT_KEY) -eq 0) {
+        if ((Get-Date) -ge $deadline) {
+            $tail = (Get-PlayerLog 'input' | Select-Object -Last 5) -join ' / '
+            throw "input: 「$GOT_KEY」のログが $TIMEOUT_SECONDS 秒で出ない（最後の行: $tail）"
+        }
+        foreach ($message in @($WM_SETFOCUS, 0), @($WM_KEYDOWN, 0x41)) {
+            if (-not [SDEngineCheck.PlayerWindow]::PostMessageW($window, $message[0], [IntPtr]$message[1], [IntPtr]::Zero)) {
+                throw 'input: 窓にメッセージを送れない'
+            }
+        }
+        # 次に送り直すまでの間隔。プロセスが終わっていたら、すぐに戻る。
+        if ($process.WaitForExit(2000)) { throw "input: 「$GOT_KEY」のログが出る前に Runtime.exe が終わった" }
+    }
+    [SDEngineCheck.PlayerWindow]::PostMessageW($window, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    if (-not $process.WaitForExit($TIMEOUT_SECONDS * 1000)) { throw "input: 窓を閉じても、$TIMEOUT_SECONDS 秒で終わらない" }
+    $lines = Get-PlayerLog 'input'
+    if ($process.ExitCode -ne 0) {
+        throw "input: 終了コードが $($process.ExitCode)（最後の行: $(($lines | Select-Object -Last 5) -join ' / ')）"
+    }
+    Assert-LineCount 'input' $lines $GOT_KEY 1
+    Write-Output 'Player build OK'
+}
+catch {
+    Write-Output "Player build FAIL: $_"
+    exit 1
+}
+finally {
+    if ($process -and -not $process.HasExited) {
+        $process.Kill()
+        $process.WaitForExit()
+    }
+    Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
+}

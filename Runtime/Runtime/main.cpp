@@ -14,6 +14,7 @@
 #include "Core/TerminateHandler.h"
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/HeadlessRun.h"
+#include "Runtime/App/PlayerConfig.h"
 #include "Runtime/App/PrintEnvironment.h"
 #include "Runtime/App/ProtocolEmitter.h"
 #include "Runtime/App/RuntimeApp.h"
@@ -50,8 +51,24 @@ int main(int argc, char** argv)
         arguments.emplace_back(argv[index]);
     }
     int32_t exit_code = SDEngine::ExitCode::FAIL;
-    if (const auto options = SDEngine::ParseCommandLine(arguments))
+    if (auto options = SDEngine::ParseCommandLine(arguments))
     {
+        // 配ったゲームのフォルダ（player.json がある）では、Runtime.exe のフォルダを根にする。開発機でも、
+        // リポジトリの Assets/ やシェーダを読まないようにするため。
+        const auto player_directory =
+            SDEngine::App::FindPlayerDirectory(*options, SDEngine::App::GetExecutableDirectory());
+        if (player_directory)
+        {
+            if (options->project_dir)
+            {
+                SDEngine::LogWarning("プレイヤーでは --project-dir を使わない");
+            }
+            options->project_dir = *player_directory;
+            if (!options->shader_dir)
+            {
+                options->shader_dir = *player_directory / "Shaders";
+            }
+        }
         // スクリプトの DLL は、読んだときにコンポーネントとシステムを登録する。どの実行の種類でも
         // システムの順番を作る前に済むよう、振り分けの前に読む。シーンを動かさない種類では読まない。
         // スクリプトの型の書き出しは、シーンを動かさないが、DLL の登録を書くので読む。
@@ -102,6 +119,10 @@ int main(int argc, char** argv)
         else if (options->scene)
         {
             exit_code = SDEngine::App::RunHeadless(*options);
+        }
+        else if (player_directory)
+        {
+            exit_code = SDEngine::App::RunPlayer(*options);
         }
         else
         {
