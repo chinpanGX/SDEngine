@@ -44,7 +44,7 @@ int main(int argc, char** argv)
     SDEngine::Check(GetACP() == CP_UTF8, "UTF-8 モードで動いていない（Cpp.Utf8.manifest が埋め込まれていない）");
 
     // 非同期処理のスケジューラ。作ったスレッドがメインスレッドになる。
-    SDEngine::TaskScheduler scheduler;
+    std::optional<SDEngine::TaskScheduler> scheduler(std::in_place);
 
     std::vector<std::string_view> arguments;
     for (int32_t index = 1; index < argc; ++index)
@@ -92,9 +92,15 @@ int main(int argc, char** argv)
         }
         else if (options->run_tests)
         {
-            exit_code = SDEngine::RunScriptTestsToFile(
-                {.project_directory = *options->project_dir, .filter = options->test_filter.value_or("")},
-                *options->test_results_path);
+            if (*options->run_tests == SDEngine::ScriptTestMode::Play)
+            {
+                // PlayMode のテストは、テストごとにスケジューラを作る。同時に 2 つは作れない。
+                scheduler.reset();
+            }
+            exit_code = SDEngine::RunScriptTestsToFile({.project_directory = *options->project_dir,
+                                                        .filter = options->test_filter.value_or(""),
+                                                        .mode = *options->run_tests},
+                                                       *options->test_results_path);
         }
         else if (options->emit_script_schema_path && !all_scripts_loaded)
         {

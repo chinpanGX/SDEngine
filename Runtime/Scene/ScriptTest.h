@@ -19,7 +19,9 @@
 #include "Core/EngineApi.h"
 #include "Core/Guid.h"
 #include "Core/Reflection/FieldJson.h"
+#include "Core/Result.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneLoader.h"
 
 namespace SDEngine::Testing
 {
@@ -72,6 +74,48 @@ namespace SDEngine::Testing
     SDENGINE_API bool RegisterEditTest(std::string_view name, std::string_view file, uint32_t line,
                                        EditTestFunction function);
     [[nodiscard]] SDENGINE_API std::span<const EditTest> GetEditTests();
+
+    // PlayMode のテスト 1 つに渡すもの。シーンを読んだあとの状態で渡す。
+    // どの関数も純粋仮想なのは、中身が exe にあり、テストの DLL はエンジンの DLL だけとリンクするため。
+    class PlayContext
+    {
+      public:
+        PlayContext() = default;
+        PlayContext(const PlayContext&) = delete;
+        PlayContext& operator=(const PlayContext&) = delete;
+        virtual ~PlayContext() = default;
+
+        // frame_count フレーム進める。1 フレームの経過時間は 1/60 秒。0 なら何もしない。
+        virtual void Step(uint32_t frame_count) = 0;
+        [[nodiscard]] virtual Scene::Scene& GetScene() = 0;
+    };
+
+    using PlayTestFunction = void (*)(PlayContext&);
+
+    struct PlayTest
+    {
+        std::string assembly;
+        std::string name;
+        std::string file;
+        uint32_t line = 0;
+        // プロジェクトの根からの相対パス（UTF-8）。
+        std::string scene_path;
+        PlayTestFunction function = nullptr;
+    };
+
+    // assembly は、function のあるモジュールのファイル名（拡張子を除く）。
+    SDENGINE_API bool RegisterPlayTest(std::string_view name, std::string_view file, uint32_t line,
+                                       std::string_view scene_path, PlayTestFunction function);
+    [[nodiscard]] SDENGINE_API std::span<const PlayTest> GetPlayTests();
+
+    // プロジェクトの根からの相対パス（UTF-8）のシーンを読む。失敗の message は「シーンを読めない: <path>: <理由>」
+    // の全体なので、呼ぶ側は文を足さない。line は、ファイルを開けないときは 0。
+    // prefabs と scripts に既定の値が無いのは、省くと Prefab とスクリプトのコンポーネントが、エラーにならずに欠けるため。
+    [[nodiscard]] Result<void, Scene::SceneLoadError> LoadSceneFile(Scene::Scene& scene,
+                                                                    const std::filesystem::path& project_directory,
+                                                                    std::string_view path,
+                                                                    const Asset::PrefabTextSource& prefabs,
+                                                                    const Asset::ScriptTypeSource& scripts);
     SDENGINE_API void RecordTestFailure(std::string_view file, uint32_t line, std::string message);
     // 貯めた失敗を返し、空に戻す。
     [[nodiscard]] SDENGINE_API std::vector<TestFailure> TakeTestFailures();
@@ -159,6 +203,13 @@ namespace SDEngine::Testing
         ::SDEngine::Testing::RegisterEditTest(#Name, __FILE__, __LINE__, &sd_test_##Name);                             \
     static void sd_test_##Name([[maybe_unused]] ::SDEngine::Testing::EditContext& ctx)
 
+// PlayMode のテストを書く。ScenePath は、プロジェクトの根からの相対パス。本体の中では、PlayContext を ctx で使える。
+#define SDENGINE_PLAY_TEST(Name, ScenePath)                                                                            \
+    static void sd_play_test_##Name(::SDEngine::Testing::PlayContext& ctx);                                            \
+    [[maybe_unused]] static const bool sd_play_test_registered_##Name =                                                \
+        ::SDEngine::Testing::RegisterPlayTest(#Name, __FILE__, __LINE__, ScenePath, &sd_play_test_##Name);             \
+    static void sd_play_test_##Name([[maybe_unused]] ::SDEngine::Testing::PlayContext& ctx)
+
 // 失敗しても、テストの残りの行は実行する。
 #define SDENGINE_CHECK(...) ::SDEngine::Testing::CheckTrue((__VA_ARGS__), #__VA_ARGS__, __FILE__, __LINE__)
 #define SDENGINE_CHECK_EQ(a, b) ::SDEngine::Testing::CheckEqual((a), (b), #a, #b, __FILE__, __LINE__)
@@ -177,6 +228,9 @@ namespace SDEngine::Testing
 #define SDENGINE_TEST(Name)                                                                                            \
     SDENGINE_TEST_ASSEMBLY_ONLY;                                                                                       \
     static void sd_test_##Name([[maybe_unused]] ::SDEngine::Testing::EditContext& ctx)
+#define SDENGINE_PLAY_TEST(Name, ScenePath)                                                                            \
+    SDENGINE_TEST_ASSEMBLY_ONLY;                                                                                       \
+    static void sd_play_test_##Name([[maybe_unused]] ::SDEngine::Testing::PlayContext& ctx)
 #define SDENGINE_CHECK(...) SDENGINE_TEST_ASSEMBLY_ONLY
 #define SDENGINE_CHECK_EQ(a, b) SDENGINE_TEST_ASSEMBLY_ONLY
 #define SDENGINE_CHECK_NEAR(a, b, tolerance) SDENGINE_TEST_ASSEMBLY_ONLY

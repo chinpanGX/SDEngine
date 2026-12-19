@@ -638,11 +638,11 @@ namespace SDEngine
                 }
                 else if (argument == "--run-tests")
                 {
-                    if (*value != "edit")
+                    if (*value != "edit" && *value != "play")
                     {
-                        return std::unexpected(std::format("--run-tests の値は edit: {}", *value));
+                        return std::unexpected(std::format("--run-tests の値は edit か play: {}", *value));
                     }
-                    options.run_tests = ScriptTestMode::Edit;
+                    options.run_tests = *value == "play" ? ScriptTestMode::Play : ScriptTestMode::Edit;
                 }
                 else if (argument == "--test-results")
                 {

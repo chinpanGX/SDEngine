@@ -20,6 +20,12 @@ namespace SDEngine::Testing
             return tests;
         }
 
+        std::vector<PlayTest>& RegisteredPlayTests()
+        {
+            static std::vector<PlayTest> tests;
+            return tests;
+        }
+
         std::vector<TestFailure>& RecordedFailures()
         {
             static std::vector<TestFailure> failures;
@@ -27,12 +33,12 @@ namespace SDEngine::Testing
         }
 
         // DLL を読む順に左右されないよう、関数のアドレスからモジュールを引く。
-        std::string FindAssemblyName(EditTestFunction function)
+        std::string FindAssemblyName(const void* function)
         {
             HMODULE module = nullptr;
             if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                                         GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                                    reinterpret_cast<LPCWSTR>(function), &module))
+                                    static_cast<LPCWSTR>(function), &module))
             {
                 return {};
             }
@@ -40,12 +46,6 @@ namespace SDEngine::Testing
             std::wstring buffer(32768, L'\0');
             buffer.resize(GetModuleFileNameW(module, buffer.data(), static_cast<DWORD>(buffer.size())));
             return std::filesystem::path(buffer).stem().string();
-        }
-
-        [[noreturn]] void AbortSceneLoad(std::string_view path, uint32_t line, std::string_view reason)
-        {
-            RecordTestFailure(path, line, std::format("シーンを読めない: {}: {}", path, reason));
-            throw TestAborted{};
         }
     }
 
@@ -62,29 +62,61 @@ namespace SDEngine::Testing
 
     Scene::Scene& EditContext::LoadScene(std::string_view path)
     {
-        std::ifstream file(this->project_directory / std::filesystem::path(path), std::ios::binary);
-        if (!file)
-        {
-            AbortSceneLoad(path, 0, "ファイルを開けない");
-        }
-        const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-
         auto scene = std::make_unique<Scene::Scene>();
-        if (const auto loaded = Scene::LoadSceneYaml(*scene, text, this->prefabs, this->scripts); !loaded)
+        if (auto loaded = LoadSceneFile(*scene, this->project_directory, path, this->prefabs, this->scripts); !loaded)
         {
-            AbortSceneLoad(path, loaded.error().line, loaded.error().message);
+            RecordTestFailure(path, loaded.error().line, std::move(loaded.error().message));
+            throw TestAborted{};
         }
         return *this->scenes.emplace_back(std::move(scene));
     }
 
+    Result<void, Scene::SceneLoadError> LoadSceneFile(Scene::Scene& scene,
+                                                      const std::filesystem::path& project_directory,
+                                                      std::string_view path, const Asset::PrefabTextSource& prefabs,
+                                                      const Asset::ScriptTypeSource& scripts)
+    {
+        std::ifstream file(project_directory / std::filesystem::path(path), std::ios::binary);
+        if (!file)
+        {
+            return std::unexpected(
+                Scene::SceneLoadError{.message = std::format("シーンを読めない: {}: ファイルを開けない", path)});
+        }
+        const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+        auto loaded = Scene::LoadSceneYaml(scene, text, prefabs, scripts);
+        if (!loaded)
+        {
+            loaded.error().message = std::format("シーンを読めない: {}: {}", path, loaded.error().message);
+        }
+        return loaded;
+    }
+
     bool RegisterEditTest(std::string_view name, std::string_view file, uint32_t line, EditTestFunction function)
     {
-        RegisteredTests().push_back({.assembly = FindAssemblyName(function),
+        RegisteredTests().push_back({.assembly = FindAssemblyName(reinterpret_cast<const void*>(function)),
                                      .name = std::string(name),
                                      .file = std::string(file),
                                      .line = line,
                                      .function = function});
         return true;
+    }
+
+    bool RegisterPlayTest(std::string_view name, std::string_view file, uint32_t line, std::string_view scene_path,
+                          PlayTestFunction function)
+    {
+        RegisteredPlayTests().push_back({.assembly = FindAssemblyName(reinterpret_cast<const void*>(function)),
+                                         .name = std::string(name),
+                                         .file = std::string(file),
+                                         .line = line,
+                                         .scene_path = std::string(scene_path),
+                                         .function = function});
+        return true;
+    }
+
+    std::span<const PlayTest> GetPlayTests()
+    {
+        return RegisteredPlayTests();
     }
 
     std::span<const EditTest> GetEditTests()
