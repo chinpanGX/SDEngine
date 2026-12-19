@@ -92,6 +92,11 @@ public static partial class CliApp
         {
             ["build"] = new("Build the C++ scripts under Assets/ without the editor", "", 0, s_noOptions, ScriptVerbs.Build),
         },
+        ["build"] = new(StringComparer.Ordinal)
+        {
+            ["player"] = new("Build the game into a folder: Runtime.exe, script DLLs, Assets and player.json (--out is required)",
+                "<scene> --out <folder>", 1, s_noOptions, BuildVerbs.Player),
+        },
         ["editor"] = new(StringComparer.Ordinal)
         {
             ["open"] = new("Start the editor without waiting for it to exit, unless it is already running", "", 0, s_noOptions, EditorVerbs.Open),
@@ -165,10 +170,11 @@ public static partial class CliApp
     private static string Usage()
     {
         var text = new StringBuilder();
-        text.Append("Editor.Cli [<group>] <verb> [args...] [--project <folder>] [--out <file>]\n");
+        text.Append("Editor.Cli [<group>] <verb> [args...] [--project <folder>] [--out <path>]\n");
         text.Append("  --project  project folder (has Assets/). Default: current folder\n");
         text.Append("  --out      write the result here and leave the source file unchanged\n");
         text.Append("             (render: the PNG to write. Required)\n");
+        text.Append("             (build player: the folder to create. Must be missing or empty. Required)\n");
         foreach (var (groupName, verbs) in s_groups)
         {
             foreach (var (name, verb) in verbs)

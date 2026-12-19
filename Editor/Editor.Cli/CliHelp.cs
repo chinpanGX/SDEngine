@@ -8,7 +8,7 @@ public static partial class CliApp
     private static readonly Dictionary<string, (string? Value, string Summary)> s_optionHelp = new(StringComparer.Ordinal)
     {
         ["project"] = ("<folder>", "Project folder (has Assets/). Default: current folder"),
-        ["out"] = ("<file>", "Write the result here and leave the source file unchanged (render: the PNG to write)"),
+        ["out"] = ("<path>", "Write the result here and leave the source file unchanged. render: the PNG to write (required). build player: the folder to create, which must be missing or empty (required)"),
         ["entity"] = ("<id>", "Show only this entity"),
         ["parent"] = ("<id>", "Parent entity of the new entity"),
         ["name"] = ("<name>", "Name of the new entity or asset"),

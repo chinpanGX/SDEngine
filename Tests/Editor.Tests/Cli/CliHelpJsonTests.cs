@@ -5,6 +5,7 @@ using Xunit;
 namespace SDEngine.Editor.Tests.Cli;
 
 // help --json（機械で読める使い方）。
+[Collection(RenderLauncherCollection.Name)]
 public sealed class CliHelpJsonTests
 {
     private static JsonObject HelpJson(CliTestHost host)
