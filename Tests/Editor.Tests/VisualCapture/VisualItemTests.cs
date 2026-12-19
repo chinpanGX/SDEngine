@@ -1,4 +1,6 @@
 using Xunit;
+using SDEngine.Editor.Core.Console;
+using SDEngine.Editor.Core.Logging;
 using SDEngine.Tests.VisualCapture;
 
 namespace SDEngine.Editor.Tests.VisualCapture;
@@ -197,5 +199,107 @@ public sealed class VisualItemTests
         var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
 
         Assert.Contains("builtin_scene", error.Message);
+    }
+
+    private static string EditorItem(string root = "", string variant = "\"panel\": \"Hierarchy\"", string size = "\"width\": 294, \"height\": 300") =>
+        "{\"kind\": \"editor\", \"project\": \"Tests/Data/P\", " + size + root
+        + ", \"variants\": [{\"name\": \"default\", \"scene\": \"a.scene\", " + variant + "}]}";
+
+    [Fact]
+    public void Parse_ReadsEditorItem()
+    {
+        var item = VisualItem.Parse(EditorItem(
+            variant: "\"panel\": \"Hierarchy\", \"element\": \"HierarchyList\", \"expand\": [\"A\", \"B\"], \"select\": \"C\""));
+
+        Assert.Equal("Tests/Data/P", item.EditorProject);
+        Assert.Equal((294, 300), (item.Width, item.Height));
+        Assert.Empty(item.Shots);
+        var shot = Assert.Single(item.EditorShots);
+        Assert.Equal(("default", "a.scene", "Hierarchy", "HierarchyList", "C"), (shot.Name, shot.Scene, shot.Panel, shot.Element, shot.Select));
+        Assert.Equal(["A", "B"], shot.Expand);
+    }
+
+    [Fact]
+    public void Parse_EditorShotDefaultsToWholePanelWithoutSelection()
+    {
+        var shot = Assert.Single(VisualItem.Parse(EditorItem()).EditorShots);
+
+        Assert.Null(shot.Element);
+        Assert.Null(shot.Select);
+        Assert.Empty(shot.Expand);
+    }
+
+    [Fact]
+    public void Parse_RuntimeItemIsNotEditorItem()
+    {
+        var item = VisualItem.Parse("{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}");
+
+        Assert.Null(item.EditorProject);
+        Assert.Empty(item.EditorShots);
+        Assert.Single(item.Shots);
+    }
+
+    public static TheoryData<string, string> BadEditorItems() => new()
+    {
+        { EditorItem(variant: "\"element\": \"HierarchyList\""), "panel" },
+        { EditorItem(variant: "\"panel\": \"Nope\""), "Nope" },
+        { EditorItem(variant: "\"panel\": \"Hierarchy\", \"steps\": []"), "steps" },
+        { EditorItem(variant: "\"panel\": \"Hierarchy\", \"expand\": \"A\""), "expand" },
+        { EditorItem(size: "\"height\": 300"), "width" },
+        { EditorItem(size: "\"width\": 294, \"height\": 0"), "height" },
+        { EditorItem(root: ", \"responses\": []"), "responses" },
+        { EditorItem().Replace("Tests/Data/P", "../P"), "project" },
+        { EditorItem().Replace("\"editor\"", "\"editr\""), "kind" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadEditorItems))]
+    public void Parse_RejectsBadEditorItem(string json, string expectedWord)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
+
+        Assert.Contains(expectedWord, error.Message);
+    }
+
+    [Fact]
+    public void Parse_ReadsConsoleLinesInOrder()
+    {
+        var shot = Assert.Single(VisualItem.Parse(EditorItem(
+            variant: "\"panel\": \"Console\", \"console_lines\": ["
+            + "{\"level\": \"Warning\", \"time\": \"12:00:02\", \"message\": \"first\\nsecond\"}, "
+            + "{\"level\": \"Error\", \"time\": \"23:59:59\", \"message\": \"last\"}]")).EditorShots);
+
+        // 画面が出す時刻（ローカル時刻）で比べる。
+        Assert.Equal(
+            [(LogLevel.Warning, "12:00:02", "first\nsecond"), (LogLevel.Error, "23:59:59", "last")],
+            shot.ConsoleLines.Select(line => (line.Level, new ConsoleEntryViewModel(line).TimeText, line.Message)));
+    }
+
+    [Fact]
+    public void Parse_AcceptsMainToolbar()
+    {
+        var shot = Assert.Single(VisualItem.Parse(EditorItem(variant: "\"panel\": \"MainToolbar\"")).EditorShots);
+
+        Assert.Equal("MainToolbar", shot.Panel);
+        Assert.Empty(shot.ConsoleLines);
+    }
+
+    // 誤った準備を黙って捨てると、違う状態の画像が golden の候補になる。
+    [Theory]
+    [InlineData("\"panel\": \"Console\"", "console_lines")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": []", "console_lines")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": [\"a\"]", "console_lines")]
+    [InlineData("\"panel\": \"Hierarchy\", \"console_lines\": [{\"level\": \"Info\", \"time\": \"12:00:00\", \"message\": \"a\"}]", "console_lines")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": [{\"level\": \"Fatal\", \"time\": \"12:00:00\", \"message\": \"a\"}]", "Fatal")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": [{\"level\": \"Info\", \"time\": \"25:00:00\", \"message\": \"a\"}]", "25:00:00")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": [{\"level\": \"Info\", \"time\": \"12:00:00\", \"message\": \"\"}]", "message")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": [{\"level\": \"Info\", \"time\": \"12:00:00\", \"message\": \"a\", \"file\": \"b\"}]", "file")]
+    [InlineData("\"panel\": \"Console\", \"select\": \"a\", \"console_lines\": [{\"level\": \"Info\", \"time\": \"12:00:00\", \"message\": \"a\"}]", "select")]
+    [InlineData("\"panel\": \"MainToolbar\", \"expand\": [\"a\"]", "expand")]
+    public void Parse_RejectsBrokenPanelPreparation(string variant, string expectedWord)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(EditorItem(variant: variant)));
+
+        Assert.Contains(expectedWord, error.Message);
     }
 }

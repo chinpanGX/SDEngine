@@ -3,7 +3,8 @@
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Invoke-RequirementOps.ps1 -WorkTree <worktree> -Action <action> [...]
 #
 # Actions and output (stdout):
-#   snapshot                        HASH=<40 hex>: a stash commit of the working tree (the tree does not change), or HEAD when clean
+#   snapshot                        HASH=<40 hex>: a stash commit of the working tree, new files included, or HEAD when clean.
+#                                   Stages every change; the files themselves do not change.
 #   changed -Since <hash>           files changed since <hash> plus untracked files, one per line
 #   start -Id <ID>                  dirty=<lines of git status --porcelain> brief=<True|False: Build\brief\<ID>.md exists> easy=<True|False: the brief says difficulty easy>
 #   find-commits -Id <A,B,...>      "<ID> <short hash>" per ID: the newest commit in main..HEAD with a "review wait: <ID>" line,
@@ -45,6 +46,8 @@ $WorkTree = (Resolve-Path -LiteralPath $WorkTree).Path
 
 switch ($Action) {
     'snapshot' {
+        # git stash create fails on entries left by git add -N, and it leaves untracked files out.
+        Invoke-Git add -A | Out-Null
         $hash = "$(Invoke-Git stash create)".Trim()
         if (-not $hash) { $hash = "$(Invoke-Git rev-parse HEAD)".Trim() }
         Write-Output "HASH=$hash"

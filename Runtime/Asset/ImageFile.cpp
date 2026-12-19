@@ -47,7 +47,8 @@ namespace SDEngine::Asset
             return std::unexpected(init);
         }
         DirectX::ScratchImage loaded;
-        HRESULT hr = DirectX::LoadFromWICFile(path.c_str(), DirectX::WIC_FLAGS_NONE, nullptr, loaded);
+        // PNG の sRGB の印を無視する。印に従うと、RGBA8 にそろえるときにリニアへ変換され、書かれた値と違う画素になる。
+        HRESULT hr = DirectX::LoadFromWICFile(path.c_str(), DirectX::WIC_FLAGS_IGNORE_SRGB, nullptr, loaded);
         DirectX::ScratchImage converted;
         if (SUCCEEDED(hr) && loaded.GetMetadata().format != DXGI_FORMAT_R8G8B8A8_UNORM)
         {

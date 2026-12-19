@@ -5,6 +5,8 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>SDEngine.Tests.VisualCapture</RootNamespace>
     <OutputPath>$(SDBuildDir)visualcapture\$(Configuration)\</OutputPath>
+    <!-- エディタの項目は、パネルの画面を WPF で作って撮る -->
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
     <!-- 親ウィンドウと問い合わせは、統合テストと同じファイルを使う -->
@@ -13,5 +15,14 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Editor\Editor.Core\Editor.Core.csproj" />
+    <ProjectReference Include="..\..\Editor\Editor\Editor.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- WPF の SDK は、System.IO を暗黙の using から外す -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- テーマは、フォントを起動した exe のリソース（/Fonts/）から引く。無いと、WPF は例外を出さずに別のフォントで描く -->
+    <Resource Include="..\..\Editor\Editor\Fonts\*.ttf" Link="Fonts\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

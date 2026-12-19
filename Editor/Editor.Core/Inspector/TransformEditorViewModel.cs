@@ -31,6 +31,10 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
     // 同じ回転かを見る許容。保存した値と、角から作り直した値は、float の丸めまで同じになる。
     private const float SameRotationTolerance = 1e-5f;
 
+    // これより小さい角（度）は、クォータニオンから戻すときの float の丸め誤差とみなす。
+    // 誤差をそのまま出すと「-1.328E-06」となり、欄の幅で「-1.328」と読めてしまう。
+    private const float EulerNoiseDegrees = 1e-4f;
+
     private readonly TransformView _view;
     private readonly ComponentData _data;
     private readonly ComponentEditContext? _context;
@@ -73,7 +77,10 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
         }
     }
 
-    /// <summary>見せるオイラー角。覚えた角から作った回転が、データの回転と同じならその角、違えばデータの回転から戻した角。</summary>
+    /// <summary>
+    /// 見せるオイラー角。覚えた角から作った回転が、データの回転と同じならその角、違えばデータの回転から戻した角。
+    /// 戻した角は、丸め誤差の大きさの成分を 0 にする（打った角は、小さくてもそのまま見せる）。
+    /// </summary>
     private Vector3 CurrentEuler()
     {
         var stored = _view.LocalRotation;
@@ -81,7 +88,13 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
         {
             return typed;
         }
-        return EulerAngles.FromQuaternion(stored);
+        var euler = EulerAngles.FromQuaternion(stored);
+        return new Vector3(DropNoise(euler.X), DropNoise(euler.Y), DropNoise(euler.Z));
+    }
+
+    private static float DropNoise(float degrees)
+    {
+        return MathF.Abs(degrees) < EulerNoiseDegrees ? 0f : degrees;
     }
 
     private void CommitEuler(int axis, float value)
