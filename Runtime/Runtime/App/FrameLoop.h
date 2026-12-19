@@ -43,6 +43,10 @@ namespace SDEngine::App
         // 1 フレームのあいだだけ持つもの。
         std::vector<std::string> reloaded_guids;
         bool capture_in_flight = false;
+        // 配ったゲームとして動いている（player.json で起動した）。窓には、シーンか黒だけを描く。
+        bool is_player = false;
+        // 描くカメラが無い警告を書いたか。毎フレームくり返さない。
+        bool missing_camera_logged = false;
 
         RenderHardwareInterface::SwapChain& ActiveSwapChain()
         {

@@ -23,6 +23,8 @@ namespace SDEngine::App
     bool WriteBinaryFile(const std::filesystem::path& path, const std::string& content);
     void ReportProgress(EditorLink::EditorSession* editor, std::string_view stage, int32_t percent);
     void LogExecutionOrder(const Scene::SystemRunner& runner);
+    // Runtime.exe のあるフォルダ。取れなければ空。
+    std::filesystem::path GetExecutableDirectory();
     std::optional<std::filesystem::path> FindProjectDirectory(const CommandLineOptions& options);
     std::filesystem::path GetCapturesDirectory(const CommandLineOptions& options);
 } // namespace SDEngine::App

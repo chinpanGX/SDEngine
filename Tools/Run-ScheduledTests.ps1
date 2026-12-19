@@ -3,7 +3,7 @@
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1               one run (the workflow .github/workflows/scheduled-tests.yml calls this)
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Force        run even when main has not moved
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -NoMerge      keep the image candidates on the local branch (no push, no pull request)
-#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -DryRun       print the commit to test and the step 4 commands, and stop before step 1
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -DryRun       print the commit to test, the RunTests and script test (test edit, test play) commands and the step 4 commands, and stop before step 1
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Register     no longer registers; prints that the workflow starts the runs, exit code 2
 #   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-ScheduledTests.ps1 -Unregister   remove the old Task Scheduler task
 #
@@ -12,6 +12,8 @@
 #      is at the commit of the last finished run (unless -Force). Nothing is written then, so the last results stay.
 #   2. Reset the branch to main (the worktree belongs to this script only; Build\ stays) and update the submodules.
 #   3. RunTests.bat Debug "" noimages and RunTests.bat Release "" noimages, and the visual tests:
+#      Right after the Debug RunTests, the Debug Editor.Cli.exe test edit and test play run the script tests of the project
+#      (the Release RunTests builds the scripts again, so no Debug script DLL is left for the later stages).
 #      Test-Images.ps1 -RefreshCandidates (Debug) and Test-Images.ps1 -Configuration Release (no refresh).
 #      Test-HeapAllocations.ps1 (Release) counts the per-frame heap allocations of the scenes of the visual items.
 #      All of them run even when one fails.
@@ -21,7 +23,7 @@
 #      a pull. A pull request that could not be merged stays open, and the merge is tried again next run.
 #   5. Each FAIL gets a task file in main (work, the nested repository) through Tools\Docs\New-Task.ps1, which commits it there,
 #      unless an open task with the same name is there.
-# Results: <this repository>\Build\scheduled-results.txt (merges tested, FAIL lines, image summary, last line SCHEDULED <word>).
+# Results: <this repository>\Build\scheduled-results.txt (merges tested, FAIL lines, script-tests result lines, image summary, last line SCHEDULED <word>).
 # The self-hosted runner runs in the logged-on session (the GPU and the UI automation need the desktop), so Editor windows open.
 # Exit code: 0 = all passed, 1 = a test FAIL, 2 = could not start,
 #   4 = the candidates were not merged (push, pull request or merge failed, not a conflict), 5 = merge conflict (pull request left open).
@@ -87,16 +89,25 @@ try {
     $logArgs = if ($last) { @("$last..$head") } else { @('-n', '10', $head) }
     $merges = @(git -C $repo log --first-parent --merges --format='%h %s' @logArgs)
     if ($merges.Count -eq 0) { Say 'none (commits on main only)' } else { $merges | ForEach-Object { Say "  $_" } }
+    # No x64 runs: x64 GPU tests under emulation reset the development PC. Add x64 entries here to run it again.
+    $runs = @(
+        @{ Config = 'Debug'; Filter = '""'; Platform = 'ARM64'; ScriptTests = @('edit', 'play') },
+        @{ Config = 'Release'; Filter = '""'; Platform = 'ARM64'; ScriptTests = @() })
     # Not Finish: a dry run must not overwrite the results of the last real run.
     # The tests do not run, so the dry run cannot know whether there are candidates: it prints the steps for candidates.
     if ($DryRun) {
         Write-Output "test commit: $head"
+        foreach ($r in $runs) {
+            Write-Output "== 2. RunTests.bat $($r.Config) $($r.Filter) noimages $($r.Platform)"
+            foreach ($mode in $r.ScriptTests) { Write-Output "== 2. Editor.Cli.exe test $mode --project $wt" }
+        }
         Write-Output "== 4. push origin $branch"
         Write-Output "== 4. gh pr create --base main --head $branch (an open pull request is used instead)"
         Write-Output '== 4. gh pr merge <number> --merge'
         Write-Output 'SCHEDULED DRYRUN'
         exit 0
     }
+    . (Join-Path $PSScriptRoot 'ScriptTestReport.ps1')
 
     Say "== 1. worktree $wt [$branch]"
     if (-not (Test-Path -LiteralPath $wt)) {
@@ -115,9 +126,6 @@ try {
     Say "ready (submodules updated: $($stale.Count))"
 
     $fails = New-Object System.Collections.Generic.List[string]
-    # No x64 runs: x64 GPU tests under emulation reset the development PC. Add x64 entries here to run it again.
-    $runs = @(
-        @{ Config = 'Debug'; Filter = '""'; Platform = 'ARM64' }, @{ Config = 'Release'; Filter = '""'; Platform = 'ARM64' })
     foreach ($r in $runs) {
         $isX64 = $r.Platform -eq 'x64'
         $r.Label = $r.Config + ($isX64 ? ' x64' : '')
@@ -130,6 +138,12 @@ try {
         $lines | Where-Object { $_ -match '^\[FAIL\]|^RESULT' } | ForEach-Object { Say ($isX64 ? "x64 $_" : $_) }
         $lines | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("RunTests $($r.Label): $($Matches[1])") }
         if (-not ($lines -match '^RESULT: PASS') -and -not ($lines -match '^\[FAIL\]')) { $fails.Add("RunTests $($r.Label): no RESULT line") }
+        foreach ($mode in $r.ScriptTests) {
+            Say "== 2. Editor.Cli.exe test $mode --project $wt"
+            $scriptReport = Invoke-ScriptTest -Cli (Join-Path $wt 'Build\bin\Debug\Editor.Cli.exe') -WorkTree $wt -Mode $mode
+            $scriptReport.Lines | ForEach-Object { Say $_ }
+            $scriptReport.Fails | ForEach-Object { $fails.Add($_) }
+        }
     }
 
     # Package the editor only from a main that passed Debug and Release; the Release run above left bin/Release.

@@ -1,0 +1,105 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &-9154065921562024331
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 880598287367427c80f6398b6ec96675
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8092251512208417926}
+  - component: {fileID: -4145122845338160681}
+--- !u!4 &-8092251512208417926
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -9154065921562024331}
+  m_LocalPosition: {x: 0, y: 1, z: -10}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &-4145122845338160681
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: -9154065921562024331}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.3
+  m_FarClipPlane: 1000
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 0
+  m_Antialiasing: 1
+--- !u!1 &-6308123414989079181
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 45a349ad1b884b58a8750b2d0a407d73
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7512160659179442481}
+  - component: {fileID: 4443099166596919984}
+--- !u!4 &-7512160659179442481
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6308123414989079181}
+  m_LocalPosition: {x: 0, y: 3, z: 0}
+  m_LocalRotation: {x: 0.4082179, y: -0.23456971, z: 0.10938165, w: 0.87542605}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &4443099166596919984
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6308123414989079181}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 0.95686275, b: 0.8392157, a: 1}
+  m_Intensity: 1e+05
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &-9046210752247460408
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 661052088a3443688275673fecf88dc8
+  m_Name: "Clock"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -890849127081575485}
+  - component: {fileID: -3179230939569994066}
+--- !u!4 &-890849127081575485
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -9046210752247460408}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &-3179230939569994066
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -9046210752247460408}
+  m_Script: {fileID: 11500000, guid: 237f44e07dc94f0ea40f31ba6a3b0b00, type: 3}
+  m_Time: 0.5
+  m_DayLength: 60
+  m_SunSource: {fileID: -6308123414989079181}
+  m_OrbitTilt: 35

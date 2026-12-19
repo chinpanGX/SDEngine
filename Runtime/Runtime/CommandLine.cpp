@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cmath>
 #include <format>
+#include <regex>
 
 #include <nlohmann/json.hpp>
 
@@ -123,6 +124,47 @@ namespace SDEngine
             return {};
         }
         return std::unexpected(std::format("知らない設定: {}", setting));
+    }
+
+    namespace
+    {
+        // --run-tests は、テストだけを実行して終える。ほかの実行の種類とは一緒に使えない。
+        Result<void, std::string> CheckRunTestsArguments(const CommandLineOptions& options)
+        {
+            if (!options.run_tests)
+            {
+                if (options.test_results_path || options.test_filter)
+                {
+                    return std::unexpected("--test-results と --test-filter は --run-tests と一緒に使う");
+                }
+                return {};
+            }
+            if (!options.test_results_path)
+            {
+                return std::unexpected("--run-tests には --test-results が要る");
+            }
+            if (!options.project_dir)
+            {
+                return std::unexpected("--run-tests には --project-dir が要る");
+            }
+            const std::pair<bool, std::string_view> exclusives[] = {
+                {options.scene.has_value(), "--scene"},
+                {options.editor_endpoint.has_value(), "--editor"},
+                {options.visual_item.has_value(), "--visual-item"},
+                {options.print_environment, "--print-environment"},
+                {!options.emit_protocol_directory.empty(), "--emit-protocol"},
+                {options.emit_script_schema_path.has_value(), "--emit-script-schema"},
+                {options.dump_debug_overlay_path.has_value(), "--dump-debug-overlay"},
+            };
+            for (const auto& [used, name] : exclusives)
+            {
+                if (used)
+                {
+                    return std::unexpected(std::format("--run-tests は {} と一緒に使えない", name));
+                }
+            }
+            return {};
+        }
     }
 
     Result<CommandLineOptions, std::string> ParseCommandLine(std::span<const std::string_view> arguments)
@@ -245,7 +287,8 @@ namespace SDEngine
                      argument == "--volume-profile" || argument == "--dump-debug-overlay" ||
                      argument == "--async-compute" || argument == "--dump-render-graph" ||
                      argument == "--surface-cache-trace" || argument == "--time-of-day" ||
-                     argument == "--indirect-diffuse-frames")
+                     argument == "--indirect-diffuse-frames" || argument == "--run-tests" ||
+                     argument == "--test-results" || argument == "--test-filter")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -593,6 +636,31 @@ namespace SDEngine
                 {
                     options.dump_debug_overlay_path = std::filesystem::path(*value);
                 }
+                else if (argument == "--run-tests")
+                {
+                    if (*value != "edit" && *value != "play")
+                    {
+                        return std::unexpected(std::format("--run-tests の値は edit か play: {}", *value));
+                    }
+                    options.run_tests = *value == "play" ? ScriptTestMode::Play : ScriptTestMode::Edit;
+                }
+                else if (argument == "--test-results")
+                {
+                    options.test_results_path = std::filesystem::path(*value);
+                }
+                else if (argument == "--test-filter")
+                {
+                    // 実行のときに組み立てに失敗すると、引数の誤りだと分かりにくい。ここで確かめる。
+                    try
+                    {
+                        const std::regex filter{std::string(*value)};
+                    }
+                    catch (const std::regex_error&)
+                    {
+                        return std::unexpected(std::format("--test-filter の値が正規表現でない: {}", *value));
+                    }
+                    options.test_filter = std::string(*value);
+                }
                 else if (argument == "--session")
                 {
                     if (value->empty())
@@ -637,6 +705,10 @@ namespace SDEngine
             }
         }
 
+        if (const auto valid = CheckRunTestsArguments(options); !valid)
+        {
+            return std::unexpected(valid.error());
+        }
         if ((options.capture_path || options.compare_path) && !options.scene)
         {
             return std::unexpected("--capture と --compare は --scene と一緒に使う");

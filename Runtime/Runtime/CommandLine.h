@@ -16,6 +16,7 @@
 #include "RenderPipeline/SurfaceCache/SurfaceCache.h"
 #include "RenderPipeline/Upscale/UpscalerKind.h"
 #include "RenderHardwareInterface/BarrierMode.h"
+#include "Runtime/ScriptTestRunner.h"
 
 namespace SDEngine
 {
@@ -204,6 +205,12 @@ namespace SDEngine
         // --play のとき、毎フレームの NaN と Inf の数、平均輝度、ボーンの回転の変化をこの CSV
         // に書き、全フレームを判定する。
         std::optional<std::filesystem::path> frame_stats_path;
+        // --run-tests <種類>。値があるときだけ、スクリプトのテストを実行する（D3D12 もウィンドウも作らない）。
+        std::optional<ScriptTestMode> run_tests;
+        // --test-results <パス>。テストの結果を書くファイル。--run-tests と一緒に使う。
+        std::optional<std::filesystem::path> test_results_path;
+        // --test-filter <正規表現>。--run-tests と一緒に使う。無ければ、すべてのテスト。
+        std::optional<std::string> test_filter;
     };
 
     // 設定の名前（起動の引数の名前から "--" を除いたもの。今は

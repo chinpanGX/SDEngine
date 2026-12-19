@@ -61,11 +61,12 @@ namespace
 
 namespace SDEngine
 {
-    std::vector<std::string> LoadScriptAssemblies(const std::filesystem::path& project_directory)
+    std::vector<std::string> LoadScriptAssemblies(const std::filesystem::path& project_directory,
+                                                  std::string_view folder_name)
     {
         std::vector<std::filesystem::path> assemblies;
         std::error_code error;
-        for (std::filesystem::directory_iterator entry(project_directory / "Library" / "ScriptAssemblies", error), end;
+        for (std::filesystem::directory_iterator entry(project_directory / "Library" / folder_name, error), end;
              !error && entry != end; entry.increment(error))
         {
             if (entry->is_regular_file(error) && entry->path().extension() == ".dll")
@@ -83,7 +84,8 @@ namespace SDEngine
 
         const std::filesystem::path copy_root = GetCopyRoot();
         RemoveCopiesOfExitedProcesses(copy_root);
-        const std::filesystem::path copy_directory = copy_root / std::to_string(GetCurrentProcessId());
+        // 写しは、読むフォルダごとに分ける。あとの呼び出しが、前の呼び出しで読んだ DLL の写しを消さないようにするため。
+        const std::filesystem::path copy_directory = copy_root / std::to_string(GetCurrentProcessId()) / folder_name;
         // 同じ ID の前のプロセスの写しが残っていると、今のプロジェクトに無い DLL が参照の解決に使われる。
         std::filesystem::remove_all(copy_directory, error);
         std::filesystem::create_directories(copy_directory, error);
@@ -133,5 +135,18 @@ namespace SDEngine
             LogInfo(std::format("スクリプトの DLL を読んだ: {}", names));
         }
         return loaded;
+    }
+
+    bool LoadAllScriptAssemblies(const std::filesystem::path& project_directory, std::string_view folder_name)
+    {
+        const size_t loaded_count = LoadScriptAssemblies(project_directory, folder_name).size();
+        std::error_code error;
+        size_t assembly_count = 0;
+        for (std::filesystem::directory_iterator entry(project_directory / "Library" / folder_name, error), end;
+             !error && entry != end; entry.increment(error))
+        {
+            assembly_count += entry->is_regular_file(error) && entry->path().extension() == ".dll" ? 1 : 0;
+        }
+        return loaded_count == assembly_count;
     }
 }

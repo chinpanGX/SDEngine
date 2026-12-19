@@ -22,8 +22,13 @@ public sealed class ScriptCompiler(BuildTools tools, ScriptBuildEnvironment envi
             debug ? "/D_DEBUG" : "/DNDEBUG",
             // 登録するコンポーネントに「スクリプト」の印を付ける。印が無いと、スクリプトの型の schema に出ない。
             "/DSDENGINE_SCRIPT",
-            $"/D{assembly.ApiMacro}=__declspec(dllexport)",
         };
+        if (assembly.IsTestAssembly)
+        {
+            // スクリプトが、テストのときだけ要るコードを、この印で切り替えられるようにする。
+            args.Add("/DSDENGINE_TEST_ASSEMBLY");
+        }
+        args.Add($"/D{assembly.ApiMacro}=__declspec(dllexport)");
         args.AddRange(assembly.References.Select(r => $"/D{ApiMacroName.For(r)}=__declspec(dllimport)"));
         args.AddRange(environment.IncludeDirectories.Select(dir => "/I" + dir));
         return args;

@@ -104,6 +104,32 @@ public sealed class ScriptBuildCoordinatorTests : IDisposable
         Assert.Equal(2, _builds);
     }
 
+    [Fact]
+    public void Startup_ReadsTheTestAssembliesFolderToo()
+    {
+        Directory.CreateDirectory(Path.Combine(_projectDir, "Assets"));
+        var script = AssetPath("PlayerTests.cpp");
+        File.WriteAllText(script, "");
+        var testOutDir = ScriptBuilder.TestOutputDirectory(_projectDir);
+        Directory.CreateDirectory(testOutDir);
+        var testDll = Path.Combine(testOutDir, "PlayerTests.dll");
+        File.WriteAllText(testDll, "");
+        var scriptTime = DateTime.UtcNow.AddMinutes(-20);
+        File.SetLastWriteTimeUtc(script, scriptTime);
+        File.SetLastWriteTimeUtc(testDll, scriptTime.AddMinutes(10));
+
+        Assert.False(_coordinator.BuildOnStartup());
+
+        var outDir = ScriptBuilder.OutputDirectory(_projectDir);
+        Directory.CreateDirectory(outDir);
+        var gameDll = Path.Combine(outDir, "Assembly-Cpp.dll");
+        File.WriteAllText(gameDll, "");
+        File.SetLastWriteTimeUtc(gameDll, scriptTime.AddMinutes(10));
+        File.SetLastWriteTimeUtc(testDll, scriptTime.AddMinutes(-10));
+
+        Assert.True(_coordinator.BuildOnStartup());
+    }
+
     [Theory]
     [InlineData(typeof(IOException))]
     [InlineData(typeof(UnauthorizedAccessException))]

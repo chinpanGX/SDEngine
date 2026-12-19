@@ -20,8 +20,8 @@ namespace SDEngine
         bool alt = false;
     };
 
-    // 子ウィンドウが受けた入力。ウィンドウを作ったスレッドから呼ばれる。
-    struct ChildWindowEvents
+    // 窓が受けた入力。ウィンドウを作ったスレッドから呼ばれる。
+    struct WindowEvents
     {
         // クリックかキーを受けたとき（true）と、フォーカスを失ったとき（false）。
         std::function<void(bool focused)> on_focus;
@@ -38,7 +38,7 @@ namespace SDEngine
         std::function<void(const InputEvent& event)> on_input;
     };
 
-    // ChildWindowEvents::on_test_input に渡す WM_COPYDATA の dwData（"SDTI"）。
+    // WindowEvents::on_test_input に渡す WM_COPYDATA の dwData（"SDTI"）。
     inline constexpr uintptr_t TEST_INPUT_COPYDATA_ID = 0x49544453;
 
     // Win32 のウィンドウ。W 版の API で作る（A 版では WM_CHAR が ANSI になり、日本語の入力が壊れる）。
@@ -69,7 +69,7 @@ namespace SDEngine
         // オブジェクトではなく HWND を受ける。
         static void SetChildClientSize(HWND__* handle, uint32_t width, uint32_t height);
 
-        void SetChildEvents(ChildWindowEvents events);
+        void SetEvents(WindowEvents new_events);
 
         [[nodiscard]] HWND__* GetHandle() const noexcept;
         [[nodiscard]] uint64_t GetHandleValue() const noexcept;
@@ -86,6 +86,6 @@ namespace SDEngine
         uint32_t height = 0;
         bool closed = false;
         bool is_child = false;
-        ChildWindowEvents child_events;
+        WindowEvents events;
     };
 }

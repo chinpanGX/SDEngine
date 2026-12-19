@@ -66,6 +66,7 @@
   <ItemGroup>
     <ClCompile Include="FixtureComponent.cpp" />
     <ClCompile Include="FixtureSystem.cpp" />
+    <ClCompile Include="FixtureTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <!-- スクリプトの DLL は、エンジンの DLL だけを使う。層の静的ライブラリは直にリンクしない -->

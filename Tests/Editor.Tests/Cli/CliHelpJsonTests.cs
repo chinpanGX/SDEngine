@@ -5,6 +5,7 @@ using Xunit;
 namespace SDEngine.Editor.Tests.Cli;
 
 // help --json（機械で読める使い方）。
+[Collection(RenderLauncherCollection.Name)]
 public sealed class CliHelpJsonTests
 {
     private static JsonObject HelpJson(CliTestHost host)
@@ -17,6 +18,16 @@ public sealed class CliHelpJsonTests
     private static List<(string? Group, string Verb, JsonObject Command)> Commands(JsonObject help) =>
         [.. help["commands"]!.AsArray().Select(c => c!.AsObject())
             .Select(c => ((string?)c["group"], (string)c["verb"]!, c))];
+
+    [Fact]
+    public void AssetCreateListsScriptKinds()
+    {
+        using var host = new CliTestHost();
+        var command = Commands(HelpJson(host)).Single(c => c.Group == "asset" && c.Verb == "create").Command;
+
+        Assert.Equal("scene|volume|material|component|system", (string)command["arguments"]![0]!["name"]!);
+        Assert.Contains("component and system require --name", (string)command["summary"]!);
+    }
 
     [Fact]
     public void CommandsMatchAcceptedVerbs()
