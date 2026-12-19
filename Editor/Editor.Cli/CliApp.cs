@@ -92,6 +92,10 @@ public static partial class CliApp
         {
             ["build"] = new("Build the C++ scripts under Assets/ without the editor", "", 0, s_noOptions, ScriptVerbs.Build),
         },
+        ["editor"] = new(StringComparer.Ordinal)
+        {
+            ["open"] = new("Start the editor without waiting for it to exit, unless it is already running", "", 0, s_noOptions, EditorVerbs.Open),
+        },
         ["input"] = new(StringComparer.Ordinal)
         {
             ["create"] = new("Create the input settings asset with its .meta (always Assets/Settings/InputManager.asset)", "<folder>", 1, s_noOptions, InputVerbs.Create),
