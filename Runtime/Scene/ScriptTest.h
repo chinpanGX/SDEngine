@@ -106,7 +106,9 @@ namespace SDEngine::Testing
     }
 
     // チェックのマクロの中身。引数を関数で受けるのは、式を 1 回だけ評価するため。
-    template <typename T> void CheckTrue(T&& value, std::string_view expression, std::string_view file, uint32_t line)
+    template <typename T>
+        requires requires(T&& value) { static_cast<bool>(std::forward<T>(value)); }
+    void CheckTrue(T&& value, std::string_view expression, std::string_view file, uint32_t line)
     {
         if (!static_cast<bool>(std::forward<T>(value)))
         {
@@ -115,6 +117,11 @@ namespace SDEngine::Testing
     }
 
     template <typename A, typename B>
+        requires requires(const A& left, const B& right) {
+            static_cast<bool>(left == right);
+            { ToTestText(left) } -> std::same_as<std::string>;
+            { ToTestText(right) } -> std::same_as<std::string>;
+        }
     void CheckEqual(const A& left, const B& right, std::string_view left_expression, std::string_view right_expression,
                     std::string_view file, uint32_t line)
     {

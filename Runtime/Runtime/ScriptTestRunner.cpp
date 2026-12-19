@@ -13,28 +13,13 @@
 #include "Asset/AssetRegistry.h"
 #include "Asset/PrefabExpander.h"
 #include "Core/Log.h"
+#include "Core/TerminateHandler.h"
 #include "Runtime/ExitCodes.h"
 
 namespace SDEngine
 {
     namespace
     {
-        std::string DescribeException(const std::exception_ptr& exception)
-        {
-            try
-            {
-                std::rethrow_exception(exception);
-            }
-            catch (const std::exception& error)
-            {
-                return std::format("例外: {}", error.what());
-            }
-            catch (...)
-            {
-                return "例外: std::exception でない型";
-            }
-        }
-
         std::vector<Testing::TestFailure> RunOne(const Testing::EditTest& test, Testing::EditContext& context)
         {
             // 前の残りを、このテストの失敗にしない。
