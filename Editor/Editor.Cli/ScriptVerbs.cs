@@ -25,13 +25,17 @@ public static class ScriptVerbs
             throw new CliException($"Assets フォルダが無い: {assets}");
         }
         var result = BuilderFactory().Build(context.ProjectRoot);
-        var output = ScriptBuilder.OutputDirectory(context.ProjectRoot);
         var dlls = new JsonArray();
-        if (result.Succeeded && Directory.Exists(output))
+        if (result.Succeeded)
         {
-            foreach (var dll in Directory.GetFiles(output, "*.dll").Order(StringComparer.OrdinalIgnoreCase))
+            string[] outputs =
+                [ScriptBuilder.OutputDirectory(context.ProjectRoot), ScriptBuilder.TestOutputDirectory(context.ProjectRoot)];
+            foreach (var output in outputs.Where(Directory.Exists))
             {
-                dlls.Add(dll);
+                foreach (var dll in Directory.GetFiles(output, "*.dll").Order(StringComparer.OrdinalIgnoreCase))
+                {
+                    dlls.Add(dll);
+                }
             }
         }
         var errors = new JsonArray();

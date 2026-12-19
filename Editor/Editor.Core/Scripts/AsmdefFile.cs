@@ -4,9 +4,11 @@ namespace SDEngine.Editor.Core.Scripts;
 
 /// <summary>
 /// <c>&lt;DLL の名前&gt;.asmdef</c> の中身。DLL の名前はファイルの名前から取る。
-/// JSON の中身は <c>references</c>（参照する DLL の名前の配列）だけを読み、ほかのキーは無視する。
+/// JSON の中身は <c>references</c>（参照する DLL の名前の配列）と <c>testAssembly</c>（テスト用のアセンブリか）を読み、
+/// ほかのキーは無視する。
 /// </summary>
-public sealed record AsmdefFile(string Name, string FilePath, IReadOnlyList<string> References)
+public sealed record AsmdefFile(
+    string Name, string FilePath, IReadOnlyList<string> References, bool IsTestAssembly = false)
 {
     public const string Extension = ".asmdef";
 
@@ -29,9 +31,21 @@ public sealed record AsmdefFile(string Name, string FilePath, IReadOnlyList<stri
                 throw new InvalidDataException("asmdef の中身が JSON のオブジェクトではありません。");
             }
 
+            // references が無い asmdef は下で戻るので、先に読む。
+            var isTestAssembly = false;
+            if (doc.RootElement.TryGetProperty("testAssembly", out var test) && test.ValueKind != JsonValueKind.Null)
+            {
+                if (test.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                {
+                    throw new InvalidDataException("testAssembly が真偽ではありません。");
+                }
+
+                isTestAssembly = test.GetBoolean();
+            }
+
             if (!doc.RootElement.TryGetProperty("references", out var refs) || refs.ValueKind == JsonValueKind.Null)
             {
-                return new AsmdefFile(name, filePath, []);
+                return new AsmdefFile(name, filePath, [], isTestAssembly);
             }
 
             if (refs.ValueKind != JsonValueKind.Array)
@@ -50,7 +64,7 @@ public sealed record AsmdefFile(string Name, string FilePath, IReadOnlyList<stri
                 list.Add(item.GetString()!);
             }
 
-            return new AsmdefFile(name, filePath, list);
+            return new AsmdefFile(name, filePath, list, isTestAssembly);
         }
         catch (JsonException ex)
         {

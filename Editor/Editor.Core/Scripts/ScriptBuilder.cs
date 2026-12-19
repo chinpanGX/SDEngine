@@ -8,7 +8,10 @@ public sealed record ScriptBuildResult(IReadOnlyList<ScriptBuildError> Errors, I
     public bool Succeeded => Errors.Count == 0;
 }
 
-/// <summary>プロジェクトのスクリプトを、<c>Library/ScriptAssemblies/</c> に DLL としてビルドする。</summary>
+/// <summary>
+/// プロジェクトのスクリプトを、<c>Library/ScriptAssemblies/</c> に DLL としてビルドする。
+/// テスト用のアセンブリの DLL は、<c>Library/TestAssemblies/</c> に出す。
+/// </summary>
 /// <param name="schemaGenerator">ビルドが通ったあとに、スクリプトの型の schema.json を書かせるところ。null なら書かない。</param>
 public sealed class ScriptBuilder(
     IBuildToolsLocator locator, ScriptBuildEnvironment environment, ScriptSchemaGenerator? schemaGenerator = null)
@@ -19,6 +22,9 @@ public sealed class ScriptBuilder(
 
     /// <summary>プロジェクトの中の、スクリプトの DLL の出力先。</summary>
     public static string OutputDirectory(string projectDir) => Path.Combine(projectDir, "Library", "ScriptAssemblies");
+
+    /// <summary>プロジェクトの中の、テスト用の DLL の出力先。ゲームの実行が読まないように、フォルダを分ける。</summary>
+    public static string TestOutputDirectory(string projectDir) => Path.Combine(projectDir, "Library", "TestAssemblies");
 
     public ScriptBuildResult Build(string projectDir)
     {
@@ -35,6 +41,10 @@ public sealed class ScriptBuilder(
         }
 
         var assemblies = graph.Assemblies.Where(a => a.Sources.Count > 0).ToList();
+        var outDir = OutputDirectory(projectDir);
+        var testOutDir = TestOutputDirectory(projectDir);
+        RemoveStaleOutputs(outDir, assemblies.Where(a => !a.IsTestAssembly));
+        RemoveStaleOutputs(testOutDir, assemblies.Where(a => a.IsTestAssembly));
         if (assemblies.Count == 0)
         {
             return new ScriptBuildResult([], []);
@@ -47,13 +57,14 @@ public sealed class ScriptBuilder(
         }
 
         var compiler = new ScriptCompiler(tools, environment);
-        var outDir = OutputDirectory(projectDir);
+        var outDirs = graph.Assemblies.ToDictionary(
+            a => a.Name, a => a.IsTestAssembly ? testOutDir : outDir, StringComparer.OrdinalIgnoreCase);
         var fullAssetsDir = Path.GetFullPath(assetsDir);
         // コンパイルしない（最新の）.cpp やエラーで止まった後の .cpp も補完できるよう、ビルドの前に全部を書く。
         CompileCommandsWriter.Write(projectDir,
             assemblies.SelectMany(assembly => assembly.Sources.Select(source =>
             {
-                var (obj, dependencies) = ObjectPaths(ObjectDirectory(outDir, assembly), fullAssetsDir, source);
+                var (obj, dependencies) = ObjectPaths(ObjectDirectory(outDirs[assembly.Name], assembly), fullAssetsDir, source);
                 return new CompileCommand(Path.GetFullPath(projectDir), source,
                     compiler.CompileCommandLine(assembly, source, obj, dependencies));
             })));
@@ -61,7 +72,7 @@ public sealed class ScriptBuilder(
         var compiled = new List<string>();
         foreach (var assembly in assemblies)
         {
-            var errors = BuildAssembly(compiler, assembly, fullAssetsDir, outDir, compiled);
+            var errors = BuildAssembly(compiler, assembly, fullAssetsDir, outDirs, compiled);
             // 後の DLL は、この DLL のインポートライブラリを要ることがあるので、ここで止める。
             if (errors.Count > 0)
             {
@@ -109,8 +120,9 @@ public sealed class ScriptBuilder(
     }
 
     private List<ScriptBuildError> BuildAssembly(ScriptCompiler compiler, ScriptAssembly assembly, string assetsDir,
-        string outDir, List<string> compiled)
+        Dictionary<string, string> outDirs, List<string> compiled)
     {
+        var outDir = outDirs[assembly.Name];
         var objDir = ObjectDirectory(outDir, assembly);
         Directory.CreateDirectory(objDir);
         var compileStamp = Path.Combine(objDir, "compile.args");
@@ -149,7 +161,7 @@ public sealed class ScriptBuilder(
         var dll = Path.Combine(outDir, assembly.Name + ".dll");
         var importLibrary = Path.Combine(outDir, assembly.Name + ".lib");
         var referenceLibraries = assembly.References
-            .Select(r => Path.Combine(outDir, r + ".lib"))
+            .Select(r => Path.Combine(outDirs[r], r + ".lib"))
             .Where(File.Exists)
             .ToList();
         var linkArgs = compiler.LinkArguments(dll, importLibrary, objects, referenceLibraries);
@@ -170,6 +182,28 @@ public sealed class ScriptBuilder(
 
         File.WriteAllText(linkStamp, linkText);
         return errors;
+    }
+
+    /// <summary>
+    /// <paramref name="outDir"/> の DLL のうち、そこに出すアセンブリのものでない DLL を、インポートライブラリと一緒に消す。
+    /// asmdef を消したり、名前やテスト用かどうかを変えたりしたあとに、古い DLL が読まれないようにするため。
+    /// </summary>
+    private static void RemoveStaleOutputs(string outDir, IEnumerable<ScriptAssembly> assemblies)
+    {
+        if (!Directory.Exists(outDir))
+        {
+            return;
+        }
+
+        var names = assemblies.Select(a => a.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var dll in Directory.GetFiles(outDir, "*.dll"))
+        {
+            if (!names.Contains(Path.GetFileNameWithoutExtension(dll)))
+            {
+                File.Delete(dll);
+                File.Delete(Path.ChangeExtension(dll, ".lib"));
+            }
+        }
     }
 
     /// <summary>構成ごとに分けて、Debug と Release を切り替えても互いの obj を使わないようにする。</summary>

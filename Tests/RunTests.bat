@@ -421,6 +421,10 @@ rem Script DLLs built in a temporary project are loaded by a headless Runtime.ex
 >> "%LOG%" echo ===== L2 script load =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-ScriptLoad.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L2 script DLL is loaded by headless Runtime.exe and stays overwritable"
+rem A test assembly (testAssembly in the asmdef) is built to Library\TestAssemblies and not loaded by a normal run.
+>> "%LOG%" echo ===== L1 script tests =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-ScriptTests.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L1 script tests (Check-ScriptTests.ps1)"
 goto :runtimedone
 :skipruntime
 >> "%OUT%" echo [SKIP] L1 Runtime.exe startup - Runtime.exe build failed
