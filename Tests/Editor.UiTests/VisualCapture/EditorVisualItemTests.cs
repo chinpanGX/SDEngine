@@ -239,6 +239,28 @@ public sealed class EditorVisualItemTests
         Assert.InRange(Brightest(image, 650, 677), 120, 185);
     }
 
+    // 判定が色を変換して読むと、候補が撮った画像と違う値になり、暗い色の差がつぶれる。
+    [GpuDesktopFact]
+    public void CandidateKeepsCapturedPixels()
+    {
+        using var repository = TempFolder.Create();
+        PrepareRepository(repository.Path, "{\"kind\": \"editor\", \"variants\": [{\"name\": \"default\"}]}");
+        var images = Directory.CreateDirectory(Path.Combine(repository.Path, "images")).FullName;
+        using var captured = CapturePanel("toolbar", images);
+
+        Assert.Equal(4, Judge(repository.Path));
+
+        using var candidate = new Bitmap(Path.Combine(repository.Path, "Tests", "Images", "Visual", "editor", "item", "default.png"));
+        Assert.Equal(captured.Size, candidate.Size);
+        for (var y = 0; y < captured.Height; y++)
+        {
+            for (var x = 0; x < captured.Width; x++)
+            {
+                Assert.Equal(captured.GetPixel(x, y), candidate.GetPixel(x, y));
+            }
+        }
+    }
+
     // テストの dll と同じ構成（フォルダの名前）の VisualCapture.exe。
     private static string VisualCaptureExe => Path.Combine(
         BuildOutput.BuildRoot,
