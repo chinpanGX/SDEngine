@@ -588,7 +588,7 @@ TEST_CASE("PlayTest: システムの順番が循環していると、終了コ�
         {.name = "CycleA", .after = {"CycleB"}, .factory = factory},
         {.name = "CycleB", .after = {"CycleA"}, .factory = factory},
     }};
-    const ErrorLogCapture errors;
+    ErrorLogCapture errors;
 
     const TestRun run = RunTests(project.root, SDEngine::ScriptTestMode::Play, "PlayTestCounts", systems);
 
