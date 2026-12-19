@@ -34,6 +34,7 @@ try {
     Write-Doc '実装計画/未完了/01_済み.md' ($table + "| A | [計画](01_済み/FR-A.md) | | FR-A | 検証済み |`n| B | | | FR-B | 承認済み |`n")
     Write-Doc '実装計画/未完了/01_済み/FR-A.md' "[まとまり](../01_済み.md)`n"
     Write-Doc '実装計画/未完了/02_途中.md' ($table + "| C | | | FR-C | 未着手 |`n")
+    Write-Doc '実装計画/未完了/00_全体.md' ($table + "| Z | | | FR-Z | 検証済み |`n")
     Write-Doc '実装計画/README.md' "[済み](未完了/01_済み.md)、[途中](未完了/02_途中.md)`n"
     Write-Doc '1次情報/a.md' "[済み](../実装計画/未完了/01_済み.md)、[計画](../実装計画/未完了/01_済み/FR-A.md#見出し)`n"
     Write-Doc '1次情報/草案/b.md' "[済み](../../実装計画/未完了/01_済み.md)`n"
@@ -56,6 +57,7 @@ try {
     Assert-True (Test-Path -LiteralPath (Join-Path $work '実装計画/完了/01_済み/FR-A.md')) '01_済み/ が 完了/ に無い'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $work '実装計画/未完了/01_済み.md'))) '01_済み.md が 未完了/ に残った'
     Assert-True (Test-Path -LiteralPath (Join-Path $work '実装計画/未完了/02_途中.md')) '02_途中.md が 未完了/ に無い'
+    Assert-True (Test-Path -LiteralPath (Join-Path $work '実装計画/未完了/00_全体.md')) '00_全体.md が 未完了/ に無い'
 
     $expect = [ordered]@{
         '1次情報/a.md'                 = '[済み](../実装計画/完了/01_済み.md)、[計画](../実装計画/完了/01_済み/FR-A.md#見出し)'
