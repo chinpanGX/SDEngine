@@ -13,9 +13,11 @@
 #      Steps 2 to 4 are skipped when origin/main already has the merge commit of the branch tip (a run that stopped in step 5).
 #   5. git pull --ff-only origin main in main, then Tools\Docs\Complete-MergedTasks.ps1 for the branch:
 #      the post-merge hook can not do it because git pull does not record the branch name.
+#   6. Delete the branch on origin and locally. The worktree stays, with a detached HEAD, because git can not delete
+#      a checked out branch. A failure only prints a warning: the merge is already done.
 # The full tests (Debug, Release, images) do not run here: Tools\Run-ScheduledTests.ps1 runs them on main
 # on weekdays at 11:00 and merges the image candidates.
-# It does not resolve merge conflicts, ask for image approval, or delete the branch: the caller does those.
+# It does not resolve merge conflicts or ask for image approval: the caller does those.
 # gh runs in the worktree, so it uses the GitHub repository of the origin remote.
 #
 # Output: one line per step and a last line FINISH <word>.
@@ -147,4 +149,16 @@ if (Test-Path -LiteralPath $tasks) {
     finally { Pop-Location }
     if ($nativeCode -ne 0) { Write-Output "Complete-MergedTasks.ps1 failed. Run it by hand with -Branch $Branch -Commit $mergeCommit." }
 }
+
+Write-Output "== 6. delete $Branch"
+$onOrigin = @(Invoke-Native { git -C $repo ls-remote --heads origin "refs/heads/$Branch" })
+if ($nativeCode -ne 0) { Write-Output "WARNING: could not read origin. $Branch may still be there." }
+elseif ($onOrigin.Count -gt 0) {
+    # The lease keeps the branch when someone pushed to it after the merge.
+    $null = Invoke-Native { git -C $repo push "--force-with-lease=refs/heads/${Branch}:$tip" origin ":refs/heads/$Branch" }
+    if ($nativeCode -ne 0) { Write-Output "WARNING: $Branch was not deleted on origin." }
+}
+if ("$(git -C $WorkTree branch --show-current)".Trim() -eq $Branch) { $null = Invoke-Native { git -C $WorkTree switch --detach } }
+$null = Invoke-Native { git -C $repo branch -d $Branch }
+if ($nativeCode -ne 0) { Write-Output "WARNING: the local branch $Branch was not deleted." }
 Finish 'MERGED' 0

@@ -1,11 +1,12 @@
 # Tools/Finish-Group.ps1 を、一時のリポジトリ、一時の origin（ローカルの bare リポジトリ）、偽の gh で動かし、終了コードと結果を確かめる。
-#   (1) push、PR の作成、--merge のマージ、ローカルの main の fast-forward の順に行い、FINISH MERGED（0）
+#   (1) push、PR の作成、--merge のマージ、ローカルの main の fast-forward、ブランチの削除の順に行い、FINISH MERGED（0）
 #   (2) レビューが残れば、どれも行わずに FINISH REVIEW_PENDING（3）
 #   (3) マージできなければ FINISH MERGE_CONFLICT（5）。PR は開いたまま、ローカルの main は変わらない
 #   (4) ローカルの main にだけコミットがあれば、push と PR の作成をせずに FINISH BAD_START（2）
 #   (5) 同じブランチの開いた PR があれば、作らずに使う
 #   (6) origin でマージしたあとに fast-forward だけ失敗したら FINISH MAIN_BUSY（4）。やり直すと、PR を作らずに FINISH MERGED（0）
 #   (7) コミットの無いブランチは、マージ済みと扱わない。FINISH BAD_START（2）で、タスクを済みにしない
+#   (8) マージのあとに origin のブランチへ push されたコミットがあれば、origin のブランチを消さない
 # 本物の GitHub に触れないため、origin はローカルのフォルダ、gh は PATH の先頭に置いた gh.cmd にする。
 # 実行: pwsh -NoProfile -File Tests/Check-FinishGroup.ps1
 # 終了コード: 0 = 通った、1 = 食い違いがあった
@@ -135,6 +136,7 @@ try {
     $f = New-Fixture 'merged' 'レビュー待ち: REQ-X1
 
 レビュー済み: REQ-X1'
+    $tip = "$(git -C $f.Wt rev-parse HEAD)".Trim()
     $r = Invoke-Finish $f
     Check '(1)' ($r.Code -eq 0 -and $r.Last -eq 'FINISH MERGED') "終了コード 0 と FINISH MERGED でない（$($r.Code)、$($r.Last)）" $r
     $log = Get-GhLog $f
@@ -142,13 +144,16 @@ try {
     Check '(1)' (($kinds -join ',') -eq 'pr list,pr create,pr merge') "gh の呼び出しの順が違う: $($kinds -join ',')" $null
     Check '(1)' (@($log | Where-Object { $_ -match '^pr merge 1 .*--merge' }).Count -eq 1) 'gh pr merge 1 --merge を呼んでいない' $null
     $originMain = Get-OriginRef $f 'main'
-    Check '(1)' ((Get-OriginRef $f $branch) -ne '') 'origin に impl/x が無い（push していない）' $null
+    Check '(1)' ((Get-OriginRef $f 'main^2') -eq $tip) 'マージのコミットの 2 つ目の親が impl/x の先頭でない（push していない）' $null
     Check '(1)' ("$(git -C $f.Repo rev-parse main)".Trim() -eq $originMain) 'ローカルの main が origin/main と違う（fast-forward していない）' $null
-    git -C $f.Repo merge-base --is-ancestor $branch main
+    git -C $f.Repo merge-base --is-ancestor $tip main
     Check '(1)' ($LASTEXITCODE -eq 0) 'ローカルの main が impl/x のコミットを含まない' $null
     Check '(1)' ("$(git -C $f.Origin log -1 --format=%s main)".Trim() -eq $subject) "マージのコミットの件名が「$subject」でない" $null
     $tasks = @(if (Test-Path -LiteralPath $f.Tasks) { Get-Content -LiteralPath $f.Tasks })
     Check '(1)' ($tasks.Count -eq 1 -and $tasks[0] -eq "-Branch $branch -Commit $originMain") "Complete-MergedTasks.ps1 を、ブランチとマージのコミットで 1 回呼んでいない: $($tasks -join ' / ')" $null
+    Check '(1)' ((Get-OriginRef $f "refs/heads/$branch") -eq '') 'origin に impl/x が残っている' $r
+    Check '(1)' (-not "$(git -C $f.Repo branch --list $branch)".Trim()) 'ローカルに impl/x が残っている' $r
+    Check '(1)' ("$(git -C $f.Wt rev-parse HEAD)".Trim() -eq $tip) 'worktree の HEAD が変わった' $r
 
     # (2) レビューが残れば、push も PR も作らない
     $f = New-Fixture 'pending' 'レビュー待ち: REQ-X1'
@@ -165,6 +170,7 @@ try {
     $mainBefore = "$(git -C $f.Repo rev-parse main)".Trim()
     $r = Invoke-Finish $f
     Check '(3)' ($r.Code -eq 5 -and $r.Last -eq 'FINISH MERGE_CONFLICT') "終了コード 5 と FINISH MERGE_CONFLICT でない（$($r.Code)、$($r.Last)）" $r
+    Check '(3)' ((Get-OriginRef $f "refs/heads/$branch") -ne '' -and "$(git -C $f.Repo branch --list $branch)".Trim()) 'マージしていない impl/x を消した' $null
     Check '(3)' ("$(git -C $f.Repo rev-parse main)".Trim() -eq $mainBefore) 'ローカルの main が変わった' $null
     $state = @(if (Test-Path -LiteralPath $f.State) { Get-Content -LiteralPath $f.State })
     Check '(3)' (@($state | Where-Object { $_ -match ' open$' }).Count -eq 1) 'PR が開いたままでない' $null
@@ -197,8 +203,10 @@ try {
     Set-Content -LiteralPath (Join-Path $f.Repo 'a.txt') -Value 'uncommitted' -Encoding utf8NoBOM
     $r = Invoke-Finish $f
     Check '(6)' ($r.Code -eq 4 -and $r.Last -eq 'FINISH MAIN_BUSY') "終了コード 4 と FINISH MAIN_BUSY でない（$($r.Code)、$($r.Last)）" $r
+    Check '(6)' ((Get-OriginRef $f "refs/heads/$branch") -ne '') 'fast-forward の前に origin の impl/x を消した' $null
     Invoke-Git $f.Repo checkout -q -- a.txt | Out-Null
     $r = Invoke-Finish $f
+    Check '(6)' ((Get-OriginRef $f "refs/heads/$branch") -eq '') 'やり直しのあと、origin に impl/x が残っている' $r
     Check '(6)' ($r.Code -eq 0 -and $r.Last -eq 'FINISH MERGED') "やり直しが終了コード 0 と FINISH MERGED でない（$($r.Code)、$($r.Last)）" $r
     $log = Get-GhLog $f
     Check '(6)' (@($log | Where-Object { $_ -match '^pr create' }).Count -eq 1) "やり直しで gh pr create を呼んだ: $($log -join ' / ')" $null
@@ -213,6 +221,20 @@ try {
     Check '(7)' ($r.Code -eq 2 -and $r.Last -eq 'FINISH BAD_START') "終了コード 2 と FINISH BAD_START でない（$($r.Code)、$($r.Last)）" $r
     Check '(7)' (-not (Test-Path -LiteralPath $f.Tasks)) 'Complete-MergedTasks.ps1 を呼んだ' $null
     Check '(7)' ((Get-OriginRef $f 'main') -eq $originBefore) 'origin の main が変わった' $null
+
+    # (8) fast-forward で止まっているあいだに、ほかの人が origin の impl/x に push した
+    $f = New-Fixture 'latepush' 'branch'
+    Set-Content -LiteralPath (Join-Path $f.Repo 'a.txt') -Value 'uncommitted' -Encoding utf8NoBOM
+    $null = Invoke-Finish $f
+    Invoke-Git $f.Seed fetch -q origin | Out-Null
+    Invoke-Git $f.Seed switch -q $branch | Out-Null
+    Invoke-Git $f.Seed commit -q --allow-empty -m 'late' | Out-Null
+    Invoke-Git $f.Seed push -q origin $branch | Out-Null
+    $late = Get-OriginRef $f "refs/heads/$branch"
+    Invoke-Git $f.Repo checkout -q -- a.txt | Out-Null
+    $r = Invoke-Finish $f
+    Check '(8)' ($r.Code -eq 0 -and $r.Last -eq 'FINISH MERGED') "終了コード 0 と FINISH MERGED でない（$($r.Code)、$($r.Last)）" $r
+    Check '(8)' ((Get-OriginRef $f "refs/heads/$branch") -eq $late) 'マージしていないコミットのある origin の impl/x を消した' $r
 }
 finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
