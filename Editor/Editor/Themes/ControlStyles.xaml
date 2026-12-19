@@ -181,6 +181,21 @@
     </Style>
     <Style TargetType="Button" BasedOn="{StaticResource ThemedButton}" />
 
+    <!-- 欄の横に置くアイコンのボタン -->
+    <!-- アイコンはコードポイントで書く（WPF はこのフォントの合字を組まない）。open_in_new は E89E、more_horiz は E5D3 -->
+    <!-- アセンブリの名前を付けないと、起動したプロセスの資源を指し、テストのプロセスで解決できない -->
+    <FontFamily x:Key="FieldIconFont">/Editor;component/Fonts/#Material Symbols Outlined</FontFamily>
+    <Style x:Key="FieldIconButton" TargetType="Button" BasedOn="{StaticResource ThemedButton}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="FontFamily" Value="{StaticResource FieldIconFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Focusable" Value="False" />
+    </Style>
+
     <Style x:Key="ThemedToggleButton" TargetType="ToggleButton">
         <Setter Property="Background" Value="{DynamicResource ComponentHeaderBackgroundBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextColorBrush}" />

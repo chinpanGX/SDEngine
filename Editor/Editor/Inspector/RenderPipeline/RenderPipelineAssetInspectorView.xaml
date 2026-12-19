@@ -70,8 +70,8 @@
                     <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                AutomationProperties.Name="{Binding DisplayText}" AutomationProperties.AutomationId="{Binding AutomationId}" />
                 </Border>
-                <Button Grid.Column="1" Content="..." Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnReferencePickClick"
-                        ToolTip="Select" AutomationProperties.Name="Select"
+                <Button Grid.Column="1" Content="&#xE5D3;" Style="{DynamicResource FieldIconButton}" Focusable="True" Click="OnReferencePickClick"
+                        ToolTip="Select Asset" AutomationProperties.Name="Select"
                         AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Pick}" />
             </Grid>
         </local:InspectorRow>
