@@ -246,6 +246,50 @@ SDENGINE_PLAY_TEST(PlayModeValueSteps, "Assets/Scenes/main.scene")
         throw "ケース play: 結果が違う: mode=$($play.mode) $summary"
     }
 
+    # 偽の入力。テスト用の DLL から ScriptTest.h を読めることと、仮想関数の呼び出しが exe に届くことを確かめる。
+    # 前のケースの件数を変えないように、ここで足す。
+    Write-Source 'Assets\GameTests\PlayModeFakeInputTests.cpp' @"
+#include "Core/FrameTiming.h"
+#include "Scene/Input.h"
+#include "Scene/KeyCode.h"
+#include "Scene/Scene.h"
+#include "Scene/ScriptTest.h"
+#include "Scene/System.h"
+#include "Scene/SystemRegistry.h"
+
+#include "../Scripts/PlayModeValue.h"
+
+struct PlayModeKeySystem final : SDEngine::Scene::ISystem
+{
+    void Update(SDEngine::Scene::SystemContext& context) override
+    {
+        if (SDEngine::Scene::Input(context.play_input).GetKeyDown(SDEngine::Scene::KeyCode::Space))
+        {
+            context.scene.ForEach<PlayModeValue>(
+                [](SDEngine::Scene::Entity entity) { entity.Get<PlayModeValue>().value += 100; });
+        }
+    }
+};
+
+SDENGINE_SYSTEM(PlayModeKeySystem, SDEngine::FrameTiming::Initialization, .after = {"PlayInputSystem"})
+
+SDENGINE_PLAY_TEST(PlayModeFakeInput, "Assets/Scenes/main.scene")
+{
+    ctx.PressKey(SDEngine::Scene::KeyCode::Space);
+    ctx.Step(2);
+    int32_t value = 0;
+    ctx.GetScene().ForEach<PlayModeValue>(
+        [&](SDEngine::Scene::Entity entity) { value = entity.Get<PlayModeValue>().value; });
+    SDENGINE_CHECK_EQ(value, 107);
+}
+"@
+    Build-Scripts
+    Assert-ExitCode 'fake-input' (Invoke-RunTests 'fake-input' @('--run-tests', 'play', '--project-dir', $project,
+            '--test-results', (Get-ResultsPath 'fake-input'), '--test-filter', 'PlayModeFakeInput')) 0
+    $tests = @((Get-Content -Raw (Get-ResultsPath 'fake-input') | ConvertFrom-Json).tests)
+    $summary = ($tests | ForEach-Object { "$($_.assembly).$($_.name)=$($_.passed),frames=$($_.frames)" }) -join ';'
+    if ($summary -ne 'GameTests.PlayModeFakeInput=True,frames=2') { throw "ケース fake-input: 結果が違う: $summary" }
+
     # PlayMode のテストを足しても、edit の結果の件数は変わらない。
     Assert-ExitCode '1' (Invoke-RunTests '1' (Get-BaseArguments '1')) 1
     $tests = @((Get-Content -Raw (Get-ResultsPath '1') | ConvertFrom-Json).tests)

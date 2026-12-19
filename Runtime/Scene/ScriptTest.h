@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <format>
 #include <memory>
+#include <source_location>
 #include <span>
 #include <string>
 #include <string_view>
@@ -20,6 +21,7 @@
 #include "Core/Guid.h"
 #include "Core/Reflection/FieldJson.h"
 #include "Core/Result.h"
+#include "Scene/KeyCode.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 
@@ -88,6 +90,21 @@ namespace SDEngine::Testing
         // frame_count フレーム進める。1 フレームの経過時間は 1/60 秒。0 なら何もしない。
         virtual void Step(uint32_t frame_count) = 0;
         [[nodiscard]] virtual Scene::Scene& GetScene() = 0;
+
+        // 押したキーとボタンは、離すまで押されたまま。入れられない値は、チェックの失敗として記録し、入力に入れない。
+        // location は、失敗に呼び出した行を記録するためのもの。テストを書く人は渡さない。
+        virtual void PressKey(Scene::KeyCode key, std::source_location location = std::source_location::current()) = 0;
+        virtual void ReleaseKey(Scene::KeyCode key,
+                                std::source_location location = std::source_location::current()) = 0;
+        // button は 0 が左、1 が右、2 が中。
+        virtual void PressMouseButton(int32_t button,
+                                      std::source_location location = std::source_location::current()) = 0;
+        virtual void ReleaseMouseButton(int32_t button,
+                                        std::source_location location = std::source_location::current()) = 0;
+        // 画素。右と下が正。次の 1 フレームだけに入る。続けて呼ぶと足し合わせる。
+        virtual void MoveMouse(int32_t dx, int32_t dy) = 0;
+        // 1 目盛りが 1。奥へ回すと正。次の 1 フレームだけに入る。続けて呼ぶと足し合わせる。
+        virtual void ScrollWheel(float steps) = 0;
     };
 
     using PlayTestFunction = void (*)(PlayContext&);
@@ -110,7 +127,8 @@ namespace SDEngine::Testing
 
     // プロジェクトの根からの相対パス（UTF-8）のシーンを読む。失敗の message は「シーンを読めない: <path>: <理由>」
     // の全体なので、呼ぶ側は文を足さない。line は、ファイルを開けないときは 0。
-    // prefabs と scripts に既定の値が無いのは、省くと Prefab とスクリプトのコンポーネントが、エラーにならずに欠けるため。
+    // prefabs と scripts に既定の値が無いのは、省くと Prefab
+    // とスクリプトのコンポーネントが、エラーにならずに欠けるため。
     [[nodiscard]] Result<void, Scene::SceneLoadError> LoadSceneFile(Scene::Scene& scene,
                                                                     const std::filesystem::path& project_directory,
                                                                     std::string_view path,
