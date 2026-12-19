@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Windows.Tests.Theme;
 using Xunit;
 
@@ -25,7 +26,7 @@ public sealed class MainToolbarLayoutTests
         Assert.InRange(groupCenter - bar.ActualWidth / 2, -2.0, 2.0);
 
         // 区切りが 3 つ、背景が BorderColorBrush、幅 1、高さ 18
-        var dividerStyle = (Style)host.Window.FindResource("ToolbarDivider");
+        var dividerStyle = (Style)bar.FindResource("ToolbarDivider");
         var dividers = host.FindAll<Border>(b => ReferenceEquals(b.Style, dividerStyle));
         Assert.Equal(3, dividers.Count);
         var borderColor = ((SolidColorBrush)host.Window.FindResource("BorderColorBrush")).Color;
@@ -50,5 +51,35 @@ public sealed class MainToolbarLayoutTests
         {
             Assert.True(xs[i - 1] < xs[i], $"{order[i - 1]} ({xs[i - 1]}) が {order[i]} ({xs[i]}) より左に無い");
         }
+    });
+
+    // WPF は、結び付けの誤りで例外を出さない。ボタンごとに、Command と選択の色が本物の ViewModel につながっていることを確かめる。
+    [Fact]
+    public void ToolbarControlsAreBoundToTheViewModel() => StaTest.Run(() =>
+    {
+        using var host = MainWindowTestHost.Show();
+        var toolbar = Assert.IsType<MainWindowViewModel>(host.Window.DataContext).Toolbar;
+
+        // 組の中で、今と違う値から順に選ぶ。既定の Move、Pivot、Global は、ほかを選んだあとに選び直す。
+        string[] radios = ["Tool.Hand", "Tool.Move", "Tool.Rotate", "Tool.Scale",
+            "Pivot.Center", "Pivot.Pivot", "Space.Local", "Space.Global"];
+        foreach (var id in radios)
+        {
+            var radio = host.FindByAutomationId<RadioButton>(id);
+            Assert.True(radio.Command is not null, $"{id} の Command が無い");
+            Assert.False(radio.IsChecked, $"{id} が、選ぶ前から選択の色になっている");
+            radio.Command.Execute(radio.CommandParameter);
+            Assert.True(radio.IsChecked, $"{id} を選んでも、選択の色にならない");
+        }
+
+        Assert.Same(toolbar.Playback.PlayCommand, host.FindByAutomationId<Button>("Playback.Play").Command);
+        Assert.Same(toolbar.Playback.PauseCommand, host.FindByAutomationId<Button>("Playback.Pause").Command);
+        Assert.Same(toolbar.Playback.StepCommand, host.FindByAutomationId<Button>("Playback.Step").Command);
+
+        var timeScale = host.FindByAutomationId<TextBox>("Playback.TimeScale");
+        Assert.Equal("1", timeScale.Text);
+        timeScale.Text = "2.5";
+        timeScale.GetBindingExpression(TextBox.TextProperty)!.UpdateSource();
+        Assert.Equal(2.5, toolbar.Playback.TimeScale);
     });
 }

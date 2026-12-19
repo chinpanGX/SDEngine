@@ -6,30 +6,36 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SDEngine.Editor;
+using SDEngine.Editor.Core.Console;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Layout;
+using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Project;
+using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Settings;
+using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Platform;
 using SDEngine.Editor.Registration;
+using SDEngine.Editor.Shell;
 using SDEngine.Editor.Themes;
 
 namespace SDEngine.Tests.VisualCapture;
 
 /// <summary>
-/// エディタのパネルを、窓にもドッキングにも入れずに 1 つずつ作って、PNG に書く。
+/// エディタのパネルとメインのツールバーを、窓にもドッキングにも入れずに 1 つずつ作って、PNG に書く。
 /// MainWindow を使わないのは、MainWindow がリポジトリの Assets/ を開き、起動時にスクリプトのビルドも動かすため
 /// （テスト用のプロジェクトを渡せない）。ViewModel と画面の作り方は、MainWindow と同じにする。ランタイムにはつながない。
 /// </summary>
 internal static class EditorPanelCapture
 {
     private const string BodyFontName = "Noto Sans JP";
+    private const string MainToolbarId = "MainToolbar";
 
     /// <summary>
     /// 項目の撮影の指定を、順に <paramref name="output"/>/&lt;name&gt;.png に書く。
@@ -86,12 +92,12 @@ internal static class EditorPanelCapture
             PanelIds.Hierarchy => CreateHierarchy(scene, selection, undo, shot),
             PanelIds.Project => CreateProject(Path.Combine(root, item.EditorProject!), shot),
             PanelIds.Inspector => CreateInspector(scene, selection, undo, schema, shot),
+            PanelIds.Console => CreateConsole(shot),
+            MainToolbarId => CreateToolbar(),
             _ => throw new InvalidOperationException($"撮れないパネル: {shot.Panel}"),
         };
-        var catalog = PanelCatalog.Scan([typeof(App).Assembly, typeof(EditorRegistry).Assembly]);
-        catalog.ViewModelProvider = type => type == viewModel.GetType() ? viewModel : null;
 
-        var host = new ContentControl { Content = catalog.CreateView(shot.Panel) };
+        var host = new ContentControl { Content = CreateView(shot.Panel, viewModel) };
         // 本文のフォント、文字の大きさ、文字の色は、エディタではテーマの Window のスタイルが決める。窓が無いので、同じ値をここで渡す。
         host.SetResourceReference(Control.FontFamilyProperty, "UiFontFamily");
         host.SetResourceReference(Control.FontSizeProperty, "BodyFontSize");
@@ -116,6 +122,32 @@ internal static class EditorPanelCapture
         encoder.Frames.Add(BitmapFrame.Create(shot.Element is null ? bitmap : Crop(bitmap, host, shot.Element, size)));
         using var stream = File.Create(Path.Combine(output, shot.Name + ".png"));
         encoder.Save(stream);
+    }
+
+    private static FrameworkElement CreateView(string panel, object viewModel)
+    {
+        // ツールバーはパネルとして登録されない。MainWindow に直接置かれる。
+        if (panel == MainToolbarId)
+        {
+            return new MainToolbar { DataContext = viewModel };
+        }
+        var catalog = PanelCatalog.Scan([typeof(App).Assembly, typeof(EditorRegistry).Assembly]);
+        catalog.ViewModelProvider = type => type == viewModel.GetType() ? viewModel : null;
+        return catalog.CreateView(panel);
+    }
+
+    private static ToolbarViewModel CreateToolbar()
+    {
+        var channel = new DisconnectedChannel();
+        return new ToolbarViewModel(new ToolState(channel), new PlaybackViewModel(channel));
+    }
+
+    private static ConsoleViewModel CreateConsole(EditorShot shot)
+    {
+        var console = new ConsoleViewModel();
+        console.AddRange(shot.ConsoleLines);
+        console.SelectedEntry = console.VisibleEntries[^1];
+        return console;
     }
 
     private static HierarchyPanelViewModel CreateHierarchy(SceneDocument scene, SelectionService selection, UndoStack undo, EditorShot shot)
@@ -232,5 +264,19 @@ internal static class EditorPanelCapture
             }
         }
         return null;
+    }
+
+    /// <summary>つながらない窓口。再生の状態は止まったまま、ツールの選択は既定のままになる。</summary>
+    private sealed class DisconnectedChannel : IRuntimeChannel
+    {
+        public bool IsConnected => false;
+
+        public event Action? Connected { add { } remove { } }
+
+        public event Action? Disconnected { add { } remove { } }
+
+        public event Action<Envelope>? MessageReceived { add { } remove { } }
+
+        public SendResult Send(Envelope envelope) => SendResult.NotConnected;
     }
 }

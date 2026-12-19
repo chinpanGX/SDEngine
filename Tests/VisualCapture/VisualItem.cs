@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using SDEngine.Editor.Core.Logging;
 
 namespace SDEngine.Tests.VisualCapture;
 
@@ -38,11 +40,15 @@ public sealed record VisualShot(string Name, string Scene)
 public sealed record VisualStep(string Name, string Scene, int SettleStats);
 
 /// <summary>
-/// エディタのパネルを撮る 1 枚。<paramref name="Panel"/> はパネルの ID（Hierarchy、Project、Inspector）。
+/// エディタのパネルを撮る 1 枚。<paramref name="Panel"/> はパネルの ID（Hierarchy、Project、Inspector、Console）か、ツールバーの MainToolbar。
 /// <paramref name="Element"/> は、切り出す部品の AutomationId（null なら、パネルの全体）。
 /// <paramref name="Expand"/> は開く行、<paramref name="Select"/> は選ぶもの（null なら選ばない）。書き方はパネルごとに違う。
 /// </summary>
-public sealed record EditorShot(string Name, string Scene, string Panel, string? Element, IReadOnlyList<string> Expand, string? Select);
+public sealed record EditorShot(string Name, string Scene, string Panel, string? Element, IReadOnlyList<string> Expand, string? Select)
+{
+    /// <summary>Console に出すログ。項目に書いた順。Console のほかのパネルでは空。</summary>
+    public IReadOnlyList<LogEntry> ConsoleLines { get; init; } = [];
+}
 
 /// <summary>
 /// ビジュアルテストの項目（Tests/Scenes/visual/&lt;機能&gt;/&lt;項目&gt;.json）のうち、撮り手が使う部分。
@@ -326,7 +332,7 @@ public sealed class VisualItem
             {
                 throw new InvalidDataException("variants の要素はオブジェクトで書く");
             }
-            RejectUnknownKeys(variant, "variants", ["name", "scene", "panel", "element", "expand", "select"]);
+            RejectUnknownKeys(variant, "variants", ["name", "scene", "panel", "element", "expand", "select", "console_lines"]);
             var name = ReadString(variant, "name", "variants の name");
             // 画像のファイル名（<name>.png）になる。
             if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
@@ -342,9 +348,15 @@ public sealed class VisualItem
                 throw new InvalidDataException($"variants の {name} に scene が無い");
             }
             var panel = ReadString(variant, "panel", $"variants の {name} の panel");
-            if (panel is not ("Hierarchy" or "Project" or "Inspector"))
+            if (panel is not ("Hierarchy" or "Project" or "Inspector" or "Console" or "MainToolbar"))
             {
-                throw new InvalidDataException($"variants の {name} の panel は、Hierarchy、Project、Inspector のどれかで書く: {panel}");
+                throw new InvalidDataException($"variants の {name} の panel は、Hierarchy、Project、Inspector、Console、MainToolbar のどれかで書く: {panel}");
+            }
+            // Console とツールバーには、開く行も、選ぶものも無い。使わない指定を、黙って捨てない。
+            if (panel is "Console" or "MainToolbar"
+                && new[] { "expand", "select" }.FirstOrDefault(key => variant.TryGetProperty(key, out _)) is { } unused)
+            {
+                throw new InvalidDataException($"variants の {name} の {unused} は、{panel} では使えない");
             }
             var expand = new List<string>();
             if (variant.TryGetProperty("expand", out var expandJson))
@@ -362,13 +374,63 @@ public sealed class VisualItem
                 panel,
                 variant.TryGetProperty("element", out _) ? ReadString(variant, "element", $"variants の {name} の element") : null,
                 expand,
-                variant.TryGetProperty("select", out _) ? ReadString(variant, "select", $"variants の {name} の select") : null));
+                variant.TryGetProperty("select", out _) ? ReadString(variant, "select", $"variants の {name} の select") : null)
+            {
+                ConsoleLines = ReadConsoleLines(variant, name, panel),
+            });
         }
         return new VisualItem([], ReadSize(root, "width", 0), ReadSize(root, "height", 0), [], null)
         {
             EditorProject = project,
             EditorShots = shots,
         };
+    }
+
+    private static IReadOnlyList<LogEntry> ReadConsoleLines(JsonElement variant, string name, string panel)
+    {
+        var what = $"variants の {name} の console_lines";
+        if (!variant.TryGetProperty("console_lines", out var lines))
+        {
+            return panel == "Console" ? throw new InvalidDataException($"{what} が無い") : [];
+        }
+        if (panel != "Console")
+        {
+            throw new InvalidDataException($"{what} は、{panel} では使えない");
+        }
+        if (lines.ValueKind != JsonValueKind.Array || lines.GetArrayLength() == 0)
+        {
+            throw new InvalidDataException($"{what} は、空でない配列で書く");
+        }
+        var entries = new List<LogEntry>();
+        foreach (var line in lines.EnumerateArray())
+        {
+            if (line.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidDataException($"{what} の要素はオブジェクトで書く");
+            }
+            RejectUnknownKeys(line, "console_lines", ["level", "time", "message"]);
+            var level = ReadString(line, "level", $"{what} の level") switch
+            {
+                "Info" => LogLevel.Info,
+                "Warning" => LogLevel.Warning,
+                "Error" => LogLevel.Error,
+                var other => throw new InvalidDataException($"{what} の level は、Info、Warning、Error のどれかで書く: {other}"),
+            };
+            var timeText = ReadString(line, "time", $"{what} の time");
+            if (!TimeOnly.TryParseExact(timeText, "HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            {
+                throw new InvalidDataException($"{what} の time は、HH:mm:ss で書く: {timeText}");
+            }
+            var message = ReadString(line, "message", $"{what} の message");
+            if (message.Length == 0)
+            {
+                throw new InvalidDataException($"{what} の message が空");
+            }
+            // Console はローカル時刻で出す。ローカル時刻で作り、画像が PC のタイムゾーンで変わらないようにする。
+            var local = new DateTime(new DateOnly(2026, 1, 1), time, DateTimeKind.Local);
+            entries.Add(new LogEntry(level, new DateTimeOffset(local), "General", message));
+        }
+        return entries;
     }
 
     private static void RejectUnknownKeys(JsonElement parent, string what, string[] known)

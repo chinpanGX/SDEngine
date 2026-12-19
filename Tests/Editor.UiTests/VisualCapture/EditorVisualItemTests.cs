@@ -147,6 +147,98 @@ public sealed class EditorVisualItemTests
         Assert.Contains(expectedWord, error);
     }
 
+    // パネルの全体を撮る。選んだ行の帯の上端で、選択と、その上に並ぶ行を確かめる。1 行は約 21 px。
+    [Theory]
+    [InlineData("hierarchy_panel", 292, 402, 77)]
+    [InlineData("project_panel", 940, 180, 22)]
+    [InlineData("console_panel", 940, 240, 75)]
+    public void CapturesWholePanelWithSelectedRow(string item, int width, int height, int selectionTop)
+    {
+        using var folder = TempFolder.Create();
+        using var image = CapturePanel(item, folder.Path);
+
+        Assert.Equal((width, height), (image.Width, image.Height));
+        var rows = Enumerable.Range(0, image.Height).Where(y => LongestSelectionRun(image, y) >= 100).ToList();
+        Assert.InRange(rows.Count, 18, 26);
+        Assert.InRange(rows[0], selectionTop - 4, selectionTop + 4);
+    }
+
+    // Environment の下の Floor と Props の行。閉じていれば、何も無い。
+    [Fact]
+    public void HierarchyPanelShowsExpandedChildren()
+    {
+        using var folder = TempFolder.Create();
+        using var image = CapturePanel("hierarchy_panel", folder.Path);
+
+        Assert.True(CountLight(image, 55, 120, 120, 141) >= 30, "Floor の行が無い");
+        Assert.True(CountLight(image, 55, 120, 141, 162) >= 30, "Props の行が無い");
+        Assert.Equal(0, CountLight(image, 0, image.Width, 170, 390));
+    }
+
+    // Light の色の見本（1、0.5、0.25）は、Light を開いたときだけ出る。下に Add Component がある。
+    [Fact]
+    public void InspectorPanelShowsOpenedComponents()
+    {
+        using var folder = TempFolder.Create();
+        using var image = CapturePanel("inspector_panel", folder.Path);
+
+        Assert.Equal((305, 559), (image.Width, image.Height));
+        var swatch = Color.FromArgb(255, 128, 64);
+        var swatchRows = Enumerable.Range(0, image.Height)
+            .Where(y => Enumerable.Range(0, image.Width).Count(x => image.GetPixel(x, y) == swatch) >= 20)
+            .ToList();
+        Assert.InRange(swatchRows.Count, 12, 20);
+        Assert.InRange(swatchRows[0], 270, 285);
+        Assert.True(CountLight(image, 100, 205, 375, 402) >= 100, "Add Component が無い");
+    }
+
+    // 右の一覧は、Assets/Props の 5 つ。6 つ目の場所は空。
+    [Fact]
+    public void ProjectPanelShowsItemsOfSelectedFolder()
+    {
+        using var folder = TempFolder.Create();
+        using var image = CapturePanel("project_panel", folder.Path);
+
+        for (var index = 0; index < 5; index++)
+        {
+            Assert.True(CountLight(image, 210 + 76 * index, 278 + 76 * index, 45, 110) >= 300, $"{index} 番目のアイコンが無い");
+        }
+        Assert.Equal(0, CountLight(image, 590, 800, 45, 135));
+    }
+
+    // 3 行のログと、選んだ行の全文（2 行）。
+    [Fact]
+    public void ConsolePanelShowsLinesAndDetail()
+    {
+        using var folder = TempFolder.Create();
+        using var image = CapturePanel("console_panel", folder.Path);
+
+        foreach (var (top, bottom) in new[] { (33, 54), (54, 75), (75, 97), (124, 138), (138, 152) })
+        {
+            Assert.True(CountLight(image, 0, image.Width, top, bottom) >= 100, $"{top} の行が無い");
+        }
+        Assert.Equal(0, CountLight(image, 0, image.Width, 160, 235));
+    }
+
+    // Move、Pivot、Global の 3 つだけが選択の色。再生していないので、Play は明るく、Pause と Step は無効の色。
+    [Fact]
+    public void ToolbarIsCapturedWhileStopped()
+    {
+        using var folder = TempFolder.Create();
+        using var image = CapturePanel("toolbar", folder.Path);
+
+        Assert.Equal((1267, 30), (image.Width, image.Height));
+        var selected = Enumerable.Range(0, image.Width).Where(x => image.GetPixel(x, 4) == Selection).ToList();
+        var starts = selected.Where(x => !selected.Contains(x - 1)).ToList();
+        Assert.Equal(3, starts.Count);
+        Assert.InRange(starts[0], 32, 40);
+        Assert.InRange(starts[1], 135, 143);
+        Assert.InRange(starts[2], 195, 203);
+        Assert.InRange(Brightest(image, 590, 617), 195, 255);
+        Assert.InRange(Brightest(image, 620, 647), 120, 185);
+        Assert.InRange(Brightest(image, 650, 677), 120, 185);
+    }
+
     // テストの dll と同じ構成（フォルダの名前）の VisualCapture.exe。
     private static string VisualCaptureExe => Path.Combine(
         BuildOutput.BuildRoot,
@@ -206,6 +298,31 @@ public sealed class EditorVisualItemTests
         Assert.True(exitCode == 0, $"撮れなかった（終了コード {exitCode}）: {error}");
         return new Bitmap(Path.Combine(folder, "default.png"));
     }
+
+    private static Bitmap CapturePanel(string item, string folder)
+    {
+        var (exitCode, error) = RunCapture(ItemPath(item), folder);
+        Assert.True(exitCode == 0, $"撮れなかった（終了コード {exitCode}）: {error}");
+        return new Bitmap(Path.Combine(folder, "default.png"));
+    }
+
+    private static int LongestSelectionRun(Bitmap image, int y)
+    {
+        var (run, longest) = (0, 0);
+        for (var x = 0; x < image.Width; x++)
+        {
+            run = image.GetPixel(x, y) == Selection ? run + 1 : 0;
+            longest = Math.Max(longest, run);
+        }
+        return longest;
+    }
+
+    // ツールバーのボタンの記号の明るさ。
+    private static int Brightest(Bitmap image, int left, int right) =>
+        (from x in Enumerable.Range(left, right - left)
+         from y in Enumerable.Range(3, 24)
+         let pixel = image.GetPixel(x, y)
+         select (int)Math.Min(pixel.R, Math.Min(pixel.G, pixel.B))).Max();
 
     private static int CountLight(Bitmap image, int left, int right, int top, int bottom)
     {

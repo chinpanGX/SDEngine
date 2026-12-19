@@ -1,4 +1,6 @@
 using Xunit;
+using SDEngine.Editor.Core.Console;
+using SDEngine.Editor.Core.Logging;
 using SDEngine.Tests.VisualCapture;
 
 namespace SDEngine.Editor.Tests.VisualCapture;
@@ -255,6 +257,48 @@ public sealed class VisualItemTests
     public void Parse_RejectsBadEditorItem(string json, string expectedWord)
     {
         var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
+
+        Assert.Contains(expectedWord, error.Message);
+    }
+
+    [Fact]
+    public void Parse_ReadsConsoleLinesInOrder()
+    {
+        var shot = Assert.Single(VisualItem.Parse(EditorItem(
+            variant: "\"panel\": \"Console\", \"console_lines\": ["
+            + "{\"level\": \"Warning\", \"time\": \"12:00:02\", \"message\": \"first\\nsecond\"}, "
+            + "{\"level\": \"Error\", \"time\": \"23:59:59\", \"message\": \"last\"}]")).EditorShots);
+
+        // 画面が出す時刻（ローカル時刻）で比べる。
+        Assert.Equal(
+            [(LogLevel.Warning, "12:00:02", "first\nsecond"), (LogLevel.Error, "23:59:59", "last")],
+            shot.ConsoleLines.Select(line => (line.Level, new ConsoleEntryViewModel(line).TimeText, line.Message)));
+    }
+
+    [Fact]
+    public void Parse_AcceptsMainToolbar()
+    {
+        var shot = Assert.Single(VisualItem.Parse(EditorItem(variant: "\"panel\": \"MainToolbar\"")).EditorShots);
+
+        Assert.Equal("MainToolbar", shot.Panel);
+        Assert.Empty(shot.ConsoleLines);
+    }
+
+    // 誤った準備を黙って捨てると、違う状態の画像が golden の候補になる。
+    [Theory]
+    [InlineData("\"panel\": \"Console\"", "console_lines")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": []", "console_lines")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": [\"a\"]", "console_lines")]
+    [InlineData("\"panel\": \"Hierarchy\", \"console_lines\": [{\"level\": \"Info\", \"time\": \"12:00:00\", \"message\": \"a\"}]", "console_lines")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": [{\"level\": \"Fatal\", \"time\": \"12:00:00\", \"message\": \"a\"}]", "Fatal")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": [{\"level\": \"Info\", \"time\": \"25:00:00\", \"message\": \"a\"}]", "25:00:00")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": [{\"level\": \"Info\", \"time\": \"12:00:00\", \"message\": \"\"}]", "message")]
+    [InlineData("\"panel\": \"Console\", \"console_lines\": [{\"level\": \"Info\", \"time\": \"12:00:00\", \"message\": \"a\", \"file\": \"b\"}]", "file")]
+    [InlineData("\"panel\": \"Console\", \"select\": \"a\", \"console_lines\": [{\"level\": \"Info\", \"time\": \"12:00:00\", \"message\": \"a\"}]", "select")]
+    [InlineData("\"panel\": \"MainToolbar\", \"expand\": [\"a\"]", "expand")]
+    public void Parse_RejectsBrokenPanelPreparation(string variant, string expectedWord)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(EditorItem(variant: variant)));
 
         Assert.Contains(expectedWord, error.Message);
     }

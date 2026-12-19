@@ -1,0 +1,15 @@
+{
+  "kind": "editor",
+  "project": "Tests/Data/EditorPanels",
+  "width": 305,
+  "height": 559,
+  "variants": [
+    {
+      "name": "default",
+      "scene": "Tests/Data/EditorPanels/Assets/Scenes/panels.scene",
+      "panel": "Inspector",
+      "expand": ["Transform", "Light"],
+      "select": "Directional Light"
+    }
+  ]
+}
