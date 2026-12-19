@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -12,6 +13,9 @@
 
 namespace SDEngine
 {
+    struct CommandLineOptions;
+    class TaskScheduler;
+
     // --run-tests の種類。
     enum class ScriptTestMode : uint8_t
     {
@@ -51,4 +55,11 @@ namespace SDEngine
     [[nodiscard]] int32_t RunScriptTestsToFile(
         const ScriptTestRequest& request, const std::filesystem::path& results_path,
         std::span<const Scene::SystemDesc> systems = Scene::SystemRegistry::Get().GetSystems());
+
+    // --run-tests の起動の全体。テスト用の DLL を読み、テストを実行し、Runtime.exe の終了コードを返す。
+    // options の run_tests、project_dir、test_results_path が入っていること（引数の解析が確かめる）。
+    // all_scripts_loaded は、ゲームの DLL をすべて読めたか。読めていなければ、テストを実行しない。
+    // Play では、テストごとにスケジューラを作るので、scheduler を空にする。
+    [[nodiscard]] int32_t RunScriptTestsFromCommandLine(const CommandLineOptions& options, bool all_scripts_loaded,
+                                                        std::optional<TaskScheduler>& scheduler);
 }

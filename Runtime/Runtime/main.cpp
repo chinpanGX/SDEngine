@@ -1,6 +1,4 @@
 #include <cstdint>
-#include <filesystem>
-#include <format>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -58,19 +56,7 @@ int main(int argc, char** argv)
         // 配ったゲームのフォルダ（player.json がある）では、Runtime.exe のフォルダを根にする。開発機でも、
         // リポジトリの Assets/ やシェーダを読まないようにするため。
         const auto player_directory =
-            SDEngine::App::FindPlayerDirectory(*options, SDEngine::App::GetExecutableDirectory());
-        if (player_directory)
-        {
-            if (options->project_dir)
-            {
-                SDEngine::LogWarning("プレイヤーでは --project-dir を使わない");
-            }
-            options->project_dir = *player_directory;
-            if (!options->shader_dir)
-            {
-                options->shader_dir = *player_directory / "Shaders";
-            }
-        }
+            SDEngine::App::ApplyPlayerDirectory(*options, SDEngine::App::GetExecutableDirectory());
         // スクリプトの DLL は、読んだときにコンポーネントとシステムを登録する。どの実行の種類でも
         // システムの順番を作る前に済むよう、振り分けの前に読む。シーンを動かさない種類では読まない。
         // スクリプトの型の書き出しは、シーンを動かさないが、DLL の登録を書くので読む。
@@ -92,32 +78,9 @@ int main(int argc, char** argv)
         {
             exit_code = SDEngine::App::EmitProtocol(options->emit_protocol_directory);
         }
-        else if (std::error_code error;
-                 options->run_tests && !std::filesystem::is_directory(*options->project_dir, error))
-        {
-            // 無いフォルダを空のプロジェクトとして扱うと、テストが 0 件の成功になる。
-            SDEngine::LogError(std::format("--project-dir のフォルダが無い: {}", options->project_dir->string()));
-            exit_code = SDEngine::ExitCode::BAD_ARGUMENTS;
-        }
-        else if (options->run_tests &&
-                 !(all_scripts_loaded &&
-                   SDEngine::LoadAllScriptAssemblies(*options->project_dir, SDEngine::TEST_ASSEMBLIES_FOLDER)))
-        {
-            // テスト用の DLL は、ゲームの DLL を参照する。ゲームの DLL を読めないときは、読みにいかない。
-            SDEngine::LogError("スクリプトの DLL を読めなかったので、テストを実行しない");
-            exit_code = SDEngine::ExitCode::BAD_ARGUMENTS;
-        }
         else if (options->run_tests)
         {
-            if (*options->run_tests == SDEngine::ScriptTestMode::Play)
-            {
-                // PlayMode のテストは、テストごとにスケジューラを作る。同時に 2 つは作れない。
-                scheduler.reset();
-            }
-            exit_code = SDEngine::RunScriptTestsToFile({.project_directory = *options->project_dir,
-                                                        .filter = options->test_filter.value_or(""),
-                                                        .mode = *options->run_tests},
-                                                       *options->test_results_path);
+            exit_code = SDEngine::RunScriptTestsFromCommandLine(*options, all_scripts_loaded, scheduler);
         }
         else if (options->emit_script_schema_path && !all_scripts_loaded)
         {

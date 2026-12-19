@@ -109,6 +109,8 @@ TEST_CASE("実行の種類を決める引数があれば、プレイヤーにな
     CHECK_FALSE(AllowsPlayer(with([](CommandLineOptions& options) { options.scene = "triangle"; })));
     CHECK_FALSE(AllowsPlayer(with([](CommandLineOptions& options) { options.editor_endpoint.emplace(); })));
     CHECK_FALSE(AllowsPlayer(with([](CommandLineOptions& options) { options.gltf_path = "a.gltf"; })));
+    CHECK_FALSE(
+        AllowsPlayer(with([](CommandLineOptions& options) { options.run_tests = SDEngine::ScriptTestMode::Edit; })));
 }
 
 TEST_CASE("player.json のあるフォルダだけをプレイヤーの根にする")

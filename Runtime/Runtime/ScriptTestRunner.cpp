@@ -18,7 +18,9 @@
 #include "Core/Log.h"
 #include "Core/TaskScheduler.h"
 #include "Core/TerminateHandler.h"
+#include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
+#include "Runtime/ScriptAssemblyLoader.h"
 #include "Runtime/ScriptTestPlayContext.h"
 #include "Scene/SystemSchedule.h"
 
@@ -218,5 +220,32 @@ namespace SDEngine
             return ExitCode::BAD_ARGUMENTS;
         }
         return all_passed ? ExitCode::PASS : ExitCode::FAIL;
+    }
+
+    int32_t RunScriptTestsFromCommandLine(const CommandLineOptions& options, bool all_scripts_loaded,
+                                          std::optional<TaskScheduler>& scheduler)
+    {
+        const std::filesystem::path& project_directory = *options.project_dir;
+        if (std::error_code error; !std::filesystem::is_directory(project_directory, error))
+        {
+            // 無いフォルダを空のプロジェクトとして扱うと、テストが 0 件の成功になる。
+            LogError(std::format("--project-dir のフォルダが無い: {}", project_directory.string()));
+            return ExitCode::BAD_ARGUMENTS;
+        }
+        // テスト用の DLL は、ゲームの DLL を参照する。ゲームの DLL を読めないときは、読みにいかない。
+        if (!(all_scripts_loaded && LoadAllScriptAssemblies(project_directory, TEST_ASSEMBLIES_FOLDER)))
+        {
+            LogError("スクリプトの DLL を読めなかったので、テストを実行しない");
+            return ExitCode::BAD_ARGUMENTS;
+        }
+        if (*options.run_tests == ScriptTestMode::Play)
+        {
+            // PlayMode のテストは、テストごとにスケジューラを作る。同時に 2 つは作れない。
+            scheduler.reset();
+        }
+        return RunScriptTestsToFile({.project_directory = project_directory,
+                                     .filter = options.test_filter.value_or(""),
+                                     .mode = *options.run_tests},
+                                    *options.test_results_path);
     }
 }

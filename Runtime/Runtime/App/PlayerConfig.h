@@ -29,4 +29,10 @@ namespace SDEngine::App
     // 分けるため、ファイルがあるかだけで決める。
     [[nodiscard]] std::optional<std::filesystem::path> FindPlayerDirectory(
         const CommandLineOptions& options, const std::filesystem::path& executable_directory);
+
+    // FindPlayerDirectory と同じ値を返す。プレイヤーとして動くなら、options の project_dir を
+    // executable_directory に、shader_dir（指定が無いとき）をその Shaders に書き換える。
+    // 開発機でも、リポジトリの Assets/ やシェーダを読まないようにするため。
+    std::optional<std::filesystem::path> ApplyPlayerDirectory(CommandLineOptions& options,
+                                                              const std::filesystem::path& executable_directory);
 } // namespace SDEngine::App

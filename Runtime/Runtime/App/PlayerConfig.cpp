@@ -6,6 +6,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "Core/Log.h"
+
 namespace SDEngine::App
 {
     namespace
@@ -48,7 +50,7 @@ namespace SDEngine::App
     {
         return !options.print_environment && options.emit_protocol_directory.empty() &&
                !options.emit_script_schema_path && !options.dump_debug_overlay_path && !options.visual_item &&
-               !options.scene && !options.editor_endpoint && !options.gltf_path;
+               !options.scene && !options.editor_endpoint && !options.gltf_path && !options.run_tests;
     }
 
     std::optional<std::filesystem::path> FindPlayerDirectory(const CommandLineOptions& options,
@@ -60,5 +62,24 @@ namespace SDEngine::App
             return std::nullopt;
         }
         return executable_directory;
+    }
+
+    std::optional<std::filesystem::path> ApplyPlayerDirectory(CommandLineOptions& options,
+                                                              const std::filesystem::path& executable_directory)
+    {
+        auto player_directory = FindPlayerDirectory(options, executable_directory);
+        if (player_directory)
+        {
+            if (options.project_dir)
+            {
+                LogWarning("プレイヤーでは --project-dir を使わない");
+            }
+            options.project_dir = *player_directory;
+            if (!options.shader_dir)
+            {
+                options.shader_dir = *player_directory / "Shaders";
+            }
+        }
+        return player_directory;
     }
 } // namespace SDEngine::App
