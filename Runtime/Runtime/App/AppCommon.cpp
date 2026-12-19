@@ -183,6 +183,26 @@ namespace SDEngine::App
         }
     }
 
+    std::filesystem::path GetExecutableDirectory()
+    {
+        // 長いパスでは、バッファが足りないと途中で切れた値が返る。足りるまで広げて読み直す。
+        std::wstring buffer(MAX_PATH, L'\0');
+        for (;;)
+        {
+            const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+            if (length == 0)
+            {
+                return {};
+            }
+            if (length < buffer.size())
+            {
+                buffer.resize(length);
+                return std::filesystem::path(buffer).parent_path();
+            }
+            buffer.resize(buffer.size() * 2);
+        }
+    }
+
     // プロジェクトの根: --project-dir、無ければ exe の場所から上へたどって SDEngine.slnx
     // のあるフォルダ。見つからなければ空。
     std::optional<std::filesystem::path> FindProjectDirectory(const SDEngine::CommandLineOptions& options)
@@ -191,11 +211,8 @@ namespace SDEngine::App
         {
             return options.project_dir;
         }
-        std::wstring buffer(MAX_PATH, L'\0');
-        const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
-        buffer.resize(length);
         std::error_code error;
-        for (std::filesystem::path directory = std::filesystem::path(buffer).parent_path(); !directory.empty();
+        for (std::filesystem::path directory = GetExecutableDirectory(); !directory.empty();
              directory = directory.parent_path())
         {
             if (std::filesystem::exists(directory / "SDEngine.slnx", error))
@@ -218,9 +235,6 @@ namespace SDEngine::App
         {
             return *project_directory / "Build" / "Captures";
         }
-        std::wstring buffer(MAX_PATH, L'\0');
-        const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
-        buffer.resize(length);
-        return std::filesystem::path(buffer).parent_path() / "Captures";
+        return GetExecutableDirectory() / "Captures";
     }
 } // namespace SDEngine::App

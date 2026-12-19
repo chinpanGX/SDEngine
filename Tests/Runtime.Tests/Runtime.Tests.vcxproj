@@ -310,12 +310,37 @@
     <ClCompile Include="..\..\Runtime\Runtime\VariantStatistics.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="Runtime\PlayerConfigTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\App\PlayerConfig.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Runtime\PlayerAssetsTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\App\PlayerAssets.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Runtime\PlayerInputTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\App\PlayerInput.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Runtime\FrameContentTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\App\FrameContent.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Runtime\HeadlessAssetScanTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\HeadlessAssetScan.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Runtime\ScriptAssemblyLoaderTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\ScriptAssemblyLoader.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Testing\ScriptTestTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\ScriptTestRunner.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Testing\FakeInputTests.cpp" />
+    <ClCompile Include="Testing\PlayTestTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\ScriptTestPlayContext.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Demo\DemoRunStatsTests.cpp" />

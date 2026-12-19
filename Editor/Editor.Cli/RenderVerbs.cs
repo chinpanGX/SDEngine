@@ -9,7 +9,8 @@ namespace SDEngine.Editor.Cli;
 /// <summary>Runtime.exe を起こした結果。</summary>
 /// <param name="ExitCode">終了コード。時間内に終わらずに止めたときは null。</param>
 /// <param name="LastLine">標準出力の最後の行（無ければ空）。</param>
-public readonly record struct RuntimeRunResult(int? ExitCode, string LastLine);
+/// <param name="LastErrorLine">標準エラーの最後の行（無ければ空）。Runtime.exe は、警告とエラーのログをここに書く。</param>
+public readonly record struct RuntimeRunResult(int? ExitCode, string LastLine, string LastErrorLine = "");
 
 /// <summary>Runtime.exe を起こして終わるまで待つところ。テストが差し替える。</summary>
 public interface IRuntimeLauncher
@@ -136,12 +137,13 @@ public static class RenderVerbs
                     process.Kill(entireProcessTree: true);
                     process.WaitForExit();
                 }
-                _ = error.Result;
-                var lastLine = output.Result
-                    .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                    .LastOrDefault() ?? "";
-                return new RuntimeRunResult(exited ? process.ExitCode : null, lastLine);
+                return new RuntimeRunResult(exited ? process.ExitCode : null, LastLineOf(output.Result), LastLineOf(error.Result));
             }
+        }
+
+        private static string LastLineOf(string text)
+        {
+            return text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "";
         }
     }
 }

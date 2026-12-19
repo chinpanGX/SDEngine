@@ -45,6 +45,75 @@ public sealed class CliAssetTests : IDisposable
         Assert.Equal($"Assets/Actual/Mine{extension}", named);
     }
 
+    [Theory]
+    [InlineData("component", AssetKind.ScriptComponent, "Mover", "Mover")]
+    [InlineData("system", AssetKind.ScriptSystem, "Mover", "Mover")]
+    [InlineData("component", AssetKind.ScriptComponent, "Player Health", "PlayerHealth")]
+    [InlineData("system", AssetKind.ScriptSystem, "2D-Mover", "_2DMover")]
+    [InlineData("component", AssetKind.ScriptComponent, "体力", "NewComponent")]
+    [InlineData("system", AssetKind.ScriptSystem, "", "NewSystem")]
+    public void CreateScriptMatchesAssetFactory(string kind, AssetKind assetKind, string name, string typeName)
+    {
+        new AssetFactory(new AssetDatabase(_host.Root), s_schema).Create(assetKind, "Assets/Expected", name);
+
+        var json = RunOk("asset", "create", kind, "Assets/Actual", "--name", name);
+
+        string[] files = assetKind == AssetKind.ScriptComponent
+            ? [$"{typeName}.cpp", $"{typeName}.cpp.meta", $"{typeName}.h", $"{typeName}.h.meta"]
+            : [$"{typeName}.cpp", $"{typeName}.cpp.meta"];
+        Assert.Equal(files, Directory.GetFiles(_host.PathOf("Assets/Actual")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        foreach (var file in files)
+        {
+            Assert.Equal(CliTestHost.NormalizeIds(File.ReadAllText(_host.PathOf("Assets/Expected/" + file))),
+                CliTestHost.NormalizeIds(File.ReadAllText(_host.PathOf("Assets/Actual/" + file))));
+        }
+
+        var path = $"Assets/Actual/{typeName}" + (assetKind == AssetKind.ScriptComponent ? ".h" : ".cpp");
+        Assert.Equal(new[] { "path", "guid" }, json.AsObject().Select(p => p.Key));
+        Assert.Equal(path, json["path"]!.GetValue<string>());
+        Assert.Equal(GuidOf(path), json["guid"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("component", "Foo.h", "Foo")]
+    [InlineData("component", "Foo.cpp", "Foo")]
+    [InlineData("system", "Foo.h", "Foo")]
+    [InlineData("system", "Foo.cpp", "Foo")]
+    [InlineData("component", "foo.h", "Foo")]
+    [InlineData("component", "PlayerHealth.h", "Player Health")]
+    [InlineData("component", "NewComponent.h", "体力")]
+    public void CreateScriptWithTakenNameFailsWithoutChange(string kind, string existing, string name)
+    {
+        // .meta を置かない。判定が資産の表の読み込みより後ろだと、.meta が増えて落ちる。
+        Directory.CreateDirectory(_host.PathOf("Assets/Scripts"));
+        File.WriteAllText(_host.PathOf("Assets/Scripts/" + existing), "// user\n");
+        var before = Snapshot();
+
+        var result = _host.Run("asset", "create", kind, "Assets/Scripts", "--name", name);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal("", result.Output);
+        Assert.Contains(existing, result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Theory]
+    [InlineData("component")]
+    [InlineData("system")]
+    public void CreateScriptWithoutNameReturnsTwo(string kind)
+    {
+        Directory.CreateDirectory(_host.PathOf("Assets/Scripts"));
+        File.WriteAllText(_host.PathOf("Assets/Scripts/Other.h"), "// user\n");
+        var before = Snapshot();
+
+        var result = _host.Run("asset", "create", kind, "Assets/Scripts");
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Equal("", result.Output);
+        Assert.Contains("--name", result.Error.Split('\n')[0]);
+        Assert.Equal(before, Snapshot());
+    }
+
     [Fact]
     public void RenameAndMoveKeepGuid()
     {
@@ -147,6 +216,11 @@ public sealed class CliAssetTests : IDisposable
         Assert.True(result.ExitCode == 0, result.Error);
         return JsonNode.Parse(result.Output)!;
     }
+
+    // プロジェクトの全ファイルの名前と中身のハッシュ。
+    private string[] Snapshot() =>
+        [.. Directory.GetFiles(_host.Root, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
+            .Select(f => f + " " + CliTestHost.Hash(f))];
 
     private string GuidOf(string path)
     {

@@ -64,8 +64,11 @@ public sealed class ScriptBuildCoordinator(ScriptChangeRecorder recorder, string
         {
             return false;
         }
-        var outDir = ScriptBuilder.OutputDirectory(projectDir);
-        var dlls = Directory.Exists(outDir) ? Directory.GetFiles(outDir, "*.dll") : [];
+        // テスト用の DLL も、スクリプトからビルドする出力なので、同じに見る。
+        var dlls = new[] { ScriptBuilder.OutputDirectory(projectDir), ScriptBuilder.TestOutputDirectory(projectDir) }
+            .Where(Directory.Exists)
+            .SelectMany(dir => Directory.GetFiles(dir, "*.dll"))
+            .ToArray();
         if (dlls.Length == 0)
         {
             return true;

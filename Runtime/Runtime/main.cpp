@@ -1,5 +1,4 @@
 #include <cstdint>
-#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -14,12 +13,14 @@
 #include "Core/TerminateHandler.h"
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/HeadlessRun.h"
+#include "Runtime/App/PlayerConfig.h"
 #include "Runtime/App/PrintEnvironment.h"
 #include "Runtime/App/ProtocolEmitter.h"
 #include "Runtime/App/RuntimeApp.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ScriptAssemblyLoader.h"
+#include "Runtime/ScriptTestRunner.h"
 
 int main(int argc, char** argv)
 {
@@ -42,7 +43,7 @@ int main(int argc, char** argv)
     SDEngine::Check(GetACP() == CP_UTF8, "UTF-8 モードで動いていない（Cpp.Utf8.manifest が埋め込まれていない）");
 
     // 非同期処理のスケジューラ。作ったスレッドがメインスレッドになる。
-    SDEngine::TaskScheduler scheduler;
+    std::optional<SDEngine::TaskScheduler> scheduler(std::in_place);
 
     std::vector<std::string_view> arguments;
     for (int32_t index = 1; index < argc; ++index)
@@ -50,8 +51,12 @@ int main(int argc, char** argv)
         arguments.emplace_back(argv[index]);
     }
     int32_t exit_code = SDEngine::ExitCode::FAIL;
-    if (const auto options = SDEngine::ParseCommandLine(arguments))
+    if (auto options = SDEngine::ParseCommandLine(arguments))
     {
+        // 配ったゲームのフォルダ（player.json がある）では、Runtime.exe のフォルダを根にする。開発機でも、
+        // リポジトリの Assets/ やシェーダを読まないようにするため。
+        const auto player_directory =
+            SDEngine::App::ApplyPlayerDirectory(*options, SDEngine::App::GetExecutableDirectory());
         // スクリプトの DLL は、読んだときにコンポーネントとシステムを登録する。どの実行の種類でも
         // システムの順番を作る前に済むよう、振り分けの前に読む。シーンを動かさない種類では読まない。
         // スクリプトの型の書き出しは、シーンを動かさないが、DLL の登録を書くので読む。
@@ -60,16 +65,8 @@ int main(int argc, char** argv)
         bool all_scripts_loaded = true;
         if (const auto project_directory = loads_scripts ? SDEngine::App::FindProjectDirectory(*options) : std::nullopt)
         {
-            const size_t loaded_count = SDEngine::LoadScriptAssemblies(*project_directory).size();
-            std::error_code error;
-            size_t assembly_count = 0;
-            for (std::filesystem::directory_iterator entry(*project_directory / "Library" / "ScriptAssemblies", error),
-                 end;
-                 !error && entry != end; entry.increment(error))
-            {
-                assembly_count += entry->is_regular_file(error) && entry->path().extension() == ".dll" ? 1 : 0;
-            }
-            all_scripts_loaded = loaded_count == assembly_count;
+            all_scripts_loaded =
+                SDEngine::LoadAllScriptAssemblies(*project_directory, SDEngine::SCRIPT_ASSEMBLIES_FOLDER);
         }
 
         // 実行の種類を振り分ける: 動作環境の表示、プロトコルの書き出し、ヘッドレス、通常の起動。
@@ -80,6 +77,10 @@ int main(int argc, char** argv)
         else if (!options->emit_protocol_directory.empty())
         {
             exit_code = SDEngine::App::EmitProtocol(options->emit_protocol_directory);
+        }
+        else if (options->run_tests)
+        {
+            exit_code = SDEngine::RunScriptTestsFromCommandLine(*options, all_scripts_loaded, scheduler);
         }
         else if (options->emit_script_schema_path && !all_scripts_loaded)
         {
@@ -102,6 +103,10 @@ int main(int argc, char** argv)
         else if (options->scene)
         {
             exit_code = SDEngine::App::RunHeadless(*options);
+        }
+        else if (player_directory)
+        {
+            exit_code = SDEngine::App::RunPlayer(*options);
         }
         else
         {

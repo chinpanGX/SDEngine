@@ -98,7 +98,7 @@ namespace SDEngine::EditorLink
                 }
                 else
                 {
-                    ChildWindowEvents child_events{.on_focus = events.on_focus, .on_input = events.on_input};
+                    WindowEvents child_events{.on_focus = events.on_focus, .on_input = events.on_input};
                     if (IsTestInputHookEnabled())
                     {
                         const auto modifiers = std::make_shared<TestModifierState>();
@@ -110,7 +110,7 @@ namespace SDEngine::EditorLink
                             HandleTestInput(payload, events, *modifiers);
                         };
                     }
-                    (*window)->SetChildEvents(std::move(child_events));
+                    (*window)->SetEvents(std::move(child_events));
                     // ウィンドウより先に解除するため、ウィンドウより後に宣言する。
                     std::unique_ptr<ViewDropTarget> drop_target;
                     if (auto registered = ViewDropTarget::Register((*window)->GetHandle(), events.on_drop))

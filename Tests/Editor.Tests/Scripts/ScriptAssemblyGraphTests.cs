@@ -169,6 +169,115 @@ public sealed class ScriptAssemblyGraphTests : IDisposable
         Assert.Equal(expected, ApiMacroName.For(dll));
     }
 
+    [Theory]
+    [InlineData("""{ "testAssembly": true }""", true)]
+    [InlineData("""{ "testAssembly": true, "references": [] }""", true)]
+    [InlineData("""{ "testAssembly": false }""", false)]
+    [InlineData("""{ "testAssembly": null }""", false)]
+    [InlineData("""{ "references": [] }""", false)]
+    [InlineData("", false)]
+    public void TestAssemblyKey_IsReadAndDefaultsToFalse(string json, bool expected)
+    {
+        Write("A/Alpha.asmdef", json);
+
+        var graph = ScriptAssemblyGraph.Load(_dir.FullName);
+
+        Assert.Empty(graph.Errors);
+        Assert.Equal(expected, Assert.Single(graph.Assemblies).IsTestAssembly);
+    }
+
+    [Theory]
+    [InlineData("""{ "testAssembly": "true" }""")]
+    [InlineData("""{ "testAssembly": 1 }""")]
+    public void TestAssemblyKey_ThatIsNotABoolean_IsAnErrorOnThatFile(string json)
+    {
+        Write("A/Alpha.asmdef", json);
+
+        var error = Assert.Single(ScriptAssemblyGraph.Load(_dir.FullName).Errors);
+
+        Assert.EndsWith("Alpha.asmdef", error.File);
+        Assert.Contains("testAssembly", error.Message);
+    }
+
+    [Fact]
+    public void ReferenceFromGameToTestAssembly_IsAnErrorOnLine1OfTheReferencingAsmdef()
+    {
+        Asmdef("A/Alpha.asmdef", "AlphaTests");
+        Write("T/AlphaTests.asmdef", """{ "testAssembly": true }""");
+
+        var error = Assert.Single(ScriptAssemblyGraph.Load(_dir.FullName).Errors);
+
+        Assert.EndsWith("Alpha.asmdef", error.File);
+        Assert.Equal(1, error.Line);
+        Assert.Contains("'Alpha'", error.Message);
+        Assert.Contains("'AlphaTests'", error.Message);
+    }
+
+    [Fact]
+    public void ReferenceFromTestAssembly_ToGameAssembly_IsAllowed()
+    {
+        Asmdef("A/Alpha.asmdef");
+        Write("T/AlphaTests.asmdef", """{ "testAssembly": true, "references": ["Alpha"] }""");
+
+        var graph = ScriptAssemblyGraph.Load(_dir.FullName);
+
+        Assert.Empty(graph.Errors);
+        Assert.Equal(["Alpha"], graph.Assemblies.Single(a => a.Name == "AlphaTests").References);
+    }
+
+    [Fact]
+    public void AssemblyCpp_DoesNotReferenceTestAssemblies()
+    {
+        Touch("Main.cpp");
+        Asmdef("A/Alpha.asmdef");
+        Write("T/AlphaTests.asmdef", """{ "testAssembly": true }""");
+
+        var graph = ScriptAssemblyGraph.Load(_dir.FullName);
+
+        Assert.Empty(graph.Errors);
+        var main = graph.Assemblies.Single(a => a.Name == "Assembly-Cpp");
+        Assert.Equal(["Alpha"], main.References);
+        Assert.False(main.IsTestAssembly);
+    }
+
+    [Fact]
+    public void TestAssembly_MayReferenceAssemblyCpp_AndIsBuiltAfterIt()
+    {
+        Touch("Main.cpp");
+        Asmdef("A/Alpha.asmdef");
+        Write("T/AlphaTests.asmdef", """{ "testAssembly": true, "references": ["Alpha", "Assembly-Cpp"] }""");
+
+        var graph = ScriptAssemblyGraph.Load(_dir.FullName);
+
+        Assert.Empty(graph.Errors);
+        Assert.Equal(["Alpha", "Assembly-Cpp", "AlphaTests"], graph.Assemblies.Select(a => a.Name));
+        Assert.Equal(["Alpha", "Assembly-Cpp"], graph.Assemblies[2].References);
+    }
+
+    [Fact]
+    public void ReferenceFromTestAssembly_ToAMissingAssemblyCpp_IsAnError()
+    {
+        Write("T/AlphaTests.asmdef", """{ "testAssembly": true, "references": ["Assembly-Cpp"] }""");
+
+        var error = Assert.Single(ScriptAssemblyGraph.Load(_dir.FullName).Errors);
+
+        Assert.EndsWith("AlphaTests.asmdef", error.File);
+        Assert.Equal(0, error.Line);
+        Assert.Contains("'Assembly-Cpp'", error.Message);
+    }
+
+    [Fact]
+    public void TestAssembly_MayReferenceAnotherTestAssembly()
+    {
+        Write("H/Helpers.asmdef", """{ "testAssembly": true }""");
+        Write("T/AlphaTests.asmdef", """{ "testAssembly": true, "references": ["Helpers"] }""");
+
+        var graph = ScriptAssemblyGraph.Load(_dir.FullName);
+
+        Assert.Empty(graph.Errors);
+        Assert.Equal(["Helpers"], graph.Assemblies.Single(a => a.Name == "AlphaTests").References);
+    }
+
     private void Touch(string relative)
     {
         Write(relative, "");

@@ -64,6 +64,7 @@
     <ClCompile Include="Hierarchy.cpp" />
     <ClCompile Include="Scene.cpp" />
     <ClCompile Include="SceneLoader.cpp" />
+    <ClCompile Include="ScriptTest.cpp" />
     <ClCompile Include="SceneWriter.cpp" />
     <ClCompile Include="SceneDigest.cpp" />
     <ClCompile Include="DocumentDigest.cpp" />
@@ -120,6 +121,7 @@
     <ClInclude Include="Scene.h" />
     <ClInclude Include="SceneError.h" />
     <ClInclude Include="SceneLoader.h" />
+    <ClInclude Include="ScriptTest.h" />
     <ClInclude Include="SceneWriter.h" />
     <ClInclude Include="SceneDigest.h" />
     <ClInclude Include="DocumentDigest.h" />

@@ -13,6 +13,7 @@
 #      Steps 2 to 4 are skipped when origin/main already has the merge commit of the branch tip (a run that stopped in step 5).
 #   5. git pull --ff-only origin main in main, then Tools\Docs\Complete-MergedTasks.ps1 for the branch:
 #      the post-merge hook can not do it because git pull does not record the branch name.
+#      Then Tools\Docs\Complete-MergedPlans.ps1 sets the reviewed requirements of the merge to "verified".
 #   6. Delete the branch on origin and locally. The worktree stays, with a detached HEAD, because git can not delete
 #      a checked out branch. A failure only prints a warning: the merge is already done.
 # The full tests (Debug, Release, images) do not run here: Tools\Run-ScheduledTests.ps1 runs them on main
@@ -148,6 +149,19 @@ if (Test-Path -LiteralPath $tasks) {
     try { $null = Invoke-Native { pwsh -NoProfile -File $tasks -Branch $Branch -Commit $mergeCommit } }
     finally { Pop-Location }
     if ($nativeCode -ne 0) { Write-Output "Complete-MergedTasks.ps1 failed. Run it by hand with -Branch $Branch -Commit $mergeCommit." }
+}
+
+# Set the reviewed requirements of this merge to "verified". The merge commit is found by its second parent, not by HEAD:
+# HEAD can already be a later merge when this run only repeats step 5.
+$merge = git -C $repo log origin/main --first-parent --merges --format='%H %P' | Where-Object { ($_ -split ' ')[2] -eq $tip } | Select-Object -First 1
+$plans = Join-Path $repo 'Tools/Docs/Complete-MergedPlans.ps1'
+if ($merge -and (Test-Path -LiteralPath $plans)) {
+    $m = ($merge -split ' ')[0]
+    $ids = @(git -C $repo log "$m^1..$m^2" --format=%B | Where-Object { $_ -match "^${jaReviewDone}:\s*(.+)$" } | ForEach-Object { $Matches[1] -split '[,\s]+' } | Where-Object { $_ } | Sort-Object -Unique)
+    if ($ids.Count -gt 0) {
+        Invoke-Native { pwsh -NoProfile -File $plans -Id ($ids -join ',') }
+        if ($nativeCode -ne 0) { Write-Output "WARNING: Complete-MergedPlans.ps1 failed. Run it by hand with -Id $($ids -join ',')." }
+    }
 }
 
 Write-Output "== 6. delete $Branch"

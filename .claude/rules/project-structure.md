@@ -164,7 +164,7 @@ flowchart TD
 - 層ごとに**プリコンパイルヘッダ**（`pch.h`）を持つ。`d3d12.h` と標準ライブラリはここに集める
 - **ヘッダの規律:** `d3d12.h` を include するヘッダは RenderHardwareInterface の内側に閉じ込める。公開ヘッダは前方宣言を使う
 - Unity ビルド（複数の .cpp をまとめる方式）は使わない。必要になってから測って入れる
-- 出力先は `Build/bin/`（exe と `SDEngine.dll`）、`Build/lib/`（静的ライブラリと `SDEngine.lib`）、`Build/tests/`（テスト）。スクリプトの DLL は、ゲームのプロジェクトの `Library/ScriptAssemblies/` に出す（FR-SCR-05）。設定は `Cpp.Common.props`（C++）と `Directory.Build.props`（C#）
+- 出力先は `Build/bin/`（exe と `SDEngine.dll`）、`Build/lib/`（静的ライブラリと `SDEngine.lib`）、`Build/tests/`（テスト）。スクリプトの DLL は、ゲームのプロジェクトの `Library/ScriptAssemblies/` に出す（FR-SCR-05）。テスト用のアセンブリ（asmdef の `testAssembly` が真）の DLL は、`Library/TestAssemblies/` に出す（FR-AID-01）。設定は `Cpp.Common.props`（C++）と `Directory.Build.props`（C#）
 
 **C#（`Directory.Build.props`、`Directory.Packages.props`）**
 

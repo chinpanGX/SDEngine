@@ -1,0 +1,347 @@
+using System.Text.Json.Nodes;
+using SDEngine.Editor.Cli;
+using SDEngine.Editor.Core.Scripts;
+using SDEngine.Editor.Tests.Scripts;
+using Xunit;
+
+namespace SDEngine.Editor.Tests.Cli;
+
+/// <summary><c>build player</c>: ゲームの一式に写すもの、写さないもの、失敗の扱い。</summary>
+[Collection(RenderLauncherCollection.Name)]
+public sealed class BuildVerbsTests : IDisposable
+{
+    private const string Scene = "Assets/Scenes/main.scene";
+
+    private static readonly string[] s_gameFiles =
+    [
+        "Runtime.exe", "SDEngine.dll", "dxcompiler.dll", "dxil.dll", "WinPixEventRuntime.dll",
+        "D3D12/D3D12Core.dll", "Shaders/Triangle.hlsl", "Shaders/PostProcess/Uber.hlsl",
+        "Resources/PostProcess/FilmGrain/Thin1.png", "Fonts/MaterialSymbolsOutlined.ttf",
+    ];
+
+    private static readonly string[] s_otherFiles =
+    [
+        "Editor.exe", "Editor.dll", "Editor.Cli.exe", "Editor.Core.dll", "Editor.Mcp.exe", "Editor.deps.json",
+        "AvalonDock.dll", "ja/AvalonDock.resources.dll", "VYaml.dll", "CommunityToolkit.Mvvm.dll",
+        "ProtocolGen.exe", "ProtocolGen.dll", "schema.json", "Layout/Default.xml",
+        "a.pdb", "x.lib", "x.exp", "D3D12/D3D12Core.pdb",
+    ];
+
+    private static readonly string[] s_projectFiles =
+    [
+        "Assets/Health.cpp", "Assets/Scenes/main.scene", "Assets/Scenes/main.scene.meta",
+        "Assets/Tests/GameTests.asmdef", "Assets/Tests/HealthTests.cpp",
+    ];
+
+    private readonly ScriptTestProject _project = new();
+    private readonly DirectoryInfo _bin = Directory.CreateTempSubdirectory("sd-player-bin");
+    private readonly Func<ScriptBuilder> _factory = ScriptVerbs.BuilderFactory;
+    private readonly string _runtimeDirectory = RenderVerbs.RuntimeDirectory;
+
+    public BuildVerbsTests()
+    {
+        foreach (var file in s_gameFiles.Concat(s_otherFiles))
+        {
+            var path = Path.Combine(_bin.FullName, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, file);
+        }
+        _project.Write("Health.cpp", "int Health() { return 1; }\n");
+        _project.Write("Scenes/main.scene", "scene\n");
+        _project.Write("Scenes/main.scene.meta", "meta\n");
+        _project.Write("Tests/GameTests.asmdef", """{ "testAssembly": true }""");
+        _project.Write("Tests/HealthTests.cpp", "int HealthTests() { return 1; }\n");
+        RenderVerbs.RuntimeDirectory = _bin.FullName;
+    }
+
+    private string Out => Path.Combine(_project.Root, "Game");
+
+    public void Dispose()
+    {
+        ScriptVerbs.BuilderFactory = _factory;
+        RenderVerbs.RuntimeDirectory = _runtimeDirectory;
+        _bin.Delete(true);
+        _project.Dispose();
+    }
+
+    private CliResult Run(params string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var code = CliApp.Run([.. args, "--project", _project.Root], output, error);
+        return new CliResult(code, output.ToString(), error.ToString());
+    }
+
+    private CliResult BuildPlayer() => Run("build", "player", Scene, "--out", "Game");
+
+    private void UseEngineStub()
+    {
+        var environment = _project.CreateEngineStub();
+        ScriptVerbs.BuilderFactory = () => new ScriptBuilder(ScriptTestProject.Locator, environment,
+            new ScriptSchemaGenerator("Runtime.exe", (_, _) => new ToolResult(0, "")));
+    }
+
+    /// <summary>一式のファイルの相対パスの一覧が、<paramref name="expected"/> と完全に一致するか。</summary>
+    private void AssertPackage(IEnumerable<string> expected)
+    {
+        var actual = Directory.GetFiles(Out, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(Out, f).Replace('\\', '/'));
+        Assert.Equal(expected.Order(StringComparer.Ordinal), actual.Order(StringComparer.Ordinal));
+    }
+
+    private void AssertStartScene()
+    {
+        var player = JsonNode.Parse(File.ReadAllText(Path.Combine(Out, "player.json")))!;
+        Assert.Equal(Scene, (string?)player["startScene"]);
+    }
+
+    private void WriteKeepFile()
+    {
+        Directory.CreateDirectory(Out);
+        File.WriteAllText(Path.Combine(Out, "keep.txt"), "keep");
+    }
+
+    private void AssertOnlyKeepFile()
+    {
+        var entry = Assert.Single(Directory.GetFileSystemEntries(Out));
+        Assert.Equal("keep.txt", Path.GetFileName(entry));
+        Assert.Equal("keep", File.ReadAllText(entry));
+    }
+
+    [Fact]
+    public void Player_copies_exactly_the_game_files()
+    {
+        UseEngineStub();
+
+        var result = BuildPlayer();
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        // テスト用の DLL ができていないと、写さないことを確かめたことにならない。
+        Assert.True(File.Exists(Path.Combine(_project.Root, "Library", "TestAssemblies", "GameTests.dll")));
+        string[] expected =
+            [.. s_gameFiles, .. s_projectFiles, "Library/ScriptAssemblies/Assembly-Cpp.dll", "player.json"];
+        AssertPackage(expected);
+        // 偽の出力のファイルの中身は自分の相対パスなので、写し先の取り違えも見つかる。
+        Assert.All(s_gameFiles, f => Assert.Equal(f, File.ReadAllText(Path.Combine(Out, f))));
+
+        var json = JsonNode.Parse(result.Output)!;
+        Assert.True((bool)json["ok"]!);
+        Assert.True((bool)json["build"]!["ok"]!);
+        Assert.Equal(Out, (string?)json["out"]);
+        Assert.Equal(expected.Length - 1, (int)json["files"]!);
+        AssertStartScene();
+    }
+
+    [Theory]
+    [InlineData(@"Assets\Scenes\main.scene", true)]
+    [InlineData(@"Assets\Scenes\main.scene", false)]
+    [InlineData("assets/Scenes/main.scene", false)]
+    public void Player_writes_the_start_scene_relative_to_the_project(string scene, bool absolute)
+    {
+        UseEngineStub();
+
+        var result = Run("build", "player", absolute ? Path.Combine(_project.Root, scene) : scene, "--out", "Game");
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        AssertStartScene();
+    }
+
+    [Fact]
+    public void Player_warns_about_missing_optional_files()
+    {
+        UseEngineStub();
+        string[] files = ["dxcompiler.dll", "dxil.dll", "WinPixEventRuntime.dll"];
+        string[] folders = ["D3D12/", "Resources/", "Fonts/"];
+        foreach (var file in files)
+        {
+            File.Delete(Path.Combine(_bin.FullName, file));
+        }
+        foreach (var folder in folders)
+        {
+            Directory.Delete(Path.Combine(_bin.FullName, folder), true);
+        }
+
+        var result = BuildPlayer();
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        Assert.True((bool)JsonNode.Parse(result.Output)!["ok"]!);
+        Assert.All(files.Concat(folders), name => Assert.Contains($"{name} が無いので写さない", result.Error));
+        AssertPackage(
+        [
+            "Runtime.exe", "SDEngine.dll", "Shaders/Triangle.hlsl", "Shaders/PostProcess/Uber.hlsl",
+            .. s_projectFiles, "Library/ScriptAssemblies/Assembly-Cpp.dll", "player.json",
+        ]);
+    }
+
+    [Fact]
+    public void Player_without_scripts_copies_no_dll()
+    {
+        UseEngineStub();
+        File.Delete(Path.Combine(_project.AssetsDir, "Health.cpp"));
+        Directory.Delete(Path.Combine(_project.AssetsDir, "Tests"), true);
+
+        var result = BuildPlayer();
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        Assert.True((bool)JsonNode.Parse(result.Output)!["ok"]!);
+        AssertPackage([.. s_gameFiles, Scene, Scene + ".meta", "player.json"]);
+    }
+
+    [Fact]
+    public void Player_keeps_a_non_empty_out()
+    {
+        UseEngineStub();
+        WriteKeepFile();
+
+        var result = BuildPlayer();
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains(Out, result.Error);
+        AssertOnlyKeepFile();
+    }
+
+    [Fact]
+    public void Player_keeps_a_file_at_out()
+    {
+        UseEngineStub();
+        File.WriteAllText(Out, "keep");
+
+        var result = BuildPlayer();
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("--out が空のフォルダでない", result.Error);
+        Assert.Equal("keep", File.ReadAllText(Out));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Player_with_build_errors_creates_nothing(bool nonEmptyOut)
+    {
+        UseEngineStub();
+        _project.Write("Bad.cpp", "int Bad() { int value = \"text\"; return value; }\n");
+        if (nonEmptyOut)
+        {
+            WriteKeepFile();
+        }
+
+        var result = BuildPlayer();
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        var json = JsonNode.Parse(result.Output)!;
+        Assert.False((bool)json["ok"]!);
+        Assert.NotEmpty(json["build"]!["errors"]!.AsArray());
+        if (nonEmptyOut)
+        {
+            AssertOnlyKeepFile();
+        }
+        else
+        {
+            Assert.False(Directory.Exists(Out));
+        }
+    }
+
+    [Fact]
+    public void Player_rejects_bad_input_before_building()
+    {
+        ScriptVerbs.BuilderFactory = () => throw new InvalidOperationException("入力の誤りでは、ビルドしない");
+        File.WriteAllText(Path.Combine(_project.Root, "outside.scene"), "scene\n");
+
+        Assert.Equal(2, Run("build", "player", Scene).ExitCode);
+        Assert.Equal(1, Run("build", "player", "Assets/Scenes/none.scene", "--out", "Game").ExitCode);
+        Assert.Equal(1, Run("build", "player", "outside.scene", "--out", "Game").ExitCode);
+        Assert.False(Directory.Exists(Out));
+    }
+
+    [Theory]
+    [InlineData("Runtime.exe")]
+    [InlineData("SDEngine.dll")]
+    [InlineData("Shaders/")]
+    public void Player_rejects_a_missing_required_file(string name)
+    {
+        ScriptVerbs.BuilderFactory = () => throw new InvalidOperationException("入力の誤りでは、ビルドしない");
+        var path = Path.Combine(_bin.FullName, name);
+        if (name.EndsWith('/'))
+        {
+            Directory.Delete(path, true);
+        }
+        else
+        {
+            File.Delete(path);
+        }
+
+        var result = BuildPlayer();
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains($"{name} が無い", result.Error);
+        Assert.False(Directory.Exists(Out));
+    }
+
+    [Theory]
+    [InlineData("Assets/Game")]
+    [InlineData("assets/Game")]
+    [InlineData("Scenes/../Assets/Game")]
+    [InlineData("Assets")]
+    public void Player_rejects_an_out_inside_assets(string output)
+    {
+        ScriptVerbs.BuilderFactory = () => throw new InvalidOperationException("入力の誤りでは、ビルドしない");
+        var assets = Path.Combine(_project.Root, "Assets");
+        var before = Directory.GetFileSystemEntries(assets, "*", SearchOption.AllDirectories);
+
+        var result = Run("build", "player", Scene, "--out", output);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("Assets/ の中にある", result.Error);
+        Assert.Equal(before, Directory.GetFileSystemEntries(assets, "*", SearchOption.AllDirectories));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Player_removes_a_partial_out(bool emptyOutExists)
+    {
+        UseEngineStub();
+        if (emptyOutExists)
+        {
+            Directory.CreateDirectory(Out);
+        }
+
+        const string fontName = "Fonts/MaterialSymbolsOutlined.ttf";
+        var font = Path.Combine(_bin.FullName, fontName);
+        File.SetAttributes(font, FileAttributes.ReadOnly);
+        try
+        {
+            using (File.Open(Path.Combine(_project.Root, Scene), FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.Equal(1, BuildPlayer().ExitCode);
+            }
+
+            Assert.Equal(emptyOutExists, Directory.Exists(Out));
+            if (emptyOutExists)
+            {
+                Assert.Empty(Directory.GetFileSystemEntries(Out));
+            }
+            var retry = BuildPlayer();
+            Assert.True(retry.ExitCode == 0, retry.Error);
+            Assert.False(File.GetAttributes(Path.Combine(Out, fontName)).HasFlag(FileAttributes.ReadOnly));
+        }
+        finally
+        {
+            // 読み取り専用のままでは、Dispose が一時フォルダを消せない。
+            File.SetAttributes(font, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public void Help_json_lists_build_player_and_editor_open()
+    {
+        var commands = JsonNode.Parse(Run("help", "--json").Output)!["commands"]!.AsArray();
+
+        Assert.Contains(commands, c => (string?)c!["group"] == "editor" && (string?)c["verb"] == "open");
+        var player = Assert.Single(commands, c => (string?)c!["group"] == "build" && (string?)c["verb"] == "player")!;
+        var argument = Assert.Single(player["arguments"]!.AsArray())!;
+        Assert.Equal("scene", (string?)argument["name"]);
+        Assert.True((bool)argument["required"]!);
+        Assert.Empty(player["options"]!.AsArray());
+    }
+}

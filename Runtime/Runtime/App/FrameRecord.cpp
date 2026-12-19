@@ -11,6 +11,7 @@
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
 #include "Runtime/App/AppCommon.h"
+#include "Runtime/App/FrameContent.h"
 #include "Runtime/App/FrameLoop.h"
 #include "Runtime/App/FrameSetup.h"
 #include "Runtime/App/SceneViewTools.h"
@@ -313,16 +314,31 @@ namespace SDEngine::App
 
         // ECS のシーンを描くフレームか（メッシュとカメラが取り出されている）。
         const auto& extract = GetRenderExtractContext().scene;
-        const bool draws_scene = !render.gltf_mode && render.scene_view && !extract.meshes.empty() && extract.camera;
-        commands.ClearRenderTarget(back_buffer, draws_scene ? SCENE_CLEAR_COLOR : CLEAR_COLOR);
+        const bool can_draw_scene = !render.gltf_mode && render.scene_view;
+        const bool draws_scene = can_draw_scene && !extract.meshes.empty() && extract.camera;
+        const FrameContent content = ChooseFrameContent({.is_player = context.is_player,
+                                                         .has_editor = context.connection.editor != nullptr,
+                                                         .can_draw_scene = can_draw_scene,
+                                                         .has_camera = static_cast<bool>(extract.camera),
+                                                         .has_meshes = !extract.meshes.empty()});
+        // プレイヤーの背景は、Game View と同じ色にそろえる。
+        commands.ClearRenderTarget(back_buffer, context.is_player || draws_scene ? SCENE_CLEAR_COLOR : CLEAR_COLOR);
         // エディタのビューは、メッシュが 0 件でも描く（グリッド、アイコン、クリック選択の ID バッファのため。
         // ライトだけのシーンでも、アイコンを選べ、背景のクリックで選択を解除できる）。
-        if (!render.gltf_mode && render.scene_view && extract.camera &&
-            (!extract.meshes.empty() || context.connection.editor != nullptr))
+        if (content == FrameContent::Scene)
         {
             if (const auto code = DrawSceneView(context, commands, back_buffer))
             {
                 return code;
+            }
+        }
+        else if (content == FrameContent::Black)
+        {
+            // 黒い窓になる理由を、ログで分かるようにする。
+            if (!context.missing_camera_logged)
+            {
+                LogWarning("プレイヤー: 描くカメラが無い");
+                context.missing_camera_logged = true;
             }
         }
         // shortcut: 三角形の PSO は SDR の形式だけなので、HDR の出力ではクリアだけにする,

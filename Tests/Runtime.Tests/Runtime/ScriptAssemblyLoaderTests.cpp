@@ -104,6 +104,43 @@ TEST_CASE("ScriptAssemblyLoader: ほかの DLL を参照する DLL は、参照�
         overwrite << "overwritten";
         CHECK(overwrite.good());
     }
+
+    // テストの実行と同じ順。ゲームの DLL を読んだあとに、それを参照するテスト用の DLL を読む。
+    const std::filesystem::path tests = project.root / "Library" / "TestAssemblies";
+    std::filesystem::create_directories(tests);
+    REQUIRE(std::filesystem::copy_file(fixtures / "ScriptLoadOrderA.dll", tests / "ScriptLoadTests.dll"));
+    CHECK(SDEngine::LoadScriptAssemblies(project.root, SDEngine::TEST_ASSEMBLIES_FOLDER) ==
+          std::vector<std::string>{"ScriptLoadTests.dll"});
+    CHECK(errors.messages.empty());
+
+    const HMODULE test_assembly = GetModuleHandleW(L"ScriptLoadTests.dll");
+    REQUIRE(test_assembly != nullptr);
+    const auto value_seen_by_test =
+        reinterpret_cast<ValueFunction>(GetProcAddress(test_assembly, "ScriptLoadOrderAValueSeenAtLoad"));
+    REQUIRE(value_seen_by_test != nullptr);
+    CHECK(value_seen_by_test() == GetCurrentProcessId());
+    CHECK(GetModulePath(test_assembly).parent_path().filename() == "TestAssemblies");
+    CHECK(std::filesystem::exists(GetModulePath(assembly_b)));
+}
+
+TEST_CASE("ScriptAssemblyLoader: TestAssemblies のフォルダは、選んだときだけ読む")
+{
+    const TemporaryProject project("tests-folder");
+    const std::filesystem::path tests = project.root / "Library" / "TestAssemblies";
+    std::filesystem::create_directories(tests);
+    {
+        // 読もうとしたことをエラーのログで見分けるため、壊れた DLL を置く。
+        std::ofstream broken(tests / "ScriptLoadBrokenTests.dll", std::ios::binary);
+        broken << "DLL ではない中身";
+    }
+
+    ErrorLogCapture errors;
+    CHECK(SDEngine::LoadScriptAssemblies(project.root).empty());
+    CHECK(errors.messages.empty());
+
+    CHECK(SDEngine::LoadScriptAssemblies(project.root, SDEngine::TEST_ASSEMBLIES_FOLDER).empty());
+    REQUIRE(errors.messages.size() == 1);
+    CHECK(errors.messages[0].find("ScriptLoadBrokenTests.dll") != std::string::npos);
 }
 
 TEST_CASE("ScriptAssemblyLoader: 壊れた DLL は、エラーのログを 1 行出して飛ばす")

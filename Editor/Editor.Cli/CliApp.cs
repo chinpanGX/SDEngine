@@ -79,7 +79,7 @@ public static partial class CliApp
         },
         ["asset"] = new(StringComparer.Ordinal)
         {
-            ["create"] = new("Create a new asset with its .meta", "scene|volume|material <folder>", 2, new Dictionary<string, bool> { ["name"] = true }, AssetVerbs.Create),
+            ["create"] = new("Create a new asset with its .meta (component and system require --name)", "scene|volume|material|component|system <folder>", 2, new Dictionary<string, bool> { ["name"] = true }, AssetVerbs.Create),
             ["rename"] = new("Rename an asset and its .meta", "<path> <new-name>", 2, s_noOptions, AssetVerbs.Rename),
             ["move"] = new("Move an asset and its .meta to a folder", "<path> <folder>", 2, s_noOptions, AssetVerbs.Move),
             ["duplicate"] = new("Duplicate an asset with a new GUID", "<path>", 1, s_noOptions, AssetVerbs.Duplicate),
@@ -91,6 +91,20 @@ public static partial class CliApp
         ["script"] = new(StringComparer.Ordinal)
         {
             ["build"] = new("Build the C++ scripts under Assets/ without the editor", "", 0, s_noOptions, ScriptVerbs.Build),
+        },
+        ["test"] = new(StringComparer.Ordinal)
+        {
+            ["edit"] = new("Build the scripts and run the EditMode tests of the project", "", 0, new Dictionary<string, bool> { ["filter"] = true }, TestVerbs.Edit),
+            ["play"] = new("Build the scripts and run the PlayMode tests of the project", "", 0, new Dictionary<string, bool> { ["filter"] = true }, TestVerbs.Play),
+        },
+        ["build"] = new(StringComparer.Ordinal)
+        {
+            ["player"] = new("Build the game into a folder: Runtime.exe, script DLLs, Assets and player.json (--out is required)",
+                "<scene> --out <folder>", 1, s_noOptions, BuildVerbs.Player),
+        },
+        ["editor"] = new(StringComparer.Ordinal)
+        {
+            ["open"] = new("Start the editor without waiting for it to exit, unless it is already running", "", 0, s_noOptions, EditorVerbs.Open),
         },
         ["input"] = new(StringComparer.Ordinal)
         {
@@ -161,10 +175,11 @@ public static partial class CliApp
     private static string Usage()
     {
         var text = new StringBuilder();
-        text.Append("Editor.Cli [<group>] <verb> [args...] [--project <folder>] [--out <file>]\n");
+        text.Append("Editor.Cli [<group>] <verb> [args...] [--project <folder>] [--out <path>]\n");
         text.Append("  --project  project folder (has Assets/). Default: current folder\n");
         text.Append("  --out      write the result here and leave the source file unchanged\n");
         text.Append("             (render: the PNG to write. Required)\n");
+        text.Append("             (build player: the folder to create. Must be missing or empty. Required)\n");
         foreach (var (groupName, verbs) in s_groups)
         {
             foreach (var (name, verb) in verbs)

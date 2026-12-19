@@ -6,12 +6,14 @@ namespace SDEngine.Editor.Core.Scripts;
 /// <param name="References">参照する DLL の名前。</param>
 /// <param name="Sources">この DLL に入る <c>.cpp</c> のフルパス（順序つき）。</param>
 /// <param name="Headers">この DLL に入る <c>.h</c> のフルパス（順序つき）。</param>
+/// <param name="IsTestAssembly">テスト用のアセンブリか。真なら、ゲームの実行では読まない DLL になる。</param>
 public sealed record ScriptAssembly(
     string Name,
     string? Asmdef,
     IReadOnlyList<string> References,
     IReadOnlyList<string> Sources,
-    IReadOnlyList<string> Headers)
+    IReadOnlyList<string> Headers,
+    bool IsTestAssembly = false)
 {
     /// <summary>export と import を切り替えるマクロの名前。</summary>
     public string ApiMacro => ApiMacroName.For(Name);
@@ -74,6 +76,8 @@ public sealed class ScriptAssemblyGraph
         }
 
         var references = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        // Assembly-Cpp は asmdef が無く byName に入らないので、そこへの参照は別に覚える。
+        var referencesDefault = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var asmdef in byName.Values)
         {
             var valid = new List<string>();
@@ -81,11 +85,26 @@ public sealed class ScriptAssemblyGraph
             {
                 if (string.Equals(reference, DefaultAssemblyName, StringComparison.OrdinalIgnoreCase))
                 {
+                    // テスト用のアセンブリだけは、asmdef の無いスクリプトをテストするために参照できる。
+                    if (asmdef.IsTestAssembly)
+                    {
+                        referencesDefault.Add(asmdef.Name);
+                        continue;
+                    }
+
                     errors.Add(new ScriptBuildError(asmdef.FilePath, 0,
                         $"DLL '{asmdef.Name}' は '{DefaultAssemblyName}' を参照できません。"));
                 }
                 else if (byName.TryGetValue(reference, out var target))
                 {
+                    // ゲームの DLL がテスト用の DLL に頼ると、テスト用の DLL を読まないゲームの実行で読めなくなる。
+                    if (target.IsTestAssembly && !asmdef.IsTestAssembly)
+                    {
+                        errors.Add(new ScriptBuildError(asmdef.FilePath, 1,
+                            $"DLL '{asmdef.Name}' は、テスト用の DLL '{target.Name}' を参照できません。"));
+                        continue;
+                    }
+
                     // 名前は asmdef のファイル名の綴りにそろえる。ビルドの出力の名前と合わせるため。
                     if (!valid.Contains(target.Name, StringComparer.OrdinalIgnoreCase))
                     {
@@ -107,27 +126,41 @@ public sealed class ScriptAssemblyGraph
         AssignFiles(root, ".cpp", ownerByDir, byName, sources);
         AssignFiles(root, ".h", ownerByDir, byName, headers);
 
-        var order = SortByReferences(byName, references, errors);
-        var assemblies = order
+        var hasDefault = sources.TryGetValue(DefaultAssemblyName, out var defaultSources);
+        if (!hasDefault)
+        {
+            foreach (var name in referencesDefault.Order(StringComparer.Ordinal))
+            {
+                errors.Add(new ScriptBuildError(byName[name].FilePath, 0,
+                    $"DLL '{name}' が参照する DLL '{DefaultAssemblyName}' がありません。"));
+            }
+        }
+
+        var ordered = SortByReferences(byName, references, errors)
             .Select(name => new ScriptAssembly(
                 name,
                 byName[name].FilePath,
-                references[name],
+                hasDefault && referencesDefault.Contains(name) ? [.. references[name], DefaultAssemblyName] : references[name],
                 sources.GetValueOrDefault(name) ?? [],
-                headers.GetValueOrDefault(name) ?? []))
+                headers.GetValueOrDefault(name) ?? [],
+                byName[name].IsTestAssembly))
             .ToList();
 
+        // Assembly-Cpp はテスト用でない DLL をすべて参照し、テスト用の DLL から参照される。そのため、この 2 つの間でビルドする。
+        var assemblies = ordered.Where(a => !a.IsTestAssembly).ToList();
+
         // asmdef の無いスクリプトが無ければ、空の DLL は作らない。
-        if (sources.TryGetValue(DefaultAssemblyName, out var defaultSources))
+        if (hasDefault)
         {
             assemblies.Add(new ScriptAssembly(
                 DefaultAssemblyName,
                 null,
-                byName.Keys.Order(StringComparer.Ordinal).ToList(),
-                defaultSources,
+                byName.Values.Where(a => !a.IsTestAssembly).Select(a => a.Name).Order(StringComparer.Ordinal).ToList(),
+                defaultSources!,
                 headers.GetValueOrDefault(DefaultAssemblyName) ?? []));
         }
 
+        assemblies.AddRange(ordered.Where(a => a.IsTestAssembly));
         return new ScriptAssemblyGraph(assemblies, errors);
     }
 

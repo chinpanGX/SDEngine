@@ -8,7 +8,7 @@ public static partial class CliApp
     private static readonly Dictionary<string, (string? Value, string Summary)> s_optionHelp = new(StringComparer.Ordinal)
     {
         ["project"] = ("<folder>", "Project folder (has Assets/). Default: current folder"),
-        ["out"] = ("<file>", "Write the result here and leave the source file unchanged (render: the PNG to write)"),
+        ["out"] = ("<path>", "Write the result here and leave the source file unchanged. render: the PNG to write (required). build player: the folder to create, which must be missing or empty (required)"),
         ["entity"] = ("<id>", "Show only this entity"),
         ["parent"] = ("<id>", "Parent entity of the new entity"),
         ["name"] = ("<name>", "Name of the new entity or asset"),
@@ -16,6 +16,7 @@ public static partial class CliApp
         ["index"] = ("<index>", "Index among the new siblings"),
         ["resolution"] = ("<width>x<height>", "Image size. Default: 1280x720"),
         ["frames"] = ("<count>", "Frames to run before the capture. Default: 1"),
+        ["filter"] = ("<regex>", "Run only the tests whose <assembly>.<test> name matches. Default: all tests"),
         ["variant"] = (null, "Make a prefab variant of the prefab the entity comes from"),
         ["component"] = ("<type>", "Only the overrides of this component"),
         ["field"] = ("<field>", "Only the override of this field"),

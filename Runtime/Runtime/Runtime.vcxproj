@@ -77,6 +77,8 @@
     <ClCompile Include="VisualTest.cpp" />
     <ClCompile Include="HeadlessAssetScan.cpp" />
     <ClCompile Include="ScriptAssemblyLoader.cpp" />
+    <ClCompile Include="ScriptTestRunner.cpp" />
+    <ClCompile Include="ScriptTestPlayContext.cpp" />
     <ClCompile Include="TestScenes.cpp" />
     <ClCompile Include="VolumeInputBuilder.cpp" />
     <ClCompile Include="AnimationLibrary.cpp" />
@@ -99,6 +101,10 @@
     <ClCompile Include="App\ProtocolEmitter.cpp" />
     <ClCompile Include="App\ScenePicking.cpp" />
     <ClCompile Include="App\RuntimeApp.cpp" />
+    <ClCompile Include="App\PlayerConfig.cpp" />
+    <ClCompile Include="App\PlayerAssets.cpp" />
+    <ClCompile Include="App\PlayerInput.cpp" />
+    <ClCompile Include="App\FrameContent.cpp" />
     <ClCompile Include="App\SceneViewTools.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -121,6 +127,10 @@
     <ClInclude Include="App\PrintEnvironment.h" />
     <ClInclude Include="App\ProtocolEmitter.h" />
     <ClInclude Include="App\RuntimeApp.h" />
+    <ClInclude Include="App\PlayerConfig.h" />
+    <ClInclude Include="App\PlayerAssets.h" />
+    <ClInclude Include="App\PlayerInput.h" />
+    <ClInclude Include="App\FrameContent.h" />
     <ClInclude Include="App\SceneViewTools.h" />
     <ClInclude Include="App\SceneView.h" />
     <ClInclude Include="ExitCodes.h" />
@@ -130,6 +140,8 @@
     <ClInclude Include="VisualTest.h" />
     <ClInclude Include="HeadlessAssetScan.h" />
     <ClInclude Include="ScriptAssemblyLoader.h" />
+    <ClInclude Include="ScriptTestRunner.h" />
+    <ClInclude Include="ScriptTestPlayContext.h" />
     <ClInclude Include="TestScenes.h" />
     <ClInclude Include="VolumeInputBuilder.h" />
     <ClInclude Include="AnimationLibrary.h" />

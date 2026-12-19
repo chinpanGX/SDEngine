@@ -7,6 +7,7 @@ using Xunit;
 namespace SDEngine.Editor.Tests.Cli;
 
 /// <summary><c>script build</c>: エディタを起こさずにスクリプトをビルドし、結果を JSON で返す。</summary>
+[Collection(RenderLauncherCollection.Name)]
 public sealed class CliScriptTests : IDisposable
 {
     private const string HealthSource = """
@@ -99,6 +100,47 @@ public sealed class CliScriptTests : IDisposable
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("Assets", result.Error);
+    }
+
+    [Fact]
+    public void Build_lists_the_test_dll_after_the_game_dll()
+    {
+        UseEngineStub();
+        _project.Write("Game/Game.asmdef", "{}");
+        _project.Write("Game/Game.cpp", "GAME_API int GameValue() { return 1; }\n");
+        _project.Write("ATests/ATests.asmdef", """{ "testAssembly": true }""");
+        _project.Write("ATests/ATests.cpp", "ATESTS_API int TestValue() { return 1; }\n");
+
+        var result = Run("script", "build");
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        var json = JsonNode.Parse(result.Output)!;
+        Assert.True(json["ok"]!.GetValue<bool>(), result.Output);
+        Assert.Equal(
+            [
+                Path.Combine(_project.Root, "Library", "ScriptAssemblies", "Game.dll"),
+                Path.Combine(_project.Root, "Library", "TestAssemblies", "ATests.dll"),
+            ],
+            json["dlls"]!.AsArray().Select(d => d!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void Build_with_a_reference_to_a_test_assembly_reports_the_asmdef()
+    {
+        UseEngineStub();
+        var asmdef = _project.Write("Game/Game.asmdef", """{ "references": ["GameTests"] }""");
+        _project.Write("Game/Game.cpp", "GAME_API int GameValue() { return 1; }\n");
+        _project.Write("GameTests/GameTests.asmdef", """{ "testAssembly": true }""");
+        _project.Write("GameTests/GameTests.cpp", "GAMETESTS_API int TestValue() { return 1; }\n");
+
+        var result = Run("script", "build");
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        var json = JsonNode.Parse(result.Output)!;
+        Assert.False(json["ok"]!.GetValue<bool>());
+        var error = Assert.Single(json["errors"]!.AsArray())!;
+        Assert.Equal(asmdef, error["file"]!.GetValue<string>(), ignoreCase: true);
+        Assert.Equal(1, error["line"]!.GetValue<int>());
     }
 
     [Fact]
