@@ -1,0 +1,145 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &-6036761653722510143
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: e5b5a58cd78e4bc5ac391d42942b8cc1
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5601576298070200013}
+  - component: {fileID: -4087595499129491627}
+--- !u!4 &5601576298070200013
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6036761653722510143}
+  m_LocalPosition: {x: 0, y: 1, z: -10}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &-4087595499129491627
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6036761653722510143}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.3
+  m_FarClipPlane: 1000
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 0
+  m_Antialiasing: 1
+--- !u!1 &-5205962560977825770
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c1030a291d0d4b01b7c0b4a216ef1016
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5684271740380652220}
+  - component: {fileID: -788346871426010199}
+--- !u!4 &-5684271740380652220
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5205962560977825770}
+  m_LocalPosition: {x: 0, y: 3, z: 0}
+  m_LocalRotation: {x: 0.4082179, y: -0.23456971, z: 0.10938165, w: 0.87542605}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-788346871426010199
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5205962560977825770}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 0.95686275, b: 0.8392157, a: 1}
+  m_Intensity: 1e+05
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &-6795816685293664387
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 679377e0ab4849d5a1b068bb0266077d
+  m_Name: "Target"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -6321191788554583146}
+--- !u!4 &-6321191788554583146
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6795816685293664387}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!1 &-7871223836744226672
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: bdba0fb5c7724bff92c3cb9fbf45e890
+  m_Name: "OrbitCamera"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7475871742952527098}
+  - component: {fileID: -579280359957429861}
+  - component: {fileID: 5570694791566533819}
+  - component: {fileID: -7564916709458793097}
+--- !u!4 &-7475871742952527098
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7871223836744226672}
+  m_LocalPosition: {x: -4, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &-579280359957429861
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7871223836744226672}
+  m_Script: {fileID: 11500000, guid: 62b9e9e949fb49b88232aa144eb15ee5, type: 3}
+  m_Target: {fileID: -6795816685293664387}
+--- !u!114 &5570694791566533819
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7871223836744226672}
+  m_TypeName: "VirtualCamera"
+  m_Priority: 0
+  m_TrackingTarget: {fileID: 0}
+  m_LookAtTarget: {fileID: 0}
+--- !u!114 &-7564916709458793097
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7871223836744226672}
+  m_TypeName: "VirtualCameraOrbit"
+  m_TargetOffset: {x: 0, y: 0, z: 0}
+  m_Radius: 5
+  m_HorizontalAxis: 0
+  m_VerticalAxis: 17.5
+  m_VerticalAxisMin: -10
+  m_VerticalAxisMax: 45
+  m_RadialAxis: 1
+  m_PositionDamping: {x: 1, y: 1, z: 1}

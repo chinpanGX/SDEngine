@@ -1,0 +1,143 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &-6237762026407671960
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 9c20f046dae6429ea96f047c6e8cc768
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3868871170459199221}
+  - component: {fileID: -1240224190755847218}
+--- !u!4 &3868871170459199221
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6237762026407671960}
+  m_LocalPosition: {x: 0, y: 1, z: -10}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &-1240224190755847218
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6237762026407671960}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.3
+  m_FarClipPlane: 1000
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 0
+  m_Antialiasing: 1
+--- !u!1 &-6391133980627081825
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a05a49a84e354f5ba74e21819ccb659f
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -3652650853438793876}
+  - component: {fileID: 2244607865852165689}
+--- !u!4 &-3652650853438793876
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6391133980627081825}
+  m_LocalPosition: {x: 0, y: 3, z: 0}
+  m_LocalRotation: {x: 0.4082179, y: -0.23456971, z: 0.10938165, w: 0.87542605}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &2244607865852165689
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6391133980627081825}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 0.95686275, b: 0.8392157, a: 1}
+  m_Intensity: 1e+05
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &-4677497500772361071
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 266efedc15524ec0bf1630ce34af9c91
+  m_Name: "Switched"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8478024683036995884}
+  - component: {fileID: 6685665837872999740}
+  - component: {fileID: -2183198531916912704}
+--- !u!4 &8478024683036995884
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -4677497500772361071}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &6685665837872999740
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -4677497500772361071}
+  m_TypeName: "Animator"
+  m_Enabled: 1
+  m_Clips: []
+  m_CurrentClip: 0
+  m_Speed: 1
+  m_Loop: 1
+--- !u!114 &-2183198531916912704
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -4677497500772361071}
+  m_Script: {fileID: 11500000, guid: ce2b2763a0f042fca73849e61b5bc7c6, type: 3}
+--- !u!1 &-8254017030634480362
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 0cfb152cb3264a448d73d73e0701dd16
+  m_Name: "NotSwitched"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -3416594833190442900}
+  - component: {fileID: -1346734780929820450}
+--- !u!4 &-3416594833190442900
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -8254017030634480362}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &-1346734780929820450
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -8254017030634480362}
+  m_TypeName: "Animator"
+  m_Enabled: 1
+  m_Clips: []
+  m_CurrentClip: 0
+  m_Speed: 1
+  m_Loop: 1
