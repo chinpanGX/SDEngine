@@ -92,6 +92,11 @@ public static partial class CliApp
         {
             ["build"] = new("Build the C++ scripts under Assets/ without the editor", "", 0, s_noOptions, ScriptVerbs.Build),
         },
+        ["test"] = new(StringComparer.Ordinal)
+        {
+            ["edit"] = new("Build the scripts and run the EditMode tests of the project", "", 0, new Dictionary<string, bool> { ["filter"] = true }, TestVerbs.Edit),
+            ["play"] = new("Build the scripts and run the PlayMode tests of the project", "", 0, new Dictionary<string, bool> { ["filter"] = true }, TestVerbs.Play),
+        },
         ["build"] = new(StringComparer.Ordinal)
         {
             ["player"] = new("Build the game into a folder: Runtime.exe, script DLLs, Assets and player.json (--out is required)",

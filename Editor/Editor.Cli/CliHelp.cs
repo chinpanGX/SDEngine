@@ -16,6 +16,7 @@ public static partial class CliApp
         ["index"] = ("<index>", "Index among the new siblings"),
         ["resolution"] = ("<width>x<height>", "Image size. Default: 1280x720"),
         ["frames"] = ("<count>", "Frames to run before the capture. Default: 1"),
+        ["filter"] = ("<regex>", "Run only the tests whose <assembly>.<test> name matches. Default: all tests"),
         ["variant"] = (null, "Make a prefab variant of the prefab the entity comes from"),
         ["component"] = ("<type>", "Only the overrides of this component"),
         ["field"] = ("<field>", "Only the override of this field"),

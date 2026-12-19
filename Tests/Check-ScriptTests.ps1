@@ -20,6 +20,18 @@ foreach ($file in $cli, $runtime) {
         exit 1
     }
 }
+# 使う人向けの文書が、あって、docs の入口から辿れること。
+$docs = Join-Path $PSScriptRoot '..\docs'
+if (-not (Test-Path -LiteralPath (Join-Path $docs 'スクリプトのテスト.md'))) {
+    Write-Output 'Script tests FAIL: docs/スクリプトのテスト.md が無い'
+    exit 1
+}
+$readme = Join-Path $docs 'README.md'
+if (-not (Test-Path -LiteralPath $readme) -or
+    -not (Get-Content -LiteralPath $readme -Raw -Encoding utf8).Contains('](スクリプトのテスト.md)')) {
+    Write-Output 'Script tests FAIL: docs/README.md から スクリプトのテスト.md へのリンクが無い'
+    exit 1
+}
 $project = Join-Path ([IO.Path]::GetTempPath()) "sdengine-script-tests-$PID"
 New-Item -ItemType Directory -Force (Join-Path $project 'Assets\Scenes'), (Join-Path $project 'Assets\Game'),
     (Join-Path $project 'Assets\GameTests') | Out-Null

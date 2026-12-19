@@ -12,7 +12,11 @@ pwsh -NoProfile -File Tools/sd.ps1 build -Project Runtime
 pwsh -NoProfile -File Tools/sd.ps1 build -Project Editor
 ```
 
-`render` のツールは、`Editor.Mcp.exe` と同じフォルダーの `Runtime.exe` を使います。そのため、`Runtime` もビルドしてください。
+次の 4 つのツールは、`Editor.Mcp.exe` と同じフォルダーの `Runtime.exe` を使います。そのため、`Runtime` もビルドしてください。
+
+- `scene_render`: シーンを描画します。
+- `script_build`: スクリプトのあるプロジェクトでは、ビルドの最後に、`Runtime.exe` がスクリプトの型情報（`schema.json`）を書きます。
+- `test_edit` と `test_play`: スクリプトのテストを実行します。テストの書き方は、[スクリプトのテスト](スクリプトのテスト.md) にあります。
 
 `editor_open` のツールは、`Editor.Mcp.exe` と同じフォルダーの `Editor.exe` を使います。そのため、`Editor` もビルドしてください。
 
@@ -62,6 +66,8 @@ claude mcp add sdengine -- "<一式>\Editor.Mcp.exe" --project "$PWD"
 | `asset rename` | `asset_rename` |
 | `editor open` | `editor_open` |
 | `build player` | `build_player` |
+| `test edit` | `test_edit` |
+| `test play` | `test_play` |
 
 ツールの引数は、命令の引数とオプションと同じです。すべてのツールに `out` があります。`out` を指定すると、元のファイルを変えずに、結果をそのファイルに書きます。`build_player` の `out` は、ゲームの一式を作る先のフォルダーで、必須です。命令の一覧と説明は、`Editor.Cli.exe help` で確かめられます。
 
