@@ -3,7 +3,7 @@
 - まとめて実行: `Tests\RunTests.bat [Debug|Release]`。サブエージェントは `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-Tests.ps1 -WorkTree <worktree> [-Configuration Release] [-Filter <UI の絞り込み|none>]` で起動して待つ（D-PH-42）。これは、シェルのコマンドが、`timeout` を長くしても約 3 分でバックグラウンドの実行に切り替わるため。`RUNNING` なら、同じコマンドをくり返す。固定の sleep で待たない。L0（ビルド）と L1（単体テスト）を実行する。L2 の中身と、2 つ目と 3 つ目の引数は、[test-tools.md](test-tools.md) にある。
 - 結果は `Build/test-results.txt`、全ログは `Build/test-log.txt`。C++ のビルドの時間も、結果の行に出る（D-ENG-36）。`Build/` を消していなければ、差分ビルドの時間になる。
 - C++ のビルドのログに自分のコードの警告（`warning C`、`warning LNK`）が 1 つでもあれば、L0 を FAIL にする（D-ENG-44）。差分ビルドでは、そのときコンパイルしたファイルだけを見る。
-- まとまりの完了は、残ったレビューが無いことで決める。完了したまとまりは、`main` にマージする。要件ごとの完了は、受け入れ条件のテストの結果で決める（D-PH-50）。全体の `RunTests.bat` の結果は、定期テストの結果で出す（D-PH-76）。実行していないものは「未検証」と書く。
+- まとまりの完了は、残ったレビューが無いことで決める。完了したまとまりは、`main` にマージする。要件は、関係するテストとレビューが済み、`main` にマージしたら完了（状態は「検証済み」。D-PH-99）。全体の `RunTests.bat` の結果は、定期テストの結果で出す（D-PH-76）。実行していないものは「未検証」と書く。
 - ビルドの対象は Arm64 と x64（D-ENV-17）。ただし今は、x64 をどこでもビルドもテストもしない（D-ENV-19）。開発機で x64 の GPU のテストを動かすと、PC が異常停止するため。x64 の構成は消さずに残す。既定は Arm64。開発と要件ごとの動作検証は、Arm64 で行う。C++ は `vcvarsarm64.bat` を呼んでから `msbuild <.vcxproj> -p:Platform=ARM64`。C# は `dotnet build <.csproj>`。`dotnet build` は `.vcxproj` をビルドできない。
 - 次の方法で、検証の失敗を解決しない（`.claude/rules/development-rules.md` §2.2）。テストの削除・skip、期待値・許容値・golden の書き換え、Debug Layer のメッセージ抑制。
 
