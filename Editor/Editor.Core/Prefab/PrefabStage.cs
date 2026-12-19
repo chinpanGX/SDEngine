@@ -65,6 +65,13 @@ public sealed class PrefabStage : ObservableObject
     /// <summary>開いている Prefab の名前（拡張子なし）。開いていなければ null。</summary>
     public string? CurrentName => IsOpen ? _document.DisplayName : null;
 
+    /// <summary>シーンのファイル（絶対パス）。Prefab を開いている間は、退避したシーンのもの。保存していないシーンは null。</summary>
+    public string? ScenePath => IsOpen ? _frames[0].FilePath : _document.FilePath;
+
+    /// <summary>開いている Prefab のファイル（絶対パス。外側の段から順）。シーンは入れない。開いていなければ空。</summary>
+    public IReadOnlyList<string> OpenPaths =>
+        IsOpen ? [.. _frames.Skip(1).Select(frame => frame.FilePath).Append(_document.FilePath).OfType<string>()] : [];
+
     /// <summary>パンくずリスト。シーン、開いた Prefab の順（入れ子を開いたら足す）。開いていなければ空。</summary>
     public IReadOnlyList<PrefabBreadcrumb> Breadcrumbs => _breadcrumbs;
 

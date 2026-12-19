@@ -11,6 +11,7 @@ namespace SDEngine.Editor.Core.Assets;
 public sealed class VolumeProfileStore
 {
     private readonly Dictionary<string, VolumeProfileDocument> _documents = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _deletedPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly DirtyAssetTracker? _tracker;
     private readonly AssetDatabase? _database;
 
@@ -225,5 +226,35 @@ public sealed class VolumeProfileStore
         }
         document.Saved -= OnSaved;
         _tracker?.Unregister(document);
+    }
+
+    /// <summary>
+    /// パスと同じか、その下の Profile を閉じる（アセットの削除。まだ保存していないものも閉じる。残すと、保存でフォルダが戻るため）。
+    /// 開いていなくても、<see cref="WasDeleted"/> のためにパスを控える。
+    /// </summary>
+    public void Close(string path)
+    {
+        var root = FullPath(path);
+        _deletedPaths.Add(root);
+        foreach (var (key, document) in _documents.Where(entry => AssetDatabase.IsSameOrUnder(FullPath(entry.Key), root)).ToList())
+        {
+            Remove(key, document);
+            // New の Redo でこの文書が戻ったときに、保存済みに見えてファイルが無い状態にしない。
+            document.MarkUnsaved();
+        }
+    }
+
+    /// <summary>
+    /// Volume の <c>profile</c> の値が、<see cref="Close"/> で閉じたパスか、その下を指し、今もファイルが無いか。
+    /// 値が GUID のときは偽（GUID は表に無いことで、消えたと分かる）。
+    /// </summary>
+    public bool WasDeleted(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || AssetGuid.TryParse(value.Trim(), out _) || Exists(value))
+        {
+            return false;
+        }
+        var full = FullPath(value);
+        return _deletedPaths.Any(deleted => AssetDatabase.IsSameOrUnder(full, deleted));
     }
 }

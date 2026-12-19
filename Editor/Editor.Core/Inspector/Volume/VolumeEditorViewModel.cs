@@ -109,7 +109,7 @@ public sealed class VolumeEditorViewModel : ICustomComponentEditor
     {
         var path = JsonValues.GetString(_data.Get(ProfileField));
         var profile = _store.Find(path, out var error);
-        Profile.Update(path, profile, error);
+        Profile.Update(path, profile, error, _store.WasDeleted(path));
         Overrides.SetProfile(profile);
     }
 

@@ -250,6 +250,16 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _assetView, value);
     }
 
+    /// <summary>アセットが消えたあとなどに、中身を作り直す（参照の欄の名前を引き直す）。選択は変えない。</summary>
+    public void Refresh()
+    {
+        Rebuild();
+        RebuildMaterial();
+        RebuildPipelineAsset();
+        RebuildInputManager();
+        RebuildMToon();
+    }
+
     private void OnAssetSelectionChanged(object? sender, EventArgs e)
     {
         // アセットを選んだら、エンティティの選択は外す。

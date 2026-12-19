@@ -1,0 +1,87 @@
+using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Sync;
+using SDEngine.Editor.Tests.Fakes;
+using Xunit;
+
+namespace SDEngine.Editor.Tests;
+
+// アセットを削除したときに、開いている文書を閉じる。ファイルが戻ったら、読み直す。
+public sealed class OpenAssetDocumentsTests : IDisposable
+{
+    private readonly AssetProject _files = new();
+    private readonly DirtyAssetTracker _tracker = new();
+    private readonly FakeRuntimeChannel _channel = new(connected: true);
+
+    public void Dispose() => _files.Dispose();
+
+    [Fact]
+    public void ClosedInputManagerIsReadAgain()
+    {
+        var path = _files.Full("Assets/Settings/Input.asset");
+        new InputManagerAssetDocument(path).Save();
+        var documents = new OpenAssetDocuments(_tracker, _channel, null);
+        var first = documents.OpenInputManager(path)!;
+        var count = first.Axes.Count;
+        InputManagerAssetCommands.Add(first).Do();
+        Assert.Single(_tracker.DirtyAssets);
+
+        documents.Close(_files.Full("Assets/Settings"));
+        Assert.Empty(_tracker.DirtyAssets);
+        var second = documents.OpenInputManager(path)!;
+
+        Assert.NotSame(first, second);
+        Assert.Equal(count, second.Axes.Count);
+        Assert.Same(second, documents.OpenInputManager(path));
+    }
+
+    [Fact]
+    public void ClosedVrmStopsSendingAndIsReadAgain()
+    {
+        var path = VrmMaterialOverridesTests.CreateVrm(_files.Full("Assets"));
+        var documents = new OpenAssetDocuments(_tracker, _channel, null);
+        var first = documents.OpenVrm(path);
+        first.Set(0, "alphaCutoff", [0.25f]);
+        Assert.Single(_channel.SentEnvelopes);
+
+        documents.Close(path);
+        Assert.Empty(_tracker.DirtyAssets);
+        first.Set(0, "alphaCutoff", [0.5f]);
+        Assert.Single(_channel.SentEnvelopes);
+
+        var second = documents.OpenVrm(path);
+        Assert.NotSame(first, second);
+        second.Set(0, "alphaCutoff", [0.75f]);
+        Assert.Equal(2, _channel.SentEnvelopes.Count);
+        Assert.Same(second, Assert.Single(_tracker.DirtyAssets));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClosedPipelineIsReloadedWhenRestored(bool exists)
+    {
+        var path = _files.Full("Assets/Main.renderpipeline");
+        var pipeline = new RenderPipelineAssetDocument(path);
+        pipeline.Save();
+        _tracker.Register(pipeline);
+        var documents = new OpenAssetDocuments(_tracker, _channel, pipeline);
+        Assert.Same(pipeline, documents.OpenPipeline(path));
+        RenderPipelineAssetCommands.Set(pipeline, "HDR Output", values => values with { HdrOutput = 1 }).Do();
+        Assert.Single(_tracker.DirtyAssets);
+
+        documents.Close(path);
+        Assert.Empty(_tracker.DirtyAssets);
+        if (!exists)
+        {
+            File.Delete(path);
+            Assert.Null(documents.OpenPipeline(path));
+            return;
+        }
+
+        Assert.Same(pipeline, documents.OpenPipeline(path));
+        Assert.Equal(0, pipeline.Values.HdrOutput);
+        Assert.False(pipeline.IsDirty);
+        RenderPipelineAssetCommands.Set(pipeline, "HDR Output", values => values with { HdrOutput = 1 }).Do();
+        Assert.Same(pipeline, Assert.Single(_tracker.DirtyAssets));
+    }
+}
