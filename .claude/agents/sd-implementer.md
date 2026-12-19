@@ -36,7 +36,7 @@ tools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, mcp__serena__serena_repl
 - ビルドとテストは、`build-and-test.md` の「絞り方」で行う。パスは、worktree にする。ビルドは、`pwsh -NoProfile -File <worktree>\Tools\sd.ps1 build -Project <名前>`。`C:\Work\SDEngine\Tools\sd.ps1` は、main を対象にするので使わない。doctest は、`<worktree>\Build\tests\Debug\Runtime.Tests.exe -tc="<名前>" --minimal` で実行する。`dotnet test` には、`--logger "console;verbosity=minimal"` を付ける。
 - UI 自動化（`Tests\Editor.UiTests`）は、毎回エディタを起動するので重い。そのため、UI 自動化の全部は、定期テストに任せる（D-PH-81）。自分で書いた UI テストのクラスだけを、作業の終わりに 1 回だけ `--filter` で確かめてよい（D-PH-47）。
 - 自分のコードの警告（`warning C`、`warning LNK`）を残さない（D-ENG-44）。
-- **報告の前に `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Test-CodeStyle.ps1 -Root <worktree>` を実行する。`Code style OK` になるまで直す**（D-PH-68）。違反が残ったまま報告しない。結果の 1 行を、報告の `commands` に書く。
+- **報告の前に `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Test-CodeStyle.ps1 -Root <worktree>` を実行する。`Code style OK` になるまで直す**（D-PH-68）。違反が残ったまま報告しない。結果の 1 行を、報告の `commands` に書く。未追跡のファイルも検査の対象になる。そのため、`git add -N` は使わない。
 - 1 つのコマンドは 3 分以内に終わるように絞る。**`sleep`、`Start-Sleep`、`Thread.Sleep` で待たない。**
 - サブエージェントとコマンドを background で動かさない。報告を出すまでターンを終えない（D-PH-38）。
 
