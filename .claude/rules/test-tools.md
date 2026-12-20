@@ -5,6 +5,7 @@ paths:
   - "Tests/*.ps1"
   - "Tests/Images/**"
   - "Tests/Scenes/visual/**"
+  - "Assets/VisualTests/**"
   - "Tests/VisualCapture/**"
   - "Tests/tolerances.json"
   - ".github/**"

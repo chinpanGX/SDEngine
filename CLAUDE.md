@@ -21,7 +21,7 @@ DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 | ファイル | 内容 | 読み込み（`paths:` に合うファイルを触るとき。正は各ファイルの先頭） |
 |---|---|---|
 | [build-and-test.md](.claude/rules/build-and-test.md) | ビルドとテストのコマンド、完了の根拠、検証でやってはいけないこと | 常に |
-| [test-tools.md](.claude/rules/test-tools.md) | 画像テスト、ヒープ確保、配る一式、x64 に戻す手順、定期テストの中身 | `Tools/**`、`Tests/RunTests.bat`、`Tests/*.ps1`、`Tests/Images/**`、`Tests/Scenes/visual/**`、`Tests/VisualCapture/**`、`Tests/tolerances.json`、`.github/**` |
+| [test-tools.md](.claude/rules/test-tools.md) | 画像テスト、ヒープ確保、配る一式、x64 に戻す手順、定期テストの中身 | `Tools/**`、`Tests/RunTests.bat`、`Tests/*.ps1`、`Tests/Images/**`、`Tests/Scenes/visual/**`、`Assets/VisualTests/**`、`Tests/VisualCapture/**`、`Tests/tolerances.json`、`.github/**` |
 | [files-and-git.md](.claude/rules/files-and-git.md) | ブランチ、言語、文字コード、Git に入れないもの | 常に |
 | [development-rules.md](.claude/rules/development-rules.md) | 開発の進め方。実装、レビューの順、役割、ブランチを扱う。`/run-plan` は最初に読む | `work/実装計画/**`、`.claude/skills/**`、`.claude/agents/**`、`.claude/workflows/**` |
 | [project-structure.md](.claude/rules/project-structure.md) | プロジェクト構成と依存の向き、ビルドの設定 | `Runtime/**`、`Editor/**`、`Tests/**`、`Assets/**`、`*.slnx`、`*.props`、`*.targets`、`*.vcxproj`、`*.csproj` |
