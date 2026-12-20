@@ -1,0 +1,125 @@
+using System.Diagnostics;
+using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Protocol;
+
+namespace SDEngine.Editor.Core.Sync;
+
+/// <summary>
+/// 開いている、入力の設定、VRM のマテリアル、Render Pipeline Asset の文書の置き場。ファイルごとに 1 つの文書を持ち、未保存の一覧に載せる。
+/// パスは、どれも絶対パス。
+/// </summary>
+/// <param name="pipeline">使っている Render Pipeline Asset。最初の登録は、呼ぶ側が済ませておく。</param>
+public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChannel channel, RenderPipelineAssetDocument? pipeline)
+{
+    private readonly Dictionary<string, InputManagerAssetDocument> _inputManagers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (VrmMaterialOverrides Document, VrmMaterialSyncBridge Bridge)> _vrms = new(StringComparer.OrdinalIgnoreCase);
+    private bool _pipelineClosed;
+
+    /// <summary>
+    /// 入力の設定の <c>.asset</c> を開く。別の種類の <c>.asset</c> と、読めないときは null。
+    /// Runtime はファイルの変更を監視して読み直すので、送り手は作らない。
+    /// </summary>
+    public InputManagerAssetDocument? OpenInputManager(string fullPath)
+    {
+        var key = Path.GetFullPath(fullPath);
+        if (_inputManagers.TryGetValue(key, out var opened))
+        {
+            return opened;
+        }
+        try
+        {
+            if (InputManagerAssetSerializer.TryReadFile(key) is not { } document)
+            {
+                return null;
+            }
+            _inputManagers.Add(key, document);
+            tracker.Register(document);
+            return document;
+        }
+        catch (Exception exception) when (exception is InputManagerAssetException or IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceError($"入力の設定を読めない: {key}: {exception.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>VRM のマテリアルの上書きを開く。VRM ごとに、文書と送り手を 1 つだけ持つ。</summary>
+    public VrmMaterialOverrides OpenVrm(string fullPath)
+    {
+        var key = Path.GetFullPath(fullPath);
+        if (!_vrms.TryGetValue(key, out var opened))
+        {
+            var document = new VrmMaterialOverrides(key, tracker);
+            opened = (document, new VrmMaterialSyncBridge(document, channel));
+            _vrms.Add(key, opened);
+        }
+        return opened.Document;
+    }
+
+    /// <summary>
+    /// 使っている Render Pipeline Asset。別のファイルなら null。閉じたあとは、ファイルが戻っていれば同じ文書に読み直し、無いか読めなければ null。
+    /// </summary>
+    public RenderPipelineAssetDocument? OpenPipeline(string fullPath)
+    {
+        if (pipeline?.Path is not { } path || !IsSameFile(path, fullPath))
+        {
+            return null;
+        }
+        if (!_pipelineClosed)
+        {
+            return pipeline;
+        }
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+            var loaded = RenderPipelineAssetSerializer.ReadFile(path);
+            // 送り手と同期の元が同じ文書を持ち続けているので、文書は替えずに中身だけを移す。
+            pipeline.Extras.Clear();
+            pipeline.Extras.AddRange(loaded.Extras);
+            pipeline.KeyOrder.Clear();
+            pipeline.KeyOrder.AddRange(loaded.KeyOrder);
+            pipeline.Load(loaded.Values);
+        }
+        catch (Exception exception) when (exception is RenderPipelineAssetException or IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceError($"Render Pipeline Asset を読めない: {path}: {exception.Message}");
+            return null;
+        }
+        tracker.Register(pipeline);
+        _pipelineClosed = false;
+        return pipeline;
+    }
+
+    /// <summary>
+    /// パスと同じか、その下のファイルの文書を閉じる（保存でファイルが戻らないようにする）。Render Pipeline Asset は、
+    /// 今の値で描き続けるため、未保存の一覧から外すだけにする。
+    /// </summary>
+    public void Close(string fullPath)
+    {
+        var root = Path.GetFullPath(fullPath);
+        foreach (var key in _inputManagers.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
+        {
+            _inputManagers.Remove(key, out var document);
+            tracker.Unregister(document!);
+        }
+        foreach (var key in _vrms.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
+        {
+            _vrms.Remove(key, out var vrm);
+            vrm.Bridge.Dispose();
+            tracker.Unregister(vrm.Document);
+        }
+        if (pipeline?.Path is { } path && AssetDatabase.IsSameOrUnder(Path.GetFullPath(path), root))
+        {
+            tracker.Unregister(pipeline);
+            _pipelineClosed = true;
+        }
+    }
+
+    private static bool IsSameFile(string left, string right)
+    {
+        return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
+    }
+}

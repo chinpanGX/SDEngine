@@ -49,7 +49,7 @@ namespace
         float radius = 0.0f;
     };
 
-    // Tests/Data/Material/Furnace/*.mat.meta の GUID（e1〜e6）。
+    // Assets/VisualTests/Data/Material/Furnace/*.mat.meta の GUID（e1〜e6）。
     Guid FurnaceMaterialGuid(size_t index)
     {
         const std::string text = std::format("6a0000000000000000000000000000e{}", index + 1);

@@ -3,9 +3,9 @@
   "args": [],
   "run_only_when_filtered": true,
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/sample/no_effect.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/sample/no_effect.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/sample/no_effect.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/sample/no_effect.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/sample/no_effect.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/sample/no_effect.adjust.scene"}
   ],
   "responses": [
     {"region": "floor", "metric": "luminance_mean", "order": ["off", "on", "adjust"]}

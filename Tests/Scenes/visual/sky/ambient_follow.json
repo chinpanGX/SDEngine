@@ -1,9 +1,9 @@
 {
   "regions": "Tests/Scenes/visual/sky/sky.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/sky/ambient_follow.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/sky/ambient_follow.on.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/sky/ambient_follow.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/sky/ambient_follow.on.scene"}
   ],
   "responses": [
     {"region": "shadow_side", "metric": "luminance_mean", "order": ["on", "off"]}

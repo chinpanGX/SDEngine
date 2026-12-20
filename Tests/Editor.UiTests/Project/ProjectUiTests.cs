@@ -1,5 +1,6 @@
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
+using SDEngine.Editor.UiTests.SceneView;
 using Xunit;
 
 namespace SDEngine.Editor.UiTests;
@@ -44,6 +45,44 @@ public class ProjectUiTests
         var sceneIcons = ItemIcons(list, icons => icons.Contains("Scene"));
         Assert.Equal(["Material", "Scene", "VolumeProfile"], sceneIcons.Order());
         editor.CloseNormally();
+    }
+
+    [DesktopFact]
+    public void SelectingScriptInTheTypeFilter_ShowsOnlyScripts()
+    {
+        using var editor = EditorApp.Launch(testScene: "Assets/Scenes/demo_outdoor.scene");
+        var list = editor.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Project_Items"));
+        Assert.NotNull(list);
+        ItemIcons(list, icons => icons.Any(icon => icon != "Script"));
+
+        var script = OpenTypeFilterItem(editor, "Project_TypeFilter:Script");
+        script.Patterns.Toggle.Pattern.Toggle();
+
+        Assert.Equal(ToggleState.On, script.Patterns.Toggle.Pattern.ToggleState.Value);
+        var search = editor.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Project_Search"));
+        Assert.NotNull(search);
+        Assert.Equal("t:Script", search.Patterns.Value.Pattern.Value.Value);
+        ItemIcons(list, icons => icons.All(icon => icon == "Script"));
+        // メニューが開いたままだと、窓への Close が効かない。Esc の WM_KEYDOWN を送って、先にメニューを閉じる。
+        const int escape = 0x1B;
+        NativeWindows.PostKeyDown(editor.MainWindow.Properties.NativeWindowHandle.Value, escape);
+        editor.CloseNormally();
+    }
+
+    // 窓が前面でないとメニューが閉じることがあるので、項目が見つかるまでボタンを押し直す。
+    private static AutomationElement OpenTypeFilterItem(EditorApp editor, string automationId)
+    {
+        var button = editor.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Project_TypeFilter"));
+        Assert.NotNull(button);
+        AutomationElement? item = null;
+        var deadline = DateTime.UtcNow + s_wait;
+        while (item is null && DateTime.UtcNow < deadline)
+        {
+            button.Patterns.Invoke.Pattern.Invoke();
+            item = editor.WaitForElementAnywhere(automationId, TimeSpan.FromSeconds(2));
+        }
+        Assert.True(item is not null, $"型のフィルタの項目が無い: {automationId}");
+        return item;
     }
 
     private static AutomationElement TreeItem(AutomationElement parent, string name)

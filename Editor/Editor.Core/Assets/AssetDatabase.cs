@@ -115,6 +115,17 @@ public sealed class AssetDatabase
         return path.Trim().Replace('\\', '/');
     }
 
+    /// <summary>
+    /// <paramref name="path"/> が <paramref name="root"/> と同じか、その下か。区切りの違いと、大文字と小文字の違いは区別しない。
+    /// 片方だけが絶対パスのときは比べられない。
+    /// </summary>
+    public static bool IsSameOrUnder(string path, string root)
+    {
+        var child = Normalize(path).TrimEnd('/');
+        var parent = Normalize(root).TrimEnd('/');
+        return child.Equals(parent, StringComparison.OrdinalIgnoreCase) || child.StartsWith(parent + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>ファイルの場所（絶対パス）。</summary>
     public string FullPath(string path)
     {

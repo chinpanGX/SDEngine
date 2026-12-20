@@ -138,4 +138,27 @@ public sealed class AssetWatcherTests : IDisposable
 
         Assert.Equal(1, _assetsChanged);
     }
+
+    // エディタがサブフォルダにファイルを作ると、そのフォルダの更新時刻の通知も来る。一覧を読み直すと、始めたばかりの名前の編集が消える。
+    [Fact]
+    public void ATimestampChangeOfASubfolder_IsIgnored()
+    {
+        _project.MakeFolder("Assets/Look");
+        var refreshes = _watcher.RefreshCount;
+
+        _source.Raise(new FileChange(_project.Full("Assets/Look"), FileChangeKind.Changed));
+
+        Assert.Empty(_changes);
+        Assert.Equal(refreshes, _watcher.RefreshCount);
+        Assert.Equal(0, _assetsChanged);
+    }
+
+    // 監視があふれたときは、根のフォルダの変更として届く。
+    [Fact]
+    public void AChangeOfTheAssetsFolderItself_RefreshesTheList()
+    {
+        _source.Raise(new FileChange(_project.Full("Assets"), FileChangeKind.Changed));
+
+        Assert.Equal(1, _assetsChanged);
+    }
 }

@@ -18,5 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Editor\Editor\Editor.csproj" />
     <Compile Include="..\Editor.UiTests\Common\TempFolder.cs" Link="TempFolder.cs" />
+    <Compile Include="..\Editor.Tests\Fakes\FolderRecycleBin.cs" Link="FolderRecycleBin.cs" />
+    <Compile Include="..\Editor.Tests\Common\RepoFile.cs" Link="RepoFile.cs" />
   </ItemGroup>
 </Project>

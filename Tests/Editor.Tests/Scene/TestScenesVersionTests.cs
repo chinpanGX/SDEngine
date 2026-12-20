@@ -5,7 +5,7 @@ using Xunit;
 namespace SDEngine.Editor.Tests.SceneFiles;
 
 // リポジトリのテストシーン（Tests/Scenes/、Tests/Data/ の下のシーン）とデモのシーン（Assets/Scenes/）と、
-// デモのスクリプトのテストのシーン（Assets/Tests/Scenes/）が現行の版である。
+// デモのスクリプトのテストのシーン（Assets/Tests/Scenes/）、ビジュアルテストのシーン（Assets/VisualTests/）が現行の版である。
 // 「古い版の見本」（移行のテストが読む Tests/Data/Scene/Migration/）は、古い版であるのが役目なので、対象にしない。
 public sealed partial class TestScenesVersionTests
 {
@@ -17,7 +17,7 @@ public sealed partial class TestScenesVersionTests
 
     private static IEnumerable<string> SceneFiles()
     {
-        var folders = new[] { "Tests/Scenes", "Tests/Data", "Assets/Scenes", "Assets/Tests/Scenes" };
+        var folders = new[] { "Tests/Scenes", "Tests/Data", "Assets/Scenes", "Assets/Tests/Scenes", "Assets/VisualTests" };
         foreach (var folder in folders)
         {
             var full = Path.Combine(RepoFile.Root, folder);

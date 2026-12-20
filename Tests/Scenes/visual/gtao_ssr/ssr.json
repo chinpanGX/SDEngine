@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/gtao_ssr/gtao_ssr.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/gtao_ssr/ssr.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/gtao_ssr/ssr.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/gtao_ssr/ssr.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/gtao_ssr/ssr.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/gtao_ssr/ssr.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/gtao_ssr/ssr.adjust.scene"}
   ],
   "responses": [
     {"region": "pillar_reflection", "metric": "red_green_ratio", "order": ["off", "adjust", "on"]}

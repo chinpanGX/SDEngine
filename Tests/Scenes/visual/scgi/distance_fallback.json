@@ -2,21 +2,21 @@
   "regions": "Tests/Scenes/visual/scgi/scgi.regions.json",
   "capture": {
     "asset_roots": [
-      "Tests/Data/Material"
+      "Assets/VisualTests/Data/Material"
     ]
   },
   "variants": [
     {
       "name": "off",
-      "scene": "Tests/Scenes/visual/scgi/distance_fallback.off.scene"
+      "scene": "Assets/VisualTests/scgi/distance_fallback.off.scene"
     },
     {
       "name": "on",
-      "scene": "Tests/Scenes/visual/scgi/distance_fallback.on.scene"
+      "scene": "Assets/VisualTests/scgi/distance_fallback.on.scene"
     },
     {
       "name": "adjust",
-      "scene": "Tests/Scenes/visual/scgi/distance_fallback.adjust.scene"
+      "scene": "Assets/VisualTests/scgi/distance_fallback.adjust.scene"
     }
   ],
   "responses": [

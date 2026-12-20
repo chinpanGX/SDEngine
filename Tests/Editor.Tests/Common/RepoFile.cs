@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace SDEngine.Editor.Tests;
 
 /// <summary>

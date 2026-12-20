@@ -60,6 +60,12 @@ public sealed class AssetWatcher : IDisposable
             {
                 continue;
             }
+            // サブフォルダの更新時刻の変化は、中の追加や削除が別に届くので見ない。見ると、自分で書いたファイルでも一覧を読み直し、名前の編集が消える。
+            // 根のフォルダの変更は、監視があふれた知らせなので、全体を読み直す。
+            if (change.Kind == FileChangeKind.Changed && relative != _database.AssetsFolder && Directory.Exists(change.FullPath))
+            {
+                continue;
+            }
             if (change.Kind == FileChangeKind.Deleted)
             {
                 _ledger.Forget(change.FullPath);

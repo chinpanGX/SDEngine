@@ -23,6 +23,7 @@
 #include "Common/AllocationCounter.h"
 #include "Common/RaytracingSupport.h"
 #include "Common/TestData.h"
+#include "Common/TestFiles.h"
 #include "Core/Math.h"
 #include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraph.h"
@@ -133,9 +134,9 @@ namespace SDEngine::Tests
                 std::make_unique<RenderPipeline::TextureUploader>(*this->device, *this->heap, *this->frames);
             this->models = std::make_unique<RenderPipeline::ModelUploader>(*this->device, *this->heap, *this->frames,
                                                                            *this->textures);
-            // .mat の GUID の表（Tests/Data/Material の下）。
-            const std::filesystem::path data_directory = std::filesystem::path(TestDataPath("Material")).parent_path();
-            this->registry.Scan(data_directory, "Material");
+            // .mat の GUID の表（Assets/VisualTests/Data/Material の下）。
+            const std::filesystem::path data_directory = Tests::FindRepositoryRoot();
+            this->registry.Scan(data_directory, "Assets/VisualTests/Data/Material");
             auto created_materials =
                 RenderPipeline::MaterialCache::Create(*this->textures, this->registry, data_directory);
             REQUIRE(created_materials.has_value());

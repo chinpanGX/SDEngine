@@ -1,3 +1,5 @@
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
@@ -80,5 +82,65 @@ public sealed class CreateAssetIntegrationTests
             {
             }
         }
+    }
+
+    // 本物の Editor.exe は、リポジトリの Assets/ に書くので、作られたファイルは終わりに消す。
+    [DesktopFact]
+    public void AssetsMenuCreatesAMaterialInTheOpenFolder()
+    {
+        const string Folder = "Assets/Settings";
+        var settingsFolder = Path.Combine(BuildOutput.RepositoryRoot, "Assets", "Settings");
+        var before = MaterialFiles();
+        var file = AssetNaming.MakeUnique(settingsFolder, "New Material", ".mat") + ".mat";
+        string[] expected = [Path.Combine(settingsFolder, file), Path.Combine(settingsFolder, file + ".meta")];
+        try
+        {
+            using var settings = TempFolder.Create();
+            using var app = EditorApp.Launch(settings.Path);
+            var tree = app.WaitForElementAnywhere("Project_Tree", s_wait);
+            Assert.NotNull(tree);
+            var folder = tree.FindFirstDescendant(cf => cf.ByControlType(ControlType.TreeItem).And(cf.ByName("Settings")));
+            Assert.NotNull(folder);
+            folder.Patterns.SelectionItem.Pattern.Select();
+            Assert.NotNull(app.WaitForElementAnywhere($"Project_Item:{Folder}/DefaultVolumeProfile.volumeprofile", s_wait));
+
+            RenderGraphViewerAppExtensions.ShowPanelTab(app, "Console");
+            Assert.True(SpinWait.SpinUntil(() => !IsOnScreen(app, "Project_Items"), s_wait), "Project が裏に回らない");
+
+            app.WaitForElementAnywhere("Menu.Assets", s_wait)!.AsMenuItem().Expand();
+            app.WaitForElementAnywhere("Menu.Create", s_wait)!.AsMenuItem().Expand();
+            app.WaitForElementAnywhere("Menu.Material", s_wait)!.AsMenuItem().Invoke();
+
+            Assert.True(SpinWait.SpinUntil(() => expected.All(File.Exists), s_wait), $"{Folder}/{file} と .meta ができない");
+            Assert.True(SpinWait.SpinUntil(() => IsOnScreen(app, "Project_Items"), s_wait), "Project が前に出ない");
+            Assert.True(
+                SpinWait.SpinUntil(
+                    () => app.FindElementAnywhere($"Project_Item:{Folder}/{file}")
+                        ?.FindFirstDescendant(cf => cf.ByAutomationId("Project_RenameBox")) is { IsOffscreen: false },
+                    s_wait),
+                "名前の編集が始まらない");
+            Assert.Equal(expected.Order(), MaterialFiles().Except(before).Order());
+            app.CloseNormally();
+        }
+        finally
+        {
+            foreach (var created in MaterialFiles().Except(before))
+            {
+                File.Delete(created);
+            }
+        }
+    }
+
+    private static bool IsOnScreen(EditorApp app, string automationId)
+    {
+        return app.FindElementAnywhere(automationId) is { IsOffscreen: false };
+    }
+
+    private static HashSet<string> MaterialFiles()
+    {
+        var assets = Path.Combine(BuildOutput.RepositoryRoot, "Assets");
+        return Directory.EnumerateFiles(assets, "*.mat", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(assets, "*.mat.meta", SearchOption.AllDirectories))
+            .ToHashSet();
     }
 }

@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/shadow/shadow.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/shadow/light_direction.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/shadow/light_direction.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/shadow/light_direction.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/shadow/light_direction.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/shadow/light_direction.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/shadow/light_direction.adjust.scene"}
   ],
   "responses": [
     {"region": "shadow_strip", "metric": "luminance_mean", "order": ["adjust", "on", "off"]}

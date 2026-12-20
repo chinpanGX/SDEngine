@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/shadow/shadow.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material/Visual"], "render_pipeline_asset": "Tests/Scenes/visual/shadow/pcf_default.renderpipeline"},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"], "render_pipeline_asset": "Assets/VisualTests/shadow/pcf_default.renderpipeline"},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/shadow/pcf.scene", "render_pipeline_asset": "Tests/Scenes/visual/shadow/pcf_none.renderpipeline"},
-    {"name": "on", "scene": "Tests/Scenes/visual/shadow/pcf.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/shadow/pcf.scene", "render_pipeline_asset": "Tests/Scenes/visual/shadow/pcf_large.renderpipeline"}
+    {"name": "off", "scene": "Assets/VisualTests/shadow/pcf.scene", "render_pipeline_asset": "Assets/VisualTests/shadow/pcf_none.renderpipeline"},
+    {"name": "on", "scene": "Assets/VisualTests/shadow/pcf.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/shadow/pcf.scene", "render_pipeline_asset": "Assets/VisualTests/shadow/pcf_large.renderpipeline"}
   ],
   "responses": [
     {"region": "pcf_edge_near", "metric": "luminance_mean", "order": ["off", "on", "adjust"]},

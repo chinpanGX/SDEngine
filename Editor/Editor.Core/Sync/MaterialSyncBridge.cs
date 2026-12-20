@@ -27,11 +27,13 @@ public sealed class MaterialSyncBridge : IDisposable
         _store = store;
         _channel = channel;
         _store.Opened += OnOpened;
+        _store.Closed += OnClosed;
     }
 
     public void Dispose()
     {
         _store.Opened -= OnOpened;
+        _store.Closed -= OnClosed;
         foreach (var document in _baselines.Keys)
         {
             document.Changed -= OnChanged;
@@ -43,6 +45,12 @@ public sealed class MaterialSyncBridge : IDisposable
     {
         _baselines[document] = Capture(document);
         document.Changed += OnChanged;
+    }
+
+    private void OnClosed(MaterialDocument document)
+    {
+        document.Changed -= OnChanged;
+        _baselines.Remove(document);
     }
 
     private void OnChanged(object? sender, EventArgs e)

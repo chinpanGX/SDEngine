@@ -60,6 +60,7 @@ public sealed partial class ProjectViewModel : ObservableObject
         _settingsFile = settingsFile;
         _iconSize = NormalizeIconSize(ProjectViewSettings.Load(settingsFile));
         Root = root;
+        TypeFilters = [.. AssetTypeResolver.KnownTypes.Select(type => new AssetTypeFilterItem(type, this))];
         NavigateCommand = new RelayCommand<string>(Navigate);
         Refresh();
     }
@@ -224,6 +225,10 @@ public sealed partial class ProjectViewModel : ObservableObject
             _searchText = text;
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsSearching));
+            foreach (var filter in TypeFilters)
+            {
+                filter.NotifySelectionChanged();
+            }
             if (IsSearching)
             {
                 ApplySearch();
@@ -234,6 +239,9 @@ public sealed partial class ProjectViewModel : ObservableObject
             }
         }
     }
+
+    /// <summary>型のフィルタの項目。並びは <see cref="AssetTypeResolver.KnownTypes"/> と同じで、増減しない。</summary>
+    public IReadOnlyList<AssetTypeFilterItem> TypeFilters { get; }
 
     /// <summary>検索の結果を出している最中か（空白だけの文字は、検索にしない）。</summary>
     public bool IsSearching => !AssetSearchQuery.Parse(_searchText).IsEmpty;
@@ -291,6 +299,41 @@ public sealed partial class ProjectViewModel : ObservableObject
         {
             Refresh();
         }
+    }
+
+    /// <summary>削除の窓口。窓が、ごみ箱と確認につないで渡す。無いときは何もしない。</summary>
+    public AssetDeleter? Deleter { get; set; }
+
+    /// <summary>選んだ行のアセットとフォルダを削除する。サブアセットは親のファイルの一部なので、対象にしない。</summary>
+    /// <returns>1 つでも消えて、一覧を読み直したか。</returns>
+    public bool Delete(IEnumerable<AssetItemViewModel> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return DeletePaths([.. items.Where(item => item.SubAssetFileId is null).Select(item => item.RelativePath)]);
+    }
+
+    /// <summary>ツリーのフォルダを削除する。</summary>
+    /// <returns>消えて、一覧を読み直したか。</returns>
+    public bool DeleteFolder(FolderNodeViewModel? folder)
+    {
+        return folder is not null && DeletePaths([folder.RelativePath]);
+    }
+
+    private bool DeletePaths(IReadOnlyList<string> paths)
+    {
+        var selected = SelectedFolder?.RelativePath;
+        if (paths.Count == 0 || Deleter?.Delete(paths) != true)
+        {
+            return false;
+        }
+        // 選んでいたフォルダが消えたら、残っている一番近い親を選ぶ。
+        while (selected is not null && !_fileSystem.FolderExists(selected))
+        {
+            var slash = selected.LastIndexOf('/');
+            selected = slash < 0 ? null : selected[..slash];
+        }
+        Rebuild(selected);
+        return true;
     }
 
     /// <summary>そのパスのアセットの名前を、いま編集しているか。</summary>

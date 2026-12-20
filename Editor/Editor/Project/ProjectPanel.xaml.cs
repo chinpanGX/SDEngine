@@ -51,10 +51,89 @@ public partial class ProjectPanel : UserControl
             BeginRenameOfSelection();
             e.Handled = true;
         }
+        else if (e.Key == Key.Delete && e.OriginalSource is not TextBox)
+        {
+            // 対象が無くても処理済みにする。窓の Delete（Hierarchy の削除）へ届けないため。
+            e.Handled = true;
+            DeleteSelection();
+        }
     }
 
-    // + Create: 押した位置の下にメニューを開く。
-    private void OnCreateButtonClick(object sender, RoutedEventArgs e)
+    // ---- 削除 ----
+
+    private void OnTreeKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Delete)
+        {
+            e.Handled = true;
+            DeleteSelectedFolder();
+        }
+    }
+
+    private void OnDeleteClick(object sender, RoutedEventArgs e)
+    {
+        DeleteSelection();
+    }
+
+    private void OnTreeDeleteClick(object sender, RoutedEventArgs e)
+    {
+        DeleteSelectedFolder();
+    }
+
+    private void DeleteSelection()
+    {
+        FocusListIf(DataContext is ProjectViewModel project && project.Delete([.. ItemList.SelectedItems.OfType<AssetItemViewModel>()]));
+    }
+
+    private void DeleteSelectedFolder()
+    {
+        FocusListIf(DataContext is ProjectViewModel project && project.DeleteFolder(project.SelectedFolder));
+    }
+
+    // 消えた行にあったフォーカスがパネルの外へ移ると、続けて押した Delete が Hierarchy のエンティティを消す。
+    // 行ではなく一覧そのものに置くのは、一覧が作り直されても外れないようにするため。ツリーに戻すと、次の Delete が親のフォルダを消す。
+    private void FocusListIf(bool deleted)
+    {
+        if (deleted)
+        {
+            ItemList.Focus();
+        }
+    }
+
+    private void OnListContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        DeleteItem.IsEnabled = (IsOpenedByKeyboard(e) || FindDataContext<AssetItemViewModel>(e.OriginalSource) is not null)
+            && ItemList.SelectedItems.OfType<AssetItemViewModel>().Any(item => item.SubAssetFileId is null);
+    }
+
+    // TreeView は、右クリックでは行を選ばないので、ここで選ぶ。行の無い所では、項目が Delete だけなので、メニューを出さない。
+    private void OnTreeContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (IsOpenedByKeyboard(e))
+        {
+            return;
+        }
+        if (FindDataContext<FolderNodeViewModel>(e.OriginalSource) is { } folder && DataContext is ProjectViewModel project)
+        {
+            project.NavigateCommand.Execute(folder.RelativePath);
+        }
+        else
+        {
+            e.Handled = true;
+        }
+    }
+
+    private static bool IsOpenedByKeyboard(ContextMenuEventArgs e)
+    {
+        return e.CursorLeft < 0;
+    }
+
+    private void OnCreateButtonClick(object sender, RoutedEventArgs e) => OpenMenuBelow(sender);
+
+    private void OnTypeFilterButtonClick(object sender, RoutedEventArgs e) => OpenMenuBelow(sender);
+
+    // ボタンに付いたメニューを、押した位置ではなく、ボタンの下に開く。
+    private static void OpenMenuBelow(object sender)
     {
         if (sender is Button { ContextMenu: { } menu } button)
         {

@@ -1,9 +1,9 @@
 {
   "regions": "Tests/Scenes/visual/aa/aa.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/aa/fxaa.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/aa/fxaa.on.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/aa/fxaa.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/aa/fxaa.on.scene"}
   ],
   "responses": [
     {"region": "lines", "metric": "edge_pixel_count", "order": ["on", "off"]},

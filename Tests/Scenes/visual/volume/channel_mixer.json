@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/volume/volume.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/volume/channel_mixer.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/volume/channel_mixer.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/volume/channel_mixer.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/volume/channel_mixer.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/volume/channel_mixer.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/volume/channel_mixer.adjust.scene"}
   ],
   "responses": [
     {"region": "gray_4", "metric": "red_mean", "order": ["off", "adjust", "on"]}

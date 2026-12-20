@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/volume/volume_param.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/volume/bloom_threshold.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/volume/bloom_threshold.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/volume/bloom_threshold.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/volume/bloom_threshold.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/volume/bloom_threshold.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/volume/bloom_threshold.adjust.scene"}
   ],
   "responses": [
     {"region": "bright_halo", "metric": "red_mean", "order": ["on", "adjust", "off"]}

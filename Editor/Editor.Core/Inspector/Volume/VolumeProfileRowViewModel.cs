@@ -17,6 +17,7 @@ public sealed class VolumeProfileRowViewModel : InspectorRowViewModel, IDisposab
     private string _path = string.Empty;
     private VolumeProfileDocument? _profile;
     private string? _error;
+    private bool _isMissing;
 
     /// <param name="assign">Profile の割り当て（Undo 1 回）。無いとき、割り当ては受け付けない。</param>
     /// <param name="catalog">選択リストが Profile を探す窓口。無いとき、選択リストは None だけになる。</param>
@@ -100,7 +101,7 @@ public sealed class VolumeProfileRowViewModel : InspectorRowViewModel, IDisposab
         }
     }
 
-    /// <summary>欄の文字。Profile があれば名前（未保存のとき *）、無ければパス、割り当てが無ければ「None (Volume Profile)」。</summary>
+    /// <summary>欄の文字。Profile があれば名前（未保存のとき *）、割り当てた Profile が消えていれば「Missing (Volume Profile)」、ほかの理由で無ければパス、割り当てが無ければ「None (Volume Profile)」。</summary>
     public string DisplayText
     {
         get
@@ -108,6 +109,10 @@ public sealed class VolumeProfileRowViewModel : InspectorRowViewModel, IDisposab
             if (_profile is not null)
             {
                 return _profile.DisplayName;
+            }
+            if (_isMissing)
+            {
+                return "Missing (Volume Profile)";
             }
             return _path.Length > 0 ? _path : "None (Volume Profile)";
         }
@@ -122,8 +127,15 @@ public sealed class VolumeProfileRowViewModel : InspectorRowViewModel, IDisposab
     /// <summary>[Clone]。元の Profile と同じフォルダに複製を作って割り当てる（Undo 1 回）。Profile が無いときは実行できない。</summary>
     public ICommand CloneCommand { get; }
 
-    internal void Update(string path, VolumeProfileDocument? profile, string? error)
+    /// <param name="wasDeleted">パスのファイルを、このセッションで削除したか。</param>
+    internal void Update(string path, VolumeProfileDocument? profile, string? error, bool wasDeleted)
     {
+        var isMissing = profile is null && (wasDeleted || AssetGuid.TryParse(path.Trim(), out _));
+        if (_isMissing != isMissing)
+        {
+            _isMissing = isMissing;
+            OnPropertyChanged(nameof(DisplayText));
+        }
         if (!ReferenceEquals(_profile, profile))
         {
             if (_profile is not null)

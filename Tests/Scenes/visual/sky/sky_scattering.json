@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/sky/sky.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/sky/sky_scattering.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/sky/sky_scattering.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/sky/sky_scattering.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/sky/sky_scattering.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/sky/sky_scattering.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/sky/sky_scattering.adjust.scene"}
   ],
   "responses": [
     {"region": "zenith", "metric": "blue_mean", "order": ["off", "on"]},

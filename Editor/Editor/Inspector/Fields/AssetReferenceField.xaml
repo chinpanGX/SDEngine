@@ -4,20 +4,6 @@
              AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop">
     <!-- アセット参照の欄（FR-INS-07）。名前（または None）と、選択リストを開くボタン。Project の一覧からのドロップでも割り当てる。
          DataContext は AssetReferenceFieldViewModel（並びの要素の欄にも使う）。色はテーマのキーだけを使う（FR-EDT-06）。 -->
-    <UserControl.Resources>
-        <!-- アイコンはコードポイントで書く（WPF はこのフォントの合字を組まない）。open_in_new は E89E、more_horiz は E5D3 -->
-        <FontFamily x:Key="FieldIconFont">/Fonts/#Material Symbols Outlined</FontFamily>
-        <Style x:Key="FieldIconButton" TargetType="Button" BasedOn="{StaticResource ThemedButton}">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Width" Value="20" />
-            <Setter Property="Height" Value="20" />
-            <Setter Property="FontFamily" Value="{StaticResource FieldIconFont}" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="Focusable" Value="False" />
-        </Style>
-    </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />

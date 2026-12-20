@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/volume/volume.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/volume/color_adjustments_saturation.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/volume/color_adjustments_saturation.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/volume/color_adjustments_saturation.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/volume/color_adjustments_saturation.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/volume/color_adjustments_saturation.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/volume/color_adjustments_saturation.adjust.scene"}
   ],
   "responses": [
     {"region": "red", "metric": "green_mean", "order": ["on", "adjust", "off"]}

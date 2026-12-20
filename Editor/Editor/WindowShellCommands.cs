@@ -3,8 +3,10 @@ using System.Windows.Input;
 using AvalonDock;
 using AvalonDock.Layout;
 using CommunityToolkit.Mvvm.Input;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Layout;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Scene;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Undo;
@@ -14,7 +16,8 @@ namespace SDEngine.Editor;
 
 /// <summary>
 /// メニューの行き先のうち、画面だけで済むもの（Exit、About、Window のパネル）と、Undo / Redo、
-/// シーンの保存と読み込み（New Scene、Open Scene、Save、Save As。AttachSceneFiles でつなぐ）、Hierarchy の Duplicate、Delete、Rename（AttachHierarchy でつなぐ）。ほかは、作る要件で差し替えるまで使えない。
+/// シーンの保存と読み込み（New Scene、Open Scene、Save、Save As。AttachSceneFiles でつなぐ）、Hierarchy の Duplicate、Delete、Rename（AttachHierarchy でつなぐ）、
+/// Assets > Create（AttachCreateAsset でつなぐ）。ほかは、作る要件で差し替えるまで使えない。
 /// </summary>
 public sealed class WindowShellCommands : UnavailableShellCommands
 {
@@ -27,6 +30,8 @@ public sealed class WindowShellCommands : UnavailableShellCommands
     private readonly ForwardingCommand _openScene = new();
     private readonly ForwardingCommand _save = new();
     private readonly ForwardingCommand _saveAs = new();
+    private readonly Dictionary<AssetKind, ForwardingCommand> _createAsset =
+        CreateAssetViewModel.AllItems.ToDictionary(item => item.Kind, _ => new ForwardingCommand());
 
     /// <param name="dock">ドッキングの管理。窓の画面ができてから返す（コマンドは、それより前に作られる）。</param>
     public WindowShellCommands(Window owner, PanelCatalog panels, Func<DockingManager> dock, UndoCommands undo)
@@ -80,6 +85,22 @@ public sealed class WindowShellCommands : UnavailableShellCommands
         _delete.SetTarget(commands.Delete);
         _rename.SetTarget(commands.Rename);
     }
+
+    /// <summary>Assets > Create を、Project の Create につなぐ。プロジェクトを開いてから呼ぶ。呼ばなければ、項目は使えないまま。</summary>
+    public void AttachCreateAsset(CreateAssetViewModel create)
+    {
+        foreach (var (kind, command) in _createAsset)
+        {
+            command.SetTarget(new RelayCommand(() =>
+            {
+                // 作ったあとの名前の編集の欄は、パネルが裏にあるとフォーカスを取れないので、先に前に出す。
+                ShowPanel(PanelIds.Project);
+                create.Execute(kind);
+            }));
+        }
+    }
+
+    public override ICommand CreateAsset(AssetKind kind) => _createAsset[kind];
 
     public override ICommand OpenPanel(string panelId)
     {

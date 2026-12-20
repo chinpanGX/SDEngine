@@ -170,12 +170,13 @@ public partial class MainWindow : Window
             : guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null;
         // Prefab の上書きの Apply と Revert（プロジェクトを開いていないときは、Prefab のファイルを引けないので無い）。
         var prefabOverrides = database is null ? null : new PrefabApplyRevert(Scene, UndoStack, database, schema, WriteWarning);
+        var documents = new OpenAssetDocuments(DirtyAssets, connection.Channel, _pipelineDocument);
         _inspector = new InspectorViewModel(
             Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog, materials, assetSelection,
-            path => _pipelineDocument is not null && IsSameFile(_pipelineDocument.Path, path, repositoryRoot) ? _pipelineDocument : null,
-            (path, index) => OpenVrmMaterial(repositoryRoot, path, index, connection.Channel, assetCatalog),
+            path => documents.OpenPipeline(FullAssetPath(repositoryRoot, path)),
+            (path, index) => new MToonMaterialInspectorViewModel(documents.OpenVrm(FullAssetPath(repositoryRoot, path)), index, UndoStack, assetCatalog),
             playValues, pathOfGuid, prefabOverrides,
-            path => OpenInputManager(repositoryRoot, path));
+            path => documents.OpenInputManager(FullAssetPath(repositoryRoot, path)));
         // モデルのドラッグ配置:ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
         // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す。
         RuntimeRequiredGuard? runtimeGuard = null;
@@ -287,7 +288,12 @@ public partial class MainWindow : Window
         {
             assetFactory = new AssetFactory(database, schema);
             project.CreateAsset = new CreateAssetViewModel(assetFactory, project, assetSelection);
+            shellCommands.AttachCreateAsset(project.CreateAsset);
             project.PrefabCreator = new PrefabCreator(Scene, UndoStack, database, schema, new MessageBoxPrefabCreateChoice(this), WriteWarning);
+            // 削除:確認のあとに、.meta と一緒にごみ箱へ送る。消えたアセットの文書は閉じる（次の保存で、ファイルを戻さないため）。
+            var deleter = new AssetDeleter(
+                database, new ShellRecycleBin(), new MessageBoxAssetDeletePrompt(this), Scene, prefabStage, materials, profiles, assetSelection, logs);
+            AssetDeletion.Connect(project, deleter, database, documents, _inspector, _hierarchy);
         }
         // ファイル監視とホットリロード:Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
         // ランタイムへ全体を送り直す。エディタが自分で書いたファイル（.meta、Profile の保存）は無視する。ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。
@@ -393,7 +399,7 @@ public partial class MainWindow : Window
         BindFileMenuGestures(viewModel.Menu);
     }
 
-    // 表の 11 個を、窓の InputBindings にする。Q / W / E / R、F、F2、Delete は、文字の入力と区別が付かないので、入力欄にフォーカスがあるあいだは受けない。
+    // 表の 11 個を、窓の InputBindings にする。Q / W / E / R、F、F2、Delete は、文字の入力と区別が付かないので、入力欄から来たキーは受けない。
     private void BindShortcuts(ShortcutMap map)
     {
         foreach (var (chord, command) in map.Commands)
@@ -406,8 +412,10 @@ public partial class MainWindow : Window
             var modifiers = (chord.Ctrl ? ModifierKeys.Control : ModifierKeys.None)
                 | (chord.Shift ? ModifierKeys.Shift : ModifierKeys.None)
                 | (chord.Alt ? ModifierKeys.Alt : ModifierKeys.None);
-            // 修飾キーの無いキーは、KeyGesture の規則（Ctrl か Alt が要る）に合わないので、Key と Modifiers で作る。
-            InputBindings.Add(new KeyBinding { Command = chord.HasCommandModifier ? command : new TextInputGuardCommand(command), Key = key, Modifiers = modifiers });
+            // KeyBinding は、入力欄から来たキーも処理済みにする。そのため、修飾キーの無いキーは、入力欄を外す PlainKeyGesture で受ける。
+            InputBindings.Add(chord.HasCommandModifier
+                ? new KeyBinding { Command = command, Key = key, Modifiers = modifiers }
+                : new InputBinding(command, new PlainKeyGesture(key)));
         }
     }
 
@@ -461,60 +469,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private readonly Dictionary<string, InputManagerAssetDocument> _inputManagers = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// 入力の設定の <c>.asset</c> を開く。ファイルごとに 1 つの文書を持ち、未保存の一覧に載せる。別の種類の <c>.asset</c> と、読めないときは null。
-    /// Runtime はファイルの変更を監視して読み直すので、送り手は作らない。
-    /// </summary>
-    private InputManagerAssetDocument? OpenInputManager(string? repositoryRoot, string path)
+    /// <summary>アセットの絶対パス。相対パスは、リポジトリの直下から。</summary>
+    private static string FullAssetPath(string? repositoryRoot, string path)
     {
-        var full = Path.IsPathRooted(path) || repositoryRoot is null ? path : Path.Combine(repositoryRoot, path);
-        if (_inputManagers.TryGetValue(full, out var opened))
-        {
-            return opened;
-        }
-        try
-        {
-            if (InputManagerAssetSerializer.TryReadFile(full) is not { } document)
-            {
-                return null;
-            }
-            _inputManagers.Add(full, document);
-            DirtyAssets.Register(document);
-            return document;
-        }
-        catch (Exception exception) when (exception is InputManagerAssetException or IOException or UnauthorizedAccessException)
-        {
-            Trace.TraceError($"入力の設定を読めない: {full}: {exception.Message}");
-            return null;
-        }
-    }
-
-    private readonly Dictionary<string, VrmMaterialOverrides> _vrmDocuments = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>VRM のマテリアルの Inspector を作る。VRM ごとに上書きの文書と送り手を 1 つだけ持つ。</summary>
-    private MToonMaterialInspectorViewModel? OpenVrmMaterial(string? repositoryRoot, string path, int index, IRuntimeChannel channel, AssetReferenceCatalog? assets)
-    {
-        var full = Path.IsPathRooted(path) || repositoryRoot is null ? path : Path.Combine(repositoryRoot, path);
-        if (!_vrmDocuments.TryGetValue(full, out var document))
-        {
-            document = new VrmMaterialOverrides(full, DirtyAssets);
-            _vrmDocuments[full] = document;
-            _ = new VrmMaterialSyncBridge(document, channel);
-        }
-        return new MToonMaterialInspectorViewModel(document, index, UndoStack, assets);
-    }
-
-    /// <summary>2 つのパスが同じファイルか。相対パスは、リポジトリの直下から。</summary>
-    private static bool IsSameFile(string? documentPath, string path, string? repositoryRoot)
-    {
-        if (documentPath is null)
-        {
-            return false;
-        }
-        var full = Path.IsPathRooted(path) || repositoryRoot is null ? path : Path.Combine(repositoryRoot, path);
-        return string.Equals(Path.GetFullPath(documentPath), Path.GetFullPath(full), StringComparison.OrdinalIgnoreCase);
+        return Path.IsPathRooted(path) || repositoryRoot is null ? path : Path.Combine(repositoryRoot, path);
     }
 
     /// <summary>実行ファイルから上へ向かって、SDEngine.slnx のあるフォルダ（リポジトリの直下）を探す。無ければ null。</summary>

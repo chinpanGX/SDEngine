@@ -1,6 +1,6 @@
 # Color Lookup のテスト用 LUT（1024x32 のストリップ。x = 青の段 * 32 + 赤、y = 緑）を作る。
 # 外部ライブラリなしで PNG（RGB 8 ビット）を書く。
-param([string]$OutputDirectory = (Join-Path $PSScriptRoot '..\Tests\Data\PostProcess'))
+param([string]$OutputDirectory = (Join-Path $PSScriptRoot '..\Assets\VisualTests\Data\PostProcess'))
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;

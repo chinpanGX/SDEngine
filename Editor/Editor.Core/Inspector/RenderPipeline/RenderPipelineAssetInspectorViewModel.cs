@@ -133,7 +133,7 @@ public sealed class RenderPipelineAssetReferenceRow : RenderPipelineAssetRow
 
     public string AssetType => AssetTypeResolver.VolumeProfile;
 
-    /// <summary>欄の文字。割り当てがあれば名前（見つからなければ GUID）、無ければ「None (Volume Profile)」。</summary>
+    /// <summary>欄の文字。割り当てがあれば名前（見つからなければ「Missing (Volume Profile)」、引く窓口が無ければ GUID）、無ければ「None (Volume Profile)」。</summary>
     public string DisplayText
     {
         get
@@ -142,9 +142,13 @@ public sealed class RenderPipelineAssetReferenceRow : RenderPipelineAssetRow
             {
                 return "None (Volume Profile)";
             }
-            var found = _catalog?.Find(AssetType).FirstOrDefault(candidate =>
+            if (_catalog is null)
+            {
+                return reference.Guid;
+            }
+            var found = _catalog.Find(AssetType).FirstOrDefault(candidate =>
                 candidate.Data.Guid.ToString() == reference.Guid && candidate.Data.FileId == AssetDragData.MainAssetFileId);
-            return found?.Name ?? reference.Guid;
+            return found?.Name ?? "Missing (Volume Profile)";
         }
     }
 

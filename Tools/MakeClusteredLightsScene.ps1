@@ -1,6 +1,6 @@
 # test_clustered_lights.scene を作る（FR-RND-03、D-TST-09）。
 # 平面と箱を並べた場に、固定のシードで位置と色を決めた Point と Spot を合わせて 1024 灯置き、Premultiplied Alpha の
-# 透明の板（Tests/Data/Material/ClusteredLights/clustered_glass.mat）を数枚重ねる。カメラは固定。
+# 透明の板（Assets/VisualTests/Data/Material/ClusteredLights/clustered_glass.mat）を数枚重ねる。カメラは固定。
 # 灯の位置と色の式は Tests/Runtime.Tests/RenderPipeline/ClusteredLightCullingTests.cpp の MakeLightsScene と同じ
 # （同じ LCG、同じ乱数の使う順）。作ったファイルを Git に入れる。
 param(

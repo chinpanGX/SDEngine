@@ -1,11 +1,11 @@
 {
   "regions": "Tests/Scenes/visual/light/light.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/light/transparent.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/light/transparent.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/light/transparent.adjust.scene"},
-    {"name": "adjust_unlit", "scene": "Tests/Scenes/visual/light/transparent.adjust_unlit.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/light/transparent.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/light/transparent.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/light/transparent.adjust.scene"},
+    {"name": "adjust_unlit", "scene": "Assets/VisualTests/light/transparent.adjust_unlit.scene"}
   ],
   "responses": [
     {"region": "plate_over_pillar", "metric": "blue_mean", "order": ["off", "on", "adjust"]},

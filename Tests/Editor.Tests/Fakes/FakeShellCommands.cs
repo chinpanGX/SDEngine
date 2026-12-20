@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Shell;
 
@@ -36,7 +37,9 @@ public sealed class FakeShellCommands : IShellCommands
 
     /// <summary>メニューの順に、つながるはずのコマンド。</summary>
     public IReadOnlyList<string> ExpectedCalls { get; } =
-        ["NewScene", "OpenScene", "Save", "SaveAs", "Exit", "Undo", "Redo", "Duplicate", "Delete", "Rename", "OpenPanel:PanelA", "OpenPanel:PanelB", "OpenRenderingDebugger", "About"];
+        ["NewScene", "OpenScene", "Save", "SaveAs", "Exit", "Undo", "Redo", "Duplicate", "Delete", "Rename",
+         "CreateAsset:Scene", "CreateAsset:VolumeProfile", "CreateAsset:Material", "CreateAsset:ScriptComponent", "CreateAsset:ScriptSystem", "CreateAsset:InputManager",
+         "OpenPanel:PanelA", "OpenPanel:PanelB", "OpenRenderingDebugger", "About"];
 
     public ICommand NewScene { get; }
 
@@ -65,6 +68,11 @@ public sealed class FakeShellCommands : IShellCommands
     public ICommand OpenPanel(string panelId)
     {
         return Make($"OpenPanel:{panelId}");
+    }
+
+    public ICommand CreateAsset(AssetKind kind)
+    {
+        return Make($"CreateAsset:{kind}");
     }
 
     private RelayCommand Make(string name)

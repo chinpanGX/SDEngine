@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/volume/volume.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/volume/split_toning.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/volume/split_toning.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/volume/split_toning.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/volume/split_toning.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/volume/split_toning.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/volume/split_toning.adjust.scene"}
   ],
   "responses": [
     {"region": "gray_0", "metric": "blue_mean", "order": ["off", "adjust", "on"]},

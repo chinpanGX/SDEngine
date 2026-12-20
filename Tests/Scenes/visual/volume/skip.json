@@ -1,9 +1,9 @@
 {
   "regions": "Tests/Scenes/visual/volume/volume.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/volume/skip.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/volume/skip.on.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/volume/skip.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/volume/skip.on.scene"}
   ],
   "responses": [
     {"region": "corner", "metric": "luminance_mean", "order": ["on", "off"]}

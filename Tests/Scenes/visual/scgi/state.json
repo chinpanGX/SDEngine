@@ -1,9 +1,9 @@
 {
   "regions": "Tests/Scenes/visual/scgi/scgi.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/scgi/state.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/scgi/state.on.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/scgi/state.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/scgi/state.on.scene"}
   ],
   "responses": [
     {"region": "ceiling", "metric": "luminance_mean", "order": ["off", "on"]},

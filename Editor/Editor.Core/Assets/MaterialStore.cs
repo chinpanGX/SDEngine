@@ -46,6 +46,23 @@ public sealed class MaterialStore(string projectRoot, DirtyAssetTracker? tracker
     /// <summary>Material を新しく開いたとき（<see cref="Open"/> が読み込んだとき。すでに開いていたときは出ない）。</summary>
     public event Action<MaterialDocument>? Opened;
 
+    /// <summary>
+    /// パスと同じか、その下の Material を閉じる（アセットの削除）。未保存の一覧からも外すので、保存してもファイルは戻らない。
+    /// </summary>
+    public void Close(string path)
+    {
+        var root = FullPath(path);
+        foreach (var key in _documents.Keys.Where(key => AssetDatabase.IsSameOrUnder(FullPath(key), root)).ToList())
+        {
+            _documents.Remove(key, out var document);
+            tracker?.Unregister(document!);
+            Closed?.Invoke(document!);
+        }
+    }
+
+    /// <summary>Material を閉じたとき。</summary>
+    public event Action<MaterialDocument>? Closed;
+
     /// <summary>横の <c>.meta</c>（<c>&lt;ファイル&gt;.meta</c>）の GUID。<c>Assets/</c> の外のファイルも読む。無い、読めないときは null。</summary>
     public static string? ReadGuid(string materialPath)
     {
@@ -58,6 +75,11 @@ public sealed class MaterialStore(string projectRoot, DirtyAssetTracker? tracker
         {
             return null;
         }
+    }
+
+    private string FullPath(string path)
+    {
+        return Path.GetFullPath(Path.Combine(ProjectRoot, Normalize(path)));
     }
 
     private static string Normalize(string path)

@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/sky/sky.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/sky/aerial_perspective.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/sky/aerial_perspective.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/sky/aerial_perspective.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/sky/aerial_perspective.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/sky/aerial_perspective.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/sky/aerial_perspective.adjust.scene"}
   ],
   "responses": [
     {"region": "far_pillar", "metric": "luminance_mean", "order": ["off", "on", "adjust"]},
