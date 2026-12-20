@@ -133,6 +133,20 @@
       "checkedBy": "実装者"
     },
     {
+      "path": "Tests/Data/EditorPanels/",
+      "source": "自作（エディタのパネルの画像テスト用のシーンと、名前だけを使う空のファイル）",
+      "license": "自作",
+      "checkedOn": "2026-12-20",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/EditorVisual/",
+      "source": "自作（エディタの見た目の画像テスト用のシーンと、空のフォルダを残すファイル）",
+      "license": "自作",
+      "checkedOn": "2026-12-20",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/Hierarchy/",
       "source": "自作",
       "license": "自作",
