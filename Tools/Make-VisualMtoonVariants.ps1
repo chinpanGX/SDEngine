@@ -25,7 +25,7 @@ function Get-MetaGuid([string]$relativePath) {
 function Color($r, $g, $b, $a = 1) { "{r: $r, g: $g, b: $b, a: $a}" }
 function Texture([string]$metaPath) { "{fileID: 0, guid: $(Get-MetaGuid $metaPath), type: 3}" }
 
-# MatCap に使うテクスチャ（Tests/Data の既存の画像）。
+# MatCap に使うテクスチャ（Color Lookup のテスト用の画像を使い回す）。
 $matcapA = Texture 'Assets/VisualTests/Data/PostProcess/lut_identity_32.png.meta'
 $matcapB = Texture 'Assets/VisualTests/Data/PostProcess/lut_warm_32.png.meta'
 
