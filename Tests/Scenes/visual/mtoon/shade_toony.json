@@ -1,11 +1,11 @@
 {
   "regions": "Tests/Scenes/visual/mtoon/mtoon.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Generated/Mtoon"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Generated/Mtoon"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/mtoon/shade_toony.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/mtoon/shade_toony.on.scene"},
-    {"name": "adjust_0", "scene": "Tests/Scenes/visual/mtoon/shade_toony.adjust_0.scene"},
-    {"name": "adjust_1", "scene": "Tests/Scenes/visual/mtoon/shade_toony.adjust_1.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/mtoon/shade_toony.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/mtoon/shade_toony.on.scene"},
+    {"name": "adjust_0", "scene": "Assets/VisualTests/mtoon/shade_toony.adjust_0.scene"},
+    {"name": "adjust_1", "scene": "Assets/VisualTests/mtoon/shade_toony.adjust_1.scene"}
   ],
   "responses": [
     {"region": "shade", "metric": "red_mean", "order": ["on", "off"]},

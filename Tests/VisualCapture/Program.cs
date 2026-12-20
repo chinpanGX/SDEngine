@@ -144,8 +144,6 @@ int CaptureHeadless(VisualShot shot, string[] mode, string what)
         "--resolution", $"{item.Width}x{item.Height}",
         "--capture", Path.Combine(output, shot.Name + ".png"),
         "--debug-layer", "--gpu-validation",
-        // ヘッドレスは、相対の --asset-root を Tests/Data からのパスとして読む。絶対パスで渡す。
-        .. item.AssetRoots.SelectMany(folder => new[] { "--asset-root", Path.Combine(root, folder) }),
         .. (shot.RenderPipelineAsset ?? item.RenderPipelineAsset) is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
     ];
     foreach (var argument in arguments)
@@ -186,7 +184,7 @@ async Task<int> CaptureAsync(VisualShot shot)
     // シーンは Profile とスクリプトのコンポーネントの型（.h）を GUID で指す。.meta のあるものだけを表に載せる
     // （全体を走査すると、.meta の無いファイルに .meta を作る）。
     var database = new AssetDatabase(root);
-    foreach (var profile in Directory.EnumerateFiles(Path.Combine(root, "Tests", "Scenes"), "*.volumeprofile", SearchOption.AllDirectories))
+    foreach (var profile in Directory.EnumerateFiles(Path.Combine(root, "Assets", "VisualTests"), "*.volumeprofile", SearchOption.AllDirectories))
     {
         database.Track(Path.GetRelativePath(root, profile));
     }

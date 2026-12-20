@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/light/light.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/light/clustered_light.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/light/clustered_light.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/light/clustered_light.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/light/clustered_light.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/light/clustered_light.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/light/clustered_light.adjust.scene"}
   ],
   "responses": [
     {"region": "pool_5", "metric": "luminance_mean", "order": ["off", "on"]},

@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/volume/volume.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/volume/white_balance.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/volume/white_balance.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/volume/white_balance.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/volume/white_balance.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/volume/white_balance.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/volume/white_balance.adjust.scene"}
   ],
   "responses": [
     {"region": "gray_4", "metric": "red_mean", "order": ["off", "adjust", "on"]},

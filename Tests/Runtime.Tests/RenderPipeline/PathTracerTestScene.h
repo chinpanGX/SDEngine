@@ -18,6 +18,7 @@
 #include "Asset/BuiltinAssets.h"
 #include "Common/GpuTestContext.h"
 #include "Common/TestData.h"
+#include "Common/TestFiles.h"
 #include "Common/Tolerances.h"
 #include "Core/ImageCompare.h"
 #include "Core/Math.h"
@@ -76,8 +77,8 @@ namespace PathTracerTestSupport
                 std::make_unique<TextureUploader>(this->gpu.GetDevice(), this->gpu.GetHeap(), *this->frames);
             this->uploader = std::make_unique<ModelUploader>(this->gpu.GetDevice(), this->gpu.GetHeap(), *this->frames,
                                                              *this->textures);
-            const std::filesystem::path data = std::filesystem::path(Tests::TestDataPath("Material")).parent_path();
-            this->registry.Scan(data, "Material");
+            const std::filesystem::path data = Tests::FindRepositoryRoot();
+            this->registry.Scan(data, "Assets/VisualTests/Data/Material");
             auto cache = MaterialCache::Create(*this->textures, this->registry, data);
             REQUIRE(cache.has_value());
             this->materials = std::move(*cache);

@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/scgi/scgi.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/scgi/intensity.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/scgi/intensity.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/scgi/intensity.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/scgi/intensity.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/scgi/intensity.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/scgi/intensity.adjust.scene"}
   ],
   "responses": [
     {"region": "ceiling", "metric": "luminance_mean", "order": ["off", "on", "adjust"]},

@@ -147,6 +147,20 @@
       "checkedBy": "実装者"
     },
     {
+      "path": "Assets/VisualTests/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-12-20",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Assets/VisualTests/Data/Material/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-12-20",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/Material/",
       "source": "自作",
       "license": "自作",
@@ -224,14 +238,14 @@
       "checkedBy": "実装者"
     },
     {
-      "path": "Tests/Data/Material/bloom_dirt.png",
+      "path": "Assets/VisualTests/Data/Material/bloom_dirt.png",
       "source": "自作",
       "license": "自作",
       "checkedOn": "2026-11-24",
       "checkedBy": "実装者"
     },
     {
-      "path": "Tests/Data/PostProcess/",
+      "path": "Assets/VisualTests/Data/PostProcess/",
       "source": "自作（Tools/MakeColorLookupTextures.ps1 で作る）",
       "license": "自作",
       "checkedOn": "2026-11-27",

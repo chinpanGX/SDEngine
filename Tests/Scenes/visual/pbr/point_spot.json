@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/pbr/pbr.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/pbr/point_spot.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/pbr/point_spot.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/pbr/point_spot.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/pbr/point_spot.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/pbr/point_spot.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/pbr/point_spot.adjust.scene"}
   ],
   "responses": [
     {"region": "floor_near_light", "metric": "luminance_mean", "order": ["off", "on"]},

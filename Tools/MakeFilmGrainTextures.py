@@ -61,4 +61,4 @@ for _ in range(60):
             d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5 / r
             if d < 1.0:
                 dirt[y * SIZE + x] = max(dirt[y * SIZE + x], round(v * (1.0 - d * d)))
-write_png(root / "Tests" / "Data" / "Material" / "bloom_dirt.png", SIZE, dirt)
+write_png(root / "Assets" / "VisualTests" / "Data" / "Material" / "bloom_dirt.png", SIZE, dirt)

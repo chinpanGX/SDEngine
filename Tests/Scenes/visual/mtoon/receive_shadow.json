@@ -1,9 +1,9 @@
 {
   "regions": "Tests/Scenes/visual/mtoon/mtoon.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Generated/Mtoon"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Generated/Mtoon"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/mtoon/receive_shadow.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/mtoon/receive_shadow.on.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/mtoon/receive_shadow.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/mtoon/receive_shadow.on.scene"}
   ],
   "responses": [
     {"region": "shadow", "metric": "luminance_mean", "order": ["on", "off"]}

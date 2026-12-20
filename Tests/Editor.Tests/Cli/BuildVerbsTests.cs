@@ -242,6 +242,38 @@ public sealed class BuildVerbsTests : IDisposable
     }
 
     [Fact]
+    public void Player_skips_visual_tests()
+    {
+        UseEngineStub();
+        _project.Write("VisualTests/pbr/a.scene", "scene\n");
+        _project.Write("VisualTests/Data/b.mat", "mat\n");
+        _project.Write("VisualTestsExtra/c.txt", "c\n");
+
+        var result = BuildPlayer();
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        Assert.False(Directory.Exists(Path.Combine(Out, "Assets", "VisualTests")));
+        // 名前の先頭が同じだけのフォルダは、ゲームのアセットなので写す。
+        Assert.True(File.Exists(Path.Combine(Out, "Assets", "VisualTestsExtra", "c.txt")));
+        Assert.True(File.Exists(Path.Combine(Out, "Assets", "Scenes", "main.scene")));
+    }
+
+    [Theory]
+    [InlineData("Assets/VisualTests/pbr/a.scene")]
+    [InlineData("assets/visualtests/pbr/a.scene")]
+    public void Player_rejects_a_visual_test_scene(string scene)
+    {
+        ScriptVerbs.BuilderFactory = () => throw new InvalidOperationException("入力の誤りでは、ビルドしない");
+        _project.Write("VisualTests/pbr/a.scene", "scene\n");
+
+        var result = Run("build", "player", scene, "--out", "Game");
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("Assets/VisualTests/ の中にある", result.Error);
+        Assert.False(Directory.Exists(Out));
+    }
+
+    [Fact]
     public void Player_rejects_bad_input_before_building()
     {
         ScriptVerbs.BuilderFactory = () => throw new InvalidOperationException("入力の誤りでは、ビルドしない");

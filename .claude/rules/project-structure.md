@@ -73,6 +73,7 @@ Assets/                       デモの資材（D-AST-05）。エンジンとエ
   Motions/                    モーション（.vrma）
   Environment/                背景（glTF）
   Scenes/                     デモのシーン（D-ENG-52）
+  VisualTests/<機能>/         ビジュアルテストのシーン、Volume Profile、Render Pipeline Asset。資材は VisualTests/Data/。項目の JSON は Tests/Scenes/visual/、golden は Tests/Images/Visual/ に置く。ゲームの一式（build player）には入れない（D-TST-46、D-TST-50）
   Settings/                   Render Pipeline Asset（.renderpipeline）（D-ENG-52、D-ENG-60）
 Tools/
   sd.ps1                      よく使うコマンドの入口（build、test、editor、runtime、docs、check）

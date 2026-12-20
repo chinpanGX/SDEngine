@@ -1941,7 +1941,10 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Sponza"});
+                                   .asset_folder = "Sponza",
+                                   // 性能の設定が Volume で足す、Bloom の汚れと Color Lookup のテクスチャを引くため。
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
+                                   .extra_repo_asset_folder = "Assets/VisualTests/Data/PostProcess"});
         }
 
         // 内蔵のプリミティブ（Cube、Sphere、Plane）を並べたシーン。固定の GUID を BuiltinAssets
@@ -1996,11 +1999,11 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Material"});
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material"});
         }
 
         // ホワイトファーネステスト。Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1
-        // の 6 つの球（Tests/Data/Material/Furnace/ の .mat）。ライトは置かない（環境は一様な白、L = 1）。
+        // の 6 つの球（Assets/VisualTests/Data/Material/Furnace/ の .mat）。ライトは置かない（環境は一様な白、L = 1）。
         Result<TestSceneImage> RenderFurnace(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(device, request,
@@ -2009,12 +2012,12 @@ namespace SDEngine
                                    .height = 256,
                                    .ambient = {1.0f, 1.0f, 1.0f},
                                    .uniform_environment = Float3{1.0f, 1.0f, 1.0f},
-                                   .asset_folder = "Material"});
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material"});
         }
 
         // Cornell Box。内寸 5.5 m の箱、左の壁が赤、右の壁が緑、白い箱が 2 つ、
-        // 天井の下に真下を向いた Spot が 1 つ（Tests/Data/Material/CornellBox/ の .mat）。パストレーサの正解
-        // （--path-tracer）と、SCGI の比較が使う。
+        // 天井の下に真下を向いた Spot が 1 つ（Assets/VisualTests/Data/Material/CornellBox/ の
+        // .mat）。パストレーサの正解 （--path-tracer）と、SCGI の比較が使う。
         Result<TestSceneImage> RenderCornellBox(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(device, request,
@@ -2022,7 +2025,7 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.0f, 0.0f, 0.0f},
-                                   .asset_folder = "Material"});
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material"});
         }
 
         // Cornell Box を SCGI 入で描く（GI パネルの画像。FR-DBG-11）。test_cornell_box の画を変えないため、SCGI は
@@ -2034,12 +2037,12 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.0f, 0.0f, 0.0f},
-                                   .asset_folder = "Material",
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
                                    .default_volume_profile = "test_cornell_box_gi.volumeprofile"});
         }
 
         // 1024 灯のクラスタードライトと透明物。Point と Spot を合わせて 1024 灯と、
-        // Premultiplied Alpha の透明の板 4 枚（Tests/Data/Material/ClusteredLights の .mat）。シーンは
+        // Premultiplied Alpha の透明の板 4 枚（Assets/VisualTests/Data/Material/ClusteredLights の .mat）。シーンは
         // Tools/MakeClusteredLightsScene.ps1 が作る。Directional は置かない。
         Result<TestSceneImage> RenderClusteredLights(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -2048,11 +2051,11 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Material"});
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material"});
         }
 
         // 影。Directional のカスケードの影と、Spot と Point のアトラスの影。シーンは
-        // Tests/Scenes/test_shadows.scene（マテリアルは Tests/Data/Material/Furnace の白、Metallic 0）。
+        // Tests/Scenes/test_shadows.scene（マテリアルは Assets/VisualTests/Data/Material/Furnace の白、Metallic 0）。
         Result<TestSceneImage> RenderShadows(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(device, request,
@@ -2060,7 +2063,7 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Material"});
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material"});
         }
 
         // RT の影。地面、箱、球と、斜めの Directional Light。真上のカメラ。RT の影のマスクは
@@ -2072,7 +2075,7 @@ namespace SDEngine
                                    .width = 512,
                                    .height = 512,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Material"});
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material"});
         }
 
         // PCSS（FR-RND-09）。平面に高さ 5 m の柱を立て、Directional を斜め 45° から当て、真上から影を描く。
@@ -2084,7 +2087,7 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Material"});
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material"});
         }
 
         // Contact Shadows（FR-RND-09）。平面に箱を 3 つ置き、低く斜めのカメラで接地部を描く。Contact Shadows は
@@ -2097,7 +2100,7 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Material",
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
                                    .volume_profile = "Tests/Scenes/test_contact_shadows.volumeprofile",
                                    .post_process_from_scene_volumes = true});
         }
@@ -2111,7 +2114,7 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Material"});
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material"});
         }
 
         // ポストプロセスの画像テスト（
@@ -2125,7 +2128,7 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Material",
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
                                    .default_volume_profile = profile});
         }
 
@@ -2141,7 +2144,7 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Material",
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
                                    .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
                                    .default_volume_profile_from_repo = true,
                                    .volume_profile = volume_profile,
@@ -2299,7 +2302,7 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.0f, 0.0f, 0.0f},
-                                   .asset_folder = "Material",
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
                                    .log_ambient_sh9 = log_ambient_sh9});
         }
         // 昼夜の明るさへの自動露出の追従。test_time_of_day_000 / _050 の写しに、Automatic の Exposure を
@@ -2312,7 +2315,7 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.0f, 0.0f, 0.0f},
-                                   .asset_folder = "Material",
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
                                    .default_volume_profile = "test_time_of_day_exposure.volumeprofile",
                                    .is_stopped = true});
         }
@@ -2349,7 +2352,7 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.0f, 0.0f, 0.0f},
-                                   .asset_folder = "Material",
+                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
                                    .volume_profile = "Tests/Scenes/test_aerial_perspective.volumeprofile"});
         }
 
@@ -2407,8 +2410,8 @@ namespace SDEngine
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Material",
                                    .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
+                                   .extra_repo_asset_folder = "Assets/VisualTests/Data/Material",
                                    .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
                                    .default_volume_profile_from_repo = true,
                                    .volume_profile = "Tests/Scenes/test_gtao_ssr.volumeprofile",

@@ -1,9 +1,9 @@
 {
   "regions": "Tests/Scenes/visual/shadow/shadow.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/shadow/directional_csm.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/shadow/directional_csm.on.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/shadow/directional_csm.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/shadow/directional_csm.on.scene"}
   ],
   "responses": [
     {"region": "tall_shadow_sun", "metric": "luminance_mean", "order": ["on", "off"]},

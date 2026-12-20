@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/mtoon/mtoon.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Generated/Mtoon"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Generated/Mtoon"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/mtoon/emission.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/mtoon/emission.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/mtoon/emission.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/mtoon/emission.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/mtoon/emission.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/mtoon/emission.adjust.scene"}
   ],
   "responses": [
     {"region": "body", "metric": "luminance_mean", "order": ["off", "adjust", "on"]}

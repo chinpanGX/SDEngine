@@ -1,12 +1,12 @@
 {
   "regions": "Tests/Scenes/visual/mtoon/mtoon.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Generated/Mtoon"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Generated/Mtoon"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/mtoon/outline.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/mtoon/outline.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/mtoon/outline.adjust.scene"},
-    {"name": "on_far", "scene": "Tests/Scenes/visual/mtoon/outline.on_far.scene"},
-    {"name": "adjust_far", "scene": "Tests/Scenes/visual/mtoon/outline.adjust_far.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/mtoon/outline.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/mtoon/outline.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/mtoon/outline.adjust.scene"},
+    {"name": "on_far", "scene": "Assets/VisualTests/mtoon/outline.on_far.scene"},
+    {"name": "adjust_far", "scene": "Assets/VisualTests/mtoon/outline.adjust_far.scene"}
   ],
   "responses": [
     {"region": "arm", "metric": "blue_mean", "order": ["off", "on"]},

@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/mtoon/mtoon.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Generated/Mtoon"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Generated/Mtoon"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/mtoon/shading_shift.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/mtoon/shading_shift.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/mtoon/shading_shift.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/mtoon/shading_shift.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/mtoon/shading_shift.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/mtoon/shading_shift.adjust.scene"}
   ],
   "responses": [
     {"region": "body", "metric": "luminance_mean", "order": ["adjust", "off", "on"]}

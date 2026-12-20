@@ -22,8 +22,8 @@ namespace
     namespace Rhi = RenderHardwareInterface;
 
     constexpr uint32_t TARGET_SIZE = 64;
-    // Tests/Data/Material/DebugView/known_albedo.mat（線形のアルベド (0.0513, 0.2159, 0.5271)）と、
-    // Tests/Data/Material/Furnace/furnace_m0_s0.mat（白）の GUID と fileID。
+    // Assets/VisualTests/Data/Material/DebugView/known_albedo.mat（線形のアルベド (0.0513, 0.2159, 0.5271)）と、
+    // Assets/VisualTests/Data/Material/Furnace/furnace_m0_s0.mat（白）の GUID と fileID。
     constexpr const char* NEAR_MATERIAL_GUID = "6a0000000000000000000000000000d1";
     constexpr const char* FAR_MATERIAL_GUID = "6a0000000000000000000000000000e1";
     constexpr int64_t MATERIAL_FILE_ID = 2100000;

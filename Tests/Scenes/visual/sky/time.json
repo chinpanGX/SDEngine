@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/sky/sky.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/sky/time.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/sky/time.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/sky/time.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/sky/time.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/sky/time.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/sky/time.adjust.scene"}
   ],
   "responses": [
     {"region": "zenith", "metric": "luminance_mean", "order": ["adjust", "on", "off"]},

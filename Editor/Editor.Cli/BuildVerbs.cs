@@ -8,6 +8,9 @@ public static class BuildVerbs
 {
     private const string AssetsPrefix = "Assets/";
 
+    // エンジンのビジュアルテストのシーンと資材。エディタで開けるように Assets/ に置くが、ゲームの中身ではないので一式に入れない。
+    private const string VisualTestsPrefix = "Assets/VisualTests/";
+
     // 出力のフォルダにはエディタのファイルも入っている。除くものではなく写すものを並べ、新しく増えたファイルが一式に紛れないようにする。
     private static readonly string[] s_requiredFiles = ["Runtime.exe", "SDEngine.dll"];
     private static readonly string[] s_optionalFiles = ["dxcompiler.dll", "dxil.dll", "WinPixEventRuntime.dll"];
@@ -32,6 +35,11 @@ public static class BuildVerbs
         if (!IsInAssets(context.Display(scene)))
         {
             throw new CliException($"シーンが Assets/ の外にある: {scene}");
+        }
+        // 一式に入れないフォルダのシーンを最初のシーンにすると、起動できない一式になる。
+        if (IsInVisualTests(context.Display(scene)))
+        {
+            throw new CliException($"シーンが {VisualTestsPrefix} の中にある（ゲームの一式に入れない）: {scene}");
         }
         // Assets/ の中に作ると、次のビルドで一式がアセットとして読まれ、.meta の GUID とスクリプトが重なる。
         if (IsInAssets(context.Display(target) + "/"))
@@ -77,6 +85,10 @@ public static class BuildVerbs
 
     private static bool IsInAssets(string relative) => relative.StartsWith(AssetsPrefix, StringComparison.OrdinalIgnoreCase);
 
+    // 区切りまで比べる。名前の先頭が同じだけのフォルダ（Assets/VisualTestsExtra/）は、ゲームのアセット。
+    private static bool IsInVisualTests(string relative) =>
+        relative.Replace('\\', '/').StartsWith(VisualTestsPrefix, StringComparison.OrdinalIgnoreCase);
+
     private static string RuntimePath(string name) => Path.GetFullPath(Path.Combine(RenderVerbs.RuntimeDirectory, name));
 
     private static void RequireRuntimeFiles()
@@ -118,6 +130,7 @@ public static class BuildVerbs
         // ビルドの結果の dlls にはテスト用の DLL も入るので、ゲームの DLL のフォルダから選ぶ。下の obj/ は写さない。
         AddFolder(files, ScriptBuilder.OutputDirectory(context.ProjectRoot), "Library/ScriptAssemblies/", "*.dll", SearchOption.TopDirectoryOnly);
         AddFolder(files, Path.Combine(context.ProjectRoot, "Assets"), AssetsPrefix, "*");
+        files.RemoveAll(file => IsInVisualTests(file.Relative));
         return files;
     }
 

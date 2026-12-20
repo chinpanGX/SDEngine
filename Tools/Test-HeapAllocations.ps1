@@ -47,7 +47,7 @@ if (Test-Path -LiteralPath $visualRoot) {
 }
 if ($visualItems.Count -eq 0) { Write-Host "No visual item matches the filter: $Filter"; exit 2 }
 
-# The MToon visual items point at generated model variants (Tests/Data/Generated/Mtoon, not tracked), so a fresh
+# The MToon visual items point at generated model variants (Assets/VisualTests/Data/Generated/Mtoon, not tracked), so a fresh
 # worktree gets them here. Without them these scenes cannot be read.
 if (@($visualItems | Where-Object { @($_.Item.capture.asset_roots) -like '*Generated/Mtoon*' }).Count -gt 0) {
     & pwsh -NoProfile -File (Join-Path $WorkTree 'Tools\Make-VisualMtoonVariants.ps1') *> $null
@@ -68,12 +68,11 @@ try {
             $output = @()
             if ($null -ne $variant.path_tracer_spp) { $kind = 'SKIP'; $note = 'path traced reference image' }
             else {
-                # The same size, asset roots and settings as the capture of this variant, so the counted frame is
-                # the one the visual test looks at. A relative --asset-root is read from Tests/Data, so it is absolute.
+                # The same size and settings as the capture of this variant, so the counted frame is the one the
+                # visual test looks at. A scene file scans all of Assets/, so no asset root is passed.
                 # A built-in scene is a name, not a file.
                 $arguments = @('--scene', ($variant.builtin_scene ?? (Join-Path $WorkTree $variant.scene)), '--count-allocations',
                     '--resolution', "$($item.width ?? 640)x$($item.height ?? 360)")
-                foreach ($folder in @($item.capture.asset_roots)) { if ($folder) { $arguments += @('--asset-root', (Join-Path $WorkTree $folder)) } }
                 $pipeline = $variant.render_pipeline_asset ?? $item.capture.render_pipeline_asset
                 if ($pipeline) { $arguments += @('--render-pipeline-asset', $pipeline) }
                 if ($null -ne $variant.render_scale) { $arguments += @('--render-scale', ([double]$variant.render_scale).ToString($invariant)) }

@@ -1,10 +1,10 @@
 {
   "regions": "Tests/Scenes/visual/sky/sky_exposure.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material"]},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/sky/exposure_follow.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/sky/exposure_follow.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/sky/exposure_follow.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/sky/exposure_follow.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/sky/exposure_follow.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/sky/exposure_follow.adjust.scene"}
   ],
   "responses": [
     {"region": "whole", "metric": "luminance_mean", "order": ["off", "adjust"]}

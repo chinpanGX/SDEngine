@@ -2,9 +2,9 @@
   "regions": "Tests/Scenes/visual/sample/sample.regions.json",
   "args": [],
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/sample/light_intensity.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/sample/light_intensity.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/sample/light_intensity.adjust.scene"}
+    {"name": "off", "scene": "Assets/VisualTests/sample/light_intensity.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/sample/light_intensity.on.scene"},
+    {"name": "adjust", "scene": "Assets/VisualTests/sample/light_intensity.adjust.scene"}
   ],
   "responses": [
     {"region": "floor", "metric": "luminance_mean", "order": ["off", "on", "adjust"]}

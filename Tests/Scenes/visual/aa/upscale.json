@@ -2,24 +2,24 @@
   "regions": "Tests/Scenes/visual/aa/aa.regions.json",
   "capture": {
     "asset_roots": [
-      "Tests/Data/Material/Visual"
+      "Assets/VisualTests/Data/Material/Visual"
     ]
   },
   "variants": [
     {
       "name": "off",
-      "scene": "Tests/Scenes/visual/aa/taa.on.scene",
+      "scene": "Assets/VisualTests/aa/taa.on.scene",
       "render_scale": 1
     },
     {
       "name": "on",
-      "scene": "Tests/Scenes/visual/aa/taa.on.scene",
+      "scene": "Assets/VisualTests/aa/taa.on.scene",
       "render_scale": 0.75,
       "upscaler": "taau"
     },
     {
       "name": "adjust",
-      "scene": "Tests/Scenes/visual/aa/taa.on.scene",
+      "scene": "Assets/VisualTests/aa/taa.on.scene",
       "render_scale": 0.5,
       "upscaler": "taau"
     }
