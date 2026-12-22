@@ -15,7 +15,7 @@ paths:
 
 | 項目 | 内容 |
 |---|---|
-| 版 | v0.4（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加）（2026-11-22: EditorLink と、テスト、データ、ツールの置き場所を足した。D-ENG-52、D-TST-09）（2026-11-22: `Runtime/Shaders/Luts/` と `Tests/RunTests.TrxSummary.ps1` を足した。作業の計画の決めたこと（FR-PP-07、FR-TST-03）。D-PH-15）（2026-11-22: シーンとアセットの本体を Unity と同じ YAML にし、テストシーンを `<名前>.scene` に、Render Pipeline Asset を `.renderpipeline` にした。型情報の生成物の書き直しの手順を書いた。D-ENG-59、D-ENG-60、D-EDT-20）（2026-11-22: シーンの YAML は Asset が読んで CPU のデータを返し、Scene がそれでワールドを作る分担を書いた。D-ENG-61）（2026-11-23: `Runtime/Shaders/Luts/` と `Tools/OcioBake/` を消した。D-PP-08）（2026-12-18: エンジンの DLL `SDEngine.dll` と、スクリプトの DLL の出力先を足した。D-ENG-79） |
+| 変更履歴 | このファイルには書かない。`git log -- .claude/rules/project-structure.md` で読む |
 | 対象 | リポジトリの土台で作る、ソリューションとプロジェクトの構成 |
 | 状態 | **作成済み**（2026-11-20）。変更するときは、このファイルを先に書き換える |
 | 関連 | [1次情報/草案/03_decisions.md](../../work/1次情報/草案/03_decisions.md) の D-ENV、D-EDT-05。[開発環境.md](../../work/開発環境.md)。計画書 §3.1（レイヤ構成） |
