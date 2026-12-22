@@ -189,6 +189,8 @@ Assets/VisualTests/Data/Generated/
 # ツールの索引（個人の環境）
 .codegraph/
 .serena/
+# Obsidian で docs/ を開くと作られる個人の画面の設定
+docs/.obsidian/
 
 # Claude Security の報告（run-plan のまとまりの終わりのスキャン。D-PH-89）
 CLAUDE-SECURITY-*/
