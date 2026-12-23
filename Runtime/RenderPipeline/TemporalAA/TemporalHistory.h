@@ -30,7 +30,7 @@ namespace SDEngine::RenderPipeline
         uint32_t write_index = 0; // このフレームで書く側（color の添字）
         uint32_t width = 0;
         uint32_t height = 0;
-        // ジッタの列の番号（フレームごとに 1 進める。GetHaltonJitter に渡す）。 履歴を捨てても戻さない。
+        // ジッタの列の番号（フレームごとに 1 進める。GetHaltonJitter に渡す）。履歴を捨てても戻さない。
         uint32_t frame_index = 0;
         bool valid = false;
         // 前のフレームの履歴を、TAA ではなく SSR History Copy（AA None）が書いたか。TAA は使わずに捨てる。

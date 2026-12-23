@@ -49,6 +49,9 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
     int2 pixel = clamp(int2(floor(input_position)), int2(0, 0), last);
     // サンプルの位置（内部解像度の画素の中心）の、出力の画素の中心からのずれ（出力の画素の単位）。
     // 重みは出力の画素の中か外かの 2 値にする。外のサンプルを少しでも混ぜると、細い線がぼけるため。
+    // 既知の限界: ジッタを止めたデバッグの表示では、内部解像度が 0.5 倍のとき、どのサンプルも出力の画素の境界に落ちて
+    // 重みが 0 になり、履歴だけが残る。ジッタを止めたままアップスケールの絵を調べる必要が出たら、ジッタが 0 の
+    // ときだけ最も近いサンプルを混ぜる。
     float2 offset = (float2(pixel) + 0.5 - input_position) * output_size / input_size;
     float sample_weight = all(abs(offset) < 0.5) ? 1.0 : 0.0;
     float3 color = color_texture.Load(int3(pixel, 0)).rgb;
@@ -97,6 +100,8 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
     float3 clipped = ClipHistoryYCoCg(RgbToYCoCg(history.rgb * exposure_ratio), box_min, box_max);
     // 出力の 1 画素にサンプルが落ちるのは area_ratio フレームに 1 回。積んだ数が少ないうちは、落ちたサンプルの
     // 単純な平均にする。
+    // 既知の限界: 積んだ数はビューごとに 1 つで、画面の外から入った画素だけを数え直すことはしない。その画素は
+    // 固定の割合で収束するので、遅い。画面の端の収束の遅さが絵で目立ったら、画素ごとの数を履歴に持たせる。
     float area_ratio = (output_size.x * output_size.y) / (input_size.x * input_size.y);
     float influence = sample_weight * max(frame_influence, 1.0 / (1.0 + float(history_frames) / area_ratio));
     float3 blended = YCoCgToRgb(lerp(clipped, center, influence));
