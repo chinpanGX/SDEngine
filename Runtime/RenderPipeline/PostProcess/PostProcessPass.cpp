@@ -73,6 +73,7 @@ namespace SDEngine::RenderPipeline
                                                           .history = state.taa_inputs.history,
                                                           .input_width = scene_width,
                                                           .input_height = scene_height,
+                                                          .jitter = state.upscale_jitter,
                                                           .frame_influence = state.taa_inputs.frame_influence});
         }
         else if (state.taa_inputs.history != nullptr)

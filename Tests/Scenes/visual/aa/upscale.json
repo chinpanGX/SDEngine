@@ -36,7 +36,8 @@
         "off",
         "off"
       ],
-      "expect": "within"
+      "expect": "within",
+      "tolerance": "visual_test.response.upscale_within"
     },
     {
       "region": "fence",
@@ -49,7 +50,8 @@
         "off",
         "off"
       ],
-      "expect": "within"
+      "expect": "within",
+      "tolerance": "visual_test.response.upscale_within"
     },
     {
       "region": "edge",
@@ -62,7 +64,8 @@
         "off",
         "off"
       ],
-      "expect": "within"
+      "expect": "within",
+      "tolerance": "visual_test.response.upscale_within"
     },
     {
       "region": "lines",

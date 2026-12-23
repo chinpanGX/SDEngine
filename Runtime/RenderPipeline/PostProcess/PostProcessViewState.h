@@ -141,6 +141,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<IUpscaler> upscaler;
         uint32_t upscale_input_width = 0;
         uint32_t upscale_input_height = 0;
+        // このフレームの射影に掛けたジッタ（内部解像度の画素の単位）。アップスケーラがサンプルの位置を求める。
+        Float2 upscale_jitter = {};
 
         // カメラ。呼び出し側が AddPostProcessPasses
         // の前に毎フレーム入れる（被写界深度、モーションブラー、パニーニ投影）。

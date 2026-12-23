@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "Core/Math.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderPipeline/Upscale/UpscalerKind.h"
 
@@ -19,6 +20,8 @@ namespace SDEngine::RenderPipeline
         TemporalHistory* history = nullptr;
         uint32_t input_width = 0;
         uint32_t input_height = 0;
+        // このフレームの射影に掛けたジッタ（内部解像度の画素の単位）。描いた点はこの分だけずれている。
+        Float2 jitter = {};
         // 現在のフレームを混ぜる割合（TAA と同じ）。
         float frame_influence = 0.1f;
     };
