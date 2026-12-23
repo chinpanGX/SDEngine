@@ -66,6 +66,7 @@ public partial class MainWindow : Window
     /// <summary>選択。Hierarchy、Scene View、Inspector で共有する。</summary>
     public SelectionService Selection { get; } = new();
 
+    /// <param name="editorProject">開くプロジェクト。</param>
     /// <param name="panels">登録したパネル。</param>
     /// <param name="connection">ランタイムの起動と接続の管理。窓が閉じるときに閉じる。始めるのは呼ぶ側。</param>
     /// <param name="logs">ログの置き場。ランタイムのログと、エディタ自身の警告が入る。</param>
@@ -74,14 +75,14 @@ public partial class MainWindow : Window
     /// <exception cref="IOException">テスト用のシーンのファイルが読めないとき。</exception>
     /// <exception cref="SceneYamlException">テスト用のシーンのファイルが、シーンのファイルの形でないとき。</exception>
     public MainWindow(
-        EditorSettingsPaths paths, RuntimeConnectionManager connection, PanelCatalog panels, LogStore logs, TestSceneOptions? testScene = null)
+        EditorSettingsPaths paths, EditorProject editorProject, RuntimeConnectionManager connection, PanelCatalog panels, LogStore logs,
+        TestSceneOptions? testScene = null)
     {
         _connection = connection;
         _logs = logs;
-        // リポジトリの直下は、型情報を読む前に探す。スクリプトの型の置き場と、アセットの組み立てで同じ値を使う。
-        var repositoryRoot = AssetServices.FindRepositoryRoot();
+        var projectRoot = editorProject.Root;
         // スクリプトの型は、前のビルドが書いた分を読む。このセッションのビルドで増えた型は、次の起動から出る。
-        var schema = SchemaDocument.Load(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"), repositoryRoot);
+        var schema = SchemaDocument.Load(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"), projectRoot);
         // Scene View。作成メニューの位置が、そのカメラの記録を使うので、先に作る。
         var sceneView = new SceneViewViewModel(Selection, connection.Channel);
         var gameView = new SDEngine.Editor.Core.GameView.GameViewViewModel(connection.Channel, paths.GameViewFile);
@@ -101,7 +102,7 @@ public partial class MainWindow : Window
         // Console:LogStore につなぐ。パネルを閉じても、ログは持ち続ける。
         var console = new ConsoleViewModel();
         console.Attach(logs);
-        var assets = new AssetServices(repositoryRoot, schema, testScene, logs, DirtyAssets, Scene, UndoStack, connection.Channel, WriteWarning);
+        var assets = new AssetServices(projectRoot, schema, testScene, logs, DirtyAssets, Scene, UndoStack, connection.Channel, WriteWarning);
         // Inspector:シーンと選択と Undo の履歴につなぐ。型情報は、ビルドで出力にコピーした schema.json から読む。
         // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。型情報は、メニュー（GameObject の作成の項目）より前に読む。
         _inspector = new InspectorViewModel(
@@ -123,7 +124,7 @@ public partial class MainWindow : Window
         // シーンの保存と読み込み:File メニューの New Scene、Open Scene、Save、Save As と、終了時の保存確認。
         // Save は、シーンと一緒に未保存のアセット（Profile）もすべて書く。別のシーンに替えたら、ランタイムへ全体を送り直す。
         var serializer = new SceneSerializer(schema, database: assets.Database);
-        var dialogs = new WpfSceneDialogs(this, repositoryRoot);
+        var dialogs = new WpfSceneDialogs(this, projectRoot);
         var saveService = new SaveService(Scene, serializer, DirtyAssets, dialogs, assets.Database);
         var guard = new UnsavedChangesGuard(Scene, DirtyAssets, dialogs, saveService);
         _sceneFiles = new SceneFileCommands(Scene, serializer, saveService, guard, dialogs, UndoStack, Selection, assets.Database);
@@ -156,13 +157,13 @@ public partial class MainWindow : Window
         new ShortcutDispatcher(_shortcuts, WriteWarning).Attach(_runtime.Events);
         var project = new ProjectServices(
             this, assets, Scene, UndoStack, schema, prefabStage, _sceneFiles, shellCommands, _inspector, _hierarchy, logs, paths.ProjectFile, WriteWarning);
-        // アセットの読み直しの知らせは、リポジトリが無くても受ける。
+        // アセットの読み直しの知らせは、プロジェクトが無くても受ける。
         new AssetReloadedHandler().Attach(_runtime.Events);
-        if (repositoryRoot is not null && assets.Database is { } watched
-            && Directory.Exists(Path.Combine(repositoryRoot, watched.AssetsFolder)))
+        if (projectRoot is not null && assets.Database is { } watched
+            && Directory.Exists(Path.Combine(projectRoot, watched.AssetsFolder)))
         {
             _watch = new ProjectWatch(
-                this, repositoryRoot, watched, assets, project, saveService, prefabStage, _hierarchy, _sync.Session, playback,
+                this, projectRoot, editorProject.EngineSourceRoot, watched, assets, project, saveService, prefabStage, _hierarchy, _sync.Session, playback,
                 connection, console, UndoStack, logs, uiContext);
         }
         // Rendering Debugger:ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
@@ -199,6 +200,12 @@ public partial class MainWindow : Window
         SetBinding(TitleProperty, new Binding(nameof(WindowTitleViewModel.Title)) { Source = _title });
         BindShortcuts(_shortcuts);
         BindFileMenuGestures(viewModel.Menu);
+    }
+
+    /// <summary>シーンを開く。開けないときは、Console と画面に理由を出し、今のシーンのまま続ける。</summary>
+    public void OpenScene(string path)
+    {
+        _sceneFiles.OpenPath(path);
     }
 
     // UI テスト用の入口を、窓の上の端に足す。起動の引数で頼まれたときだけ足す。
