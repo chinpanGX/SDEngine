@@ -33,4 +33,4 @@ namespace SDEngine::TestScenes
     Result<TestSceneImage> RenderAnimationPose(Rhi::Device& device, const TestSceneRequest& request);
     // --scene に .scene のパスを渡したときに開く、テストシーンでないシーン。
     Result<TestSceneImage> RenderSceneFile(Rhi::Device& device, const TestSceneRequest& request);
-} // namespace SDEngine::TestScenes
+}

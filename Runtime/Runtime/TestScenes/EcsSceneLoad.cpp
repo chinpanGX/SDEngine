@@ -53,7 +53,7 @@ namespace SDEngine::TestScenes
             }
             return found;
         }
-    } // namespace
+    }
 
     EcsSceneRun::EcsSceneRun(Rhi::Device& device, const TestSceneRequest& request, const EcsSceneOptions& options)
         : device(device), request(request), options(options), width(request.width != 0 ? request.width : options.width),
@@ -256,4 +256,4 @@ namespace SDEngine::TestScenes
         Scene::UpdateTransforms(this->scene);
         return {};
     }
-} // namespace SDEngine::TestScenes
+}

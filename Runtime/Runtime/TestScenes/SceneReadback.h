@@ -35,4 +35,4 @@ namespace SDEngine::TestScenes
                                                 std::span<const RenderPipeline::GpuModel> models,
                                                 RenderPipeline::MaterialCache& materials,
                                                 const TestSceneRequest& request, uint32_t width, uint32_t height);
-} // namespace SDEngine::TestScenes
+}

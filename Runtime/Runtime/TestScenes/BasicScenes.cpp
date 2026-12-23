@@ -260,7 +260,7 @@ namespace SDEngine::TestScenes
             uploader.Collect();
             return TestSceneImage{.width = SIZE, .height = SIZE, .pixels = std::move(*pixels)};
         }
-    } // namespace
+    }
 
     Result<TestSceneImage> RenderTriangle(Rhi::Device& device, const TestSceneRequest& request)
     {
@@ -291,4 +291,4 @@ namespace SDEngine::TestScenes
     {
         return RenderTexturedQuadWith(device, request, Rhi::POINT_SAMPLER_INDEX);
     }
-} // namespace SDEngine::TestScenes
+}

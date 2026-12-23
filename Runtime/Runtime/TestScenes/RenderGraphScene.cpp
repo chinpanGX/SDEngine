@@ -277,7 +277,7 @@ namespace SDEngine::TestScenes
             }
             return DrawRenderGraphScene(device, request, invert, *resources);
         }
-    } // namespace
+    }
 
     Result<TestSceneImage> RenderRenderGraph(Rhi::Device& device, const TestSceneRequest& request)
     {
@@ -288,4 +288,4 @@ namespace SDEngine::TestScenes
     {
         return RenderRenderGraphWith(device, request, false);
     }
-} // namespace SDEngine::TestScenes
+}

@@ -178,7 +178,7 @@ namespace SDEngine::TestScenes
                                    .default_volume_profile = "test_time_of_day_exposure.volumeprofile",
                                    .is_stopped = true});
         }
-    } // namespace
+    }
 
     Result<TestSceneImage> RenderTimeOfDayExposure000(Rhi::Device& device, const TestSceneRequest& request)
     {
@@ -217,7 +217,7 @@ namespace SDEngine::TestScenes
                                    .ambient = {0.25f, 0.27f, 0.32f},
                                    .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample"});
         }
-    } // namespace
+    }
 
     Result<TestSceneImage> RenderToonUpperBody(Rhi::Device& device, const TestSceneRequest& request)
     {
@@ -308,4 +308,4 @@ namespace SDEngine::TestScenes
              .volume_profile = profile_reference,
              .post_process_from_scene_volumes = true});
     }
-} // namespace SDEngine::TestScenes
+}

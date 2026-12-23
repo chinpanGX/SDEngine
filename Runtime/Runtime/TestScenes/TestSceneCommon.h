@@ -100,4 +100,4 @@ namespace SDEngine::TestScenes
     // 差し替えがあればそれを、無ければ exe の場所から上へたどって SDEngine.slnx のあるフォルダの Tests/Data
     // を返す。
     std::filesystem::path FindTestDataDirectory();
-} // namespace SDEngine::TestScenes
+}

@@ -186,4 +186,4 @@ namespace SDEngine::TestScenes
         std::optional<Scene::Entity> demo_character;
         std::vector<Quaternion> first_bone_rotations;
     };
-} // namespace SDEngine::TestScenes
+}

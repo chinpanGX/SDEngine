@@ -41,7 +41,7 @@ namespace SDEngine::TestScenes
                                    .volume_profile = volume_profile,
                                    .post_process_from_scene_volumes = true});
         }
-    } // namespace
+    }
 
     Result<TestSceneImage> RenderTaa(Rhi::Device& device, const TestSceneRequest& request)
     {
@@ -67,4 +67,4 @@ namespace SDEngine::TestScenes
         return RenderPostProcessChartScene(device, request, "test_pp_white_balance.scene",
                                            "Tests/Data/VolumeProfile/test_pp_white_balance.volumeprofile");
     }
-} // namespace SDEngine::TestScenes
+}

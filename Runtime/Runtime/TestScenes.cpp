@@ -58,8 +58,8 @@ namespace SDEngine::TestScenes
 
         // 要素の数を多く書くと、名前が空で関数が無い要素が黙って残る。
         static_assert(std::ranges::none_of(TEST_SCENES, [](const TestScene& scene) { return scene.name.empty(); }));
-    } // namespace
-} // namespace SDEngine::TestScenes
+    }
+}
 
 namespace SDEngine
 {

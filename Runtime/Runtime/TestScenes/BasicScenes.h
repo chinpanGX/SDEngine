@@ -16,4 +16,4 @@ namespace SDEngine::TestScenes
     Result<TestSceneImage> RenderTexturedQuadAdjust(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderRenderGraph(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderRenderGraphOff(Rhi::Device& device, const TestSceneRequest& request);
-} // namespace SDEngine::TestScenes
+}

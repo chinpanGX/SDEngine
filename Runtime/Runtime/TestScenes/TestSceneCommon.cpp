@@ -39,4 +39,4 @@ namespace SDEngine::TestScenes
         }
         return std::filesystem::path("Tests") / "Data";
     }
-} // namespace SDEngine::TestScenes
+}

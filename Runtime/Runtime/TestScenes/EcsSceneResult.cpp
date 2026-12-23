@@ -53,7 +53,7 @@ namespace SDEngine::TestScenes
             }
             return max_degrees;
         }
-    } // namespace
+    }
 
     Result<TestSceneImage> RenderEcsScene(Rhi::Device& device, const TestSceneRequest& request,
                                           const EcsSceneOptions& options)
@@ -301,4 +301,4 @@ namespace SDEngine::TestScenes
                               .linear_rgb = std::move(linear_rgb),
                               .linear_frames = std::move(this->linear_frames)};
     }
-} // namespace SDEngine::TestScenes
+}

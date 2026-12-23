@@ -52,7 +52,7 @@ namespace SDEngine::TestScenes
             }
             return static_cast<uint8_t>(std::lround(std::min(value, 1.0f) * 255.0f));
         }
-    } // namespace
+    }
 
     // Scene Color（Rgba16Float）を、掛けてあった露出係数で割って、露出前の線形の RGB（float 3 つ）に戻す。
     // 露出の状態が無い（ポストプロセスを通らない）ときは割らない。バイト数が足りないときは空を返す。
@@ -255,4 +255,4 @@ namespace SDEngine::TestScenes
                             settings.seed, *request.path_tracer));
         return pixels;
     }
-} // namespace SDEngine::TestScenes
+}

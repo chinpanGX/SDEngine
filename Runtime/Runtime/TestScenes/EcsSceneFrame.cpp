@@ -55,7 +55,7 @@ namespace SDEngine::TestScenes
             transform.local_position.y += motion[1];
             transform.local_position.z += motion[2];
         }
-    } // namespace
+    }
 
     Result<void> EcsSceneRun::AdvanceScene(uint32_t frame)
     {
@@ -311,4 +311,4 @@ namespace SDEngine::TestScenes
         }
         return {};
     }
-} // namespace SDEngine::TestScenes
+}
