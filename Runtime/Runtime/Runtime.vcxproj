@@ -70,6 +70,11 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="AllocationOperators.cpp" />
     <ClCompile Include="CommandLine.cpp" />
+    <ClCompile Include="CommandLineSceneArguments.cpp" />
+    <ClCompile Include="CommandLineRenderSettings.cpp" />
+    <ClCompile Include="CommandLineProcessArguments.cpp" />
+    <ClCompile Include="CommandLineChecks.cpp" />
+    <ClCompile Include="DebugWidgetArguments.cpp" />
     <ClCompile Include="DemoRunStats.cpp" />
     <ClCompile Include="ImageComparison.cpp" />
     <ClCompile Include="VariantComparison.cpp" />
@@ -113,6 +118,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="CommandLine.h" />
+    <ClInclude Include="CommandLineArguments.h" />
+    <ClInclude Include="DebugWidgetArguments.h" />
     <ClInclude Include="DemoRunStats.h" />
     <ClInclude Include="ScriptTimeOfDayFields.h" />
     <ClInclude Include="App\AppCommon.h" />
