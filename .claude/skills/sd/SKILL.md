@@ -27,15 +27,7 @@ argument-hint: "<build|test|editor|runtime|docs> [Debug|Release] [-NoBuild] [-Pr
 | `runtime` | ビルド済みの Runtime.exe を実行する | 同上 |
 | `docs` | `work/index.md` を更新して、docs を検査する | なし |
 
-## 言葉で頼まれたとき
-
-| 言われたこと | 実行するもの |
-|---|---|
-| 「ビルドして」 | `build` |
-| 「テストして」「検証して」 | `test`（完了を宣言する前は、Debug と Release の両方） |
-| 「エディタを起動して」「立ち上げて」 | `editor` |
-| 「Runtime を実行して」 | `runtime`（無ければ先に `build`） |
-| 「docs を検査して」 | `docs` |
+完了を宣言する前の `test` は、Debug と Release の両方で実行する。`runtime` は、exe が無ければ先に `build` を実行する。
 
 ## 注意
 

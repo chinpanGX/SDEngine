@@ -1,6 +1,6 @@
 ---
 name: clean-branches
-description: main にマージ済みのローカルブランチを Tools/Clean-Branches.ps1 で消す。worktree は消さない（D-PH-43）。「マージ済みのブランチを消して」「ブランチを掃除して」「worktree を片付けて」と言われたとき、または /clean-branches と呼ばれたときに使う。
+description: main にマージ済みのローカルブランチを Tools/Clean-Branches.ps1 で消す。worktree は消さない。「マージ済みのブランチを消して」「ブランチを掃除して」「worktree を片付けて」と言われたとき、または /clean-branches と呼ばれたときに使う。
 ---
 
 # clean-branches: マージ済みのブランチを消す
@@ -20,5 +20,5 @@ description: main にマージ済みのローカルブランチを Tools/Clean-B
 
 ## 注意
 
-- worktree は消さない。実装用の 4 つ（`C:\Work\SDEngine-impl`〜`impl4`）は使い回す（D-PH-43）。ほかの worktree（herdr など）は、頼まれたときだけ触る。
+- worktree は消さない。実装用の 4 つ（`C:\Work\SDEngine-impl`〜`impl4`）は使い回す。ほかの worktree（herdr など）は、頼まれたときだけ触る。
 - `git branch -D`（強制）は使わない。マージしていないブランチは消さない。
