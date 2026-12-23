@@ -30,10 +30,23 @@ namespace SDEngine::RenderPipeline
         uint32_t write_index = 0; // このフレームで書く側（color の添字）
         uint32_t width = 0;
         uint32_t height = 0;
-        // ジッタの列の番号（フレームごとに 1 進める。GetHaltonJitter に渡す）。
+        // ジッタの列の番号（フレームごとに 1 進める。GetHaltonJitter に渡す）。履歴を捨てても戻さない。
         uint32_t frame_index = 0;
         bool valid = false;
         // 前のフレームの履歴を、TAA ではなく SSR History Copy（AA None）が書いたか。TAA は使わずに捨てる。
         bool ssr_copy = false;
+
+        // 今の履歴に積んだフレームの数。履歴を捨てたあとは 1 から数え直す（frame_index は戻らないので使えない）。
+        uint32_t accumulated_frames = 0;
+
+        // 履歴を書くパスを足したあとに呼ぶ。読む側と書く側を入れ替え、ジッタの列を 1 つ進める。
+        void Advance() noexcept
+        {
+            // valid を true にする前に数える（捨てた履歴に書いたフレームが 1 枚目になる）。
+            this->accumulated_frames = this->valid ? this->accumulated_frames + 1 : 1;
+            this->write_index ^= 1u;
+            ++this->frame_index;
+            this->valid = true;
+        }
     };
 }

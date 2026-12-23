@@ -992,9 +992,15 @@ namespace SDEngine::RenderPipeline
             view.temporal_history->ssr_copy = false;
             this->active_post->taa_inputs.history = view.temporal_history;
             // Freeze Jitter のときは 0 にする（TAA は掛け続ける。ジッタが原因のちらつきかを切り分ける）。
+            // アップスケールするときだけ列を長くする（出力の 1 画素に落ちるサンプルが、面積の比だけ減るため）。
+            const uint32_t jitter_sequence_length =
+                view.IsUpscaling()
+                    ? GetUpscaleJitterSequenceLength(view.width, view.height, view.output_width, view.output_height)
+                    : JITTER_SEQUENCE_LENGTH;
             frame.jitter = GetPostTaaDebugSettings().freeze_jitter
                                ? Float2{0.0f, 0.0f}
-                               : GetHaltonJitter(view.temporal_history->frame_index);
+                               : GetHaltonJitter(view.temporal_history->frame_index, jitter_sequence_length);
+            this->active_post->upscale_jitter = frame.jitter;
             frame.jittered_view_projection =
                 Multiply(view.camera->GetViewMatrix(),
                          ApplyJitter(view.camera->GetProjectionMatrix(aspect), frame.jitter, view.width, view.height));

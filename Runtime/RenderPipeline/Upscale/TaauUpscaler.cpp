@@ -54,7 +54,8 @@ namespace SDEngine::RenderPipeline
                                                               .final_state = Rhi::ResourceState::RenderTarget};
         m_State = &state;
         m_Inputs = inputs;
-        m_HistoryValid = history.valid;
+        // Advance はグラフの実行より先に走るので、進める前の数を控える（実行のときに履歴から読むと 1 多い）。
+        m_HistoryFrames = history.valid ? history.accumulated_frames : 0;
         m_Output = graph.ImportTexture("TAAU Output", description);
         graph.SetImportedTexture(m_Output, *history.color[history.write_index]);
         m_History = {};
@@ -93,16 +94,16 @@ namespace SDEngine::RenderPipeline
                 values[4] = s.exposure_state->GetSrvIndex();
                 values[5] = output.width;
                 values[6] = output.height;
-                values[7] = m_HistoryValid ? 1u : 0u;
+                values[7] = m_HistoryFrames;
                 values[8] = std::bit_cast<uint32_t>(m_Inputs.frame_influence);
                 values[9] = m_Inputs.input_width;
                 values[10] = m_Inputs.input_height;
+                values[11] = std::bit_cast<uint32_t>(m_Inputs.jitter.x);
+                values[12] = std::bit_cast<uint32_t>(m_Inputs.jitter.y);
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });
-        history.write_index ^= 1u;
-        ++history.frame_index;
-        history.valid = true;
+        history.Advance();
         return m_Output;
     }
 }

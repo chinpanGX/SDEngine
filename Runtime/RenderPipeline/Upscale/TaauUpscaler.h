@@ -48,6 +48,6 @@ namespace SDEngine::RenderPipeline
         UpscaleInputs m_Inputs;
         RenderGraph::TextureHandle m_History;
         RenderGraph::TextureHandle m_Output;
-        bool m_HistoryValid = false;
+        uint32_t m_HistoryFrames = 0;
     };
 }
