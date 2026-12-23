@@ -33,7 +33,6 @@ using SDEngine.Editor.Layout;
 using SDEngine.Editor.Scene;
 using SDEngine.Editor.Platform;
 using SDEngine.Editor.Registration;
-using SDEngine.Editor.SceneView;
 using SDEngine.Editor.Shell;
 using SDEngine.Editor.Themes;
 
