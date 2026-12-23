@@ -4,6 +4,8 @@
 #   - Every Runtime/EditorLink/Gizmo*.cpp must be 400 lines or fewer (NFR-14)
 #   - Every Runtime/Runtime/CommandLine*.cpp must be 400 lines or fewer, each function 150 lines or fewer,
 #     and must not use DebugPanels
+#   - Runtime/Runtime/TestScenes.cpp and every Runtime/Runtime/TestScenes/*.cpp must be 400 lines or fewer,
+#     each function 150 lines or fewer
 # Run: pwsh -NoProfile -File Tests/Check-SourceSize.ps1 [-Root <repository root>]
 # Exit code: 0 = passed, 1 = a file or a function is too long, or parsing uses DebugPanels
 param(
@@ -54,6 +56,8 @@ function Add-LongFunctions([string]$path, [string]$label) {
 $splitFiles = @(
     , @('Runtime/Runtime', 'CommandLine*.cpp')
     , @('Runtime/RenderPipeline', 'Deferred*.cpp')
+    , @('Runtime/Runtime', 'TestScenes.cpp')
+    , @('Runtime/Runtime/TestScenes', '*.cpp')
 )
 foreach ($entry in $splitFiles) {
     foreach ($f in Get-ChildItem -LiteralPath (Join-Path $Root $entry[0]) -Filter $entry[1]) {

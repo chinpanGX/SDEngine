@@ -34,7 +34,7 @@ namespace
     namespace Scn = SDEngine::Scene;
 
     // Sponza のシーンの光の向きと色、カメラの位置と向きは、基準の画像を作ったときのシーンの定義
-    // （TestScenes.cpp の RenderSponza が持っていた値）と同じにする。
+    // （TestScenes/EcsScenes.cpp の RenderSponza が持っていた値）と同じにする。
     constexpr SDEngine::Float3 CAMERA_EYE = {-11.0f, 2.0f, 0.5f};
     constexpr SDEngine::Float3 CAMERA_TARGET = {10.0f, 2.8f, 0.0f};
     constexpr SDEngine::Float3 LIGHT_TO_LIGHT = {0.3f, 0.9f, 0.3f};

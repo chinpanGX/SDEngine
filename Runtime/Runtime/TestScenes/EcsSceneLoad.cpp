@@ -1,0 +1,259 @@
+#include "Runtime/TestScenes/EcsSceneRun.h"
+
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "Asset/PrefabExpander.h"
+#include "Core/Guid.h"
+#include "Core/Log.h"
+#include "Core/StringConversion.h"
+#include "RenderPipeline/Volume/VolumeProfileLoader.h"
+#include "Runtime/DemoRunStats.h"
+#include "Runtime/HeadlessAssetScan.h"
+#include "Runtime/ScriptTimeOfDayFields.h"
+#include "Scene/Animator.h"
+#include "Scene/AnimatorSystem.h"
+#include "Scene/NamedFieldAccess.h"
+#include "Scene/SceneLoader.h"
+#include "Scene/SystemRegistry.h"
+#include "Scene/SystemSchedule.h"
+#include "Scene/TransformSystem.h"
+
+namespace SDEngine::TestScenes
+{
+    namespace
+    {
+        // --frame-stats でボーンの変化を測るエンティティ。ClipKeyInput を持つ Animator、無ければ最初の Animator。
+        std::optional<Scene::Entity> FindDemoCharacter(Scene::Scene& scene)
+        {
+            std::optional<Scene::Entity> found;
+            // ClipKeyInput はプロジェクトのスクリプトの型なので、C++ の型ではなく名前で引く。
+            std::vector<Scene::Entity> key_input_entities;
+            Scene::CollectWithComponent(scene, "ClipKeyInput", key_input_entities);
+            for (const Scene::Entity& entity : key_input_entities)
+            {
+                if (entity.Has<Scene::Animator>())
+                {
+                    found = entity;
+                    break;
+                }
+            }
+            if (!found)
+            {
+                scene.ForEach<Scene::Animator>([&found](Scene::Entity entity) {
+                    if (!found)
+                    {
+                        found = entity;
+                    }
+                });
+            }
+            return found;
+        }
+    } // namespace
+
+    EcsSceneRun::EcsSceneRun(Rhi::Device& device, const TestSceneRequest& request, const EcsSceneOptions& options)
+        : device(device), request(request), options(options), width(request.width != 0 ? request.width : options.width),
+          height(request.height != 0 ? request.height : options.height),
+          upscaling(request.render_scale && RenderPipeline::IsUpscaling(*request.render_scale)),
+          internal_size(this->upscaling ? RenderPipeline::ComputeInternalResolution({this->width, this->height},
+                                                                                    *request.render_scale)
+                                        : RenderPipeline::Uint2{this->width, this->height}),
+          extract(GetRenderExtractContext())
+    {
+    }
+
+    EcsSceneRun::~EcsSceneRun()
+    {
+        // 呼び出し元に残さないよう、どの終わり方でも外す。途中の段で失敗して終わるときも、ここを通る。
+        this->extract.models = nullptr;
+        Scene::SetAnimationProvider(nullptr);
+        this->extract.selection.clear();
+        this->extract.scene = {};
+    }
+
+    Result<void> EcsSceneRun::Load()
+    {
+        const std::filesystem::path data_directory = FindTestDataDirectory();
+        const std::filesystem::path scene_path =
+            this->request.scene_file
+                ? *this->request.scene_file
+                : data_directory.parent_path() / "Scenes" / std::filesystem::path(this->options.scene_file);
+        std::ifstream scene_stream(scene_path, std::ios::binary);
+        if (!scene_stream)
+        {
+            LogError(std::format("シーンのファイルを開けない: {}", ToUtf8(scene_path.wstring())));
+            return std::unexpected(E_FAIL);
+        }
+        const std::string scene_text((std::istreambuf_iterator<char>(scene_stream)), std::istreambuf_iterator<char>());
+
+        // GUID の表（Sponza の .meta）と、シーンの ECS。表のパスは project_root からの相対。
+        // 走査のフォルダ: --project-dir があれば <根>/Assets、無ければシーンごとの既定。どちらも --asset-root
+        // （根の中のものだけ）を足す。
+        const HeadlessAssetScan asset_scan =
+            ResolveHeadlessAssetScan({.project_dir = this->request.project_dir,
+                                      .data_directory = data_directory,
+                                      .repo_asset_folder = this->options.repo_asset_folder,
+                                      .extra_repo_asset_folder = this->options.extra_repo_asset_folder,
+                                      .asset_folder = this->options.asset_folder,
+                                      .asset_roots = this->request.asset_roots});
+        this->project_root = asset_scan.root;
+        this->repo_root =
+            this->request.project_dir ? *this->request.project_dir : data_directory.parent_path().parent_path();
+        for (const std::filesystem::path& root : asset_scan.ignored_roots)
+        {
+            LogWarning(std::format("--asset-root が{}の外（無視する）: {}",
+                                   this->request.project_dir ? "プロジェクト" : "テストデータ", root.generic_string()));
+        }
+        if (!asset_scan.folders.empty())
+        {
+            this->registry.Scan(this->project_root, asset_scan.folders);
+        }
+        const Asset::PrefabTextSource prefabs = Asset::MakePrefabTextSource(this->registry, this->project_root);
+        // スクリプトの DLL は、シーンごとの走査先に関係なく、起動のときにリポジトリの根から読む。そのため、
+        // スクリプトの .h の GUID も、シーンごとの表に無ければ、同じ根のスクリプトのフォルダから引く。
+        // テストデータだけを走査するシーンでも、プロジェクトのスクリプトのコンポーネントを読めるようにする。
+        Asset::AssetRegistry script_registry;
+        script_registry.Scan(this->repo_root, "Assets/Scripts");
+        const Asset::ScriptTypeSource scene_scripts = Asset::MakeScriptTypeSource(this->registry);
+        const Asset::ScriptTypeSource project_scripts = Asset::MakeScriptTypeSource(script_registry);
+        const Asset::ScriptTypeSource scripts = [&](std::string_view guid_text) {
+            auto type_name = scene_scripts(guid_text);
+            return type_name ? type_name : project_scripts(guid_text);
+        };
+        if (const auto loaded = Scene::LoadSceneYaml(this->scene, scene_text, prefabs, scripts); !loaded)
+        {
+            LogError(
+                std::format("シーンのファイルを読めない（{} 行目）: {}", loaded.error().line, loaded.error().message));
+            return std::unexpected(E_FAIL);
+        }
+        if (this->request.fixed_time_of_day)
+        {
+            Scene::SetFixedFloatField(this->scene, TimeOfDayFields::COMPONENT, TimeOfDayFields::TIME,
+                                      *this->request.fixed_time_of_day);
+        }
+        const auto schedule = Scene::BuildSchedule(Scene::SystemRegistry::Get().GetSystems());
+        if (!schedule)
+        {
+            LogError(std::format("システムの順番を決められない: {}", schedule.error().message));
+            return std::unexpected(E_FAIL);
+        }
+        this->system_runner.emplace(*schedule);
+        this->extract.volume_profiles = nullptr;
+        if (!this->options.volume_profile.empty())
+        {
+            auto profile = RenderPipeline::LoadVolumeProfile(this->repo_root /
+                                                             std::filesystem::path(this->options.volume_profile));
+            if (!profile)
+            {
+                LogError(std::format("Volume Profile を読めない（{} 行目）: {}", profile.error().line,
+                                     profile.error().message));
+                return std::unexpected(E_FAIL);
+            }
+            // Volume の m_Profile はパスか GUID（エディタで保存したシーンは GUID）。表にあれば GUID でも引く。
+            const std::optional<Asset::AssetGuid> guid = this->registry.FindGuid(this->options.volume_profile);
+            // extract はこの関数より長く残るので、Profile は関数に持たせる。
+            this->extract.volume_profiles = [reference = std::string(this->options.volume_profile),
+                                             guid_text = guid ? guid->ToString() : std::string(),
+                                             loaded = std::make_shared<const RenderPipeline::VolumeProfile>(
+                                                 std::move(*profile))](std::string_view asked) {
+                return asked == reference || (!guid_text.empty() && asked == guid_text) ? loaded.get() : nullptr;
+            };
+        }
+        // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
+        this->extract.scene.ambient = this->options.ambient;
+        // --volume-profile があれば、シーンごとの既定の代わりに、その Profile
+        // を敷く（相対ならリポジトリの根から）。
+        if (this->request.volume_profile || !this->options.default_volume_profile.empty())
+        {
+            const std::filesystem::path profile_path =
+                this->request.volume_profile
+                    ? this->repo_root / *this->request.volume_profile
+                    : (this->options.default_volume_profile_from_repo ? this->repo_root
+                                                                      : data_directory / "VolumeProfile") /
+                          std::filesystem::path(this->options.default_volume_profile);
+            auto loaded = RenderPipeline::LoadVolumeProfile(profile_path, &this->registry);
+            if (!loaded)
+            {
+                LogError(std::format("Volume Profile を読めない（{} 行目）: {}", loaded.error().line,
+                                     loaded.error().message));
+                return std::unexpected(E_FAIL);
+            }
+            this->volume_profile.emplace(std::move(*loaded));
+            this->volume_manager.SetDefaultProfile(&*this->volume_profile);
+        }
+        this->extract.scene.uniform_environment = this->options.uniform_environment;
+        // エディタ用の表示。選択アウトラインを描くエンティティは、引数があればそれ、無ければ既定。
+        this->overlay_enabled = this->request.editor_overlay || this->options.always_editor_overlay;
+        this->extract.selection.clear();
+        if (this->overlay_enabled)
+        {
+            if (!this->request.selection.empty())
+            {
+                this->extract.selection = this->request.selection;
+            }
+            else if (const auto guid = Guid::Parse(this->options.default_selection))
+            {
+                this->extract.selection.push_back(*guid);
+            }
+        }
+        return {};
+    }
+
+    Result<void> EcsSceneRun::PrepareFrames()
+    {
+        // --animation-time: 全 Animator をこの秒の姿勢にして、時間を進めない（--play が無ければ Stopped で回す）。
+        if (this->request.animation_time)
+        {
+            Scene::ApplyAnimatorPoses(this->scene, *this->request.animation_time);
+        }
+        this->is_playing = !this->options.is_stopped && (this->request.play || !this->request.animation_time);
+        // --animation-time と --frames 2 以上: 1 フレーム目は姿勢のまま止め、2 フレーム目から Play で進める
+        // （「その秒」と「1 フレーム後」を並べて撮る）。
+        this->play_after_pose = this->request.animation_time && this->request.frame_count >= 2;
+        // --day-length と --fixed-delta: 時刻をフレーム番号から数え直す。フレーム 0 は始めの時刻（経過時間 0）、
+        // フレーム k は始めから k 回進めた時刻。float を毎フレーム足すと誤差が溜まり、1 日の終わりで 0 に戻る。
+        this->counts_time_of_day = this->request.day_length > 0.0f && this->request.fixed_delta.has_value();
+        if (this->request.day_length > 0.0f)
+        {
+            Scene::CollectWithComponent(this->scene, TimeOfDayFields::COMPONENT, this->clocks);
+            for (const Scene::Entity& clock : this->clocks)
+            {
+                Scene::WriteFloatField(clock, TimeOfDayFields::COMPONENT, TimeOfDayFields::DAY_LENGTH,
+                                       this->request.day_length);
+                this->day_start_times.push_back(
+                    Scene::ReadFloatField(clock, TimeOfDayFields::COMPONENT, TimeOfDayFields::TIME).value_or(0.0f));
+            }
+        }
+        // --frame-stats: フレームごとに Final の入力を数え、GPU の完了を待って読む。記録は先に確保する。
+        if (this->request.demo_run_stats != nullptr)
+        {
+            auto root = Report(Rhi::RootSignature::Create(this->device), "ルートシグネチャを作れない");
+            if (!root)
+            {
+                return std::unexpected(root.error());
+            }
+            this->statistics_root = std::move(*root);
+            auto statistics =
+                Report(RenderPipeline::FrameStatistics::Create(this->device, *this->heap, *this->statistics_root),
+                       "フレームの統計を作れない");
+            if (!statistics)
+            {
+                return std::unexpected(statistics.error());
+            }
+            this->frame_statistics = std::move(*statistics);
+            this->request.demo_run_stats->frames.clear();
+            this->request.demo_run_stats->frames.reserve(this->request.frame_count);
+            this->demo_character = FindDemoCharacter(this->scene);
+            // Humanoid のボーンは 55 個まで。余裕を持って確保する。
+            this->first_bone_rotations.reserve(128);
+        }
+        // Transform System より前に動くシステム（Orbit
+        // Camera）が、最初のフレームでもワールドの行列を読めるようにする。
+        Scene::UpdateTransforms(this->scene);
+        return {};
+    }
+} // namespace SDEngine::TestScenes
