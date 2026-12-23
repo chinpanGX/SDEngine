@@ -771,8 +771,6 @@ namespace SDEngine
             // true なら、default_volume_profile をリポジトリ直下からの相対で読む（Assets/Settings/ の Default
             // Profile）。
             bool default_volume_profile_from_repo = false;
-            // true なら、最後のフレームの空の環境光の SH9 の L0 の係数を読み戻してログに出す（夜の環境光の記録）。
-            bool log_ambient_sh9 = false;
             // シーンの Volume が指す Volume Profile（リポジトリ直下からの相対。Volume の m_Profile と同じ文字列）。
             // 空なら、Volume は Profile 無しで描く（今までの画像を変えない）。
             std::string_view volume_profile;
@@ -1329,18 +1327,6 @@ namespace SDEngine
             {
                 return std::unexpected(readback.error());
             }
-            // SH9 の先頭の float4（L0 の係数）だけを受ける。
-            std::unique_ptr<Rhi::ReadbackBuffer> sh9_readback;
-            if (options.log_ambient_sh9)
-            {
-                auto created = Report(Rhi::ReadbackBuffer::CreateForBuffer(device, sizeof(float) * 4),
-                                      "SH9 の読み戻しのバッファを作れない");
-                if (!created)
-                {
-                    return std::unexpected(created.error());
-                }
-                sh9_readback = std::move(*created);
-            }
             auto pool = Report(RenderGraph::TransientResourcePool::Create(device, **heap), "プールを作れない");
             if (!pool)
             {
@@ -1709,10 +1695,6 @@ namespace SDEngine
                         // 読み戻しの複写はヘッドレスだけの作業なので、フレームの最後のタイムスタンプのあとに置く。
                         (*timer)->EndFrame(commands);
                         commands.CopyTextureToReadback(**target, **readback);
-                        if (sh9_readback)
-                        {
-                            commands.CopyBufferToReadback(deferred_pointer->GetAmbientSh9(), *sh9_readback);
-                        }
                         if (exposure_state_readback && (frame + 1 == frame_count || keeps_linear_frame(frame)))
                         {
                             if (RenderPipeline::ExposureState* state = deferred_pointer->GetExposureState())
@@ -1827,18 +1809,6 @@ namespace SDEngine
             if (const RenderPipeline::LightingStats stats = deferred_pointer->CollectLightingStats(); stats.is_valid)
             {
                 LogInfo(std::format("クラスタードライト: 上限を超えて捨てた数 = {}", stats.dropped_light_count));
-            }
-            if (sh9_readback)
-            {
-                const auto bytes = Report(sh9_readback->Read(), "SH9 を読み戻せない");
-                if (!bytes)
-                {
-                    return std::unexpected(bytes.error());
-                }
-                std::array<float, 3> l0{};
-                std::memcpy(l0.data(), bytes->data(), sizeof(l0));
-                LogInfo(std::format("環境光の SH9 の L0 の係数（放射輝度。{}）= ({:.6g}, {:.6g}, {:.6g})",
-                                    options.scene_file, l0[0], l0[1], l0[2]));
             }
             if (request.exposure_report)
             {
@@ -1964,17 +1934,6 @@ namespace SDEngine
                                    .draw_volume_gizmos = false});
         }
 
-        Result<TestSceneImage> RenderVolumeGizmoScene(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderEcsScene(device, request,
-                                  {.scene_file = "test_volume_gizmo.scene",
-                                   .width = 640,
-                                   .height = 360,
-                                   .ambient = {0.25f, 0.27f, 0.32f},
-                                   .always_editor_overlay = true,
-                                   .default_selection = "a8000000000000000000000000000004"});
-        }
-
         // 配置の統合テスト用シーン。床（Plane）と箱（Cube）、固定のカメラ。
         Result<TestSceneImage> RenderPlacementScene(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -1988,18 +1947,6 @@ namespace SDEngine
             return RenderEcsScene(
                 device, request,
                 {.scene_file = "test_primitives.scene", .width = 640, .height = 360, .ambient = {0.25f, 0.27f, 0.32f}});
-        }
-
-        // 描画モードとデバッグ表示の画像テスト。既知の基底色の平面、箱、球を固定のカメラで描く。
-        // モードは --draw-mode、--debug-view で選ぶ（画像の名前は test_debug_view_<モード名>）。
-        Result<TestSceneImage> RenderDebugView(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderEcsScene(device, request,
-                                  {.scene_file = "test_debug_view.scene",
-                                   .width = 640,
-                                   .height = 360,
-                                   .ambient = {0.25f, 0.27f, 0.32f},
-                                   .repo_asset_folder = "Assets/VisualTests/Data/Material"});
         }
 
         // ホワイトファーネステスト。Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1
@@ -2066,18 +2013,6 @@ namespace SDEngine
                                    .repo_asset_folder = "Assets/VisualTests/Data/Material"});
         }
 
-        // RT の影。地面、箱、球と、斜めの Directional Light。真上のカメラ。RT の影のマスクは
-        // Deferred の影（CSM）を置き換えないので、画像は CSM の影のまま（比べる値は RayTracedShadowTests が測る）。
-        Result<TestSceneImage> RenderRtShadow(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderEcsScene(device, request,
-                                  {.scene_file = "test_rt_shadow.scene",
-                                   .width = 512,
-                                   .height = 512,
-                                   .ambient = {0.25f, 0.27f, 0.32f},
-                                   .repo_asset_folder = "Assets/VisualTests/Data/Material"});
-        }
-
         // PCSS（FR-RND-09）。平面に高さ 5 m の柱を立て、Directional を斜め 45° から当て、真上から影を描く。
         // PCSS は --render-pipeline-asset の Asset で選ぶ（既定は PCF 5×5）。
         Result<TestSceneImage> RenderPcss(Rhi::Device& device, const TestSceneRequest& request)
@@ -2103,18 +2038,6 @@ namespace SDEngine
                                    .repo_asset_folder = "Assets/VisualTests/Data/Material",
                                    .volume_profile = "Tests/Scenes/test_contact_shadows.volumeprofile",
                                    .post_process_from_scene_volumes = true});
-        }
-
-        // Burley 拡散（FR-RND-09）。Smoothness 0、0.5、1 の白い球を並べ、Directional 1 灯で縁を描く。
-        // Burley は --render-pipeline-asset の Asset で選ぶ（既定は Lambert）。
-        Result<TestSceneImage> RenderBurley(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderEcsScene(device, request,
-                                  {.scene_file = "test_burley.scene",
-                                   .width = 640,
-                                   .height = 360,
-                                   .ambient = {0.25f, 0.27f, 0.32f},
-                                   .repo_asset_folder = "Assets/VisualTests/Data/Material"});
         }
 
         // ポストプロセスの画像テスト（
@@ -2158,23 +2081,9 @@ namespace SDEngine
             return RenderPostProcessScene(device, request, "test_taa.scene", "test_pp_tonemapping.volumeprofile");
         }
 
-        Result<TestSceneImage> RenderFxaa(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            // FXAA の画像テスト（test_fxaa）。test_taa と同じ配置で、カメラの Anti-aliasing だけを FXAA にする。
-            return RenderPostProcessScene(device, request, "test_fxaa.scene", "test_pp_tonemapping.volumeprofile");
-        }
-
         Result<TestSceneImage> RenderPpTonemapping(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderPostProcessChartScene(device, request, "test_pp_tonemapping.scene",
-                                               "Tests/Data/VolumeProfile/test_pp_tonemapping.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderGameView(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            // Game View はメインカメラ（Tag=MainCamera）の絵を、ポストプロセス込みで描く。シーンは
-            // test_pp_tonemapping のチャートに Tag の無いカメラを足したもの。
-            return RenderPostProcessChartScene(device, request, "test_game_view.scene",
                                                "Tests/Data/VolumeProfile/test_pp_tonemapping.volumeprofile");
         }
 
@@ -2190,122 +2099,7 @@ namespace SDEngine
                                                "Tests/Data/VolumeProfile/test_pp_white_balance.volumeprofile");
         }
 
-        Result<TestSceneImage> RenderPpScreenSpaceLensFlare(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_screen_space_lens_flare.scene",
-                                          "test_pp_screen_space_lens_flare.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpDepthOfFieldGaussian(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_depth_of_field_gaussian.scene",
-                                          "test_pp_depth_of_field_gaussian.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpDepthOfFieldBokeh(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_depth_of_field_bokeh.scene",
-                                          "test_pp_depth_of_field_bokeh.volumeprofile");
-        }
-
-        // カメラだけのモーションブラー。--camera-motion でカメラを動かす。
-        Result<TestSceneImage> RenderPpMotionBlur(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_motion_blur.scene",
-                                          "test_pp_motion_blur.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpPaniniProjection(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_panini_projection.scene",
-                                          "test_pp_panini_projection.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpBloom(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_bloom.scene", "test_pp_bloom.volumeprofile");
-        }
-
-        // 自動露出（Automatic）の Profile で描く。
-        // 露出のヒストグラムのデバッグ表示の画像テスト（test_pp_exposure_histogram）が使う。
-        Result<TestSceneImage> RenderPpExposure(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_exposure.scene", "test_pp_exposure.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpVignette(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_vignette.scene", "test_pp_vignette.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpChromaticAberration(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_chromatic_aberration.scene",
-                                          "test_pp_chromatic_aberration.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpLensDistortion(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_lens_distortion.scene",
-                                          "test_pp_lens_distortion.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpFilmGrain(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_film_grain.scene",
-                                          "test_pp_film_grain.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpChannelMixer(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_channel_mixer.scene",
-                                          "test_pp_channel_mixer.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpLiftGammaGain(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_lift_gamma_gain.scene",
-                                          "test_pp_lift_gamma_gain.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpShadowsMidtonesHighlights(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_shadows_midtones_highlights.scene",
-                                          "test_pp_shadows_midtones_highlights.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpSplitToning(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_split_toning.scene",
-                                          "test_pp_split_toning.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpColorCurves(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_color_curves.scene",
-                                          "test_pp_color_curves.volumeprofile");
-        }
-
-        Result<TestSceneImage> RenderPpColorLookup(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderPostProcessScene(device, request, "test_pp_color_lookup.scene",
-                                          "test_pp_color_lookup.volumeprofile");
-        }
-
-        // 空。水平な地面、地平線と天頂が入るカメラ、Directional Light（100000 lux）。
-        // 太陽高度 60°、15°、2° をシーンファイルで分ける。空は Volume の解決が renderer に無いため、既定値のまま。
-        Result<TestSceneImage> RenderSky(Rhi::Device& device, const TestSceneRequest& request, std::string_view file,
-                                         bool log_ambient_sh9 = false)
-        {
-            return RenderEcsScene(device, request,
-                                  {.scene_file = file,
-                                   .width = 640,
-                                   .height = 360,
-                                   .ambient = {0.0f, 0.0f, 0.0f},
-                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
-                                   .log_ambient_sh9 = log_ambient_sh9});
-        }
-        // 昼夜の明るさへの自動露出の追従。test_time_of_day_000 / _050 の写しに、Automatic の Exposure を
+        // 昼夜の明るさへの自動露出の追従。真夜中と正午の空のシーンに、Automatic の Exposure を
         // Default Profile で入れる。Stopped で回して、時刻を進めない。
         Result<TestSceneImage> RenderTimeOfDayExposure(Rhi::Device& device, const TestSceneRequest& request,
                                                        std::string_view file)
@@ -2329,22 +2123,9 @@ namespace SDEngine
         {
             return RenderTimeOfDayExposure(device, request, "test_time_of_day_exposure_050.scene");
         }
-        Result<TestSceneImage> RenderSky60(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderSky(device, request, "test_sky_60.scene");
-        }
-        Result<TestSceneImage> RenderSky15(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderSky(device, request, "test_sky_15.scene");
-        }
-        Result<TestSceneImage> RenderSky2(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderSky(device, request, "test_sky_2.scene");
-        }
 
         // 空気遠近。同じ見かけの大きさの箱を 10 m、100 m、1 km、5 km、10 km に置く。
-        // Global Volume の Profile が Aerial Perspective を有効にする。空と露出は test_sky と同じ（空は既定値、
-        // 露出はカメラの値）。
+        // Global Volume の Profile が Aerial Perspective を有効にする。空は既定値、露出はカメラの値。
         Result<TestSceneImage> RenderAerialPerspective(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(device, request,
@@ -2356,39 +2137,17 @@ namespace SDEngine
                                    .volume_profile = "Tests/Scenes/test_aerial_perspective.volumeprofile"});
         }
 
-        // 時刻で太陽の向きが変わる空・影・環境光。停止中は Time Of Day が回転を書かないので、
-        // シーンのライトの回転に、その時刻の向き（ComputeSunLightRotation(ComputeSunDirection(時刻,
-        // 35))）を焼き込んである。
-        Result<TestSceneImage> RenderTimeOfDay000(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            // 真夜中の環境光の値を Build/test-log.txt に残す（決めたこと 4。最後の人の確認で見る）。
-            return RenderSky(device, request, "test_time_of_day_000.scene", /*log_ambient_sh9=*/true);
-        }
-        Result<TestSceneImage> RenderTimeOfDay027(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderSky(device, request, "test_time_of_day_027.scene");
-        }
-        Result<TestSceneImage> RenderTimeOfDay050(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderSky(device, request, "test_time_of_day_050.scene");
-        }
-        Result<TestSceneImage> RenderTimeOfDay073(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderSky(device, request, "test_time_of_day_073.scene");
-        }
-
         // MToon。同梱の VRM（Assets/Characters/VRM1_Constraint_Twist_Sample）を、リポジトリ直下からの
         // 走査先で引く（Tests/Data に VRM を二重に持たない）。
-        Result<TestSceneImage> RenderToon(
-            Rhi::Device& device, const TestSceneRequest& request, std::string_view scene_file,
-            std::string_view repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample")
+        Result<TestSceneImage> RenderToon(Rhi::Device& device, const TestSceneRequest& request,
+                                          std::string_view scene_file)
         {
             return RenderEcsScene(device, request,
                                   {.scene_file = scene_file,
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .repo_asset_folder = repo_asset_folder});
+                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample"});
         }
 
         Result<TestSceneImage> RenderToonUpperBody(Rhi::Device& device, const TestSceneRequest& request)
@@ -2416,52 +2175,6 @@ namespace SDEngine
                                    .default_volume_profile_from_repo = true,
                                    .volume_profile = "Tests/Scenes/test_gtao_ssr.volumeprofile",
                                    .post_process_from_scene_volumes = true});
-        }
-
-        // Toon のアウトライン。Tools/Make-ToonOutlineVariants.ps1 が Build/TestData/Toon
-        // に作る派生のモデルを使う。
-        constexpr std::string_view TOON_OUTLINE_FOLDER = "Build/TestData/Toon";
-
-        Result<TestSceneImage> RenderToonOutlineNoneNear(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderToon(device, request, "test_toon_outline_none_near.scene", TOON_OUTLINE_FOLDER);
-        }
-
-        Result<TestSceneImage> RenderToonOutlineNoneFar(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderToon(device, request, "test_toon_outline_none_far.scene", TOON_OUTLINE_FOLDER);
-        }
-
-        Result<TestSceneImage> RenderToonOutlineWorldNear(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderToon(device, request, "test_toon_outline_world_near.scene", TOON_OUTLINE_FOLDER);
-        }
-
-        Result<TestSceneImage> RenderToonOutlineWorldFar(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderToon(device, request, "test_toon_outline_world_far.scene", TOON_OUTLINE_FOLDER);
-        }
-
-        Result<TestSceneImage> RenderToonOutlineScreenNear(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderToon(device, request, "test_toon_outline_screen_near.scene", TOON_OUTLINE_FOLDER);
-        }
-
-        Result<TestSceneImage> RenderToonOutlineScreenFar(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderToon(device, request, "test_toon_outline_screen_far.scene", TOON_OUTLINE_FOLDER);
-        }
-
-        // Toon の透明。Tests/Data/Toon/toon_alpha.vrm（Tools/Make-ToonTestVrm.ps1 で作る）の
-        // OPAQUE、MASK、BLEND、 BLEND + ZWrite の四角形を並べる。
-        Result<TestSceneImage> RenderToonAlpha(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderEcsScene(device, request,
-                                  {.scene_file = "test_toon_alpha.scene",
-                                   .width = 640,
-                                   .height = 360,
-                                   .ambient = {0.25f, 0.27f, 0.32f},
-                                   .asset_folder = "Toon"});
         }
 
         // スキニング。ポーズを付けた同梱 VRM。
@@ -2528,26 +2241,13 @@ namespace SDEngine
                  .post_process_from_scene_volumes = true});
         }
 
-        // 物体のモーションブラー。歩く VRM の動きのベクトルでぼかす（静止カメラ）。
-        Result<TestSceneImage> RenderPpMotionBlurObjects(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderEcsScene(device, request,
-                                  {.scene_file = "test_pp_motion_blur_objects.scene",
-                                   .width = 640,
-                                   .height = 360,
-                                   .ambient = {0.25f, 0.27f, 0.32f},
-                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
-                                   .extra_repo_asset_folder = "Assets/Motions/Walk",
-                                   .default_volume_profile = "test_pp_motion_blur_objects.volumeprofile"});
-        }
-
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 69> TEST_SCENES = {
+        constexpr std::array<TestScene, 31> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_triangle_off", &RenderTriangleOff},
              {"test_triangle_adjust", &RenderTriangleAdjust},
@@ -2559,9 +2259,7 @@ namespace SDEngine
              {"test_furnace", &RenderFurnace},
              {"test_cornell_box", &RenderCornellBox},
              {"test_cornell_box_gi", &RenderCornellBoxGi},
-             {"test_debug_view", &RenderDebugView},
              {"test_overlay", &RenderOverlayScene},
-             {"test_volume_gizmo", &RenderVolumeGizmoScene},
              {"test_placement", &RenderPlacementScene},
              {"test_render_graph", &RenderRenderGraph},
              {"test_render_graph_off", &RenderRenderGraphOff},
@@ -2569,54 +2267,21 @@ namespace SDEngine
              {"test_shadows", &RenderShadows},
              {"test_pcss", &RenderPcss},
              {"test_contact_shadows", &RenderContactShadows},
-             {"test_burley", &RenderBurley},
              {"test_pp_tonemapping", &RenderPpTonemapping},
-             {"test_game_view", &RenderGameView},
              {"test_taa", &RenderTaa},
-             {"test_fxaa", &RenderFxaa},
              {"test_pp_color_adjustments", &RenderPpColorAdjustments},
              {"test_pp_white_balance", &RenderPpWhiteBalance},
-             {"test_pp_bloom", &RenderPpBloom},
-             {"test_pp_exposure", &RenderPpExposure},
-             {"test_pp_screen_space_lens_flare", &RenderPpScreenSpaceLensFlare},
-             {"test_pp_depth_of_field_gaussian", &RenderPpDepthOfFieldGaussian},
-             {"test_pp_depth_of_field_bokeh", &RenderPpDepthOfFieldBokeh},
-             {"test_pp_motion_blur", &RenderPpMotionBlur},
-             {"test_pp_motion_blur_objects", &RenderPpMotionBlurObjects},
-             {"test_pp_panini_projection", &RenderPpPaniniProjection},
-             {"test_pp_vignette", &RenderPpVignette},
-             {"test_pp_chromatic_aberration", &RenderPpChromaticAberration},
-             {"test_pp_lens_distortion", &RenderPpLensDistortion},
-             {"test_pp_film_grain", &RenderPpFilmGrain},
-             {"test_pp_channel_mixer", &RenderPpChannelMixer},
-             {"test_pp_lift_gamma_gain", &RenderPpLiftGammaGain},
-             {"test_pp_shadows_midtones_highlights", &RenderPpShadowsMidtonesHighlights},
-             {"test_pp_split_toning", &RenderPpSplitToning},
-             {"test_pp_color_curves", &RenderPpColorCurves},
-             {"test_pp_color_lookup", &RenderPpColorLookup},
-             {"test_toon_alpha", &RenderToonAlpha},
              {"test_toon_upper_body", &RenderToonUpperBody},
              {"test_toon_full_body", &RenderToonFullBody},
              {"test_gtao_ssr", &RenderGtaoSsr},
-             {"test_toon_outline_none_near", &RenderToonOutlineNoneNear},
-             {"test_toon_outline_none_far", &RenderToonOutlineNoneFar},
-             {"test_toon_outline_world_near", &RenderToonOutlineWorldNear},
-             {"test_toon_outline_world_far", &RenderToonOutlineWorldFar},
-             {"test_toon_outline_screen_near", &RenderToonOutlineScreenNear},
-             {"test_toon_outline_screen_far", &RenderToonOutlineScreenFar},
              {"test_skinning_pose", &RenderSkinningPose},
              {"test_animation_pose", &RenderAnimationPose},
-             {"test_rt_shadow", &RenderRtShadow},
-             {"test_sky_60", &RenderSky60},
-             {"test_sky_15", &RenderSky15},
-             {"test_sky_2", &RenderSky2},
-             {"test_time_of_day_000", &RenderTimeOfDay000},
-             {"test_time_of_day_027", &RenderTimeOfDay027},
-             {"test_time_of_day_050", &RenderTimeOfDay050},
-             {"test_time_of_day_073", &RenderTimeOfDay073},
              {"test_aerial_perspective", &RenderAerialPerspective},
              {"test_time_of_day_exposure_000", &RenderTimeOfDayExposure000},
              {"test_time_of_day_exposure_050", &RenderTimeOfDayExposure050}}};
+
+        // 要素の数を多く書くと、名前が空で関数が無い要素が黙って残る。
+        static_assert(std::ranges::none_of(TEST_SCENES, [](const TestScene& scene) { return scene.name.empty(); }));
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

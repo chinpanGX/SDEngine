@@ -1900,11 +1900,6 @@ namespace SDEngine::RenderPipeline
         return this->data.reflection_probes->GetCube();
     }
 
-    RenderHardwareInterface::Buffer& DeferredRenderer::GetAmbientSh9() noexcept
-    {
-        return this->data.atmosphere_luts->GetSh9();
-    }
-
     RenderGraph::TextureHandle DeferredRenderer::GetSceneColor() const noexcept
     {
         return this->data.scene_color;
