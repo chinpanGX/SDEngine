@@ -9,6 +9,7 @@
 
 #include "RenderPipeline/Debug/PostTaaDebugSettings.h"
 #include "Runtime/CommandLine.h"
+#include "Runtime/DebugWidgetArguments.h"
 
 namespace
 {
@@ -370,11 +371,27 @@ TEST_CASE("--debug-widget splits the panel and the widget at the last slash befo
     CHECK(options->debug_widgets[0].widget == "exposureHistogram");
     CHECK(options->debug_widgets[0].value == "true");
     CHECK(options->debug_widgets[1].widget == "freezeJitter");
-    // 解釈のときにパネルへ適用される。
+    // 解析は値を返すだけで、パネルへの適用は ApplyDebugWidgets が行う。
+    REQUIRE(SDEngine::ApplyDebugWidgets(*options).has_value());
     CHECK(SDEngine::RenderPipeline::GetPostTaaDebugSettings().show_exposure_histogram);
     CHECK(SDEngine::RenderPipeline::GetPostTaaDebugSettings().freeze_jitter);
     SDEngine::RenderPipeline::GetPostTaaDebugSettings() = {};
     CHECK_FALSE(Parse({"--scene", "test_animation_pose", "--debug-widget", "noslash=1"}).has_value());
+}
+
+TEST_CASE("applying --debug-widget to an unknown panel or widget is an argument error")
+{
+    const auto options = Parse({"--scene", "test_animation_pose", "--debug-widget", "no such panel/x=1"});
+    REQUIRE(options.has_value());
+    const auto applied = SDEngine::ApplyDebugWidgets(*options);
+    REQUIRE_FALSE(applied.has_value());
+    CHECK(applied.error() == "--debug-widget のパネルが無い: no such panel");
+
+    const auto unknown_widget = Parse({"--scene", "test_animation_pose", "--debug-widget", "Post / TAA/nosuch=1"});
+    REQUIRE(unknown_widget.has_value());
+    const auto refused = SDEngine::ApplyDebugWidgets(*unknown_widget);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == "--debug-widget の値を受け付けない: Post / TAA/nosuch=1");
 }
 
 TEST_CASE("--upscaler fixes the upscaler and accepts only taau, fsr, dlss and xess")

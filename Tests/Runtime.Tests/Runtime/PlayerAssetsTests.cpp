@@ -29,7 +29,7 @@ namespace
         {
             const std::filesystem::path settings = this->directory.GetPath() / "Assets" / "Settings";
             std::filesystem::create_directories(settings);
-            for (const char* name : {"test_pp_bloom.volumeprofile", "test_pp_bloom.volumeprofile.meta"})
+            for (const char* name : {"player_bloom.volumeprofile", "player_bloom.volumeprofile.meta"})
             {
                 std::filesystem::copy_file(SDEngine::Tests::TestDataPath(std::string("VolumeProfile/") + name),
                                            settings / name);

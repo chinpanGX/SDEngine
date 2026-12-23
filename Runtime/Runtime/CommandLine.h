@@ -84,7 +84,8 @@ namespace SDEngine
         // none / albedo / normal）。無ければ Shaded と None。
         RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded;
         RenderPipeline::DebugViewMode debug_view_mode = RenderPipeline::DebugViewMode::None;
-        // --debug-widget <パネル>/<ウィジェット>=<値>（何回でも。--scene と一緒）。解釈のときに適用する。
+        // --debug-widget <パネル>/<ウィジェット>=<値>（何回でも。--scene と一緒）。解析では適用しない。
+        // ApplyDebugWidgets を呼ぶと、パネルに適用する。
         struct DebugWidgetArgument
         {
             std::string panel;

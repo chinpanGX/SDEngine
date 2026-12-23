@@ -18,6 +18,7 @@
 #include "Runtime/App/ProtocolEmitter.h"
 #include "Runtime/App/RuntimeApp.h"
 #include "Runtime/CommandLine.h"
+#include "Runtime/DebugWidgetArguments.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ScriptAssemblyLoader.h"
 #include "Runtime/ScriptTestRunner.h"
@@ -51,7 +52,7 @@ int main(int argc, char** argv)
         arguments.emplace_back(argv[index]);
     }
     int32_t exit_code = SDEngine::ExitCode::FAIL;
-    if (auto options = SDEngine::ParseCommandLine(arguments))
+    if (auto options = SDEngine::ParseCommandLine(arguments).and_then(SDEngine::ApplyDebugWidgets))
     {
         // 配ったゲームのフォルダ（player.json がある）では、Runtime.exe のフォルダを根にする。開発機でも、
         // リポジトリの Assets/ やシェーダを読まないようにするため。

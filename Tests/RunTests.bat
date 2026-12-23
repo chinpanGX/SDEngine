@@ -313,6 +313,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-MovedScripts.ps1" > "%BUILD%\moved-scr
 call :record "L1 moved scripts (no TimeOfDay file under Runtime)"
 type "%BUILD%\moved-scripts.txt" >> "%LOG%"
 
+rem No removed test scene name is left, and every file under Tests\Scenes and Tests\Data is used.
+>> "%LOG%" echo ===== L1 unused scenes =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-UnusedScenes.ps1" > "%BUILD%\unused-scenes.txt" 2>&1
+call :record "L1 unused scenes (Check-UnusedScenes.ps1)"
+type "%BUILD%\unused-scenes.txt" >> "%LOG%"
+
 rem Runtime.exe and Runtime.Tests.exe use the engine DLL (FR-SCR-01).
 >> "%LOG%" echo ===== L1 engine dll =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-EngineDll.ps1" -Configuration %CONFIG% -Platform %PLATFORM% > "%BUILD%\engine-dll.txt" 2>&1

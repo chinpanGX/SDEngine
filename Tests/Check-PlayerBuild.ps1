@@ -169,7 +169,7 @@ try {
 
     # 壊れた Volume Profile を引く Volume。Profile をファイルから引いたことが、警告のログで分かる。
     Set-Content -Path (Join-Path $settings 'broken.volumeprofile') -Encoding utf8NoBOM -NoNewline -Value '[broken'
-    Copy-Item (Join-Path $PSScriptRoot 'Data\VolumeProfile\test_pp_bloom.volumeprofile.meta') `
+    Copy-Item (Join-Path $PSScriptRoot 'Data\VolumeProfile\player_bloom.volumeprofile.meta') `
         (Join-Path $settings 'broken.volumeprofile.meta')
     $volume = ((Invoke-Cli create Assets/Scenes/main.scene GlobalVolume) -join "`n" | ConvertFrom-Json).id
     Invoke-Cli set-field Assets/Scenes/main.scene $volume Volume.profile "`"$BROKEN_PROFILE_GUID`"" | Out-Null
