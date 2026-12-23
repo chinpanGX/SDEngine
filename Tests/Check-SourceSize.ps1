@@ -6,6 +6,8 @@
 #     and must not use DebugPanels
 #   - Runtime/Runtime/TestScenes.cpp and every Runtime/Runtime/TestScenes/*.cpp must be 400 lines or fewer,
 #     each function 150 lines or fewer
+#   - Editor/Editor/MainWindow.xaml.cs and every Editor/Editor/Composition/*.cs must be 400 lines or fewer,
+#     each function 150 lines or fewer
 # Run: pwsh -NoProfile -File Tests/Check-SourceSize.ps1 [-Root <repository root>]
 # Exit code: 0 = passed, 1 = a file or a function is too long, or parsing uses DebugPanels
 param(
@@ -58,6 +60,8 @@ $splitFiles = @(
     , @('Runtime/RenderPipeline', 'Deferred*.cpp')
     , @('Runtime/Runtime', 'TestScenes.cpp')
     , @('Runtime/Runtime/TestScenes', '*.cpp')
+    , @('Editor/Editor', 'MainWindow.xaml.cs')
+    , @('Editor/Editor/Composition', '*.cs')
 )
 foreach ($entry in $splitFiles) {
     foreach ($f in Get-ChildItem -LiteralPath (Join-Path $Root $entry[0]) -Filter $entry[1]) {
