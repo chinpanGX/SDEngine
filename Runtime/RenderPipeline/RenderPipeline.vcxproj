@@ -206,6 +206,15 @@
     <ClInclude Include="Volume\VolumeStack.h" />
     <ClCompile Include="EditorMeshRenderer.cpp" />
     <ClCompile Include="DeferredRenderer.cpp" />
+    <ClCompile Include="DeferredDebugPipelines.cpp" />
+    <ClCompile Include="DeferredPipelines.cpp" />
+    <ClCompile Include="DeferredRendererCapture.cpp" />
+    <ClCompile Include="DeferredRendererConstants.cpp" />
+    <ClCompile Include="DeferredRendererDraws.cpp" />
+    <ClCompile Include="DeferredRendererPasses.cpp" />
+    <ClCompile Include="DeferredRendererPostProcess.cpp" />
+    <ClCompile Include="DeferredScreenPipelines.cpp" />
+    <ClCompile Include="DeferredSurfaceCache.cpp" />
     <ClCompile Include="ViewRenderState.cpp" />
     <ClCompile Include="GameViewLayout.cpp" />
     <ClCompile Include="GBuffer.cpp" />
@@ -258,6 +267,9 @@
     <ClCompile Include="Shadows\CascadedShadowMap.cpp" />
     <ClCompile Include="Shadows\ShadowAtlas.cpp" />
     <ClInclude Include="DeferredRenderer.h" />
+    <ClInclude Include="DeferredPipelines.h" />
+    <ClInclude Include="DeferredRendererCapture.h" />
+    <ClInclude Include="DeferredSurfaceCache.h" />
     <ClInclude Include="FrameConstants.h" />
     <ClInclude Include="GBuffer.h" />
     <ClInclude Include="GBufferEncoding.h" />

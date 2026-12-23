@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -16,7 +18,6 @@
 #include "RenderPipeline/LightingStats.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
-#include "RenderPipeline/Passes/BlasUpdatePass.h"
 #include "RenderPipeline/Passes/DeferredPassData.h"
 #include "RenderPipeline/Skinning/SkinningPass.h"
 #include "RenderPipeline/PunctualLights.h"
@@ -27,6 +28,9 @@
 #include "RenderPipeline/Toon/ToonDrawList.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
+
+// Shaders/MToonShading.h の型（HLSL と共有するので、名前空間に入っていない）。
+struct MToonLight;
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -40,10 +44,7 @@ namespace SDEngine::RenderHardwareInterface
 namespace SDEngine::RenderPipeline
 {
     class VolumeStack;
-    class RaytracingScene;
-    class SurfaceCacheResolver;
-    class SurfaceCacheStatistics;
-    class SurfaceCacheDebugViewPass;
+    class DeferredSurfaceCache;
     struct ViewRenderState;
     struct PostProcessViewState;
     class ExposureState;
@@ -170,18 +171,34 @@ namespace SDEngine::RenderPipeline
         // は書き込み済みのライトの並び。
         void PrepareShadows(const RenderScene& scene, const RenderView& view, float aspect,
                             std::span<PunctualLightGpu> punctual_lights);
-        // SCGI のキャッシュの更新（シーンの更新、サンプルの収集、キャッシュの 4 パス）を足す。キャッシュの 4 パスは
-        // compute のキューで動くので、結果を読む AddSurfaceCacheResolve とのあいだに graphics のパスを足すと、2 つの
-        // キューの仕事が重なる。SCGI のオーバーライドが Enabled でないとき、DXR 1.1 が無いとき、作れなかったときは
-        // 値なし（このときは AddSurfaceCacheResolve を呼ばない）。
-        [[nodiscard]] std::optional<SurfaceCacheGraphResources> AddSurfaceCacheUpdate(
-            RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
-            std::span<const GpuModel> models, MaterialCache& materials, const VolumeStack& stack);
-        // AddSurfaceCacheUpdate の結果を読むパス（統計の読み戻しと Resolve 系）を足し、フル解像度の放射照度を返す。
-        // resources は、同じフレームの AddSurfaceCacheUpdate が返したもの。足せなかったときは無効なハンドル。
-        [[nodiscard]] RenderGraph::TextureHandle AddSurfaceCacheResolve(RenderGraph::RenderGraph& graph,
-                                                                        const SurfaceCacheGraphResources& resources,
-                                                                        const VolumeStack& stack);
+        // フレームの定数と物体の定数を書く、リングの 1 回分の場所。
+        struct ObjectConstantsRing
+        {
+            std::byte* base = nullptr; // 先頭は FrameConstants。そのあとに ObjectConstants が並ぶ
+            uint32_t base_offset = 0;  // リングの中の base の場所
+            uint32_t capacity = 0;     // ObjectConstants の数
+            uint32_t count = 0;        // 書いた数。Lit と MToon が続けて進める
+        };
+        // フレームの定数（カメラ、ジッタ、履歴、太陽、環境）を ring の先頭に書く。MToon に渡す光を返す。
+        [[nodiscard]] MToonLight WriteFrameConstants(const RenderScene& scene, const RenderView& view, float aspect,
+                                                     bool keep_ssr_history, const ObjectConstantsRing& ring);
+        // Lit の描画項目を data に入れ、物体の定数を ring に書く。
+        void AppendLitDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
+                            MaterialCache& materials, ObjectConstantsRing& ring);
+        // MToon の描画項目を data に入れ、物体の定数を ring に書く。light は WriteFrameConstants が返した光。
+        void AppendToonDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
+                             const MToonLight& light, ObjectConstantsRing& ring);
+        // クラスタの定数と Point、Spot のライトをリングへ書く。書いたライトの並びを返す（PrepareShadows に渡す）。
+        [[nodiscard]] std::span<PunctualLightGpu> WriteClusterConstants(const RenderScene& scene,
+                                                                        const RenderView& view);
+        // 通常の経路（デバッグ表示でない）の、GTAO から Transparent までのパスを足す。stack は、Render に渡された
+        // Volume か、既定の Volume。
+        void AddLitPasses(RenderGraph::RenderGraph& graph, RenderGraph::TextureHandle depth, const RenderScene& scene,
+                          const RenderView& view, std::span<const GpuModel> models, MaterialCache& materials,
+                          const VolumeStack& stack, bool keep_ssr_history);
+        // 後処理と、出力を上書きする確認表示のパスを足す。AddLitPasses のあと、後処理を飛ばさないビューだけで呼ぶ。
+        void AddPostPasses(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
+                           MaterialCache& materials, const VolumeStack& stack, RenderGraph::TextureHandle output);
 
         // CaptureReflectionProbes が使うリソース（作るのは最初の撮影）。
         struct CaptureState;
@@ -190,7 +207,6 @@ namespace SDEngine::RenderPipeline
         // いまの PSO の拡散項（FR-RND-09）。
         DiffuseModel diffuse_model = DiffuseModel::Lambert;
         DeferredLightingMode lighting_mode = DeferredLightingMode::Full;
-        SurfaceCacheTraceMode surface_cache_trace_mode = SurfaceCacheTraceMode::RayQuery;
         RenderHardwareInterface::Format output_format = RenderHardwareInterface::Format::Rgba8Unorm;
 
         RenderHardwareInterface::DescriptorHeap& heap;
@@ -209,22 +225,9 @@ namespace SDEngine::RenderPipeline
         // 捨てた数の読み戻しの枠を回す。
         uint32_t frame_count = 2;
         uint32_t render_counter = 0;
-        // SCGI（FR-GI-04）。最初に SCGI が有効になった Render で作る。
-        // shortcut: ビューが複数あっても 1 組を共有するので、Temporal の履歴がビューの間で混ざる。
-        // Scene View と Game View で SCGI を同時に使うようになったら、ViewRenderState に持たせる。
-        std::unique_ptr<RaytracingScene> scgi_raytracing;
-        // スキニングしたメッシュの BLAS を、変形後の頂点に合わせる（ポーズが変わったフレームだけ登録される）。
-        BlasUpdatePass scgi_blas_update;
-        std::unique_ptr<SurfaceCache> scgi_cache;
-        std::unique_ptr<SurfaceCacheResolver> scgi_resolver;
-        // GI パネル（FR-DBG-11）の Hash Occupancy と、Cell Index などの表示。SCGI と同じときに作る。
-        std::unique_ptr<SurfaceCacheStatistics> scgi_statistics;
-        std::unique_ptr<SurfaceCacheDebugViewPass> scgi_debug_view;
-        // SurfaceCacheSceneUpdate パスが実行時に読む入力（キャプチャの上限が 64B なので this から読む）。
-        SurfaceCacheFrameInputs scgi_frame;
-        uint32_t scgi_sample_count = 0;
-        // 作るのに失敗したら、毎フレームの作り直しとログを止める。
-        bool scgi_unavailable = false;
+        // SCGI の状態とパスの登録。Create が作る（GPU の資源は、最初に SCGI が有効になった Render で作る）。
+        // data と skinning を参照するので、それらより後に宣言して先に壊す。
+        std::unique_ptr<DeferredSurfaceCache> surface_cache;
         // Render Pipeline Asset で無効にした Renderer Feature の名前（SetRendererFeatures）。
         std::vector<std::string> disabled_render_features;
     };

@@ -53,6 +53,7 @@ function Add-LongFunctions([string]$path, [string]$label) {
 # The leading comma keeps a single entry from being unrolled into two strings
 $splitFiles = @(
     , @('Runtime/Runtime', 'CommandLine*.cpp')
+    , @('Runtime/RenderPipeline', 'Deferred*.cpp')
 )
 foreach ($entry in $splitFiles) {
     foreach ($f in Get-ChildItem -LiteralPath (Join-Path $Root $entry[0]) -Filter $entry[1]) {
