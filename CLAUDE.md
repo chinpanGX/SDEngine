@@ -1,22 +1,20 @@
 # SDEngine
 
-DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Editor/`）で作るゲームエンジン。作業用の文書の正は、`work/`（入れ子の別リポジトリ）。作業用の文書は、実装計画、決定記録、仕様書、未確定事項、notes。`work/` は、親の Git には入らない。`work/README.md` から読む。`docs/` は使う人向けの文書だけ。
+DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Editor/`）で作るゲームエンジン。
 
-## 読む順
-
-1. [.claude/rules/development-rules.md](.claude/rules/development-rules.md): 開発の進め方。実装、レビューの順、セッションの分担、禁止事項を扱う
-2. [.claude/rules/project-structure.md](.claude/rules/project-structure.md): プロジェクト構成と依存の向き
-3. 確定事項の正は `work/仕様書/` とルール。決定の根拠は、`work/1次情報/決定記録.md` と `work/1次情報/草案/03_decisions.md` にある（決定記録が新しい）。根拠のファイルは、ID や言葉で探して（`rg`）、要る行だけを読む。全文は読まない（D-DOC-129）。未確定事項は `work/未確定事項/`。草案は変更しない（`.claude/rules/documents.md`）
-
-確定していない決定や、docs の食い違いに当たったら、実装せずに報告する。
-
-画像テストは、ビジュアルテスト（`Tests/Images/Visual/`）だけ（D-TST-40）。全体のテストと画像テストは、マージを止めない。平日 11:00 の定期テストで実行する。FAIL は、タスクにする（D-PH-76）。golden の承認は、利用者が行う（D-TST-26）。詳細は test-tools.md にある。
-
-実装、直し、コードレビューでは、Claude Code が進める役になる。実装、直し、コードレビューは、Claude のサブエージェントに任せる。要件ごとの動作検証はしない。テストは、定期テストで確かめる（D-PH-40、D-PH-81）。役割は development-rules.md §3 に、手順は `/run-plan` にある。
+- 作業用の文書（実装計画、決定記録、仕様書、未確定事項、notes）の正は `work/`。入れ子の別リポジトリで、親の Git には入らない。`work/README.md` から読む。`docs/` は使う人向けの文書だけ。
+- 開発の進め方と役割の分担は [development-rules.md](.claude/rules/development-rules.md)、プロジェクト構成は [project-structure.md](.claude/rules/project-structure.md)。
+- 確定事項の正は `work/仕様書/` とルール。決定の根拠は `work/1次情報/決定記録.md` と `work/1次情報/草案/03_decisions.md`（決定記録が新しい）。ID や言葉で探して（`rg`）、要る行だけを読む。全文は読まない。
+- 草案は変更しない（[documents.md](.claude/rules/documents.md)）。
+- 確定していない決定（`work/未確定事項/`）や、docs の食い違いに当たったら、実装せずに報告する。`/run-plan` の中では、development-rules.md §1 に従う。
+- 実装、直し、コードレビューは、Claude のサブエージェントに任せる。手順は `/run-plan` にある。
+- 画像テストは、ビジュアルテスト（`Tests/Images/Visual/`）だけ。
+- 全体のテストと画像テストは、平日 11:00 の定期テストで実行する。マージを止めない。FAIL は、タスクにする。
+- golden の承認は、利用者が行う。
 
 ## ルール
 
-作業のルールは [.claude/rules/](.claude/rules/)（Git に入れる）。`work/` は、SDEngine を clone したあとに、`work/README.md` の手順で別に clone する。worktree のセッションは、`Tools/Setup-WorktreeClaude.ps1` が main の `work/` を読めるようにする。
+`work/` は、clone したあとに `work/README.md` の手順で別に clone する。worktree では、`Tools/Setup-WorktreeClaude.ps1` で main の `work/` を読めるようにする。
 
 | ファイル | 内容 | 読み込み（`paths:` に合うファイルを触るとき。正は各ファイルの先頭） |
 |---|---|---|
