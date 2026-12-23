@@ -5,6 +5,7 @@
 
 #include "Core/Math.h"
 #include "RenderPipeline/TemporalAA/JitterSequence.h"
+#include "RenderPipeline/TemporalAA/TemporalHistory.h"
 
 namespace
 {
@@ -52,6 +53,49 @@ TEST_CASE("the jitter sequence matches the first 8 Halton (2, 3) points repeated
         const SDEngine::Float2 actual = SDEngine::RenderPipeline::GetHaltonJitter(frame);
         CHECK(actual.x == expected.x); // 完全一致
         CHECK(actual.y == expected.y);
+    }
+}
+
+TEST_CASE("the upscale jitter sequence grows with the output to input area ratio")
+{
+    using SDEngine::RenderPipeline::GetUpscaleJitterSequenceLength;
+    CHECK(GetUpscaleJitterSequenceLength(640, 360, 640, 360) == 8);
+    CHECK(GetUpscaleJitterSequenceLength(480, 270, 640, 360) == 60); // 8 * 16 / 9 = 14.2 を切り上げて 15
+    CHECK(GetUpscaleJitterSequenceLength(320, 180, 640, 360) == 128);
+    CHECK(GetUpscaleJitterSequenceLength(0, 0, 640, 360) == 8);
+    CHECK(GetUpscaleJitterSequenceLength(640, 360, 320, 180) == 8);
+}
+
+TEST_CASE("GetHaltonJitter repeats after the given sequence length")
+{
+    constexpr uint32_t SEQUENCE_LENGTH = 60;
+    constexpr float TOLERANCE = 1e-6f;
+    // フレーム 8 は Halton 列の 9 番目。8 点の繰り返しなら 1 番目に戻って (0, -1/6) になる。
+    const SDEngine::Float2 ninth = SDEngine::RenderPipeline::GetHaltonJitter(8, SEQUENCE_LENGTH);
+    CHECK(std::abs(ninth.x - 1.0f / 16.0f) <= TOLERANCE);
+    CHECK(std::abs(ninth.y - (1.0f / 27.0f - 0.5f)) <= TOLERANCE);
+    const SDEngine::Float2 first = SDEngine::RenderPipeline::GetHaltonJitter(0, SEQUENCE_LENGTH);
+    const SDEngine::Float2 repeated = SDEngine::RenderPipeline::GetHaltonJitter(SEQUENCE_LENGTH, SEQUENCE_LENGTH);
+    CHECK(repeated.x == first.x); // 完全一致
+    CHECK(repeated.y == first.y);
+}
+
+TEST_CASE("the accumulated frame count restarts when the temporal history is invalidated")
+{
+    SDEngine::RenderPipeline::TemporalHistory history;
+    constexpr uint32_t EXPECTED_ACCUMULATED[] = {1, 2, 3, 1, 2};
+    constexpr uint32_t INVALIDATE_BEFORE = 3; // この回の前に履歴を捨てる
+    for (uint32_t i = 0; i < 5; ++i)
+    {
+        if (i == INVALIDATE_BEFORE)
+        {
+            history.valid = false;
+        }
+        history.Advance();
+        CHECK(history.accumulated_frames == EXPECTED_ACCUMULATED[i]);
+        CHECK(history.frame_index == i + 1); // ジッタの列の番号は、履歴を捨てても戻らない
+        CHECK(history.valid);
+        CHECK(history.write_index == (i + 1) % 2);
     }
 }
 

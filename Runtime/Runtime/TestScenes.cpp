@@ -1586,10 +1586,12 @@ namespace SDEngine
                         render_view.output_height = HEIGHT;
                         render_view.temporal_history = &view_history;
                     }
-                    else if (render_view.anti_aliasing != RenderPipeline::AntiAliasingMode::TemporalAntiAliasing)
+                    else if (request.render_scale ||
+                             render_view.anti_aliasing != RenderPipeline::AntiAliasingMode::TemporalAntiAliasing)
                     {
-                        // 履歴が無いと SSR のパスが足されない。TAA のカメラには渡さない（渡すと TAA
-                        // が掛かり、ヘッドレスの今までの絵が変わるため）。
+                        // 履歴が無いと SSR のパスが足されない。倍率を指定しない TAA のカメラには渡さない（渡すと
+                        // TAA が掛かり、ヘッドレスの今までの絵が変わるため）。倍率を指定したときは 1 倍でも渡す
+                        // （アップスケールした絵と比べる 1 倍の絵に、同じく TAA を掛けるため）。
                         render_view.temporal_history = &view_history;
                     }
                     render_view.draw_mode = request.draw_mode;

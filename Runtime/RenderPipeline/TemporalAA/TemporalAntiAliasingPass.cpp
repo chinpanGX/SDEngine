@@ -136,9 +136,7 @@ namespace SDEngine::RenderPipeline
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });
-        history.write_index ^= 1u;
-        ++history.frame_index;
-        history.valid = true;
+        history.Advance();
         return s->taa_output;
     }
 }
