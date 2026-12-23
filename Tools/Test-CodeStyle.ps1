@@ -136,9 +136,10 @@ try {
     $sizeCheck = Join-Path $Root 'Tests/Check-SourceSize.ps1'
     if (Test-Path -LiteralPath $sizeCheck) {
         foreach ($l in @(& pwsh -NoProfile -File $sizeCheck -Root $Root)) {
-            if ($l -notmatch '^\[ERROR\] (\S+) has') { continue }
+            # The label is a file name or a path from the root, and a function line adds ":<line>".
+            if ($l -notmatch '^\[ERROR\] (\S+?)(?::\d+)? has') { continue }
             $name = $Matches[1]
-            if (@($targets.Keys | Where-Object { $_.EndsWith("/$name") }).Count -gt 0) { $violations.Add("source-size: $l") }
+            if (@($targets.Keys | Where-Object { $_ -eq $name -or $_.EndsWith("/$name") }).Count -gt 0) { $violations.Add("source-size: $l") }
         }
     }
 
