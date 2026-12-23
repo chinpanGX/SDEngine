@@ -107,8 +107,9 @@ internal sealed class AssetServices
             // --select-asset のファイルはそのまま読む。無ければ Locator が探し、無ければ既定のファイルを作る。複数あれば Console に警告を出す。
             return path is not null ? RenderPipelineAssetSerializer.ReadFile(path) : RenderPipelineAssetLocator.LoadOrCreate(projectRoot, warn);
         }
-        catch (Exception exception) when (exception is RenderPipelineAssetException or IOException)
+        catch (Exception exception) when (exception is RenderPipelineAssetException or IOException or UnauthorizedAccessException)
         {
+            // 書き込めないフォルダのプロジェクトでは、既定のファイルを作れない。Render Pipeline Asset なしで開く。
             Trace.TraceError($"Render Pipeline Asset を読めない: {path}: {exception.Message}");
             return null;
         }
