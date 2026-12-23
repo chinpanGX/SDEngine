@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
@@ -16,12 +17,14 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         EditorSettingsPaths paths;
+        EditorProject project;
         RuntimeStartupOptions startup;
         TestSceneOptions testScene;
         try
         {
             paths = EditorSettingsPaths.FromArgs(e.Args);
-            startup = RuntimeStartupOptions.FromArgs(e.Args);
+            project = EditorProject.FromArgs(e.Args, AppContext.BaseDirectory);
+            startup = project.AddProjectDirectory(RuntimeStartupOptions.FromArgs(e.Args));
             testScene = TestSceneOptions.FromArgs(e.Args);
             // PIX のキャプチャは、ランタイムを --pix 付きで起動したときだけ使える。
             startup = startup with
@@ -32,8 +35,14 @@ public partial class App : Application
         }
         catch (ArgumentException exception)
         {
-            Trace.TraceError($"起動の引数が正しくない: {exception.Message}");
+            ReportStartupError($"起動の引数が正しくない: {exception.Message}", e.Args);
             Shutdown(2);
+            return;
+        }
+
+        if (project.StartsHub)
+        {
+            Shutdown(StartHub(e.Args));
             return;
         }
 
@@ -58,9 +67,10 @@ public partial class App : Application
         var connection = RuntimeConnectionManager.Create(startup, context);
         // ログの置き場。ランタイムの LogBatch とエディタ自身の警告が入り、ステータスバーと Console が読む。
         var logs = new LogStore();
+        MainWindow window;
         try
         {
-            MainWindow = new MainWindow(paths, connection, panels, logs, testScene);
+            MainWindow = window = new MainWindow(paths, project, connection, panels, logs, testScene);
         }
         catch (Exception exception) when (exception is System.IO.IOException or SceneYamlException or SDEngine.Editor.Core.Scene.SceneMigrationException or InvalidOperationException)
         {
@@ -71,9 +81,41 @@ public partial class App : Application
             return;
         }
         // --no-activate（テスト用）のときは、前面に出さず、フォーカスも取らない。
-        MainWindow.ShowActivated = !EditorLaunchOptions.HasNoActivate(e.Args);
-        MainWindow.Show();
+        window.ShowActivated = !EditorLaunchOptions.HasNoActivate(e.Args);
+        window.Show();
+        // ランタイムより先に開く。つながったときの全体の送りが、このシーンを送る。
+        if (project.ScenePath is { } scenePath)
+        {
+            window.OpenScene(scenePath);
+        }
         // 窓の ViewModel がつながってから、ランタイムを起動する（Connecting の表示を取りこぼさない）。
         connection.Start();
+    }
+
+    // Hub を起動し、エディタの終了コードを返す。
+    private static int StartHub(string[] args)
+    {
+        var hub = System.IO.Path.Combine(AppContext.BaseDirectory, "Hub.exe");
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(hub) { UseShellExecute = true, WorkingDirectory = AppContext.BaseDirectory });
+            return 0;
+        }
+        catch (Win32Exception exception)
+        {
+            ReportStartupError($"Hub を起動できない: {hub}: {exception.Message}", args);
+            return 5;
+        }
+    }
+
+    // 窓が出る前に終わる理由を知らせる。--no-activate（テスト用）のときは、閉じる人がいないので画面に出さない。
+    private static void ReportStartupError(string message, string[] args)
+    {
+        Trace.TraceError(message);
+        System.Console.Error.WriteLine(message);
+        if (!EditorLaunchOptions.HasNoActivate(args))
+        {
+            MessageBox.Show(message, "SDEngine Editor", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 }

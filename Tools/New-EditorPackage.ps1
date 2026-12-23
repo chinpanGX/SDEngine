@@ -145,7 +145,10 @@ if (-not $NoSmoke) {
         if (-not $mcpProc.HasExited) { & taskkill /PID $mcpProc.Id /T /F 2>&1 | Out-Null }
         Remove-Item -LiteralPath $mcpProject -Recurse -Force -ErrorAction SilentlyContinue
     }
-    $proc = Start-Process -FilePath (Join-Path $dest 'Editor.exe') -WorkingDirectory $dest -PassThru
+    # 一式の Editor.exe は、プロジェクトの指定が無いと Hub を起動しようとする。メインウィンドウを確かめるため、空のプロジェクトを渡す
+    $editorProject = Join-Path ([System.IO.Path]::GetTempPath()) ('editor-package-editor-' + [guid]::NewGuid().ToString('N'))
+    $null = New-Item -ItemType Directory -Force -Path (Join-Path $editorProject 'Assets')
+    $proc = Start-Process -FilePath (Join-Path $dest 'Editor.exe') -ArgumentList @('--project', "`"$editorProject`"") -WorkingDirectory $dest -PassThru
     try {
         $deadline = (Get-Date).AddSeconds(60)
         while ($proc.MainWindowHandle -eq 0 -and -not $proc.HasExited -and (Get-Date) -lt $deadline) {
@@ -158,6 +161,7 @@ if (-not $NoSmoke) {
     finally {
         # エディタが起こした Runtime.exe も残さない
         if (-not $proc.HasExited) { & taskkill /PID $proc.Id /T /F 2>&1 | Out-Null }
+        Remove-Item -LiteralPath $editorProject -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 

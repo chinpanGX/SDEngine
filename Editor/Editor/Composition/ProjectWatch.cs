@@ -17,22 +17,23 @@ using SDEngine.Editor.Project;
 namespace SDEngine.Editor.Composition;
 
 /// <summary>
-/// ファイル監視とスクリプトのビルドの組み立て。リポジトリと Assets/ があるときだけ作る。
+/// ファイル監視とスクリプトのビルドの組み立て。プロジェクトの Assets/ があるときだけ作る。
 /// 作るのは、保存の部品、Prefab Mode、Hierarchy、Project がそろったあと（それらのイベントとメソッドを使う）。
 /// 破棄はしない。窓が、同期やイベントの受け手との順番を決めて破棄する。
 /// </summary>
 internal sealed class ProjectWatch
 {
     /// <param name="window">読み直しの確認のダイアログの親にする窓。</param>
+    /// <param name="engineSourceRoot">エンジンのソースの根。開発のツリーで動くときだけ入る。</param>
     /// <param name="uiContext">ファイルの変更の知らせを UI のスレッドへ戻すための文脈。</param>
     public ProjectWatch(
-        Window window, string repositoryRoot, AssetDatabase database, AssetServices assets, ProjectServices project,
+        Window window, string projectRoot, string? engineSourceRoot, AssetDatabase database, AssetServices assets, ProjectServices project,
         SaveService saveService, PrefabStage? prefabStage, HierarchyViewModel hierarchy, SyncSession sync, PlaybackViewModel playback,
         RuntimeConnectionManager connection, ConsoleViewModel console, UndoStack undo, LogStore logs, SynchronizationContext uiContext)
     {
         // ファイル監視とホットリロード:Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
         // ランタイムへ全体を送り直す。エディタが自分で書いたファイル（.meta、Profile の保存）は無視する。ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。
-        var source = new FileSystemChangeSource(Path.Combine(repositoryRoot, database.AssetsFolder), uiContext);
+        var source = new FileSystemChangeSource(Path.Combine(projectRoot, database.AssetsFolder), uiContext);
         Source = source;
         AssetWatcher = new AssetWatcher(database, source);
         assets.Profiles.FileWritten += AssetWatcher.Ledger.Record;
@@ -62,11 +63,11 @@ internal sealed class ProjectWatch
             assets.Profiles, AssetWatcher, new MessageBoxReloadPrompt(window), _ => sync.RequestFullResync(SyncReason.DocumentReload), undo, logs);
         // スクリプト:保存のたびではなく、エディタにフォーカスが戻ったときにまとめてビルドし、結果を Console に出す。
         ScriptChanges = new ScriptChangeRecorder(source);
-        var scriptBuilder = new ScriptBuilder(
-            new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(repositoryRoot),
-            new ScriptSchemaGenerator(Path.Combine(AppContext.BaseDirectory, "Runtime.exe")));
-        ScriptBuild = new ScriptBuildCoordinator(ScriptChanges, repositoryRoot, scriptBuilder.Build);
-        ScriptBuild.BuildCompleted += result => console.ApplyBuildResult(result, repositoryRoot);
+        // エンジンのヘッダの場所はビルドのたびに決める。決まらないことを、窓を出せない誤りではなく、ビルドの失敗として Console に出すため。
+        ScriptBuild = new ScriptBuildCoordinator(ScriptChanges, projectRoot, projectDir => new ScriptBuilder(
+            new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(engineSourceRoot),
+            new ScriptSchemaGenerator(Path.Combine(AppContext.BaseDirectory, "Runtime.exe"))).Build(projectDir));
+        ScriptBuild.BuildCompleted += result => console.ApplyBuildResult(result, projectRoot);
         playback.BlockPlayWhile(() => ScriptBuild.HasBuildFailed, message => logs.AddEditorEntry(LogLevel.Error, message));
         // ランタイムは起動のときにだけスクリプトの DLL を読むので、ビルドが通ったら起動し直す。一時停止も再生中として待つ。
         var scriptRestart = new ScriptRestartPolicy(
@@ -93,11 +94,15 @@ internal sealed class ProjectWatch
 
     // 配るエディタの一式で動くときは、一式の中のヘッダとインポートライブラリを使う。
     // 一式でなければ、開発のツリーのものを使う。
-    private static ScriptBuildEnvironment CreateScriptBuildEnvironment(string repositoryRoot)
+    private static ScriptBuildEnvironment CreateScriptBuildEnvironment(string? engineSourceRoot)
     {
         if (ScriptBuildEnvironment.IsPackage(AppContext.BaseDirectory))
         {
             return ScriptBuildEnvironment.FromPackage(AppContext.BaseDirectory);
+        }
+        if (engineSourceRoot is null)
+        {
+            throw new InvalidOperationException($"エンジンのヘッダと {ScriptBuildEnvironment.EngineLibraryName} が見つからない: {AppContext.BaseDirectory}");
         }
 
 #if DEBUG
@@ -105,6 +110,6 @@ internal sealed class ProjectWatch
 #else
         const ScriptBuildConfiguration configuration = ScriptBuildConfiguration.Release;
 #endif
-        return ScriptBuildEnvironment.FromRepository(repositoryRoot, configuration);
+        return ScriptBuildEnvironment.FromRepository(engineSourceRoot, configuration);
     }
 }

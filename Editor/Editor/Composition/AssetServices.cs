@@ -17,35 +17,35 @@ namespace SDEngine.Editor.Composition;
 
 /// <summary>
 /// アセットまわりの組み立て。GUID の表、アセットの置き場、開いた文書を作る。
-/// リポジトリが見つからないときは、表の無いまま動く（<see cref="Database"/> などが null）。
+/// プロジェクトが無いときは、表の無いまま動く（<see cref="Database"/> などが null）。
 /// </summary>
 internal sealed class AssetServices
 {
-    /// <param name="repositoryRoot">リポジトリの直下。<see cref="FindRepositoryRoot"/> の結果。見つからなければ null。</param>
+    /// <param name="projectRoot">プロジェクトの根（Assets/ のあるフォルダ）。開くプロジェクトが無ければ null。</param>
     /// <param name="warn">Prefab の上書きの警告の出し先。</param>
     public AssetServices(
-        string? repositoryRoot, SchemaDocument schema, TestSceneOptions? testScene, LogStore logs, DirtyAssetTracker dirtyAssets,
+        string? projectRoot, SchemaDocument schema, TestSceneOptions? testScene, LogStore logs, DirtyAssetTracker dirtyAssets,
         SceneDocument scene, UndoStack undo, IRuntimeChannel channel, Action<string> warn)
     {
-        RepositoryRoot = repositoryRoot;
+        ProjectRoot = projectRoot;
         // Volume の Inspector は、Profile の置き場（開いている Profile。保存の操作で書く未保存の一覧につなぐ）が要る。
-        // GUID の表（AssetDatabase）は先に作って走査し、Profile の置き場と Project で同じものを使う。リポジトリが見つからないときは、表の無いまま（パスのまま引く）。
-        var database = repositoryRoot is null ? null : CreateDatabase(repositoryRoot, logs);
+        // GUID の表（AssetDatabase）は先に作って走査し、Profile の置き場と Project で同じものを使う。プロジェクトが無いときは、表の無いまま（パスのまま引く）。
+        var database = projectRoot is null ? null : CreateDatabase(projectRoot, logs);
         Database = database;
-        Profiles = new VolumeProfileStore(schema, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), dirtyAssets, database);
+        Profiles = new VolumeProfileStore(schema, projectRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), dirtyAssets, database);
         // Render Pipeline Asset:--select-asset のファイル、無ければ Assets/Settings/ の先頭の .renderpipeline を、未保存の一覧に載せて読む。
         // 無ければ既定のファイルを作る。複数あれば Console に警告を出す。--select-asset のときだけ Inspector に出す。
-        PipelineDocument = LoadPipelineDocument(testScene, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), message => logs.AddEditorEntry(LogLevel.Warning, message));
+        PipelineDocument = LoadPipelineDocument(testScene, projectRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), message => logs.AddEditorEntry(LogLevel.Warning, message));
         if (PipelineDocument is not null)
         {
             dirtyAssets.Register(PipelineDocument);
         }
-        // アセット参照の欄は、GUID の表と Assets/ のファイルの一覧から、名前と選択リストを作る。表が無いとき（リポジトリが見つからない）は、名前を引かない。
-        Catalog = repositoryRoot is not null && database is not null
-            ? new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(repositoryRoot))
+        // アセット参照の欄は、GUID の表と Assets/ のファイルの一覧から、名前と選択リストを作る。表が無いとき（プロジェクトが無い）は、名前を引かない。
+        Catalog = projectRoot is not null && database is not null
+            ? new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(projectRoot))
             : null;
         // Material の Inspector:開いている Material の置き場（未保存の一覧につなぐ）と、アセットの選択（Project の .mat のダブルクリックと --select-asset が入れる）。
-        Materials = new MaterialStore(repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), dirtyAssets);
+        Materials = new MaterialStore(projectRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), dirtyAssets);
         Selection = new AssetSelectionService();
         // アセットの GUID（32 桁）から、プロジェクトのパスを引く（Prefab の元のファイルと、落としたアセット）。
         PathOfGuid = database is null
@@ -56,9 +56,9 @@ internal sealed class AssetServices
         Documents = new OpenAssetDocuments(dirtyAssets, channel, PipelineDocument);
     }
 
-    public string? RepositoryRoot { get; }
+    public string? ProjectRoot { get; }
 
-    /// <summary>GUID の表。リポジトリが見つからないときは null。</summary>
+    /// <summary>GUID の表。プロジェクトが無いときは null。</summary>
     public AssetDatabase? Database { get; }
 
     public VolumeProfileStore Profiles { get; }
@@ -81,28 +81,15 @@ internal sealed class AssetServices
 
     public OpenAssetDocuments Documents { get; }
 
-    /// <summary>アセットの絶対パス。相対パスは、リポジトリの直下から。</summary>
+    /// <summary>アセットの絶対パス。相対パスは、プロジェクトの根から。</summary>
     public string FullPath(string path)
     {
-        return Path.IsPathRooted(path) || RepositoryRoot is null ? path : Path.Combine(RepositoryRoot, path);
+        return Path.IsPathRooted(path) || ProjectRoot is null ? path : Path.Combine(ProjectRoot, path);
     }
 
-    /// <summary>実行ファイルから上へ向かって、SDEngine.slnx のあるフォルダ（リポジトリの直下）を探す。無ければ null。</summary>
-    public static string? FindRepositoryRoot()
+    private static AssetDatabase CreateDatabase(string projectRoot, LogStore logs)
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "SDEngine.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-        return null;
-    }
-
-    private static AssetDatabase CreateDatabase(string repositoryRoot, LogStore logs)
-    {
-        var database = new AssetDatabase(repositoryRoot, logs);
+        var database = new AssetDatabase(projectRoot, logs);
         database.Refresh();
         return database;
     }
@@ -120,8 +107,9 @@ internal sealed class AssetServices
             // --select-asset のファイルはそのまま読む。無ければ Locator が探し、無ければ既定のファイルを作る。複数あれば Console に警告を出す。
             return path is not null ? RenderPipelineAssetSerializer.ReadFile(path) : RenderPipelineAssetLocator.LoadOrCreate(projectRoot, warn);
         }
-        catch (Exception exception) when (exception is RenderPipelineAssetException or IOException)
+        catch (Exception exception) when (exception is RenderPipelineAssetException or IOException or UnauthorizedAccessException)
         {
+            // 書き込めないフォルダのプロジェクトでは、既定のファイルを作れない。Render Pipeline Asset なしで開く。
             Trace.TraceError($"Render Pipeline Asset を読めない: {path}: {exception.Message}");
             return null;
         }

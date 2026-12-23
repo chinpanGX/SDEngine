@@ -13,6 +13,8 @@ namespace SDEngine.Editor.UiTests;
 public sealed class EditorApp : IDisposable
 {
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(30);
+    // スクリプトのビルドは窓が出る前に終わるまで待つので、ビルドの分だけ長くする。
+    private static readonly TimeSpan ProjectLaunchTimeout = TimeSpan.FromSeconds(120);
     private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(30);
 
     private readonly Process _process;
@@ -219,7 +221,13 @@ public sealed class EditorApp : IDisposable
         ]);
     }
 
-    private static EditorApp LaunchWithArguments(string[] arguments)
+    /// <summary><c>--project</c> で <paramref name="projectRoot"/> を開く。ランタイムを起動しないときは、<c>--no-spawn</c> を渡す。</summary>
+    public static EditorApp LaunchProject(string settingsDir, string projectRoot, params string[] arguments)
+    {
+        return LaunchWithArguments(["--settings-dir", settingsDir, "--project", projectRoot, .. arguments], ProjectLaunchTimeout);
+    }
+
+    private static EditorApp LaunchWithArguments(string[] arguments, TimeSpan? windowTimeout = null)
     {
         var process = StartProcess(arguments);
         UIA3Automation? automation = null;
@@ -227,7 +235,7 @@ public sealed class EditorApp : IDisposable
         {
             automation = new UIA3Automation();
             var application = Application.Attach(process.Id);
-            var window = application.GetMainWindow(automation, LaunchTimeout)
+            var window = application.GetMainWindow(automation, windowTimeout ?? LaunchTimeout)
                 ?? throw new InvalidOperationException("メインウィンドウが出ない");
             return new EditorApp(process, automation, application, window);
         }
@@ -417,14 +425,21 @@ public sealed class EditorApp : IDisposable
 
     internal static int RunUntilExit(string workingDirectory, params string[] args)
     {
-        using var process = StartProcess(args, workingDirectory);
+        return RunUntilExit(EditorExePath(), workingDirectory, args).ExitCode;
+    }
+
+    /// <summary><paramref name="exe"/> の Editor.exe を起動し、窓を出さずに終わるまで待つ。終了コードと標準エラーを返す。</summary>
+    internal static (int ExitCode, string StandardError) RunUntilExit(string exe, string workingDirectory, string[] args)
+    {
+        using var process = StartProcess(args, workingDirectory, exe, redirectStandardError: true);
         try
         {
+            var standardError = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(LaunchTimeout))
             {
                 throw new TimeoutException($"Editor.exe が {LaunchTimeout.TotalSeconds} 秒以内に終わらない");
             }
-            return process.ExitCode;
+            return (process.ExitCode, standardError.GetAwaiter().GetResult());
         }
         finally
         {
@@ -474,13 +489,15 @@ public sealed class EditorApp : IDisposable
         }
     }
 
-    private static Process StartProcess(string[] args, string? workingDirectory = null)
+    private static Process StartProcess(string[] args, string? workingDirectory = null, string? exe = null, bool redirectStandardError = false)
     {
-        var exe = EditorExePath();
+        exe ??= EditorExePath();
         var startInfo = new ProcessStartInfo(exe)
         {
             UseShellExecute = false,
             WorkingDirectory = workingDirectory ?? Path.GetDirectoryName(exe)!,
+            RedirectStandardError = redirectStandardError,
+            StandardErrorEncoding = redirectStandardError ? System.Text.Encoding.UTF8 : null,
         };
         foreach (var arg in args)
         {
@@ -492,5 +509,5 @@ public sealed class EditorApp : IDisposable
     }
 
     // テストの dll は Build/uitests/<構成>/ にある。Editor.exe は同じ構成の Build/bin/<構成>/ に出る。
-    private static string EditorExePath() => BuildOutput.BinFile("Editor.exe");
+    internal static string EditorExePath() => BuildOutput.BinFile("Editor.exe");
 }

@@ -35,7 +35,7 @@ internal sealed class MainWindowTestHost : IDisposable
         var paths = EditorSettingsPaths.FromArgs(["--settings-dir", settings.Path]);
         var connection = RuntimeConnectionManager.Create(new RuntimeStartupOptions());
         var panels = PanelCatalog.Scan([typeof(App).Assembly, typeof(EditorRegistry).Assembly]);
-        var window = new MainWindow(paths, connection, panels, new LogStore())
+        var window = new MainWindow(paths, EditorProject.FromArgs([], AppContext.BaseDirectory), connection, panels, new LogStore())
         {
             WindowStartupLocation = WindowStartupLocation.Manual,
             Left = -32000,
