@@ -35,7 +35,15 @@ namespace SDEngine::RenderPipeline
     {
         constexpr float DEGREES_TO_RADIANS = 3.14159265358979f / 180.0f;
         constexpr uint32_t COUNTER_COUNT = 16;
-        constexpr uint32_t SKY_COEFFICIENT_COUNT = 9;
+        // 空の SH9 がまだ渡されていない印。シェーダは、この番号のとき空の光を 0 にする。
+        constexpr uint32_t NO_SKY = 0xFFFFFFFFu;
+        // 空の表の 1 行（TraceCommon.hlsli と SurfaceCacheResolveCommon.hlsli が float4 として読む）。
+        struct SkyRow
+        {
+            uint32_t sh_uav_index = NO_SKY;
+            float intensity = 0.0f;
+            float padding[2] = {};
+        };
         // TraceSer.hlsl の TracePayload の大きさ（uint 1 つ）。
         constexpr uint32_t TRACE_PAYLOAD_BYTES = 4;
 
@@ -241,7 +249,7 @@ namespace SDEngine::RenderPipeline
             {&self->sample_table, self->max_samples, sizeof(SurfaceCacheSample), false},
             {&self->material_table, self->max_rows, sizeof(MaterialRow), false},
             {&self->light_table, self->max_lights, sizeof(LightRow), false},
-            {&self->sky_table, SKY_COEFFICIENT_COUNT, 4 * sizeof(float), false},
+            {&self->sky_table, 1, sizeof(SkyRow), false},
         };
         for (const BufferSlot& slot : buffers)
         {
@@ -252,8 +260,8 @@ namespace SDEngine::RenderPipeline
             }
             *slot.target = std::move(*buffer);
         }
-        const std::span<std::byte> sky = self->sky_table->Map();
-        std::memset(sky.data(), 0, sky.size());
+        const SkyRow no_sky;
+        std::memcpy(self->sky_table->Map().data(), &no_sky, sizeof(no_sky));
 
         struct PassSlot
         {
@@ -320,14 +328,10 @@ namespace SDEngine::RenderPipeline
                     size_t{this->sample_total} * sizeof(SurfaceCacheSample));
     }
 
-    void SurfaceCache::SetSkyIrradiance(const std::array<Float3, 9>& coefficients)
+    void SurfaceCache::SetSkyIrradiance(uint32_t sh_uav_index, float intensity)
     {
-        float values[SKY_COEFFICIENT_COUNT][4] = {};
-        for (size_t index = 0; index < coefficients.size(); ++index)
-        {
-            Store(values[index], coefficients[index]);
-        }
-        std::memcpy(this->sky_table->Map().data(), values, sizeof(values));
+        const SkyRow row{.sh_uav_index = sh_uav_index, .intensity = intensity};
+        std::memcpy(this->sky_table->Map().data(), &row, sizeof(row));
     }
 
     void SurfaceCache::Prepare(const SurfaceCacheFrameInputs& inputs)
@@ -522,7 +526,8 @@ namespace SDEngine::RenderPipeline
                                                    .counters = graph.ImportBuffer("SCGI Counters", desc),
                                                    .update_list = graph.ImportBuffer("SCGI Update List", desc),
                                                    .gpu_samples = graph.ImportBuffer("SCGI Samples", desc),
-                                                   .acceleration_structures = acceleration_structures};
+                                                   .acceleration_structures = acceleration_structures,
+                                                   .environment_sh9 = {}};
         if (cache != nullptr)
         {
             graph.SetImportedBuffer(resources.patches, *cache->patches);
@@ -567,6 +572,11 @@ namespace SDEngine::RenderPipeline
         const auto trace_setup = [begin, resources](Builder& builder) {
             begin(builder);
             builder.Read(resources.acceleration_structures, Access::AccelerationStructureRead);
+            if (resources.environment_sh9.IsValid())
+            {
+                // シェーダは UAV の記述子で読むだけ。状態は、書くパスと同じ UnorderedAccess のまま。
+                builder.Read(resources.environment_sh9, Access::UnorderedAccess);
+            }
             builder.Write(resources.patches, Access::UnorderedAccess);
             builder.Write(resources.geometry, Access::UnorderedAccess);
             builder.Write(resources.counters, Access::UnorderedAccess);

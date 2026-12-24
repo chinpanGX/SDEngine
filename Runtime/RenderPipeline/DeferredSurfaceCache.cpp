@@ -10,6 +10,7 @@
 #include "RenderHardwareInterface/FrameResources.h"
 #include "RenderHardwareInterface/RaytracingSupport.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
+#include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/DeferredPipelines.h"
 #include "RenderPipeline/Passes/DeferredPassData.h"
 #include "RenderPipeline/Passes/SurfaceCacheDebugViewPass.h"
@@ -167,13 +168,19 @@ namespace SDEngine::RenderPipeline
                                               .distance_fallback = settings.distance_fallback,
                                               .warmup_multiplier = settings.warmup_multiplier,
                                               .patch_budget = settings.patch_budget};
+        // キャッシュを作り直すと空の表も初めに戻るので、変わったときだけでなく毎フレーム渡す。強さは、SCGI が
+        // 置き換える SH9 の拡散と同じ Environment Intensity。
+        this->cache->SetSkyIrradiance(static_cast<uint32_t>(d.atmosphere_luts->GetSh9().GetUavIndex()),
+                                      scene.environment_intensity);
         this->sample_count = needed_samples;
         // GI パネル（と Lighting ウィンドウ）の Reset Cache。Resolve の履歴の有無はグラフを組むときに
         // 読むので、パスを足す前に受け取り、このフレームの Allocate と Resolve から捨てた状態にする。
         ConsumeSurfaceCacheReset(*this->cache, this->resolver.get());
         // TLAS の構築（下の Update）の前に、スキニングした BLAS を今のポーズにする。
         const RenderGraph::BufferHandle acceleration_structures = this->raytracing->ImportAccelerationStructures(graph);
-        const SurfaceCacheGraphResources resources = this->cache->ImportResources(graph, acceleration_structures);
+        SurfaceCacheGraphResources resources = this->cache->ImportResources(graph, acceleration_structures);
+        // Environment のパスを先に足していないグラフでは無効のままで、読みは宣言されない。
+        resources.environment_sh9 = d.graph_inputs.atmosphere_luts[LightingGraphInputs::ENVIRONMENT_SH9];
         this->blas_update.AddPass(graph, *this->raytracing, scene, models, &materials, this->skinning,
                                   acceleration_structures);
         graph.AddPass(

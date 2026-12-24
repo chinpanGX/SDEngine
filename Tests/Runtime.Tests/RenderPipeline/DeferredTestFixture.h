@@ -347,6 +347,12 @@ namespace SDEngine::Tests
         // の前に入れる。
         std::vector<Asset::MeshPrimitive> extra_meshes;
 
+        // 直近の Render が組んだグラフ（パスの順と、読み書きの宣言）。次の Render までのあいだ読める。
+        [[nodiscard]] RenderGraph::RenderGraphSnapshot CaptureGraphSnapshot() const
+        {
+            return this->graph.CaptureSnapshot();
+        }
+
         // scene を 1 フレーム描いて、Scene Color と Motion Vectors を読み戻す。
         DeferredFrame Render(const RenderPipeline::RenderScene& scene,
                              RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded,

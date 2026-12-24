@@ -307,8 +307,43 @@ Light:
   m_SpotAngle: 120
   m_InnerSpotAngle: 21.80208
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 2000
+  m_Intensity: 200
   m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &11
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: cb00000000000000000000000000000b
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4611686018427387911}
+  - component: {fileID: 4611686018427387912}
+--- !u!4 &4611686018427387911
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 11}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0.8660254, y: 0, z: 0, w: 0.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &4611686018427387912
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 11}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 10
+  m_ShadowType: 1
   m_DepthBias: 1
   m_NormalBias: 1
 --- !u!1 &10
