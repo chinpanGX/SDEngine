@@ -191,3 +191,107 @@ TEST_CASE("the graphics queue waits for a trailing compute pass before the end o
     CHECK(compiled.queue_syncs[1].wait_queue == QueueType::Graphics);
     CHECK(compiled.queue_syncs[1].wait_position == compiled.pass_order.size());
 }
+
+namespace
+{
+    namespace Tests
+    {
+        struct SharedReadGraph
+        {
+            TextureHandle depth;
+            TextureHandle samples;
+        };
+
+        // Depth（Graphics）→ Gtao（Compute。Depth を読む）→ Gather（Graphics。Depth を gather_access で読み、Samples に
+        // 書く）。Samples は取り込む（一時リソースのエイリアスの待ちを、同期に混ぜない）。
+        SharedReadGraph BuildSharedReadGraph(Rg::RenderGraph& graph, Rg::Access gather_access)
+        {
+            SharedReadGraph handles;
+            handles.samples = graph.ImportTexture("Samples", {.width = 8,
+                                                              .height = 8,
+                                                              .format = Format::Rgba8Unorm,
+                                                              .initial_state = ResourceState::UnorderedAccess,
+                                                              .final_state = ResourceState::UnorderedAccess});
+            graph.AddPass(
+                "Depth",
+                [&](RenderGraphBuilder& builder) {
+                    handles.depth = builder.Create("Depth", DEPTH_DESC);
+                    builder.Write(handles.depth, Rg::Access::DepthWrite);
+                },
+                [](RenderGraphContext&) {});
+            graph.AddPass(
+                "Gtao",
+                [&](RenderGraphBuilder& builder) {
+                    builder.SetQueue(QueueType::Compute);
+                    builder.Read(handles.depth, Rg::Access::ComputeShaderRead);
+                    builder.AllowPassCulling(false);
+                },
+                [](RenderGraphContext&) {});
+            graph.AddPass(
+                "Gather",
+                [&, gather_access](RenderGraphBuilder& builder) {
+                    builder.Read(handles.depth, gather_access);
+                    builder.Write(handles.samples, Rg::Access::UnorderedAccess);
+                    builder.AllowPassCulling(false);
+                },
+                [](RenderGraphContext&) {});
+            return handles;
+        }
+
+        // Graphics が position で待つ同期の、相手（Compute）の位置。無ければ -1。
+        int64_t GraphicsWaitAt(const Rg::CompiledGraph& compiled, uint32_t position)
+        {
+            for (const Rg::QueueSync& sync : compiled.queue_syncs)
+            {
+                if (sync.wait_queue == QueueType::Graphics && sync.wait_position == position)
+                {
+                    return sync.signal_position;
+                }
+            }
+            return -1;
+        }
+    }
+}
+
+TEST_CASE("a graphics pass that reads what a compute pass only reads does not wait for the compute pass")
+{
+    // 両方のキューが同じリソースを読むだけなら、Graphics を止めない（止めると、2 つのキューが重ならない）。
+    Rg::RenderGraph graph;
+    Tests::BuildSharedReadGraph(graph, Rg::Access::ComputeShaderRead);
+
+    const Rg::CompiledGraph& compiled = graph.Compile();
+    REQUIRE(compiled.pass_order.size() == 3);
+    CHECK(Tests::GraphicsWaitAt(compiled, 2) == -1);
+    // フレームの終わりでは、Graphics が Compute を待つ。
+    CHECK(Tests::GraphicsWaitAt(compiled, 3) == 1);
+}
+
+TEST_CASE("a graphics pass that reads in a pixel shader what a compute pass reads waits for the compute pass")
+{
+    // ピクセルシェーダの読みへの遷移は、Graphics のキューだけの状態に変える。Compute が読み終えるまで待つ。
+    Rg::RenderGraph graph;
+    Tests::BuildSharedReadGraph(graph, Rg::Access::ShaderRead);
+
+    const Rg::CompiledGraph& compiled = graph.Compile();
+    REQUIRE(compiled.pass_order.size() == 3);
+    CHECK(Tests::GraphicsWaitAt(compiled, 2) == 1);
+}
+
+TEST_CASE("a graphics pass that writes what a compute pass reads waits for the compute pass after a shared read")
+{
+    // あいだに Graphics の読みが挟まっても、書きは Compute の読みを待つ。
+    Rg::RenderGraph graph;
+    const Tests::SharedReadGraph handles = Tests::BuildSharedReadGraph(graph, Rg::Access::ComputeShaderRead);
+    graph.AddPass(
+        "Overwrite",
+        [&](RenderGraphBuilder& builder) {
+            builder.Write(handles.depth, Rg::Access::UnorderedAccess);
+            builder.AllowPassCulling(false);
+        },
+        [](RenderGraphContext&) {});
+
+    const Rg::CompiledGraph& compiled = graph.Compile();
+    REQUIRE(compiled.pass_order.size() == 4);
+    CHECK(Tests::GraphicsWaitAt(compiled, 2) == -1);
+    CHECK(Tests::GraphicsWaitAt(compiled, 3) == 1);
+}

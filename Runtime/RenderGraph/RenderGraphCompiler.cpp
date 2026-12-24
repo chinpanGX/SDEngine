@@ -267,20 +267,32 @@ namespace SDEngine::RenderGraph::Detail
             return;
         }
 
+        using RenderHardwareInterface::ResourceState;
         constexpr int64_t NONE = -1;
         const auto queue_slot = [](QueueType queue) { return static_cast<size_t>(queue); };
         const auto other_queue = [](QueueType queue) {
             return queue == QueueType::Graphics ? QueueType::Compute : QueueType::Graphics;
         };
-        // リソースごとの、最後に使った位置とキュー。PlanBarriers が使い終えた scratch_pass_stamp を借りる。
-        // 値は (位置 + 1) * 2 + キューで、0 は「まだ使っていない」。
+        // リソースとキューごとの、最後に使った位置。PlanBarriers が使い終えた scratch_pass_stamp を借りる。
+        // 値は位置 + 1 で、0 は「まだ使っていない」。
         std::vector<uint32_t>& last_use = compiled.scratch_pass_stamp;
-        last_use.assign(resources.size(), 0);
-        const auto last_use_position = [&last_use](uint32_t resource_index) {
-            return static_cast<int64_t>(last_use[resource_index] / 2) - 1;
+        last_use.assign(resources.size() * 2, 0);
+        const auto last_use_position = [&](uint32_t resource_index, QueueType queue) {
+            return static_cast<int64_t>(last_use[(resource_index * 2) + queue_slot(queue)]) - 1;
         };
-        const auto last_use_queue = [&last_use](uint32_t resource_index) {
-            return static_cast<QueueType>(last_use[resource_index] % 2);
+        // リソースごとの、最後に書いた位置とキュー。依存の計算が使い終えた scratch_last_writer を借りる。
+        // 値は (位置 + 1) * 2 + キューで、0 は「まだ書いていない」。
+        std::vector<uint32_t>& last_write = compiled.scratch_last_writer;
+        last_write.assign(resources.size(), 0);
+        // 相手のキューが最後に書いた位置。相手が書いていなければ NONE。
+        const auto last_write_position = [&](uint32_t resource_index, QueueType writer) {
+            const uint32_t stamp = last_write[resource_index];
+            return stamp != 0 && static_cast<QueueType>(stamp % 2) == writer ? static_cast<int64_t>(stamp / 2) - 1
+                                                                             : NONE;
+        };
+        // どちらのキューのシェーダも読める状態。この 2 つのあいだの遷移は、リソースの中身も Layout も変えない。
+        const auto is_shared_read = [](ResourceState state) {
+            return state == ResourceState::AllShaderResource || state == ResourceState::NonPixelShaderResource;
         };
 
         // キューごとの、最後に仕事をした位置、最後に読み書きを宣言しないパスを実行した位置、待ち終えた相手の位置。
@@ -308,17 +320,20 @@ namespace SDEngine::RenderGraph::Detail
             const QueueType other = other_queue(queue);
             const bool undeclared = pass.reads.empty() && pass.writes.empty() && pass.creates.empty();
 
-            // この位置のバリアとエイリアスは Graphics で出す。Compute が最後に使ったリソースに触れるなら、Graphics が
+            // この位置のバリアとエイリアスは Graphics で出す。Compute が使っているリソースに触れるなら、Graphics が
             // Compute を待つ。
             const BarrierRange range = compiled.pass_barrier_ranges[position];
             int64_t graphics_needs_compute = NONE;
             for (uint32_t barrier_index = range.first; barrier_index < range.first + range.count; ++barrier_index)
             {
-                const uint32_t resource_index = compiled.barriers[barrier_index].resource.index;
-                if (last_use[resource_index] != 0 && last_use_queue(resource_index) == QueueType::Compute)
-                {
-                    graphics_needs_compute = std::max(graphics_needs_compute, last_use_position(resource_index));
-                }
+                const PlannedBarrier& barrier = compiled.barriers[barrier_index];
+                // 読みから読みへの遷移は、Compute の読みと同時に出せる。待つのは、Compute が書いた分だけにする。
+                // ここで待つと、同じリソースを読むだけの Graphics のパスが、Compute のパスと重ならない。
+                const bool keeps_shared_read = is_shared_read(barrier.before) && is_shared_read(barrier.after);
+                graphics_needs_compute =
+                    std::max(graphics_needs_compute,
+                             keeps_shared_read ? last_write_position(barrier.resource.index, QueueType::Compute)
+                                               : last_use_position(barrier.resource.index, QueueType::Compute));
             }
             bool aliases = false;
             for (uint32_t resource_index = 0; resource_index < resources.size(); ++resource_index)
@@ -339,14 +354,16 @@ namespace SDEngine::RenderGraph::Detail
             // このパスが待つ、別のキューの仕事の位置。読み書きを宣言しないパスは、前後の別のキューのパスと順番を守る。
             int64_t needs_other =
                 std::max(last_undeclared[queue_slot(other)], undeclared ? last_work[queue_slot(other)] : NONE);
-            const auto mark_dependency = [&](const ResourceUse& use) {
-                if (last_use[use.handle.index] != 0 && last_use_queue(use.handle.index) == other)
-                {
-                    needs_other = std::max(needs_other, last_use_position(use.handle.index));
-                }
-            };
-            std::ranges::for_each(pass.reads, mark_dependency);
-            std::ranges::for_each(pass.writes, mark_dependency);
+            // 読みは、別のキューの書きだけを待つ。両方のキューが同じリソースを読むだけなら、待たずに重ねる。
+            for (const ResourceUse& use : pass.reads)
+            {
+                needs_other = std::max(needs_other, last_write_position(use.handle.index, other));
+            }
+            // 書きは、別のキューの読みも待つ。
+            for (const ResourceUse& use : pass.writes)
+            {
+                needs_other = std::max(needs_other, last_use_position(use.handle.index, other));
+            }
 
             if (queue == QueueType::Graphics)
             {
@@ -360,11 +377,15 @@ namespace SDEngine::RenderGraph::Detail
                          std::max(needs_other, has_graphics_work ? static_cast<int64_t>(position) : NONE), position);
             }
 
-            const auto record_use = [&](const ResourceUse& use) {
-                last_use[use.handle.index] = ((position + 1) * 2) + static_cast<uint32_t>(queue_slot(queue));
-            };
-            std::ranges::for_each(pass.reads, record_use);
-            std::ranges::for_each(pass.writes, record_use);
+            for (const ResourceUse& use : pass.reads)
+            {
+                last_use[(use.handle.index * 2) + queue_slot(queue)] = position + 1;
+            }
+            for (const ResourceUse& use : pass.writes)
+            {
+                last_use[(use.handle.index * 2) + queue_slot(queue)] = position + 1;
+                last_write[use.handle.index] = ((position + 1) * 2) + static_cast<uint32_t>(queue_slot(queue));
+            }
             last_work[queue_slot(queue)] = position;
             if (has_graphics_work)
             {
