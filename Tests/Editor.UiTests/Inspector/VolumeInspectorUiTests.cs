@@ -6,16 +6,18 @@ namespace SDEngine.Editor.UiTests;
 // Volume の Inspector: 決まった要素（Mode、Weight、Priority、Profile、ALL / NONE、行ごとの override チェック）が存在し、
 // チェックが外れた行は IsEnabled が false（画素は判定しない）。
 // 本物の Editor.exe を --test-scene Tests/Scenes/volume_inspector.scene --select "Global Volume" で起動する。
+// シーンは Profile をプロジェクトの根からのパスで指すので、どちらも一時のプロジェクトに写して開く。
 // シーンの Volume は Tests/Scenes/volume_inspector.volumeprofile を指し、Profile は DummyOverrideA（C++ に登録したオーバーライド。
 // Float の strength は override が入り、Bool の flag は外れている）を 1 つ持つ。
 public class VolumeInspectorUiTests
 {
-    private const string Scene = "Tests/Scenes/volume_inspector.scene";
+    internal const string Scene = "Tests/Scenes/volume_inspector.scene";
+    internal const string Profile = "Tests/Scenes/volume_inspector.volumeprofile";
 
     [DesktopFact]
     public void Volume_inspector_shows_the_S02_elements()
     {
-        using var app = EditorApp.Launch(testScene: Scene, select: "Global Volume");
+        using var app = EditorApp.LaunchSceneInTempProject(Scene, "Global Volume", Profile);
         var inspector = app.Inspector();
 
         Assert.Equal(["Transform", "Volume", "Dummy Override A"], inspector.ComponentHeaders());
@@ -43,7 +45,7 @@ public class VolumeInspectorUiTests
     [DesktopFact]
     public void A_row_without_the_override_check_is_not_enabled()
     {
-        using var app = EditorApp.Launch(testScene: Scene, select: "Global Volume");
+        using var app = EditorApp.LaunchSceneInTempProject(Scene, "Global Volume", Profile);
         var inspector = app.Inspector();
 
         // strength は override が入っている、flag は外れている
@@ -59,7 +61,7 @@ public class VolumeInspectorUiTests
     [DesktopFact]
     public void Checking_the_override_of_a_row_enables_its_value_and_NONE_disables_every_row()
     {
-        using var app = EditorApp.Launch(testScene: Scene, select: "Global Volume");
+        using var app = EditorApp.LaunchSceneInTempProject(Scene, "Global Volume", Profile);
         var inspector = app.Inspector();
 
         inspector.Toggle("Inspector.DummyOverrideA.flag.Override");
@@ -79,7 +81,7 @@ public class VolumeInspectorUiTests
     [DesktopFact]
     public void The_add_override_menu_lists_both_dummy_overrides()
     {
-        using var app = EditorApp.Launch(testScene: Scene, select: "Global Volume");
+        using var app = EditorApp.LaunchSceneInTempProject(Scene, "Global Volume", Profile);
         var inspector = app.Inspector();
         var timeout = TimeSpan.FromSeconds(10);
 

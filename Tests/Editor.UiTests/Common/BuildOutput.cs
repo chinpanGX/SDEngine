@@ -9,6 +9,9 @@ internal static class BuildOutput
     /// <summary>リポジトリの直下（<c>SDEngine.slnx</c> があるフォルダ）。</summary>
     public static string RepositoryRoot { get; } = FindRepositoryRoot();
 
+    /// <summary>デモのプロジェクトの根（<c>Assets/</c> があるフォルダ）。<c>--project</c> の無い Editor.exe が開く。</summary>
+    public static string DemoProject { get; } = Path.Combine(RepositoryRoot, "Samples", "Demo");
+
     /// <summary><c>Build/bin/&lt;構成&gt;/</c> の中のファイル。テストの dll と同じ対象（Arm64 か x64）と構成のものを返す。</summary>
     public static string BinFile(string name)
     {

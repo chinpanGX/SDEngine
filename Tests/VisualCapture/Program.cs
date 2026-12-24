@@ -39,6 +39,8 @@ if (args.Length != 2)
     return ExitBadArguments;
 }
 var root = FindRepositoryRoot();
+// 項目の JSON の scene、asset_roots、render_pipeline_asset は、デモのプロジェクトの根からのパス。
+var projectRoot = Path.GetFullPath(Path.Combine(root, SDEngine.Editor.Core.Settings.EditorProject.DemoProjectFolder));
 VisualItem item;
 try
 {
@@ -78,7 +80,7 @@ if (!File.Exists(runtimeExe))
 }
 // シーンはスクリプトの型（Time Of Day）を持つ。エディタと同じに、プロジェクトのスクリプトの型情報も合わせて読む。
 // 合わせないと、ランタイムだけが型を知っていて、同期の digest が合わない。
-var schema = SchemaDocument.Load(Path.Combine(root, "Editor", "Editor.Core", "Protocol", "schema.json"), root);
+var schema = SchemaDocument.Load(Path.Combine(root, "Editor", "Editor.Core", "Protocol", "schema.json"), projectRoot);
 
 var debugLayerMessages = 0;
 try
@@ -139,12 +141,15 @@ int CaptureHeadless(VisualShot shot, string[] mode, string what)
     };
     string[] arguments =
     [
-        "--scene", shot.IsBuiltinScene ? shot.Scene : Path.Combine(root, shot.Scene),
+        "--scene", shot.IsBuiltinScene ? shot.Scene : Path.Combine(projectRoot, shot.Scene),
         .. mode,
         "--resolution", $"{item.Width}x{item.Height}",
         "--capture", Path.Combine(output, shot.Name + ".png"),
         "--debug-layer", "--gpu-validation",
-        .. (shot.RenderPipelineAsset ?? item.RenderPipelineAsset) is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
+        // ヘッドレスは相対パスをリポジトリの根から引くので、絶対パスで渡す。
+        .. (shot.RenderPipelineAsset ?? item.RenderPipelineAsset) is { } pipeline
+            ? new[] { "--render-pipeline-asset", Path.Combine(projectRoot, pipeline) }
+            : [],
     ];
     foreach (var argument in arguments)
     {
@@ -183,19 +188,19 @@ async Task<int> CaptureAsync(VisualShot shot)
 {
     // シーンは Profile とスクリプトのコンポーネントの型（.h）を GUID で指す。.meta のあるものだけを表に載せる
     // （全体を走査すると、.meta の無いファイルに .meta を作る）。
-    var database = new AssetDatabase(root);
-    foreach (var profile in Directory.EnumerateFiles(Path.Combine(root, "Assets", "VisualTests"), "*.volumeprofile", SearchOption.AllDirectories))
+    var database = new AssetDatabase(projectRoot);
+    foreach (var profile in Directory.EnumerateFiles(Path.Combine(projectRoot, "Assets", "VisualTests"), "*.volumeprofile", SearchOption.AllDirectories))
     {
-        database.Track(Path.GetRelativePath(root, profile));
+        database.Track(Path.GetRelativePath(projectRoot, profile));
     }
     const string HeaderMeta = ".h.meta";
-    foreach (var meta in Directory.EnumerateFiles(Path.Combine(root, "Assets"), "*" + HeaderMeta, SearchOption.AllDirectories))
+    foreach (var meta in Directory.EnumerateFiles(Path.Combine(projectRoot, "Assets"), "*" + HeaderMeta, SearchOption.AllDirectories))
     {
-        database.Track(Path.GetRelativePath(root, meta[..^".meta".Length]));
+        database.Track(Path.GetRelativePath(projectRoot, meta[..^".meta".Length]));
     }
     var serializer = new SceneSerializer(schema, database: database);
     var scene = new SceneDocument();
-    serializer.Load(Path.Combine(root, shot.Scene), scene);
+    serializer.Load(Path.Combine(projectRoot, shot.Scene), scene);
     using var parent = TestParentWindow.Create();
     using var manager = RuntimeConnectionManager.CreateForRealRuntime(
         runtimeExe,
@@ -206,7 +211,7 @@ async Task<int> CaptureAsync(VisualShot shot)
             .. (shot.RenderPipelineAsset ?? item.RenderPipelineAsset) is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
         ]);
     // シーンの Volume が指す Profile は、エディタと同じく、全体送りのドキュメントとして運ぶ。
-    var documents = new VolumeProfileSyncSource(new VolumeProfileStore(schema, root, database: database));
+    var documents = new VolumeProfileSyncSource(new VolumeProfileStore(schema, projectRoot, database: database));
     using var session = new SyncSession(manager.Channel, scene, schema, documents, TimeProvider.System);
     manager.AttachSync(session);
     // steps の差（SetFields）を、編集の命令としてランタイムに送る。無いと、5 秒ごとの digest のずれで全体を送り直すまで届かない。
@@ -237,7 +242,7 @@ async Task<int> CaptureAsync(VisualShot shot)
         // 起こし直さずに、シーンの差だけを Inspector の編集と同じ命令で送る。ランタイムが持つ履歴（GI のキャッシュ）を残したまま、
         // 動かしたあとの絵を撮る。
         var target = new SceneDocument();
-        serializer.Load(Path.Combine(root, step.Scene), target);
+        serializer.Load(Path.Combine(projectRoot, step.Scene), target);
         foreach (var entity in target.Entities())
         {
             var current = scene.Find(entity.Id)

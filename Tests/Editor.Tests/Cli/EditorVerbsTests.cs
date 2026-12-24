@@ -13,9 +13,14 @@ public sealed class EditorVerbsTests : IDisposable
     private readonly FakeProcesses _fake = new();
     private readonly string _editor;
 
+    // _host.Root はエンジンの根として使う。引数の無い Editor.exe が開くのは、その下のデモ。
+    private readonly string _demo;
+
     public EditorVerbsTests()
     {
         File.WriteAllText(_host.PathOf("SDEngine.slnx"), "");
+        _demo = _host.PathOf(@"Samples\Demo");
+        Directory.CreateDirectory(Path.Combine(_demo, "Assets"));
         _editor = PlaceEditor(_host.Root);
         EditorVerbs.Processes = _fake;
     }
@@ -37,6 +42,15 @@ public sealed class EditorVerbsTests : IDisposable
         return editor;
     }
 
+    // _host.Run は --project にエンジンの根を足すので使わない。
+    private static CliResult Open(string project)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var code = CliApp.Run(["editor", "open", "--project", project], output, error);
+        return new CliResult(code, output.ToString(), error.ToString());
+    }
+
     private static void AssertResult(CliResult result, bool started, int pid)
     {
         Assert.Equal(0, result.ExitCode);
@@ -56,7 +70,7 @@ public sealed class EditorVerbsTests : IDisposable
     [Fact]
     public void StartsEditorWhenNotRunning()
     {
-        AssertResult(_host.Run("editor", "open"), started: true, pid: 4321);
+        AssertResult(Open(_demo), started: true, pid: 4321);
         Assert.Equal([_editor], _fake.Started);
     }
 
@@ -65,7 +79,7 @@ public sealed class EditorVerbsTests : IDisposable
     {
         _fake.Running.Add(new EditorProcess(11, _host.PathOf(@"other\Editor.exe")));
         _fake.Running.Add(new EditorProcess(22, _editor.ToUpperInvariant()));
-        AssertResult(_host.Run("editor", "open"), started: false, pid: 22);
+        AssertResult(Open(_demo), started: false, pid: 22);
         Assert.Empty(_fake.Started);
     }
 
@@ -73,21 +87,21 @@ public sealed class EditorVerbsTests : IDisposable
     public void StartsEditorWhenOnlyOtherPathIsRunning()
     {
         _fake.Running.Add(new EditorProcess(11, _host.PathOf(@"other\Editor.exe")));
-        AssertResult(_host.Run("editor", "open"), started: true, pid: 4321);
+        AssertResult(Open(_demo), started: true, pid: 4321);
         Assert.Equal([_editor], _fake.Started);
     }
 
     [Fact]
     public void FailsWhenProjectDiffers()
     {
-        // --project は _host.Root のまま、Editor.exe の側だけを別のプロジェクトにする。
+        // --project はデモのまま、Editor.exe の側だけを別のプロジェクトにする。
         var engine = _host.PathOf("engine");
         PlaceEditor(engine);
         File.WriteAllText(Path.Combine(engine, "SDEngine.slnx"), "");
         // engine は Root の下なので、--project の側のパスは、engine のパスを除いた残りで確かめる。
-        var result = _host.Run("editor", "open");
+        var result = Open(_demo);
         AssertFailed(result, engine);
-        Assert.Contains(_host.Root, result.Error.Replace(engine, "", StringComparison.OrdinalIgnoreCase), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(_demo, result.Error.Replace(engine, "", StringComparison.OrdinalIgnoreCase), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -96,31 +110,27 @@ public sealed class EditorVerbsTests : IDisposable
         var engine = _host.PathOf("engine");
         _fake.Running.Add(new EditorProcess(22, PlaceEditor(engine)));
         File.WriteAllText(Path.Combine(engine, "SDEngine.slnx"), "");
-        AssertFailed(_host.Run("editor", "open"), engine);
+        AssertFailed(Open(_demo), engine);
     }
 
     [Fact]
     public void FailsWhenEditorIsMissing()
     {
         File.Delete(_editor);
-        AssertFailed(_host.Run("editor", "open"), _editor);
+        AssertFailed(Open(_demo), _editor);
     }
 
     [Fact]
     public void FailsWhenProjectIsNotFound()
     {
         File.Delete(_host.PathOf("SDEngine.slnx"));
-        AssertFailed(_host.Run("editor", "open"), EditorVerbs.EditorDirectory);
+        AssertFailed(Open(_demo), EditorVerbs.EditorDirectory);
     }
 
     [Fact]
     public void AcceptsProjectWithTrailingSeparatorAndOtherCase()
     {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        var project = _host.Root.ToUpperInvariant() + Path.DirectorySeparatorChar;
-        var code = CliApp.Run(["editor", "open", "--project", project], output, error);
-        AssertResult(new CliResult(code, output.ToString(), error.ToString()), started: true, pid: 4321);
+        AssertResult(Open(_demo.ToUpperInvariant() + Path.DirectorySeparatorChar), started: true, pid: 4321);
     }
 
     private sealed class FakeProcesses : IEditorProcesses

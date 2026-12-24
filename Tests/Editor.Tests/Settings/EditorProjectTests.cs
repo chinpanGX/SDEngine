@@ -22,6 +22,7 @@ public sealed class EditorProjectTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_projects, "NoAssets"));
         WriteEmpty(Path.Combine(_places, "Repo", "SDEngine.slnx"));
         Directory.CreateDirectory(Path.Combine(_places, "Repo", "bin"));
+        Directory.CreateDirectory(Path.Combine(_places, "Repo", "Samples", "Demo", "Assets"));
         Directory.CreateDirectory(Path.Combine(_places, "Other", "bin"));
         CreatePackage(Path.Combine(_places, "Repo", "Build", "dist", "pkg"));
         CreatePackage(Path.Combine(_places, "Other", "pkg"));
@@ -40,8 +41,8 @@ public sealed class EditorProjectTests : IDisposable
     [InlineData("--project|{P}|--scene|Assets/Scenes/a.scene", @"{Repo}\bin", "{P}", @"{P}\Assets\Scenes\a.scene", "{Repo}", false)]
     [InlineData(@"--project|{P}|--scene|{P:upper}\Assets\Scenes\a.scene", @"{Repo}\bin", "{P}", @"{P:upper}\Assets\Scenes\a.scene", "{Repo}", false)]
     [InlineData("--project|{P}|--scene|Assets/../Assets/Scenes/none.scene", @"{Repo}\bin", "{P}", @"{P}\Assets\Scenes\none.scene", "{Repo}", false)]
-    [InlineData("", @"{Repo}\bin", "{Repo}", null, "{Repo}", false)]
-    [InlineData("--scene|Tests/t.scene", @"{Repo}\bin", "{Repo}", @"{Repo}\Tests\t.scene", "{Repo}", false)]
+    [InlineData("", @"{Repo}\bin", @"{Repo}\Samples\Demo", null, "{Repo}", false)]
+    [InlineData("--scene|Assets/t.scene", @"{Repo}\bin", @"{Repo}\Samples\Demo", @"{Repo}\Samples\Demo\Assets\t.scene", "{Repo}", false)]
     [InlineData("", @"{Repo}\Build\dist\pkg", null, null, null, true)]
     [InlineData("--scene|Assets/a.scene", @"{Other}\pkg", null, null, null, true)]
     [InlineData("--project|{P}", @"{Repo}\Build\dist\pkg", "{P}", null, null, false)]
@@ -49,7 +50,7 @@ public sealed class EditorProjectTests : IDisposable
     [InlineData("", @"{Other}\bin", null, null, null, false)]
     [InlineData("--project|{P}|--project|{P2}", @"{Repo}\bin", "{P}", null, "{Repo}", false)]
     // ランタイムに渡す値は、エディタの引数として読まない。
-    [InlineData("--runtime-arg|--scene|--runtime-arg|{P2}", @"{Repo}\bin", "{Repo}", null, "{Repo}", false)]
+    [InlineData("--runtime-arg|--scene|--runtime-arg|{P2}", @"{Repo}\bin", @"{Repo}\Samples\Demo", null, "{Repo}", false)]
     public void ReadsTheProjectAndTheScene(
         string arguments, string baseDirectory, string? root, string? scenePath, string? engineSourceRoot, bool startsHub)
     {

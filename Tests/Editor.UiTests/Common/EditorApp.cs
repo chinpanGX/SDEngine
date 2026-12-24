@@ -227,6 +227,47 @@ public sealed class EditorApp : IDisposable
         return LaunchWithArguments(["--settings-dir", settingsDir, "--project", projectRoot, .. arguments], ProjectLaunchTimeout);
     }
 
+    /// <summary>
+    /// リポジトリのシーンと、それがパスで指すファイル（Profile など）を、一時のプロジェクトの同じ相対パスに写して開く。
+    /// エディタは、シーンの中のパスをプロジェクトの根から引く。<c>Tests/</c> の下を指すシーンは、既定のプロジェクトでは引けない。
+    /// 一時のプロジェクトと設定のフォルダは、閉じるときに消す。ランタイムは起動しない。
+    /// </summary>
+    /// <param name="testScene">シーンのファイル。リポジトリの直下からの相対パス。</param>
+    /// <param name="select">選ぶエンティティの名前。</param>
+    /// <param name="referencedFiles">シーンと一緒に写すファイル。リポジトリの直下からの相対パス。</param>
+    public static EditorApp LaunchSceneInTempProject(string testScene, string select, params string[] referencedFiles)
+    {
+        var temp = TempFolder.Create();
+        try
+        {
+            var project = Path.Combine(temp.Path, "project");
+            Directory.CreateDirectory(Path.Combine(project, "Assets"));
+            foreach (var file in (string[])[testScene, .. referencedFiles])
+            {
+                var target = Path.Combine(project, file);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(Path.Combine(BuildOutput.RepositoryRoot, file), target);
+            }
+            var settings = Directory.CreateDirectory(Path.Combine(temp.Path, "settings")).FullName;
+            var app = LaunchProject(
+                settings, project,
+                "--no-spawn", "--test-scene", Path.Combine(project, testScene), "--select", select);
+            app._ownedSettings = temp;
+            return app;
+        }
+        catch
+        {
+            TryDelete(temp);
+            throw;
+        }
+    }
+
+    /// <summary><c>--project</c> を付けずに起動する。開発のツリーの既定のプロジェクトが開く。</summary>
+    public static EditorApp LaunchDefaultProject(string settingsDir, params string[] arguments)
+    {
+        return LaunchWithArguments(["--settings-dir", settingsDir, .. arguments], ProjectLaunchTimeout);
+    }
+
     private static EditorApp LaunchWithArguments(string[] arguments, TimeSpan? windowTimeout = null)
     {
         return Attach(StartProcess(arguments), windowTimeout ?? LaunchTimeout);

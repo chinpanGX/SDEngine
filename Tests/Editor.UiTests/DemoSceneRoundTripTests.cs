@@ -70,12 +70,12 @@ public partial class DemoSceneRoundTripTests
     [Fact]
     public void EveryAssetTheDemoSceneReferencesIsFoundInTheMetaFiles()
     {
-        var root = BuildOutput.RepositoryRoot;
+        var root = BuildOutput.DemoProject;
         var database = new AssetDatabase(root);
         database.Refresh();
         var catalog = new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(root));
 
-        var text = File.ReadAllText(Path.Combine(root, DemoScene));
+        var text = File.ReadAllText(Path.Combine(BuildOutput.RepositoryRoot, DemoScene));
         var references = ReferencePattern().Matches(text).Select(match => (FileId: long.Parse(match.Groups[1].Value), Guid: match.Groups[2].Value)).Distinct().ToList();
         Assert.NotEmpty(references);
         var missing = references

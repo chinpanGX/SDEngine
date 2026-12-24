@@ -73,8 +73,8 @@ try {
     if ($text -notmatch 'SCHEDULED DRYRUN') { $errors.Add("SCHEDULED DRYRUN が出ていない: $text") }
     $steps = @(
         @{ Label = 'Debug の RunTests'; Pattern = 'RunTests\.bat Debug' },
-        @{ Label = 'test edit'; Pattern = 'Editor\.Cli\.exe test edit --project .*SDEngine-scheduled' },
-        @{ Label = 'test play'; Pattern = 'Editor\.Cli\.exe test play --project .*SDEngine-scheduled' },
+        @{ Label = 'test edit'; Pattern = 'Editor\.Cli\.exe test edit --project .*SDEngine-scheduled\\Samples\\Demo' },
+        @{ Label = 'test play'; Pattern = 'Editor\.Cli\.exe test play --project .*SDEngine-scheduled\\Samples\\Demo' },
         @{ Label = 'Release の RunTests'; Pattern = 'RunTests\.bat Release' },
         @{ Label = 'push'; Pattern = 'push origin scheduled-tests' },
         @{ Label = 'PR の作成'; Pattern = 'gh pr create --base main --head scheduled-tests' },
@@ -137,23 +137,23 @@ try {
     $cli = Join-Path $cliDir 'cli.cmd'
     Set-Content -LiteralPath (Join-Path $cliDir 'result.json') -Value $allPass -Encoding utf8NoBOM
     Set-Content -LiteralPath $cli -Value "@echo off`r`n>`"%~dp0args.txt`" echo %*`r`necho warning 1>&2`r`ntype `"%~dp0result.json`"`r`nexit /b 0`r`n" -NoNewline
-    Compare-Report '偽の cli の合格' @('RESULT: script-tests edit PASS 1, FAIL 0') (Invoke-ScriptTest -Cli $cli -WorkTree $cliDir -Mode edit)
+    Compare-Report '偽の cli の合格' @('RESULT: script-tests edit PASS 1, FAIL 0') (Invoke-ScriptTest -Cli $cli -Project $cliDir -Mode edit)
     $argsFile = Join-Path $cliDir 'args.txt'
     $cliArgs = if (Test-Path -LiteralPath $argsFile) { "$(Get-Content -LiteralPath $argsFile -Raw)".Trim() } else { '(呼ばれていない)' }
     Compare-Lines 'cli の引数' @("test edit --project $cliDir") @($cliArgs)
     $badCli = Join-Path $cliDir 'bad.cmd'
     Set-Content -LiteralPath $badCli -Value "@echo off`r`necho boom 1>&2`r`nexit /b 1`r`n" -NoNewline
-    Compare-Report '偽の cli の失敗' @('boom', '[FAIL] script-tests: play exit 1', 'RESULT: script-tests play FAIL') (Invoke-ScriptTest -Cli $badCli -WorkTree $cliDir -Mode play)
+    Compare-Report '偽の cli の失敗' @('boom', '[FAIL] script-tests: play exit 1', 'RESULT: script-tests play FAIL') (Invoke-ScriptTest -Cli $badCli -Project $cliDir -Mode play)
     $noCli = Join-Path $cliDir 'none.exe'
-    Compare-Report '無い cli' @("skipped: $noCli not found (the Debug build failed)") (Invoke-ScriptTest -Cli $noCli -WorkTree $cliDir -Mode edit)
+    Compare-Report '無い cli' @("skipped: $noCli not found (the Debug build failed)") (Invoke-ScriptTest -Cli $noCli -Project $cliDir -Mode edit)
 
     # -DryRun なしの回。重い中身は偽物にして、本番のループが呼ぶ順、引数、FAIL の受け渡しを確かめる。
     $tasksFile = Join-Path $tmp 'tasks.txt'
     $fakeReport = @'
 function Invoke-ScriptTest {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Cli, [Parameter(Mandatory)][string]$WorkTree, [Parameter(Mandatory)][string]$Mode)
-    [pscustomobject]@{ Lines = @("fake $Mode $Cli $WorkTree"); Fails = @("script-tests: $Mode Fake.Foo") }
+    param([Parameter(Mandatory)][string]$Cli, [Parameter(Mandatory)][string]$Project, [Parameter(Mandatory)][string]$Mode)
+    [pscustomobject]@{ Lines = @("fake $Mode $Cli $Project"); Fails = @("script-tests: $Mode Fake.Foo") }
 }
 '@
     $fakes = @{
@@ -185,13 +185,14 @@ function Invoke-ScriptTest {
     $start = [array]::IndexOf($results, $debugLine)
     $actual = @(if ($start -ge 0) { $results | Select-Object -Skip $start -First 8 })
     $fakeCli = Join-Path $wt 'Build\bin\Debug\Editor.Cli.exe'
+    $demoProject = Join-Path $wt 'Samples\Demo'
     Compare-Lines '-DryRun なしの回の段' @(
         $debugLine,
         'RESULT: PASS',
-        "== 2. Editor.Cli.exe test edit --project $wt",
-        "fake edit $fakeCli $wt",
-        "== 2. Editor.Cli.exe test play --project $wt",
-        "fake play $fakeCli $wt",
+        "== 2. Editor.Cli.exe test edit --project $demoProject",
+        "fake edit $fakeCli $demoProject",
+        "== 2. Editor.Cli.exe test play --project $demoProject",
+        "fake play $fakeCli $demoProject",
         '== 2. RunTests.bat Release "" noimages ARM64',
         'RESULT: PASS') $actual
     Compare-Lines '-DryRun なしの回の最後の行' @('SCHEDULED TEST_FAIL') @($results | Select-Object -Last 1)

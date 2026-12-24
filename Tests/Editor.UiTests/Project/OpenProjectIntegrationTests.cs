@@ -55,6 +55,28 @@ public sealed class OpenProjectIntegrationTests : IDisposable
     }
 
     [DesktopFact]
+    public void WithoutTheProjectArgument_TheDemoIsOpen()
+    {
+        using var editor = EditorApp.LaunchDefaultProject(
+            _settings.Path, "--no-spawn", "--scene", "Assets/Scenes/demo_outdoor.scene");
+
+        var root = WaitFor(editor, "Project_Tree").FindFirstChild(cf => cf.ByControlType(ControlType.TreeItem).And(cf.ByName("Assets")));
+        Assert.NotNull(root);
+        var folders = root.FindAllChildren(cf => cf.ByControlType(ControlType.TreeItem));
+        Assert.Equal(
+            ["Characters", "Environment", "Motions", "Scenes", "Scripts", "Settings", "Tests", "VisualTests"],
+            folders.Select(folder => folder.Name).Order(StringComparer.Ordinal));
+        folders.Single(folder => folder.Name == "Scenes").Patterns.SelectionItem.Pattern.Select();
+        WaitFor(editor, "Project_Item:Assets/Scenes/demo_outdoor.scene");
+
+        // 窓はシーンを開く前に出るので、タイトルが変わるまで待つ。
+        Assert.True(
+            SpinWait.SpinUntil(() => editor.MainWindow.Title.StartsWith("demo_outdoor", StringComparison.Ordinal), s_wait),
+            $"シーンが開いていない: {editor.MainWindow.Title}");
+        editor.CloseNormally();
+    }
+
+    [DesktopFact]
     public void ScriptInTheProjectAppearsInAddComponent()
     {
         WriteHubProbe();

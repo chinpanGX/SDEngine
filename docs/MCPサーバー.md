@@ -32,18 +32,18 @@ pwsh -NoProfile -File Tools/sd.ps1 build -Project Editor
   "mcpServers": {
     "sdengine": {
       "command": "Build/bin/Debug/Editor.Mcp.exe",
-      "args": ["--project", "."]
+      "args": ["--project", "Samples/Demo"]
     }
   }
 }
 ```
 
-`--project` は、`Assets/` のあるフォルダーです。`Assets/` が無いと、サーバーは起動しません。
+`--project` は、`Assets/` のあるフォルダーです。リポジトリでは、デモのプロジェクトの `Samples/Demo` です。`Assets/` が無いと、サーバーは起動しません。
 
 サーバーが見つからないときは、絶対パスで手で登録します。リポジトリのフォルダーで次を実行します。
 
 ```powershell
-claude mcp add sdengine -- "$PWD\Build\bin\Debug\Editor.Mcp.exe" --project "$PWD"
+claude mcp add sdengine -- "$PWD\Build\bin\Debug\Editor.Mcp.exe" --project "$PWD\Samples\Demo"
 ```
 
 ### 配る一式を使うとき
@@ -88,7 +88,7 @@ claude mcp add sdengine -- "<一式>\Editor.Mcp.exe" --project "$PWD"
 
 同じパスの `Editor.exe` が動いていれば、起動しません。このときは、`started` が偽になり、`pid` は動いているエディタのものになります。
 
-`Editor.exe` が開くプロジェクトは、`Editor.exe` のフォルダーから上へ `SDEngine.slnx` を探したフォルダーです。そのフォルダーとサーバーの `--project` が違うと、失敗します。エディタが動いていても、失敗します。
+`Editor.exe` が開くプロジェクトは、`Editor.exe` のフォルダーから上へ `SDEngine.slnx` を探したフォルダーの下の `Samples/Demo` です。そのフォルダーとサーバーの `--project` が違うと、失敗します。エディタが動いていても、失敗します。
 
 配る一式を `SDEngine.slnx` の無い場所に置くと、失敗します。
 

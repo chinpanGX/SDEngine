@@ -72,7 +72,8 @@ namespace SDEngine::TestScenes
     }
 
     // ホワイトファーネステスト。Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1
-    // の 6 つの球（Samples/Demo/Assets/VisualTests/Data/Material/Furnace/ の .mat）。ライトは置かない（環境は一様な白、L = 1）。
+    // の 6 つの球（Samples/Demo/Assets/VisualTests/Data/Material/Furnace/ の
+    // .mat）。ライトは置かない（環境は一様な白、L = 1）。
     Result<TestSceneImage> RenderFurnace(Rhi::Device& device, const TestSceneRequest& request)
     {
         return RenderEcsScene(device, request,
@@ -111,8 +112,8 @@ namespace SDEngine::TestScenes
     }
 
     // 1024 灯のクラスタードライトと透明物。Point と Spot を合わせて 1024 灯と、
-    // Premultiplied Alpha の透明の板 4 枚（Samples/Demo/Assets/VisualTests/Data/Material/ClusteredLights の .mat）。シーンは
-    // Tools/MakeClusteredLightsScene.ps1 が作る。Directional は置かない。
+    // Premultiplied Alpha の透明の板 4 枚（Samples/Demo/Assets/VisualTests/Data/Material/ClusteredLights の
+    // .mat）。シーンは Tools/MakeClusteredLightsScene.ps1 が作る。Directional は置かない。
     Result<TestSceneImage> RenderClusteredLights(Rhi::Device& device, const TestSceneRequest& request)
     {
         return RenderEcsScene(device, request,
@@ -124,7 +125,8 @@ namespace SDEngine::TestScenes
     }
 
     // 影。Directional のカスケードの影と、Spot と Point のアトラスの影。シーンは
-    // Tests/Scenes/test_shadows.scene（マテリアルは Samples/Demo/Assets/VisualTests/Data/Material/Furnace の白、Metallic 0）。
+    // Tests/Scenes/test_shadows.scene（マテリアルは Samples/Demo/Assets/VisualTests/Data/Material/Furnace
+    // の白、Metallic 0）。
     Result<TestSceneImage> RenderShadows(Rhi::Device& device, const TestSceneRequest& request)
     {
         return RenderEcsScene(device, request,
@@ -233,17 +235,18 @@ namespace SDEngine::TestScenes
     // SSAO、SSR、固定の露出は場面の Global Volume（test_gtao_ssr.volumeprofile）から読む。
     Result<TestSceneImage> RenderGtaoSsr(Rhi::Device& device, const TestSceneRequest& request)
     {
-        return RenderEcsScene(device, request,
-                              {.scene_file = "test_gtao_ssr.scene",
-                               .width = 640,
-                               .height = 360,
-                               .ambient = {0.25f, 0.27f, 0.32f},
-                               .repo_asset_folder = "Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample",
-                               .extra_repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material",
-                               .default_volume_profile = "Samples/Demo/Assets/Settings/DefaultVolumeProfile.volumeprofile",
-                               .default_volume_profile_from_repo = true,
-                               .volume_profile = "Tests/Scenes/test_gtao_ssr.volumeprofile",
-                               .post_process_from_scene_volumes = true});
+        return RenderEcsScene(
+            device, request,
+            {.scene_file = "test_gtao_ssr.scene",
+             .width = 640,
+             .height = 360,
+             .ambient = {0.25f, 0.27f, 0.32f},
+             .repo_asset_folder = "Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample",
+             .extra_repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material",
+             .default_volume_profile = "Samples/Demo/Assets/Settings/DefaultVolumeProfile.volumeprofile",
+             .default_volume_profile_from_repo = true,
+             .volume_profile = "Tests/Scenes/test_gtao_ssr.volumeprofile",
+             .post_process_from_scene_volumes = true});
     }
 
     // スキニング。ポーズを付けた同梱 VRM。
@@ -265,7 +268,8 @@ namespace SDEngine::TestScenes
     }
 
     // --scene に .scene のパスを渡したときに開く、テストシーンでないシーン（デモ。例:
-    // Assets/Scenes/demo_outdoor.scene）。相対パスはリポジトリ直下から引き、資材は Assets/ の下を全部走査する。
+    // Assets/Scenes/demo_outdoor.scene）。相対パスは --project-dir、無ければデモのプロジェクト（Samples/Demo）から
+    // 引き、資材はその Assets/ の下を全部走査する。
     // Volume Profile は、シーンと同じ名前の .volumeprofile（あれば）だけを読み、m_Profile のパスか GUID がそれと
     // 合うときに使う。シーンが別の Profile を指すようになったら、m_Profile から資材の表で引いて読む。
     Result<TestSceneImage> RenderSceneFile(Rhi::Device& device, const TestSceneRequest& request)
@@ -278,8 +282,12 @@ namespace SDEngine::TestScenes
         // --project-dir があれば、リポジトリの代わりにそのフォルダを根にする。
         const std::filesystem::path repo_root =
             request.project_dir ? *request.project_dir : FindTestDataDirectory().parent_path().parent_path();
-        const std::filesystem::path relative =
-            request.scene_file->is_absolute() ? request.scene_file->lexically_relative(repo_root) : *request.scene_file;
+        // --project-dir が無いとき、相対のパスはデモのプロジェクトの根から引く。file_request.project_dir には
+        // 入れない。入れると、Render Pipeline Asset が自動で選ばれて、絵が変わる。
+        const std::string project_prefix = request.project_dir ? "" : "Samples/Demo/";
+        const std::filesystem::path relative = request.scene_file->is_absolute()
+                                                   ? request.scene_file->lexically_relative(repo_root)
+                                                   : project_prefix / *request.scene_file;
         // 別のドライブなら lexically_relative は空を返す。リポジトリの外のシーンは、資材の GUID の表を引けない。
         if (relative.empty() || *relative.begin() == "..")
         {
@@ -288,7 +296,9 @@ namespace SDEngine::TestScenes
         }
         TestSceneRequest file_request = request;
         file_request.scene_file = repo_root / relative;
-        constexpr std::string_view DEFAULT_VOLUME_PROFILE = "Assets/Settings/DefaultVolumeProfile.volumeprofile";
+        // EcsSceneOptions の欄は string_view なので、文字列は RenderEcsScene が返るまで残す。
+        const std::string asset_folder = project_prefix + "Assets";
+        const std::string default_volume_profile = asset_folder + "/Settings/DefaultVolumeProfile.volumeprofile";
         std::filesystem::path profile = relative;
         profile.replace_extension(".volumeprofile");
         const std::string profile_reference =
@@ -298,11 +308,11 @@ namespace SDEngine::TestScenes
             {.width = 640,
              .height = 360,
              .ambient = {0.0f, 0.0f, 0.0f},
-             .repo_asset_folder = "Assets",
+             .repo_asset_folder = asset_folder,
              // 窓の Runtime と同じく、DefaultPipeline の Default Profile をシーンの Volume の下に敷く。
              // 利用者のプロジェクト（--project-dir）には無いことがある。無ければ敷かない。
-             .default_volume_profile = std::filesystem::exists(repo_root / DEFAULT_VOLUME_PROFILE)
-                                           ? DEFAULT_VOLUME_PROFILE
+             .default_volume_profile = std::filesystem::exists(repo_root / default_volume_profile)
+                                           ? std::string_view(default_volume_profile)
                                            : std::string_view(),
              .default_volume_profile_from_repo = true,
              .volume_profile = profile_reference,

@@ -7,13 +7,12 @@ namespace SDEngine.Editor.UiTests;
 // 9 項目の要素がそろう（画素は判定しない）。シーンは VolumeInspectorUiTests と同じ volume_inspector.scene。
 public class SurfaceCacheOverrideUiTests
 {
-    private const string Scene = "Tests/Scenes/volume_inspector.scene";
     private const string Type = "SurfaceCacheGlobalIllumination";
 
     [DesktopFact]
     public void Adding_surface_cache_GI_shows_its_nine_fields()
     {
-        using var app = EditorApp.Launch(testScene: Scene, select: "Global Volume");
+        using var app = EditorApp.LaunchSceneInTempProject(VolumeInspectorUiTests.Scene, "Global Volume", VolumeInspectorUiTests.Profile);
         var inspector = app.Inspector();
         var timeout = TimeSpan.FromSeconds(10);
 

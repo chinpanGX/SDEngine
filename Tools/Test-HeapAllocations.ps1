@@ -59,6 +59,8 @@ $counts = [ordered]@{ PASS = 0; FAIL = 0; INFO = 0; SKIP = 0 }
 $started = Get-Date
 $invariant = [System.Globalization.CultureInfo]::InvariantCulture
 
+# The scene and the Render Pipeline Asset of an item are paths from the root of the demo project.
+$demoProject = Join-Path $WorkTree 'Samples\Demo'
 Push-Location $WorkTree
 try {
     foreach ($visual in $visualItems) {
@@ -71,10 +73,10 @@ try {
                 # The same size and settings as the capture of this variant, so the counted frame is the one the
                 # visual test looks at. A scene file scans all of Assets/, so no asset root is passed.
                 # A built-in scene is a name, not a file.
-                $arguments = @('--scene', ($variant.builtin_scene ?? (Join-Path $WorkTree $variant.scene)), '--count-allocations',
+                $arguments = @('--scene', ($variant.builtin_scene ?? (Join-Path $demoProject $variant.scene)), '--count-allocations',
                     '--resolution', "$($item.width ?? 640)x$($item.height ?? 360)")
                 $pipeline = $variant.render_pipeline_asset ?? $item.capture.render_pipeline_asset
-                if ($pipeline) { $arguments += @('--render-pipeline-asset', $pipeline) }
+                if ($pipeline) { $arguments += @('--render-pipeline-asset', (Join-Path $demoProject $pipeline)) }
                 if ($null -ne $variant.render_scale) { $arguments += @('--render-scale', ([double]$variant.render_scale).ToString($invariant)) }
                 if ($variant.upscaler) { $arguments += @('--upscaler', $variant.upscaler) }
                 $output = @(& $exe @arguments 2>&1 | ForEach-Object { "$_" })
