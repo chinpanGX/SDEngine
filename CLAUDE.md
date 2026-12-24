@@ -19,10 +19,10 @@ DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 | ファイル | 内容 | 読み込み（`paths:` に合うファイルを触るとき。正は各ファイルの先頭） |
 |---|---|---|
 | [build-and-test.md](.claude/rules/build-and-test.md) | ビルドとテストのコマンド、完了の根拠、検証でやってはいけないこと | 常に |
-| [test-tools.md](.claude/rules/test-tools.md) | 画像テスト、ヒープ確保、配る一式、x64 に戻す手順、定期テストの中身 | `Tools/**`、`Tests/RunTests.bat`、`Tests/*.ps1`、`Tests/Images/**`、`Tests/Scenes/visual/**`、`Assets/VisualTests/**`、`Tests/VisualCapture/**`、`Tests/tolerances.json`、`.github/**` |
+| [test-tools.md](.claude/rules/test-tools.md) | 画像テスト、ヒープ確保、配る一式、x64 に戻す手順、定期テストの中身 | `Tools/**`、`Tests/RunTests.bat`、`Tests/*.ps1`、`Tests/Images/**`、`Tests/Scenes/visual/**`、`Samples/Demo/Assets/VisualTests/**`、`Tests/VisualCapture/**`、`Tests/tolerances.json`、`.github/**` |
 | [files-and-git.md](.claude/rules/files-and-git.md) | ブランチ、言語、文字コード、Git に入れないもの | 常に |
 | [development-rules.md](.claude/rules/development-rules.md) | 開発の進め方。実装、レビューの順、役割、ブランチを扱う。`/run-plan` は最初に読む | `work/実装計画/**`、`.claude/skills/**`、`.claude/agents/**`、`.claude/workflows/**` |
-| [project-structure.md](.claude/rules/project-structure.md) | プロジェクト構成と依存の向き、ビルドの設定 | `Runtime/**`、`Editor/**`、`Tests/**`、`Assets/**`、`*.slnx`、`*.props`、`*.targets`、`*.vcxproj`、`*.csproj` |
+| [project-structure.md](.claude/rules/project-structure.md) | プロジェクト構成と依存の向き、ビルドの設定 | `Runtime/**`、`Editor/**`、`Tests/**`、`Samples/**`、`*.slnx`、`*.props`、`*.targets`、`*.vcxproj`、`*.csproj` |
 | [documents.md](.claude/rules/documents.md) | 1次情報、仕様書、未確定事項、notes の役割。1次情報のうち、草案は変更しない。決定記録は追記だけ。実装計画は仕様書から作る | `work/**`、`Tools/Docs/**` |
 | [wiki.md](.claude/rules/wiki.md) | docs の読み方（index.md から）。履歴は git log。docs を変えたときに実行するスクリプトと検査の内容。一括書き換えの手順 | `work/**`、`Tools/Docs/**` |
 | [spec-writing.md](.claude/rules/spec-writing.md) | 仕様書の書き方。冒頭の表、要件の表の列、ID、受け入れ条件、日付を扱う | `work/仕様書/**`、`work/未確定事項/**` |
