@@ -1,0 +1,55 @@
+<Window x:Class="SDEngine.Hub.NewProjectDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="New Project"
+        Width="480"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        AutomationProperties.AutomationId="NewProjectDialog"
+        Background="{DynamicResource PanelBackgroundBrush}"
+        Foreground="{DynamicResource TextColorBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="{DynamicResource BodyFontSize}">
+    <!-- テーマの Window の暗黙のスタイルは、派生した型の窓に当たらないので、背景と文字を窓に直に書く。 -->
+    <Grid Margin="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="72" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Name" VerticalAlignment="Center" />
+        <TextBox x:Name="NameBox" Grid.Column="1" Grid.ColumnSpan="2"
+                 AutomationProperties.Name="Name" AutomationProperties.AutomationId="NewProject.Name" />
+        <TextBlock Grid.Row="1" Text="Location" VerticalAlignment="Center" />
+        <TextBox x:Name="LocationBox" Grid.Row="1" Grid.Column="1" Margin="0,8,8,0"
+                 AutomationProperties.Name="Location" AutomationProperties.AutomationId="NewProject.Location" />
+        <Button Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Content="Browse..." Click="OnBrowseClick"
+                AutomationProperties.AutomationId="NewProject.Browse" />
+        <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Margin="0,8,0,0" Text="{Binding Message}" TextWrapping="Wrap"
+                   AutomationProperties.AutomationId="NewProject.Message">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Message}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <StackPanel Grid.Row="3" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Create" MinWidth="72" Margin="0,0,8,0" Click="OnCreateClick"
+                    AutomationProperties.AutomationId="NewProject.Create" />
+            <Button Content="Cancel" MinWidth="72" IsCancel="True" Click="OnCancelClick"
+                    AutomationProperties.AutomationId="NewProject.Cancel" />
+        </StackPanel>
+    </Grid>
+</Window>

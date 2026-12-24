@@ -20,6 +20,8 @@
     <ProjectReference Include="..\..\Editor\Editor.Core\Editor.Core.csproj" />
     <!-- Editor.exe を先にビルドするための参照。dll は参照しない（テストを WPF に依存させない） -->
     <ProjectReference Include="..\..\Editor\Editor\Editor.csproj" ReferenceOutputAssembly="false" />
+    <!-- Hub.exe を先にビルドするための参照（Hub のテストが起動する） -->
+    <ProjectReference Include="..\..\Editor\Hub\Hub.csproj" ReferenceOutputAssembly="false" />
     <!-- VisualCapture.exe を先にビルドするための参照（エディタの見た目の項目のテストが起動する） -->
     <ProjectReference Include="..\VisualCapture\VisualCapture.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
