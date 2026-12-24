@@ -545,7 +545,7 @@ rem SER trace (FR-GI-07-SER): test_sponza at 1080p drawn with the ray query trac
 call :l2servariants
 rem test_sponza has no SCGI, so the same comparison on test_cornell_box_gi (SCGI on, data in Git) runs the SER trace.
 call :l2servariantscornell
-rem Upscalers (FR-RND-08): test_taa at 1080p, native vs Render Scale 0.6666667 in one run. FLIP mean and GPU frame time ratio. SDK not found = SKIP.
+rem Upscalers (FR-RND-08): native vs Render Scale 0.6666667 in one run at 1080p. FLIP mean on test_taa. GPU frame time ratio on test_sponza: test_taa is too light for the render scale to show in the GPU time. SDK not found = SKIP.
 for %%m in (taau fsr dlss xess) do call :l2upscale %%m
 >> "%OUT%" echo [INFO] SKIP: L1 !L1_SKIP!, L2 !L2_SKIP! (SKIP is not counted as PASS)
 goto :l2done
@@ -721,7 +721,7 @@ set "UP_JSON=%BUILD%\perf\upscale_%~1.json"
 if not exist "%BUILD%\perf" mkdir "%BUILD%\perf"
 if exist "%UP_JSON%" del "%UP_JSON%"
 >> "%LOG%" echo ----- L2 upscale-time-%~1 -----
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_taa --resolution 1920x1080 --frames 720 --compare-variants render-scale=1,0.6666667 --upscaler %~1 --variant-tolerance upscaler_flip_mean --pass-timings "%UP_JSON%" >> "%LOG%" 2>&1
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_sponza --resolution 1920x1080 --frames 720 --compare-variants render-scale=1,0.6666667 --upscaler %~1 --variant-tolerance upscaler_flip_mean --pass-timings "%UP_JSON%" >> "%LOG%" 2>&1
 set "UP_RC=%ERRORLEVEL%"
 set "UP_LINES=%BUILD%\perf\upscale_%~1_result.txt"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tools\Test-FrameTimeRatio.ps1" -JsonPath "%UP_JSON%" -Tolerance upscaler_frame_time_ratio -Label "L2 upscale-time-%~1" -RuntimeExitCode %UP_RC% > "%UP_LINES%" 2>> "%LOG%"
