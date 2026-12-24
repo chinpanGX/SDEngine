@@ -4,7 +4,7 @@ using SDEngine.Editor.Core.Logging;
 
 namespace SDEngine.Tests.VisualCapture;
 
-/// <summary>撮る 1 枚。画像の名前（variant）と、そのシーンのファイル（リポジトリからの相対パス）。</summary>
+/// <summary>撮る 1 枚。画像の名前（variant）と、そのシーンのファイル（デモのプロジェクトの根（Samples/Demo）からの相対パス）。</summary>
 public sealed record VisualShot(string Name, string Scene)
 {
     /// <summary>同じ起動のまま、シーンの差をエディタの編集として送って続けて撮る画像（時刻や物を動かしたあとの追従を見る）。</summary>
@@ -16,7 +16,7 @@ public sealed record VisualShot(string Name, string Scene)
     /// </summary>
     public int? PathTracerSpp { get; init; }
 
-    /// <summary>この画像だけ、capture の render_pipeline_asset の代わりに渡すファイル（リポジトリからの相対パス）。無ければ null。</summary>
+    /// <summary>この画像だけ、capture の render_pipeline_asset の代わりに渡すファイル（デモのプロジェクトの根（Samples/Demo）からの相対パス）。無ければ null。</summary>
     public string? RenderPipelineAsset { get; init; }
 
     /// <summary>
@@ -87,10 +87,10 @@ public sealed class VisualItem
 
     public int Height { get; }
 
-    /// <summary>Runtime に --asset-root で渡すフォルダ（リポジトリからの相対パス）。</summary>
+    /// <summary>Runtime に --asset-root で渡すフォルダ（デモのプロジェクトの根（Samples/Demo）からの相対パス）。</summary>
     public IReadOnlyList<string> AssetRoots { get; }
 
-    /// <summary>Runtime に --render-pipeline-asset で渡すファイル（リポジトリからの相対パス）。無ければ null。</summary>
+    /// <summary>Runtime に --render-pipeline-asset で渡すファイル（デモのプロジェクトの根（Samples/Demo）からの相対パス）。無ければ null。</summary>
     public string? RenderPipelineAsset { get; }
 
     /// <summary>項目の JSON を読む。エディタの経路で撮れない書き方は、黙って捨てずに InvalidDataException にする。</summary>
