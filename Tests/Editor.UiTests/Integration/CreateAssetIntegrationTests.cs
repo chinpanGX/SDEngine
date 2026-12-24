@@ -89,7 +89,7 @@ public sealed class CreateAssetIntegrationTests
     public void AssetsMenuCreatesAMaterialInTheOpenFolder()
     {
         const string Folder = "Assets/Settings";
-        var settingsFolder = Path.Combine(BuildOutput.RepositoryRoot, "Assets", "Settings");
+        var settingsFolder = Path.Combine(BuildOutput.DemoProject, "Assets", "Settings");
         var before = MaterialFiles();
         var file = AssetNaming.MakeUnique(settingsFolder, "New Material", ".mat") + ".mat";
         string[] expected = [Path.Combine(settingsFolder, file), Path.Combine(settingsFolder, file + ".meta")];
@@ -138,7 +138,7 @@ public sealed class CreateAssetIntegrationTests
 
     private static HashSet<string> MaterialFiles()
     {
-        var assets = Path.Combine(BuildOutput.RepositoryRoot, "Assets");
+        var assets = Path.Combine(BuildOutput.DemoProject, "Assets");
         return Directory.EnumerateFiles(assets, "*.mat", SearchOption.AllDirectories)
             .Concat(Directory.EnumerateFiles(assets, "*.mat.meta", SearchOption.AllDirectories))
             .ToHashSet();

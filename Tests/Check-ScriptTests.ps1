@@ -88,7 +88,7 @@ namespace $Namespace
     Invoke-Cli create Assets/Scenes/main.scene Cube | Out-Null
     $settings = Join-Path $project 'Assets\Settings'
     New-Item -ItemType Directory -Force $settings | Out-Null
-    Copy-Item (Join-Path $PSScriptRoot '..\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
+    Copy-Item (Join-Path $PSScriptRoot '..\Samples\Demo\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
 
     Set-Content -Path (Join-Path $project 'Assets\Game\Game.asmdef') -Encoding utf8NoBOM -Value '{}'
     Write-MarkerSystem 'Assets\Game\GameMarkerSystem.cpp' 'ScriptTestsCheckGame' 'GameMarkerSystem' $GAME_MARKER

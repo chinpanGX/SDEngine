@@ -1,5 +1,5 @@
-# 台帳 Assets/LICENSES.json の検査（NFR-08、D-AST-12。RunTests.bat の L1 から回す）。
-#   - Assets/、Editor/Editor/Fonts/、Tests/Data/ の Git に入れたファイル（台帳そのものを除く）が、どれかの項目に入ること
+# 台帳 Samples/Demo/Assets/LICENSES.json の検査（NFR-08、D-AST-12。RunTests.bat の L1 から回す）。
+#   - Samples/Demo/Assets/、Editor/Editor/Fonts/、Tests/Data/ の Git に入れたファイル（台帳そのものを除く）が、どれかの項目に入ること
 #   - 項目に path、source、license、checkedOn、checkedBy があり、path、source、license が空でないこと
 #   - licenseFile が書いてあれば、そのファイルがあること
 #   - checkedBy が空の項目は FAIL にせず、数を [INFO] で出す
@@ -10,8 +10,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$ledgerRel = 'Assets/LICENSES.json'
-$targetDirs = @('Assets/', 'Editor/Editor/Fonts/', 'Tests/Data/')
+$ledgerRel = 'Samples/Demo/Assets/LICENSES.json'
+$targetDirs = @('Samples/Demo/Assets/', 'Editor/Editor/Fonts/', 'Tests/Data/')
 $errors = New-Object System.Collections.Generic.List[string]
 
 $ledgerPath = Join-Path $Root $ledgerRel
@@ -76,7 +76,7 @@ foreach ($entry in $entries) {
 # Git に入れた（または入れ忘れた）ファイルを取る。.gitignore のものは見ない
 Push-Location $Root
 try {
-    $listed = & git -c core.quotepath=off ls-files --cached --others --exclude-standard -- Assets Editor/Editor/Fonts Tests/Data
+    $listed = & git -c core.quotepath=off ls-files --cached --others --exclude-standard -- Samples/Demo/Assets Editor/Editor/Fonts Tests/Data
     if ($LASTEXITCODE -ne 0) { throw "git ls-files failed" }
 } finally {
     Pop-Location

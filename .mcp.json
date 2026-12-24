@@ -2,7 +2,7 @@
   "mcpServers": {
     "sdengine": {
       "command": "Build/bin/Debug/Editor.Mcp.exe",
-      "args": ["--project", "."]
+      "args": ["--project", "Samples/Demo"]
     }
   }
 }

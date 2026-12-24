@@ -184,7 +184,7 @@ Tests/Data/Sponza/**
 
 # ===== ビジュアルテストの派生のモデル（Tools/Make-VisualMtoonVariants.ps1 が作る）=====
 Tests/Data/Generated/
-Assets/VisualTests/Data/Generated/
+Samples/Demo/Assets/VisualTests/Data/Generated/
 
 # ツールの索引（個人の環境）
 .codegraph/

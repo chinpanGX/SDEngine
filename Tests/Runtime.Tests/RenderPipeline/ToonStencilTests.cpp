@@ -21,7 +21,7 @@ namespace
     using SDEngine::Tests::DeferredFixture;
 
     constexpr uint32_t TARGET_SIZE = 64;
-    // Assets/VisualTests/Data/Material/Furnace/furnace_m0_s0.mat（白の Lit）の GUID と fileID。
+    // Samples/Demo/Assets/VisualTests/Data/Material/Furnace/furnace_m0_s0.mat（白の Lit）の GUID と fileID。
     constexpr const char* LIT_MATERIAL_GUID = "6a0000000000000000000000000000e1";
     constexpr int64_t MATERIAL_FILE_ID = 2100000;
 

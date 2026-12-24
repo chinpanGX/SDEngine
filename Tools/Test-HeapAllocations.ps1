@@ -47,7 +47,7 @@ if (Test-Path -LiteralPath $visualRoot) {
 }
 if ($visualItems.Count -eq 0) { Write-Host "No visual item matches the filter: $Filter"; exit 2 }
 
-# The MToon visual items point at generated model variants (Assets/VisualTests/Data/Generated/Mtoon, not tracked), so a fresh
+# The MToon visual items point at generated model variants (Samples/Demo/Assets/VisualTests/Data/Generated/Mtoon, not tracked), so a fresh
 # worktree gets them here. Without them these scenes cannot be read.
 if (@($visualItems | Where-Object { @($_.Item.capture.asset_roots) -like '*Generated/Mtoon*' }).Count -gt 0) {
     & pwsh -NoProfile -File (Join-Path $WorkTree 'Tools\Make-VisualMtoonVariants.ps1') *> $null

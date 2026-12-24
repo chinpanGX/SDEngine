@@ -56,7 +56,7 @@ namespace SDEngine::TestScenes
         std::optional<Float3> uniform_environment;
         // GUID の表を作るフォルダ（Tests/Data の下）。内蔵アセットだけを使うシーンは、空のまま。
         std::string_view asset_folder;
-        // リポジトリ直下からの相対の走査先（同梱の資材。例: Assets/Characters/...）。空でなければ、表の根を
+        // リポジトリ直下からの相対の走査先（同梱の資材。例: Samples/Demo/Assets/Characters/...）。空でなければ、表の根を
         // リポジトリ直下にし、asset_folder と --asset-root は Tests/Data の下として足す。
         std::string_view repo_asset_folder;
         // repo_asset_folder に足す、もう 1 つのリポジトリ直下からの走査先（モーションなど）。空なら足さない。

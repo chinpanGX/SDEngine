@@ -5,7 +5,7 @@
 # 使い方: pwsh -NoProfile -File Tools/Make-SkinningScenes.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$vrm = Join-Path $root 'Assets/Characters/VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.vrm'
+$vrm = Join-Path $root 'Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.vrm'
 $bytes = [IO.File]::ReadAllBytes($vrm)
 $gltf = [Text.Encoding]::UTF8.GetString($bytes, 20, [BitConverter]::ToUInt32($bytes, 12)) | ConvertFrom-Json
 $inv = [Globalization.CultureInfo]::InvariantCulture

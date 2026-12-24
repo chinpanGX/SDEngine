@@ -1,5 +1,5 @@
 # リポジトリの根の .mcp.json と、MCP サーバーの使う人向けの文書を確かめる。
-#   - .mcp.json が JSON として読め、mcpServers.sdengine の command が Build/bin/Debug/Editor.Mcp.exe、args が ["--project", "."]
+#   - .mcp.json が JSON として読め、mcpServers.sdengine の command が Build/bin/Debug/Editor.Mcp.exe、args が ["--project", "Samples/Demo"]
 #   - docs/MCPサーバー.md があり、docs/README.md からリンクされている
 # 実行: pwsh -NoProfile -File Tests/Check-McpConfig.ps1
 # 終了コード: 0 = 通った、1 = 食い違いがあった
@@ -23,8 +23,8 @@ if (-not (Test-Path -LiteralPath $configPath)) {
                 $errors.Add("mcpServers.sdengine.command が Build/bin/Debug/Editor.Mcp.exe でない: $($server.command)")
             }
             $actualArgs = @($server.args)
-            if ($actualArgs.Count -ne 2 -or $actualArgs[0] -cne '--project' -or $actualArgs[1] -cne '.') {
-                $errors.Add("mcpServers.sdengine.args が [""--project"", "".""] でない: $($actualArgs -join ', ')")
+            if ($actualArgs.Count -ne 2 -or $actualArgs[0] -cne '--project' -or $actualArgs[1] -cne 'Samples/Demo') {
+                $errors.Add("mcpServers.sdengine.args が [""--project"", ""Samples/Demo""] でない: $($actualArgs -join ', ')")
             }
         }
     }

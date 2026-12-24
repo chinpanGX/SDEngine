@@ -48,12 +48,12 @@ namespace
     constexpr double TOLERANCE = 1e-5;
     constexpr double PIVOT_HEIGHT = 1.0;
 
-    // Assets/Scripts の .h.meta から、m_Script の GUID を型名（.h のファイル名）にする。Runtime.exe が
+    // Samples/Demo/Assets/Scripts の .h.meta から、m_Script の GUID を型名（.h のファイル名）にする。Runtime.exe が
     // プロジェクトの GUID の表で引くのと同じ決まり。
     std::optional<std::string> FindScriptType(std::string_view guid_text)
     {
         const std::string guid_line = "guid: " + std::string(guid_text);
-        const auto scripts = SDEngine::Tests::FindRepositoryRoot() / "Assets" / "Scripts";
+        const auto scripts = SDEngine::Tests::FindRepositoryRoot() / "Samples" / "Demo" / "Assets" / "Scripts";
         for (const auto& entry : std::filesystem::directory_iterator(scripts))
         {
             const std::string name = entry.path().filename().string();
@@ -75,7 +75,7 @@ namespace
     {
         explicit DemoFixture(const std::array<std::string_view, N>& names)
         {
-            const auto bytes = SDEngine::Tests::ReadAllBytes(SDEngine::Tests::FindRepositoryRoot() / "Assets" /
+            const auto bytes = SDEngine::Tests::ReadAllBytes(SDEngine::Tests::FindRepositoryRoot() / "Samples" / "Demo" / "Assets" /
                                                              "Scenes" / "demo_outdoor.scene");
             REQUIRE(Scn::LoadSceneYaml(this->scene, bytes, {}, FindScriptType).has_value());
 
@@ -237,12 +237,12 @@ TEST_CASE("demo scene Animator poses Character and restarts clip 1 from time 0")
 {
     const auto root = SDEngine::Tests::FindRepositoryRoot();
     SDEngine::Asset::AssetRegistry registry;
-    registry.Scan(root, "Assets");
+    registry.Scan(root, "Samples/Demo/Assets");
     SDEngine::AnimationLibrary library(registry, root);
     const AnimationProviderReset reset(&library);
 
     Scn::Scene scene;
-    const auto bytes = SDEngine::Tests::ReadAllBytes(root / "Assets" / "Scenes" / "demo_outdoor.scene");
+    const auto bytes = SDEngine::Tests::ReadAllBytes(root / "Samples" / "Demo" / "Assets" / "Scenes" / "demo_outdoor.scene");
     REQUIRE(Scn::LoadSceneYaml(scene, bytes).has_value());
     Scn::UpdateTransforms(scene);
 
@@ -299,7 +299,7 @@ TEST_CASE("demo scene has a main camera for the Game View")
 {
     const auto root = SDEngine::Tests::FindRepositoryRoot();
     Scn::Scene scene;
-    const auto bytes = SDEngine::Tests::ReadAllBytes(root / "Assets" / "Scenes" / "demo_outdoor.scene");
+    const auto bytes = SDEngine::Tests::ReadAllBytes(root / "Samples" / "Demo" / "Assets" / "Scenes" / "demo_outdoor.scene");
     REQUIRE(Scn::LoadSceneYaml(scene, bytes).has_value());
 
     const std::optional<Scn::Entity> camera = Scn::FindMainCamera(scene);

@@ -12,7 +12,7 @@ namespace SDEngine.Editor.UiTests;
 // シーンが参照する資材が .meta の GUID と subAssets にそろっていること（Inspector で Missing にならない）を確かめる。
 public partial class DemoSceneRoundTripTests
 {
-    private const string DemoScene = "Assets/Scenes/demo_outdoor.scene";
+    private const string DemoScene = "Samples/Demo/Assets/Scenes/demo_outdoor.scene";
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(30);
 
     [GeneratedRegex(@"\{fileID: (-?\d+), guid: ([0-9a-f]{32})")]

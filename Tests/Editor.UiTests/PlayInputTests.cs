@@ -15,7 +15,7 @@ public sealed class PlayInputTests
     // デモのシーンの資材に頼らずに確かめるための専用のシーンと、デモのシーンの両方で回す。
     [GpuDesktopTheory]
     [InlineData("Tests/Scenes/test_play_input.scene")]
-    [InlineData("Assets/Scenes/demo_outdoor.scene")]
+    [InlineData("Samples/Demo/Assets/Scenes/demo_outdoor.scene")]
     public void PressingTwoInGameViewSwitchesCurrentClipToOne(string scene)
     {
         using var app = EditorApp.LaunchWithGpuRuntimeAndScene(scene, select: "Character");

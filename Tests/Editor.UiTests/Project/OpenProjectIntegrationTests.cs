@@ -153,7 +153,7 @@ public sealed class OpenProjectIntegrationTests : IDisposable
 
     private static List<string> RepositoryAssets()
     {
-        var assets = Path.Combine(BuildOutput.RepositoryRoot, "Assets");
+        var assets = Path.Combine(BuildOutput.DemoProject, "Assets");
         return [.. Directory.EnumerateFiles(assets, "*", SearchOption.AllDirectories)
             .Order(StringComparer.Ordinal)
             .Select(file =>

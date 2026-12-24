@@ -1,8 +1,8 @@
 # セルルック（MToon）のビジュアルテスト用の派生のモデルを作る。
 # 項目の variants はシーンのファイルの値しか変えられないので、MToon の値は、同梱の VRM の .meta に
-# vrmMaterialOverrides を足した派生のモデルで持たせ、variants のシーン（Assets/VisualTests/mtoon/*.scene）が
+# vrmMaterialOverrides を足した派生のモデルで持たせ、variants のシーン（Samples/Demo/Assets/VisualTests/mtoon/*.scene）が
 # メッシュとマテリアルの GUID でそのモデルを指す。
-# 派生のモデル（.vrm はハードリンク、できなければコピー）と .meta は Assets/VisualTests/Data/Generated/Mtoon/ に書く（Git に入れない）。
+# 派生のモデル（.vrm はハードリンク、できなければコピー）と .meta は Samples/Demo/Assets/VisualTests/Data/Generated/Mtoon/ に書く（Git に入れない）。
 # GUID は上書きの中身の MD5 なので、同じ値の variants は同じモデルを使う。下の $items の値を変えたら GUID が変わるので、
 # variants のシーンの GUID も合わせて直す。
 # Tools/Test-Images.ps1 が、MToon の項目を回す前に呼ぶ。
@@ -10,9 +10,9 @@
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$sourceDir = Join-Path $root 'Assets/Characters/VRM1_Constraint_Twist_Sample'
+$sourceDir = Join-Path $root 'Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample'
 $sourceName = 'VRM1_Constraint_Twist_Sample'
-$outFolder = 'Assets/VisualTests/Data/Generated/Mtoon'
+$outFolder = 'Samples/Demo/Assets/VisualTests/Data/Generated/Mtoon'
 $outDir = Join-Path $root $outFolder
 $utf8 = [Text.UTF8Encoding]::new($false)
 New-Item -ItemType Directory -Force $outDir | Out-Null
@@ -26,8 +26,8 @@ function Color($r, $g, $b, $a = 1) { "{r: $r, g: $g, b: $b, a: $a}" }
 function Texture([string]$metaPath) { "{fileID: 0, guid: $(Get-MetaGuid $metaPath), type: 3}" }
 
 # MatCap に使うテクスチャ（Color Lookup のテスト用の画像を使い回す）。
-$matcapA = Texture 'Assets/VisualTests/Data/PostProcess/lut_identity_32.png.meta'
-$matcapB = Texture 'Assets/VisualTests/Data/PostProcess/lut_warm_32.png.meta'
+$matcapA = Texture 'Samples/Demo/Assets/VisualTests/Data/PostProcess/lut_identity_32.png.meta'
+$matcapB = Texture 'Samples/Demo/Assets/VisualTests/Data/PostProcess/lut_warm_32.png.meta'
 
 $white = Color 1 1 1
 $black = Color 0 0 0
@@ -103,7 +103,7 @@ $items = @(
 )
 
 $meta = [IO.File]::ReadAllText((Join-Path $sourceDir "$sourceName.vrm.meta"))
-$sourceGuid = Get-MetaGuid "Assets/Characters/VRM1_Constraint_Twist_Sample/$sourceName.vrm.meta"
+$sourceGuid = Get-MetaGuid "Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample/$sourceName.vrm.meta"
 if ($meta.Contains('vrmMaterialOverrides')) { throw '元の .vrm.meta に vrmMaterialOverrides がある' }
 $materialCount = [regex]::Matches($meta, '(?m)^\s*- type: Material').Count
 if ($materialCount -eq 0) { throw '元の .vrm.meta にマテリアルが無い' }

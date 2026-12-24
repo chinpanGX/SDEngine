@@ -19,7 +19,7 @@ namespace SDEngine::TestScenes
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
+                                   .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material",
                                    .default_volume_profile = profile});
         }
 
@@ -35,8 +35,8 @@ namespace SDEngine::TestScenes
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
-                                   .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
+                                   .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material",
+                                   .default_volume_profile = "Samples/Demo/Assets/Settings/DefaultVolumeProfile.volumeprofile",
                                    .default_volume_profile_from_repo = true,
                                    .volume_profile = volume_profile,
                                    .post_process_from_scene_volumes = true});
