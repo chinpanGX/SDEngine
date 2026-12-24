@@ -32,7 +32,7 @@ namespace
 
     constexpr uint32_t VIEW_SIZE = 256;
 
-    // Assets/VisualTests/Data/Material/DebugView/known_albedo.mat。基底色は、sRGB の 8bit で (64, 128, 192)
+    // Samples/Demo/Assets/VisualTests/Data/Material/DebugView/known_albedo.mat。基底色は、sRGB の 8bit で (64, 128, 192)
     // になる線形の値。
     constexpr std::array<uint8_t, 3> BASE_SRGB_BYTES = {64, 128, 192};
 
@@ -225,7 +225,7 @@ TEST_CASE("albedo debug view writes the linear base color within 1/255")
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
 
-// Assets/VisualTests/Data/Material/DebugView/known_values.mat（Metallic 0.3、Smoothness 0.6、Occlusion は G が 0.8 の
+// Samples/Demo/Assets/VisualTests/Data/Material/DebugView/known_values.mat（Metallic 0.3、Smoothness 0.6、Occlusion は G が 0.8 の
 // 1x1 の テクスチャと強さ 1。GBuffer のシェーダは、G と強さで 1 と混ぜる）。GBuffer は 8bit なので丸めた値で比べる。
 TEST_CASE("smoothness, metallic and occlusion debug views write the material values")
 {

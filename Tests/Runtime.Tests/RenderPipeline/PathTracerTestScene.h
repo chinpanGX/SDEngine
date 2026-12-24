@@ -78,7 +78,7 @@ namespace PathTracerTestSupport
             this->uploader = std::make_unique<ModelUploader>(this->gpu.GetDevice(), this->gpu.GetHeap(), *this->frames,
                                                              *this->textures);
             const std::filesystem::path data = Tests::FindRepositoryRoot();
-            this->registry.Scan(data, "Assets/VisualTests/Data/Material");
+            this->registry.Scan(data, "Samples/Demo/Assets/VisualTests/Data/Material");
             auto cache = MaterialCache::Create(*this->textures, this->registry, data);
             REQUIRE(cache.has_value());
             this->materials = std::move(*cache);

@@ -528,10 +528,10 @@ TEST_CASE("RenderExtractSystem does not allocate in the steady state")
 
 TEST_CASE("test_skinning_pose: pose and extract do not allocate in the steady state")
 {
-    // 同梱の VRM を引くので、プロジェクトの根はリポジトリの直下。
+    // 同梱の VRM はデモのプロジェクトにあるので、リポジトリの根から Samples/Demo/Assets を走査する。
     const std::filesystem::path root = SDEngine::Tests::FindRepositoryRoot();
     SDEngine::Asset::AssetRegistry registry;
-    registry.Scan(root);
+    registry.Scan(root, "Samples/Demo/Assets");
     SDEngine::ModelLibrary models(registry, root);
     auto& context = SDEngine::GetRenderExtractContext();
     context.models = &models;

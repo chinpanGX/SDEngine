@@ -32,7 +32,7 @@ try {
     Invoke-Cli create Assets/Scenes/main.scene Cube
     $settings = Join-Path $project 'Assets\Settings'
     New-Item -ItemType Directory -Force $settings | Out-Null
-    Copy-Item (Join-Path $PSScriptRoot '..\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
+    Copy-Item (Join-Path $PSScriptRoot '..\Samples\Demo\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
 
     # 初めの 1 回だけログに書くシステム。毎フレーム書くと、標準出力が大きくなる。
     Set-Content -Path (Join-Path $project 'Assets\Scripts\ScriptLoadCheckSystem.cpp') -Encoding utf8NoBOM -Value @"

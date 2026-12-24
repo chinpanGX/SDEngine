@@ -3,7 +3,7 @@
 # 使い方: pwsh -NoProfile -File Tools/Make-AnimationPoseScene.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$dir = Join-Path $root 'Assets/Characters/VRM1_Constraint_Twist_Sample'
+$dir = Join-Path $root 'Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample'
 $vrm = Join-Path $dir 'VRM1_Constraint_Twist_Sample.vrm'
 $meta = Get-Content (Join-Path $dir 'VRM1_Constraint_Twist_Sample.vrm.meta') -Raw
 $guid = [regex]::Match($meta, 'guid: (\w+)').Groups[1].Value
@@ -32,7 +32,7 @@ $human = $gltf.extensions.VRMC_vrm.humanoid.humanBones
 # hips の祖先をたどった根のノードに Animator を付ける。
 $animRoot = [int]$human.hips.node
 while ($parent[$animRoot] -ge 0) { $animRoot = $parent[$animRoot] }
-$vrma = Get-Content (Join-Path $root 'Assets/Motions/Walk/walk_normal_002.vrma.meta') -Raw
+$vrma = Get-Content (Join-Path $root 'Samples/Demo/Assets/Motions/Walk/walk_normal_002.vrma.meta') -Raw
 $vrmaGuid = [regex]::Match($vrma, 'guid: (\w+)').Groups[1].Value
 
 $inv = [Globalization.CultureInfo]::InvariantCulture

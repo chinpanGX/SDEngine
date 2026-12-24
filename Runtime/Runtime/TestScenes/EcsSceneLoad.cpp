@@ -117,7 +117,8 @@ namespace SDEngine::TestScenes
         // スクリプトの .h の GUID も、シーンごとの表に無ければ、同じ根のスクリプトのフォルダから引く。
         // テストデータだけを走査するシーンでも、プロジェクトのスクリプトのコンポーネントを読めるようにする。
         Asset::AssetRegistry script_registry;
-        script_registry.Scan(this->repo_root, "Assets/Scripts");
+        script_registry.Scan(this->repo_root,
+                             this->request.project_dir ? "Assets/Scripts" : "Samples/Demo/Assets/Scripts");
         const Asset::ScriptTypeSource scene_scripts = Asset::MakeScriptTypeSource(this->registry);
         const Asset::ScriptTypeSource project_scripts = Asset::MakeScriptTypeSource(script_registry);
         const Asset::ScriptTypeSource scripts = [&](std::string_view guid_text) {

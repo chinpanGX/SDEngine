@@ -6,7 +6,7 @@ namespace SDEngine.Editor.UiTests;
 // のカメラ）の名前が出る。メインカメラが無いと、Camera 欄は「なし」のままで、絵の上に No Main Camera が出る。
 public sealed class GameViewMainCameraUiTests
 {
-    private const string DemoScene = "Assets/Scenes/demo_outdoor.scene";
+    private const string DemoScene = "Samples/Demo/Assets/Scenes/demo_outdoor.scene";
     private const string MainCameraName = "Main Camera";
 
     [GpuDesktopFact]

@@ -37,13 +37,13 @@ function Invoke-ScriptTest {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Cli,
-        [Parameter(Mandatory)][string]$WorkTree,
+        [Parameter(Mandatory)][string]$Project,
         [Parameter(Mandatory)][ValidateSet('edit', 'play')][string]$Mode
     )
     if (-not (Test-Path -LiteralPath $Cli)) {
         return [pscustomobject]@{ Lines = @("skipped: $Cli not found (the Debug build failed)"); Fails = @() }
     }
-    $out = @(& $Cli test $Mode --project $WorkTree 2>&1)
+    $out = @(& $Cli test $Mode --project $Project 2>&1)
     $code = $LASTEXITCODE
     # Warnings go to the standard error and would break the JSON.
     $json = @($out | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) -join "`n"

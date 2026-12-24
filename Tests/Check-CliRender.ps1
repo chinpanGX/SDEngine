@@ -25,7 +25,7 @@ try {
     # Render Pipeline Asset は、リポジトリのものを .meta ごと <根>/Assets/Settings に写す。
     $settings = Join-Path $project 'Assets\Settings'
     New-Item -ItemType Directory -Force $settings | Out-Null
-    Copy-Item (Join-Path $PSScriptRoot '..\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
+    Copy-Item (Join-Path $PSScriptRoot '..\Samples\Demo\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
     Invoke-Cli render Assets/Scenes/main.scene --out out/shot.png --resolution "${EXPECTED_WIDTH}x${EXPECTED_HEIGHT}"
 
     # 選んだ Render Pipeline Asset が読まれていることを、壊すと同じ render が失敗することで確かめる。

@@ -17,7 +17,7 @@ import verify_vrma as V
 REPO = os.path.dirname(os.path.dirname(HERE))
 TOOL = HERE
 SRC = os.path.join(TOOL, "source", "dataset-1_walk_normal_002.bvh")
-WALK = os.path.join(REPO, "Assets", "Motions", "Walk", "walk_normal_002.vrma")
+WALK = os.path.join(REPO, "Samples", "Demo", "Assets", "Motions", "Walk", "walk_normal_002.vrma")
 ARGS = {"fit_ref": "--fit-ref", "range": "--range", "in_place": "--in-place",
         "ping_pong": "--ping-pong", "stretch": "--stretch"}
 POS_TOL_M = 0.01e-3  # 0.01 mm

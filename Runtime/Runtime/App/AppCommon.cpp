@@ -203,37 +203,51 @@ namespace SDEngine::App
         }
     }
 
-    // プロジェクトの根: --project-dir、無ければ exe の場所から上へたどって SDEngine.slnx
-    // のあるフォルダ。見つからなければ空。
+    namespace
+    {
+        // リポジトリの根: exe の場所から上へたどって SDEngine.slnx のあるフォルダ。見つからなければ空。
+        std::optional<std::filesystem::path> FindRepositoryDirectory()
+        {
+            std::error_code error;
+            for (std::filesystem::path directory = GetExecutableDirectory(); !directory.empty();
+                 directory = directory.parent_path())
+            {
+                if (std::filesystem::exists(directory / "SDEngine.slnx", error))
+                {
+                    return directory;
+                }
+                if (directory == directory.root_path())
+                {
+                    break;
+                }
+            }
+            return std::nullopt;
+        }
+    } // namespace
+
+    // プロジェクトの根: --project-dir、無ければリポジトリの根の下のデモのプロジェクト（Samples/Demo）。
+    // リポジトリの根が見つからなければ空。Assets/ があるかは調べない。
     std::optional<std::filesystem::path> FindProjectDirectory(const SDEngine::CommandLineOptions& options)
     {
         if (options.project_dir)
         {
             return options.project_dir;
         }
-        std::error_code error;
-        for (std::filesystem::path directory = GetExecutableDirectory(); !directory.empty();
-             directory = directory.parent_path())
+        if (const auto repository = FindRepositoryDirectory())
         {
-            if (std::filesystem::exists(directory / "SDEngine.slnx", error))
-            {
-                return directory;
-            }
-            if (directory == directory.root_path())
-            {
-                break;
-            }
+            return *repository / "Samples" / "Demo";
         }
         return std::nullopt;
     }
 
-    // PIX のキャプチャ（.wpix）の書き先。プロジェクトの根の Build/Captures/。根が無ければ exe の隣の
+    // PIX のキャプチャ（.wpix）の書き先。--project-dir、無ければリポジトリの根の Build/Captures/。
+    // デモのプロジェクトの下には書かない（キャプチャは、ビルドの出力と同じ場所に集める）。根が無ければ exe の隣の
     // Captures/。
     std::filesystem::path GetCapturesDirectory(const SDEngine::CommandLineOptions& options)
     {
-        if (const auto project_directory = FindProjectDirectory(options))
+        if (const auto root = options.project_dir ? options.project_dir : FindRepositoryDirectory())
         {
-            return *project_directory / "Build" / "Captures";
+            return *root / "Build" / "Captures";
         }
         return GetExecutableDirectory() / "Captures";
     }

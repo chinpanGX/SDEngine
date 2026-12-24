@@ -15,7 +15,7 @@ public class ProjectUiTests
     [DesktopFact]
     public void TheTreeShowsExpanderArrows_AndEveryItemShowsItsKindIcon()
     {
-        using var editor = EditorApp.Launch(testScene: "Assets/Scenes/demo_outdoor.scene");
+        using var editor = EditorApp.Launch(testScene: "Samples/Demo/Assets/Scenes/demo_outdoor.scene");
         var tree = editor.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Project_Tree"));
         Assert.NotNull(tree);
 
@@ -50,7 +50,7 @@ public class ProjectUiTests
     [DesktopFact]
     public void SelectingScriptInTheTypeFilter_ShowsOnlyScripts()
     {
-        using var editor = EditorApp.Launch(testScene: "Assets/Scenes/demo_outdoor.scene");
+        using var editor = EditorApp.Launch(testScene: "Samples/Demo/Assets/Scenes/demo_outdoor.scene");
         var list = editor.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Project_Items"));
         Assert.NotNull(list);
         ItemIcons(list, icons => icons.Any(icon => icon != "Script"));

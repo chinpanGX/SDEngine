@@ -35,13 +35,16 @@ internal static class SampleScenes
 
     private const string TimeOfDayHeaderPath = "Assets/Scripts/TimeOfDay.h";
 
+    // TimeOfDayHeaderPath はプロジェクトの根からのパス。リポジトリから読むときは、デモのプロジェクトの根を足す。
+    private static readonly string s_demoRoot = Path.Combine(RepoFile.Root, "Samples", "Demo");
+
     /// <summary>
     /// Time Of Day の型の名前と、リポジトリの TimeOfDay.h の GUID の表。テストのシーンは、Time Of Day をこの GUID
     /// （m_Script）で指す。GUID は .meta から読むので、.meta とシーンが食い違うと、シーンを読むテストが失敗する。
     /// </summary>
     public static ScriptTypeMap TimeOfDayScripts()
     {
-        var meta = RepoFile.Read(TimeOfDayHeaderPath + ".meta");
+        var meta = File.ReadAllText(Path.Combine(s_demoRoot, TimeOfDayHeaderPath + ".meta"));
         var guid = System.Text.RegularExpressions.Regex.Match(meta, @"^guid: (\w+)", System.Text.RegularExpressions.RegexOptions.Multiline).Groups[1].Value;
         return new ScriptTypeMap([new(TimeOfDayHeaderPath, SDEngine.Editor.Core.Assets.AssetGuid.Parse(guid))]);
     }
@@ -80,7 +83,7 @@ internal static class SampleScenes
         {
             var target = Path.Combine(projectDir, file);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(Path.Combine(RepoFile.Root, file), target, overwrite: true);
+            File.Copy(Path.Combine(s_demoRoot, file), target, overwrite: true);
         }
         var path = SchemaDocument.ProjectSchemaPath(projectDir);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

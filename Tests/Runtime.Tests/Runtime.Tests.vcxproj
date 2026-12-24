@@ -61,8 +61,8 @@
       <PreprocessorDefinitions>SDENGINE_TESTS_DIR="$(SDRoot.Replace('\','/'))Tests";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <!-- テストの補助は Tests/Runtime.Tests/ からの相対で include する（"Common/ChildProcess.h"） -->
-      <!-- プロジェクトのスクリプト（Assets/Scripts/）は、テストの exe に直にコンパイルして単体テストする -->
-      <AdditionalIncludeDirectories>$(ProjectDir);$(SDRoot)Assets\Scripts;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- プロジェクトのスクリプト（Samples/Demo/Assets/Scripts/）は、テストの exe に直にコンパイルして単体テストする -->
+      <AdditionalIncludeDirectories>$(ProjectDir);$(SDRoot)Samples\Demo\Assets\Scripts;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <!-- フォルダが違う同じ名前の .cpp で .obj がぶつからないようにする -->
       <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
     </ClCompile>
@@ -411,14 +411,14 @@
     <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
     <ClCompile Include="RenderPipeline\UrpReferenceTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />
-    <ClCompile Include="..\..\Assets\Scripts\ClipKeyInput.cpp" />
-    <ClCompile Include="..\..\Assets\Scripts\ClipKeyInputSystem.cpp" />
-    <ClCompile Include="..\..\Assets\Scripts\OrbitCamera.cpp" />
-    <ClCompile Include="..\..\Assets\Scripts\OrbitCameraMath.cpp" />
-    <ClCompile Include="..\..\Assets\Scripts\OrbitCameraSystem.cpp" />
-    <ClCompile Include="..\..\Assets\Scripts\TimeOfDay.cpp" />
-    <ClCompile Include="..\..\Assets\Scripts\TimeOfDayMath.cpp" />
-    <ClCompile Include="..\..\Assets\Scripts\TimeOfDaySystem.cpp" />
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\ClipKeyInput.cpp" />
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\ClipKeyInputSystem.cpp" />
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCamera.cpp" />
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCameraMath.cpp" />
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCameraSystem.cpp" />
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDay.cpp" />
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDayMath.cpp" />
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDaySystem.cpp" />
     <ClCompile Include="Scene\TimeOfDayTests.cpp" />
     <ClCompile Include="Scene\TimeOfDayMathTests.cpp" />
     <ClCompile Include="Scene\TimeOfDaySystemTests.cpp" />

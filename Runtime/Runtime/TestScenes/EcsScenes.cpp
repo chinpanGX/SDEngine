@@ -35,8 +35,8 @@ namespace SDEngine::TestScenes
                                .ambient = {0.25f, 0.27f, 0.32f},
                                .asset_folder = "Sponza",
                                // 性能の設定が Volume で足す、Bloom の汚れと Color Lookup のテクスチャを引くため。
-                               .repo_asset_folder = "Assets/VisualTests/Data/Material",
-                               .extra_repo_asset_folder = "Assets/VisualTests/Data/PostProcess"});
+                               .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material",
+                               .extra_repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/PostProcess"});
     }
 
     // 内蔵のプリミティブ（Cube、Sphere、Plane）を並べたシーン。固定の GUID を BuiltinAssets
@@ -72,7 +72,8 @@ namespace SDEngine::TestScenes
     }
 
     // ホワイトファーネステスト。Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1
-    // の 6 つの球（Assets/VisualTests/Data/Material/Furnace/ の .mat）。ライトは置かない（環境は一様な白、L = 1）。
+    // の 6 つの球（Samples/Demo/Assets/VisualTests/Data/Material/Furnace/ の
+    // .mat）。ライトは置かない（環境は一様な白、L = 1）。
     Result<TestSceneImage> RenderFurnace(Rhi::Device& device, const TestSceneRequest& request)
     {
         return RenderEcsScene(device, request,
@@ -81,11 +82,11 @@ namespace SDEngine::TestScenes
                                .height = 256,
                                .ambient = {1.0f, 1.0f, 1.0f},
                                .uniform_environment = Float3{1.0f, 1.0f, 1.0f},
-                               .repo_asset_folder = "Assets/VisualTests/Data/Material"});
+                               .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material"});
     }
 
     // Cornell Box。内寸 5.5 m の箱、左の壁が赤、右の壁が緑、白い箱が 2 つ、
-    // 天井の下に真下を向いた Spot が 1 つ（Assets/VisualTests/Data/Material/CornellBox/ の
+    // 天井の下に真下を向いた Spot が 1 つ（Samples/Demo/Assets/VisualTests/Data/Material/CornellBox/ の
     // .mat）。パストレーサの正解 （--path-tracer）と、SCGI の比較が使う。
     Result<TestSceneImage> RenderCornellBox(Rhi::Device& device, const TestSceneRequest& request)
     {
@@ -94,7 +95,7 @@ namespace SDEngine::TestScenes
                                .width = 640,
                                .height = 360,
                                .ambient = {0.0f, 0.0f, 0.0f},
-                               .repo_asset_folder = "Assets/VisualTests/Data/Material"});
+                               .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material"});
     }
 
     // Cornell Box を SCGI 入で描く（GI パネルの画像）。test_cornell_box の画を変えないため、SCGI は
@@ -106,13 +107,13 @@ namespace SDEngine::TestScenes
                                .width = 640,
                                .height = 360,
                                .ambient = {0.0f, 0.0f, 0.0f},
-                               .repo_asset_folder = "Assets/VisualTests/Data/Material",
+                               .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material",
                                .default_volume_profile = "test_cornell_box_gi.volumeprofile"});
     }
 
     // 1024 灯のクラスタードライトと透明物。Point と Spot を合わせて 1024 灯と、
-    // Premultiplied Alpha の透明の板 4 枚（Assets/VisualTests/Data/Material/ClusteredLights の .mat）。シーンは
-    // Tools/MakeClusteredLightsScene.ps1 が作る。Directional は置かない。
+    // Premultiplied Alpha の透明の板 4 枚（Samples/Demo/Assets/VisualTests/Data/Material/ClusteredLights の
+    // .mat）。シーンは Tools/MakeClusteredLightsScene.ps1 が作る。Directional は置かない。
     Result<TestSceneImage> RenderClusteredLights(Rhi::Device& device, const TestSceneRequest& request)
     {
         return RenderEcsScene(device, request,
@@ -120,11 +121,12 @@ namespace SDEngine::TestScenes
                                .width = 640,
                                .height = 360,
                                .ambient = {0.25f, 0.27f, 0.32f},
-                               .repo_asset_folder = "Assets/VisualTests/Data/Material"});
+                               .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material"});
     }
 
     // 影。Directional のカスケードの影と、Spot と Point のアトラスの影。シーンは
-    // Tests/Scenes/test_shadows.scene（マテリアルは Assets/VisualTests/Data/Material/Furnace の白、Metallic 0）。
+    // Tests/Scenes/test_shadows.scene（マテリアルは Samples/Demo/Assets/VisualTests/Data/Material/Furnace
+    // の白、Metallic 0）。
     Result<TestSceneImage> RenderShadows(Rhi::Device& device, const TestSceneRequest& request)
     {
         return RenderEcsScene(device, request,
@@ -132,7 +134,7 @@ namespace SDEngine::TestScenes
                                .width = 640,
                                .height = 360,
                                .ambient = {0.25f, 0.27f, 0.32f},
-                               .repo_asset_folder = "Assets/VisualTests/Data/Material"});
+                               .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material"});
     }
 
     // PCSS。平面に高さ 5 m の柱を立て、Directional を斜め 45° から当て、真上から影を描く。
@@ -144,7 +146,7 @@ namespace SDEngine::TestScenes
                                .width = 640,
                                .height = 360,
                                .ambient = {0.25f, 0.27f, 0.32f},
-                               .repo_asset_folder = "Assets/VisualTests/Data/Material"});
+                               .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material"});
     }
 
     // Contact Shadows。平面に箱を 3 つ置き、低く斜めのカメラで接地部を描く。Contact Shadows は
@@ -157,7 +159,7 @@ namespace SDEngine::TestScenes
                                .width = 640,
                                .height = 360,
                                .ambient = {0.25f, 0.27f, 0.32f},
-                               .repo_asset_folder = "Assets/VisualTests/Data/Material",
+                               .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material",
                                .volume_profile = "Tests/Scenes/test_contact_shadows.volumeprofile",
                                .post_process_from_scene_volumes = true});
     }
@@ -174,7 +176,7 @@ namespace SDEngine::TestScenes
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.0f, 0.0f, 0.0f},
-                                   .repo_asset_folder = "Assets/VisualTests/Data/Material",
+                                   .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material",
                                    .default_volume_profile = "test_time_of_day_exposure.volumeprofile",
                                    .is_stopped = true});
         }
@@ -199,13 +201,13 @@ namespace SDEngine::TestScenes
                                .width = 640,
                                .height = 360,
                                .ambient = {0.0f, 0.0f, 0.0f},
-                               .repo_asset_folder = "Assets/VisualTests/Data/Material",
+                               .repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material",
                                .volume_profile = "Tests/Scenes/test_aerial_perspective.volumeprofile"});
     }
 
     namespace
     {
-        // MToon。同梱の VRM（Assets/Characters/VRM1_Constraint_Twist_Sample）を、リポジトリ直下からの
+        // MToon。同梱の VRM（Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample）を、リポジトリ直下からの
         // 走査先で引く（Tests/Data に VRM を二重に持たない）。
         Result<TestSceneImage> RenderToon(Rhi::Device& device, const TestSceneRequest& request,
                                           std::string_view scene_file)
@@ -215,7 +217,7 @@ namespace SDEngine::TestScenes
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample"});
+                                   .repo_asset_folder = "Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample"});
         }
     }
 
@@ -233,17 +235,18 @@ namespace SDEngine::TestScenes
     // SSAO、SSR、固定の露出は場面の Global Volume（test_gtao_ssr.volumeprofile）から読む。
     Result<TestSceneImage> RenderGtaoSsr(Rhi::Device& device, const TestSceneRequest& request)
     {
-        return RenderEcsScene(device, request,
-                              {.scene_file = "test_gtao_ssr.scene",
-                               .width = 640,
-                               .height = 360,
-                               .ambient = {0.25f, 0.27f, 0.32f},
-                               .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
-                               .extra_repo_asset_folder = "Assets/VisualTests/Data/Material",
-                               .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
-                               .default_volume_profile_from_repo = true,
-                               .volume_profile = "Tests/Scenes/test_gtao_ssr.volumeprofile",
-                               .post_process_from_scene_volumes = true});
+        return RenderEcsScene(
+            device, request,
+            {.scene_file = "test_gtao_ssr.scene",
+             .width = 640,
+             .height = 360,
+             .ambient = {0.25f, 0.27f, 0.32f},
+             .repo_asset_folder = "Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample",
+             .extra_repo_asset_folder = "Samples/Demo/Assets/VisualTests/Data/Material",
+             .default_volume_profile = "Samples/Demo/Assets/Settings/DefaultVolumeProfile.volumeprofile",
+             .default_volume_profile_from_repo = true,
+             .volume_profile = "Tests/Scenes/test_gtao_ssr.volumeprofile",
+             .post_process_from_scene_volumes = true});
     }
 
     // スキニング。ポーズを付けた同梱 VRM。
@@ -260,12 +263,13 @@ namespace SDEngine::TestScenes
                                .width = 640,
                                .height = 360,
                                .ambient = {0.25f, 0.27f, 0.32f},
-                               .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
-                               .extra_repo_asset_folder = "Assets/Motions/Walk"});
+                               .repo_asset_folder = "Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample",
+                               .extra_repo_asset_folder = "Samples/Demo/Assets/Motions/Walk"});
     }
 
     // --scene に .scene のパスを渡したときに開く、テストシーンでないシーン（デモ。例:
-    // Assets/Scenes/demo_outdoor.scene）。相対パスはリポジトリ直下から引き、資材は Assets/ の下を全部走査する。
+    // Assets/Scenes/demo_outdoor.scene）。相対パスは --project-dir、無ければデモのプロジェクト（Samples/Demo）から
+    // 引き、資材はその Assets/ の下を全部走査する。
     // Volume Profile は、シーンと同じ名前の .volumeprofile（あれば）だけを読み、m_Profile のパスか GUID がそれと
     // 合うときに使う。シーンが別の Profile を指すようになったら、m_Profile から資材の表で引いて読む。
     Result<TestSceneImage> RenderSceneFile(Rhi::Device& device, const TestSceneRequest& request)
@@ -278,8 +282,12 @@ namespace SDEngine::TestScenes
         // --project-dir があれば、リポジトリの代わりにそのフォルダを根にする。
         const std::filesystem::path repo_root =
             request.project_dir ? *request.project_dir : FindTestDataDirectory().parent_path().parent_path();
-        const std::filesystem::path relative =
-            request.scene_file->is_absolute() ? request.scene_file->lexically_relative(repo_root) : *request.scene_file;
+        // --project-dir が無いとき、相対のパスはデモのプロジェクトの根から引く。file_request.project_dir には
+        // 入れない。入れると、Render Pipeline Asset が自動で選ばれて、絵が変わる。
+        const std::string project_prefix = request.project_dir ? "" : "Samples/Demo/";
+        const std::filesystem::path relative = request.scene_file->is_absolute()
+                                                   ? request.scene_file->lexically_relative(repo_root)
+                                                   : project_prefix / *request.scene_file;
         // 別のドライブなら lexically_relative は空を返す。リポジトリの外のシーンは、資材の GUID の表を引けない。
         if (relative.empty() || *relative.begin() == "..")
         {
@@ -288,7 +296,9 @@ namespace SDEngine::TestScenes
         }
         TestSceneRequest file_request = request;
         file_request.scene_file = repo_root / relative;
-        constexpr std::string_view DEFAULT_VOLUME_PROFILE = "Assets/Settings/DefaultVolumeProfile.volumeprofile";
+        // EcsSceneOptions の欄は string_view なので、文字列は RenderEcsScene が返るまで残す。
+        const std::string asset_folder = project_prefix + "Assets";
+        const std::string default_volume_profile = asset_folder + "/Settings/DefaultVolumeProfile.volumeprofile";
         std::filesystem::path profile = relative;
         profile.replace_extension(".volumeprofile");
         const std::string profile_reference =
@@ -298,11 +308,11 @@ namespace SDEngine::TestScenes
             {.width = 640,
              .height = 360,
              .ambient = {0.0f, 0.0f, 0.0f},
-             .repo_asset_folder = "Assets",
+             .repo_asset_folder = asset_folder,
              // 窓の Runtime と同じく、DefaultPipeline の Default Profile をシーンの Volume の下に敷く。
              // 利用者のプロジェクト（--project-dir）には無いことがある。無ければ敷かない。
-             .default_volume_profile = std::filesystem::exists(repo_root / DEFAULT_VOLUME_PROFILE)
-                                           ? DEFAULT_VOLUME_PROFILE
+             .default_volume_profile = std::filesystem::exists(repo_root / default_volume_profile)
+                                           ? std::string_view(default_volume_profile)
                                            : std::string_view(),
              .default_volume_profile_from_repo = true,
              .volume_profile = profile_reference,

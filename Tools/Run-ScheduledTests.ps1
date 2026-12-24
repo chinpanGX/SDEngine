@@ -95,11 +95,12 @@ try {
         @{ Config = 'Release'; Filter = '""'; Platform = 'ARM64'; ScriptTests = @() })
     # Not Finish: a dry run must not overwrite the results of the last real run.
     # The tests do not run, so the dry run cannot know whether there are candidates: it prints the steps for candidates.
+    $demoProject = Join-Path $wt 'Samples\Demo'
     if ($DryRun) {
         Write-Output "test commit: $head"
         foreach ($r in $runs) {
             Write-Output "== 2. RunTests.bat $($r.Config) $($r.Filter) noimages $($r.Platform)"
-            foreach ($mode in $r.ScriptTests) { Write-Output "== 2. Editor.Cli.exe test $mode --project $wt" }
+            foreach ($mode in $r.ScriptTests) { Write-Output "== 2. Editor.Cli.exe test $mode --project $demoProject" }
         }
         Write-Output "== 4. push origin $branch"
         Write-Output "== 4. gh pr create --base main --head $branch (an open pull request is used instead)"
@@ -139,8 +140,8 @@ try {
         $lines | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("RunTests $($r.Label): $($Matches[1])") }
         if (-not ($lines -match '^RESULT: PASS') -and -not ($lines -match '^\[FAIL\]')) { $fails.Add("RunTests $($r.Label): no RESULT line") }
         foreach ($mode in $r.ScriptTests) {
-            Say "== 2. Editor.Cli.exe test $mode --project $wt"
-            $scriptReport = Invoke-ScriptTest -Cli (Join-Path $wt 'Build\bin\Debug\Editor.Cli.exe') -WorkTree $wt -Mode $mode
+            Say "== 2. Editor.Cli.exe test $mode --project $demoProject"
+            $scriptReport = Invoke-ScriptTest -Cli (Join-Path $wt 'Build\bin\Debug\Editor.Cli.exe') -Project $demoProject -Mode $mode
             $scriptReport.Lines | ForEach-Object { Say $_ }
             $scriptReport.Fails | ForEach-Object { $fails.Add($_) }
         }

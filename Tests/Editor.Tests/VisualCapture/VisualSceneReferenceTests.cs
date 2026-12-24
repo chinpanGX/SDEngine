@@ -13,6 +13,9 @@ public sealed partial class VisualSceneReferenceTests
     private const string GeneratedMtoon = "Assets/VisualTests/Data/Generated/Mtoon";
     private const string ItemsFolder = "Tests/Scenes/visual";
 
+    // アセットのパスと項目の JSON の中のパスは、デモのプロジェクトの根から引く。項目の JSON 自身は、リポジトリの根の下にある。
+    private static readonly string s_demoRoot = Path.Combine(RepoFile.Root, "Samples", "Demo");
+
     [GeneratedRegex(@"^\s*(?:- )?(\w+):")]
     private static partial Regex KeyLine();
 
@@ -64,19 +67,19 @@ public sealed partial class VisualSceneReferenceTests
         return found;
     }
 
-    private static string Relative(string file) => Path.GetRelativePath(RepoFile.Root, file).Replace('\\', '/');
+    private static string Relative(string root, string file) => Path.GetRelativePath(root, file).Replace('\\', '/');
 
     /// <summary>Assets/ の .meta（元のファイルが隣にあるものだけ）の、GUID と相対パスの組。</summary>
     private static List<(string Guid, string Meta)> AssetMetas()
     {
         var metas = new List<(string, string)>();
-        foreach (var meta in Directory.EnumerateFiles(Path.Combine(RepoFile.Root, "Assets"), "*.meta", SearchOption.AllDirectories))
+        foreach (var meta in Directory.EnumerateFiles(Path.Combine(s_demoRoot, "Assets"), "*.meta", SearchOption.AllDirectories))
         {
             var source = meta[..^".meta".Length];
             var match = MetaGuid().Match(File.ReadAllText(meta));
             if (match.Success && Path.Exists(source))
             {
-                metas.Add((match.Groups[1].Value.ToLowerInvariant(), Relative(meta)));
+                metas.Add((match.Groups[1].Value.ToLowerInvariant(), Relative(s_demoRoot, meta)));
             }
         }
         return metas;
@@ -85,7 +88,7 @@ public sealed partial class VisualSceneReferenceTests
     // 生成する VRM は Git に入れない。生成の前だけ、それを指す参照を見逃す。1 つでも生成されていれば、全部を確かめる。
     private static bool MtoonIsGenerated()
     {
-        var folder = Path.Combine(RepoFile.Root, GeneratedMtoon);
+        var folder = Path.Combine(s_demoRoot, GeneratedMtoon);
         return Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.vrm.meta", SearchOption.AllDirectories).Any();
     }
 
@@ -110,7 +113,7 @@ public sealed partial class VisualSceneReferenceTests
         var known = AssetMetas().Select(meta => meta.Guid).ToHashSet();
         known.Add(BuiltinAssets.Guid);
         var generated = MtoonIsGenerated();
-        var root = Path.Combine(RepoFile.Root, VisualTests);
+        var root = Path.Combine(s_demoRoot, VisualTests);
         Assert.True(Directory.Exists(root), $"{VisualTests} が無い");
 
         var failures = new List<string>();
@@ -122,7 +125,7 @@ public sealed partial class VisualSceneReferenceTests
             Assert.True(files.Length >= 1, $"{VisualTests} に {extension} が無い");
             foreach (var file in files)
             {
-                var relative = Relative(file);
+                var relative = Relative(s_demoRoot, file);
                 var found = References(File.ReadAllText(file));
                 failures.AddRange(found.Errors.Select(error => $"{relative}: GUID でない参照 {error}"));
                 profileReferences += found.Guids.Count(reference => reference.Key == "m_Profile");
@@ -166,7 +169,7 @@ public sealed partial class VisualSceneReferenceTests
             .Where(file => !file.EndsWith(".regions.json", StringComparison.Ordinal));
         foreach (var file in items)
         {
-            var relative = Relative(file);
+            var relative = Relative(RepoFile.Root, file);
             var item = JsonNode.Parse(File.ReadAllText(file))!;
             if ((string?)item["kind"] == "editor")
             {
@@ -182,7 +185,7 @@ public sealed partial class VisualSceneReferenceTests
             foreach (var path in paths)
             {
                 checkedPaths++;
-                var full = Path.Combine(RepoFile.Root, path);
+                var full = Path.Combine(s_demoRoot, path);
                 var missingIsAllowed = !generated && path == GeneratedMtoon;
                 if (!path.StartsWith("Assets/", StringComparison.Ordinal))
                 {

@@ -12,6 +12,9 @@ public sealed class EditorProject
     public const string ProjectArgument = "--project";
     public const string SceneArgument = "--scene";
 
+    /// <summary>開発のツリーで <c>--project</c> が無いときに開くプロジェクト。エンジンのソースの根からの相対パス。</summary>
+    public const string DemoProjectFolder = "Samples/Demo";
+
     // ランタイムの引数の名前。
     private const string RuntimeProjectDirectoryArgument = "--project-dir";
 
@@ -67,7 +70,10 @@ public sealed class EditorProject
         {
             return new EditorProject { StartsHub = true };
         }
-        var root = project is null ? engineSourceRoot : ProjectRoot(project);
+        // 開発のツリーの既定はデモ。デモが無いときにエンジンの根へ戻すと、Assets/ の無いフォルダを黙って開く。
+        var root = project is not null ? ProjectRoot(project)
+            : engineSourceRoot is null ? null
+            : ProjectRoot(Path.Combine(engineSourceRoot, DemoProjectFolder));
         return new EditorProject
         {
             Root = root,
@@ -105,7 +111,7 @@ public sealed class EditorProject
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(project));
         return Directory.Exists(Path.Combine(root, "Assets"))
             ? root
-            : throw new ArgumentException($"{ProjectArgument} のフォルダに Assets/ が無い: {root}", nameof(project));
+            : throw new ArgumentException($"プロジェクトのフォルダに Assets/ が無い: {root}", nameof(project));
     }
 
     private static string SceneInProject(string scene, string? root)

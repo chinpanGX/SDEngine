@@ -71,7 +71,7 @@ public class MaterialOpenButtonUiTests
     public void Open_button_in_the_materials_field_opens_the_material_inspector()
     {
         var root = BuildOutput.RepositoryRoot;
-        var assetFolder = Path.Combine(root, "Assets", "_UiTestMaterialOpen");
+        var assetFolder = Path.Combine(BuildOutput.DemoProject, "Assets", "_UiTestMaterialOpen");
         using var scene = TempFolder.Create();
         try
         {

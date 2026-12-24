@@ -33,7 +33,7 @@ $ErrorActionPreference = 'Stop'
 # MarkdownViewer の fixtures と vendor は、テストの入力と外から持ってきたファイルのため。
 $Excluded = @(
     '^work/1次情報/', '^work/index\.md$', '^work/要件一覧\.md$',
-    '^Assets/(.*/)?(LICENSE|NOTICE)\.md$',
+    '^Samples/Demo/Assets/(.*/)?(LICENSE|NOTICE)\.md$',
     '^Tools/MarkdownViewer/tests/fixtures/', '^Tools/MarkdownViewer/assets/vendor/',
     '(^|/)\.obsidian/', '(^|/)node_modules/', '(^|/)\.git/'
 )

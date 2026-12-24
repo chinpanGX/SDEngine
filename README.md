@@ -10,21 +10,21 @@ DirectX 12 と C++23 のレンダラーと、Unity 風の WPF のシーンエデ
 
 ソースコードは、[MIT License](LICENSE)。ここでのソースコードは、`Runtime/`、`Editor/`、`Tests/`、`Tools/` のスクリプト、`docs/` のこと。
 
-**MIT License は、`Assets/` と `External/` には適用しない。** `Assets/` の資材は、下の表のライセンスに従う。`External/` のライブラリは、それぞれのライセンスに従う。`Tools/AssetConvert/source/` の BVH も、資材と同じ扱い（CC BY-NC 4.0）。
+**MIT License は、`Samples/Demo/Assets/` と `External/` には適用しない。** `Samples/Demo/Assets/` の資材は、下の表のライセンスに従う。`External/` のライブラリは、それぞれのライセンスに従う。`Tools/AssetConvert/source/` の BVH も、資材と同じ扱い（CC BY-NC 4.0）。
 
 ## 資材のクレジットとライセンス
 
-`Assets/` の資材は、第三者が作ったもの。資材ごとにライセンスが違う。
+`Samples/Demo/Assets/` の資材は、第三者が作ったもの。資材ごとにライセンスが違う。
 
 **このリポジトリには、非営利に限る資材が入っている。その資材は、歩行のモーション（CC BY-NC 4.0）。** 収益化した動画や、有償の配布には使えない。
 
 | 資材 | 場所 | 作者、著作権表示 | ライセンス | 入手元 | 変更 |
 |---|---|---|---|---|---|
-| キャラクター VRM1_Constraint_Twist_Sample | [Assets/Characters/VRM1_Constraint_Twist_Sample](Assets/Characters/VRM1_Constraint_Twist_Sample/LICENSE.md) | pixiv Inc.、(c) 2022 pixiv Inc. | [VRM Public License 1.0](https://vrm.dev/licenses/1.0/) | https://github.com/vrm-c/vrm-specification/tree/master/samples/VRM1_Constraint_Twist_Sample | なし |
-| 歩行のモーション walk_normal_002.vrma | [Assets/Motions/Walk](Assets/Motions/Walk/NOTICE.md) | Bandai Namco Research Inc.、(c) 2022 Bandai Namco Research Inc. | [CC BY-NC 4.0](Assets/Motions/Walk/LICENSE.txt)（非営利に限る） | https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset （`dataset-1_walk_normal_002.bvh`） | BVH から VRM Animation に変換。レストの姿勢を T ポーズに組み直し。joint_Root の移動を削除。単位をメートルに変更 |
-| アイドルのモーション idle_loop.vrma | [Assets/Motions/Idle](Assets/Motions/Idle/NOTICE.md) | pixiv Inc.、Copyright (c) 2023 pixiv Inc. | [MIT](Assets/Motions/Idle/LICENSE.txt) | https://github.com/pixiv/ChatVRM （`public/idle_loop.vrma`） |
-| 背景 KayKit Forest Nature Pack（無料版） | [Assets/Environment/KayKit/Forest](Assets/Environment/KayKit/Forest/License.txt) | Kay Lousberg（ https://www.kaylousberg.com ） | [CC0](Assets/Environment/KayKit/Forest/License.txt) | https://kaylousberg.itch.io/kaykit-forest | なし（glTF だけを置いた） |
-| 背景 KayKit City Builder Bits | [Assets/Environment/KayKit/CityBuilderBits](Assets/Environment/KayKit/CityBuilderBits/LICENSE.txt) | Kay Lousberg（ https://www.kaylousberg.com ） | [CC0](Assets/Environment/KayKit/CityBuilderBits/LICENSE.txt) | https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0 | なし（glTF だけを置いた） |
+| キャラクター VRM1_Constraint_Twist_Sample | [Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample](Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample/LICENSE.md) | pixiv Inc.、(c) 2022 pixiv Inc. | [VRM Public License 1.0](https://vrm.dev/licenses/1.0/) | https://github.com/vrm-c/vrm-specification/tree/master/samples/VRM1_Constraint_Twist_Sample | なし |
+| 歩行のモーション walk_normal_002.vrma | [Samples/Demo/Assets/Motions/Walk](Samples/Demo/Assets/Motions/Walk/NOTICE.md) | Bandai Namco Research Inc.、(c) 2022 Bandai Namco Research Inc. | [CC BY-NC 4.0](Samples/Demo/Assets/Motions/Walk/LICENSE.txt)（非営利に限る） | https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset （`dataset-1_walk_normal_002.bvh`） | BVH から VRM Animation に変換。レストの姿勢を T ポーズに組み直し。joint_Root の移動を削除。単位をメートルに変更 |
+| アイドルのモーション idle_loop.vrma | [Samples/Demo/Assets/Motions/Idle](Samples/Demo/Assets/Motions/Idle/NOTICE.md) | pixiv Inc.、Copyright (c) 2023 pixiv Inc. | [MIT](Samples/Demo/Assets/Motions/Idle/LICENSE.txt) | https://github.com/pixiv/ChatVRM （`public/idle_loop.vrma`） |
+| 背景 KayKit Forest Nature Pack（無料版） | [Samples/Demo/Assets/Environment/KayKit/Forest](Samples/Demo/Assets/Environment/KayKit/Forest/License.txt) | Kay Lousberg（ https://www.kaylousberg.com ） | [CC0](Samples/Demo/Assets/Environment/KayKit/Forest/License.txt) | https://kaylousberg.itch.io/kaykit-forest | なし（glTF だけを置いた） |
+| 背景 KayKit City Builder Bits | [Samples/Demo/Assets/Environment/KayKit/CityBuilderBits](Samples/Demo/Assets/Environment/KayKit/CityBuilderBits/LICENSE.txt) | Kay Lousberg（ https://www.kaylousberg.com ） | [CC0](Samples/Demo/Assets/Environment/KayKit/CityBuilderBits/LICENSE.txt) | https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0 | なし（glTF だけを置いた） |
 
 歩行のモーションの元のデータセットの論文: Makito Kobayashi, Chen-Chieh Liao, Keito Inoue, Sentaro Yojima, Masafumi Takahashi, "Motion Capture Dataset for Practical Use of AI-based Motion Editing and Stylization"（ https://arxiv.org/abs/2306.08861 ）。
 

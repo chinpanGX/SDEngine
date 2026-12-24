@@ -165,7 +165,7 @@ try {
     Invoke-Cli asset create scene Assets/Scenes --name main | Out-Null
     Invoke-Cli create Assets/Scenes/main.scene Cube | Out-Null
     $settings = Join-Path $project 'Assets\Settings'
-    Copy-Item (Join-Path $PSScriptRoot '..\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
+    Copy-Item (Join-Path $PSScriptRoot '..\Samples\Demo\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
 
     # 壊れた Volume Profile を引く Volume。Profile をファイルから引いたことが、警告のログで分かる。
     Set-Content -Path (Join-Path $settings 'broken.volumeprofile') -Encoding utf8NoBOM -NoNewline -Value '[broken'

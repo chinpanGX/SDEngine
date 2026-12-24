@@ -22,6 +22,6 @@ namespace SDEngine::Tests
 
     std::string AssetsPath(std::string_view relative)
     {
-        return ToUtf8String(FindRepositoryRoot() / "Assets" / relative);
+        return ToUtf8String(FindRepositoryRoot() / "Samples" / "Demo" / "Assets" / relative);
     }
 }

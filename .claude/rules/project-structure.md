@@ -8,7 +8,7 @@ paths:
   - "Runtime/**"
   - "Editor/**"
   - "Tests/**"
-  - "Assets/**"
+  - "Samples/**"
 ---
 
 # プロジェクト構成
@@ -67,15 +67,17 @@ Tests/
   Images/                     Visual/ にビジュアルテストの golden と manifest.json。Reference/ に SCGI の精度テストの基準の pfm
   tolerances.json             画像テストの許容値
   RunTests.bat                L0〜L2 をまとめて実行し、結果を 1 つのテキストに出す
-Assets/                       デモの資材。エンジンとエディタが読むファイルだけを置く。Git にそのまま入れる（LFS は使わない）
-  Characters/                 キャラクター（VRM）
-  Motions/                    モーション（.vrma）
-  Environment/                背景（glTF）
-  Scenes/                     デモのシーン
-  Scripts/                    デモのスクリプト（C++。Time Of Day など）
-  Tests/                      デモのスクリプトのテスト（テスト用のアセンブリ）
-  Settings/                   Render Pipeline Asset（.renderpipeline）
-  VisualTests/<機能>/         ビジュアルテストのシーン、Volume Profile、Render Pipeline Asset。資材は VisualTests/Data/。ゲームの一式（build player）には入れない
+Samples/
+  Demo/                       デモのプロジェクト。`--project` と `--project-dir` が無いとき、開発のツリーではここを開く。配るエディタの一式には入れない
+    Assets/                   デモの資材。エンジンとエディタが読むファイルだけを置く。Git にそのまま入れる（LFS は使わない）
+      Characters/             キャラクター（VRM）
+      Motions/                モーション（.vrma）
+      Environment/            背景（glTF）
+      Scenes/                 デモのシーン
+      Scripts/                デモのスクリプト（C++。Time Of Day など）
+      Tests/                  デモのスクリプトのテスト（テスト用のアセンブリ）
+      Settings/               Render Pipeline Asset（.renderpipeline）
+      VisualTests/<機能>/     ビジュアルテストのシーン、Volume Profile、Render Pipeline Asset。資材は VisualTests/Data/。ゲームの一式（build player）には入れない
 Tools/                        開発用のスクリプトと道具。使い方は各スクリプトの先頭と、build-and-test.md、test-tools.md
   sd.ps1                      よく使うコマンドの入口
   Docs/                       work/ の文書を扱うスクリプト（wiki.md）

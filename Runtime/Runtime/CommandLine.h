@@ -64,13 +64,14 @@ namespace SDEngine
         // Tests/Data/ の場所（テストシーンが Sponza などを読む）。無ければ exe の場所から上へたどって探す。
         std::optional<std::filesystem::path> data_dir;
         // プロジェクトの根（Assets/ のあるフォルダ）。起動時に、Assets/ の .meta を読んで GUID
-        // の表を作る。 無ければ、exe の場所から上へたどって SDEngine.slnx
-        // のあるフォルダ。それも無ければ、表は作らない。
+        // の表を作る。 無ければ、exe の場所から上へたどって見つけた、SDEngine.slnx のあるフォルダの下の
+        // Samples/Demo。それも無ければ、表は作らない。
         std::optional<std::filesystem::path> project_dir;
         // GUID の表に足す走査のフォルダ（--asset-root。何回でも付けられる）。project_dir（無ければ
         // Tests/Data） からの相対か、その下の絶対パス。既定の Assets/ に足す。
         std::vector<std::filesystem::path> asset_roots;
-        // 使う Render Pipeline Asset（--render-pipeline-asset。FR-RND-09）。相対ならリポジトリの根から。無ければ、
+        // 使う Render Pipeline Asset（--render-pipeline-asset）。相対なら、窓はプロジェクトの根から、
+        // ヘッドレスはリポジトリの根（--project-dir があればそこ）から。無ければ、
         // 今のとおりプロジェクトの Assets/Settings から選ぶ（テストシーンは既定値）。
         std::optional<std::filesystem::path> render_pipeline_asset;
         // シーンの Volume の下に敷く Default Profile を、この Volume Profile に替える（--volume-profile）。相対なら

@@ -29,14 +29,14 @@ $REMOVED_PREFIX = 'test_toon_outline_'
 $NAME_FOLDERS = @('Runtime', 'Tests', 'Tools', 'Editor')
 
 $TARGET_FOLDERS = @('Tests/Scenes/', 'Tests/Data/')
-$REFERENCE_FOLDERS = @('Runtime/', 'Editor/', 'Tests/', 'Tools/', 'Assets/')
+$REFERENCE_FOLDERS = @('Runtime/', 'Editor/', 'Tests/', 'Tools/', 'Samples/Demo/Assets/')
 # .meta は入れない。同じ GUID を持つ .meta が 2 つあると、互いを参照していることになるため。
 $REFERENCE_EXTENSIONS = @(
     '.h', '.cpp', '.hlsl', '.hlsli', '.cs', '.xaml', '.json', '.ps1', '.psm1', '.bat', '.py', '.csproj', '.vcxproj',
     '.props', '.targets', '.scene', '.prefab', '.mat', '.volumeprofile', '.renderpipeline', '.gltf', '.txt', '.md'
 )
 # 台帳はフォルダとファイルを並べるだけで、使っている証拠にならない。
-$LEDGER = 'Assets/LICENSES.json'
+$LEDGER = 'Samples/Demo/Assets/LICENSES.json'
 # 名前を書かずにフォルダごと読むか、名前を組み立てて読むもの。参照が見つからなくても、使われている。
 $EXCLUDED = @(
     'Tests/Scenes/visual/',                              # ビジュアルテストの項目。Tests/VisualCapture がフォルダごと読む
@@ -156,8 +156,8 @@ function Invoke-SelfTest {
     $good = [ordered]@{
         'Runtime/Runtime/TestScenes.cpp'            = 'Load("used.scene");'
         'Tests/Scenes/used.scene'                   = "{ `"profile`": `"$guid`" }"
-        'Assets/LICENSES.json'                      = '{ "files": ["unused.scene"] }'
-        'Assets/Scenes/sky.scene'                   = '{ "from": "test_sky_2.scene" }'
+        'Samples/Demo/Assets/LICENSES.json'                      = '{ "files": ["unused.scene"] }'
+        'Samples/Demo/Assets/Scenes/sky.scene'                   = '{ "from": "test_sky_2.scene" }'
         'Tests/Data/by_guid.volumeprofile'          = '{}'
         'Tests/Data/by_guid.volumeprofile.meta'     = "guid: $guid"
         'Tests/Data/Protocol/messages/Ack.json'     = '{}'

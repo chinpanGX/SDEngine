@@ -14,8 +14,8 @@
 ## 使い方
 
 ```bash
-python -B -I -X utf8 Tools/AssetConvert/bvh_to_vrma.py Tools/AssetConvert/source/dataset-1_walk_normal_002.bvh Assets/Motions/Walk/walk_normal_002.vrma
-python -B -I -X utf8 Tools/AssetConvert/verify_vrma.py Assets/Motions/Walk/walk_normal_002.vrma Tools/AssetConvert/source/dataset-1_walk_normal_002.bvh check.png
+python -B -I -X utf8 Tools/AssetConvert/bvh_to_vrma.py Tools/AssetConvert/source/dataset-1_walk_normal_002.bvh Samples/Demo/Assets/Motions/Walk/walk_normal_002.vrma
+python -B -I -X utf8 Tools/AssetConvert/verify_vrma.py Samples/Demo/Assets/Motions/Walk/walk_normal_002.vrma Tools/AssetConvert/source/dataset-1_walk_normal_002.bvh check.png
 ```
 
 加工の引数は、次のとおり。組み合わせたときは、区間、伸ばし、往復、その場の順にかける。
@@ -59,4 +59,4 @@ BVH のレストの姿勢（回転 0）は T ポーズではない。VRM Animati
 - 当てはめは、`dataset-1_walk_normal_002.bvh` の 31 フレームで確かめた。ほかの BVH に使うときは、`tpose_fit.py` の当てはめの結果（骨ごとの偏差と次点との差）を見直す。
 - 前に進む成分が Hips に入っている BVH（`dataset-2` や、`dataset-1` の長い歩行）は、そのままだと前へ進む。その場歩きにするには `--in-place` を渡す。
 - 短い区間（数十フレーム）だけで当てはめると、動きの少ない骨の向きを取り違えることがある（例: 上腕のねじれ）。`--range` で切るときは、`--fit-ref` に元の長い BVH を渡す。
-- 元の BVH とその LICENSE（CC BY-NC 4.0）を `source/` に置いている。非営利に限る。帰属は [Assets/Motions/Walk/NOTICE.md](../../Assets/Motions/Walk/NOTICE.md)。
+- 元の BVH とその LICENSE（CC BY-NC 4.0）を `source/` に置いている。非営利に限る。帰属は [Samples/Demo/Assets/Motions/Walk/NOTICE.md](../../Samples/Demo/Assets/Motions/Walk/NOTICE.md)。

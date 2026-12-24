@@ -6,14 +6,14 @@ $problems = New-Object System.Collections.Generic.List[string]
 
 # 43_assets 3.1: files that must exist
 $requiredFiles = @(
-    'Assets/Characters/VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.vrm',
-    'Assets/Characters/VRM1_Constraint_Twist_Sample/LICENSE.md',
-    'Assets/Motions/Walk/walk_normal_002.vrma',
-    'Assets/Motions/Walk/LICENSE.txt',
-    'Assets/Motions/Walk/NOTICE.md',
-    'Assets/Motions/Idle/idle_loop.vrma',
-    'Assets/Motions/Idle/LICENSE.txt',
-    'Assets/Motions/Idle/NOTICE.md',
+    'Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.vrm',
+    'Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample/LICENSE.md',
+    'Samples/Demo/Assets/Motions/Walk/walk_normal_002.vrma',
+    'Samples/Demo/Assets/Motions/Walk/LICENSE.txt',
+    'Samples/Demo/Assets/Motions/Walk/NOTICE.md',
+    'Samples/Demo/Assets/Motions/Idle/idle_loop.vrma',
+    'Samples/Demo/Assets/Motions/Idle/LICENSE.txt',
+    'Samples/Demo/Assets/Motions/Idle/NOTICE.md',
     'Tools/AssetConvert/README.md',
     'Tools/AssetConvert/bvh_to_vrma.py',
     'Tools/AssetConvert/bvhlib.py',
@@ -32,7 +32,7 @@ if (-not (Test-Path -LiteralPath $sourceDir -PathType Container) -or
 }
 
 # 43_assets 3.1: folders that must contain glTF models
-foreach ($folder in @('Assets/Environment/KayKit/Forest', 'Assets/Environment/KayKit/CityBuilderBits')) {
+foreach ($folder in @('Samples/Demo/Assets/Environment/KayKit/Forest', 'Samples/Demo/Assets/Environment/KayKit/CityBuilderBits')) {
     $path = Join-Path $RepoRoot $folder
     $gltfs = @()
     if (Test-Path -LiteralPath $path -PathType Container) {
@@ -67,11 +67,11 @@ foreach ($folder in @('Assets/Environment/KayKit/Forest', 'Assets/Environment/Ka
 # 43_assets 3.4: license, README row and NOTICE checks (FR-AST-02).
 # Asset folders = the "place" column of 3.1. The idle motion folder was added after it was placed (D-AST-13).
 $assetFolders = @(
-    'Assets/Characters/VRM1_Constraint_Twist_Sample',
-    'Assets/Environment/KayKit/Forest',
-    'Assets/Environment/KayKit/CityBuilderBits',
-    'Assets/Motions/Walk',
-    'Assets/Motions/Idle'
+    'Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample',
+    'Samples/Demo/Assets/Environment/KayKit/Forest',
+    'Samples/Demo/Assets/Environment/KayKit/CityBuilderBits',
+    'Samples/Demo/Assets/Motions/Walk',
+    'Samples/Demo/Assets/Motions/Idle'
 )
 $readmePath = Join-Path $RepoRoot 'README.md'
 $readmeLinks = @()   # normalized link targets (array of path segments)

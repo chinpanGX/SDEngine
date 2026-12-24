@@ -17,7 +17,7 @@ public sealed partial class TestScenesVersionTests
 
     private static IEnumerable<string> SceneFiles()
     {
-        var folders = new[] { "Tests/Scenes", "Tests/Data", "Assets/Scenes", "Assets/Tests/Scenes", "Assets/VisualTests" };
+        var folders = new[] { "Tests/Scenes", "Tests/Data", "Samples/Demo/Assets/Scenes", "Samples/Demo/Assets/Tests/Scenes", "Samples/Demo/Assets/VisualTests" };
         foreach (var folder in folders)
         {
             var full = Path.Combine(RepoFile.Root, folder);

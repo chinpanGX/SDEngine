@@ -3,7 +3,7 @@
 # そのあと、テスト用の DLL を Library/ScriptAssemblies に写して動かす。
 # テスト用のシステムのログが出れば、前の実行でログが出なかった理由が、システムの書き間違いではないと分かる。
 # そのあと、同じプロジェクトで Runtime.exe --run-tests play と edit を動かし、終了コードと結果のファイルを確かめる。
-# 最後に、リポジトリの根で Editor.Cli の test edit と test play を動かし、デモのスクリプトのテストが通ることを確かめる。
+# 最後に、デモのプロジェクト（Samples/Demo）で Editor.Cli の test edit と test play を動かし、デモのスクリプトのテストが通ることを確かめる。
 param(
     [string]$BinDir = (Join-Path $PSScriptRoot '..\Build\bin\Debug')
 )
@@ -88,7 +88,7 @@ namespace $Namespace
     Invoke-Cli create Assets/Scenes/main.scene Cube | Out-Null
     $settings = Join-Path $project 'Assets\Settings'
     New-Item -ItemType Directory -Force $settings | Out-Null
-    Copy-Item (Join-Path $PSScriptRoot '..\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
+    Copy-Item (Join-Path $PSScriptRoot '..\Samples\Demo\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
 
     Set-Content -Path (Join-Path $project 'Assets\Game\Game.asmdef') -Encoding utf8NoBOM -Value '{}'
     Write-MarkerSystem 'Assets\Game\GameMarkerSystem.cpp' 'ScriptTestsCheckGame' 'GameMarkerSystem' $GAME_MARKER
@@ -355,9 +355,9 @@ SDENGINE_PLAY_TEST(PlayModeFakeInput, "Assets/Scenes/main.scene")
     Assert-ErrorText '9' 'missing-project'
     Assert-NoResults '9'
 
-    $repository = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+    $demoProject = (Resolve-Path (Join-Path $PSScriptRoot '..\Samples\Demo')).Path
     $demoTests = foreach ($mode in 'edit', 'play') {
-        $output = (& $cli test $mode --project $repository) -join "`n"
+        $output = (& $cli test $mode --project $demoProject) -join "`n"
         if ($LASTEXITCODE -ne 0) { throw "デモの test ${mode}: 終了コード ${LASTEXITCODE}: $output" }
         $result = $output | ConvertFrom-Json
         if (-not $result.ok) { throw "デモの test ${mode}: ok が真でない: $output" }

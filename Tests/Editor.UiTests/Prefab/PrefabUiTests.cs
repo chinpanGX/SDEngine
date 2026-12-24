@@ -13,7 +13,7 @@ public class PrefabUiTests
 
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(90);
 
-    private static string Assets => Path.Combine(BuildOutput.RepositoryRoot, "Assets");
+    private static string Assets => Path.Combine(BuildOutput.DemoProject, "Assets");
 
     [GpuDesktopFact]
     public void AnEntityDroppedOnTheProject_AppearsAsAPrefabInTheList()

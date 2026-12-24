@@ -47,7 +47,7 @@ public class HierarchyUiTests(Xunit.Abstractions.ITestOutputHelper output)
     [DesktopFact]
     public void RowsShowTheExpanderArrowAndTheKindIcon()
     {
-        using var editor = EditorApp.Launch(testScene: "Assets/Scenes/demo_outdoor.scene");
+        using var editor = EditorApp.Launch(testScene: "Samples/Demo/Assets/Scenes/demo_outdoor.scene");
         var list = editor.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("HierarchyList"));
         Assert.NotNull(list);
 

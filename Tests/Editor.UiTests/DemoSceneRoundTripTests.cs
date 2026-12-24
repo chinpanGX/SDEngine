@@ -12,7 +12,7 @@ namespace SDEngine.Editor.UiTests;
 // シーンが参照する資材が .meta の GUID と subAssets にそろっていること（Inspector で Missing にならない）を確かめる。
 public partial class DemoSceneRoundTripTests
 {
-    private const string DemoScene = "Assets/Scenes/demo_outdoor.scene";
+    private const string DemoScene = "Samples/Demo/Assets/Scenes/demo_outdoor.scene";
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(30);
 
     [GeneratedRegex(@"\{fileID: (-?\d+), guid: ([0-9a-f]{32})")]
@@ -70,12 +70,12 @@ public partial class DemoSceneRoundTripTests
     [Fact]
     public void EveryAssetTheDemoSceneReferencesIsFoundInTheMetaFiles()
     {
-        var root = BuildOutput.RepositoryRoot;
+        var root = BuildOutput.DemoProject;
         var database = new AssetDatabase(root);
         database.Refresh();
         var catalog = new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(root));
 
-        var text = File.ReadAllText(Path.Combine(root, DemoScene));
+        var text = File.ReadAllText(Path.Combine(BuildOutput.RepositoryRoot, DemoScene));
         var references = ReferencePattern().Matches(text).Select(match => (FileId: long.Parse(match.Groups[1].Value), Guid: match.Groups[2].Value)).Distinct().ToList();
         Assert.NotEmpty(references);
         var missing = references

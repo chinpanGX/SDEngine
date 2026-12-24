@@ -4,8 +4,8 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 function Get-MetaGuid($path) { [regex]::Match((Get-Content (Join-Path $root $path) -Raw), 'guid: (\w+)').Groups[1].Value }
-$idle = Get-MetaGuid 'Assets/Motions/Idle/idle_loop.vrma.meta'
-$walk = Get-MetaGuid 'Assets/Motions/Walk/walk_normal_002.vrma.meta'
+$idle = Get-MetaGuid 'Samples/Demo/Assets/Motions/Idle/idle_loop.vrma.meta'
+$walk = Get-MetaGuid 'Samples/Demo/Assets/Motions/Walk/walk_normal_002.vrma.meta'
 
 $text = (Get-Content (Join-Path $root 'Tests/Scenes/test_animation_pose.scene') -Raw) -replace "`r`n", "`n"
 # Animator（fileID 5000）を持つエンティティの名前と、コンポーネントの並び。

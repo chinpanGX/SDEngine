@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using SDEngine.Editor.Core.Settings;
 
 namespace SDEngine.Editor.Cli;
 
@@ -38,8 +39,10 @@ public static class EditorVerbs
         {
             throw new CliException($"Editor.exe が無い: {editor}");
         }
-        var editorProject = FindRepositoryRoot(EditorDirectory)
+        var repository = FindRepositoryRoot(EditorDirectory)
             ?? throw new CliException($"Editor.exe の開くプロジェクト（SDEngine.slnx）が見つからない: {EditorDirectory} から上");
+        // 引数の無い Editor.exe が開くのは、エンジンの根ではなくデモのプロジェクト。
+        var editorProject = Path.GetFullPath(Path.Combine(repository, EditorProject.DemoProjectFolder));
         // 動いているエディタがあっても先に断る。別のプロジェクトを指定した呼び出し側に、目的のプロジェクトが開いているように見せないため。
         if (!IsSamePath(editorProject, context.ProjectRoot))
         {

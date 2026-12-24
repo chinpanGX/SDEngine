@@ -28,7 +28,7 @@ public sealed class PlayFrameCaptureUiTests
         var root = BuildOutput.RepositoryRoot;
         var schema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(root, "Editor", "Editor.Core", "Protocol", "schema.json")));
         var scene = new SceneDocument();
-        new SceneSerializer(schema).Load(Path.Combine(root, "Assets", "VisualTests", "sample", "no_effect.off.scene"), scene);
+        new SceneSerializer(schema).Load(Path.Combine(BuildOutput.DemoProject, "Assets", "VisualTests", "sample", "no_effect.off.scene"), scene);
 
         using var parent = TestParentWindow.Create();
         using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
