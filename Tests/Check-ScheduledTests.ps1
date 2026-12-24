@@ -157,7 +157,7 @@ function Invoke-ScriptTest {
 }
 '@
     $fakes = @{
-        'Tests/RunTests.bat' = "@echo off`r`nif not exist Build mkdir Build`r`n>Build\test-results.txt echo RESULT: PASS`r`nexit /b 0`r`n"
+        'Tests/RunTests.bat' = "@echo off`r`nif not exist Build mkdir Build`r`n>Build\test-results.txt echo RESULT: PASS`r`n>Build\test-log.txt echo log %1`r`nexit /b 0`r`n"
         'Tools/ScriptTestReport.ps1' = $fakeReport
         'Tools/New-EditorPackage.ps1' = 'exit 0'
         'Tools/Test-Images.ps1' = 'exit 0'
@@ -196,6 +196,12 @@ function Invoke-ScriptTest {
         '== 2. RunTests.bat Release "" noimages ARM64',
         'RESULT: PASS') $actual
     Compare-Lines '-DryRun なしの回の最後の行' @('SCHEDULED TEST_FAIL') @($results | Select-Object -Last 1)
+    # Release の回が test-log.txt を上書きするので、構成ごとの写しが残ることを確かめる。
+    foreach ($config in 'Debug', 'Release') {
+        $logPath = Join-Path $wt "Build\test-log-$config.txt"
+        $log = @(if (Test-Path -LiteralPath $logPath) { Get-Content -LiteralPath $logPath } else { '(無い)' })
+        Compare-Lines "$config のログの写し" @("log $config") $log
+    }
     $tasks = @(if (Test-Path -LiteralPath $tasksFile) { Get-Content -LiteralPath $tasksFile -Encoding utf8 })
     Compare-Lines 'タスクの名前' @('定期テストの FAIL を直す: script-tests: edit Fake.Foo', '定期テストの FAIL を直す: script-tests: play Fake.Foo') $tasks
     if (Test-Path -LiteralPath $ghMark) { $errors.Add("-NoMerge なのに gh が呼ばれた: $(Get-Content -LiteralPath $ghMark -Raw)") }
@@ -211,5 +217,5 @@ if ($errors.Count -gt 0) {
     $errors | ForEach-Object { Write-Output "FAIL: $_" }
     exit 1
 }
-Write-Output 'PASS: 定期テストの -DryRun が、スクリプトのテスト、候補の push、PR の作成、PR のマージの順に段を出す。-Register は終了コード 2 で、タスクに触らない。スクリプトのテストの FAIL は、結果の行とタスクになる'
+Write-Output 'PASS: 定期テストの -DryRun が、スクリプトのテスト、候補の push、PR の作成、PR のマージの順に段を出す。-Register は終了コード 2 で、タスクに触らない。スクリプトのテストの FAIL は、結果の行とタスクになる。RunTests のログは、構成ごとに残る'
 exit 0

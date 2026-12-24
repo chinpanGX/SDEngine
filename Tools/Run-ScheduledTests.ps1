@@ -136,6 +136,9 @@ try {
         $lines = @(if (Test-Path -LiteralPath $testFile) { Get-Content -LiteralPath $testFile -Encoding utf8 })
         # The next run overwrites test-results.txt: keep a copy per configuration and platform.
         if ($lines.Count -gt 0) { $lines | Set-Content -LiteralPath (Join-Path $wt "Build\test-results-$($r.Label -replace ' ', '-').txt") -Encoding utf8 }
+        # The next run overwrites test-log.txt too: without a copy, the names and reasons of the failed tests are lost.
+        $logFile = Join-Path $wt ($isX64 ? 'Build\x64\test-log.txt' : 'Build\test-log.txt')
+        if (Test-Path -LiteralPath $logFile) { Copy-Item -LiteralPath $logFile -Destination (Join-Path $wt "Build\test-log-$($r.Label -replace ' ', '-').txt") -Force }
         $lines | Where-Object { $_ -match '^\[FAIL\]|^RESULT' } | ForEach-Object { Say ($isX64 ? "x64 $_" : $_) }
         $lines | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("RunTests $($r.Label): $($Matches[1])") }
         if (-not ($lines -match '^RESULT: PASS') -and -not ($lines -match '^\[FAIL\]')) { $fails.Add("RunTests $($r.Label): no RESULT line") }
