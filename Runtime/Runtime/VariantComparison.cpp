@@ -32,6 +32,11 @@ namespace SDEngine
             std::vector<double> queue_overlap_us;
         };
 
+        // バリアの本数を数えるフレームまでに描く数。Enhanced は、テクスチャを初めて使うときに、従来のレイアウトから
+        // COMMON へ出す 1 回きりのバリアを足す。フレーム 0 は履歴が無く、履歴を読むパスがグラフに入らない。
+        // フレーム 1 でそのパスのテクスチャが初めて使われるので、定常になるのはフレーム 2 から。
+        constexpr uint32_t STEADY_BARRIER_FRAME_COUNT = 3;
+
         const char* BarrierModeName(RenderHardwareInterface::BarrierMode mode)
         {
             return mode == RenderHardwareInterface::BarrierMode::Enhanced ? "enhanced" : "legacy";
@@ -126,9 +131,8 @@ namespace SDEngine
                 variant_request.barrier_report = is_first ? &run.barrier : &repeat_barrier;
                 if (is_barrier_mode)
                 {
-                    // 1 フレーム目には、従来のレイアウトから COMMON へ出す 1 回きりのバリアが入る。
-                    // バリアの本数は、それが済んだ 2 フレーム目以降の定常のフレームで数える。
-                    variant_request.frame_count = std::max(request.frame_count, 2u);
+                    // バリアの本数は、1 回きりのバリアが済んだ定常のフレームで数える。
+                    variant_request.frame_count = std::max(request.frame_count, STEADY_BARRIER_FRAME_COUNT);
                 }
                 variant_request.pass_timings = has_timings ? &timings : nullptr;
                 LogInfo(std::format("--compare-variants: {}={} で描く（{}/{} 回目）", variants.setting, run.value,
@@ -222,7 +226,8 @@ namespace SDEngine
                 {"adapter", std::string(device.GetAdapterName())},
                 {"width", first.width},
                 {"height", first.height},
-                {"frames", is_barrier_mode ? std::max(request.frame_count, 2u) : request.frame_count},
+                {"frames",
+                 is_barrier_mode ? std::max(request.frame_count, STEADY_BARRIER_FRAME_COUNT) : request.frame_count},
                 {"discarded_frames", runs[0].timings.discard_frames},
                 {"image",
                  {{"mean_absolute_error", difference.mean_absolute_error},
