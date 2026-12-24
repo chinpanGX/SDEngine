@@ -2,6 +2,7 @@
 # Release、Arm64 でビルドし、Build/bin/Release から Build/dist/SDEngine-Editor-<コミットの短いハッシュ>/ に写して、同じ名前の zip を作る。
 # アセットは含めない（配るのはエディタだけで、プロジェクトは使う人が持つため）。ProtocolGen（リポジトリの中で使う道具）と .exp も含めない。
 # Editor.Cli と Editor.Mcp（AI のエージェントがエディタを操作する道具）は入れる。Editor.exe はこの 2 つを参照しないので、別にビルドする。
+# Hub（プロジェクトを作り、選んで開くアプリ）も入れる。Editor.exe は Hub を参照しないので、別にビルドする。
 # .lib は、スクリプトのリンクに使う SDEngine.lib だけを入れる。スクリプトが include するエンジンのヘッダ（Runtime の下の .h）は、構成のまま include/ に入れる。
 # x64 の dll が混ざると Arm64 の PC で起動に失敗するので、ネイティブの exe と dll がすべて ARM64 であることを確かめ、違えば一式を作らずに失敗する。
 # -Platform x64 なら、Build/x64/bin/Release から SDEngine-Editor-<コミットの短いハッシュ>-x64/ を作り、すべて x64 であることを確かめる（Arm64 の一式の名前は変えない）。
@@ -9,7 +10,7 @@
 #   -WorkTree: ビルドして写す元のリポジトリ（省くとこのスクリプトのあるリポジトリ）
 #   -OutDir: 一式を置くフォルダ（省くと <WorkTree>/Build/dist）
 #   -NoBuild: ビルドせず、今ある Build/bin/Release を写す
-#   -NoSmoke: 一式のフォルダから Runtime.exe、Editor.exe、Editor.Mcp.exe、Editor.Cli.exe を起動して確かめるのを省く
+#   -NoSmoke: 一式のフォルダから Runtime.exe、Editor.exe、Hub.exe、Editor.Mcp.exe、Editor.Cli.exe を起動して確かめるのを省く
 # 終了コード: 0 = 作った、1 = 作れなかった（ビルドの失敗、ARM64 でないファイル、起動の確認の失敗）
 param([string]$WorkTree, [string]$OutDir, [ValidateSet('ARM64', 'x64')][string]$Platform = 'ARM64', [switch]$NoBuild, [switch]$NoSmoke)
 
@@ -51,18 +52,18 @@ if (-not $NoBuild) {
     $vcvars = Join-Path $vs ('VC\Auxiliary\Build\' + ($isX64 ? 'vcvarsarm64_amd64.bat' : 'vcvarsarm64.bat'))
     $runtime = Join-Path $WorkTree 'Runtime\Runtime\Runtime.vcxproj'
     $editor = Join-Path $WorkTree 'Editor\Editor\Editor.csproj'
+    $hub = Join-Path $WorkTree 'Editor\Hub\Hub.csproj'
     # Editor.Cli は Editor.Mcp の参照で一緒に出る
     $mcp = Join-Path $WorkTree 'Editor\Editor.Mcp\Editor.Mcp.csproj'
     $dotnetPlatform = $isX64 ? '-p:Platform=x64' : ''
-    $out = & cmd /d /c "call `"$vcvars`" >nul && msbuild `"$runtime`" -restore -p:RestorePackagesConfig=true -p:Configuration=Release -p:Platform=$Platform -m -v:m -nologo && dotnet build `"$editor`" -c Release $dotnetPlatform -nologo -v:m && dotnet build `"$mcp`" -c Release $dotnetPlatform -nologo -v:m" 2>&1 | ForEach-Object { "$_" }
+    $out = & cmd /d /c "call `"$vcvars`" >nul && msbuild `"$runtime`" -restore -p:RestorePackagesConfig=true -p:Configuration=Release -p:Platform=$Platform -m -v:m -nologo && dotnet build `"$editor`" -c Release $dotnetPlatform -nologo -v:m && dotnet build `"$hub`" -c Release $dotnetPlatform -nologo -v:m && dotnet build `"$mcp`" -c Release $dotnetPlatform -nologo -v:m" 2>&1 | ForEach-Object { "$_" }
     if ($LASTEXITCODE -ne 0) {
         $out | Where-Object { $_ -match 'error' } | Select-Object -First 20 | ForEach-Object { Write-Output $_ }
         Stop-Package 'Release のビルドに失敗した'
     }
 }
-if (-not (Test-Path -LiteralPath (Join-Path $bin 'Editor.exe')) -or -not (Test-Path -LiteralPath (Join-Path $bin 'Runtime.exe'))) {
-    Stop-Package "Editor.exe か Runtime.exe が無い: $bin"
-}
+$missing = @('Editor.exe', 'Runtime.exe', 'Hub.exe' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $bin $_)) })
+if ($missing.Count -gt 0) { Stop-Package "$($missing -join '、') が無い: $bin" }
 
 # 写す前に調べる（対象の CPU でないものがあれば、一式を作らない）
 $exclude = '^ProtocolGen\.|\.(exp|lib)$'
@@ -105,6 +106,16 @@ Compress-Archive -Path (Join-Path $dest '*') -DestinationPath $zip
 if (-not $NoSmoke) {
     # 確かめられなかった一式を配らないよう、失敗したら zip を消す
     function Stop-Package([string]$Message) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue; Write-Output "FAIL: $Message"; exit 1 }
+    # エラーのメッセージボックスを窓と取り違えないよう、窓の有無でなくタイトルを見る
+    function Wait-HubWindow([System.Diagnostics.Process]$HubProc, [string]$How) {
+        $deadline = (Get-Date).AddSeconds(60)
+        while (-not $HubProc.HasExited -and $HubProc.MainWindowTitle -ne 'SDEngine Hub' -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+            $HubProc.Refresh()
+        }
+        if ($HubProc.HasExited) { Stop-Package "一式の$How が起動してすぐ終わった" }
+        if ($HubProc.MainWindowTitle -ne 'SDEngine Hub') { Stop-Package "一式の$How が 60 秒でメインウィンドウを出さなかった" }
+    }
     # 一式のフォルダだけで DLL と D3D12/ が読めるかを、デバイスを作って環境を出すオプションで確かめる
     $envOut = & (Join-Path $dest 'Runtime.exe') --print-environment 2>&1 | ForEach-Object { "$_" }
     if ($LASTEXITCODE -ne 0) {
@@ -162,6 +173,35 @@ if (-not $NoSmoke) {
         # エディタが起こした Runtime.exe も残さない
         if (-not $proc.HasExited) { & taskkill /PID $proc.Id /T /F 2>&1 | Out-Null }
         Remove-Item -LiteralPath $editorProject -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    # 利用者のプロジェクトの一覧とフォーカスに触らないよう、設定の場所を一時フォルダにし、窓を前面に出さない
+    $hubSettings = Join-Path ([System.IO.Path]::GetTempPath()) ('editor-package-hub-' + [guid]::NewGuid().ToString('N'))
+    $null = New-Item -ItemType Directory -Force -Path $hubSettings
+    $hubProc = Start-Process -FilePath (Join-Path $dest 'Hub.exe') -ArgumentList @('--settings-dir', "`"$hubSettings`"", '--no-activate') -WorkingDirectory $dest -PassThru
+    try { Wait-HubWindow $hubProc 'Hub.exe' }
+    finally {
+        if (-not $hubProc.HasExited) { & taskkill /PID $hubProc.Id /T /F 2>&1 | Out-Null }
+        Remove-Item -LiteralPath $hubSettings -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    # 引数なしの Editor.exe は、Hub を起動してすぐ終わる。プロセスツリーでは Hub をたどれないので、実行ファイルのパスで見つける。
+    # 利用者が開いている Hub を終わらせないよう、起動の前からあるものは除く
+    $hubPath = (Get-Item -LiteralPath (Join-Path $dest 'Hub.exe')).FullName
+    $oldHubs = @(Get-Process -Name Hub -ErrorAction SilentlyContinue | Where-Object Path -eq $hubPath | ForEach-Object Id)
+    function Get-NewHub { Get-Process -Name Hub -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $hubPath -and $_.Id -notin $oldHubs } }
+    $proc = Start-Process -FilePath (Join-Path $dest 'Editor.exe') -WorkingDirectory $dest -PassThru
+    # 先にハンドルを開いておかないと、終わったあとに終了コードを読めない
+    $null = $proc.Handle
+    try {
+        if (-not $proc.WaitForExit(30000)) { Stop-Package '一式の Editor.exe を引数なしで起動すると、30 秒で終わらなかった' }
+        if ($proc.ExitCode -ne 0) { Stop-Package "一式の Editor.exe を引数なしで起動すると、終了コード $($proc.ExitCode) で終わった" }
+        $deadline = (Get-Date).AddSeconds(10)
+        while ($null -eq ($hubProc = Get-NewHub | Select-Object -First 1) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+        if ($null -eq $hubProc) { Stop-Package '一式の Editor.exe を引数なしで起動しても、一式の Hub.exe が起動しなかった' }
+        Wait-HubWindow $hubProc '引数なしの Editor.exe から起動した Hub.exe'
+    }
+    finally {
+        if (-not $proc.HasExited) { & taskkill /PID $proc.Id /T /F 2>&1 | Out-Null }
+        Get-NewHub | ForEach-Object { & taskkill /PID $_.Id /T /F 2>&1 | Out-Null }
     }
 }
 
