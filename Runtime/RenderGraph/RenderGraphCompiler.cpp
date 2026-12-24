@@ -259,7 +259,7 @@ namespace SDEngine::RenderGraph::Detail
     }
 
     void PlanQueueSyncs(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
-                        CompiledGraph& compiled)
+                        CompiledGraph& compiled, RenderHardwareInterface::BarrierMode mode)
     {
         compiled.queue_syncs.clear();
         if (std::ranges::find(compiled.pass_queue, QueueType::Compute) == compiled.pass_queue.end())
@@ -290,9 +290,27 @@ namespace SDEngine::RenderGraph::Detail
             return stamp != 0 && static_cast<QueueType>(stamp % 2) == writer ? static_cast<int64_t>(stamp / 2) - 1
                                                                              : NONE;
         };
-        // どちらのキューのシェーダも読める状態。この 2 つのあいだの遷移は、リソースの中身も Layout も変えない。
-        const auto is_shared_read = [](ResourceState state) {
-            return state == ResourceState::AllShaderResource || state == ResourceState::NonPixelShaderResource;
+        // Compute の読みと同時に出せる遷移か。Enhanced Barriers で、前後とも読みで、Layout が Compute のパスの読みと
+        // 同じまま変わらないものだけ。Layout が変わらなければ、Compute のキューから見たリソースは変わらない。
+        // 従来のバリアは状態そのものを変える。Compute のキューは、ピクセルシェーダの読みを含む状態を使えないので、
+        // 重ねない。
+        const uint32_t compute_read_layout =
+            RenderHardwareInterface::ToEnhancedBarrier(ResourceState::NonPixelShaderResource).layout;
+        const auto overlaps_compute_read = [&](const PlannedBarrier& barrier) {
+            if (mode != RenderHardwareInterface::BarrierMode::Enhanced)
+            {
+                return false;
+            }
+            const auto before = RenderHardwareInterface::ToEnhancedBarrier(barrier.before);
+            const auto after = RenderHardwareInterface::ToEnhancedBarrier(barrier.after);
+            return !before.has_write_access && !after.has_write_access && before.layout == compute_read_layout &&
+                   after.layout == compute_read_layout;
+        };
+        // Graphics が出すバリアとエイリアスは、Graphics のその位置での書きとして残す。あとの Compute のパスが、自分の
+        // 位置にバリアが無くても、これを待つ。
+        const auto record_graphics_write = [&](uint32_t resource_index, uint32_t position) {
+            last_use[(resource_index * 2) + queue_slot(QueueType::Graphics)] = position + 1;
+            last_write[resource_index] = ((position + 1) * 2) + static_cast<uint32_t>(queue_slot(QueueType::Graphics));
         };
 
         // キューごとの、最後に仕事をした位置、最後に読み書きを宣言しないパスを実行した位置、待ち終えた相手の位置。
@@ -327,13 +345,17 @@ namespace SDEngine::RenderGraph::Detail
             for (uint32_t barrier_index = range.first; barrier_index < range.first + range.count; ++barrier_index)
             {
                 const PlannedBarrier& barrier = compiled.barriers[barrier_index];
-                // 読みから読みへの遷移は、Compute の読みと同時に出せる。待つのは、Compute が書いた分だけにする。
-                // ここで待つと、同じリソースを読むだけの Graphics のパスが、Compute のパスと重ならない。
-                const bool keeps_shared_read = is_shared_read(barrier.before) && is_shared_read(barrier.after);
+                // Compute の読みと同時に出せる遷移は、Compute が書いた分だけを待つ。ここで読みも待つと、同じリソースを
+                // 読むだけの Graphics のパスが、Compute のパスと重ならない。
+                if (overlaps_compute_read(barrier))
+                {
+                    graphics_needs_compute = std::max(graphics_needs_compute,
+                                                      last_write_position(barrier.resource.index, QueueType::Compute));
+                    continue;
+                }
                 graphics_needs_compute =
-                    std::max(graphics_needs_compute,
-                             keeps_shared_read ? last_write_position(barrier.resource.index, QueueType::Compute)
-                                               : last_use_position(barrier.resource.index, QueueType::Compute));
+                    std::max(graphics_needs_compute, last_use_position(barrier.resource.index, QueueType::Compute));
+                record_graphics_write(barrier.resource.index, position);
             }
             bool aliases = false;
             for (uint32_t resource_index = 0; resource_index < resources.size(); ++resource_index)
@@ -342,6 +364,7 @@ namespace SDEngine::RenderGraph::Detail
                     compiled.scratch_resource_lifetimes[resource_index].first == position)
                 {
                     aliases = true;
+                    record_graphics_write(resource_index, position);
                 }
             }
             if (aliases)
