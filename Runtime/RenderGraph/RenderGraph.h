@@ -227,7 +227,11 @@ namespace SDEngine::RenderGraph
         [[nodiscard]] RenderGraphSnapshot CaptureSnapshot() const;
 
         // バリアの方式（既定は Legacy）。Compile の前に呼ぶ。Compile が方式ごとの本数を数える。出し方の違いは
-        // CommandList の中にあり、遷移の計画と Execute は方式を知らない。
+        // CommandList の中にあり、遷移（barriers）の計画と Execute は方式を知らない。
+        // キューの間の同期（queue_syncs）の計画は、方式で変わる。Enhanced のときだけ、Layout が変わらない
+        // 読みどうしの遷移を、Compute の読みを待たずに出す。
+        // 前提: Execute に渡す CommandList と同じ方式にする。ここを Enhanced、CommandList を Legacy にすると、
+        // Compute が読んでいる最中に従来の状態遷移が出て、同期が足りなくなる。
         void SetBarrierMode(RenderHardwareInterface::BarrierMode mode) noexcept;
 
         // Async Compute（既定は有効）。切ると、Compute を選んだパスも Graphics で実行し、キューの間の同期を作らない。
