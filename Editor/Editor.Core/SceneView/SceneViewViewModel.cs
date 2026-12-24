@@ -6,6 +6,7 @@ using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Selection;
+using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
 
 namespace SDEngine.Editor.Core.SceneView;
@@ -96,6 +97,15 @@ public sealed class SceneViewViewModel : ObservableObject, IRuntimeViewTarget
     {
         get => _prefabStage;
         set => SetProperty(ref _prefabStage, value);
+    }
+
+    private IPlaybackControls? _playback;
+
+    /// <summary>再生の状態。パネルが枠の色に使う。浮かせたパネルはメインウィンドウの DataContext を引けないため、ここに持つ。</summary>
+    public IPlaybackControls? Playback
+    {
+        get => _playback;
+        set => SetProperty(ref _playback, value);
     }
 
     /// <summary>選択。Scene View のアウトラインとクリック選択が使う。</summary>

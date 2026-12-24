@@ -28,9 +28,11 @@
                                        Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisible}, FallbackValue=Collapsed}" />
             <local:SceneViewToolbar x:Name="Toolbar" DataContext="{Binding Toolbar}" />
         </StackPanel>
-        <local:SceneViewHost x:Name="Host" Grid.Row="1" Style="{StaticResource HostStyle}"
-                             AutomationProperties.AutomationId="SceneViewHost"
-                             AutomationProperties.ItemStatus="{Binding StatusText, Mode=OneWay}" />
+        <Border x:Name="PlayFrame" Grid.Row="1" Style="{DynamicResource PlayFrame}">
+            <local:SceneViewHost x:Name="Host" Style="{StaticResource HostStyle}"
+                                 AutomationProperties.AutomationId="SceneViewHost"
+                                 AutomationProperties.ItemStatus="{Binding StatusText, Mode=OneWay}" />
+        </Border>
         <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
                     DataContext="{Binding RuntimeStopped}"
                     Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisible}}"

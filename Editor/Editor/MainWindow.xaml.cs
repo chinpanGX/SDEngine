@@ -90,6 +90,7 @@ public partial class MainWindow : Window
         _createMenu = new CreateMenuViewModel(Scene, Selection, UndoStack, schema, new PlacementService(sceneView.CameraState));
         // 再生の口と Time Scale。
         var playback = new PlaybackViewModel(connection.Channel);
+        sceneView.Playback = gameView.Playback = playback;
         var undoCommands = new UndoCommands(UndoStack, new FocusedTextCommitter());
         var shellCommands = new WindowShellCommands(this, panels, () => DockManager, undoCommands);
         var viewModel = new MainWindowViewModel(connection.Channel, shellCommands, playback, panels.Panels, _createMenu.Items);

@@ -612,4 +612,16 @@
         <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
         <Setter Property="Padding" Value="{DynamicResource ElementSpacing}" />
     </Style>
+
+    <!-- ===== Scene View と Game View の再生中の枠 ===== -->
+    <!-- 停止中も同じ太さを空ける。再生のたびに映像の大きさが変わると、ランタイムが描く解像度も変わるため -->
+    <Style x:Key="PlayFrame" TargetType="Border">
+        <Setter Property="BorderThickness" Value="{DynamicResource PlayFrameThickness}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColorBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Playback.IsPlayTintVisible}" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource PlayFrameBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
 </ResourceDictionary>
