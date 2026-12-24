@@ -14,7 +14,7 @@ public sealed class EditorApp : IDisposable
 {
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(30);
     // スクリプトのビルドは窓が出る前に終わるまで待つので、ビルドの分だけ長くする。
-    private static readonly TimeSpan ProjectLaunchTimeout = TimeSpan.FromSeconds(120);
+    internal static readonly TimeSpan ProjectLaunchTimeout = TimeSpan.FromSeconds(120);
     private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(30);
 
     private readonly Process _process;
@@ -229,13 +229,21 @@ public sealed class EditorApp : IDisposable
 
     private static EditorApp LaunchWithArguments(string[] arguments, TimeSpan? windowTimeout = null)
     {
-        var process = StartProcess(arguments);
+        return Attach(StartProcess(arguments), windowTimeout ?? LaunchTimeout);
+    }
+
+    /// <summary>
+    /// 起動した Editor.exe のメインウィンドウを待つ。Hub.exe など、ほかのプロセスが起動した Editor.exe にも使う。
+    /// <paramref name="process"/> は、ここから <see cref="EditorApp"/> の持ち物になる。窓が出なければ、終わらせてから例外を投げる。
+    /// </summary>
+    internal static EditorApp Attach(Process process, TimeSpan windowTimeout)
+    {
         UIA3Automation? automation = null;
         try
         {
             automation = new UIA3Automation();
             var application = Application.Attach(process.Id);
-            var window = application.GetMainWindow(automation, windowTimeout ?? LaunchTimeout)
+            var window = application.GetMainWindow(automation, windowTimeout)
                 ?? throw new InvalidOperationException("メインウィンドウが出ない");
             return new EditorApp(process, automation, application, window);
         }

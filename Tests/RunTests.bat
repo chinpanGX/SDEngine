@@ -141,6 +141,10 @@ if "!RC!"=="0" set "CS_BUILD_OK=1"
 dotnet build "%ROOT%\Editor\Editor\Editor.csproj" -c %CONFIG% %DOTNET_PLATFORM% -nologo -v:m >> "%LOG%" 2>&1
 call :record "L0 C# build: Editor.exe"
 
+>> "%LOG%" echo ===== L0 C# build: Hub.exe =====
+dotnet build "%ROOT%\Editor\Hub\Hub.csproj" -c %CONFIG% %DOTNET_PLATFORM% -nologo -v:m >> "%LOG%" 2>&1
+call :record "L0 C# build: Hub.exe"
+
 >> "%LOG%" echo ===== L0 C# build: Editor.UiTests =====
 dotnet build "%ROOT%\Tests\Editor.UiTests\Editor.UiTests.csproj" -c %CONFIG% %DOTNET_PLATFORM% -nologo -v:m >> "%LOG%" 2>&1
 call :record "L0 C# build: Editor.UiTests (builds Editor.exe first)"

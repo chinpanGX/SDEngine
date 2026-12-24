@@ -32,6 +32,18 @@ public sealed class EditorSettingsPaths
     /// <exception cref="ArgumentException">`--settings-dir` の次にフォルダが無い。</exception>
     public static EditorSettingsPaths FromArgs(IReadOnlyList<string> args)
     {
+        if (DirectoryFromArgs(args) is { } directory)
+        {
+            return new EditorSettingsPaths(directory);
+        }
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return new EditorSettingsPaths(Path.Combine(localAppData, "SDEngine", "Editor"));
+    }
+
+    /// <summary>`--settings-dir` のフォルダ。引数に無ければ null。同じ引数を受ける Hub.exe も使う。</summary>
+    /// <exception cref="ArgumentException">`--settings-dir` の次にフォルダが無い。</exception>
+    public static string? DirectoryFromArgs(IReadOnlyList<string> args)
+    {
         string? directory = null;
         for (var i = 0; i < args.Count; i++)
         {
@@ -47,12 +59,6 @@ public sealed class EditorSettingsPaths
             directory ??= args[i + 1];
             i++;
         }
-
-        if (directory is not null)
-        {
-            return new EditorSettingsPaths(directory);
-        }
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return new EditorSettingsPaths(Path.Combine(localAppData, "SDEngine", "Editor"));
+        return directory;
     }
 }

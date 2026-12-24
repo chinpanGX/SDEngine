@@ -17,6 +17,7 @@
   <Folder Name="/Editor/">
     <Project Path="Editor/Editor.Core/Editor.Core.csproj" />
     <Project Path="Editor/Editor/Editor.csproj" />
+    <Project Path="Editor/Hub/Hub.csproj" />
     <Project Path="Editor/Editor.Cli/Editor.Cli.csproj" />
     <Project Path="Editor/Editor.Mcp/Editor.Mcp.csproj" />
   </Folder>

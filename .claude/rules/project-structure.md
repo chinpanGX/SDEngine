@@ -53,12 +53,13 @@ Editor/
   Editor/                     Editor.exe（WPF）。画面だけ。機能ごとのフォルダに分ける。Fonts/ に同梱のフォントとアイコン
   Editor.Core/                クラスライブラリ。ViewModel、コマンド、Undo、メッセージ。機能ごとのフォルダは Editor と同じ
     Protocol/                 メッセージの定義（protocol.json、schema.json）。Generated/ に生成した C#。ビルドの後工程は Build/ に書いて L1 がここと比べ、ここは `Tools/sd.ps1 protocol` で書き直す
+  Hub/                        Hub.exe（WPF）。プロジェクトの一覧、作成、Editor.exe の起動の画面だけ。ViewModel は Editor.Core の Hub/
   Editor.Cli/                 Editor.Cli.exe。エディタの操作をコマンドで行う
   Editor.Mcp/                 Editor.Mcp.exe。Editor.Cli の命令を MCP のツールとして出す
 Tests/
   Runtime.Tests/              doctest の exe。ライブラリごとにフォルダを分ける
   Editor.Tests/               xUnit。フォルダはエディタの機能ごと
-  Editor.Windows.Tests/       xUnit。WPF に依存する部分（Editor）のテスト
+  Editor.Windows.Tests/       xUnit。WPF に依存する部分（Editor、Hub）のテスト
   Editor.UiTests/             UI 自動化（FlaUI）と、プロセスをまたぐ統合テスト
   VisualCapture/              ビジュアルテストの撮り手の exe。エディタと同じ経路（SceneSerializer、Runtime.exe の editor モード、CaptureFrame）で画像を撮る。出力は Build/visualcapture/。エディタの項目（`kind` が `editor`）は、パネルを WPF の `RenderTargetBitmap` で撮る
   Data/<機能>/                C++ と C# で共有するテスト用のデータ。Sponza/ の本体は Tools/GetSponza.ps1 で取り、Git に入れない。`.meta` だけを入れる
@@ -82,7 +83,7 @@ Tools/                        開発用のスクリプトと道具。使い方�
   ProtocolGen/                メッセージの定義から C# を生成するツール（C# のコンソール）
   MarkdownViewer/             Markdown の閲覧と公開の道具（Rust）。ソリューションに入れず、エンジンのどのプロジェクトにも依存しない。版は rust-toolchain.toml で固定
 Build/                        出力。Git には入れない
-  bin/<Configuration>/        Runtime.exe、Editor.exe、SDEngine.dll、D3D12/（Agility SDK）を同じ場所に出す
+  bin/<Configuration>/        Runtime.exe、Editor.exe、Hub.exe、SDEngine.dll、D3D12/（Agility SDK）を同じ場所に出す
   lib/<Configuration>/        C++ の静的ライブラリと、SDEngine.dll のインポートライブラリ SDEngine.lib
   tests/<Configuration>/      テストの exe と dll（Runtime.Tests.exe、Editor.Tests.dll）
   obj/<project>/              中間ファイル
@@ -111,6 +112,7 @@ flowchart TD
         CORE["Core"]
     end
     subgraph CS["Editor（C#）"]
+        HUB["Hub.exe"]
         ED["Editor.exe"]
         MCP["Editor.Mcp.exe"]
         CLI["Editor.Cli.exe"]
@@ -126,6 +128,8 @@ flowchart TD
     RenderHardwareInterface --> CORE
     SC --> AS
     AS --> CORE
+    HUB --> ED
+    HUB --> EC
     ED --> EC
     MCP --> CLI
     CLI --> EC
@@ -145,6 +149,7 @@ flowchart TD
 | Runtime.exe | `main` と組み立て。Scene から RenderPipeline への受け渡し | SDEngine.dll |
 | Editor.Core | ViewModel、コマンド、Undo、メッセージ | なし（画面に依存しない） |
 | Editor.exe | WPF の画面 | Editor.Core |
+| Hub.exe | プロジェクトの一覧と作成の画面。`Editor.exe` への参照は、テーマを使うためと、同じフォルダに出すため。プロジェクトは、別プロセスの `Editor.exe` で開く | Editor.exe、Editor.Core |
 | Editor.Cli.exe | エディタの操作のコマンド | Editor.Core |
 | Editor.Mcp.exe | MCP サーバー | Editor.Cli |
 | Tests | 対応する層のテスト。C++ のテストは `SDEngine.dll` を使う | 対応する層 |
