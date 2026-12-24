@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\Editor\Editor\Editor.csproj" />
     <ProjectReference Include="..\..\Editor\Hub\Hub.csproj" />
     <Compile Include="..\Editor.UiTests\Common\TempFolder.cs" Link="TempFolder.cs" />
+    <Compile Include="..\Editor.Tests\Fakes\FakeRuntimeChannel.cs" Link="FakeRuntimeChannel.cs" />
     <Compile Include="..\Editor.Tests\Fakes\FolderRecycleBin.cs" Link="FolderRecycleBin.cs" />
     <Compile Include="..\Editor.Tests\Hub\HubFakes.cs" Link="Hub\HubFakes.cs" />
     <Compile Include="..\Editor.Tests\Common\RepoFile.cs" Link="RepoFile.cs" />

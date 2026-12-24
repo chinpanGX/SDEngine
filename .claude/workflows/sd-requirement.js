@@ -212,7 +212,7 @@ async function reviewStep(ctx, hash) {
     ...minor(r).map(f => `軽微: ${fmtFinding(f)}`),
     ...selfLines(ctx),
     ...asks,
-  ].join('\n'), why ? [{ id: ctx.id, status: '実装済み・未検証', note: why }] : [])
+  ].join('\n'), why ? [{ id: ctx.id, status: '実装済み・未検証', note: why }] : [], true)  // 直しが work/ の文書だけだと、ブランチの変更は無い
   return line(ctx.id, '実装済み・未検証', h, `レビュー: 直した${why ? `（${why}）` : ''}${asks.length ? `（利用者の判断 ${asks.length} 件）` : ''}`)
 }
 
