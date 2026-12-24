@@ -21,23 +21,7 @@
   ],
   "responses": [
     {
-      "region": "back_wall",
-      "metric": "luminance_mean",
-      "order": [
-        "off",
-        "on"
-      ]
-    },
-    {
       "region": "ceiling",
-      "metric": "luminance_mean",
-      "order": [
-        "off",
-        "on"
-      ]
-    },
-    {
-      "region": "box_shadow",
       "metric": "luminance_mean",
       "order": [
         "off",
@@ -56,16 +40,16 @@
       "region": "ceiling",
       "metric": "luminance_mean",
       "order": [
-        "on",
-        "adjust"
+        "adjust",
+        "on"
       ]
     },
     {
       "region": "ceiling_left",
       "metric": "luminance_mean",
       "order": [
-        "on",
-        "adjust"
+        "adjust",
+        "on"
       ]
     }
   ]

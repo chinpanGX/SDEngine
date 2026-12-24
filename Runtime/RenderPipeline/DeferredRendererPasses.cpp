@@ -264,8 +264,11 @@ namespace SDEngine::RenderPipeline
         // compute のキューのパス（GTAO と SCGI のキャッシュの 4 パス）を先に足し、その結果を読むパス（GTAO
         // Upsample と SCGI の Resolve）とのあいだに、結果を読まない graphics のパスを置く。Render Graph
         // は登録の順に実行するので、続けて足すと、graphics のキューは compute の完了を待つだけになる。
+        // Environment だけは SCGI の前に置く。SCGI の Trace が、同じフレームの空の SH9 を読むため。後ろに置くと、
+        // SH9 を書く Environment が Trace の読み終わりを待つので、どちらにしても SCGI とは重ならない。
         AmbientOcclusionPasses ambient_occlusion;
         AddGtaoCompute(graph, stack, d, ambient_occlusion);
+        AddEnvironmentPass(graph, d);
         // Render Pipeline Asset で無効にしたときは、SCGI のパスを足さない。
         const std::optional<SurfaceCacheGraphResources> scgi_resources =
             this->IsRenderFeatureDisabled(SurfaceCacheGIFeature::NAME)
@@ -277,7 +280,6 @@ namespace SDEngine::RenderPipeline
             AddExposurePreparePass(graph, *this->active_post->exposure_state, this->heap, *this->active_post->root);
         }
         AddClusteredLightCullingPass(graph, d);
-        AddEnvironmentPass(graph, d);
         AddGtaoUpsample(graph, d, ambient_occlusion);
         // 接触影。Contact Shadows が無効ならパスを足さない（Deferred Lighting はマスクを 1 として扱う）。
         d.contact_shadows_mask = {};

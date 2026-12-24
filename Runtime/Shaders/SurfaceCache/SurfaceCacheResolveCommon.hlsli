@@ -42,6 +42,8 @@ static const uint INVALID_INDEX = 0xffffffffu;
 static const uint INVALID_PATCH_SLOT = 0xffffffffu;
 // DrawCommon.hlsli の FRAME_INVERSE_VIEW_PROJ と同じ（DrawCommon.hlsli は描画用の cbuffer を持つので include しない）。
 static const uint RESOLVE_FRAME_INVERSE_VIEW_PROJ = 128;
+// DrawCommon.hlsli の FRAME_JITTER と同じ（float2。画素。左上が原点、y は下向き）。
+static const uint RESOLVE_FRAME_JITTER = 320;
 
 // 深度（フル解像度）の大きさ。
 uint2 GetGuideSize()
@@ -79,7 +81,10 @@ bool LoadSurface(int2 guide_pixel, out float3 position, out float3 normal)
                  asfloat(ring.Load4(frame_ring_offset + RESOLVE_FRAME_INVERSE_VIEW_PROJ + 16)),
                  asfloat(ring.Load4(frame_ring_offset + RESOLVE_FRAME_INVERSE_VIEW_PROJ + 32)),
                  asfloat(ring.Load4(frame_ring_offset + RESOLVE_FRAME_INVERSE_VIEW_PROJ + 48)));
-    const float2 uv = (float2(guide_pixel) + 0.5f) / float2(guide);
+    // TAA のときは、GBuffer の画素の中心がジッタの分だけずれている。ジッタなしの行列で戻すので、画素の側を
+    // 戻す。ずれたままだと、斜めに見る面で位置が面から浮くか埋まり、パッチのレイが面の裏から出る。
+    const float2 jitter = asfloat(ring.Load2(frame_ring_offset + RESOLVE_FRAME_JITTER));
+    const float2 uv = (float2(guide_pixel) + 0.5f - jitter) / float2(guide);
     const float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
     const float4 world = mul(float4(ndc, depth, 1.0f), inverse_view_projection);
     position = world.xyz / world.w;
@@ -118,14 +123,20 @@ uint FindResolvePatchSlot(RWStructuredBuffer<PatchEntry> patches, uint64_t key)
     return INVALID_PATCH_SLOT;
 }
 
-// 空の SH9 の放射照度（パッチが 1 つも無いときの代わり）。
+// 空の SH9 の放射照度（パッチが 1 つも無いときの代わり）。表の読み方は TraceCommon.hlsli の SkyRadiance と同じ。
 float3 SkyIrradiance(float3 normal)
 {
     StructuredBuffer<float4> sky = ResourceDescriptorHeap[sky_sh_index];
+    const uint sh_uav_index = asuint(sky[0].x);
+    if (sh_uav_index == 0xFFFFFFFFu)
+    {
+        return 0.0f;
+    }
+    RWStructuredBuffer<float4> sh = ResourceDescriptorHeap[sh_uav_index];
     float3 coefficients[9];
     for (uint index = 0; index < 9; ++index)
     {
-        coefficients[index] = sky[index].rgb;
+        coefficients[index] = sh[index].rgb * sky[0].y;
     }
     return max(EvaluateSh9Irradiance(coefficients, normal), 0.0f);
 }

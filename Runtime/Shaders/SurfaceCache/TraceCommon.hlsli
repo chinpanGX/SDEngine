@@ -9,14 +9,21 @@
 #include "../Sh9.hlsli"
 
 // 空は SH9 の放射照度を π で割った値で、向きごとの細かい明るさは無い。空の映り込みが要るようになったら、
-// 空のキューブを読む。
+// 空のキューブを読む。sky_sh_index の表は 1 行で、x が SH9 のバッファの UAV の番号（ビット列）、y が強さ。
+// SH9 は Environment のパスが UAV で書くバッファなので、同じ UAV の記述子で読む。
 float3 SkyRadiance(float3 direction)
 {
     StructuredBuffer<float4> sky = ResourceDescriptorHeap[sky_sh_index];
+    const uint sh_uav_index = asuint(sky[0].x);
+    if (sh_uav_index == 0xFFFFFFFFu)
+    {
+        return 0.0f;
+    }
+    RWStructuredBuffer<float4> sh = ResourceDescriptorHeap[sh_uav_index];
     float3 coefficients[9];
     for (uint index = 0; index < 9; ++index)
     {
-        coefficients[index] = sky[index].rgb;
+        coefficients[index] = sh[index].rgb * sky[0].y;
     }
     return max(EvaluateSh9Irradiance(coefficients, direction), 0.0f) / PI;
 }

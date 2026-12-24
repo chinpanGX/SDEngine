@@ -212,7 +212,7 @@ namespace SDEngine::RenderPipeline
         this->pass_constants.assign(3 + settings.a_trous_iterations, SurfaceCacheResolveConstants{});
         uint32_t pass_index = 0;
         // 1 つの compute のパスを足す。input と history は読むだけ、output に UAV で書く。patches は、パッチの表を
-        // 読むパスだけが渡す（ほかは無効のハンドル）。
+        // 読むパスだけが渡す（ほかは無効のハンドル）。パッチの表を読むパスは、パッチが無い画素で空の SH9 も読む。
         const auto add_pass = [&](const char* name, RenderGraph::BufferHandle patches,
                                   const SurfaceCacheResolvePass* pass, SurfaceCacheResolveConstants constants,
                                   RenderGraph::TextureHandle input, Rhi::Texture* input_texture,
@@ -247,6 +247,10 @@ namespace SDEngine::RenderPipeline
                     {
                         // シェーダは UAV の記述子で読むだけ。状態は、キャッシュの更新のパスと同じ UnorderedAccess。
                         builder.Read(patches, RenderGraph::Access::UnorderedAccess);
+                        if (resources.environment_sh9.IsValid())
+                        {
+                            builder.Read(resources.environment_sh9, RenderGraph::Access::UnorderedAccess);
+                        }
                     }
                     builder.Write(output, RenderGraph::Access::UnorderedAccess);
                     builder.AllowPassCulling(false);
