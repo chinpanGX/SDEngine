@@ -138,7 +138,7 @@ namespace SDEngine::RenderGraph
             this->compiled.pass_queue.push_back(this->async_compute_enabled ? pass.queue : QueueType::Graphics);
         }
         Detail::PlanBarriers(pass_span, resource_span, this->compiled);
-        Detail::PlanQueueSyncs(pass_span, resource_span, this->compiled);
+        Detail::PlanQueueSyncs(pass_span, resource_span, this->compiled, this->barrier_mode);
         this->compiled.barrier_mode = this->barrier_mode;
         this->compiled.emitted_barrier_count = Detail::CountEmittedBarriers(this->compiled, this->barrier_mode);
         this->compiled.transient_descs.clear();

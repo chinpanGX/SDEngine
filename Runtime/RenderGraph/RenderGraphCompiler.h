@@ -37,9 +37,11 @@ namespace SDEngine::RenderGraph::Detail
                       CompiledGraph& compiled);
 
     // キューの間の同期を作る（compiled.queue_syncs）。PlanBarriers と ComputeLifetimes のあとに呼ぶ。
-    // compiled.pass_queue を使う。
+    // compiled.pass_queue を使う。mode は、Execute が遷移を出す方式。Enhanced のときだけ、読みの状態どうしの遷移を
+    // Compute の読みと重ねる。従来のバリアでは、Compute のキューは、ピクセルシェーダの読みを含む状態のリソースを
+    // 使えないので、重ねない。
     void PlanQueueSyncs(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
-                        CompiledGraph& compiled);
+                        CompiledGraph& compiled, RenderHardwareInterface::BarrierMode mode);
 
     // PlanBarriers の結果から、方式ごとに実際に出す遷移の本数を数える（確保しない）。リソースの状態が
     // 変わらない遷移（Common と Present など、D3D12 の状態が同じもの）は、どちらの方式でも出さない。Enhanced は
