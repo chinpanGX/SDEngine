@@ -346,6 +346,40 @@ Light:
   m_ShadowType: 1
   m_DepthBias: 1
   m_NormalBias: 1
+--- !u!1 &12
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: cb00000000000000000000000000000c
+  m_Name: "Sun Shade"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4611686018427387913}
+  - component: {fileID: 4611686018427387914}
+  - component: {fileID: 4611686018427387915}
+--- !u!4 &4611686018427387913
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 12}
+  m_LocalPosition: {x: 0, y: 5.7, z: 6}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 6.5, y: 0.1, z: 6.5}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &4611686018427387914
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 12}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &4611686018427387915
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 12}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c0b1, type: 2}
 --- !u!1 &10
 GameObject:
   serializedVersion: 1
