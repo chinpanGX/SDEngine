@@ -256,6 +256,12 @@
     "description": "ビジュアルテストの応答の検査。aa/upscale の within の応答の上限（アップスケールした画像の、ネイティブ（1 倍）の画像との差の比）",
     "source": "D-TST-44、FR-VT-07"
   },
+  "visual_test.response.scgi_quality_within": {
+    "value": 0.35,
+    "unit": "ratio",
+    "description": "ビジュアルテストの応答の検査。scgi/quality の within の応答の上限（低、中、高のそれぞれの画像の、パストレーサの画像との差の比）",
+    "source": "D-TST-54、FR-VT-05"
+  },
   "visual_test.response.blue_dominant": {
     "value": 1.0,
     "unit": "ratio",

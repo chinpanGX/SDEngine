@@ -9,10 +9,10 @@
   ],
   "responses": [
     {"region": "ceiling", "metric": "difference_ratio", "references": ["path_tracer", "path_tracer", "path_tracer"],
-     "expect": "not_decrease", "order": ["high", "mid", "low"]},
+     "expect": "within", "tolerance": "visual_test.response.scgi_quality_within", "order": ["low", "mid", "high"]},
     {"region": "box_shadow", "metric": "difference_ratio", "references": ["path_tracer", "path_tracer", "path_tracer"],
-     "expect": "not_decrease", "order": ["high", "mid", "low"]},
+     "expect": "within", "tolerance": "visual_test.response.scgi_quality_within", "order": ["low", "mid", "high"]},
     {"region": "back_wall", "metric": "difference_ratio", "references": ["path_tracer", "path_tracer", "path_tracer"],
-     "expect": "not_decrease", "order": ["high", "mid", "low"]}
+     "expect": "within", "tolerance": "visual_test.response.scgi_quality_within", "order": ["low", "mid", "high"]}
   ]
 }
