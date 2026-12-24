@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Protocol;
 
@@ -100,6 +101,11 @@ public sealed class AssetReferenceCatalog
         }
         // .mat などは、.meta の mainObjectFileID で参照する（Unity と同じ）。
         if (fileId == AssetDragData.MainAssetFileId || fileId == _database.GetMainObjectFileId(path))
+        {
+            return Path.GetFileNameWithoutExtension(path);
+        }
+        // スクリプトのコンポーネントは、型を宣言する .h を、.meta に無い決まった fileID で指す。
+        if (fileId == SceneYaml.ScriptFileId && path.EndsWith(".h", StringComparison.OrdinalIgnoreCase))
         {
             return Path.GetFileNameWithoutExtension(path);
         }
