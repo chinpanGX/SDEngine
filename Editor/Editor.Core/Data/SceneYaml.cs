@@ -37,7 +37,7 @@ public static partial class SceneYaml
 
     // スクリプトのコンポーネントが、型を宣言する .h を指す鍵と、その fileID（Unity の MonoScript と同じ値）。
     private const string ScriptKey = "m_Script";
-    private const long ScriptFileId = 11500000;
+    internal const long ScriptFileId = 11500000;
     private const string EntityInfoType = "EntityInfo";
     private const string TransformType = "Transform";
     private const string Header = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
