@@ -21,15 +21,16 @@ public sealed class SceneViewUiTests
         var childRect = NativeWindows.GetScreenRect(child);
         var hostRect = NativeWindows.GetScreenRect(view.ContainerHandle());
         var panel = view.Panel.BoundingRectangle;
-        // 入れ物はパネルの中身いっぱいに広がる（ツールバーは、足す要件が増やす分だけ上に付く）。入れ物と子ウィンドウが 1 画素以内で重なり、
+        // 入れ物はパネルの中身から再生中の枠を引いた分に広がる（ツールバーは、足す要件が増やす分だけ上に付く）。入れ物と子ウィンドウが 1 画素以内で重なり、
         // 入れ物の外枠がパネルの外枠の中にある。
         Assert.InRange(Math.Abs(childRect.Left - hostRect.Left), 0, 1);
         Assert.InRange(Math.Abs(childRect.Top - hostRect.Top), 0, 1);
         Assert.InRange(Math.Abs(childRect.Right - hostRect.Right), 0, 1);
         Assert.InRange(Math.Abs(childRect.Bottom - hostRect.Bottom), 0, 1);
-        Assert.InRange(Math.Abs(childRect.Left - panel.Left), 0, 1);
-        Assert.InRange(Math.Abs(childRect.Right - panel.Right), 0, 1);
-        Assert.InRange(Math.Abs(childRect.Bottom - panel.Bottom), 0, 1);
+        var frame = 3 * NativeWindows.GetDpi(child) / 96.0; // 枠の太さ 3（DIP）を物理画素にする
+        Assert.InRange(Math.Abs(childRect.Left - (panel.Left + frame)), 0, 1);
+        Assert.InRange(Math.Abs(childRect.Right - (panel.Right - frame)), 0, 1);
+        Assert.InRange(Math.Abs(childRect.Bottom - (panel.Bottom - frame)), 0, 1);
         Assert.True(childRect.Width > 100 && childRect.Height > 100, $"子ウィンドウが小さすぎる: {childRect}");
 
         // ランタイムの絵が Scene View に出ている証拠。クリアの色（0.25, 0.5, 0.75 → 64, 128, 191）の画素が、子ウィンドウの右下の隅（左上は Stats 窓、ギズモが重なる）にある。

@@ -4,6 +4,7 @@ using SDEngine.Editor.Core.Layout;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.SceneView;
+using SDEngine.Editor.Core.Shell;
 
 namespace SDEngine.Editor.Core.GameView;
 
@@ -86,6 +87,15 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
             channel.MessageReceived += OnMessageReceived;
             channel.Disconnected += OnDisconnected;
         }
+    }
+
+    private IPlaybackControls? _playback;
+
+    /// <summary>再生の状態。パネルが枠の色に使う。浮かせたパネルはメインウィンドウの DataContext を引けないため、ここに持つ。</summary>
+    public IPlaybackControls? Playback
+    {
+        get => _playback;
+        set => SetProperty(ref _playback, value);
     }
 
     public IReadOnlyList<string> AspectChoices { get; }

@@ -183,6 +183,12 @@ internal static class NativeWindows
     /// <summary>窓に OLE のドロップ先が登録されているか（RegisterDragDrop は、窓にこの名前のプロパティを付ける）。</summary>
     public static bool HasOleDropTarget(IntPtr handle) => GetProp(handle, "OleDropTargetInterface") != IntPtr.Zero;
 
+    /// <summary>窓がある画面の DPI（WPF の単位を物理画素にするために使う）。</summary>
+    public static uint GetDpi(IntPtr handle) => GetDpiForWindow(handle);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr handle);
+
     public static Rect GetScreenRect(IntPtr handle)
     {
         return GetWindowRect(handle, out var rect) ? new Rect(rect.Left, rect.Top, rect.Right, rect.Bottom) : throw new InvalidOperationException("GetWindowRect が失敗した");

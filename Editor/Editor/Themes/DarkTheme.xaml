@@ -39,6 +39,10 @@
     <SolidColorBrush x:Key="PrefabTextColorBrush" Color="#7FD6FD" />
     <SolidColorBrush x:Key="MissingPrefabTextColorBrush" Color="#FF6767" />
 
+    <!-- Scene View と Game View の、再生中と一時停止中の枠。色と太さを変えるのは、この 2 行だけ -->
+    <SolidColorBrush x:Key="PlayFrameBrush" Color="{StaticResource SelectionBackground}" />
+    <Thickness x:Key="PlayFrameThickness">3</Thickness>
+
     <!-- 文字の大きさ（本文 12〜13px）、余白の目安、角丸 -->
     <sys:Double x:Key="BodyFontSize">12</sys:Double>
     <Thickness x:Key="InputPadding">4,3</Thickness>

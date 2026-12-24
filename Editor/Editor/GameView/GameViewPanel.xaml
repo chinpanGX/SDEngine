@@ -29,12 +29,14 @@
                           AutomationProperties.AutomationId="GameView.Toolbar.Stats" />
         </StackPanel>
         <!-- 余白はテーマでいちばん暗い色（D-EDT-08 の表に真っ黒が無いため） -->
-        <Border x:Name="Frame" Grid.Row="1" Background="{DynamicResource BorderColorBrush}" SizeChanged="OnFrameSizeChanged">
-            <sceneView:RuntimeViewHost x:Name="Host"
-                                       Width="{Binding HostWidth}" Height="{Binding HostHeight}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       AutomationProperties.AutomationId="GameView.Host"
-                                       AutomationProperties.ItemStatus="{Binding StatusText}" />
+        <Border x:Name="PlayFrame" Grid.Row="1" Style="{DynamicResource PlayFrame}">
+            <Border x:Name="Frame" Background="{DynamicResource BorderColorBrush}" SizeChanged="OnFrameSizeChanged">
+                <sceneView:RuntimeViewHost x:Name="Host"
+                                           Width="{Binding HostWidth}" Height="{Binding HostHeight}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           AutomationProperties.AutomationId="GameView.Host"
+                                           AutomationProperties.ItemStatus="{Binding StatusText}" />
+            </Border>
         </Border>
     </Grid>
 </UserControl>
