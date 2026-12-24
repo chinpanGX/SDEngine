@@ -78,8 +78,9 @@ namespace SDEngine::RenderPipeline
     };
 
     // Render Graph に取り込んだ、キャッシュのバッファのハンドル。パスの setup が、読み書きの宣言に使う。
-    // マテリアル、ライト、空、CPU のサンプルの表は入れない。Upload ヒープのバッファは状態を変えられず、書き込みは
-    // CPU がパスの記録のときに終えるので、バリアもキューの同期も要らない。
+    // マテリアル、ライト、空の表（SH9 の番号と強さ）、CPU のサンプルの表は入れない。Upload
+    // ヒープのバッファは状態を変えられず、書き込みは CPU
+    // がパスの記録のときに終えるので、バリアもキューの同期も要らない。
     struct SurfaceCacheGraphResources
     {
         RenderGraph::BufferHandle patches;
@@ -89,6 +90,9 @@ namespace SDEngine::RenderPipeline
         RenderGraph::BufferHandle gpu_samples;
         // Trace がレイを飛ばす TLAS（RaytracingScene::ImportAccelerationStructures の戻り値）。
         RenderGraph::BufferHandle acceleration_structures;
+        // 空の SH9（GPU が毎フレーム書く Default ヒープのバッファ）。有効なときだけ、Trace と Resolve が読みを
+        // 宣言する。Trace は compute のキューで動くので、宣言が無いと、SH9 を書くパスを待たない。
+        RenderGraph::BufferHandle environment_sh9;
     };
 
     // SCGI のキャッシュ本体。ワールド空間のパッチの表を持ち、Allocate、Schedule、Trace、Evict の
@@ -118,8 +122,11 @@ namespace SDEngine::RenderPipeline
         {
             return this->max_samples;
         }
-        // 空の SH9（放射照度）。レイが何にも当たらなかったときに使う。初めは 0。
-        void SetSkyIrradiance(const std::array<Float3, 9>& coefficients);
+        // 空の光。レイが何にも当たらなかったときと、パッチが無い画素で使う。sh_uav_index は、放射輝度を射影した
+        // SH9 の係数 9 個（float4）のバッファの UAV の番号で、シェーダがそのフレームの中身を直接読む。intensity は
+        // 係数に掛ける倍率。呼ぶまでは、空の光は 0。キャッシュを作り直すと初めに戻るので、毎フレーム呼ぶ。
+        // 読むパスは、SurfaceCacheGraphResources::environment_sh9 にそのバッファを入れて、読みを宣言させる。
+        void SetSkyIrradiance(uint32_t sh_uav_index, float intensity);
 
         // フレームの中で、RaytracingScene::Update のあとに呼ぶ。マテリアルとライトの表を詰め、フレームの番号を進める。
         void Prepare(const SurfaceCacheFrameInputs& inputs);

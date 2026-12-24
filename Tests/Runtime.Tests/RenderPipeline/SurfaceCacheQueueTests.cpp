@@ -69,11 +69,17 @@ namespace
         // DeferredRenderer と同じ並び: GBuffer → SceneUpdate → GatherSamples（Graphics）→ SCGI の 4 つ（SurfaceCache
         // の取り込みと登録をそのまま呼ぶ）→ Resolve（Graphics）→ 出力。SceneUpdate、GatherSamples、Resolve は
         // デバイスを要るので、同じ名前、キュー、キャッシュへの宣言のパスで置き換える。
-        SurfaceCacheGraphResources BuildSurfaceCacheGraph(Rg::RenderGraph& graph)
+        SurfaceCacheGraphResources BuildSurfaceCacheGraph(Rg::RenderGraph& graph, bool with_environment_sh9 = false)
         {
             const Rg::BufferHandle acceleration_structures = graph.ImportAccelerationStructure("SCGI TLAS");
-            const SurfaceCacheGraphResources resources =
+            SurfaceCacheGraphResources resources =
                 SurfaceCache::ImportResources(graph, nullptr, acceleration_structures);
+            if (with_environment_sh9)
+            {
+                resources.environment_sh9 =
+                    graph.ImportBuffer("Environment SH9", {.initial_state = ResourceState::UnorderedAccess,
+                                                           .final_state = ResourceState::UnorderedAccess});
+            }
             const TextureHandle output = graph.ImportTexture("Output", {.width = 8,
                                                                         .height = 8,
                                                                         .format = Format::Rgba8Unorm,
@@ -165,6 +171,26 @@ TEST_CASE("SurfaceCache: 4 つの Compute のパスが、キャッシュのバ�
     CHECK(HasAccess(snapshot, "SurfaceCacheTrace", "SCGI Update List", AccessKind::ReadWrite));
     CHECK(HasAccess(snapshot, "SurfaceCacheTrace", "SCGI TLAS", AccessKind::Read));
     CHECK(HasAccess(snapshot, "SurfaceCacheEvict", "SCGI Patches", AccessKind::ReadWrite));
+}
+
+TEST_CASE("SurfaceCache: 空の SH9 を渡すと、Trace が読みを宣言する")
+{
+    const auto touches_sh9 = [](const Rg::RenderGraphSnapshot& snapshot) {
+        return std::ranges::any_of(snapshot.accesses,
+                                   [](const Rg::AccessInfo& access) { return access.resource == "Environment SH9"; });
+    };
+    {
+        Rg::RenderGraph graph;
+        static_cast<void>(Tests::BuildSurfaceCacheGraph(graph, true));
+        static_cast<void>(graph.Compile());
+        CHECK(HasAccess(graph.CaptureSnapshot(), "SurfaceCacheTrace", "Environment SH9", Rg::AccessKind::Read));
+    }
+    {
+        Rg::RenderGraph graph;
+        static_cast<void>(Tests::BuildSurfaceCacheGraph(graph));
+        static_cast<void>(graph.Compile());
+        CHECK_FALSE(touches_sh9(graph.CaptureSnapshot()));
+    }
 }
 
 TEST_CASE("SurfaceCache: 宣言から、Allocate と Trace の前の Graphics の待ちと、Resolve の前の Compute の待ちが決まる")

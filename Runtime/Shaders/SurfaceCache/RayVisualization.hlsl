@@ -33,6 +33,8 @@ static const float3 MISS_COLOR = float3(0, 1, 1);
 // include しない）。
 static const uint RAY_FRAME_VIEW_PROJ = 0;
 static const uint RAY_FRAME_INVERSE_VIEW_PROJ = 128;
+// DrawCommon.hlsli の FRAME_JITTER と同じ（float2。画素。左上が原点、y は下向き）。
+static const uint RAY_FRAME_JITTER = 320;
 
 struct LineVertex
 {
@@ -78,10 +80,13 @@ uint FindSelectedPatch(RWStructuredBuffer<PatchEntry> patches)
     {
         return INVALID_PATCH_SLOT;
     }
-    // SurfaceCacheResolveCommon.hlsli の LoadSurface と同じ復元（画素の中心）。
+    // SurfaceCacheResolveCommon.hlsli の LoadSurface と同じ復元。TAA のジッタも同じく画素の側で戻す。
+    // 戻さないと、斜めの面やセルの境目で、Resolve と違うパッチのキーになる。
     uint2 guide;
     depth_texture.GetDimensions(guide.x, guide.y);
-    const float2 uv = (float2(pixel) + 0.5f) / float2(guide);
+    ByteAddressBuffer ring = ResourceDescriptorHeap[ray_frame_ring_index];
+    const float2 jitter = asfloat(ring.Load2(ray_frame_ring_offset + RAY_FRAME_JITTER));
+    const float2 uv = (float2(pixel) + 0.5f - jitter) / float2(guide);
     const float4 world =
         mul(float4(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f, depth, 1.0f), LoadRingMatrix(RAY_FRAME_INVERSE_VIEW_PROJ));
     Texture2D<float4> gbuffer2 = ResourceDescriptorHeap[ray_normal_srv];

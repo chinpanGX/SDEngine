@@ -52,6 +52,8 @@ namespace SDEngine::RenderPipeline
     {
         // AtmosphereLuts::GetBuffers の数。
         static constexpr size_t ATMOSPHERE_LUT_COUNT = 7;
+        // atmosphere_luts の中の、環境の SH9 の位置（AtmosphereLuts::GetBuffers の並び）。
+        static constexpr size_t ENVIRONMENT_SH9 = 4;
 
         RenderGraph::TextureHandle cascade_shadow_map;
         RenderGraph::TextureHandle atlas_shadow_map;
