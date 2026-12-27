@@ -43,7 +43,10 @@ namespace SDEngine::Audio
                 ma_context_config context_config = ma_context_config_init();
                 context_config.allocationCallbacks.onMalloc = &AllocateForDevice;
                 context_config.allocationCallbacks.onFree = &FreeForDevice;
-                // onRealloc は空のままにする。空なら、ライブラリが確保と写しで代わりをする。
+                // onRealloc は空のままにする。空だと、ライブラリの確保し直しは失敗する。
+                // 確保し直すのは、装置の一覧と、入力の形を変えるときのキャッシュだけ。
+                // 再生だけで、形を装置に合わせる今の設定では、どちらも通らない。
+                // 装置の一覧やデコードを使うときは、onRealloc を実装する。
                 ma_backend backends[] = {ma_backend_wasapi};
                 ma_result result = ma_context_init(backends, 1, &context_config, &this->context);
                 if (result != MA_SUCCESS)

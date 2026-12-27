@@ -170,7 +170,10 @@ namespace SDEngine::Audio
         // 先に位置、あとで終わった世代を書く。メインスレッドは、終わった世代を見たら、この枠を次の声に使い回す。
         // そのあとで位置を書くと、次の声の位置を壊す。
         SlotShared& published = this->shared[slot];
-        published.position.store(voice.position, std::memory_order_release);
+        // 終わった声の位置は、端を越えたまま残る。メインスレッドは、次の更新までこの値を読む。
+        // 読んだ値をそのまま位置の指定に戻せるように、波形の中に収める。
+        published.position.store(std::clamp(voice.position, 0.0, static_cast<double>(state.frame_count)),
+                                 std::memory_order_release);
         if (is_finished)
         {
             voice.finished_generation = state.generation;

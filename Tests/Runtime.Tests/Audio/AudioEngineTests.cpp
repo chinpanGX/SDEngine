@@ -333,6 +333,47 @@ namespace SDEngine::Tests::Audio
         }
     }
 
+    TEST_CASE("audio engine: a voice that ran past the end reports a position inside the clip")
+    {
+        AudioEngine engine{AudioEngineDesc{}};
+        constexpr uint32_t CLIP_FRAMES = 1000;
+        const double clip_seconds = static_cast<double>(CLIP_FRAMES) / SAMPLE_RATE;
+        const auto clip = MakeRampClip(CLIP_FRAMES);
+
+        VoiceDesc desc{.clip = clip};
+        SUBCASE("forwards")
+        {
+            desc.parameters.pitch = 0.7f;
+        }
+        SUBCASE("backwards")
+        {
+            desc.parameters.pitch = -0.7f;
+            desc.start_position_seconds = clip_seconds;
+        }
+        SUBCASE("silent forwards")
+        {
+            desc.parameters.volume = 0.0f;
+            desc.parameters.pitch = 0.7f;
+        }
+        SUBCASE("silent backwards")
+        {
+            desc.parameters.volume = 0.0f;
+            desc.parameters.pitch = -0.7f;
+            desc.start_position_seconds = clip_seconds;
+        }
+        const VoiceId voice = Play(engine, desc);
+        engine.Update(0.0);
+        // 音のスレッドが声を終わらせてから、次の Update までのあいだを作る。
+        (void)RenderOnly(engine, CHUNK_FRAMES * 5);
+
+        const VoiceStatus status = engine.GetVoiceStatus(voice);
+        REQUIRE_FALSE(status.is_finished);
+        CHECK(status.position_seconds >= 0.0);
+        CHECK(status.position_seconds <= clip_seconds);
+        // 読んだ位置は、そのまま戻せる。
+        engine.SetVoicePosition(voice, status.position_seconds);
+    }
+
     TEST_CASE("audio engine: the 33rd voice is chosen by the rule")
     {
         constexpr uint32_t VOICE_COUNT = 33;
