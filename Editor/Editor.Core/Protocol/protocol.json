@@ -1,5 +1,5 @@
 {
-  "protocolHash": "c263ba972b378e79",
+  "protocolHash": "51b2dc8991fb1e3f",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -912,6 +912,18 @@
           "ftype": "string",
           "meta": {},
           "name": "mainCameraName"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "screenWidth"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "screenHeight"
         }
       ],
       "kind": "evt",

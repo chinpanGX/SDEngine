@@ -45,9 +45,13 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
         _data = data;
         _view = new TransformView(data);
         _context = context;
+        // Rect Transform があるとき、X と Y は Rect Transform の行が出す。Position の行は Z だけにし、上書きも Z だけで見る。
+        // Rect Transform の増減では、Inspector がこの ViewModel を作り直す。
+        var hasRectTransform = context?.Scene.Find(context.Entity)?.FindComponent(RectTransformView.TypeName) is not null;
+        var positionPath = hasRectTransform ? PositionField + ".z" : PositionField;
         Position = new TransformVectorRowViewModel(
             "Position", PositionField, () => _view.LocalPosition, (axis, value) => CommitVector(PositionField, _view.LocalPosition, axis, value),
-            () => IsOverridden(PositionField), apply => ChangeOverride(PositionField, apply));
+            () => IsOverridden(positionPath), apply => ChangeOverride(positionPath, apply), hasRectTransform ? 2 : 0);
         Rotation = new TransformVectorRowViewModel(
             "Rotation", RotationField, CurrentEuler, CommitEuler, () => IsOverridden(RotationField), apply => ChangeOverride(RotationField, apply));
         Scale = new TransformVectorRowViewModel(

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 #include "RenderPipeline/GameViewLayout.h"
 #include "Scene/UI/UiScreenSize.h"
@@ -45,4 +46,9 @@ namespace SDEngine::App
     // UI を置く画面の大きさ。エディタでは Game View の描く大きさ、ほかは窓のバックバッファの大きさ。
     // Game View が閉じているときと、大きさが 0 のときは、最後の大きさを保つ（UI が潰れないため）。
     [[nodiscard]] Scene::UiScreenSize ChooseUiScreenSize(const UiScreenSizeInput& input);
+
+    // Game View の状態（メインカメラの名前と、UI を置く画面の大きさ）を、エディタに送り直すか。
+    // sent が偽（まだ送っていない、子ウィンドウが付け直された）か、送った値と違えば真。
+    [[nodiscard]] bool NeedsGameViewState(bool sent, std::string_view name, std::string_view sent_name,
+                                          Scene::UiScreenSize screen, Scene::UiScreenSize sent_screen);
 } // namespace SDEngine::App

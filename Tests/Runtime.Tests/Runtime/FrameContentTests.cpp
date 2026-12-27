@@ -12,6 +12,7 @@ namespace
     using SDEngine::App::ChooseFrameContent;
     using SDEngine::App::ChooseUiScreenSize;
     using SDEngine::App::FrameContent;
+    using SDEngine::App::NeedsGameViewState;
     using SDEngine::RenderPipeline::ComputeGameViewLayout;
     using SDEngine::RenderPipeline::GameViewAspect;
     using SDEngine::RenderPipeline::GameViewResolution;
@@ -92,4 +93,14 @@ TEST_CASE("ui screen size: zero size keeps the last size")
 TEST_CASE("ui screen size: player uses the back buffer")
 {
     CHECK(ChooseUiScreenSize({.back_buffer = {1600, 900}}) == UiScreenSize{1600, 900});
+}
+
+TEST_CASE("game view state: is sent when the name or the size changes")
+{
+    const UiScreenSize sent{1280, 720};
+    CHECK_FALSE(NeedsGameViewState(true, "Main Camera", "Main Camera", {1280, 720}, sent));
+    CHECK(NeedsGameViewState(true, "Main Camera", "Main Camera", {1280, 800}, sent));
+    CHECK(NeedsGameViewState(true, "Main Camera", "Main Camera", {1000, 720}, sent));
+    CHECK(NeedsGameViewState(true, "", "Main Camera", {1280, 720}, sent));
+    CHECK(NeedsGameViewState(false, "Main Camera", "Main Camera", {1280, 720}, sent));
 }

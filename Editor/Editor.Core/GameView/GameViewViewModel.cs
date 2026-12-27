@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Layout;
@@ -106,6 +107,15 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
     public bool IsCameraSelectable => false;
 
     /// <summary>Camera 欄の表示。メインカメラの名前。無いときは「なし」。</summary>
+    /// <summary>ランタイムから大きさを受け取る前に使う、UI を置く画面の大きさ（px）。</summary>
+    public static Vector2 DefaultUiScreenSize { get; } = new(1920, 1080);
+
+    /// <summary>
+    /// UI を置く画面の大きさ（px）。ランタイムが Game View の描く大きさを決めて送る。
+    /// 切断中は、最後に受け取った値を保つ（切断中の編集が、直前と同じ結果になるため）。
+    /// </summary>
+    public Vector2 UiScreenSize { get; private set; } = DefaultUiScreenSize;
+
     public string CameraText => _mainCameraName.Length > 0 ? _mainCameraName : NoCameraText;
 
     /// <summary>Res を固定したときは、Aspect は使わないので選べない。</summary>
@@ -326,7 +336,13 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
         }
         else if (envelope.Type == GameViewState.MessageType)
         {
-            _mainCameraName = envelope.ReadBody<GameViewState>().MainCameraName;
+            var state = envelope.ReadBody<GameViewState>();
+            _mainCameraName = state.MainCameraName;
+            // 大きさが 0 以下の値は、Game View がまだ描いていないときの値なので、前の値を保つ。
+            if (state.ScreenWidth > 0 && state.ScreenHeight > 0)
+            {
+                UiScreenSize = new Vector2(state.ScreenWidth, state.ScreenHeight);
+            }
             OnPropertyChanged(nameof(CameraText));
         }
     }

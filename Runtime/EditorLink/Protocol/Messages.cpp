@@ -141,7 +141,8 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(SetViewOptions, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(camera_speed),
                      SDENGINE_FIELD(snap), SDENGINE_FIELD(gizmos), SDENGINE_FIELD(render_mode),
                      SDENGINE_FIELD(show_stats), SDENGINE_FIELD(aspect), SDENGINE_FIELD(resolution))
-    SDENGINE_MESSAGE(GameViewState, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(main_camera_name))
+    SDENGINE_MESSAGE(GameViewState, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(main_camera_name),
+                     SDENGINE_FIELD(screen_width), SDENGINE_FIELD(screen_height))
     SDENGINE_MESSAGE(DebugSetOverlay, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(visible))
     SDENGINE_MESSAGE(DebugOverlayChanged, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(visible))
     SDENGINE_MESSAGE(RenderModeChanged, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(render_mode))

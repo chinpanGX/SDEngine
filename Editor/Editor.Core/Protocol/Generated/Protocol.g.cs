@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "c263ba972b378e79";
+    public const string ProtocolHash = "51b2dc8991fb1e3f";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -666,6 +666,12 @@ public sealed record GameViewState
 
     [JsonPropertyName("mainCameraName")]
     public string MainCameraName { get; init; } = "";
+
+    [JsonPropertyName("screenWidth")]
+    public int ScreenWidth { get; init; } = 0;
+
+    [JsonPropertyName("screenHeight")]
+    public int ScreenHeight { get; init; } = 0;
 }
 
 public sealed record GizmoBegin

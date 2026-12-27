@@ -785,13 +785,16 @@ namespace SDEngine::EditorLink
         ViewResolution resolution;
     };
 
-    // メインカメラの名前（無ければ空）。変わったときだけ送る（Game View の Camera 欄）。
+    // メインカメラの名前（無ければ空）と、UI を置く画面の大きさ（px）。変わったときだけ送る。
+    // 名前は Game View の Camera 欄、大きさは Rect Transform の編集が親の四角を求めるのに使う。
     struct GameViewState
     {
         static constexpr std::string_view TYPE_NAME = "GameViewState";
 
         int32_t view_id = GAME_VIEW_ID;
         std::string main_camera_name;
+        int32_t screen_width = 0;
+        int32_t screen_height = 0;
     };
 
     // ゲーム画面に重ねる Rendering Debugger を出すか隠す。Game View だけが受ける（ほかの view_id は
