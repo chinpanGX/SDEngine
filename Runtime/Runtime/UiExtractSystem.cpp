@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <ranges>
 #include <utility>
 
 #include "Asset/Font/FontLibrary.h"
@@ -67,10 +68,10 @@ namespace SDEngine
         }
 
         this->keys.clear();
-        for (size_t i = 0; i < this->order.size(); ++i)
+        for (const auto& [index, draw_order] : std::views::enumerate(this->order))
         {
             this->keys.push_back(
-                {.draw_order = this->order[i], .item = {RenderPipeline::UiDrawKind::Image, static_cast<uint32_t>(i)}});
+                {.draw_order = draw_order, .item = {RenderPipeline::UiDrawKind::Image, static_cast<uint32_t>(index)}});
         }
         this->text_cache.BeginFrame();
         if (Asset::FontLibrary* fonts = GetRenderExtractContext().fonts; fonts != nullptr)
@@ -111,7 +112,7 @@ namespace SDEngine
         }
         this->text_cache.EndFrame();
         // 同じエンティティ（同じ draw_order）では、Image を奥にする。文字が手前になる。
-        std::sort(this->keys.begin(), this->keys.end(), [](const DrawKey& left, const DrawKey& right) {
+        std::ranges::sort(this->keys, [](const DrawKey& left, const DrawKey& right) {
             return left.draw_order != right.draw_order ? left.draw_order < right.draw_order
                                                        : left.item.kind < right.item.kind;
         });

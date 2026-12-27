@@ -133,8 +133,8 @@ namespace SDEngine::RenderPipeline
             }
         };
         // 順番は入れ替えない。続く要素の画像（文字は、アトラス）が同じときだけ、まとめる。
-        const auto add_batch = [this, first_batch](uint32_t texture_index, bool is_text, size_t before) {
-            const auto added = static_cast<uint32_t>(this->vertices.size() - before);
+        const auto add_batch = [this, first_batch](uint32_t texture_index, bool is_text, uint32_t before) {
+            const uint32_t added = static_cast<uint32_t>(this->vertices.size()) - before;
             if (added == 0)
             {
                 return;
@@ -148,7 +148,7 @@ namespace SDEngine::RenderPipeline
             {
                 this->batches.push_back({.texture_index = texture_index,
                                          .is_text = is_text,
-                                         .first_vertex = static_cast<uint32_t>(before),
+                                         .first_vertex = before,
                                          .vertex_count = added});
             }
         };
@@ -175,13 +175,13 @@ namespace SDEngine::RenderPipeline
                     {
                         continue;
                     }
-                    constexpr size_t GLYPH_VERTEX_COUNT = 6;
+                    constexpr uint32_t GLYPH_VERTEX_COUNT = 6;
                     if (this->vertices.size() + GLYPH_VERTEX_COUNT > MAX_VERTEX_COUNT)
                     {
                         is_full = true;
                         break;
                     }
-                    const size_t before = this->vertices.size();
+                    const auto before = static_cast<uint32_t>(this->vertices.size());
                     AppendUiGlyph(text, glyph, *entry, this->vertices);
                     add_batch(entry->srv_index, true, before);
                 }
@@ -198,7 +198,7 @@ namespace SDEngine::RenderPipeline
             const auto info = materials.GetTextureInfo(item.texture, true);
             const Float2 texture_size =
                 info ? Float2{static_cast<float>(info->width), static_cast<float>(info->height)} : Float2{};
-            const size_t before = this->vertices.size();
+            const auto before = static_cast<uint32_t>(this->vertices.size());
             AppendUiImage(item, texture_size, this->vertices);
             if (this->vertices.size() > MAX_VERTEX_COUNT)
             {
