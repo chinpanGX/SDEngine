@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -65,8 +66,11 @@ namespace SDEngine::TestScenes
         std::string_view extra_repo_asset_folder;
         // true なら、--editor-overlay が無くても、エディタ用の表示を描く。
         bool always_editor_overlay = false;
-        // 選択アウトラインを描くエンティティの GUID（--editor-overlay の値が無いときの既定）。
-        std::string_view default_selection;
+        // 選ぶエンティティの GUID（--editor-overlay の値が無いときの既定）。指す配列は、呼ぶ側が static constexpr
+        // で持つ。
+        std::span<const std::string_view> default_selections;
+        // false なら、選択アウトラインを描かない。
+        bool draw_selection_outline = true;
         // false なら、Local Volume のギズモを描かない（test_overlay の画像は、Volume
         // のギズモを含めない）。
         bool draw_volume_gizmos = true;

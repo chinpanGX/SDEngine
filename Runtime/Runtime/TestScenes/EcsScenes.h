@@ -10,6 +10,8 @@ namespace SDEngine::TestScenes
 {
     Result<TestSceneImage> RenderSponza(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderOverlayScene(Rhi::Device& device, const TestSceneRequest& request);
+    Result<TestSceneImage> RenderColliderGizmo(Rhi::Device& device, const TestSceneRequest& request);
+    Result<TestSceneImage> RenderColliderGizmoOff(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderPlacementScene(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderPrimitives(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderFurnace(Rhi::Device& device, const TestSceneRequest& request);

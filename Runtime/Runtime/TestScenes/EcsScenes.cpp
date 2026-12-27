@@ -1,5 +1,6 @@
 #include "Runtime/TestScenes/EcsScenes.h"
 
+#include <array>
 #include <filesystem>
 #include <format>
 #include <string>
@@ -46,14 +47,50 @@ namespace SDEngine::TestScenes
     // つずつ置き、カメラは固定。 Editor Overlay（グリッド、選択アウトライン）と ImGui（アイコン）を常に描く。
     Result<TestSceneImage> RenderOverlayScene(Rhi::Device& device, const TestSceneRequest& request)
     {
+        static constexpr std::array<std::string_view, 1> SELECTIONS = {"a7000000000000000000000000000006"};
         return RenderEcsScene(device, request,
                               {.scene_file = "test_overlay.scene",
                                .width = 640,
                                .height = 360,
                                .ambient = {0.25f, 0.27f, 0.32f},
                                .always_editor_overlay = true,
-                               .default_selection = "a7000000000000000000000000000006",
+                               .default_selections = SELECTIONS,
                                .draw_volume_gizmos = false});
+    }
+
+    namespace
+    {
+        // Collider の線の画像テスト。箱、球、カプセルの 3 つの向き、軸ごとに違う拡大、回転を並べる。
+        // 橙色の選択アウトラインが線の色の比べに入らないように、選択アウトラインと Volume のギズモは描かない。
+        Result<TestSceneImage> RenderColliderGizmoScene(Rhi::Device& device, const TestSceneRequest& request,
+                                                        std::span<const std::string_view> selections)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_collider_gizmo.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .always_editor_overlay = true,
+                                   .default_selections = selections,
+                                   .draw_selection_outline = false,
+                                   .draw_volume_gizmos = false});
+        }
+    }
+
+    // Collider を持つ 8 つの物を、全部選ぶ。
+    Result<TestSceneImage> RenderColliderGizmo(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        static constexpr std::array<std::string_view, 8> SELECTIONS = {
+            "c6080000000000000000000000000001", "c6080000000000000000000000000002", "c6080000000000000000000000000003",
+            "c6080000000000000000000000000004", "c6080000000000000000000000000005", "c6080000000000000000000000000006",
+            "c6080000000000000000000000000007", "c6080000000000000000000000000008"};
+        return RenderColliderGizmoScene(device, request, SELECTIONS);
+    }
+
+    // 同じシーンを、何も選ばずに描く（線の無い絵）。
+    Result<TestSceneImage> RenderColliderGizmoOff(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        return RenderColliderGizmoScene(device, request, {});
     }
 
     // 配置の統合テスト用シーン。床（Plane）と箱（Cube）、固定のカメラ。
