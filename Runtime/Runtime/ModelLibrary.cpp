@@ -205,7 +205,7 @@ namespace SDEngine
         // CreateModelData は、表の順に、種類ごとに並べる。
         for (const Asset::BuiltinAssetInfo& asset : Asset::BuiltinAssets::GetAssets())
         {
-            if (asset.kind == Asset::BuiltinAssetKind::Shader)
+            if (asset.kind == Asset::BuiltinAssetKind::Shader || asset.kind == Asset::BuiltinAssetKind::Font)
             {
                 continue;
             }

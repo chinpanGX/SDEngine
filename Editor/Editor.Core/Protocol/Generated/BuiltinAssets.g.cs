@@ -24,4 +24,7 @@ public static class BuiltinAssets
 
     /// <summary>Shader。</summary>
     public static readonly AssetRef LitShader = new(Guid, 4800000);
+
+    /// <summary>Font。</summary>
+    public static readonly AssetRef DefaultFont = new(Guid, 10102);
 }

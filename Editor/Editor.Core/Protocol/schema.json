@@ -1,5 +1,5 @@
 {
-  "schemaHash": "15e6c64771c82226",
+  "schemaHash": "437f75af0e907598",
   "builtinAssets": {
     "assets": [
       {
@@ -26,6 +26,11 @@
         "fileID": 4800000,
         "kind": "Shader",
         "name": "LitShader"
+      },
+      {
+        "fileID": 10102,
+        "kind": "Font",
+        "name": "DefaultFont"
       }
     ],
     "guid": "5d3e0000000000000000000000000001"

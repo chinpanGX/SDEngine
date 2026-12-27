@@ -110,6 +110,29 @@
       "checkedBy": ""
     },
     {
+      "path": "Runtime/Resources/Fonts/NotoSansJP-Regular.ttf",
+      "source": "https://fonts.google.com/noto/specimen/Noto+Sans+JP (Noto_Sans_JP.zip。D-ENG-73)",
+      "license": "OFL-1.1",
+      "licenseFile": "Runtime/Resources/Fonts/NotoSansJP-OFL.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Runtime/Resources/Fonts/NotoSansJP-OFL.txt",
+      "source": "https://fonts.google.com/noto/specimen/Noto+Sans+JP (Noto_Sans_JP.zip。D-ENG-73)",
+      "license": "OFL-1.1",
+      "licenseFile": "Runtime/Resources/Fonts/NotoSansJP-OFL.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Tests/Data/Font/",
+      "source": "自作（Tests/Data/Font/make_shapes_font.py で作る）",
+      "license": "自作",
+      "checkedOn": "2026-12-27",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/KayKit/",
       "source": "https://www.kaylousberg.com (KayKit Medieval Hexagon Pack 1.0。LICENSE の記載)",
       "license": "CC0-1.0",

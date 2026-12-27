@@ -191,6 +191,9 @@
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
     <!-- 同梱するデータ（Film Grain のノイズ。FR-PP-02）。exe の隣の Resources/ に、フォルダの形のまま置く -->
     <BundledResource Include="$(SDRoot)Runtime\Resources\**\*.png" />
+    <!-- 内蔵のフォントと、その権利の文書。** は省かない。写し先は %(RecursiveDir) で作るので、省くと Resources/ の直下に写る -->
+    <BundledResource Include="$(SDRoot)Runtime\Resources\**\*.ttf" />
+    <BundledResource Include="$(SDRoot)Runtime\Resources\**\*.txt" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />

@@ -165,3 +165,101 @@ TEST_CASE("TextureReloader follows a texture moved together with its meta")
 
     CHECK(project.registry.FindPath(GUID_A) == "Assets/Moved/A.png");
 }
+
+namespace
+{
+    constexpr std::string_view FONT_T = "Assets/Fonts/T.ttf";
+
+    // フォントを置いた一時のプロジェクト。TextureReloader はフォントを開かないので、中身は短い文字列でよい。
+    struct FontProject
+    {
+        explicit FontProject(bool with_font)
+        {
+            std::filesystem::create_directories(Full(this->directory.GetPath(), "Assets/Fonts"));
+            if (with_font)
+            {
+                SDEngine::Tests::WriteTextFile(Full(this->directory.GetPath(), FONT_T), "font 1");
+                WriteMeta(this->directory.GetPath(), FONT_T, GUID_A);
+            }
+            this->registry.Scan(this->directory.GetPath());
+            auto created = TextureReloader::Create(this->directory.GetPath(), this->registry);
+            REQUIRE(created.has_value());
+            this->reloader = std::move(*created);
+        }
+
+        SDEngine::Tests::TemporaryDirectory directory;
+        AssetRegistry registry;
+        std::unique_ptr<TextureReloader> reloader;
+    };
+
+    // 5 秒まで Update を繰り返し、変わったフォントがあれば、その一覧を返す。
+    std::vector<AssetGuid> WaitForChangedFonts(TextureReloader& reloader)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            (void)reloader.Update();
+            const auto fonts = reloader.GetChangedFonts();
+            if (!fonts.empty())
+            {
+                return {fonts.begin(), fonts.end()};
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        return {};
+    }
+
+    // 変更が届き終えるまで待ってから Update を 5 回呼び、変わったフォントを数える。
+    size_t CountChangedFontsAfterQuiet(TextureReloader& reloader)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        size_t count = 0;
+        for (int32_t attempt = 0; attempt < 5; ++attempt)
+        {
+            (void)reloader.Update();
+            count += reloader.GetChangedFonts().size();
+        }
+        return count;
+    }
+}
+
+TEST_CASE("a changed font is reported by its guid")
+{
+    FontProject project(true);
+
+    SDEngine::Tests::WriteTextFile(Full(project.directory.GetPath(), FONT_T), "font 2");
+
+    const auto fonts = WaitForChangedFonts(*project.reloader);
+    REQUIRE(fonts.size() == 1);
+    CHECK(fonts[0] == *AssetGuid::Parse(GUID_A));
+
+    // 同じ書き込みの知らせが遅れて届くことがあるので、届き終えてから、変更の無い Update を確かめる。
+    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+    (void)project.reloader->Update();
+    (void)project.reloader->Update();
+    CHECK(project.reloader->GetChangedFonts().empty());
+}
+
+TEST_CASE("a font is reported when its meta arrives later")
+{
+    FontProject project(false);
+    constexpr std::string_view FONT_LATE = "Assets/Fonts/Late.ttf";
+    SDEngine::Tests::WriteTextFile(Full(project.directory.GetPath(), FONT_LATE), "font");
+
+    CHECK(CountChangedFontsAfterQuiet(*project.reloader) == 0);
+
+    WriteMeta(project.directory.GetPath(), FONT_LATE, GUID_B);
+
+    const auto fonts = WaitForChangedFonts(*project.reloader);
+    REQUIRE(fonts.size() == 1);
+    CHECK(fonts[0] == *AssetGuid::Parse(GUID_B));
+}
+
+TEST_CASE("a removed font is not reported")
+{
+    FontProject project(true);
+
+    REQUIRE(std::filesystem::remove(Full(project.directory.GetPath(), FONT_T)));
+
+    CHECK(CountChangedFontsAfterQuiet(*project.reloader) == 0);
+}

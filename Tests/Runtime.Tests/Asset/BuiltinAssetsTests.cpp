@@ -73,6 +73,18 @@ TEST_CASE("the builtin Lit shader is in the table but is not a part of the built
     CHECK_FALSE(BuiltinAssets::IsLitShader(AssetGuid(), 4800000));
 }
 
+TEST_CASE("the builtin default font is in the table with the Font kind")
+{
+    const SDEngine::AssetRef reference = BuiltinAssets::GetDefaultFont();
+    CHECK(AssetGuid(reference.guid) == BuiltinAssets::GetGuid());
+    CHECK(reference.file_id == 10102);
+
+    const auto asset = BuiltinAssets::Find(BuiltinAssets::GetGuid(), 10102);
+    REQUIRE(asset.has_value());
+    CHECK(asset->name == "DefaultFont");
+    CHECK(asset->kind == BuiltinAssetKind::Font);
+}
+
 TEST_CASE("schema.json carries the builtinAssets section with the GUID and every asset")
 {
     const auto section = BuiltinAssets::ToSchemaJson();
@@ -84,6 +96,7 @@ TEST_CASE("schema.json carries the builtinAssets section with the GUID and every
         CHECK(entry["name"].get<std::string>() == asset.name);
         const char* kind = asset.kind == BuiltinAssetKind::Mesh       ? "Mesh"
                            : asset.kind == BuiltinAssetKind::Material ? "Material"
+                           : asset.kind == BuiltinAssetKind::Font     ? "Font"
                                                                       : "Shader";
         CHECK(entry["kind"].get<std::string>() == kind);
         CHECK(entry["fileID"].get<int64_t>() == asset.file_id);
