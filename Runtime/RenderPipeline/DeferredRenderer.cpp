@@ -2,6 +2,8 @@
 
 #include "RenderPipeline/DeferredRenderer.h"
 
+#include "RenderPipeline/UI/UiRenderer.h"
+
 #include <algorithm>
 
 #include "Core/Assert.h"
@@ -214,6 +216,13 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(ring_srv.error());
         }
         data.ring_index = *ring_srv;
+        auto ui_renderer =
+            Report(UiRenderer::Create(device, heap, frames, *data.root, compiler, *directory), "UI の準備ができない");
+        if (!ui_renderer)
+        {
+            return std::unexpected(ui_renderer.error());
+        }
+        renderer->ui_renderer = std::move(*ui_renderer);
         return renderer;
     }
 

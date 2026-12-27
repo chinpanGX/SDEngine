@@ -379,6 +379,9 @@
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
     <ClCompile Include="Scene\CameraBrainTests.cpp" />
     <ClCompile Include="Scene\UiLayoutTests.cpp" />
+    <ClCompile Include="RenderPipeline\UiGeometryTests.cpp" />
+    <ClCompile Include="RenderPipeline\UiRendererTests.cpp" />
+    <ClCompile Include="Scene\UiImageTests.cpp" />
     <ClCompile Include="Scene\CameraMotionTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
@@ -428,6 +431,7 @@
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
+    <ClCompile Include="Runtime\UiExtractTests.cpp" />
     <ClCompile Include="Runtime\TestSponzaSceneTests.cpp" />
     <!-- Runtime.exe のモデルの表と、描画データの取り出し（FR-ECS-04）。CommandLine.cpp と同じく、同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\ModelLibrary.cpp">
@@ -438,6 +442,9 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\UiExtractSystem.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <!-- Runtime.exe の Volume の入力の組み立て。CommandLine.cpp と同じく、同じソースをコンパイルする -->

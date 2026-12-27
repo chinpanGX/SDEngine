@@ -49,6 +49,32 @@ TEST_CASE("プレイヤーでなければ、今までと同じ")
     CHECK(ChooseFrameContent({.has_camera = true, .has_meshes = true}) == FrameContent::Triangle);
 }
 
+TEST_CASE("frame content: ui without a camera")
+{
+    // シーンを描けない窓は、UI があっても今までと同じ。
+    CHECK(ChooseFrameContent({.is_player = true, .has_camera = true, .has_ui = true}) == FrameContent::Black);
+    CHECK(ChooseFrameContent({.has_camera = true, .has_ui = true}) == FrameContent::Triangle);
+    CHECK(ChooseFrameContent({.has_ui = true}) == FrameContent::Triangle);
+
+    // カメラがあれば、UI の有無によらずシーンを描く。
+    for (const bool has_ui : {false, true})
+    {
+        CAPTURE(has_ui);
+        CHECK(ChooseFrameContent({.can_draw_scene = true, .has_camera = true, .has_meshes = true, .has_ui = has_ui}) ==
+              FrameContent::Scene);
+        CHECK(ChooseFrameContent({.is_player = true, .can_draw_scene = true, .has_ui = has_ui}) == FrameContent::Black);
+    }
+    // メッシュの無い単体の窓は、UI があればシーンを描く。
+    CHECK(ChooseFrameContent({.can_draw_scene = true, .has_camera = true, .has_ui = true}) == FrameContent::Scene);
+    CHECK(ChooseFrameContent({.can_draw_scene = true, .has_camera = true}) == FrameContent::Triangle);
+
+    // カメラの無い単体の窓は、UI があれば黒の上に UI を描く。
+    CHECK(ChooseFrameContent({.can_draw_scene = true, .has_ui = true}) == FrameContent::Black);
+    CHECK(ChooseFrameContent({.can_draw_scene = true}) == FrameContent::Triangle);
+    // エディタにつないだ窓は Scene View なので、UI を描かない。
+    CHECK(ChooseFrameContent({.has_editor = true, .can_draw_scene = true, .has_ui = true}) == FrameContent::Triangle);
+}
+
 TEST_CASE("ui screen size: game view that was never opened uses the default")
 {
     CHECK(ChooseUiScreenSize({.has_game_surface = true, .back_buffer = {1600, 900}}) == UiScreenSize{1920, 1080});

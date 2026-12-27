@@ -1,5 +1,5 @@
 {
-  "schemaHash": "bab851a7fb757da0",
+  "schemaHash": "8f055f5cd570b669",
   "builtinAssets": {
     "assets": [
       {
@@ -333,6 +333,170 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "EntityInfo"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {
+            "displayName": "Source Image"
+          },
+          "name": "sprite",
+          "ref": {
+            "assetType": "Texture",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "color"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "raycastTarget"
+        },
+        {
+          "default": "Simple",
+          "enum": "ImageType",
+          "ftype": "enum",
+          "meta": {
+            "displayName": "Image Type"
+          },
+          "name": "type"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "preserveAspect"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "borderLeft",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Sliced"
+          }
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "borderBottom",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Sliced"
+          }
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "borderRight",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Sliced"
+          }
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "borderTop",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Sliced"
+          }
+        },
+        {
+          "default": "Radial360",
+          "enum": "ImageFillMethod",
+          "ftype": "enum",
+          "meta": {},
+          "name": "fillMethod",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Filled"
+          }
+        },
+        {
+          "default": "Bottom",
+          "enum": "ImageFillOrigin",
+          "ftype": "enum",
+          "meta": {},
+          "name": "fillOrigin",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Filled"
+          }
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "fillAmount",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Filled"
+          }
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "fillClockwise",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Filled"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Image"
     },
     {
       "category": "Rendering",
@@ -1454,6 +1618,61 @@
         {
           "name": "BadSession",
           "value": 2
+        }
+      ]
+    },
+    {
+      "name": "ImageFillMethod",
+      "values": [
+        {
+          "name": "Horizontal",
+          "value": 0
+        },
+        {
+          "name": "Vertical",
+          "value": 1
+        },
+        {
+          "name": "Radial360",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "name": "ImageFillOrigin",
+      "values": [
+        {
+          "name": "Bottom",
+          "value": 0
+        },
+        {
+          "name": "Right",
+          "value": 1
+        },
+        {
+          "name": "Top",
+          "value": 2
+        },
+        {
+          "name": "Left",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "ImageType",
+      "values": [
+        {
+          "name": "Simple",
+          "value": 0
+        },
+        {
+          "name": "Sliced",
+          "value": 1
+        },
+        {
+          "name": "Filled",
+          "value": 3
         }
       ]
     },

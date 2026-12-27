@@ -15,6 +15,7 @@
 #include "Runtime/App/FrameLoop.h"
 #include "Runtime/App/FrameSetup.h"
 #include "Runtime/App/SceneViewTools.h"
+#include "Runtime/App/UiRecord.h"
 #include "Runtime/RenderExtractSystem.h"
 
 namespace SDEngine::App
@@ -29,79 +30,6 @@ namespace SDEngine::App
                                                     0,      0,     1, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
         // D3D12_RESOURCE_STATE_PRESENT。Runtime.exe では d3d12.h を読まないため（cpp-runtime.md）。
         constexpr uint32_t RESOURCE_STATE_PRESENT = 0;
-
-        std::optional<int32_t> CreateSceneRenderer(FrameContext& context, RenderHardwareInterface::Texture& back_buffer)
-        {
-            GraphicsContext& graphics = context.graphics;
-            SceneSource& scene = context.scene;
-            SceneRender& render = context.render;
-            RenderHardwareInterface::CreateDefaultSamplers(*graphics.device, *graphics.heap);
-            auto deferred = RenderPipeline::DeferredRenderer::Create(*graphics.device, *graphics.heap, *graphics.frames,
-                                                                     back_buffer.GetFormat(),
-                                                                     scene.render_pipeline_asset.GetShadowSettings());
-            if (!deferred)
-            {
-                LogError(std::format("Deferred 描画を作れない: {}", DescribeHresult(deferred.error())));
-                return 1;
-            }
-            (*deferred)->SetSurfaceCacheTraceMode(graphics.surface_cache_trace);
-            if (const auto diffuse =
-                    (*deferred)->SetDiffuseModel(*graphics.device, scene.render_pipeline_asset.GetDiffuseModel());
-                !diffuse)
-            {
-                LogError(std::format("拡散項の設定を反映できない: {}", DescribeHresult(diffuse.error())));
-                return 1;
-            }
-            const auto& pipeline_desc = scene.render_pipeline_asset.GetDesc();
-            (*deferred)->SetToonScreenSpaceReceive(pipeline_desc.toon_receive_ssao, pipeline_desc.toon_receive_ssr);
-            (*deferred)->SetRendererFeatures(pipeline_desc.renderer_features);
-            // Volume のデバッグパネルと同じ出所の Default Profile を、Volume のブレンドに渡す（D-PH-63）。
-            (*deferred)->SetDefaultVolumeProfileProvider([&scene]() -> const RenderPipeline::VolumeProfile* {
-                return scene.default_volume_profile ? &*scene.default_volume_profile : nullptr;
-            });
-            auto materials =
-                RenderPipeline::MaterialCache::Create(render.scene_view->textures, scene.asset_registry,
-                                                      scene.project_directory.value_or(std::filesystem::path()));
-            auto graph_pool = RenderGraph::TransientResourcePool::Create(*graphics.device, *graphics.heap);
-            auto game_graph_pool = RenderGraph::TransientResourcePool::Create(*graphics.device, *graphics.heap);
-            if (!materials || !graph_pool || !game_graph_pool)
-            {
-                LogError("マテリアルの表かグラフのプールを作れない");
-                return 1;
-            }
-            render.scene_view->deferred = std::move(*deferred);
-            render.scene_view->materials = std::move(*materials);
-            // 描画が始まる前に届いた Material の編集を、順番どおりに流す。
-            for (const PendingMaterialEdit& edit : render.pending_material_edits)
-            {
-                render.ApplyMaterialEdit(edit);
-            }
-            render.pending_material_edits.clear();
-            render.scene_view->graph_pool = std::move(*graph_pool);
-            render.scene_view->game_graph_pool = std::move(*game_graph_pool);
-            // グラフの既定は有効なので、起動の引数の値を当てる。当てないと、引数なしでも Compute のキューに載る。
-            // Reset は、この設定を残す。
-            render.scene_view->graph.SetAsyncComputeEnabled(graphics.async_compute);
-            render.scene_view->game_graph.SetAsyncComputeEnabled(graphics.async_compute);
-
-            auto renderer =
-                RenderPipeline::EditorMeshRenderer::Create(*graphics.device, *graphics.heap, *graphics.frames);
-            if (!renderer)
-            {
-                LogError(std::format("簡易描画を作れない: {}", DescribeHresult(renderer.error())));
-                return 1;
-            }
-            auto depth = RenderHardwareInterface::Texture::CreateDepthStencil(*graphics.device, back_buffer.GetWidth(),
-                                                                              back_buffer.GetHeight());
-            if (!depth)
-            {
-                LogError(std::format("深度を作れない: {}", DescribeHresult(depth.error())));
-                return 1;
-            }
-            render.scene_view->renderer = std::move(*renderer);
-            render.scene_view->depth = std::move(*depth);
-            return std::nullopt;
-        }
 
         std::optional<int32_t> ExecuteSceneGraph(FrameContext& context, RenderHardwareInterface::CommandList& commands,
                                                  RenderHardwareInterface::Texture& back_buffer)
@@ -130,6 +58,11 @@ namespace SDEngine::App
                 render_scene, back_buffer.GetWidth(), back_buffer.GetHeight(), render.scene_view->depth.get());
             render_view.temporal_history = &render.scene_view->main_history;
             render_view.overlay_exposure_histogram = true; // Scene View だけ。Game View には重ねない
+            // エディタにつないだ窓は Scene View なので、ゲームの UI を重ねない。
+            if (context.connection.editor == nullptr)
+            {
+                render_view.ui = &GetRenderExtractContext().ui;
+            }
             // 描画モードとデバッグ表示。エディタにつないでいないときは、Shaded と None。
             if (context.view_tools.camera_service)
             {
@@ -320,7 +253,8 @@ namespace SDEngine::App
                                                          .has_editor = context.connection.editor != nullptr,
                                                          .can_draw_scene = can_draw_scene,
                                                          .has_camera = static_cast<bool>(extract.camera),
-                                                         .has_meshes = !extract.meshes.empty()});
+                                                         .has_meshes = !extract.meshes.empty(),
+                                                         .has_ui = HasUi()});
         // プレイヤーの背景は、Game View と同じ色にそろえる。
         commands.ClearRenderTarget(back_buffer, context.is_player || draws_scene ? SCENE_CLEAR_COLOR : CLEAR_COLOR);
         // エディタのビューは、メッシュが 0 件でも描く（グリッド、アイコン、クリック選択の ID バッファのため。
@@ -334,8 +268,22 @@ namespace SDEngine::App
         }
         else if (content == FrameContent::Black)
         {
+            if (can_draw_scene && HasUi())
+            {
+                if (!render.scene_view->renderer)
+                {
+                    if (const auto code = CreateSceneRenderer(context, back_buffer))
+                    {
+                        return code;
+                    }
+                }
+                if (const auto code = RecordUiOnly(context, commands, back_buffer))
+                {
+                    return code;
+                }
+            }
             // 黒い窓になる理由を、ログで分かるようにする。
-            if (!context.missing_camera_logged)
+            else if (!context.missing_camera_logged)
             {
                 LogWarning("プレイヤー: 描くカメラが無い");
                 context.missing_camera_logged = true;

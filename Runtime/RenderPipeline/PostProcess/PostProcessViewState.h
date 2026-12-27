@@ -99,6 +99,9 @@ namespace SDEngine::RenderPipeline
         RenderGraph::TextureHandle fxaa_input;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> final_fxaa_input;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> final_fxaa;
+        // UI を重ねるときの中間のテクスチャ（描く大きさ、リニア）。final_fxaa_ui_target は、FXAA をそこへ書く PSO。
+        RenderGraph::TextureHandle ui_target;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> final_fxaa_ui_target;
         // 同梱の Film Grain のノイズ（FilmGrainLookup の 0〜9）の SRV の番号。引いたら grain_loaded
         // を立てる（毎フレーム パスを作らないため）。
         std::array<uint32_t, 10> grain_lookup_srv{};

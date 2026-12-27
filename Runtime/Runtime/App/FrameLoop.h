@@ -67,6 +67,10 @@ namespace SDEngine::App
     // Render Pipeline Asset の変更（Shadows、Default Volume Profile）と HDR Output を反映する。FrameSetup.cpp。
     void ApplyPipelineAssetChange(FrameContext& context);
 
+    // シーンを描くもの（Deferred、マテリアルの表、グラフのプール、簡易描画、深度）を scene_view に作る。
+    // 値があれば、その終了コードで終える。FrameSetup.cpp。
+    std::optional<int32_t> CreateSceneRenderer(FrameContext& context, RenderHardwareInterface::Texture& back_buffer);
+
     // システムの実行と、Scene View のカメラの取り出し。
     void UpdateScene(FrameContext& context);
 
