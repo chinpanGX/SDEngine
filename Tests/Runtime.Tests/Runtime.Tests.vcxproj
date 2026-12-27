@@ -411,14 +411,31 @@
     <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
     <ClCompile Include="RenderPipeline\UrpReferenceTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />
-    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\ClipKeyInput.cpp" />
-    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\ClipKeyInputSystem.cpp" />
-    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCamera.cpp" />
-    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCameraMath.cpp" />
-    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCameraSystem.cpp" />
-    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDay.cpp" />
-    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDayMath.cpp" />
-    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDaySystem.cpp" />
+    <!-- ..\ で始まるソースは、既定の %(RelativeDir) だと obj が構成のフォルダの外に出て、Debug と Release で共有される。構成のフォルダの中に固定する -->
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\ClipKeyInput.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\ClipKeyInputSystem.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCamera.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCameraMath.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCameraSystem.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDay.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDayMath.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDaySystem.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Scene\TimeOfDayTests.cpp" />
     <ClCompile Include="Scene\TimeOfDayMathTests.cpp" />
     <ClCompile Include="Scene\TimeOfDaySystemTests.cpp" />
