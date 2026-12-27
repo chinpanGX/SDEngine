@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "c263ba972b378e79";
+    public const string ProtocolHash = "9b4d994130ab9a10";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -166,6 +166,25 @@ public sealed record GizmoEntityState
 
     [JsonPropertyName("localScale")]
     public JsonNode? LocalScale { get; init; }
+}
+
+public sealed record GizmoRectState
+{
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("anchorMin")]
+    public JsonNode? AnchorMin { get; init; }
+
+    [JsonPropertyName("anchorMax")]
+    public JsonNode? AnchorMax { get; init; }
+
+    [JsonPropertyName("anchoredPosition")]
+    public JsonNode? AnchoredPosition { get; init; }
+
+    [JsonPropertyName("sizeDelta")]
+    public JsonNode? SizeDelta { get; init; }
 }
 
 public sealed record InputEventMessage
@@ -666,6 +685,12 @@ public sealed record GameViewState
 
     [JsonPropertyName("mainCameraName")]
     public string MainCameraName { get; init; } = "";
+
+    [JsonPropertyName("screenWidth")]
+    public int ScreenWidth { get; init; } = 0;
+
+    [JsonPropertyName("screenHeight")]
+    public int ScreenHeight { get; init; } = 0;
 }
 
 public sealed record GizmoBegin
@@ -684,6 +709,9 @@ public sealed record GizmoBegin
 
     [JsonPropertyName("entities")]
     public IReadOnlyList<GizmoEntityState> Entities { get; init; } = [];
+
+    [JsonPropertyName("rects")]
+    public IReadOnlyList<GizmoRectState> Rects { get; init; } = [];
 }
 
 public sealed record GizmoCancel
@@ -705,6 +733,9 @@ public sealed record GizmoEnd
 
     [JsonPropertyName("entities")]
     public IReadOnlyList<GizmoEntityState> Entities { get; init; } = [];
+
+    [JsonPropertyName("rects")]
+    public IReadOnlyList<GizmoRectState> Rects { get; init; } = [];
 }
 
 public sealed record GizmoUpdate
@@ -717,6 +748,9 @@ public sealed record GizmoUpdate
 
     [JsonPropertyName("entities")]
     public IReadOnlyList<GizmoEntityState> Entities { get; init; } = [];
+
+    [JsonPropertyName("rects")]
+    public IReadOnlyList<GizmoRectState> Rects { get; init; } = [];
 }
 
 public sealed record Heartbeat

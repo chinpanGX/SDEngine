@@ -85,7 +85,11 @@ namespace SDEngine::EditorLink
         // 左ボタンを離した位置が、押した位置からこの画素数以内なら、クリックとする。
         static constexpr float CLICK_TOLERANCE_PIXELS = 4.0f;
 
-        Picking(SendFunction send, ResolveFunction resolve);
+        // ビューの画素にある UI（無ければ nullopt）。UI は ID バッファに描かないので、CPU で先に調べる。
+        // 空なら、UI を調べない。
+        using PickUiFunction = std::function<std::optional<Guid>(int32_t x, int32_t y)>;
+
+        Picking(SendFunction send, ResolveFunction resolve, PickUiFunction pick_ui = {});
 
         // 入力 1 件（InputQueue から取り出したもの）。クリックを見つけたら、頼みをためる。
         void HandleInput(const InputEvent& event);
@@ -125,9 +129,11 @@ namespace SDEngine::EditorLink
       private:
         void Emit(const Envelope& envelope) const;
         void SendQueryResult(const PickRequest& request, const std::optional<Guid>& guid) const;
+        void SendPicked(const PickRequest& request, const std::optional<Guid>& guid) const;
 
         SendFunction send;
         ResolveFunction resolve;
+        PickUiFunction pick_ui;
 
         struct Press
         {

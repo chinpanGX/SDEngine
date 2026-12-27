@@ -64,6 +64,8 @@ namespace SDEngine
         bool hide_in_inspector = false;
         bool hdr = false;
         bool show_alpha = false;
+        // 文字列の欄を、改行を入れられる複数行にする。
+        bool multiline = false;
         std::string unit;
         std::optional<float> step;
         // enum の Inspector の表示名（SDENGINE_ENUM の並びと同じ順）。空なら enum の名前のまま出す。

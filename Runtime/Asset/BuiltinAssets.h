@@ -9,6 +9,7 @@
 
 #include "Asset/AssetGuid.h"
 #include "Asset/ModelData.h"
+#include "Core/Reflection/ValueTypes.h"
 
 namespace SDEngine::Asset
 {
@@ -17,6 +18,7 @@ namespace SDEngine::Asset
         Mesh,
         Material,
         Shader,
+        Font,
     };
 
     // 内蔵アセット 1 つ。名前は C# の定数名にもなる（BuiltinAssets.g.cs）。
@@ -44,6 +46,10 @@ namespace SDEngine::Asset
         // 内蔵の Lit シェーダの参照か（Material の m_Shader の確認）。Shader の種類は表にだけあり、
         // CreateModelData には入らない（シェーダはモデルの中身ではない）。
         [[nodiscard]] static bool IsLitShader(const AssetGuid& guid, int64_t file_id) noexcept;
+
+        // 内蔵のフォントの参照。Font の種類も表にだけあり、CreateModelData には入らない。
+        // ファイルは、同梱するデータの Fonts/ にある（FontLibrary が読む）。
+        [[nodiscard]] static AssetRef GetDefaultFont() noexcept;
 
         // 内蔵のメッシュ 3 つ（表の順）と既定のマテリアル 1 つ（白の基底色）を 1 つのモデルにする。
         // 描く側は、通常のモデルと同じ経路で GPU に載せる。

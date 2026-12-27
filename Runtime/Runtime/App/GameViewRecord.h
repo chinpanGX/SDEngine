@@ -8,7 +8,7 @@ namespace SDEngine::App
     // の線）は、 どれも描かない。 stats は、Stats を出さないとき nullptr。imgui_client
     // は、デバッグ表示を出しているときだけ渡す。
     [[nodiscard]] inline RenderPipeline::EditorOverlayOptions MakeGameOverlayOptions(
-        const FrameStats* stats, RenderPipeline::IImGuiClient* imgui_client, bool has_camera) noexcept
+        const FrameStats* stats, RenderPipeline::IImGuiClient* imgui_client, bool has_content) noexcept
     {
         return {.draw_grid = false,
                 .draw_icons = false,
@@ -17,6 +17,6 @@ namespace SDEngine::App
                 .draw_colliders = false,
                 .stats = stats,
                 .imgui_client = imgui_client,
-                .draw_no_camera = !has_camera};
+                .draw_no_camera = !has_content};
     }
 }

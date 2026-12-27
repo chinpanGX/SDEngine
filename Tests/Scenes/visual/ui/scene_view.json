@@ -1,0 +1,20 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "width": 640,
+  "height": 360,
+  "variants": [
+    {"name": "off", "builtin_scene": "test_ui_scene_view_off"},
+    {"name": "on", "builtin_scene": "test_ui_scene_view"}
+  ],
+  "responses": [
+    {"regions": ["scene_view_overlap", "scene_view_back"], "metric": "red_mean", "order": ["on", "on"]},
+    {"regions": ["scene_view_back", "scene_view_overlap"], "metric": "blue_mean", "order": ["on", "on"]},
+    {"regions": ["scene_view_empty", "scene_view_label"], "metric": "luminance_mean", "order": ["on", "on"]},
+    {"region": "scene_view_overlap", "metric": "blue_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "scene_view_frame_bottom", "metric": "red_mean", "order": ["off", "on"]},
+    {"region": "scene_view_frame_right", "metric": "red_mean", "order": ["off", "on"]},
+    {"region": "scene_view_handle", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "scene_view_canvas_outline", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "scene_view_anchor", "metric": "blue_mean", "order": ["off", "on"]}
+  ]
+}

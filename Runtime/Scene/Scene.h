@@ -18,6 +18,7 @@
 #include "Scene/EntityCommandBuffer.h"
 #include "Scene/RenderSettings.h"
 #include "Scene/SceneError.h"
+#include "Scene/UI/UiScreenSize.h"
 
 namespace SDEngine::Scene
 {
@@ -88,6 +89,17 @@ namespace SDEngine::Scene
             this->render_settings = settings;
         }
 
+        // UI を置く画面の大きさ（px）。UI の配置が毎フレーム読む。動かし方ごとに外から入れる値で、
+        // シーンのファイルにも digest にも入れない。
+        [[nodiscard]] UiScreenSize GetUiScreenSize() const noexcept
+        {
+            return this->ui_screen_size;
+        }
+        void SetUiScreenSize(UiScreenSize size) noexcept
+        {
+            this->ui_screen_size = size;
+        }
+
         // 型の名前とフィールドの名前で指した、固定の値。値があるあいだ、その型のシステムは値を進めず、この値にする
         // （Time Of Day の時刻）。ヘッドレスの検証のための状態で、シーンのファイルには書かない。
         // 読むほうは毎フレーム呼べる（ヒープを確保しない）。同じ名前にもう一度書くと、値が替わる。
@@ -134,6 +146,7 @@ namespace SDEngine::Scene
         uint64_t next_revision = 1;
         uint64_t id = 0;
         RenderSettings render_settings;
+        UiScreenSize ui_screen_size;
         struct FixedFloatField
         {
             std::string type_name;

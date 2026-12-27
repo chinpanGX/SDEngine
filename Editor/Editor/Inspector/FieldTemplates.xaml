@@ -86,9 +86,18 @@
 
     <DataTemplate DataType="{x:Type fields:StringFieldViewModel}">
         <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
-            <TextBox Style="{DynamicResource ThemedTextBox}" Text="{Binding Value, UpdateSourceTrigger=LostFocus}"
+            <TextBox x:Name="Input" Style="{DynamicResource ThemedTextBox}" Text="{Binding Value, UpdateSourceTrigger=LostFocus}"
                      AutomationProperties.AutomationId="{Binding AutomationId}" />
         </local:InspectorRow>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsMultiline}" Value="True">
+                <Setter TargetName="Input" Property="AcceptsReturn" Value="True" />
+                <Setter TargetName="Input" Property="TextWrapping" Value="Wrap" />
+                <Setter TargetName="Input" Property="MinLines" Value="3" />
+                <Setter TargetName="Input" Property="MaxLines" Value="10" />
+                <Setter TargetName="Input" Property="VerticalScrollBarVisibility" Value="Auto" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 
     <DataTemplate DataType="{x:Type fields:EnumFieldViewModel}">

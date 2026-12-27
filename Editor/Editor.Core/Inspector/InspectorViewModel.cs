@@ -1,3 +1,4 @@
+using System.Numerics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
@@ -53,12 +54,14 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly PlayValueStore? _playValues;
     private readonly LayerNames? _layerNames;
     private EntityHeaderViewModel? _header;
+    private readonly Func<Vector2>? _uiScreenSize;
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
 
     /// <param name="schema">コンポーネントの一覧を <see cref="InspectorViewModelBuilder"/> で作るための型情報。</param>
     /// <param name="browser">コンポーネントのヘルプ（?）を開くブラウザ。null のときはヘルプを無効にする。</param>
     /// <param name="profiles">開いている Volume Profile の置き場。null のときは、Volume は型情報からの自動表示になる。</param>
     /// <param name="assets">アセット参照の欄が名前と選択リストを引く窓口。null のときは、名前を引けず、選択リストは None だけになる。</param>
+    /// <param name="uiScreenSize">UI を置く画面の大きさ（px）を答える。Rect Transform の編集が使う。null のときは、既定の大きさ。</param>
     /// <param name="prefabPathOfGuid">Prefab の GUID（32 桁）からプロジェクトのパスを引く。null のときは、Prefab の行の Select を押せない。</param>
     /// <param name="layerNames">Layer の一覧。null のときは、組み込みの 5 つだけになる。</param>
     public InspectorViewModel(
@@ -68,9 +71,11 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null,
         PlayValueStore? playValues = null, Func<string, string?>? prefabPathOfGuid = null,
         PrefabApplyRevert? prefabs = null, Func<string, InputManagerAssetDocument?>? inputManagerOpener = null,
+        Func<Vector2>? uiScreenSize = null,
         Func<string, PhysicsManagerAssetDocument?>? physicsManagerOpener = null,
         Func<string, PhysicsMaterialDocument?>? physicsMaterialOpener = null, LayerNames? layerNames = null)
     {
+        _uiScreenSize = uiScreenSize;
         _inputManagerOpener = inputManagerOpener;
         _physicsManagerOpener = physicsManagerOpener;
         _physicsMaterialOpener = physicsMaterialOpener;
@@ -495,7 +500,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         var context = new ComponentEditContext(
             _scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues, _prefabs,
-            _layerNames);
+            _uiScreenSize, _layerNames);
         return
         [
             .. entity.Components

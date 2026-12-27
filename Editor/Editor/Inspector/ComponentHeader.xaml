@@ -18,6 +18,7 @@
         <ResourceDictionary.MergedDictionaries>
             <local:FieldTemplates />
             <local:TransformEditor />
+            <local:RectTransformEditor />
             <volume:VolumeEditorView />
         </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />

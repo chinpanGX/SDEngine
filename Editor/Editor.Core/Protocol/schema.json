@@ -1,5 +1,5 @@
 {
-  "schemaHash": "b72cb0f9198b1430",
+  "schemaHash": "f86ea35af9362819",
   "builtinAssets": {
     "assets": [
       {
@@ -26,6 +26,11 @@
         "fileID": 4800000,
         "kind": "Shader",
         "name": "LitShader"
+      },
+      {
+        "fileID": 10102,
+        "kind": "Font",
+        "name": "DefaultFont"
       }
     ],
     "guid": "5d3e0000000000000000000000000001"
@@ -271,6 +276,82 @@
       "type": "CameraBrain"
     },
     {
+      "category": "UI",
+      "classId": 223,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {
+            "displayName": "Sort Order"
+          },
+          "name": "sortingOrder"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Canvas"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": "ConstantPixelSize",
+          "enum": "CanvasScaleMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "uiScaleMode"
+        },
+        {
+          "default": [
+            1920.0,
+            1080.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "referenceResolution",
+          "visibleIf": {
+            "field": "uiScaleMode",
+            "op": "==",
+            "value": "ScaleWithScreenSize"
+          }
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "displayName": "Match",
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "matchWidthOrHeight",
+          "visibleIf": {
+            "field": "uiScaleMode",
+            "op": "==",
+            "value": "ScaleWithScreenSize"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "CanvasScaler"
+    },
+    {
       "category": "Physics",
       "classId": 136,
       "fields": [
@@ -378,6 +459,188 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "EntityInfo"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {
+            "displayName": "Source Image"
+          },
+          "name": "sprite",
+          "ref": {
+            "assetType": "Texture",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "color"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "raycastTarget"
+        },
+        {
+          "default": "Simple",
+          "enum": "ImageType",
+          "ftype": "enum",
+          "meta": {
+            "displayName": "Image Type"
+          },
+          "name": "type"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "preserveAspect",
+          "visibleIf": {
+            "children": [
+              {
+                "field": "type",
+                "op": "in",
+                "value": [
+                  "Simple",
+                  "Filled"
+                ]
+              },
+              {
+                "field": "sprite",
+                "op": "!=",
+                "value": null
+              }
+            ],
+            "op": "and"
+          }
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "borderLeft",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Sliced"
+          }
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "borderBottom",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Sliced"
+          }
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "borderRight",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Sliced"
+          }
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "borderTop",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Sliced"
+          }
+        },
+        {
+          "default": "Radial360",
+          "enum": "ImageFillMethod",
+          "ftype": "enum",
+          "meta": {},
+          "name": "fillMethod",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Filled"
+          }
+        },
+        {
+          "default": "Bottom",
+          "enum": "ImageFillOrigin",
+          "ftype": "enum",
+          "meta": {},
+          "name": "fillOrigin",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Filled"
+          }
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "fillAmount",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Filled"
+          }
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "fillClockwise",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Filled"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Image"
     },
     {
       "category": "Rendering",
@@ -553,6 +816,60 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "MeshRenderer"
+    },
+    {
+      "category": "UI",
+      "classId": 224,
+      "fields": [
+        {
+          "default": [
+            0.5,
+            0.5
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "anchorMin"
+        },
+        {
+          "default": [
+            0.5,
+            0.5
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "anchorMax"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "anchoredPosition"
+        },
+        {
+          "default": [
+            100.0,
+            100.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "sizeDelta"
+        },
+        {
+          "default": [
+            0.5,
+            0.5
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "pivot"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "RectTransform"
     },
     {
       "category": "Rendering",
@@ -797,6 +1114,101 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "SphereCollider"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {
+            "multiline": true
+          },
+          "name": "text"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "font",
+          "ref": {
+            "assetType": "Font",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": 14.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "fontSize"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "color"
+        },
+        {
+          "default": "Left",
+          "enum": "TextHorizontalAlignment",
+          "ftype": "enum",
+          "meta": {},
+          "name": "horizontalAlignment"
+        },
+        {
+          "default": "Top",
+          "enum": "TextVerticalAlignment",
+          "ftype": "enum",
+          "meta": {},
+          "name": "verticalAlignment"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "wrap"
+        },
+        {
+          "default": "Overflow",
+          "enum": "TextOverflow",
+          "ftype": "enum",
+          "meta": {},
+          "name": "overflow"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "lineSpacing"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "raycastTarget"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Text"
     },
     {
       "category": "Transform",
@@ -1294,6 +1706,19 @@
       ]
     },
     {
+      "name": "CanvasScaleMode",
+      "values": [
+        {
+          "name": "ConstantPixelSize",
+          "value": 0
+        },
+        {
+          "name": "ScaleWithScreenSize",
+          "value": 1
+        }
+      ]
+    },
+    {
       "name": "CapsuleDirection",
       "values": [
         {
@@ -1606,6 +2031,61 @@
         {
           "name": "BadSession",
           "value": 2
+        }
+      ]
+    },
+    {
+      "name": "ImageFillMethod",
+      "values": [
+        {
+          "name": "Horizontal",
+          "value": 0
+        },
+        {
+          "name": "Vertical",
+          "value": 1
+        },
+        {
+          "name": "Radial360",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "name": "ImageFillOrigin",
+      "values": [
+        {
+          "name": "Bottom",
+          "value": 0
+        },
+        {
+          "name": "Right",
+          "value": 1
+        },
+        {
+          "name": "Top",
+          "value": 2
+        },
+        {
+          "name": "Left",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "ImageType",
+      "values": [
+        {
+          "name": "Simple",
+          "value": 0
+        },
+        {
+          "name": "Sliced",
+          "value": 1
+        },
+        {
+          "name": "Filled",
+          "value": 3
         }
       ]
     },
@@ -1959,6 +2439,57 @@
         {
           "name": "DocumentReload",
           "value": 9
+        }
+      ]
+    },
+    {
+      "name": "TextHorizontalAlignment",
+      "values": [
+        {
+          "name": "Left",
+          "value": 0
+        },
+        {
+          "name": "Center",
+          "value": 1
+        },
+        {
+          "name": "Right",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "TextOverflow",
+      "values": [
+        {
+          "name": "Overflow",
+          "value": 0
+        },
+        {
+          "name": "Truncate",
+          "value": 1
+        },
+        {
+          "name": "Ellipsis",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "TextVerticalAlignment",
+      "values": [
+        {
+          "name": "Top",
+          "value": 0
+        },
+        {
+          "name": "Middle",
+          "value": 1
+        },
+        {
+          "name": "Bottom",
+          "value": 2
         }
       ]
     },

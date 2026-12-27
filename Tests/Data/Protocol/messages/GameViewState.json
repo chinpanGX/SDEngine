@@ -1,0 +1,10 @@
+{
+  "kind": "evt",
+  "type": "GameViewState",
+  "body": {
+    "viewId": 1,
+    "mainCameraName": "Main Camera",
+    "screenWidth": 1280,
+    "screenHeight": 720
+  }
+}

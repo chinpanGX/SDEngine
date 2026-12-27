@@ -51,6 +51,15 @@ namespace SDEngine::Asset
         // 書きかけで読めなかったファイルは、読めるまで（上限あり）あとのフレームで読み直す。
         [[nodiscard]] std::span<ReloadedTexture> Update();
 
+        // 直近の Update で変わったフォント（.ttf、.otf）の GUID。次の Update まで有効。
+        // フォントのファイルか、その .meta の、追加、書き込み、名前の変更で入る。削除では入らない。
+        // フォントのファイルは開かない。読み直しは FontLibrary::Update が行う（フォルダの監視を 2
+        // つにしないため、ここで受ける）。
+        [[nodiscard]] std::span<const AssetGuid> GetChangedFonts() const noexcept
+        {
+            return this->changed_fonts;
+        }
+
         // 指紋が前回と同じで飛ばした回数（テスト用）。
         [[nodiscard]] uint32_t GetSkippedCount() const noexcept
         {
@@ -75,6 +84,7 @@ namespace SDEngine::Asset
         std::unordered_map<AssetGuid, uint64_t, AssetGuidHash> fingerprint_by_guid;
         std::vector<ReloadedTexture> reloaded;
         std::vector<Retry> retries;
+        std::vector<AssetGuid> changed_fonts;
         uint32_t skipped_count = 0;
     };
 }

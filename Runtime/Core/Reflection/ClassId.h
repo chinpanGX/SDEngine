@@ -22,6 +22,8 @@ namespace SDEngine
         SphereCollider = 135,
         CapsuleCollider = 136,
         ReflectionProbe = 215,
+        Canvas = 223,
+        RectTransform = 224,
         Script = 114,
     };
 }

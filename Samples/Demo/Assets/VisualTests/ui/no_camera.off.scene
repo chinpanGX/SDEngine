@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &-7804956956999370142
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 759869e1d6eb470893af390002d6ba62
+  m_Name: "GameObject"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -3128003308478775807}
+  - component: {fileID: 6850079953445076831}
+--- !u!4 &-3128003308478775807
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7804956956999370142}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -7295311720680936473}
+  m_Father: {fileID: 0}
+--- !u!223 &6850079953445076831
+Canvas:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7804956956999370142}
+  m_Enabled: 1
+  m_SortingOrder: 0
+--- !u!1 &-5541937277266204159
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c8651209b3564e4fb3171568a50d6a01
+  m_Name: "GameObject"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7295311720680936473}
+  - component: {fileID: 2223926112364899089}
+  - component: {fileID: -7036276690967324422}
+--- !u!4 &-7295311720680936473
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5541937277266204159}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -3128003308478775807}
+--- !u!114 &2223926112364899089
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5541937277266204159}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!224 &-7036276690967324422
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5541937277266204159}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 120, y: 270}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}

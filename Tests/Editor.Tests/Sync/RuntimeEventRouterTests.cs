@@ -60,6 +60,19 @@ public sealed class RuntimeEventRouterTests : IDisposable
         Assert.Equal(GizmoSpace.Local, begin.Space);
         Assert.Equal("000000000000000000000000000000b2", Assert.Single(begin.Entities).Guid);
         Assert.Equal(3, update!.Session);
+        AssertRect(Assert.Single(begin.Rects), 10, 200);
+        AssertRect(Assert.Single(update.Rects), 20, 220);
+    }
+
+    // 4 つの値が互いに違うので、フィールドを取り違えると落ちる。
+    private static void AssertRect(GizmoRectState rect, double anchoredX, double sizeX)
+    {
+        static double[] Read(System.Text.Json.Nodes.JsonNode? node) => [.. node!.AsArray().Select(value => value!.GetValue<double>())];
+        Assert.Equal("000000000000000000000000000000b2", rect.Guid);
+        Assert.Equal([0.25, 0.5], Read(rect.AnchorMin));
+        Assert.Equal([0.75, 1.0], Read(rect.AnchorMax));
+        Assert.Equal([anchoredX, -15.0], Read(rect.AnchoredPosition));
+        Assert.Equal([sizeX, 100.0], Read(rect.SizeDelta));
     }
 
     [Fact]

@@ -13,8 +13,10 @@
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/RenderView.h"
+#include "RenderPipeline/UI/UiRenderer.h"
 #include "Runtime/DemoRunStats.h"
 #include "Runtime/ScriptTimeOfDayFields.h"
+#include "Runtime/TestScenes/UiHandlesClient.h"
 #include "Scene/Camera.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/MainCamera.h"
@@ -76,6 +78,9 @@ namespace SDEngine::TestScenes
             }
             MoveDrawnCamera(this->scene, motion);
         }
+        // アップスケール中も、UI は内部解像度でなく出力の大きさに置く。
+        this->scene.SetUiScreenSize(this->options.ui_as_board ? Scene::UiScreenSize{}
+                                                              : Scene::UiScreenSize{this->width, this->height});
         if (this->request.fixed_delta)
         {
             float delta = static_cast<float>(*this->request.fixed_delta);
@@ -101,9 +106,20 @@ namespace SDEngine::TestScenes
         {
             this->system_runner->Run(this->scene, playing);
         }
-        if (this->extract.scene.meshes.empty() || !this->extract.scene.camera)
+        const bool has_camera = static_cast<bool>(this->extract.scene.camera);
+        if (this->extract.ui.IsEmpty())
         {
-            LogError("シーンから描くものを取り出せなかった（メッシュかカメラが無い）");
+            if (this->extract.scene.meshes.empty() || !has_camera)
+            {
+                LogError("シーンから描くものを取り出せなかった（メッシュかカメラが無い）");
+                return std::unexpected(E_FAIL);
+            }
+        }
+        // UI だけの絵には、シーンの色、モーションベクトル、後処理の入力が無い。
+        else if (!has_camera && (this->request.capture_motion_vectors || this->request.exposure_report ||
+                                 this->request.indirect_diffuse_frames > 0 || this->frame_statistics))
+        {
+            LogError("カメラが無いので、シーンの絵を読む検査を実行できない");
             return std::unexpected(E_FAIL);
         }
         return {};
@@ -134,6 +150,23 @@ namespace SDEngine::TestScenes
             [output](RenderGraph::RenderGraphContext& context) {
                 context.GetCommandList().ClearRenderTarget(context.GetTexture(output), DEFAULT_CLEAR_COLOR);
             });
+        if (!scene_pointer->camera && !this->extract.ui.IsEmpty())
+        {
+            RenderPipeline::RenderView ui_view;
+            ui_view.width = this->internal_size.x;
+            ui_view.height = this->internal_size.y;
+            if (this->upscaling)
+            {
+                ui_view.output_width = this->width;
+                ui_view.output_height = this->height;
+            }
+            ui_view.ui = &this->extract.ui;
+            // カメラが戻ったときに古い履歴を使わせないため、アンチエイリアスの種類によらず渡す。
+            ui_view.temporal_history = &this->view_history;
+            this->deferred->RenderUiOnly(this->graph, ui_view, *this->material_cache, output);
+            // 深度をクリアしていないので、Editor Overlay と ImGui は足さない。
+            return {};
+        }
         // 描画のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）。
         RenderPipeline::RenderView render_view =
             RenderPipeline::MakeRenderView(*scene_pointer, this->internal_size.x, this->internal_size.y, depth_pointer);
@@ -154,6 +187,14 @@ namespace SDEngine::TestScenes
         render_view.draw_mode = this->request.draw_mode;
         render_view.debug_view_mode = this->request.debug_view_mode;
         render_view.overlay_exposure_histogram = true; // ヘッドレスの最終出力にも重ねる
+        render_view.ui = &this->extract.ui;
+        Matrix4x4 ui_board;
+        if (this->options.ui_as_board && render_view.camera)
+        {
+            ui_board = RenderPipeline::MakeUiBoardMatrix(*render_view.camera, this->width, this->height,
+                                                         this->scene.GetUiScreenSize().height);
+            render_view.ui_pixel_to_clip = &ui_board;
+        }
         if (this->options.post_process_from_scene_volumes && render_view.camera && scene_pointer->camera)
         {
             const auto& eye = render_view.camera->position;
@@ -179,15 +220,17 @@ namespace SDEngine::TestScenes
                 "Editor Overlay", [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
                 [output, overlay_pointer, renderer_pointer, depth_pointer, library_pointer, scene_pointer, draw_volumes,
                  draw_outline](RenderGraph::RenderGraphContext& context) {
-                    const RenderPipeline::EditorOverlayOptions overlay_options{.draw_selection_outline = draw_outline,
-                                                                               .draw_volumes = draw_volumes};
-                    overlay_pointer->RenderOverlay(*scene_pointer, library_pointer->GetGpuModels(), *renderer_pointer,
-                                                   context.GetTexture(output), *depth_pointer, overlay_options);
+                    overlay_pointer->RenderOverlay(
+                        *scene_pointer, library_pointer->GetGpuModels(), *renderer_pointer, context.GetTexture(output),
+                        *depth_pointer, {.draw_selection_outline = draw_outline, .draw_volumes = draw_volumes});
                 });
+            RenderPipeline::IImGuiClient* client_pointer = GetUiHandlesClient(
+                this->ui_handles_client, this->options.ui_handles, this->scene, this->extract.selection);
             this->graph.AddPass(
                 "ImGui", [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
-                [output, overlay_pointer, scene_pointer](RenderGraph::RenderGraphContext& context) {
-                    overlay_pointer->RenderImGui(*scene_pointer, context.GetTexture(output), {});
+                [output, overlay_pointer, scene_pointer, client_pointer](RenderGraph::RenderGraphContext& context) {
+                    overlay_pointer->RenderImGui(*scene_pointer, context.GetTexture(output),
+                                                 {.imgui_client = client_pointer});
                 });
         }
         if (this->motion_readback)
@@ -245,6 +288,9 @@ namespace SDEngine::TestScenes
             {
                 return std::unexpected(uploaded.error());
             }
+            // 撮る画像に字の欠けを残さないよう、字がそろうまで待つ。失敗しても、文字が出ないだけで続ける
+            // （ログは、描画の側が出す）。
+            (void)this->deferred->PrepareUiGlyphs(this->extract.ui, RenderPipeline::GlyphWait::All);
             Rhi::CommandList& commands = this->frames->GetCommandList();
             // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る。
             if (const auto captured = this->deferred->CaptureReflectionProbes(

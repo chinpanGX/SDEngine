@@ -110,4 +110,27 @@ $normalPixels = foreach ($y in 0..63) {
     }
 }
 Write-Png (Join-Path $directory '../../../Samples/Demo/Assets/VisualTests/Data/Material/Visual/pbr_normal_waves.png') 64 64 ([byte[]]$normalPixels)
+# ゲーム内 UI の Image の項目用。どちらも 64x64、不透明。
+# ui_quad は 32x32 の 4 色（左上から赤、緑、青、白）。上下と左右の取り違えが色で分かる。
+$quadPixels = foreach ($y in 0..63) {
+    foreach ($x in 0..63) {
+        [byte]$(if (($x -lt 32) -eq ($y -lt 32)) { 255 } else { 0 })
+        [byte]$(if ($x -ge 32) { 255 } else { 0 })
+        [byte]$(if ($y -ge 32) { 255 } else { 0 })
+        [byte]255
+    }
+}
+Write-Png (Join-Path $directory '../../../Samples/Demo/Assets/VisualTests/Data/Material/Visual/ui_quad.png') 64 64 ([byte[]]$quadPixels)
+# ui_frame は Sliced 用。境界は左 8、下 12、右 16、上 20。四隅が赤、辺が緑、中央が灰。
+$framePixels = foreach ($y in 0..63) {
+    foreach ($x in 0..63) {
+        $side = ($x -lt 8) -or ($x -ge 48)
+        $cap = ($y -lt 20) -or ($y -ge 52)
+        if ($side -and $cap) { [byte]255; [byte]0; [byte]0 }
+        elseif ($side -or $cap) { [byte]0; [byte]255; [byte]0 }
+        else { [byte]64; [byte]64; [byte]64 }
+        [byte]255
+    }
+}
+Write-Png (Join-Path $directory '../../../Samples/Demo/Assets/VisualTests/Data/Material/Visual/ui_frame.png') 64 64 ([byte[]]$framePixels)
 Write-Host 'known_2x2.png と known_4x4_mips.dds を作った'

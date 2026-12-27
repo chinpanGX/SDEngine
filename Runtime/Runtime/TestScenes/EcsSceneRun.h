@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "Asset/AssetRegistry.h"
+#include "Asset/Font/FontLibrary.h"
 #include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
@@ -66,6 +67,11 @@ namespace SDEngine::TestScenes
         std::string_view extra_repo_asset_folder;
         // true なら、--editor-overlay が無くても、エディタ用の表示を描く。
         bool always_editor_overlay = false;
+        // true なら、UI を画面に重ねず、Scene View と同じに、板として 3D 空間に出す。UI の画面の大きさは
+        // 1920×1080 に固定する。--editor-overlay では切り替えない（ヒープの確保の計測も、その印を使うため）。
+        bool ui_as_board = false;
+        // true なら、Scene View と同じ UI の枠とつまみを描く（エディタ用の表示を描くときだけ）。
+        bool ui_handles = false;
         // 選ぶエンティティの GUID（--editor-overlay の値が無いときの既定）。指す配列は、呼ぶ側が static constexpr
         // で持つ。
         std::span<const std::string_view> default_selections;
@@ -141,6 +147,8 @@ namespace SDEngine::TestScenes
         // 相対のパス（Volume Profile、Render Pipeline Asset）を引く根。
         std::filesystem::path repo_root;
         Asset::AssetRegistry registry;
+        // Text のフォントを引く。registry を参照するので、それより後に宣言して先に壊す。
+        std::optional<Asset::FontLibrary> font_library;
         Scene::Scene scene;
         std::optional<Scene::SystemRunner> system_runner;
         RenderExtractContext& extract;
@@ -163,6 +171,8 @@ namespace SDEngine::TestScenes
         // エディタ用の表示の選択マスクと ID バッファを描く（Editor Overlay のときだけ）。
         std::unique_ptr<RenderPipeline::EditorMeshRenderer> renderer;
         std::unique_ptr<RenderPipeline::EditorOverlay> overlay;
+        // UI の枠とつまみを、ImGui のフレームに足すもの（ui_handles のときだけ作る）。
+        std::unique_ptr<RenderPipeline::IImGuiClient> ui_handles_client;
         std::unique_ptr<Rhi::Texture> target;
         std::unique_ptr<Rhi::Texture> depth;
         std::unique_ptr<Rhi::ReadbackBuffer> readback;

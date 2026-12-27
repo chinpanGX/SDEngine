@@ -18,6 +18,7 @@
 #include "RenderPipeline/RenderScene.h"
 #include "Runtime/ModelLibrary.h"
 #include "Scene/SceneHolder.h"
+#include "Scene/UI/UiScreenSize.h"
 
 namespace SDEngine::App
 {
@@ -56,6 +57,7 @@ namespace SDEngine::App
         std::optional<RenderPipeline::RenderCamera> game_camera;
         // エディタに送り済みのメインカメラの名前。Game View の子ウィンドウが新しく繋がったときも送り直す。
         std::string sent_main_camera_name;
+        Scene::UiScreenSize sent_ui_screen_size;
         bool game_state_sent = false;
     };
 

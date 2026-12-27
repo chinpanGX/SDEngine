@@ -12,6 +12,8 @@ namespace SDEngine::TestScenes
     Result<TestSceneImage> RenderOverlayScene(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderColliderGizmo(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderColliderGizmoOff(Rhi::Device& device, const TestSceneRequest& request);
+    Result<TestSceneImage> RenderUiSceneViewOff(Rhi::Device& device, const TestSceneRequest& request);
+    Result<TestSceneImage> RenderUiSceneView(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderPlacementScene(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderPrimitives(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderFurnace(Rhi::Device& device, const TestSceneRequest& request);

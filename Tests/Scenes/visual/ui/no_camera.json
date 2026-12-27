@@ -1,0 +1,15 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/no_camera.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/no_camera.on.scene"}
+  ],
+  "responses": [
+    {"region": "screen_center", "metric": "edge_pixel_count", "order": ["off", "on"], "expect": "within"},
+    {"region": "screen_center", "metric": "luminance_mean", "order": ["off", "on"], "expect": "within"},
+    {"region": "no_camera_image", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "no_camera_image", "metric": "red_green_ratio", "order": ["off", "on"]},
+    {"regions": ["screen_center", "no_camera_image"], "metric": "luminance_mean", "order": ["on", "on"]}
+  ]
+}

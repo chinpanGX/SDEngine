@@ -150,6 +150,54 @@ public sealed class GameViewViewModelTests
         Assert.Equal(600, viewModel.HostHeight);
     }
 
+    private static void SendScreenSize(FakeRuntimeChannel channel, int width, int height)
+    {
+        channel.RaiseMessage(Envelope.Create(
+            EnvelopeKind.Event, GameViewState.MessageType,
+            new GameViewState { ViewId = 1, MainCameraName = "Main Camera", ScreenWidth = width, ScreenHeight = height }));
+    }
+
+    [Fact]
+    public void Ui_screen_size_is_1920x1080_before_the_first_state()
+    {
+        var viewModel = new GameViewViewModel(new FakeRuntimeChannel(connected: true));
+
+        Assert.Equal(new System.Numerics.Vector2(1920, 1080), GameViewViewModel.DefaultUiScreenSize);
+        Assert.Equal(new System.Numerics.Vector2(1920, 1080), viewModel.UiScreenSize);
+    }
+
+    [Fact]
+    public void Ui_screen_size_follows_the_state_and_ignores_empty_sizes()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var viewModel = new GameViewViewModel(channel);
+
+        SendScreenSize(channel, 1280, 720);
+        Assert.Equal(new System.Numerics.Vector2(1280, 720), viewModel.UiScreenSize);
+
+        SendScreenSize(channel, 0, 720);
+        Assert.Equal(new System.Numerics.Vector2(1280, 720), viewModel.UiScreenSize);
+
+        SendScreenSize(channel, 1280, -1);
+        Assert.Equal(new System.Numerics.Vector2(1280, 720), viewModel.UiScreenSize);
+
+        SendScreenSize(channel, 800, 450);
+        Assert.Equal(new System.Numerics.Vector2(800, 450), viewModel.UiScreenSize);
+        Assert.Equal("Main Camera", viewModel.CameraText);
+    }
+
+    [Fact]
+    public void Ui_screen_size_is_kept_after_disconnect()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var viewModel = new GameViewViewModel(channel);
+        SendScreenSize(channel, 1280, 720);
+
+        channel.RaiseDisconnected();
+
+        Assert.Equal(new System.Numerics.Vector2(1280, 720), viewModel.UiScreenSize);
+    }
+
     [Fact]
     public void Camera_field_shows_the_main_camera_name_or_none()
     {

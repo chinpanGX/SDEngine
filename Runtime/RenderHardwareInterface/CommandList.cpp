@@ -22,7 +22,8 @@ namespace SDEngine::RenderHardwareInterface
     namespace
     {
         void RecordCopyToTexture(ID3D12GraphicsCommandList& list, ID3D12Resource& source, uint64_t source_offset,
-                                 Texture& texture, uint32_t subresource, const SubresourceFootprint& footprint)
+                                 Texture& texture, uint32_t subresource, const SubresourceFootprint& footprint,
+                                 uint32_t x, uint32_t y)
         {
             Check(source_offset % D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT == 0,
                   "アップロードの場所の offset が 512 バイトの境目でない");
@@ -42,7 +43,7 @@ namespace SDEngine::RenderHardwareInterface
             from.PlacedFootprint.Footprint.Height = footprint.height;
             from.PlacedFootprint.Footprint.Depth = 1;
             from.PlacedFootprint.Footprint.RowPitch = footprint.row_pitch;
-            list.CopyTextureRegion(&destination, 0, 0, 0, &from, nullptr);
+            list.CopyTextureRegion(&destination, x, y, 0, &from, nullptr);
         }
     }
 
@@ -843,17 +844,19 @@ namespace SDEngine::RenderHardwareInterface
     }
 
     void CommandList::CopyBufferToTexture(const Buffer& buffer, uint64_t offset, Texture& texture, uint32_t subresource,
-                                          const SubresourceFootprint& footprint)
+                                          const SubresourceFootprint& footprint, uint32_t x, uint32_t y)
     {
         this->Transition(texture, D3D12_RESOURCE_STATE_COPY_DEST);
-        RecordCopyToTexture(*this->list.Get(), *buffer.GetResource(), offset, texture, subresource, footprint);
+        RecordCopyToTexture(*this->list.Get(), *buffer.GetResource(), offset, texture, subresource, footprint, x, y);
     }
 
     void CommandList::CopyUploadToTexture(const UploadRingBuffer& ring, const UploadAllocation& allocation,
-                                          Texture& texture, uint32_t subresource, const SubresourceFootprint& footprint)
+                                          Texture& texture, uint32_t subresource, const SubresourceFootprint& footprint,
+                                          uint32_t x, uint32_t y)
     {
         this->Transition(texture, D3D12_RESOURCE_STATE_COPY_DEST);
-        RecordCopyToTexture(*this->list.Get(), *ring.GetResource(), allocation.offset, texture, subresource, footprint);
+        RecordCopyToTexture(*this->list.Get(), *ring.GetResource(), allocation.offset, texture, subresource, footprint,
+                            x, y);
     }
 
     namespace

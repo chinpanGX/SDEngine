@@ -49,7 +49,7 @@ Runtime/                      C++。層の役割は §3
   SDEngine/                   SDEngine.dll のプロジェクト。層の静的ライブラリをまとめる
   Runtime/                    Runtime.exe。main と組み立てだけ
   Shaders/                    HLSL。ビルドで Build/bin/<構成>/Shaders/ にコピーし、ホットリロードはここを見張る
-  Resources/                  エンジンが使うデータ（ポストプロセスのテクスチャなど）
+  Resources/                  エンジンが使うデータ（ポストプロセスのテクスチャ、内蔵のフォントなど）
 Editor/
   Editor/                     Editor.exe（WPF）。画面だけ。機能ごとのフォルダに分ける。Fonts/ に同梱のフォントとアイコン
   Editor.Core/                クラスライブラリ。ViewModel、コマンド、Undo、メッセージ。機能ごとのフォルダは Editor と同じ

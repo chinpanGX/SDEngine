@@ -6,7 +6,10 @@ using SDEngine.Editor.Core.Schema;
 namespace SDEngine.Editor.Core.Hierarchy;
 
 /// <summary>作成メニューの 1 項目が作るエンティティの型: 項目の識別子、作るエンティティの名前、コンポーネントの組を作る関数。</summary>
-public sealed record EntityTemplate(string Key, string Name, Func<SchemaDocument, IReadOnlyList<ComponentData>> Build);
+/// <param name="IsUi">UI の項目。注視点に置くと Z がずれて Canvas の板から離れるので、位置を入れない。</param>
+/// <param name="NeedsCanvas">Canvas の子孫でないと描かれない項目。親の決め方は <see cref="EntityCreator"/>。</param>
+public sealed record EntityTemplate(
+    string Key, string Name, Func<SchemaDocument, IReadOnlyList<ComponentData>> Build, bool IsUi = false, bool NeedsCanvas = false);
 
 /// <summary>
 /// 項目ごとの名前とコンポーネントの組。名前は Unity と同じ。値は型情報の既定値で、項目の種類を決めるフィールドだけを変える。
@@ -29,6 +32,11 @@ public static class EntityTemplates
         new("GlobalVolume", "Global Volume", schema => Volume(schema, "Global Volume", "Global", "Box")),
         new("BoxVolume", "Box Volume", schema => Volume(schema, "Box Volume", "Local", "Box")),
         new("SphereVolume", "Sphere Volume", schema => Volume(schema, "Sphere Volume", "Local", "Sphere")),
+        new("Canvas", "Canvas", schema => [
+            .. Ui(schema, "Canvas"), ComponentData.CreateDefault(schema, "Canvas"), ComponentData.CreateDefault(schema, "CanvasScaler"),
+        ], IsUi: true),
+        new("Image", "Image", schema => [.. Ui(schema, "Image"), ComponentData.CreateDefault(schema, "Image")], IsUi: true, NeedsCanvas: true),
+        new("Text", "Text", Text, IsUi: true, NeedsCanvas: true),
     ];
 
     public static IReadOnlyList<EntityTemplate> All => Templates;
@@ -81,6 +89,22 @@ public static class EntityTemplates
         volume.Set("mode", JsonValue.Create(mode));
         volume.Set("shape", JsonValue.Create(shape));
         components.Add(volume);
+        return components;
+    }
+
+    private static List<ComponentData> Ui(SchemaDocument schema, string name)
+    {
+        return [.. Basic(schema, name), ComponentData.CreateDefault(schema, RectTransformView.TypeName)];
+    }
+
+    // 大きさと文字列は Unity と同じ。既定の空の文字列のままだと、作っても画面に何も出ない。
+    private static List<ComponentData> Text(SchemaDocument schema)
+    {
+        var components = Ui(schema, "Text");
+        components[^1].Set(RectTransformView.SizeDeltaField, new JsonArray(160f, 30f));
+        var text = ComponentData.CreateDefault(schema, "Text");
+        text.Set("text", JsonValue.Create("New Text"));
+        components.Add(text);
         return components;
     }
 }

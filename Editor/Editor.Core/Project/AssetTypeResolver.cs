@@ -11,6 +11,7 @@ public static class AssetTypeResolver
     public const string Texture2D = "Texture2D";
     public const string Vrm = "VRM";
     public const string AnimationClip = "AnimationClip";
+    public const string Font = "Font";
     public const string Scene = "Scene";
     public const string Prefab = "Prefab";
 
@@ -29,7 +30,8 @@ public static class AssetTypeResolver
     /// <see cref="Mesh"/> のほかは、<see cref="ByExtension"/> に拡張子がある。
     /// </summary>
     public static IReadOnlyList<string> KnownTypes { get; } =
-        [Scene, Prefab, VolumeProfile, Material, RenderPipelineAsset, Texture2D, Model, Mesh, Vrm, AnimationClip, Script, AssemblyDefinition, PhysicsMaterial];
+        [Scene, Prefab, VolumeProfile, Material, RenderPipelineAsset, Texture2D, Model, Mesh, Vrm, AnimationClip, Font, Script,
+         AssemblyDefinition, PhysicsMaterial];
 
     private static readonly Dictionary<string, string> ByExtension = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -48,6 +50,8 @@ public static class AssetTypeResolver
         [".cpp"] = Script,
         [".h"] = Script,
         [".asmdef"] = AssemblyDefinition,
+        [".ttf"] = Font,
+        [".otf"] = Font,
         [".physicMaterial"] = PhysicsMaterial,
     };
 

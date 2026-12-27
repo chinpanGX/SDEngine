@@ -86,6 +86,7 @@
     <ClCompile Include="ScriptTestPlayContext.cpp" />
     <ClCompile Include="TestScenes.cpp" />
     <ClCompile Include="TestScenes\BasicScenes.cpp" />
+    <ClCompile Include="TestScenes\UiGlyphScene.cpp" />
     <ClCompile Include="TestScenes\EcsSceneFrame.cpp" />
     <ClCompile Include="TestScenes\EcsSceneLoad.cpp" />
     <ClCompile Include="TestScenes\EcsSceneResult.cpp" />
@@ -102,6 +103,8 @@
     <ClCompile Include="LatencyMeasurement.cpp" />
     <ClCompile Include="ColliderGizmoExtract.cpp" />
     <ClCompile Include="RenderExtractSystem.cpp" />
+    <ClCompile Include="UiExtractSystem.cpp" />
+    <ClCompile Include="UiTextCache.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="App\AppCommon.cpp" />
     <ClCompile Include="App\EditorConnection.cpp" />
@@ -122,6 +125,7 @@
     <ClCompile Include="App\PlayerAssets.cpp" />
     <ClCompile Include="App\PlayerInput.cpp" />
     <ClCompile Include="App\FrameContent.cpp" />
+    <ClCompile Include="App\UiRecord.cpp" />
     <ClCompile Include="App\SceneViewTools.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -150,6 +154,7 @@
     <ClInclude Include="App\PlayerAssets.h" />
     <ClInclude Include="App\PlayerInput.h" />
     <ClInclude Include="App\FrameContent.h" />
+    <ClInclude Include="App\UiRecord.h" />
     <ClInclude Include="App\SceneViewTools.h" />
     <ClInclude Include="App\SceneView.h" />
     <ClInclude Include="ExitCodes.h" />
@@ -163,8 +168,10 @@
     <ClInclude Include="ScriptTestPlayContext.h" />
     <ClInclude Include="TestScenes.h" />
     <ClInclude Include="TestScenes\BasicScenes.h" />
+    <ClInclude Include="TestScenes\UiGlyphScene.h" />
     <ClInclude Include="TestScenes\EcsSceneRun.h" />
     <ClInclude Include="TestScenes\EcsScenes.h" />
+    <ClInclude Include="TestScenes\UiHandlesClient.h" />
     <ClInclude Include="TestScenes\SceneReadback.h" />
     <ClInclude Include="TestScenes\TestSceneCommon.h" />
     <ClInclude Include="VolumeInputBuilder.h" />
@@ -175,6 +182,8 @@
     <ClInclude Include="ColliderGizmoExtract.h" />
     <ClInclude Include="App\GameViewRecord.h" />
     <ClInclude Include="RenderExtractSystem.h" />
+    <ClInclude Include="UiExtractSystem.h" />
+    <ClInclude Include="UiTextCache.h" />
     <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
@@ -192,10 +201,14 @@
     <ScreenSpaceShader Include="$(SDRoot)Runtime/Shaders/ScreenSpace/*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
     <DebugShader Include="$(SDRoot)Runtime/Shaders/Debug/*.hlsl" />
+    <UiShader Include="$(SDRoot)Runtime/Shaders/UI/*.hlsl;$(SDRoot)Runtime/Shaders/UI/*.hlsli" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
     <!-- 同梱するデータ（Film Grain のノイズ。FR-PP-02）。exe の隣の Resources/ に、フォルダの形のまま置く -->
     <BundledResource Include="$(SDRoot)Runtime\Resources\**\*.png" />
+    <!-- 内蔵のフォントと、その権利の文書。** は省かない。写し先は %(RecursiveDir) で作るので、省くと Resources/ の直下に写る -->
+    <BundledResource Include="$(SDRoot)Runtime\Resources\**\*.ttf" />
+    <BundledResource Include="$(SDRoot)Runtime\Resources\**\*.txt" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
@@ -206,6 +219,7 @@
     <Copy SourceFiles="@(UpscaleShader)" DestinationFolder="$(OutDir)Shaders/Upscale" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ScreenSpaceShader)" DestinationFolder="$(OutDir)Shaders/ScreenSpace" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(DebugShader)" DestinationFolder="$(OutDir)Shaders/Debug" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(UiShader)" DestinationFolder="$(OutDir)Shaders/UI" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(BundledResource)" DestinationFiles="@(BundledResource->'$(OutDir)Resources\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
