@@ -107,7 +107,9 @@
     <ClCompile Include="Physics\PhysicsMaterialProvider.cpp" />
     <ClCompile Include="Physics\PhysicsScene.cpp" />
     <ClCompile Include="Physics\PhysicsSystem.cpp" />
+    <ClCompile Include="Physics\PoseInterpolation.cpp" />
     <ClCompile Include="Physics\Rigidbody.cpp" />
+    <ClCompile Include="Physics\RigidbodyInterpolationSystem.cpp" />
     <ClCompile Include="Physics\SphereCollider.cpp" />
     <ClCompile Include="PhysicsSettings.cpp" />
     <ClCompile Include="SettingsFileWatcher.cpp" />
@@ -183,7 +185,9 @@
     <ClInclude Include="Physics\PhysicsMaterialProvider.h" />
     <ClInclude Include="Physics\PhysicsScene.h" />
     <ClInclude Include="Physics\PhysicsSystem.h" />
+    <ClInclude Include="Physics\PoseInterpolation.h" />
     <ClInclude Include="Physics\Rigidbody.h" />
+    <ClInclude Include="Physics\RigidbodyInterpolationSystem.h" />
     <ClInclude Include="Physics\SphereCollider.h" />
     <ClInclude Include="PhysicsSettings.h" />
     <ClInclude Include="SettingsFileWatcher.h" />

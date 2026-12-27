@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <DirectXMath.h>
@@ -141,8 +142,9 @@ namespace SDEngine::Tests
     class PhysicsTestScene
     {
       public:
-        PhysicsTestScene()
-            : schedule(Scene::BuildSchedule(Scene::SystemRegistry::Get().GetSystems())),
+        // extra_systems は、登録済みのシステムに足すテスト用のシステム。
+        explicit PhysicsTestScene(std::vector<Scene::SystemDesc> extra_systems = {})
+            : schedule(Scene::BuildSchedule(AddRegisteredSystems(std::move(extra_systems)))),
               scene(std::make_unique<Scene::Scene>())
         {
             REQUIRE(this->schedule.has_value());
@@ -150,8 +152,7 @@ namespace SDEngine::Tests
         }
 
         [[nodiscard]] Scene::Entity Create(const std::string& name, const Vector3& position,
-                                           const Quaternion& rotation = {},
-                                           const Vector3& scale = {1.0f, 1.0f, 1.0f})
+                                           const Quaternion& rotation = {}, const Vector3& scale = {1.0f, 1.0f, 1.0f})
         {
             std::array<uint8_t, Guid::BYTE_COUNT> bytes{};
             ++this->next_guid;
@@ -198,12 +199,17 @@ namespace SDEngine::Tests
         {
             for (int index = 0; index < count; ++index)
             {
-                this->scheduler.BeginFrame();
-                this->runner->Run(*this->scene,
-                                  Scene::FrameAdvance{.run_play_only = true, .restarts_play = !this->has_run},
-                                  PHYSICS_STEP_SECONDS);
-                this->has_run = true;
+                this->RunFrame(PHYSICS_STEP_SECONDS);
             }
+        }
+
+        // 経過時間が seconds の 1 フレームを、再生中として回す。刻む回数は、ためた時間で決まる。
+        void RunFrame(float seconds)
+        {
+            this->scheduler.BeginFrame();
+            this->runner->Run(*this->scene, Scene::FrameAdvance{.run_play_only = true, .restarts_play = !this->has_run},
+                              seconds);
+            this->has_run = true;
         }
 
         // 親をたどって求めたワールドの行列。
@@ -277,6 +283,13 @@ namespace SDEngine::Tests
         }
 
       private:
+        [[nodiscard]] static std::vector<Scene::SystemDesc> AddRegisteredSystems(std::vector<Scene::SystemDesc> systems)
+        {
+            const auto registered = Scene::SystemRegistry::Get().GetSystems();
+            systems.insert(systems.end(), registered.begin(), registered.end());
+            return systems;
+        }
+
         TaskScheduler scheduler;
         decltype(Scene::BuildSchedule(Scene::SystemRegistry::Get().GetSystems())) schedule;
         std::unique_ptr<Scene::Scene> scene;

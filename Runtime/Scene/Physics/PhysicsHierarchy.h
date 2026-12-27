@@ -10,6 +10,7 @@
 #include "Core/Reflection/ValueTypes.h"
 #include "Physics/PhysicsBody.h"
 #include "Scene/Entity.h"
+#include "Scene/Transform.h"
 
 namespace SDEngine::Scene
 {
@@ -28,7 +29,10 @@ namespace SDEngine::Scene
     // 階層の 1 つのエンティティ。並びは、根から深さ優先で、Children の順。親は、いつも自分より前にある。
     struct PhysicsNode
     {
+        // 並びは次の刻みまで持つ。そのあいだに消えたエンティティは IsValid で分かる。
         Entity entity;
+        // エンティティが消えたあとも読めるように、写しを持つ。
+        Guid guid;
         // 親の添字。根は -1。
         int32_t parent = -1;
         // TransformSystem と同じ計算のワールドの行列。
@@ -51,6 +55,13 @@ namespace SDEngine::Scene
         PhysicsProblem rigidbody_problem = PhysicsProblem::None;
         // 1 刻みの終わりに、自分か祖先の Transform を書き直したか。
         bool is_dirty = false;
+        // 姿勢を求めたときの Transform の写し。Transform が無ければ変換なし。
+        Transform local;
+        // このフレームに見せるワールドの行列と回転。補間を書くときだけ使う。
+        DirectX::XMFLOAT4X4 display_matrix{};
+        Quaternion display_rotation;
+        // display_matrix が、最後の刻みの world と違うか。
+        bool is_displaced = false;
     };
 
     // 階層を 1 回回り、ワールドの姿勢と持ち主の体を求める。
@@ -67,6 +78,15 @@ namespace SDEngine::Scene
 
         // ワールドの姿勢を、親から見た値に直して Transform に書く。拡大は変えない。Transform が無ければ何もしない。
         void WriteLocalPose(uint32_t index, const Physics::BodyPose& world_pose);
+
+        // 見せる姿勢を、最後の刻みの姿勢に戻す。
+        void ResetDisplayPose(uint32_t index);
+
+        // 親の見せる姿勢の下で、ローカルの位置と回転が local_pose のときの、見せる姿勢を求める。拡大は最後の刻みの値。
+        void SetDisplayPose(uint32_t index, const Physics::BodyPose& local_pose);
+
+        // ワールドの姿勢を、親の見せる姿勢から見たローカルの位置と回転に直す。
+        [[nodiscard]] Physics::BodyPose ToDisplayLocalPose(uint32_t index, const Physics::BodyPose& world_pose) const;
 
         // 体に渡すワールドの姿勢。
         [[nodiscard]] Physics::BodyPose GetWorldPose(uint32_t index) const;
