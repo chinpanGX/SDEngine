@@ -194,6 +194,7 @@ try {
 #include "Scene/KeyCode.h"
 #include "Scene/NamedFieldAccess.h"
 #include "Scene/System.h"
+#include "Scene/UI/UiContentProvider.h"
 #include "Scene/SystemRegistry.h"
 
 namespace PlayerCheck
@@ -202,6 +203,7 @@ namespace PlayerCheck
     {
         bool found_mesh = false;
         bool found_animation_provider = false;
+        bool found_ui_content_provider = false;
         std::vector<SDEngine::Guid> stack;
 
         void Update(SDEngine::Scene::SystemContext& context) override
@@ -216,6 +218,11 @@ namespace PlayerCheck
             {
                 SDEngine::LogInfo("PlayerCheckSystem found animation provider");
                 this->found_animation_provider = true;
+            }
+            if (!this->found_ui_content_provider && SDEngine::Scene::GetUiContentProvider() != nullptr)
+            {
+                SDEngine::LogInfo("PlayerCheckSystem found ui content provider");
+                this->found_ui_content_provider = true;
             }
             if (SDEngine::Scene::Input(context.play_input).GetKeyDown(SDEngine::Scene::KeyCode::A))
             {
@@ -284,6 +291,7 @@ namespace PlayerCheckTests
     Assert-LineCount 'main' $lines $LOADED 1
     Assert-LineCount 'main' $lines 'PlayerCheckSystem found mesh' 1
     Assert-LineCount 'main' $lines 'PlayerCheckSystem found animation provider' 1
+    Assert-LineCount 'main' $lines 'PlayerCheckSystem found ui content provider' 1
     Assert-LineCount 'main' $lines 'プレイヤー: Volume Profile を読めない: Assets/Settings/broken.volumeprofile' 1
     Assert-LineCount 'main' $lines $NO_CAMERA 0
     Assert-LineCount 'main' $lines 'PlayerCheckTestSystem loaded' 0

@@ -79,5 +79,16 @@
   "slider_right_to_left_handle": {"x": 267, "y": 122, "width": 2, "height": 116},
   "slider_bottom_to_top_handle": {"x": 376, "y": 207, "width": 82, "height": 2},
   "slider_top_to_bottom_handle": {"x": 536, "y": 151, "width": 82, "height": 2},
-  "slider_handle_over_fill": {"x": 47, "y": 122, "width": 2, "height": 116}
+  "slider_handle_over_fill": {"x": 47, "y": 122, "width": 2, "height": 116},
+  "h_left": {"x": 35, "y": 45, "width": 60, "height": 90},
+  "h_right": {"x": 225, "y": 45, "width": 55, "height": 90},
+  "h_middle": {"x": 130, "y": 50, "width": 60, "height": 80},
+  "h_gap": {"x": 112, "y": 50, "width": 6, "height": 80},
+  "v_top": {"x": 540, "y": 44, "width": 60, "height": 18},
+  "v_bottom": {"x": 540, "y": 118, "width": 60, "height": 18},
+  "v_gap": {"x": 440, "y": 69, "width": 80, "height": 5},
+  "nested_top_left": {"x": 30, "y": 205, "width": 200, "height": 50},
+  "nested_bottom_right": {"x": 400, "y": 285, "width": 200, "height": 50},
+  "nested_gap": {"x": 280, "y": 267, "width": 30, "height": 6},
+  "content_image": {"x": 160, "y": 160, "width": 25, "height": 30}
 }

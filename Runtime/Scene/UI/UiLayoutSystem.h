@@ -10,12 +10,14 @@
 #include "Scene/Entity.h"
 #include "Scene/System.h"
 #include "Scene/UI/UiLayoutResult.h"
+#include "Scene/UI/UiLayoutStages.h"
 
 namespace SDEngine::Scene
 {
     class Scene;
 
-    // Canvas、Canvas Scaler、Rect Transform から、UI の四角とワールド行列を求めて UiLayoutResult に書く。
+    // Canvas、Canvas Scaler、Rect Transform、Layout Group から、UI の四角とワールド行列を求めて UiLayoutResult に書く。
+    // Layout Group の結果も UiLayoutResult だけに書く。Rect Transform は変えない。
     // Transform は変えない。画面の大きさは Scene::GetUiScreenSize を読む。
     // 走査用の入れ物はメンバに持って使い回し、定常状態ではヒープを確保しない。
     class UiLayoutSystem final : public ISystem
@@ -40,12 +42,11 @@ namespace SDEngine::Scene
             bool parents_active = true;
         };
 
-        struct LayoutNode
+        struct PendingNode
         {
             Guid guid;
-            UiRect parent_rect;
-            DirectX::XMFLOAT4X4 parent_world;
-            bool parents_active = true;
+            // nodes の添字。
+            uint32_t parent = 0;
         };
 
         struct LayoutValues
@@ -58,12 +59,16 @@ namespace SDEngine::Scene
 
         void CollectRootCanvases(Scene& scene);
         void LayoutCanvas(Scene& scene, const RootCanvas& root);
+        // 根の Canvas の下を前順で nodes に積む。Layout Group が 1 つでもあれば真。
+        bool CollectNodes(Scene& scene, Entity canvas_entity);
         void WriteResult(Entity entity, const LayoutValues& values);
         void RemoveStaleResults(Scene& scene);
 
         std::vector<WalkNode> walk_stack;
         std::vector<RootCanvas> root_canvases;
-        std::vector<LayoutNode> layout_stack;
+        std::vector<PendingNode> layout_stack;
+        std::vector<UiLayoutNode> nodes;
+        UiLayoutScratch scratch;
         std::vector<Guid> stale;
         // 子孫の Canvas の警告を、エンティティごとに 1 回にするため。
         std::unordered_set<Guid, GuidHash> warned_canvases;

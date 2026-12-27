@@ -41,6 +41,7 @@
 #include "Runtime/AnimationLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Runtime/UiContentLibrary.h"
 #include "Runtime/TestScenes.h"
 #include "Runtime/TestScenes/TestSceneCommon.h"
 #include "Scene/PlayInput.h"
@@ -150,6 +151,8 @@ namespace SDEngine::TestScenes
         Asset::AssetRegistry registry;
         // Text のフォントを引く。registry を参照するので、それより後に宣言して先に壊す。
         std::optional<Asset::FontLibrary> font_library;
+        // Layout Group に、Text と Image の望ましい大きさを返す。font_library を参照するので、それより後に宣言する。
+        std::optional<UiContentLibrary> ui_content;
         Scene::Scene scene;
         std::optional<Scene::SystemRunner> system_runner;
         // options.play_events があるときだけ、システムに渡す。

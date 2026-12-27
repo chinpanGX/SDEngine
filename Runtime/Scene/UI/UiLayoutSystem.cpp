@@ -15,6 +15,8 @@
 #include "Scene/TransformMath.h"
 #include "Scene/UI/Canvas.h"
 #include "Scene/UI/CanvasScaler.h"
+#include "Scene/UI/LayoutElement.h"
+#include "Scene/UI/LayoutGroup.h"
 #include "Scene/UI/RectTransform.h"
 #include "Scene/UI/UiDrivenAnchors.h"
 #include "Scene/UI/UiLayoutMath.h"
@@ -90,6 +92,9 @@ namespace SDEngine::Scene
         this->layout_stack.reserve(entity_count);
         this->stale.clear();
         this->stale.reserve(entity_count);
+        this->nodes.clear();
+        this->nodes.reserve(entity_count);
+        this->scratch.Reserve(entity_count);
 
         this->CollectRootCanvases(scene);
         // stable_sort はヒープを確保する。Hierarchy の番号が重ならないので、sort でも順番は決まる。
@@ -149,53 +154,128 @@ namespace SDEngine::Scene
         const bool is_canvas_active = root.parents_active && IsSelfActive(canvas_entity);
 
         this->current_canvas = root.guid;
+        this->nodes.clear();
+        UiLayoutNode root_node{.entity = canvas_entity};
+        // 根の Canvas は Rect Transform が無くても、画面全体の四角で子を並べる。
+        root_node.has_rect = true;
+        root_node.is_self_active = IsSelfActive(canvas_entity);
+        root_node.is_active = is_canvas_active;
+        root_node.rect = canvas_rect;
+        root_node.world = canvas_world;
+        this->nodes.push_back(root_node);
+        const bool has_group = this->CollectNodes(scene, canvas_entity);
+
+        const UiNodeRange range{0, static_cast<uint32_t>(this->nodes.size())};
+        for (int32_t axis = 0; axis < 2; ++axis)
+        {
+            // アンカーだけの Canvas は、集める段を飛ばす。
+            if (has_group)
+            {
+                AggregateAxis(this->nodes, range, axis, this->scratch);
+            }
+            AssignAxis(this->nodes, range, axis, this->scratch);
+        }
+
         this->WriteResult(canvas_entity,
                           LayoutValues{canvas_rect, canvas_world, scale, is_canvas_active && is_canvas_enabled});
-        PushChildren(canvas_entity, this->layout_stack,
-                     [&](const Guid& child) { return LayoutNode{child, canvas_rect, canvas_world, is_canvas_active}; });
+        for (uint32_t index = 1; index < range.end; ++index)
+        {
+            UiLayoutNode& node = this->nodes[index];
+            // X と Y は配置が決める。Transform からは Z だけを使う。Rect Transform が無ければ、position は Transform
+            // の値。
+            const Vector3 position{node.position.x, node.position.y, node.transform.local_position.z};
+            node.world = MultiplyMatrices(
+                ComposeLocalMatrix(node.transform.local_scale, node.transform.local_rotation, position),
+                this->nodes[node.parent].world);
+            if (node.has_rect)
+            {
+                // 偽でも配置は書く（Scene View と Inspector が四角を使うため）。
+                this->WriteResult(node.entity,
+                                  LayoutValues{node.rect, node.world, scale, node.is_active && is_canvas_enabled});
+            }
+        }
+    }
 
+    bool UiLayoutSystem::CollectNodes(Scene& scene, Entity canvas_entity)
+    {
+        // 1 つのエンティティに 2 つあれば、Horizontal を使う。
+        const auto read_parts = [](UiLayoutNode& node) {
+            const Entity entity = node.entity;
+            if (entity.Has<HorizontalLayoutGroup>() && entity.Read<HorizontalLayoutGroup>().enabled)
+            {
+                node.group = entity.Read<HorizontalLayoutGroup>();
+                node.has_group = node.has_rect;
+            }
+            else if (entity.Has<VerticalLayoutGroup>() && entity.Read<VerticalLayoutGroup>().enabled)
+            {
+                node.group = entity.Read<VerticalLayoutGroup>();
+                node.has_group = node.has_rect;
+                node.is_group_vertical = true;
+            }
+            if (entity.Has<LayoutElement>())
+            {
+                node.element = entity.Read<LayoutElement>();
+                node.has_element = true;
+            }
+        };
+        const auto push_children = [this](Entity entity, uint32_t index) {
+            PushChildren(entity, this->layout_stack, [index](const Guid& child) { return PendingNode{child, index}; });
+        };
+
+        read_parts(this->nodes[0]);
+        bool has_group = this->nodes[0].has_group;
+        push_children(canvas_entity, 0);
         while (!this->layout_stack.empty())
         {
-            const LayoutNode node = this->layout_stack.back();
+            const PendingNode pending = this->layout_stack.back();
             this->layout_stack.pop_back();
-            const Entity entity = FindExisting(scene, node.guid);
-            const bool is_active = node.parents_active && IsSelfActive(entity);
-            // Transform の無いエンティティは、位置 0、回転なし、拡大 1 として計算する。Transform は足さない。
-            const Transform transform = entity.Has<Transform>() ? entity.Read<Transform>() : Transform{};
-
-            if (entity.Has<Canvas>() && this->warned_canvases.insert(node.guid).second)
+            const Entity entity = FindExisting(scene, pending.guid);
+            if (entity.Has<Canvas>() && this->warned_canvases.insert(pending.guid).second)
             {
                 LogWarning("UI", std::format("Canvas の子孫の Canvas は、外側の Canvas の一部として扱う: {}",
                                              entity.Has<EntityInfo>() ? entity.Read<EntityInfo>().name : ""));
             }
 
-            // Rect Transform の無い途中のエンティティは、大きさ 0 の四角として、Transform をそのまま子に伝える。
-            UiRect rect;
-            Vector3 position = transform.local_position;
-            const bool has_rect = entity.Has<RectTransform>();
-            if (has_rect)
+            UiLayoutNode node{.entity = entity};
+            node.parent = pending.parent;
+            node.is_self_active = IsSelfActive(entity);
+            node.is_active = this->nodes[pending.parent].is_active && node.is_self_active;
+            // Transform の無いエンティティは、位置 0、回転なし、拡大 1 として計算する。Transform は足さない。
+            node.transform = entity.Has<Transform>() ? entity.Read<Transform>() : Transform{};
+            node.has_rect = entity.Has<RectTransform>();
+            if (node.has_rect)
             {
-                RectTransform rect_transform = entity.Read<RectTransform>();
+                node.value = entity.Read<RectTransform>();
                 if (entity.Has<UiDrivenAnchors>())
                 {
-                    rect_transform.anchor_min = entity.Read<UiDrivenAnchors>().anchor_min;
-                    rect_transform.anchor_max = entity.Read<UiDrivenAnchors>().anchor_max;
+                    node.value.anchor_min = entity.Read<UiDrivenAnchors>().anchor_min;
+                    node.value.anchor_max = entity.Read<UiDrivenAnchors>().anchor_max;
                 }
-                const UiRectPlacement placement = ComputeUiRect(node.parent_rect, rect_transform);
-                rect = placement.rect;
-                // X と Y は Rect Transform が決める。Transform からは Z だけを使う。
-                position = Vector3{placement.position.x, placement.position.y, transform.local_position.z};
             }
-            const DirectX::XMFLOAT4X4 world = MultiplyMatrices(
-                ComposeLocalMatrix(transform.local_scale, transform.local_rotation, position), node.parent_world);
-            if (has_rect)
-            {
-                // 偽でも配置は書く（Scene View と Inspector が四角を使うため）。
-                this->WriteResult(entity, LayoutValues{rect, world, scale, is_active && is_canvas_enabled});
-            }
-            PushChildren(entity, this->layout_stack,
-                         [&](const Guid& child) { return LayoutNode{child, rect, world, is_active}; });
+            read_parts(node);
+            has_group = has_group || node.has_group;
+            // 親が非アクティブでも、自分がアクティブなら並べる（配置は、非アクティブな親の下でも計算するため）。
+            const bool is_ignored = node.has_element && node.element.enabled && node.element.ignore_layout;
+            node.is_layout_child =
+                this->nodes[pending.parent].has_group && node.has_rect && node.is_self_active && !is_ignored;
+
+            const uint32_t index = static_cast<uint32_t>(this->nodes.size());
+            this->nodes.push_back(node);
+            push_children(entity, index);
         }
+
+        // 前順なので、後ろから回ると、子の終わりが先に決まる。
+        for (uint32_t index = static_cast<uint32_t>(this->nodes.size()); index-- > 0;)
+        {
+            UiLayoutNode& node = this->nodes[index];
+            node.subtree_end = std::max(node.subtree_end, index + 1);
+            if (index > 0)
+            {
+                UiLayoutNode& parent = this->nodes[node.parent];
+                parent.subtree_end = std::max(parent.subtree_end, node.subtree_end);
+            }
+        }
+        return has_group;
     }
 
     void UiLayoutSystem::WriteResult(Entity entity, const LayoutValues& values)

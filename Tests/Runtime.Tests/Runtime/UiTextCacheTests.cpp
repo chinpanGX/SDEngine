@@ -210,3 +210,159 @@ TEST_CASE("ui text cache: steady frame does not allocate")
     }
     CHECK(SDEngine::Tests::GetThreadAllocationCount() - before == 0);
 }
+
+namespace
+{
+    // 幅 100 で折り返す長さの文。
+    Text MakeLongText()
+    {
+        Text text = MakeText();
+        text.text = "あ漢字Ag8あ漢字Ag8あ漢字Ag8";
+        return text;
+    }
+
+    // 控えを通さずに、同じ値で並べた結果。
+    SDEngine::Asset::TextLayoutResult LayoutDirectly(CacheFixture& fixture, const Text& text, float width, bool wrap)
+    {
+        SDEngine::Asset::TextLayouter layouter;
+        auto result = layouter.Layout(
+            text.text, SDEngine::Asset::TextLayoutDesc{.font = fixture.fonts->Resolve(text.font),
+                                                       .fallback_font = fixture.fonts->Resolve(AssetRef{}),
+                                                       .font_size = text.font_size,
+                                                       .width = width,
+                                                       .height = 0.0f,
+                                                       .wrap = wrap,
+                                                       .line_spacing = text.line_spacing});
+        REQUIRE(result.has_value());
+        return std::move(*result);
+    }
+
+    // 本番と同じ順の 1 フレーム。配置が測ってから、抽出が並べる。
+    void MeasuredFrame(CacheFixture& fixture, const Text& text, bool measure)
+    {
+        if (measure)
+        {
+            CHECK(fixture.cache.MeasureHeight(fixture.entity, text, 100.0f, *fixture.fonts) > 0.0f);
+        }
+        fixture.cache.BeginFrame();
+        CHECK(fixture.cache.Find(fixture.entity, text, RECT_SIZE, *fixture.fonts) != nullptr);
+        fixture.cache.EndFrame();
+    }
+}
+
+TEST_CASE("ui text cache: measured size matches the layouter")
+{
+    CacheFixture fixture;
+    const Text text = MakeLongText();
+    const auto expected = LayoutDirectly(fixture, text, 100.0f, true);
+    REQUIRE(expected.line_count >= 2);
+    REQUIRE(expected.preferred_size.x > 100.0f);
+
+    CHECK(fixture.cache.MeasureWidth(fixture.entity, text, *fixture.fonts) ==
+          doctest::Approx(expected.preferred_size.x));
+    CHECK(fixture.cache.MeasureHeight(fixture.entity, text, 100.0f, *fixture.fonts) ==
+          doctest::Approx(expected.preferred_size.y));
+    CHECK(fixture.cache.GetMeasureCount() == 2);
+    CHECK(fixture.cache.GetLayoutCount() == 0);
+}
+
+TEST_CASE("ui text cache: assigned preferred width keeps one line")
+{
+    CacheFixture fixture;
+    const Text text = MakeLongText();
+    const auto one_line = LayoutDirectly(fixture, text, 0.0f, false);
+    REQUIRE(one_line.line_count == 1);
+
+    const float width = fixture.cache.MeasureWidth(fixture.entity, text, *fixture.fonts);
+    CHECK(fixture.cache.MeasureHeight(fixture.entity, text, width, *fixture.fonts) ==
+          doctest::Approx(one_line.preferred_size.y));
+}
+
+TEST_CASE("ui text cache: measuring does not disturb the layout")
+{
+    CacheFixture fixture;
+    const Text text = MakeLongText();
+    for (int32_t frame = 0; frame < 10; ++frame)
+    {
+        MeasuredFrame(fixture, text, true);
+    }
+    CHECK(fixture.cache.GetLayoutCount() == 1);
+    CHECK(fixture.cache.GetMeasureCount() == 1);
+}
+
+TEST_CASE("ui text cache: unused measurements are dropped")
+{
+    CacheFixture fixture;
+    const Text text = MakeLongText();
+    MeasuredFrame(fixture, text, true);
+    MeasuredFrame(fixture, text, false);
+    CHECK(fixture.cache.GetMeasureCount() == 1);
+    MeasuredFrame(fixture, text, true);
+    CHECK(fixture.cache.GetMeasureCount() == 2);
+    CHECK(fixture.cache.GetLayoutCount() == 1);
+}
+
+TEST_CASE("ui text cache: measuring without a font returns zero")
+{
+    SDEngine::Tests::TemporaryDirectory directory;
+    SDEngine::Asset::AssetRegistry registry;
+    // 内蔵のフォントの無いフォルダ。
+    SDEngine::Asset::FontLibrary fonts(registry, directory.GetPath(), directory.GetPath());
+    UiTextCache cache;
+    const Text text = MakeLongText();
+    CHECK(cache.MeasureWidth(TestGuid(1), text, fonts) == 0.0f);
+    CHECK(cache.MeasureHeight(TestGuid(1), text, 100.0f, fonts) == 0.0f);
+    CHECK(cache.GetMeasureCount() == 0);
+}
+
+TEST_CASE("ui text cache: measure inputs")
+{
+    CacheFixture fixture;
+    Text text = MakeLongText();
+    float width = 100.0f;
+    uint32_t expected = 0;
+    const auto measure = [&] { return fixture.cache.MeasureHeight(fixture.entity, text, width, *fixture.fonts); };
+    const auto check_remeasured = [&](const char* name) {
+        CAPTURE(name);
+        static_cast<void>(measure());
+        ++expected;
+        CHECK(fixture.cache.GetMeasureCount() == expected);
+        static_cast<void>(measure());
+        CHECK(fixture.cache.GetMeasureCount() == expected);
+    };
+    const auto check_kept = [&](const char* name) {
+        CAPTURE(name);
+        static_cast<void>(measure());
+        CHECK(fixture.cache.GetMeasureCount() == expected);
+    };
+
+    check_remeasured("first");
+    text.text += "あ";
+    check_remeasured("text");
+    text.font = CacheFixture::ShapesFont();
+    check_remeasured("font");
+    text.font_size = 24.0f;
+    check_remeasured("font_size");
+    text.line_spacing = 1.5f;
+    check_remeasured("line_spacing");
+    width = 80.0f;
+    check_remeasured("width");
+    text.wrap = false;
+    check_remeasured("wrap");
+
+    text.horizontal_alignment = SDEngine::Scene::TextHorizontalAlignment::Right;
+    text.vertical_alignment = SDEngine::Scene::TextVerticalAlignment::Bottom;
+    check_kept("alignment");
+    text.overflow = SDEngine::Scene::TextOverflow::Ellipsis;
+    check_kept("overflow");
+    text.color = {1.0f, 0.0f, 0.0f, 0.5f};
+    check_kept("color");
+    // 折り返さないときは、幅は高さに効かない。
+    width = 300.0f;
+    check_kept("width without wrap");
+
+    // 幅は、高さとは別に 1 回だけ測る。
+    static_cast<void>(fixture.cache.MeasureWidth(fixture.entity, text, *fixture.fonts));
+    static_cast<void>(fixture.cache.MeasureWidth(fixture.entity, text, *fixture.fonts));
+    CHECK(fixture.cache.GetMeasureCount() == expected + 1);
+}

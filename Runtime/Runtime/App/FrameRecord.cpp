@@ -236,6 +236,11 @@ namespace SDEngine::App
         {
             for (const Asset::ReloadedTexture& texture : graphics.texture_reloader->Update())
             {
+                // GPU の差し替えが失敗しても、ファイルは変わっている。次のフレームの配置で、大きさを読み直す。
+                if (context.scene.ui_content)
+                {
+                    context.scene.ui_content->ForgetImage(texture.guid);
+                }
                 if (const auto replaced = graphics.guid_textures->Replace(texture.guid, texture.image); !replaced)
                 {
                     LogError(

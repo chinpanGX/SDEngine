@@ -81,7 +81,7 @@ namespace SDEngine
             this->keys.push_back(
                 {.draw_order = draw_order, .item = {RenderPipeline::UiDrawKind::Image, static_cast<uint32_t>(index)}});
         }
-        this->text_cache.BeginFrame();
+        GetRenderExtractContext().text_cache.BeginFrame();
         if (Asset::FontLibrary* fonts = GetRenderExtractContext().fonts; fonts != nullptr)
         {
             scene.ForEach<Scene::Text>([&](Scene::Entity entity) {
@@ -102,8 +102,8 @@ namespace SDEngine
                     return;
                 }
                 // 並びは UI の単位で求める。倍率を掛けた大きさを渡すと、画面の大きさが変わるたびに並べ直す。
-                auto glyphs =
-                    this->text_cache.Find(entity.GetGuid(), text, {layout.rect.size.x, layout.rect.size.y}, *fonts);
+                auto glyphs = GetRenderExtractContext().text_cache.Find(
+                    entity.GetGuid(), text, {layout.rect.size.x, layout.rect.size.y}, *fonts);
                 // 字の無い Text を入れると、カメラの無い画面で「UI がある」と判定される。
                 if (!glyphs || glyphs->glyphs.empty())
                 {
@@ -125,7 +125,7 @@ namespace SDEngine
                 });
             });
         }
-        this->text_cache.EndFrame();
+        GetRenderExtractContext().text_cache.EndFrame();
         // 同じエンティティ（同じ draw_order）では、Image を奥にする。文字が手前になる。
         std::ranges::sort(this->keys, [](const DrawKey& left, const DrawKey& right) {
             return left.draw_order != right.draw_order ? left.draw_order < right.draw_order
@@ -139,7 +139,7 @@ namespace SDEngine
 
     uint32_t UiExtractSystem::GetTextLayoutCount() const noexcept
     {
-        return this->text_cache.GetLayoutCount();
+        return GetRenderExtractContext().text_cache.GetLayoutCount();
     }
 
     SDENGINE_SYSTEM(UiExtractSystem, FrameTiming::Presentation, .after = {"UiLayoutSystem"},

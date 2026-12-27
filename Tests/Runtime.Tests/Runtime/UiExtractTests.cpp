@@ -56,11 +56,14 @@ namespace
         {
             this->scene.SetUiScreenSize({1920, 1080});
             SDEngine::GetRenderExtractContext().fonts = &this->fonts;
+            // 控えは、テストをまたいで 1 つ。前のテストの控えを使わない。
+            SDEngine::GetRenderExtractContext().text_cache = {};
         }
 
         ~UiExtractFixture()
         {
             SDEngine::GetRenderExtractContext().fonts = nullptr;
+            SDEngine::GetRenderExtractContext().text_cache = {};
         }
 
         UiExtractFixture(const UiExtractFixture&) = delete;

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "0d027beb5036ebdc",
+  "schemaHash": "165ecfa3e02edeea",
   "builtinAssets": {
     "assets": [
       {
@@ -445,6 +445,82 @@
           "name": "enabled"
         },
         {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingLeft"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingRight"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingTop"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingBottom"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "spacing"
+        },
+        {
+          "default": "UpperLeft",
+          "enum": "LayoutChildAlignment",
+          "ftype": "enum",
+          "meta": {},
+          "name": "childAlignment"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childControlWidth"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childControlHeight"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childForceExpandWidth"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childForceExpandHeight"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "HorizontalLayoutGroup"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
           "default": null,
           "ftype": "ref",
           "meta": {
@@ -615,6 +691,63 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Image"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "ignoreLayout"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "minWidth"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "minHeight"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "preferredWidth"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "preferredHeight"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "flexibleWidth"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "flexibleHeight"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "LayoutElement"
     },
     {
       "category": "Rendering",
@@ -1362,6 +1495,82 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Transform"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingLeft"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingRight"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingTop"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingBottom"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "spacing"
+        },
+        {
+          "default": "UpperLeft",
+          "enum": "LayoutChildAlignment",
+          "ftype": "enum",
+          "meta": {},
+          "name": "childAlignment"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childControlWidth"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childControlHeight"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childForceExpandWidth"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childForceExpandHeight"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "VerticalLayoutGroup"
     },
     {
       "category": "Camera",
@@ -2223,6 +2432,47 @@
         {
           "name": "Middle",
           "value": 2
+        }
+      ]
+    },
+    {
+      "name": "LayoutChildAlignment",
+      "values": [
+        {
+          "name": "UpperLeft",
+          "value": 0
+        },
+        {
+          "name": "UpperCenter",
+          "value": 1
+        },
+        {
+          "name": "UpperRight",
+          "value": 2
+        },
+        {
+          "name": "MiddleLeft",
+          "value": 3
+        },
+        {
+          "name": "MiddleCenter",
+          "value": 4
+        },
+        {
+          "name": "MiddleRight",
+          "value": 5
+        },
+        {
+          "name": "LowerLeft",
+          "value": 6
+        },
+        {
+          "name": "LowerCenter",
+          "value": 7
+        },
+        {
+          "name": "LowerRight",
+          "value": 8
         }
       ]
     },

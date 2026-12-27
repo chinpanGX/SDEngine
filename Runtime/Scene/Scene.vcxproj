@@ -115,6 +115,11 @@
     <ClCompile Include="UI\UiHitTest.cpp" />
     <ClCompile Include="UI\UiLayoutMath.cpp" />
     <ClCompile Include="UI\UiLayoutSystem.cpp" />
+    <ClCompile Include="UI\LayoutGroup.cpp" />
+    <ClCompile Include="UI\LayoutElement.cpp" />
+    <ClCompile Include="UI\LayoutGroupMath.cpp" />
+    <ClCompile Include="UI\UiContentProvider.cpp" />
+    <ClCompile Include="UI\UiLayoutStages.cpp" />
     <ClCompile Include="UI\Button.cpp" />
     <ClCompile Include="UI\Selectable.cpp" />
     <ClCompile Include="UI\Slider.cpp" />
@@ -204,6 +209,11 @@
     <ClInclude Include="UI\UiInputRect.h" />
     <ClInclude Include="UI\UiLayoutMath.h" />
     <ClInclude Include="UI\UiLayoutSystem.h" />
+    <ClInclude Include="UI\LayoutGroup.h" />
+    <ClInclude Include="UI\LayoutElement.h" />
+    <ClInclude Include="UI\LayoutGroupMath.h" />
+    <ClInclude Include="UI\UiContentProvider.h" />
+    <ClInclude Include="UI\UiLayoutStages.h" />
     <ClInclude Include="UI\UiLayoutResult.h" />
     <ClInclude Include="UI\Button.h" />
     <ClInclude Include="UI\Selectable.h" />
