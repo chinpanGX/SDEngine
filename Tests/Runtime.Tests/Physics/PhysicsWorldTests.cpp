@@ -695,6 +695,37 @@ TEST_CASE("physics world: only the frozen axes stop")
     }
 }
 
+TEST_CASE("physics world: freezing every rotation axis stops a spinning body")
+{
+    for (const BodyMotion motion : {BodyMotion::Dynamic, BodyMotion::Kinematic})
+    {
+        CAPTURE(static_cast<int>(motion));
+        PhysicsWorldDesc world_desc;
+        world_desc.gravity = {};
+        PhysicsWorld world{world_desc};
+        BodyDesc desc = MakeBody(motion, {});
+        desc.angular_damping = 0.0f;
+        const BodyId body = Add(world, desc, MakeBox({0.5f, 0.5f, 0.5f}));
+        world.SetBodyVelocity(body, {{}, {1.0f, 2.0f, 3.0f}});
+        StepTimes(world, 3);
+        const Quaternion before = world.GetBodyPose(body).rotation;
+
+        desc.freeze_rotation = {true, true, true};
+        world.SetBodyProperties(body, desc);
+        StepTimes(world, 5);
+
+        const Vector3 angular = world.GetBodyVelocity(body).angular;
+        CHECK(angular.x == 0.0f);
+        CHECK(angular.y == 0.0f);
+        CHECK(angular.z == 0.0f);
+        const Quaternion after = world.GetBodyPose(body).rotation;
+        CHECK(after.x == before.x);
+        CHECK(after.y == before.y);
+        CHECK(after.z == before.z);
+        CHECK(after.w == before.w);
+    }
+}
+
 TEST_CASE("physics world: continuous bodies do not pass a thin wall")
 {
     // 0: 連続の判定なし。1: 足すときに付ける。2: 足したあとに付ける。

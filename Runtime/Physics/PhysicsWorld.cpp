@@ -335,11 +335,11 @@ namespace SDEngine::Physics
     void PhysicsWorld::SetLayerCollisionMatrix(std::span<const uint32_t> matrix)
     {
         Check(matrix.size() == LAYER_COUNT, "the layer collision matrix must have 32 elements");
-        if (std::equal(matrix.begin(), matrix.end(), this->impl->matrix.begin()))
+        if (std::ranges::equal(matrix, this->impl->matrix))
         {
             return;
         }
-        std::copy(matrix.begin(), matrix.end(), this->impl->matrix.begin());
+        std::ranges::copy(matrix, this->impl->matrix.begin());
 
         // Jolt は、2 つの体の相対の姿勢がほぼ同じなら、前の接触を使い回し、形ごとの判定を呼ばない。
         // レイヤーが混ざる体は、起こすだけでは載ったまま残るので、接触の記録を捨てる。

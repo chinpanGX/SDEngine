@@ -112,6 +112,8 @@ namespace SDEngine::Physics
             allowed |= 0b111000u;
         }
         motion->SetMassProperties(static_cast<JPH::EAllowedDOFs>(allowed), mass);
+        // 自由度を変えても、今の回る速さは残る。Jolt が固定した軸の速さを消すのは、速度を書くときだけ。
+        motion->SetAngularVelocityClamped(motion->GetAngularVelocity());
 
         if (!HasPartlyFrozenRotation(desc))
         {
