@@ -4,18 +4,15 @@ namespace SDEngine.Editor.Core.Inspector;
 public sealed record LayerOption(int Index, string Name);
 
 /// <summary>
-/// Tag と Layer の固定の一覧。
-/// LayerMask の選び方（Nothing、Everything、Layer ごとのチェック）でも同じ表を使う。
+/// Tag の固定の一覧と、名前を変えられない組み込みの Layer。
+/// プロジェクトで名前を付けた Layer も含む一覧は、<see cref="LayerNames"/>。
 /// </summary>
 public static class TagLayerDefaults
 {
-    /// <summary>名前のない Layer を出すときの名前の前に付ける語。</summary>
-    private const string UnnamedLayerPrefix = "Layer ";
-
     public static IReadOnlyList<string> Tags { get; } =
         ["Untagged", "Respawn", "Finish", "EditorOnly", "MainCamera", "Player", "GameController"];
 
-    /// <summary>名前のある 5 つだけ（ほかの番号は空き）。</summary>
+    /// <summary>組み込みの 5 つだけ（ほかの番号は、プロジェクトで名前を付けられる）。</summary>
     public static IReadOnlyList<LayerOption> NamedLayers { get; } =
     [
         new(0, "Default"),
@@ -24,11 +21,4 @@ public static class TagLayerDefaults
         new(4, "Water"),
         new(5, "UI"),
     ];
-
-    /// <summary>番号の Layer。名前のない番号は「Layer 3」のように番号で表す。</summary>
-    public static LayerOption LayerAt(int index)
-    {
-        return NamedLayers.FirstOrDefault(layer => layer.Index == index)
-            ?? new LayerOption(index, UnnamedLayerPrefix + index);
-    }
 }

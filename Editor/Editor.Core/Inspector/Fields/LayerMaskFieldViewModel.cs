@@ -9,7 +9,8 @@ namespace SDEngine.Editor.Core.Inspector.Fields;
 
 /// <summary>
 /// LayerMask のフィールド（Camera の Volume Mask）。選び方は Unity と同じドロップダウン: Nothing、Everything と、
-/// Layer ごとのチェック。Layer の一覧は固定の既定値（<see cref="TagLayerDefaults.NamedLayers"/>）。
+/// Layer ごとのチェック。Layer の一覧は <see cref="LayerNames.Named"/>。
+/// 一覧が変わると、Inspector が欄ごと作り直す。
 /// 値は 32 ビットの集合（ビット i が Layer i）で、JSON では整数 1 つ。
 /// </summary>
 [PropertyDrawer("layerMask")]
@@ -20,11 +21,11 @@ public sealed class LayerMaskFieldViewModel : FieldRowViewModel
 
     public LayerMaskFieldViewModel(FieldViewModel field) : base(field)
     {
-        Layers = [.. TagLayerDefaults.NamedLayers.Select(layer => new LayerMaskItemViewModel(this, layer))];
+        Layers = [.. field.Owner.Layers.Named.Select(layer => new LayerMaskItemViewModel(this, layer))];
         PropertyChanged += OnSelfPropertyChanged;
     }
 
-    /// <summary>名前のある Layer ごとのチェック（固定の一覧の順）。</summary>
+    /// <summary>名前のある Layer ごとのチェック（一覧の順）。</summary>
     public IReadOnlyList<LayerMaskItemViewModel> Layers { get; }
 
     /// <summary>今の値（ビットの集合）。数でなければ、全 Layer。</summary>
@@ -59,12 +60,12 @@ public sealed class LayerMaskFieldViewModel : FieldRowViewModel
             {
                 return "Nothing";
             }
-            var namedMask = TagLayerDefaults.NamedLayers.Aggregate(0u, (mask, layer) => mask | (1u << layer.Index));
+            var namedMask = Layers.Aggregate(0u, (mask, layer) => mask | (1u << layer.Index));
             if ((bits & ~namedMask) != 0)
             {
                 return "Mixed ...";
             }
-            return string.Join(", ", TagLayerDefaults.NamedLayers.Where(layer => (bits & (1u << layer.Index)) != 0).Select(layer => layer.Name));
+            return string.Join(", ", Layers.Where(layer => (bits & (1u << layer.Index)) != 0).Select(layer => layer.Name));
         }
     }
 

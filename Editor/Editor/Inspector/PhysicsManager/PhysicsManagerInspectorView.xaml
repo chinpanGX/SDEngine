@@ -5,7 +5,7 @@
                     xmlns:inspector="clr-namespace:SDEngine.Editor.Core.Inspector;assembly=Editor.Core"
                     xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector.PhysicsManager;assembly=Editor.Core">
     <!-- 物理の設定（PhysicsManager.asset）の Inspector。
-         UI 自動化の ID: Inspector.PhysicsManager（全体）、.Title、.Gravity.X から .Z、.FixedTimestep。
+         UI 自動化の ID: Inspector.PhysicsManager（全体）、.Title、.Gravity.X から .Z、.FixedTimestep、.Layer.<番号>（名前の欄）。
          マスは .Matrix.<小さい番号>.<大きい番号>、行と列の見出しは .Matrix.Row.<番号> と .Matrix.Column.<番号>。色はテーマのキーだけを使う。 -->
     <ItemsPanelTemplate x:Key="PhysicsMatrixLine">
         <StackPanel Orientation="Horizontal" />
@@ -19,6 +19,19 @@
                     <RotateTransform Angle="-90" />
                 </TextBlock.LayoutTransform>
             </TextBlock>
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:LayerNameItem}">
+        <Grid Margin="0,2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+            <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}" IsReadOnly="{Binding IsReadOnly, Mode=OneWay}"
+                     Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
+                     AutomationProperties.Name="{Binding Label}" AutomationProperties.AutomationId="{Binding AutomationId}" />
         </Grid>
     </DataTemplate>
 
@@ -85,6 +98,8 @@
                          Text="{Binding FixedTimestep, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
                          AutomationProperties.Name="Fixed Timestep" AutomationProperties.AutomationId="Inspector.PhysicsManager.FixedTimestep" />
             </Grid>
+            <TextBlock Text="Layers" Margin="8,8,8,4" Foreground="{DynamicResource SubTextColorBrush}" />
+            <ItemsControl ItemsSource="{Binding LayerNameItems}" Focusable="False" Margin="8,0" />
             <TextBlock Text="Layer Collision Matrix" Margin="8,8,8,4" Foreground="{DynamicResource SubTextColorBrush}" />
             <Grid Margin="8,0">
                 <Grid.ColumnDefinitions>

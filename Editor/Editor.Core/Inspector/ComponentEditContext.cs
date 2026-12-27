@@ -18,11 +18,12 @@ namespace SDEngine.Editor.Core.Inspector;
 /// <param name="PlayValues">再生中にランタイムが返した値。あれば、欄はデータの値より先にこの値を表示する。無くてもよい。</param>
 /// <param name="Prefabs">上書きを元の Prefab に書く、捨てる。無ければ、右クリックメニューの Apply と Revert は押せない。</param>
 /// <param name="Assets">アセット参照の欄が、名前と選択リストを引く窓口。無いとき、欄は名前を引けず、選択リストは None だけになる。</param>
+/// <param name="Layers">LayerMask の欄が使う Layer の一覧。無いとき、組み込みの 5 つだけになる。</param>
 public sealed record ComponentEditContext(
     SceneDocument Scene, EntityId Entity, UndoStack Undo, IExternalBrowser? Browser,
     SchemaDocument? Schema = null, VolumeProfileStore? Profiles = null, AssetReferenceCatalog? Assets = null,
     Action<string>? OpenAsset = null, Action<string, int>? OpenVrmMaterial = null, PlayValueStore? PlayValues = null,
-    PrefabApplyRevert? Prefabs = null)
+    PrefabApplyRevert? Prefabs = null, LayerNames? Layers = null)
 {
     /// <summary>
     /// コンポーネント（<paramref name="fieldName"/> があれば、そのプロパティだけ）の上書きを、元の Prefab に書く（<paramref name="apply"/> が真）か、捨てる。

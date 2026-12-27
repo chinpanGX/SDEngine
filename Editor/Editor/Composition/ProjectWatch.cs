@@ -54,10 +54,12 @@ internal sealed class ProjectWatch
             project.Project.PrefabCreator!.FileWritten += AssetWatcher.Ledger.Record;
         }
         // ファイルの追加、削除、移動のあと: Project の一覧を読み直し、元の Prefab が消えた（戻った）インスタンスの名前の色を決め直す。
+        // 物理の設定ができた、消えたときのために、レイヤーの一覧も引き直す。
         AssetWatcher.AssetsChanged += (_, _) =>
         {
             project.Project.Refresh();
             hierarchy.RefreshPrefabStates();
+            assets.LayerNames.Refresh();
         };
         DocumentReloader = new DocumentReloader(
             assets.Profiles, AssetWatcher, new MessageBoxReloadPrompt(window), _ => sync.RequestFullResync(SyncReason.DocumentReload), undo, logs);

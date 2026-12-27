@@ -112,7 +112,7 @@ public partial class MainWindow : Window
             (path, index) => new MToonMaterialInspectorViewModel(assets.Documents.OpenVrm(assets.FullPath(path)), index, UndoStack, assets.Catalog),
             _runtime.PlayValues, assets.PathOfGuid, assets.PrefabOverrides,
             path => assets.Documents.OpenInputManager(assets.FullPath(path)),
-            path => assets.Documents.OpenPhysicsManager(assets.FullPath(path)));
+            path => assets.Documents.OpenPhysicsManager(assets.FullPath(path)), assets.LayerNames);
         // モデルと Prefab のドロップは、Inspector のあとにつなぐ（ランタイムへの問い合わせの購読の順番を保つ）。
         var modelDrop = assets.Database is { } database && assets.PathOfGuid is { } pathOfGuid
             ? new ModelDropServices(database, pathOfGuid, Scene, Selection, UndoStack, schema, connection, _runtime.Events, WriteWarning)
