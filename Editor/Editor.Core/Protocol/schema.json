@@ -1,5 +1,5 @@
 {
-  "schemaHash": "437f75af0e907598",
+  "schemaHash": "63aafcfdd63feecc",
   "builtinAssets": {
     "assets": [
       {
@@ -225,6 +225,82 @@
       "type": "CameraBrain"
     },
     {
+      "category": "UI",
+      "classId": 223,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {
+            "displayName": "Sort Order"
+          },
+          "name": "sortingOrder"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Canvas"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": "ConstantPixelSize",
+          "enum": "CanvasScaleMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "uiScaleMode"
+        },
+        {
+          "default": [
+            1920.0,
+            1080.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "referenceResolution",
+          "visibleIf": {
+            "field": "uiScaleMode",
+            "op": "==",
+            "value": "ScaleWithScreenSize"
+          }
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "displayName": "Match",
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "matchWidthOrHeight",
+          "visibleIf": {
+            "field": "uiScaleMode",
+            "op": "==",
+            "value": "ScaleWithScreenSize"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "CanvasScaler"
+    },
+    {
       "category": "Core",
       "classId": 1,
       "fields": [
@@ -437,6 +513,60 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "MeshRenderer"
+    },
+    {
+      "category": "UI",
+      "classId": 224,
+      "fields": [
+        {
+          "default": [
+            0.5,
+            0.5
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "anchorMin"
+        },
+        {
+          "default": [
+            0.5,
+            0.5
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "anchorMax"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "anchoredPosition"
+        },
+        {
+          "default": [
+            100.0,
+            100.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "sizeDelta"
+        },
+        {
+          "default": [
+            0.5,
+            0.5
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "pivot"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "RectTransform"
     },
     {
       "category": "Rendering",
@@ -1029,6 +1159,19 @@
         },
         {
           "name": "Orthographic",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "CanvasScaleMode",
+      "values": [
+        {
+          "name": "ConstantPixelSize",
+          "value": 0
+        },
+        {
+          "name": "ScaleWithScreenSize",
           "value": 1
         }
       ]

@@ -12,4 +12,17 @@ namespace SDEngine::App
         // 配ったゲームで、開発用の三角形を見せない。
         return input.is_player ? FrameContent::Black : FrameContent::Triangle;
     }
+
+    Scene::UiScreenSize ChooseUiScreenSize(const UiScreenSizeInput& input)
+    {
+        Scene::UiScreenSize chosen = input.back_buffer;
+        if (input.has_game_surface)
+        {
+            // Game View が閉じているあいだの窓の大きさは、UI を出す画面ではないので使わない。
+            chosen = input.game_view
+                         ? Scene::UiScreenSize{input.game_view->render_width, input.game_view->render_height}
+                         : input.last;
+        }
+        return chosen.width == 0 || chosen.height == 0 ? input.last : chosen;
+    }
 } // namespace SDEngine::App

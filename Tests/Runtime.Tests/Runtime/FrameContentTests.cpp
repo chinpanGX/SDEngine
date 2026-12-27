@@ -2,12 +2,20 @@
 
 #include <doctest/doctest.h>
 
+#include "RenderPipeline/GameViewLayout.h"
 #include "Runtime/App/FrameContent.h"
+#include "Scene/Scene.h"
+#include "Scene/UI/UiScreenSize.h"
 
 namespace
 {
     using SDEngine::App::ChooseFrameContent;
+    using SDEngine::App::ChooseUiScreenSize;
     using SDEngine::App::FrameContent;
+    using SDEngine::RenderPipeline::ComputeGameViewLayout;
+    using SDEngine::RenderPipeline::GameViewAspect;
+    using SDEngine::RenderPipeline::GameViewResolution;
+    using SDEngine::Scene::UiScreenSize;
 }
 
 TEST_CASE("プレイヤーは、メッシュが無くてもカメラがあればシーンを描く")
@@ -39,4 +47,49 @@ TEST_CASE("プレイヤーでなければ、今までと同じ")
     CHECK(ChooseFrameContent({.can_draw_scene = true, .has_meshes = true}) == FrameContent::Triangle);
     // glTF の表示。
     CHECK(ChooseFrameContent({.has_camera = true, .has_meshes = true}) == FrameContent::Triangle);
+}
+
+TEST_CASE("ui screen size: game view that was never opened uses the default")
+{
+    CHECK(ChooseUiScreenSize({.has_game_surface = true, .back_buffer = {1600, 900}}) == UiScreenSize{1920, 1080});
+}
+
+TEST_CASE("ui screen size: open game view uses the render size")
+{
+    CHECK(ChooseUiScreenSize(
+              {.has_game_surface = true,
+               .game_view = ComputeGameViewLayout(800, 600, GameViewAspect::R16x9, GameViewResolution::Panel),
+               .back_buffer = {1600, 900}}) == UiScreenSize{800, 450});
+    CHECK(ChooseUiScreenSize(
+              {.has_game_surface = true,
+               .game_view = ComputeGameViewLayout(800, 600, GameViewAspect::Free, GameViewResolution::R1280x720),
+               .back_buffer = {1600, 900}}) == UiScreenSize{1280, 720});
+}
+
+TEST_CASE("ui screen size: closed game view keeps the last size")
+{
+    const UiScreenSize chosen =
+        ChooseUiScreenSize({.has_game_surface = true, .back_buffer = {1600, 900}, .last = {800, 450}});
+    CHECK(chosen == UiScreenSize{800, 450});
+
+    // 全体送りで替わった新しい Scene にも、同じ大きさが入る。
+    SDEngine::Scene::Scene scene;
+    CHECK(scene.GetUiScreenSize() == UiScreenSize{1920, 1080});
+    scene.SetUiScreenSize(chosen);
+    CHECK(scene.GetUiScreenSize() == UiScreenSize{800, 450});
+}
+
+TEST_CASE("ui screen size: zero size keeps the last size")
+{
+    CHECK(
+        ChooseUiScreenSize({.has_game_surface = true,
+                            .game_view = ComputeGameViewLayout(0, 600, GameViewAspect::Free, GameViewResolution::Panel),
+                            .back_buffer = {1600, 900},
+                            .last = {800, 450}}) == UiScreenSize{800, 450});
+    CHECK(ChooseUiScreenSize({.back_buffer = {0, 900}, .last = {800, 450}}) == UiScreenSize{800, 450});
+}
+
+TEST_CASE("ui screen size: player uses the back buffer")
+{
+    CHECK(ChooseUiScreenSize({.back_buffer = {1600, 900}}) == UiScreenSize{1600, 900});
 }
