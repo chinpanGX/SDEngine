@@ -22,19 +22,16 @@ namespace SDEngine::EditorLink
     namespace
     {
         // 角の並び。
-        enum Corner : size_t
-        {
-            BOTTOM_LEFT,
-            BOTTOM_RIGHT,
-            TOP_LEFT,
-            TOP_RIGHT,
-            CORNER_COUNT,
-        };
+        constexpr uint32_t BOTTOM_LEFT = 0;
+        constexpr uint32_t BOTTOM_RIGHT = 1;
+        constexpr uint32_t TOP_LEFT = 2;
+        constexpr uint32_t TOP_RIGHT = 3;
+        constexpr uint32_t CORNER_COUNT = 4;
 
         struct Edge
         {
-            Corner from;
-            Corner to;
+            uint32_t from;
+            uint32_t to;
             UiHandle handle;
         };
 
@@ -147,7 +144,7 @@ namespace SDEngine::EditorLink
                 return points;
             }
             const std::array<Float2, CORNER_COUNT> canvas_corners = GetCanvasCorners(*view.element);
-            for (size_t index = 0; index < CORNER_COUNT; ++index)
+            for (uint32_t index = 0; index < CORNER_COUNT; ++index)
             {
                 const std::optional<Float2> pixel = projector.Project(canvas_corners[index]);
                 if (!pixel)
@@ -169,10 +166,10 @@ namespace SDEngine::EditorLink
                                  parent.min.x + anchor_max.x * parent.size.x};
             const float ys[2] = {parent.min.y + anchor_min.y * parent.size.y,
                                  parent.min.y + anchor_max.y * parent.size.y};
-            for (size_t index = 0; index < CORNER_COUNT; ++index)
+            for (uint32_t index = 0; index < CORNER_COUNT; ++index)
             {
-                const size_t x_index = index % 2;
-                const size_t y_index = index / 2;
+                const uint32_t x_index = index % 2;
+                const uint32_t y_index = index / 2;
                 const std::optional<Float2> pixel =
                     projector.Project(LocalToCanvas(*view.parent, {xs[x_index], ys[y_index]}));
                 if (!pixel)
@@ -258,7 +255,7 @@ namespace SDEngine::EditorLink
         {
             return UiHandle::None;
         }
-        for (size_t index = 0; index < CORNER_COUNT; ++index)
+        for (uint32_t index = 0; index < CORNER_COUNT; ++index)
         {
             if (IsNear(points.corners[index], x, y))
             {
@@ -267,7 +264,7 @@ namespace SDEngine::EditorLink
         }
         if (points.anchors_visible)
         {
-            for (size_t index = 0; index < CORNER_COUNT; ++index)
+            for (uint32_t index = 0; index < CORNER_COUNT; ++index)
             {
                 if (IsNear(points.anchors[index], x, y))
                 {
