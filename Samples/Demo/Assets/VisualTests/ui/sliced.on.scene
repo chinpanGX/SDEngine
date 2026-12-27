@@ -96,7 +96,7 @@ MonoBehaviour:
   m_GameObject: {fileID: -7856740270569838434}
   m_TypeName: "Image"
   m_Enabled: 1
-  m_Sprite: {fileID: 2800000, guid: 7b0200000000000000000000000001a2, type: 3}
+  m_Sprite: {fileID: 0, guid: 7b0200000000000000000000000001a2, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_Type: 1
@@ -146,7 +146,7 @@ MonoBehaviour:
   m_GameObject: {fileID: -7570201640296763417}
   m_TypeName: "Image"
   m_Enabled: 1
-  m_Sprite: {fileID: 2800000, guid: 7b0200000000000000000000000001a2, type: 3}
+  m_Sprite: {fileID: 0, guid: 7b0200000000000000000000000001a2, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_Type: 1
@@ -196,7 +196,7 @@ MonoBehaviour:
   m_GameObject: {fileID: -8542315286656923823}
   m_TypeName: "Image"
   m_Enabled: 1
-  m_Sprite: {fileID: 2800000, guid: 7b0200000000000000000000000001a2, type: 3}
+  m_Sprite: {fileID: 0, guid: 7b0200000000000000000000000001a2, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_Type: 1
