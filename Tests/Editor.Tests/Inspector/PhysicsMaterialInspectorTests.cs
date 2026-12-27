@@ -111,7 +111,7 @@ public sealed class PhysicsMaterialInspectorTests : IDisposable
         var broken = File.ReadAllBytes(full);
         Assert.NotEqual(good, File.ReadAllText(full));
         var tracker = new DirtyAssetTracker();
-        var documents = new OpenAssetDocuments(tracker, new FakeRuntimeChannel(connected: true), null);
+        var documents = new OpenAssetDocuments(tracker, new FakeRuntimeChannel(connected: true), null, null);
         var selection = new AssetSelectionService();
         using var inspector = new InspectorViewModel(
             new SceneDocument(), new SelectionService(), _undo, SampleScenes.LoadSchema(), assetSelection: selection,

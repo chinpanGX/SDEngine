@@ -60,7 +60,7 @@ public static class AssetVerbs
     public static JsonNode Rename(CliContext context, CliArguments arguments)
     {
         var database = RequireDatabase(context);
-        return Relocated(database, database.Rename(Relative(context, arguments.Positionals[0]), arguments.Positionals[1]));
+        return Relocated(context, database, database.Rename(Relative(context, arguments.Positionals[0]), arguments.Positionals[1]));
     }
 
     /// <summary><c>asset move &lt;パス&gt; &lt;フォルダ&gt;</c>: 別のフォルダへ動かす。</summary>
@@ -68,7 +68,7 @@ public static class AssetVerbs
     {
         var database = RequireDatabase(context);
         var path = Relative(context, arguments.Positionals[0]);
-        return Relocated(database, database.Move(path, Relative(context, arguments.Positionals[1])));
+        return Relocated(context, database, database.Move(path, Relative(context, arguments.Positionals[1])));
     }
 
     /// <summary><c>asset duplicate &lt;パス&gt;</c>: 同じフォルダに中身の同じ複製を作り、新しい GUID の <c>.meta</c> を付ける。</summary>
@@ -163,12 +163,13 @@ public static class AssetVerbs
         return File.Exists(full) ? full : throw new CliException($"ファイルが無い: {path}");
     }
 
-    private static JsonNode Relocated(AssetDatabase database, AssetOperationResult result)
+    private static JsonNode Relocated(CliContext context, AssetDatabase database, AssetOperationResult result)
     {
         if (!result.Succeeded)
         {
             throw new CliException(result.Message!);
         }
+        EditorBuildSettingsPaths.Update(database, context.Warn);
         var path = result.NewPath!;
         return AssetJson(path, database.TryGetGuid(path, out var guid) ? guid : null);
     }

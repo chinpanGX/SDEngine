@@ -2,6 +2,7 @@ using System.Numerics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Inspector.EditorBuildSettings;
 using SDEngine.Editor.Core.Inspector.Material;
 using SDEngine.Editor.Core.Inspector.InputManager;
 using SDEngine.Editor.Core.Inspector.PhysicsManager;
@@ -50,6 +51,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly Func<string, InputManagerAssetDocument?>? _inputManagerOpener;
     private readonly Func<string, PhysicsManagerAssetDocument?>? _physicsManagerOpener;
     private readonly Func<string, PhysicsMaterialDocument?>? _physicsMaterialOpener;
+    private readonly Func<string, EditorBuildSettingsDocument?>? _editorBuildSettingsOpener;
     private readonly Func<string, int, MToonMaterialInspectorViewModel?>? _mtoonOpener;
     private readonly PlayValueStore? _playValues;
     private readonly LayerNames? _layerNames;
@@ -73,12 +75,14 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         PrefabApplyRevert? prefabs = null, Func<string, InputManagerAssetDocument?>? inputManagerOpener = null,
         Func<Vector2>? uiScreenSize = null,
         Func<string, PhysicsManagerAssetDocument?>? physicsManagerOpener = null,
-        Func<string, PhysicsMaterialDocument?>? physicsMaterialOpener = null, LayerNames? layerNames = null)
+        Func<string, PhysicsMaterialDocument?>? physicsMaterialOpener = null, LayerNames? layerNames = null,
+        Func<string, EditorBuildSettingsDocument?>? editorBuildSettingsOpener = null)
     {
         _uiScreenSize = uiScreenSize;
         _inputManagerOpener = inputManagerOpener;
         _physicsManagerOpener = physicsManagerOpener;
         _physicsMaterialOpener = physicsMaterialOpener;
+        _editorBuildSettingsOpener = editorBuildSettingsOpener;
         _layerNames = layerNames;
         if (_layerNames is not null)
         {
@@ -115,6 +119,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildPipelineAsset();
         RebuildInputManager();
         RebuildPhysicsManager();
+        RebuildEditorBuildSettings();
         RebuildPhysicsMaterial();
     }
 
@@ -285,6 +290,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildPipelineAsset();
         RebuildInputManager();
         RebuildPhysicsManager();
+        RebuildEditorBuildSettings();
         RebuildPhysicsMaterial();
         RebuildMToon();
     }
@@ -300,6 +306,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildPipelineAsset();
         RebuildInputManager();
         RebuildPhysicsManager();
+        RebuildEditorBuildSettings();
         RebuildPhysicsMaterial();
         RebuildMToon();
     }
@@ -330,7 +337,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
     }
 
-    // 入力と物理の設定は .asset なので、拡張子では決めず、開く側（ファイルの中身を見る）に任せる。
+    // 入力と物理の設定と、書き出すシーンの一覧は .asset なので、拡張子では決めず、開く側（ファイルの中身を見る）に任せる。
     private void RebuildInputManager()
     {
         if (_assetSelection?.Path is { } path && _inputManagerOpener is not null
@@ -352,6 +359,19 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             ShowAsset(new PhysicsManagerInspectorViewModel(document, _undo));
         }
         else if (_assetView is PhysicsManagerInspectorViewModel)
+        {
+            ShowAsset(null);
+        }
+    }
+
+    private void RebuildEditorBuildSettings()
+    {
+        if (_assetSelection?.Path is { } path && _editorBuildSettingsOpener is not null
+            && path.EndsWith(".asset", StringComparison.OrdinalIgnoreCase) && _editorBuildSettingsOpener(path) is { } document)
+        {
+            ShowAsset(new EditorBuildSettingsInspectorViewModel(document, _undo, _assets));
+        }
+        else if (_assetView is EditorBuildSettingsInspectorViewModel)
         {
             ShowAsset(null);
         }

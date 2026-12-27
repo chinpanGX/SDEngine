@@ -99,6 +99,7 @@
     <ClCompile Include="VirtualCameraFollow.cpp" />
     <ClCompile Include="VirtualCameraLookAt.cpp" />
     <ClCompile Include="VirtualCameraOrbit.cpp" />
+    <ClCompile Include="BuildSceneSettings.cpp" />
     <ClCompile Include="InputAxisSettings.cpp" />
     <ClCompile Include="Physics\BoxCollider.cpp" />
     <ClCompile Include="Physics\CapsuleCollider.cpp" />
@@ -182,6 +183,7 @@
     <ClInclude Include="VirtualCameraLookAt.h" />
     <ClInclude Include="VirtualCameraOrbit.h" />
     <ClInclude Include="PlayInput.h" />
+    <ClInclude Include="BuildSceneSettings.h" />
     <ClInclude Include="InputAxisSettings.h" />
     <ClInclude Include="Physics\BoxCollider.h" />
     <ClInclude Include="Physics\CapsuleCollider.h" />

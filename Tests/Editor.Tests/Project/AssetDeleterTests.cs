@@ -294,7 +294,7 @@ public sealed class AssetDeleterTests
             references.Database, bin, new StubPrompt(), references.Scene, null, new MaterialStore(references.Root, tracker),
             new VolumeProfileStore(references.Schema, references.Root, tracker, references.Database), assetSelection, new LogStore());
         AssetDeletion.Connect(
-            new ProjectViewModel(), deleter, references.Database, new OpenAssetDocuments(tracker, new FakeRuntimeChannel(), null),
+            new ProjectViewModel(), deleter, references.Database, new OpenAssetDocuments(tracker, new FakeRuntimeChannel(), null, null),
             inspector, hierarchy);
         selection.Set([references.Owner.Id], references.Owner.Id);
         string Text() => inspector.Components.Single().Field<AssetReferenceFieldViewModel>("albedo").DisplayText;
@@ -390,7 +390,7 @@ public sealed class AssetDeleterTests
         using var rig = new Rig(PrefabTestContext.WithInstance("Box"));
         new InputManagerAssetDocument(rig.Files.Full("Assets/Input.asset")).Save();
         var project = rig.Open();
-        var documents = new OpenAssetDocuments(rig.Tracker, new FakeRuntimeChannel(), null);
+        var documents = new OpenAssetDocuments(rig.Tracker, new FakeRuntimeChannel(), null, null);
         AssetDeletion.Connect(project, rig.Deleter, rig.Files.Database, documents, rig.Context.InspectorFor("Box"), rig.Context.Hierarchy);
         InputManagerAssetCommands.Add(documents.OpenInputManager(rig.Files.Full("Assets/Input.asset"))!).Do();
         Assert.Single(rig.Tracker.DirtyAssets);
@@ -516,7 +516,7 @@ public sealed class AssetDeleterTests
             var schema = VolumeFixtures.Schema;
             Pipeline = new RenderPipelineAssetDocument(Files.Full(PipelinePath));
             Pipeline.Save();
-            var documents = new OpenAssetDocuments(Tracker, new FakeRuntimeChannel(), Pipeline);
+            var documents = new OpenAssetDocuments(Tracker, new FakeRuntimeChannel(), Pipeline, null);
             Volume = Context.Scene.CreateEntity(EntityId.NewId(), null, int.MaxValue, [
                 SampleScenes.Info(schema, VolumeFixtures.EntityName), ComponentData.CreateDefault(schema, "Transform"),
                 ComponentData.CreateDefault(schema, "Volume"),

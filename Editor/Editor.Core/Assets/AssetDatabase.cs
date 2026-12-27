@@ -46,6 +46,9 @@ public sealed class AssetDatabase
     /// <summary>このクラスが <c>.meta</c> を書いたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う。</summary>
     public event Action<string>? FileWritten;
 
+    /// <summary><see cref="Refresh"/> が表を作り終えたとき。シーンの移動と名前の変更でも呼ぶ。</summary>
+    public event Action? Refreshed;
+
     /// <summary>表にある、アセットの数。</summary>
     public int Count => _pathByGuid.Count;
 
@@ -144,6 +147,7 @@ public sealed class AssetDatabase
         var folder = FullPath(AssetsFolder);
         if (!Directory.Exists(folder))
         {
+            Refreshed?.Invoke();
             return;
         }
 
@@ -170,6 +174,7 @@ public sealed class AssetDatabase
         {
             Register(asset);
         }
+        Refreshed?.Invoke();
     }
 
     /// <summary>
@@ -205,7 +210,8 @@ public sealed class AssetDatabase
                 Warn($"{asset}{MetaFile.MetaExtension} の subAssets に、type、name、fileID が揃っていない要素が {meta.InvalidSubAssetCount} 個あります（飛ばしました。ランタイムはこの .meta を読めないものとして扱います）");
             }
 
-            if (_pathByGuid.TryGetValue(meta.Guid, out var first))
+            // 決まった場所の設定のアセットを 2 回作ると、載っているファイルをもう一度載せる。それは重なりではない。
+            if (_pathByGuid.TryGetValue(meta.Guid, out var first) && !first.Equals(asset, StringComparison.OrdinalIgnoreCase))
             {
                 var renewed = meta.WithGuid(AssetGuid.NewId());
                 WriteMeta(metaPath, renewed);

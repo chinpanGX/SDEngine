@@ -5,14 +5,17 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// 開いている、入力と物理の設定、VRM のマテリアル、Render Pipeline Asset の文書の置き場。ファイルごとに 1 つの文書を持ち、未保存の一覧に載せる。
+/// 開いている、入力と物理の設定、書き出すシーンの一覧、VRM のマテリアル、Render Pipeline Asset の文書の置き場。ファイルごとに 1 つの文書を持ち、未保存の一覧に載せる。
 /// パスは、どれも絶対パス。
 /// </summary>
 /// <param name="pipeline">使っている Render Pipeline Asset。最初の登録は、呼ぶ側が済ませておく。</param>
-public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChannel channel, RenderPipelineAssetDocument? pipeline)
+/// <param name="database">GUID の表。書き出すシーンの一覧が、シーンの今のパスを引く。プロジェクトが無ければ null。</param>
+public sealed class OpenAssetDocuments(
+    DirtyAssetTracker tracker, IRuntimeChannel channel, RenderPipelineAssetDocument? pipeline, AssetDatabase? database)
 {
     private readonly Dictionary<string, InputManagerAssetDocument> _inputManagers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PhysicsManagerAssetDocument> _physicsManagers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, EditorBuildSettingsDocument> _editorBuildSettings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PhysicsMaterialDocument> _physicsMaterials = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (VrmMaterialOverrides Document, VrmMaterialSyncBridge Bridge)> _vrms = new(StringComparer.OrdinalIgnoreCase);
     private bool _pipelineClosed;
@@ -30,6 +33,19 @@ public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChanne
     public PhysicsManagerAssetDocument? OpenPhysicsManager(string fullPath)
     {
         return OpenSettings(_physicsManagers, fullPath, PhysicsManagerAssetSerializer.TryReadFile, "物理の設定");
+    }
+
+    /// <summary>書き出すシーンの一覧の <c>.asset</c> を開く。決まりは <see cref="OpenInputManager"/> と同じ。</summary>
+    public EditorBuildSettingsDocument? OpenEditorBuildSettings(string fullPath)
+    {
+        return OpenSettings(
+            _editorBuildSettings, fullPath, path => EditorBuildSettingsSerializer.TryReadFile(path, database), "書き出すシーンの一覧");
+    }
+
+    /// <summary>すでに開いている、書き出すシーンの一覧。開いていなければ、開かずに null。</summary>
+    public EditorBuildSettingsDocument? FindEditorBuildSettings(string fullPath)
+    {
+        return _editorBuildSettings.GetValueOrDefault(Path.GetFullPath(fullPath));
     }
 
     /// <summary>
@@ -100,6 +116,7 @@ public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChanne
         var root = Path.GetFullPath(fullPath);
         CloseSettings(_inputManagers, root);
         CloseSettings(_physicsManagers, root);
+        CloseSettings(_editorBuildSettings, root);
         CloseSettings(_physicsMaterials, root);
         foreach (var key in _vrms.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
         {
@@ -134,7 +151,7 @@ public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChanne
             return document;
         }
         catch (Exception exception) when (exception is InputManagerAssetException or PhysicsManagerAssetException
-            or PhysicsMaterialException or IOException or UnauthorizedAccessException)
+            or PhysicsMaterialException or EditorBuildSettingsException or IOException or UnauthorizedAccessException)
         {
             Trace.TraceError($"{label}を読めない: {key}: {exception.Message}");
             return null;

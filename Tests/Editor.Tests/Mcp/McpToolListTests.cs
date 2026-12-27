@@ -23,6 +23,19 @@ public sealed class McpToolListTests
         Assert.All(names, n => Assert.Matches("^[A-Za-z0-9_-]+$", n));
     }
 
+    // 使えない文字のある引数の名前は、AI の側でツールごと断られる。
+    [Fact]
+    public async Task BuildSceneToolsHaveValidPropertyNames()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        var tools = (await host.Client.ListToolsAsync()).Where(t => t.Name.StartsWith("buildscene_", StringComparison.Ordinal)).ToList();
+
+        Assert.Equal(5, tools.Count);
+        Assert.All(
+            tools.SelectMany(t => t.ProtocolTool.InputSchema.GetProperty("properties").EnumerateObject()),
+            property => Assert.Matches("^[a-zA-Z0-9_.-]{1,64}$", property.Name));
+    }
+
     [Fact]
     public async Task InputSchemaMatchesArgumentsAndOptions()
     {

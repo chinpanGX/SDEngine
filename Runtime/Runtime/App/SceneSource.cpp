@@ -62,6 +62,10 @@ namespace SDEngine::App
                 this->system_runner->SetPhysicsSettings(*settings);
             }
         }
+        if (this->build_scenes_reloader)
+        {
+            static_cast<void>(this->build_scenes_reloader->Update(this->build_scenes));
+        }
     }
 
     void ReloadDefaultVolumeProfile(SceneSource& scene)
@@ -163,6 +167,18 @@ namespace SDEngine::App
             else
             {
                 LogWarning(std::format("物理の設定の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(reloader.error())));
+            }
+
+            std::string list_error = Scene::BuildSceneListReloader::Load(*scene.project_directory, scene.build_scenes);
+            if (auto reloader = Scene::BuildSceneListReloader::Create(*scene.project_directory, std::move(list_error));
+                reloader)
+            {
+                scene.build_scenes_reloader = std::move(*reloader);
+            }
+            else
+            {
+                LogWarning(std::format("書き出すシーンの一覧の監視を始められない（変更を読み直さない）: {}",
                                        DescribeHresult(reloader.error())));
             }
         }

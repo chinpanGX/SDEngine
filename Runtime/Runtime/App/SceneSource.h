@@ -21,6 +21,7 @@
 #include "Runtime/App/SceneView.h"
 #include "Scene/GamepadPoller.h"
 #include "Scene/PlayController.h"
+#include "Scene/BuildSceneSettings.h"
 #include "Scene/InputAxisSettings.h"
 #include "Scene/PhysicsSettings.h"
 #include "Scene/PlayInput.h"
@@ -66,6 +67,10 @@ namespace SDEngine::App
         std::unique_ptr<Scene::InputAxisSettingsReloader> input_axes_reloader;
         // 物理の設定のファイルの変更を受けて、system_runner に渡す。空になるときは、input_axes_reloader と同じ。
         std::unique_ptr<Scene::PhysicsSettingsReloader> physics_reloader;
+        // 書き出すシーンの一覧。build_scenes_reloader が、ファイルの変更で入れ替える。
+        Asset::BuildSceneList build_scenes;
+        // 空になるときは、input_axes_reloader と同じ。
+        std::unique_ptr<Scene::BuildSceneListReloader> build_scenes_reloader;
         // Collider の Material の値を引く。asset_registry を参照するので、あとに置く。プロジェクトが無いときは空。
         std::unique_ptr<PhysicsMaterialLibrary> physics_materials;
     };

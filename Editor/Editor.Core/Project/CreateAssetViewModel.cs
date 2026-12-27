@@ -43,6 +43,7 @@ public sealed class CreateAssetViewModel
         new(AssetKind.InputManager, "Input Manager"),
         new(AssetKind.PhysicsManager, "Physics Manager"),
         new(AssetKind.PhysicsMaterial, "Physics Material"),
+        new(AssetKind.EditorBuildSettings, "Editor Build Settings"),
     ];
 
     /// <summary><see cref="AllItems"/> と同じ。</summary>
@@ -77,8 +78,9 @@ public sealed class CreateAssetViewModel
         _selection?.Select(created.Path);
         // スクリプトは、名前の編集を始めない。一覧のリネームは 1 ファイルだけを動かすので、.h と .cpp の組、
         // 中の型の名前、#include がファイルの名前とずれて、ビルドが壊れる。
-        // 入力と物理の設定も、Runtime が決まった名前で読むので、名前の編集を始めない。
-        if (kind is not (AssetKind.ScriptComponent or AssetKind.ScriptSystem or AssetKind.InputManager or AssetKind.PhysicsManager)
+        // 入力と物理の設定と、書き出すシーンの一覧も、Runtime が決まった名前で読むので、名前の編集を始めない。
+        if (kind is not (AssetKind.ScriptComponent or AssetKind.ScriptSystem or AssetKind.InputManager or AssetKind.PhysicsManager
+                or AssetKind.EditorBuildSettings)
             && _project.FindItem(created.Path) is { } item)
         {
             _project.BeginRename(item);

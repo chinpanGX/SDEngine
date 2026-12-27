@@ -84,9 +84,9 @@ function Set-StartScene([string]$Scene) {
     Set-PlayerJson (@{ startScene = $Scene } | ConvertTo-Json -Compress)
 }
 
-function Start-Player([string]$Name, [string[]]$Arguments) {
+function Start-Player([string]$Name, [string[]]$Arguments, [string]$Exe = $runtime) {
     $parameters = @{
-        FilePath               = $runtime
+        FilePath               = $Exe
         PassThru               = $true
         NoNewWindow            = $true
         WorkingDirectory       = $package
@@ -382,6 +382,26 @@ namespace PlayerCheckTests
         throw "input: 終了コードが $($process.ExitCode)（最後の行: $(($lines | Select-Object -Last 5) -join ' / ')）"
     }
     Assert-LineCount 'input' $lines $GOT_KEY 1
+
+    # 書き出すシーンの一覧。player.json の無い、開発用の Runtime.exe で見る。一式を作ったあとに置くのは、build player の結果を変えないため。
+    $list = Join-Path $project 'Assets\Settings\EditorBuildSettings.asset'
+    Copy-Item (Join-Path $PSScriptRoot 'Data\EditorBuildSettings\known.asset') $list
+    Start-Player 'build-scenes' @('--project-dir', "`"$project`"") (Join-Path $BinDir 'Runtime.exe')
+    # GraphicsContext::Create が出す行。このときには、一覧の監視が始まっている。
+    Wait-PlayerLog 'build-scenes' 'シェーダのフォルダ: '
+    Assert-LineCount 'build-scenes' (Get-PlayerLog 'build-scenes') '（全 5 行、オン 4 行）' 1
+    $rows = (Get-Content $list -Raw) -replace '(?m)^  - enabled: 1\n    path: "Assets/Scenes/last scene\.scene"\n    guid: \w+\n', ''
+    Set-Content -Path "$list.tmp" -Encoding utf8NoBOM -NoNewline -Value $rows
+    Move-Item -Force "$list.tmp" $list
+    Wait-PlayerLog 'build-scenes' '（全 4 行、オン 3 行）'
+    $process.Refresh()
+    $window = $process.MainWindowHandle
+    if ($window -eq [IntPtr]::Zero) { throw 'build-scenes: Runtime.exe の窓が見つからない' }
+    [SDEngineCheck.PlayerWindow]::PostMessageW($window, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    if (-not $process.WaitForExit($TIMEOUT_SECONDS * 1000)) { throw "build-scenes: 窓を閉じても、$TIMEOUT_SECONDS 秒で終わらない" }
+    if ($process.ExitCode -ne 0) {
+        throw "build-scenes: 終了コードが $($process.ExitCode)（最後の行: $((Get-PlayerLog 'build-scenes' | Select-Object -Last 5) -join ' / ')）"
+    }
     Write-Output 'Player build OK'
 }
 catch {
