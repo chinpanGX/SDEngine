@@ -15,6 +15,7 @@ namespace SDEngine::RenderHardwareInterface
 namespace SDEngine::RenderPipeline
 {
     struct TemporalHistory;
+    struct UiDrawList;
 
     // 1 つのビューの描画の入力（Scene View、Game View、ヘッドレスで同じ形）。
     struct RenderView
@@ -53,6 +54,12 @@ namespace SDEngine::RenderPipeline
         // アップスケーラ（TAAU）で出力の大きさにする。アップスケール中は temporal_history が要り、常にジッタを掛ける。
         uint32_t output_width = 0;
         uint32_t output_height = 0;
+        // 重ねるゲーム内 UI。nullptr か空なら重ねない。持ち主は呼ぶ側で、グラフの実行の終わりまで変えない。
+        // 位置は、出力の大きさ（アップスケール中は output_width x output_height）の px。
+        const UiDrawList* ui = nullptr;
+        // ui の px からクリップ空間への行列。nullptr なら、画面にそのまま重ねる。Scene View は、板の行列を渡す。
+        // 持ち主は呼ぶ側で、Render の呼び出しのあいだだけ生かせばよい（登録のときに写す）。
+        const Matrix4x4* ui_pixel_to_clip = nullptr;
 
         [[nodiscard]] bool IsUpscaling() const noexcept
         {

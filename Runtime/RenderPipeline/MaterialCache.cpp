@@ -72,11 +72,14 @@ namespace SDEngine::RenderPipeline
 
     void MaterialCache::Clear()
     {
-        for (auto& [guid, texture] : this->textures)
+        for (auto& known : this->textures)
         {
-            this->uploader.Release(std::move(texture));
+            for (auto& [guid, texture] : known)
+            {
+                this->uploader.Release(std::move(texture));
+            }
+            known.clear();
         }
-        this->textures.clear();
         this->materials.clear();
         this->edits.clear();
     }
@@ -88,12 +91,13 @@ namespace SDEngine::RenderPipeline
             return this->GetWhiteTextureIndex();
         }
         const Asset::AssetGuid guid(reference.guid);
-        if (const auto known = this->textures.find(guid); known != this->textures.end())
+        auto& loaded = this->textures[srgb ? 1 : 0];
+        if (const auto known = loaded.find(guid); known != loaded.end())
         {
             return known->second.IsValid() ? known->second.GetSrvIndex() : this->GetWhiteTextureIndex();
         }
         // 読めなかったことも覚える（空の GpuTexture。警告は最初の 1 回だけ）。
-        GpuTexture& slot = this->textures[guid];
+        GpuTexture& slot = loaded[guid];
         const auto path = this->registry.FindPath(guid);
         if (!path)
         {
@@ -117,14 +121,16 @@ namespace SDEngine::RenderPipeline
             return this->GetWhiteTextureIndex();
         }
         slot = std::move(*uploaded);
-        this->texture_infos[guid] = {srgb, image->width, image->height, static_cast<uint32_t>(image->mips.size())};
+        this->texture_infos[srgb ? 1 : 0][guid] = {srgb, image->width, image->height,
+                                                   static_cast<uint32_t>(image->mips.size())};
         return slot.GetSrvIndex();
     }
 
-    std::optional<LookupTextureInfo> MaterialCache::GetTextureInfo(const AssetRef& reference) const
+    std::optional<LookupTextureInfo> MaterialCache::GetTextureInfo(const AssetRef& reference, bool srgb) const
     {
-        const auto found = this->texture_infos.find(Asset::AssetGuid(reference.guid));
-        return found == this->texture_infos.end() ? std::nullopt : std::optional(found->second);
+        const auto& infos = this->texture_infos[srgb ? 1 : 0];
+        const auto found = infos.find(Asset::AssetGuid(reference.guid));
+        return found == infos.end() ? std::nullopt : std::optional(found->second);
     }
 
     uint32_t MaterialCache::LoadResourceTexture(const std::filesystem::path& path)

@@ -276,4 +276,76 @@ namespace SDEngine::App
         }
         ApplyHdrOutput(context);
     }
+
+    std::optional<int32_t> CreateSceneRenderer(FrameContext& context, RenderHardwareInterface::Texture& back_buffer)
+    {
+        GraphicsContext& graphics = context.graphics;
+        SceneSource& scene = context.scene;
+        SceneRender& render = context.render;
+        RenderHardwareInterface::CreateDefaultSamplers(*graphics.device, *graphics.heap);
+        auto deferred = RenderPipeline::DeferredRenderer::Create(*graphics.device, *graphics.heap, *graphics.frames,
+                                                                 back_buffer.GetFormat(),
+                                                                 scene.render_pipeline_asset.GetShadowSettings());
+        if (!deferred)
+        {
+            LogError(std::format("Deferred 描画を作れない: {}", DescribeHresult(deferred.error())));
+            return 1;
+        }
+        (*deferred)->SetSurfaceCacheTraceMode(graphics.surface_cache_trace);
+        if (const auto diffuse =
+                (*deferred)->SetDiffuseModel(*graphics.device, scene.render_pipeline_asset.GetDiffuseModel());
+            !diffuse)
+        {
+            LogError(std::format("拡散項の設定を反映できない: {}", DescribeHresult(diffuse.error())));
+            return 1;
+        }
+        const auto& pipeline_desc = scene.render_pipeline_asset.GetDesc();
+        (*deferred)->SetToonScreenSpaceReceive(pipeline_desc.toon_receive_ssao, pipeline_desc.toon_receive_ssr);
+        (*deferred)->SetRendererFeatures(pipeline_desc.renderer_features);
+        // Volume のデバッグパネルと同じ出所の Default Profile を、Volume のブレンドに渡す。
+        (*deferred)->SetDefaultVolumeProfileProvider([&scene]() -> const RenderPipeline::VolumeProfile* {
+            return scene.default_volume_profile ? &*scene.default_volume_profile : nullptr;
+        });
+        auto materials =
+            RenderPipeline::MaterialCache::Create(render.scene_view->textures, scene.asset_registry,
+                                                  scene.project_directory.value_or(std::filesystem::path()));
+        auto graph_pool = RenderGraph::TransientResourcePool::Create(*graphics.device, *graphics.heap);
+        auto game_graph_pool = RenderGraph::TransientResourcePool::Create(*graphics.device, *graphics.heap);
+        if (!materials || !graph_pool || !game_graph_pool)
+        {
+            LogError("マテリアルの表かグラフのプールを作れない");
+            return 1;
+        }
+        render.scene_view->deferred = std::move(*deferred);
+        render.scene_view->materials = std::move(*materials);
+        // 描画が始まる前に届いた Material の編集を、順番どおりに流す。
+        for (const PendingMaterialEdit& edit : render.pending_material_edits)
+        {
+            render.ApplyMaterialEdit(edit);
+        }
+        render.pending_material_edits.clear();
+        render.scene_view->graph_pool = std::move(*graph_pool);
+        render.scene_view->game_graph_pool = std::move(*game_graph_pool);
+        // グラフの既定は有効なので、起動の引数の値を当てる。当てないと、引数なしでも Compute のキューに載る。
+        // Reset は、この設定を残す。
+        render.scene_view->graph.SetAsyncComputeEnabled(graphics.async_compute);
+        render.scene_view->game_graph.SetAsyncComputeEnabled(graphics.async_compute);
+
+        auto renderer = RenderPipeline::EditorMeshRenderer::Create(*graphics.device, *graphics.heap, *graphics.frames);
+        if (!renderer)
+        {
+            LogError(std::format("簡易描画を作れない: {}", DescribeHresult(renderer.error())));
+            return 1;
+        }
+        auto depth = RenderHardwareInterface::Texture::CreateDepthStencil(*graphics.device, back_buffer.GetWidth(),
+                                                                          back_buffer.GetHeight());
+        if (!depth)
+        {
+            LogError(std::format("深度を作れない: {}", DescribeHresult(depth.error())));
+            return 1;
+        }
+        render.scene_view->renderer = std::move(*renderer);
+        render.scene_view->depth = std::move(*depth);
+        return std::nullopt;
+    }
 } // namespace SDEngine::App

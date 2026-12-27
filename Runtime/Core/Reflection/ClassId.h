@@ -18,6 +18,8 @@ namespace SDEngine
         RenderSettings = 104,
         Light = 108,
         ReflectionProbe = 215,
+        Canvas = 223,
+        RectTransform = 224,
         Script = 114,
     };
 }

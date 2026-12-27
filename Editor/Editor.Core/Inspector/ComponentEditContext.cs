@@ -1,3 +1,4 @@
+using System.Numerics;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Platform;
@@ -17,12 +18,13 @@ namespace SDEngine.Editor.Core.Inspector;
 /// <param name="OpenVrmMaterial">VRM のマテリアル（サブアセット）を MToon の Inspector で開く窓口。引数は VRM のパスとマテリアルの番号。</param>
 /// <param name="PlayValues">再生中にランタイムが返した値。あれば、欄はデータの値より先にこの値を表示する。無くてもよい。</param>
 /// <param name="Prefabs">上書きを元の Prefab に書く、捨てる。無ければ、右クリックメニューの Apply と Revert は押せない。</param>
+/// <param name="UiScreenSize">UI を置く画面の大きさ（px）を答える。Rect Transform の編集が、親の四角を求めるのに使う。無ければ、既定の大きさを使う。</param>
 /// <param name="Assets">アセット参照の欄が、名前と選択リストを引く窓口。無いとき、欄は名前を引けず、選択リストは None だけになる。</param>
 public sealed record ComponentEditContext(
     SceneDocument Scene, EntityId Entity, UndoStack Undo, IExternalBrowser? Browser,
     SchemaDocument? Schema = null, VolumeProfileStore? Profiles = null, AssetReferenceCatalog? Assets = null,
     Action<string>? OpenAsset = null, Action<string, int>? OpenVrmMaterial = null, PlayValueStore? PlayValues = null,
-    PrefabApplyRevert? Prefabs = null)
+    PrefabApplyRevert? Prefabs = null, Func<Vector2>? UiScreenSize = null)
 {
     /// <summary>
     /// コンポーネント（<paramref name="fieldName"/> があれば、そのプロパティだけ）の上書きを、元の Prefab に書く（<paramref name="apply"/> が真）か、捨てる。
@@ -41,5 +43,18 @@ public sealed record ComponentEditContext(
         {
             _ = apply ? Prefabs.ApplyProperty(Entity, typeName, fieldName) : Prefabs.RevertProperty(Entity, typeName, fieldName);
         }
+    }
+
+    /// <summary>
+    /// 複数の道筋（<c>anchoredPosition.x</c> など）の上書きを、1 回の操作で元の Prefab に書くか、捨てる。
+    /// 1 つずつ行うと、Undo が道筋の数だけ積まれる。
+    /// </summary>
+    internal void ChangePrefabOverrides(string typeName, IReadOnlyList<string> fieldNames, bool apply)
+    {
+        if (Prefabs is null)
+        {
+            return;
+        }
+        _ = apply ? Prefabs.ApplyProperties(Entity, typeName, fieldNames) : Prefabs.RevertProperties(Entity, typeName, fieldNames);
     }
 }

@@ -110,7 +110,9 @@ namespace SDEngine::EditorLink
             {
                 if (const auto parent = scene.FindEntity(entity->Read<Scene::Parent>().parent))
                 {
-                    target.parent_inverse = Inverse(GizmoTargets::GetWorld(scene, *parent));
+                    // UI は、自分と親の両方に Canvas の倍率が掛かった行列で割る（倍率が消える）。
+                    target.parent_inverse = Inverse(target.is_ui ? GizmoTargets::GetUiWorld(scene, *parent)
+                                                                 : GizmoTargets::GetWorld(scene, *parent));
                 }
             }
             begin.entities.push_back(
@@ -139,7 +141,11 @@ namespace SDEngine::EditorLink
             {
                 continue;
             }
-            target.position = ToVector3(local_position);
+            // UI の位置は Rect Transform が決める。回転と拡大は、ギズモの位置によらない。
+            if (!target.is_ui)
+            {
+                target.position = ToVector3(local_position);
+            }
             if (tool == GizmoTool::Rotate)
             {
                 Quaternion rotation = ToQuaternion(local_rotation);

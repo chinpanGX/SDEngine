@@ -18,8 +18,12 @@ public sealed class StringFieldViewModel : FieldRowViewModel
         set => Commit(value);
     }
 
+    public bool IsMultiline => Field.Schema.Meta.Multiline;
+
     public void Commit(string value)
     {
-        CommitValue(JsonValue.Create(value ?? string.Empty));
+        value ??= string.Empty;
+        // WPF の TextBox は改行を \r\n で入れるが、データの改行は \n。
+        CommitValue(JsonValue.Create(IsMultiline ? value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') : value));
     }
 }

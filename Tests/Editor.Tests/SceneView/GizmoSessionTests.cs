@@ -360,4 +360,203 @@ public sealed class GizmoSessionTests
         Assert.Equal([0.0, 0, 0], SentPosition(echo));
         Assert.Equal([0.0, 0, 0], Position(document, cube));
     }
+
+    // ここから下は、UI のつまみのドラッグ（Rect Transform の 4 つの値）。Transform と同じ処理を通る。
+    private static readonly EntityId s_panel = EntityId.Parse("000000000000000000000000000000d1");
+
+    private static readonly string[] s_rectFields = ["anchorMin", "anchorMax", "anchoredPosition", "sizeDelta"];
+
+    /// <summary>既定の Rect Transform（アンカー (0.5, 0.5)、位置 (0, 0)、大きさ (100, 100)）を持つエンティティ 1 つのシーン。</summary>
+    private static (SceneDocument Document, EntityId Entity) OneRect()
+    {
+        var document = new SceneDocument();
+        document.CreateEntity(s_panel, null, 0, [
+            SampleScenes.Transform(SampleScenes.LoadSchema(), [0, 0, 0], [0, 0, 0, 1], [1, 1, 1]), RectTransformFixture.Rect()]);
+        return (document, s_panel);
+    }
+
+    /// <summary>右の辺のドラッグの値。位置と大きさの x だけが、既定の値から変わる。</summary>
+    private static GizmoRectState Rect(EntityId id, float anchoredX = 0, float sizeX = 100)
+    {
+        return new GizmoRectState
+        {
+            Guid = id.ToString(),
+            AnchorMin = RectTransformFixture.Vec(0.5f, 0.5f),
+            AnchorMax = RectTransformFixture.Vec(0.5f, 0.5f),
+            AnchoredPosition = RectTransformFixture.Vec(anchoredX, 0),
+            SizeDelta = RectTransformFixture.Vec(sizeX, 100),
+        };
+    }
+
+    private static GizmoBegin BeginRect(int session, GizmoRectState rect) =>
+        new() { Session = session, Tool = GizmoTool.Move, Space = GizmoSpace.Global, Rects = [rect] };
+
+    private static GizmoUpdate UpdateRect(int session, GizmoRectState rect) => new() { Session = session, Rects = [rect] };
+
+    private static GizmoEnd EndRect(int session, GizmoRectState rect) => new() { Session = session, Rects = [rect] };
+
+    private static double[] RectField(SceneDocument document, EntityId entity, string field)
+    {
+        var array = (JsonArray)document.Find(entity)!.FindComponent("RectTransform")!.Get(field)!;
+        return [.. array.Select(node => node!.GetValue<double>())];
+    }
+
+    private static void AssertRect(SceneDocument document, EntityId entity, double anchoredX, double sizeX)
+    {
+        Assert.Equal([0.5, 0.5], RectField(document, entity, "anchorMin"));
+        Assert.Equal([0.5, 0.5], RectField(document, entity, "anchorMax"));
+        Assert.Equal([anchoredX, 0.0], RectField(document, entity, "anchoredPosition"));
+        Assert.Equal([sizeX, 100.0], RectField(document, entity, "sizeDelta"));
+    }
+
+    [Fact]
+    public void RectDragIsOneUndo()
+    {
+        var (document, panel) = OneRect();
+        var stack = new UndoStack();
+        var channel = new FakeRuntimeChannel(connected: true);
+        var session = new GizmoSession(document, stack, channel);
+
+        session.OnBegin(BeginRect(1, Rect(panel)));
+        session.OnUpdate(UpdateRect(1, Rect(panel, 10, 120)));
+        session.OnUpdate(UpdateRect(1, Rect(panel, 15, 130)));
+        session.OnUpdate(UpdateRect(1, Rect(panel, 20, 140)));
+
+        AssertRect(document, panel, 20, 140);
+        Assert.Equal(0, stack.UndoCount);
+        Assert.Empty(channel.Sent<SetFields>());
+
+        session.OnEnd(EndRect(1, Rect(panel, 20, 140)));
+
+        Assert.Equal(1, stack.UndoCount);
+        var echo = Assert.Single(channel.Sent<SetFields>());
+        Assert.Equal(panel.ToString(), echo.Guid);
+        Assert.Equal("RectTransform", echo.Component);
+        Assert.Equal(s_rectFields.Order(), echo.Fields!.AsObject().Select(field => field.Key).Order());
+        Assert.Equal([140.0, 100.0], echo.Fields!["sizeDelta"]!.AsArray().Select(node => node!.GetValue<double>()));
+        Assert.False(session.IsOpen);
+
+        stack.Undo();
+        AssertRect(document, panel, 0, 100);
+        stack.Redo();
+        AssertRect(document, panel, 20, 140);
+    }
+
+    [Fact]
+    public void RectDragWithoutMovementAddsNoUndo()
+    {
+        var (document, panel) = OneRect();
+        var stack = new UndoStack();
+        var session = new GizmoSession(document, stack, new FakeRuntimeChannel(connected: true));
+
+        session.OnBegin(BeginRect(1, Rect(panel)));
+        session.OnUpdate(UpdateRect(1, Rect(panel)));
+        session.OnEnd(EndRect(1, Rect(panel)));
+
+        Assert.Equal(0, stack.UndoCount);
+        Assert.False(stack.IsTransactionOpen);
+        AssertRect(document, panel, 0, 100);
+    }
+
+    [Fact]
+    public void RectCancelRollsBack()
+    {
+        var (document, panel) = OneRect();
+        var stack = new UndoStack();
+        var channel = new FakeRuntimeChannel(connected: true);
+        var session = new GizmoSession(document, stack, channel);
+
+        session.OnBegin(BeginRect(1, Rect(panel)));
+        session.OnUpdate(UpdateRect(1, Rect(panel, 20, 140)));
+        session.OnCancel(new GizmoCancel { Session = 1 });
+
+        AssertRect(document, panel, 0, 100);
+        Assert.Equal(0, stack.UndoCount);
+        Assert.False(stack.IsTransactionOpen);
+        var sent = Assert.Single(channel.Sent<SetFields>());
+        Assert.Equal("RectTransform", sent.Component);
+        Assert.Equal([100.0, 100.0], sent.Fields!["sizeDelta"]!.AsArray().Select(node => node!.GetValue<double>()));
+        Assert.Equal([0.0, 0.0], sent.Fields!["anchoredPosition"]!.AsArray().Select(node => node!.GetValue<double>()));
+    }
+
+    [Fact]
+    public void RectDisconnectRollsBack()
+    {
+        var (document, panel) = OneRect();
+        var stack = new UndoStack();
+        var channel = new FakeRuntimeChannel(connected: true);
+        var session = new GizmoSession(document, stack, channel);
+
+        session.OnBegin(BeginRect(1, Rect(panel)));
+        session.OnUpdate(UpdateRect(1, Rect(panel, 20, 140)));
+        channel.RaiseDisconnected();
+
+        AssertRect(document, panel, 0, 100);
+        Assert.Equal(0, stack.UndoCount);
+        Assert.False(session.IsOpen);
+        Assert.Empty(channel.Sent<SetFields>());
+    }
+
+    [Fact]
+    public void RectEditedDuringTheDragWins()
+    {
+        var (document, panel) = OneRect();
+        var stack = new UndoStack();
+        var session = new GizmoSession(document, stack, new FakeRuntimeChannel(connected: true));
+
+        session.OnBegin(BeginRect(1, Rect(panel)));
+        session.OnUpdate(UpdateRect(1, Rect(panel, 10, 120)));
+        // Inspector の確定に当たる、ドラッグの外からの変更。
+        document.SetFields(panel, "RectTransform", [("sizeDelta", RectTransformFixture.Vec(300, 100))]);
+        session.OnUpdate(UpdateRect(1, Rect(panel, 20, 140)));
+        session.OnEnd(EndRect(1, Rect(panel, 20, 140)));
+
+        AssertRect(document, panel, 10, 300);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TargetDeletedDuringTheDragDoesNotThrow(bool deleteParent)
+    {
+        var document = new SceneDocument();
+        var canvas = document.AddUi("Canvas", null, RectTransformFixture.Rect()).Id;
+        var panel = document.AddUi("Panel", canvas, RectTransformFixture.Rect()).Id;
+        var stack = new UndoStack();
+        var session = new GizmoSession(document, stack, new FakeRuntimeChannel(connected: true));
+
+        session.OnBegin(BeginRect(1, Rect(panel)));
+        session.OnUpdate(UpdateRect(1, Rect(panel, 10, 120)));
+        document.DestroyEntity(deleteParent ? canvas : panel);
+
+        var exception = Record.Exception(() =>
+        {
+            session.OnUpdate(UpdateRect(1, Rect(panel, 20, 140)));
+            session.OnEnd(EndRect(1, Rect(panel, 20, 140)));
+        });
+
+        Assert.Null(exception);
+        Assert.False(session.IsOpen);
+        Assert.False(stack.IsTransactionOpen);
+    }
+
+    [Fact]
+    public void RectDragOnPrefabInstanceRecordsOnlyChangedFields()
+    {
+        using var ctx = SDEngine.Editor.Tests.PrefabFiles.PrefabTestContext.WithInstance("Box", null, RectTransformFixture.Rect());
+        var box = ctx.Entity("Box").Id;
+        var session = new GizmoSession(ctx.Scene, ctx.Undo, new FakeRuntimeChannel(connected: true));
+
+        session.OnBegin(BeginRect(1, Rect(box)));
+        session.OnUpdate(UpdateRect(1, Rect(box, 10, 120)));
+        session.OnEnd(EndRect(1, Rect(box, 20, 140)));
+
+        string[] rectPaths = ["m_AnchorMin", "m_AnchorMax", "m_AnchoredPosition", "m_SizeDelta", "m_Pivot"];
+        var recorded = ctx.Instance("Box").Modifications
+            .Where(modification => rectPaths.Any(path => modification.PropertyPath.StartsWith(path + ".", StringComparison.Ordinal)))
+            .ToDictionary(modification => modification.PropertyPath, modification => modification.Value);
+        Assert.Equal(["m_AnchoredPosition.x", "m_SizeDelta.x"], recorded.Keys.Order());
+        Assert.Equal("20", recorded["m_AnchoredPosition.x"]);
+        Assert.Equal("140", recorded["m_SizeDelta.x"]);
+    }
 }

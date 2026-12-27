@@ -70,6 +70,7 @@ namespace SDEngine::TestScenes
     {
         // 呼び出し元に残さないよう、どの終わり方でも外す。途中の段で失敗して終わるときも、ここを通る。
         this->extract.models = nullptr;
+        this->extract.fonts = nullptr;
         Scene::SetAnimationProvider(nullptr);
         this->extract.selection.clear();
         this->extract.scene = {};

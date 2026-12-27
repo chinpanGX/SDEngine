@@ -128,6 +128,10 @@ namespace SDEngine
             {
                 json["showAlpha"] = true;
             }
+            if (meta.multiline)
+            {
+                json["multiline"] = true;
+            }
             if (!meta.unit.empty())
             {
                 json["unit"] = meta.unit;

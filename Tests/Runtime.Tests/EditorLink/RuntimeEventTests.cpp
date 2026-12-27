@@ -57,6 +57,18 @@ namespace
         state.local_position = SDEngine::Vector3{x, 2.0f, 3.0f};
         return state;
     }
+
+    // 4 つの値を互いに違う数にする（フィールドの取り違えを見つけるため）。
+    SDEngine::EditorLink::GizmoRectState GizmoRect(float anchored_x, float size_x)
+    {
+        SDEngine::EditorLink::GizmoRectState state;
+        state.guid = CHILD;
+        state.anchor_min = SDEngine::Vector2{0.25f, 0.5f};
+        state.anchor_max = SDEngine::Vector2{0.75f, 1.0f};
+        state.anchored_position = SDEngine::Vector2{anchored_x, -15.0f};
+        state.size_delta = SDEngine::Vector2{size_x, 100.0f};
+        return state;
+    }
 }
 
 // C++ の送信
@@ -93,18 +105,21 @@ TEST_CASE("runtime events are written to the shared sample JSON")
     begin.tool = GizmoTool::Move;
     begin.space = GizmoSpace::Local;
     begin.entities = {GizmoState(1.0f)};
+    begin.rects = {GizmoRect(10.0f, 200.0f)};
     REQUIRE((*session)->SendGizmoBegin(begin).has_value());
     CheckNextFrameIsSample(server, "GizmoBegin");
 
     GizmoUpdate update;
     update.session = 3;
     update.entities = {GizmoState(2.0f)};
+    update.rects = {GizmoRect(20.0f, 220.0f)};
     REQUIRE((*session)->SendGizmoUpdate(update).has_value());
     CheckNextFrameIsSample(server, "GizmoUpdate");
 
     GizmoEnd end;
     end.session = 3;
     end.entities = {GizmoState(3.0f)};
+    end.rects = {GizmoRect(30.0f, 240.0f)};
     REQUIRE((*session)->SendGizmoEnd(end).has_value());
     CheckNextFrameIsSample(server, "GizmoEnd");
 

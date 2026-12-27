@@ -1,0 +1,30 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/text.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/text.on.scene"}
+  ],
+  "responses": [
+    {"region": "text_japanese", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "text_japanese", "metric": "red_green_ratio", "order": ["off", "on"]},
+    {"region": "text_latin", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "text_latin", "metric": "red_green_ratio", "order": ["off", "on"]},
+    {"region": "text_rotated_tip", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "wrap_line2", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "wrap_line3", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "wrap_outside", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "truncate_outside", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "ellipsis_outside", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"regions": ["ellipsis_tail_top", "truncate_tail_top"], "metric": "luminance_mean", "order": ["on", "on"]},
+    {"regions": ["text_background", "ellipsis_dots"], "metric": "luminance_mean", "order": ["on", "on"]},
+    {"region": "align_00", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "align_01", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "align_02", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "align_10", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "align_11", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "align_12", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "align_20", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "align_21", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "align_22", "metric": "luminance_mean", "order": ["off", "on"]}
+  ]
+}

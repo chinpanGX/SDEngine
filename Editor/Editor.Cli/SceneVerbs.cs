@@ -97,13 +97,9 @@ public static class SceneVerbs
         var (scene, _) = context.LoadScene(source);
         EntityId? parent = arguments.Get("parent") is { } parentText ? CliContext.RequireEntity(scene, parentText) : null;
 
-        var id = EntityId.NewId();
-        var components = template.Build(context.Schema);
-        if (position is { } value && components.FirstOrDefault(c => c.TypeName == TransformView.TypeName) is { } transform)
-        {
-            new TransformView(transform).LocalPosition = value;
-        }
-        new UndoStack().Execute(new CreateEntityCommand(scene, id, parent, arguments.Get("name") ?? template.Name, components));
+        var (id, command) = EntityCreator.Build(
+            scene, context.Schema, template, parent, name: arguments.Get("name"), position: position is { } value ? _ => value : null);
+        new UndoStack().Execute(command);
         context.SaveScene(scene, source);
         return new JsonObject { ["id"] = id.ToString() };
     }

@@ -11,5 +11,10 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
     const float2 size = float2(input_width, input_height);
     float3 color = ApplyFxaa(input, GetSourcePosition(position.xy) / size, 1.0f / size);
     color = output_encoding >= OUTPUT_ENCODING_PQ ? max(color, 0.0f) : saturate(color);
+    if (output_encoding == OUTPUT_ENCODING_LINEAR_HDR)
+    {
+        // UI を重ねる前の HDR。nit にする前の線形の値を中間のテクスチャに書く。
+        return float4(color, 1.0f);
+    }
     return EncodeFinalOutput(color, position.xy);
 }

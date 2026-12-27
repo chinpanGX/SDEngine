@@ -12,6 +12,7 @@
 #include "Scene/Scene.h"
 #include "Scene/Transform.h"
 #include "Scene/TransformMath.h"
+#include "Scene/UI/UiLayoutResult.h"
 
 namespace SDEngine::EditorLink
 {
@@ -65,6 +66,31 @@ namespace SDEngine::EditorLink
         return local;
     }
 
+    Matrix4x4 GizmoTargets::GetUiWorld(Scene::Scene& scene, const Scene::Entity& entity, int32_t depth)
+    {
+        if (entity.Has<Scene::UiLayoutResult>())
+        {
+            const Scene::UiLayoutResult& layout = entity.Read<Scene::UiLayoutResult>();
+            const float factor = layout.scale_factor;
+            return Multiply(FromXm(layout.world), MakeScaling({factor, factor, factor}));
+        }
+        Matrix4x4 local;
+        if (entity.Has<Scene::Transform>())
+        {
+            const auto& transform = entity.Read<Scene::Transform>();
+            local = FromXm(
+                Scene::ComposeLocalMatrix(transform.local_scale, transform.local_rotation, transform.local_position));
+        }
+        if (depth < 64 && entity.Has<Scene::Parent>())
+        {
+            if (const auto parent = scene.FindEntity(entity.Read<Scene::Parent>().parent))
+            {
+                return Multiply(local, GetUiWorld(scene, *parent, depth + 1));
+            }
+        }
+        return local;
+    }
+
     bool GizmoTargets::CollectTargets(Scene::Scene& scene, std::span<const Guid> selection)
     {
         this->targets.clear();
@@ -99,7 +125,8 @@ namespace SDEngine::EditorLink
             }
             GizmoTarget target;
             target.guid = guid;
-            target.world = GetWorld(scene, *entity);
+            target.is_ui = entity->Has<Scene::UiLayoutResult>();
+            target.world = target.is_ui ? GetUiWorld(scene, *entity) : GetWorld(scene, *entity);
             this->targets.push_back(target);
         }
         return !this->targets.empty();
@@ -123,7 +150,12 @@ namespace SDEngine::EditorLink
             }
         }
         Float3 position = Row(main_target->world, 3);
-        if (pivot == GizmoPivot::Center)
+        if (main_target->is_ui)
+        {
+            // UI は、いつも Pivot の位置に、板の平面（z=0）の上に出す。
+            position.z = 0.0f;
+        }
+        else if (pivot == GizmoPivot::Center)
         {
             // 選択物の箱の中心。メッシュの頂点を毎フレーム調べないよう、選択と位置が変わるまで使い回す。
             bool valid =

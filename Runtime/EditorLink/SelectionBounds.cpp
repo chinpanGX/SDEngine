@@ -5,6 +5,9 @@
 #include "Scene/LocalToWorld.h"
 #include "Scene/MeshFilter.h"
 
+#include "EditorLink/UiPicking.h"
+#include "Scene/UI/UiLayoutResult.h"
+
 namespace SDEngine::EditorLink
 {
     namespace
@@ -46,6 +49,21 @@ namespace SDEngine::EditorLink
             const auto entity = scene.FindEntity(guid);
             if (!entity)
             {
+                continue;
+            }
+            if (entity->Has<Scene::UiLayoutResult>())
+            {
+                // UI は、Scene View の板（z=0）に出る四角で囲む。LocalToWorld は、板の上の位置を表さないため。
+                const Scene::UiLayoutResult& layout = entity->Read<Scene::UiLayoutResult>();
+                const Scene::UiRect& rect = layout.rect;
+                for (const Float2& corner :
+                     {Float2{rect.min.x, rect.min.y}, Float2{rect.min.x + rect.size.x, rect.min.y},
+                      Float2{rect.min.x, rect.min.y + rect.size.y},
+                      Float2{rect.min.x + rect.size.x, rect.min.y + rect.size.y}})
+                {
+                    const Float2 point = LocalToCanvas(layout, corner);
+                    result.Expand(Float3{point.x, point.y, 0.0f});
+                }
                 continue;
             }
             const Matrix4x4 world =

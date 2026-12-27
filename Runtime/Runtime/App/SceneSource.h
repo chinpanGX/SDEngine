@@ -12,6 +12,7 @@
 #include "Runtime/CommandLine.h"
 #include "Core/Result.h"
 #include "Asset/AssetRegistry.h"
+#include "Asset/Font/FontLibrary.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/Sync/SyncReceiver.h"
 #include "RenderPipeline/RenderPipelineAsset.h"
@@ -38,6 +39,9 @@ namespace SDEngine::App
         std::optional<Scene::SystemRunner> system_runner;
         Asset::AssetRegistry asset_registry;
         std::optional<std::filesystem::path> project_directory;
+        // Text のフォントを引く。asset_registry を参照するので、それより後に宣言して先に壊す。
+        // プロジェクトが無いときは空（文字を描かない）。
+        std::optional<Asset::FontLibrary> font_library;
         // Prefab の GUID から YAML を引く。プロジェクトが無いときは空（どの Prefab も引けない）。
         Asset::PrefabTextSource prefab_source;
         // スクリプトの .h の GUID から型名を引く。プロジェクトが無いときは空（m_Script のコンポーネントは読まない）。

@@ -15,13 +15,17 @@ namespace SDEngine::Asset
         constexpr std::string_view GUID_TEXT = "5d3e0000000000000000000000000001";
 
         // fileID は Unity の組み込みの値に合わせた（Cube、Sphere、Plane のメッシュと Default-Material）。
-        constexpr std::array<BuiltinAssetInfo, 5> ASSETS = {{
+        // Unity の内蔵のフォントの fileID に合わせた。ほかの内蔵アセットと重ならなければよい。
+        constexpr int64_t DEFAULT_FONT_FILE_ID = 10102;
+
+        constexpr std::array<BuiltinAssetInfo, 6> ASSETS = {{
             {.name = "Cube", .kind = BuiltinAssetKind::Mesh, .file_id = 10202},
             {.name = "Sphere", .kind = BuiltinAssetKind::Mesh, .file_id = 10207},
             {.name = "Plane", .kind = BuiltinAssetKind::Mesh, .file_id = 10209},
             {.name = "DefaultMaterial", .kind = BuiltinAssetKind::Material, .file_id = 10303},
             // Unity の Shader の fileID（4800000）。Material の m_Shader が指す内蔵の Lit。
             {.name = "LitShader", .kind = BuiltinAssetKind::Shader, .file_id = 4800000},
+            {.name = "DefaultFont", .kind = BuiltinAssetKind::Font, .file_id = DEFAULT_FONT_FILE_ID},
         }};
 
         std::string_view ToString(BuiltinAssetKind kind)
@@ -34,6 +38,8 @@ namespace SDEngine::Asset
                 return "Material";
             case BuiltinAssetKind::Shader:
                 return "Shader";
+            case BuiltinAssetKind::Font:
+                return "Font";
             }
             return "Mesh";
         }
@@ -86,12 +92,18 @@ namespace SDEngine::Asset
         return asset && asset->kind == BuiltinAssetKind::Shader;
     }
 
+    AssetRef BuiltinAssets::GetDefaultFont() noexcept
+    {
+        return AssetRef{.guid = GetGuid().GetGuid(), .file_id = DEFAULT_FONT_FILE_ID};
+    }
+
     ModelData BuiltinAssets::CreateModelData()
     {
         ModelData model;
         for (const BuiltinAssetInfo& asset : ASSETS)
         {
-            if (asset.kind == BuiltinAssetKind::Shader)
+            // シェーダとフォントは、モデルの中身ではない。
+            if (asset.kind == BuiltinAssetKind::Shader || asset.kind == BuiltinAssetKind::Font)
             {
                 continue;
             }

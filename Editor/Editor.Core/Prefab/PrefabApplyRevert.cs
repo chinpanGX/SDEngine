@@ -41,6 +41,20 @@ public sealed class PrefabApplyRevert(
         return Run(entity, false, null, link => PickComponent(link, typeName, fieldName));
     }
 
+    /// <summary>
+    /// 複数の道筋（<c>anchoredPosition.x</c> のような要素も可）の上書きを、1 回の操作で元の Prefab に書く。書いたら真。
+    /// </summary>
+    public bool ApplyProperties(EntityId entity, string typeName, IReadOnlyList<string> fieldNames)
+    {
+        return Run(entity, true, null, link => PickProperties(link, typeName, fieldNames));
+    }
+
+    /// <summary>複数の道筋の上書きを、1 回の操作で捨てる。捨てたら真。</summary>
+    public bool RevertProperties(EntityId entity, string typeName, IReadOnlyList<string> fieldNames)
+    {
+        return Run(entity, false, null, link => PickProperties(link, typeName, fieldNames));
+    }
+
     /// <summary>コンポーネント 1 つの上書き（値、足した、消した）を、元の Prefab に書く。書いたら真。</summary>
     public bool ApplyComponent(EntityId entity, string typeName, string? targetPrefab = null)
     {
@@ -184,6 +198,15 @@ public sealed class PrefabApplyRevert(
         pick.Modifications.AddRange(instance.Modifications.Where(modification => modification.Target == target));
         pick.AddedComponents.AddRange(instance.AddedComponents.Where(component => component == added));
         pick.RemovedComponents.AddRange(instance.RemovedComponents.Where(removed => removed == target));
+        return pick;
+    }
+
+    private static Pick PickProperties(PrefabLink link, string typeName, IReadOnlyList<string> fieldNames)
+    {
+        var pick = new Pick();
+        // 道筋が重なっても（フィールドと、その要素）、同じ上書きは 1 回だけ入れる。
+        pick.Modifications.AddRange(
+            fieldNames.SelectMany(fieldName => PickComponent(link, typeName, fieldName).Modifications).Distinct());
         return pick;
     }
 

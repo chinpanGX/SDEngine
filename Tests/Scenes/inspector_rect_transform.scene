@@ -1,0 +1,101 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &-5440801052507599748
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c90647eb49214ea6b47e6444f3b68c7c
+  m_Name: "Canvas"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4829569935748451838}
+  - component: {fileID: 6094750677550459739}
+  - component: {fileID: -6611454360770642698}
+--- !u!4 &-4829569935748451838
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5440801052507599748}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 3567316055625992895}
+  m_Father: {fileID: 0}
+--- !u!223 &6094750677550459739
+Canvas:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5440801052507599748}
+  m_Enabled: 1
+  m_SortingOrder: 0
+--- !u!224 &-6611454360770642698
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5440801052507599748}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &-8539823128059407130
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d7a01fa7de114a3c897c741c675a94e6
+  m_Name: "Panel"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3567316055625992895}
+  - component: {fileID: 6272092773529791092}
+--- !u!4 &3567316055625992895
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -8539823128059407130}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -3382270229279829114}
+  m_Father: {fileID: -4829569935748451838}
+--- !u!224 &6272092773529791092
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -8539823128059407130}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 400, y: 300}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &-6039769493745466258
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: b3a1d485c17b48d3ac2e6da5400f846e
+  m_Name: "Box"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -3382270229279829114}
+  - component: {fileID: -8149584051403337560}
+--- !u!4 &-3382270229279829114
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6039769493745466258}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 3567316055625992895}
+--- !u!224 &-8149584051403337560
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6039769493745466258}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 10, y: 20}
+  m_SizeDelta: {x: 100, y: 50}
+  m_Pivot: {x: 0.5, y: 0.5}

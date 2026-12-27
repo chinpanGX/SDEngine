@@ -239,6 +239,57 @@ public sealed class PrefabApplyRevertTests
         Assert.Equal(3.5, Number(ctx.ReadPrefab(ctx.PathOfGuid(ctx.Instance("Box").SourcePrefab)!).Root.FindComponent(Lamp)!.Get("intensity")));
     }
 
+    [Fact]
+    public void ApplyProperties_WritesOnlyTheGivenElements_InOneUndo()
+    {
+        const string rect = RectTransformView.TypeName;
+        using var ctx = PrefabTestContext.WithInstance("Box", null, RectTransformFixture.Rect());
+        var id = ctx.Entity("Box").Id;
+        var path = ctx.PathOfGuid(ctx.Instance("Box").SourcePrefab)!;
+        var fileBefore = ctx.Files.Read(path);
+        ctx.Undo.Execute(SetFieldsCommand.Create(
+            ctx.Scene, id, rect, ("anchoredPosition", RectTransformFixture.Vec(5, 7)), ("sizeDelta", RectTransformFixture.Vec(150, 80))));
+        var overridesBefore = ctx.Instance("Box").Modifications.Select(modification => modification.PropertyPath).Order().ToArray();
+        Assert.Equal(["m_AnchoredPosition.x", "m_AnchoredPosition.y", "m_SizeDelta.x", "m_SizeDelta.y"], overridesBefore);
+        var count = ctx.Undo.UndoCount;
+
+        Assert.True(ctx.ApplyRevert.ApplyProperties(id, rect, ["anchoredPosition.x", "sizeDelta.x"]));
+
+        var source = new RectTransformView(ctx.ReadPrefab(path).Root.FindComponent(rect)!).Values;
+        Assert.Equal(new System.Numerics.Vector2(5, 0), source.AnchoredPosition);
+        Assert.Equal(new System.Numerics.Vector2(150, 100), source.SizeDelta);
+        Assert.Equal(
+            ["m_AnchoredPosition.y", "m_SizeDelta.y"],
+            ctx.Instance("Box").Modifications.Select(modification => modification.PropertyPath).Order());
+        Assert.Equal(new System.Numerics.Vector2(5, 7), ctx.Scene.RectValues(id).AnchoredPosition);
+        Assert.Equal(count + 1, ctx.Undo.UndoCount);
+        Assert.Empty(ctx.Warnings);
+
+        ctx.Undo.Undo();
+
+        Assert.Equal(fileBefore, ctx.Files.Read(path));
+        Assert.Equal(overridesBefore, ctx.Instance("Box").Modifications.Select(modification => modification.PropertyPath).Order());
+    }
+
+    [Fact]
+    public void RevertProperties_DropsOnlyTheGivenElements_InOneUndo()
+    {
+        const string rect = RectTransformView.TypeName;
+        using var ctx = PrefabTestContext.WithInstance("Box", null, RectTransformFixture.Rect());
+        var id = ctx.Entity("Box").Id;
+        ctx.Undo.Execute(SetFieldsCommand.Create(
+            ctx.Scene, id, rect, ("anchoredPosition", RectTransformFixture.Vec(5, 7)), ("sizeDelta", RectTransformFixture.Vec(150, 80))));
+        var count = ctx.Undo.UndoCount;
+
+        Assert.True(ctx.ApplyRevert.RevertProperties(id, rect, ["anchoredPosition.x", "sizeDelta.x"]));
+
+        Assert.Equal(new System.Numerics.Vector2(0, 7), ctx.Scene.RectValues(id).AnchoredPosition);
+        Assert.Equal(new System.Numerics.Vector2(100, 80), ctx.Scene.RectValues(id).SizeDelta);
+        Assert.Equal(count + 1, ctx.Undo.UndoCount);
+        Assert.False(ctx.ApplyRevert.RevertProperties(id, rect, ["anchoredPosition.x", "sizeDelta.x"]));
+        Assert.Equal(count + 1, ctx.Undo.UndoCount);
+    }
+
     private static double X(EntityData entity)
     {
         return Number(entity.FindComponent(Transform)!.Get("localPosition")![0]);

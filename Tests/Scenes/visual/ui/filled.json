@@ -1,0 +1,22 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/filled.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/filled.on.scene"}
+  ],
+  "responses": [
+    {"region": "h25_filled", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "h75_filled", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "v25_filled", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "v75_filled", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "r25_filled", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "r75_filled", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "h25_empty", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "h75_empty", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "v25_empty", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "v75_empty", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "r25_empty", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "r75_empty", "metric": "red_mean", "order": ["on", "off"]}
+  ]
+}

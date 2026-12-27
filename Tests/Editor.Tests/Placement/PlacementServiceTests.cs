@@ -65,7 +65,8 @@ public sealed class PlacementServiceTests
         var rig = Make();
         Pivot(rig, new Vector3(7, 8, 9));
 
-        foreach (var template in EntityTemplates.All)
+        // UI の項目は注視点に置かない（EntityCreatorTests で見る）。
+        foreach (var template in EntityTemplates.All.Where(template => !template.IsUi))
         {
             var id = rig.Menu.Create(template, null);
             Assert.Equal(new Vector3(7, 8, 9), Transform(rig.Document, id).LocalPosition);

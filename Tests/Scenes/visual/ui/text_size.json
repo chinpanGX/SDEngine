@@ -1,0 +1,17 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/text_size.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/text_size.on.scene"}
+  ],
+  "responses": [
+    {"regions": ["size12_after", "size12"], "metric": "luminance_mean", "order": ["on", "on"]},
+    {"region": "size16", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "size32", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "size96", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "size12_after", "metric": "luminance_mean", "order": ["off", "on"], "expect": "within"},
+    {"region": "size16_after", "metric": "luminance_mean", "order": ["off", "on"], "expect": "within"},
+    {"region": "size32_after", "metric": "luminance_mean", "order": ["off", "on"], "expect": "within"},
+    {"region": "size96_after", "metric": "luminance_mean", "order": ["off", "on"], "expect": "within"}
+  ]
+}

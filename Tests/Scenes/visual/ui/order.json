@@ -1,0 +1,14 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/order.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/order.on.scene"}
+  ],
+  "responses": [
+    {"region": "siblings", "metric": "green_mean", "order": ["off", "on"]},
+    {"region": "siblings", "metric": "red_mean", "order": ["on", "off"]},
+    {"region": "canvases", "metric": "blue_mean", "order": ["off", "on"]},
+    {"region": "canvases", "metric": "green_mean", "order": ["on", "off"]}
+  ]
+}

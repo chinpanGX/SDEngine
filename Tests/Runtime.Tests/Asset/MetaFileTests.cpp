@@ -104,13 +104,14 @@ TEST_CASE("HasMeta uses the same table of extensions as the editor")
 {
     for (const std::string_view path :
          {"Assets/A.scene", "Assets/A.volumeprofile", "Assets/A.mat", "Assets/A.renderpipeline", "Assets/A.png",
-          "Assets/A.DDS", "Assets/A.gltf", "Assets/A.glb", "Assets/A.fbx", "Assets/A.vrm", "Assets/A.vrma"})
+          "Assets/A.DDS", "Assets/A.gltf", "Assets/A.glb", "Assets/A.fbx", "Assets/A.vrm", "Assets/A.vrma",
+          "Assets/A.ttf", "Assets/A.otf", "Assets/A.TTF"})
     {
         INFO(path);
         CHECK(HasMeta(path));
     }
     for (const std::string_view path : {"Assets/Shaders/Common.hlsl", "Assets/LICENSE.md", "Assets/base.bin",
-                                        "Assets/noextension", "Assets/dir.png/noextension"})
+                                        "Assets/noextension", "Assets/dir.png/noextension", "Assets/A.ttc"})
     {
         INFO(path);
         CHECK_FALSE(HasMeta(path));

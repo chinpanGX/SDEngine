@@ -514,3 +514,109 @@ TEST_CASE("a number read back from a scene that has since been replaced is not r
     REQUIRE(picked.has_value());
     CHECK(picked->guid.is_null());
 }
+
+// UI は ID バッファに描かないので、クリックと PickAt は、先に UI を調べる。
+namespace
+{
+    constexpr uint32_t UI_ELEMENT = 9;
+
+    // x が 100 未満の画素だけに UI がある。
+    struct UiPickFixture
+    {
+        UiPickFixture()
+            : picking([this](const Envelope& envelope) { this->sent.push_back(envelope); },
+                      [](uint64_t, uint32_t index) -> std::optional<SDEngine::Guid> {
+                          return index == ENTITY_SEVEN ? std::optional<SDEngine::Guid>(TestGuid(7)) : std::nullopt;
+                      },
+                      [](int32_t x, int32_t) -> std::optional<SDEngine::Guid> {
+                          return x < 100 ? std::optional<SDEngine::Guid>(TestGuid(UI_ELEMENT)) : std::nullopt;
+                      })
+        {
+        }
+
+        void Click(float x, float y, bool ctrl = false)
+        {
+            this->picking.HandleInput(
+                {.type = InputEventType::MouseDown, .button = MouseButton::Left, .x = x, .y = y, .ctrl = ctrl});
+            this->picking.HandleInput(
+                {.type = InputEventType::MouseUp, .button = MouseButton::Left, .x = x, .y = y, .ctrl = ctrl});
+        }
+
+        std::vector<Envelope> sent;
+        Picking picking;
+    };
+}
+
+TEST_CASE("picking: ui hit skips the gpu request")
+{
+    UiPickFixture fixture;
+
+    fixture.Click(50.0f, 60.0f, true);
+
+    CHECK_FALSE(fixture.picking.HasPending());
+    REQUIRE(fixture.sent.size() == 1);
+    const auto picked = ReadMessage<Picked>(fixture.sent[0]);
+    REQUIRE(picked.has_value());
+    CHECK(picked->guid == TestGuid(UI_ELEMENT).ToString());
+    CHECK(picked->ctrl);
+    CHECK(picked->x == 50);
+    CHECK(picked->y == 60);
+
+    // PickAt の Entity も、同じ順で UI を先に返す。
+    Envelope request = MakeEnvelope(PickAt{.view_id = 0, .x = 50, .y = 60, .mode = PickMode::Entity});
+    request.corr = 31;
+    REQUIRE(fixture.picking.HandleMessage(request));
+    CHECK_FALSE(fixture.picking.HasPending());
+    REQUIRE(fixture.sent.size() == 2);
+    const auto result = ReadMessage<PickAtResult>(fixture.sent[1]);
+    REQUIRE(result.has_value());
+    CHECK(result->hit);
+    CHECK(result->guid == TestGuid(UI_ELEMENT).ToString());
+    CHECK(fixture.sent[1].corr == 31);
+
+    // Depth は、UI を見ない。
+    Envelope depth = MakeEnvelope(PickAt{.view_id = 0, .x = 50, .y = 60, .mode = PickMode::Depth});
+    depth.corr = 32;
+    REQUIRE(fixture.picking.HandleMessage(depth));
+    CHECK(fixture.picking.HasPending());
+}
+
+TEST_CASE("picking: ui miss falls back to the id buffer")
+{
+    UiPickFixture fixture;
+
+    fixture.Click(300.0f, 60.0f);
+
+    CHECK(fixture.picking.HasPending());
+    CHECK(fixture.sent.empty());
+    const auto request = fixture.picking.TakePending();
+    REQUIRE(request.has_value());
+    CHECK(request->kind == PickRequestKind::Click);
+    fixture.picking.Complete(request->id, ENTITY_SEVEN, SCENE_ID);
+    REQUIRE(fixture.sent.size() == 1);
+    CHECK(ReadMessage<Picked>(fixture.sent[0])->guid == TestGuid(7).ToString());
+
+    Envelope query = MakeEnvelope(PickAt{.view_id = 0, .x = 300, .y = 60, .mode = PickMode::Entity});
+    query.corr = 33;
+    REQUIRE(fixture.picking.HandleMessage(query));
+    CHECK(fixture.picking.HasPending());
+}
+
+TEST_CASE("picking: late id result does not override a ui click")
+{
+    UiPickFixture fixture;
+
+    // 前のクリックは、ID バッファの結果待ち（1 つは取り出し済み、1 つは未処理）。
+    fixture.Click(300.0f, 60.0f);
+    const auto in_flight = fixture.picking.TakePending();
+    REQUIRE(in_flight.has_value());
+    fixture.Click(310.0f, 60.0f);
+    fixture.Click(50.0f, 60.0f);
+
+    CHECK_FALSE(fixture.picking.HasPending());
+    fixture.picking.Complete(in_flight->id, ENTITY_SEVEN, SCENE_ID);
+
+    REQUIRE(fixture.sent.size() == 1);
+    CHECK(ReadMessage<Picked>(fixture.sent[0])->guid == TestGuid(UI_ELEMENT).ToString());
+    CHECK(fixture.picking.GetInFlightCount() == 0);
+}
