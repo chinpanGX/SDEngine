@@ -445,6 +445,10 @@ rem A Debug Layer message makes the Debug Runtime.exe exit with non-zero, which 
 >> "%LOG%" echo ===== L2 Editor.Cli render =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-CliRender.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L2 Editor.Cli render writes a PNG of the requested size"
+rem The physics sample scene passes validate and plays 300 frames without any warning or error in the log.
+>> "%LOG%" echo ===== L2 physics demo =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-PhysicsDemo.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L2 physics sample scene validates and plays 300 frames without warnings"
 rem Script DLLs built in a temporary project are loaded by a headless Runtime.exe from a per-process copy (FR-SCR-07).
 >> "%LOG%" echo ===== L2 script load =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-ScriptLoad.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
