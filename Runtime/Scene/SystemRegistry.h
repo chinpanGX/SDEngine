@@ -32,6 +32,8 @@ namespace SDEngine::Scene
         std::vector<std::string> before;
         std::vector<std::string> after;
         SystemRunMode run_mode = SystemRunMode::PlayingOnly;
+        // 同じ段階の、ほかのシステムより先に動く。このシステムが .after に書いたものだけは、さらに先に動く。
+        bool runs_first = false;
         // 同じ段階の、ほかのシステムのあとに動く。このシステムを .after に書いたものだけは、さらにあとに動く。
         bool runs_last = false;
     };
@@ -43,6 +45,7 @@ namespace SDEngine::Scene
         std::vector<std::string> before;
         std::vector<std::string> after;
         SystemRunMode run_mode = SystemRunMode::PlayingOnly;
+        bool runs_first = false;
         bool runs_last = false;
         std::function<std::unique_ptr<ISystem>()> factory;
     };
@@ -83,6 +86,7 @@ namespace SDEngine::Scene
             desc.before = std::move(options.before);
             desc.after = std::move(options.after);
             desc.run_mode = options.run_mode;
+            desc.runs_first = options.runs_first;
             desc.runs_last = options.runs_last;
             desc.factory = []() -> std::unique_ptr<ISystem> { return std::make_unique<T>(); };
             SystemRegistry::Get().Register(std::move(desc));
@@ -91,7 +95,8 @@ namespace SDEngine::Scene
 }
 
 // システムを自己登録する。.cpp のファイルの先頭の階層に、型ごとに 1 回だけ書く。
-// 末尾に .before、.after（システム名の並び）、.run_mode、.runs_last を指定子で書ける。既定の run_mode は PlayingOnly。
+// 末尾に .before、.after（システム名の並び）、.run_mode、.runs_first、.runs_last を指定子で書ける。
+// 既定の run_mode は PlayingOnly。
 // Scene.lib の自己登録は、リンクで消えないよう /WHOLEARCHIVE:Scene.lib で残す。
 #define SDENGINE_SYSTEM(Type, timing, ...)                                                                             \
     namespace                                                                                                          \

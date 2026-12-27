@@ -14,6 +14,7 @@
 
 namespace SDEngine::Scene
 {
+    class FixedStepClock;
     class Scene;
 
     // 物理の世界 1 つと、エンティティと体の対応。Scene が 1 つ持ち、Scene と一緒に捨てる。
@@ -30,6 +31,14 @@ namespace SDEngine::Scene
         // 階層と世界を合わせ、1 刻み進め、動いた体を Transform に書く。
         // 使えない部品（0 以下の大きさ、数でない値など）は、その部品だけを使わず、部品ごとに 1 回だけ警告を出す。
         void Step(Scene& scene, const Asset::PhysicsManagerSettings& settings, float delta_seconds);
+
+        // 補間する体の、このフレームに見せる姿勢を Transform に書く。補間する体の子孫の体も、ワールドの位置を
+        // 保つように書き直す。刻みのないフレームも含めて、毎フレーム呼ぶ。
+        void WriteDisplayPoses(const FixedStepClock& clock);
+
+        // WriteDisplayPoses が書いた Transform を、最後の刻みの値に戻す。刻みごとに、FixedUpdate のコルーチンと
+        // システムより先に呼ぶ。補間のずれを読んで書き戻す処理が、物理の結果を変えないようにするため。
+        void RestoreStepPoses();
 
         [[nodiscard]] Physics::PhysicsWorld& GetWorld();
 
@@ -48,6 +57,14 @@ namespace SDEngine::Scene
             Physics::BodyPose synced;
             // 最後に世界から読んだ姿勢。違えば、物理が動かした。
             Physics::BodyPose seen;
+            // 最後の刻みの直前の姿勢。スクリプトが動かした体では、動かした先の姿勢なので、前の位置との間を補間しない。
+            Physics::BodyPose previous_pose;
+            // 刻みのあとの、Transform のローカルの位置と回転。
+            Physics::BodyPose step_transform;
+            // 最後に書いた、Transform のローカルの位置と回転。違えば、スクリプトが書き換えた。
+            Physics::BodyPose written_transform;
+            // スクリプトが書き換えたので、次の刻みまで Transform を書かない。
+            bool is_released = false;
             std::vector<Physics::ShapeDesc> shapes;
             // 形ごとの Material の参照。並びは shapes と同じ。値は shapes の surface に持つ。
             std::vector<AssetRef> materials;
@@ -92,6 +109,11 @@ namespace SDEngine::Scene
         void UpdateBodies();
         void AddBodies();
         void WriteTransforms();
+        // 刻みのあとの Transform の値を、補間の比べる元として覚える。
+        void RecordStepTransforms();
+        // このフレームに見せるワールドの姿勢。最後の刻みの姿勢のままなら nullopt。
+        [[nodiscard]] std::optional<Physics::BodyPose> FindDisplayPose(const Entity& entity, const BodyRecord& record,
+                                                                       const FixedStepClock& clock) const;
         [[nodiscard]] std::span<const Physics::ShapeDesc> GetShapes(const BodySlot& slot) const;
 
         Physics::PhysicsWorld world;

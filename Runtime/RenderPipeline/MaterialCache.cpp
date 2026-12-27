@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
+#include "Asset/BuiltinAssets.h"
 #include "Asset/MaterialLoader.h"
 #include "Asset/TextureImage.h"
 #include "Asset/TextureImporter.h"
@@ -74,7 +75,7 @@ namespace SDEngine::RenderPipeline
     {
         for (auto& known : this->textures)
         {
-            for (auto& [guid, texture] : known)
+            for (auto& [key, texture] : known)
             {
                 this->uploader.Release(std::move(texture));
             }
@@ -84,6 +85,12 @@ namespace SDEngine::RenderPipeline
         this->edits.clear();
     }
 
+    MaterialCache::TextureKey MaterialCache::MakeTextureKey(const AssetRef& reference)
+    {
+        const Asset::AssetGuid guid(reference.guid);
+        return {.guid = guid, .file_id = guid == Asset::BuiltinAssets::GetGuid() ? reference.file_id : 0};
+    }
+
     uint32_t MaterialCache::LoadTexture(const AssetRef& reference, bool srgb)
     {
         if (reference == AssetRef{} || reference.guid == Guid{})
@@ -91,22 +98,42 @@ namespace SDEngine::RenderPipeline
             return this->GetWhiteTextureIndex();
         }
         const Asset::AssetGuid guid(reference.guid);
+        const TextureKey key = MakeTextureKey(reference);
         auto& loaded = this->textures[srgb ? 1 : 0];
-        if (const auto known = loaded.find(guid); known != loaded.end())
+        if (const auto known = loaded.find(key); known != loaded.end())
         {
             return known->second.IsValid() ? known->second.GetSrvIndex() : this->GetWhiteTextureIndex();
         }
         // 読めなかったことも覚える（空の GpuTexture。警告は最初の 1 回だけ）。
-        GpuTexture& slot = loaded[guid];
-        const auto path = this->registry.FindPath(guid);
-        if (!path)
+        GpuTexture& slot = loaded[key];
+        // 警告に出す名前と、読むファイルの絶対パス（UTF-8）。
+        std::optional<std::string> path;
+        std::string full_path;
+        if (guid == Asset::BuiltinAssets::GetGuid())
         {
-            LogWarning(LOG_CATEGORY,
-                       std::format("GUID {} のテクスチャが GUID の表に無い（白で描く）", guid.ToString()));
-            return this->GetWhiteTextureIndex();
+            // 内蔵アセットは GUID の表に無い。画像は、同梱したデータから読む。
+            const auto builtin = Asset::BuiltinAssets::GetTexturePath(guid, reference.file_id);
+            if (!builtin)
+            {
+                LogWarning(LOG_CATEGORY, std::format("fileID {} は内蔵の画像ではない（白で描く）", reference.file_id));
+                return this->GetWhiteTextureIndex();
+            }
+            const std::u8string utf8 = builtin->generic_u8string();
+            full_path.assign(utf8.begin(), utf8.end());
+            path = full_path;
         }
-        const auto image = Asset::ImportTexture(FullPathUtf8(this->project_root, *path),
-                                                srgb ? Asset::ColorSpace::Srgb : Asset::ColorSpace::Linear);
+        else
+        {
+            path = this->registry.FindPath(guid);
+            if (!path)
+            {
+                LogWarning(LOG_CATEGORY,
+                           std::format("GUID {} のテクスチャが GUID の表に無い（白で描く）", guid.ToString()));
+                return this->GetWhiteTextureIndex();
+            }
+            full_path = FullPathUtf8(this->project_root, *path);
+        }
+        const auto image = Asset::ImportTexture(full_path, srgb ? Asset::ColorSpace::Srgb : Asset::ColorSpace::Linear);
         if (!image)
         {
             LogWarning(LOG_CATEGORY,
@@ -121,15 +148,15 @@ namespace SDEngine::RenderPipeline
             return this->GetWhiteTextureIndex();
         }
         slot = std::move(*uploaded);
-        this->texture_infos[srgb ? 1 : 0][guid] = {srgb, image->width, image->height,
-                                                   static_cast<uint32_t>(image->mips.size())};
+        this->texture_infos[srgb ? 1 : 0][key] = {srgb, image->width, image->height,
+                                                  static_cast<uint32_t>(image->mips.size())};
         return slot.GetSrvIndex();
     }
 
     std::optional<LookupTextureInfo> MaterialCache::GetTextureInfo(const AssetRef& reference, bool srgb) const
     {
         const auto& infos = this->texture_infos[srgb ? 1 : 0];
-        const auto found = infos.find(Asset::AssetGuid(reference.guid));
+        const auto found = infos.find(MakeTextureKey(reference));
         return found == infos.end() ? std::nullopt : std::optional(found->second);
     }
 

@@ -47,6 +47,28 @@ namespace SDEngine::Scene
             return normalized;
         }
 
+        // ローカルの回転と、親のワールドの回転から、ワールドの回転を求める。
+        [[nodiscard]] Quaternion ToWorldRotation(const Quaternion& local_rotation, const Quaternion& parent_rotation,
+                                                 const Vector3& parent_sign)
+        {
+            const Quaternion mirrored = Mirror(NormalizeRotation(local_rotation), parent_sign);
+            return Store(DirectX::XMQuaternionMultiply(Load(mirrored), Load(parent_rotation)));
+        }
+
+        // ワールドの姿勢を、親から見たローカルの位置と回転に直す。
+        [[nodiscard]] Physics::BodyPose ToLocalPose(const Physics::BodyPose& world_pose,
+                                                    const DirectX::XMFLOAT4X4& parent_world,
+                                                    const Quaternion& parent_rotation, const Vector3& parent_sign)
+        {
+            const XMVECTOR position = DirectX::XMVector3Transform(
+                DirectX::XMVectorSet(world_pose.position.x, world_pose.position.y, world_pose.position.z, 0.0f),
+                DirectX::XMMatrixInverse(nullptr, DirectX::XMLoadFloat4x4(&parent_world)));
+            const Quaternion rotation = Store(DirectX::XMQuaternionMultiply(
+                Load(world_pose.rotation), DirectX::XMQuaternionInverse(Load(parent_rotation))));
+            return {{DirectX::XMVectorGetX(position), DirectX::XMVectorGetY(position), DirectX::XMVectorGetZ(position)},
+                    Mirror(rotation, parent_sign)};
+        }
+
         [[nodiscard]] float Sign(float value)
         {
             return value < 0.0f ? -1.0f : 1.0f;
@@ -108,6 +130,7 @@ namespace SDEngine::Scene
         const Quaternion parent_rotation = parent != nullptr ? parent->world_rotation : Quaternion{};
         const Vector3 parent_sign = parent != nullptr ? parent->sign : Vector3{1.0f, 1.0f, 1.0f};
 
+        node.local = Transform{};
         // Transform を持たないエンティティは、変換なしとして扱う（TransformSystem と同じ）。
         if (!node.entity.Has<Transform>())
         {
@@ -116,12 +139,12 @@ namespace SDEngine::Scene
             node.sign = parent_sign;
             return IDENTITY;
         }
-        const Transform& transform = node.entity.Read<Transform>();
+        node.local = node.entity.Read<Transform>();
+        const Transform& transform = node.local;
         const DirectX::XMFLOAT4X4 local =
             ComposeLocalMatrix(transform.local_scale, transform.local_rotation, transform.local_position);
         node.world = MultiplyMatrices(local, parent_world);
-        const Quaternion local_rotation = Mirror(NormalizeRotation(transform.local_rotation), parent_sign);
-        node.world_rotation = Store(DirectX::XMQuaternionMultiply(Load(local_rotation), Load(parent_rotation)));
+        node.world_rotation = ToWorldRotation(transform.local_rotation, parent_rotation, parent_sign);
         node.sign = {parent_sign.x * Sign(transform.local_scale.x), parent_sign.y * Sign(transform.local_scale.y),
                      parent_sign.z * Sign(transform.local_scale.z)};
         return local;
@@ -145,23 +168,47 @@ namespace SDEngine::Scene
         {
             return;
         }
-        Vector3 position = world_pose.position;
-        Quaternion rotation = world_pose.rotation;
+        Physics::BodyPose local_pose = world_pose;
         if (node.parent >= 0)
         {
             const PhysicsNode& parent = this->nodes[static_cast<size_t>(node.parent)];
-            const XMVECTOR local_position = DirectX::XMVector3Transform(
-                DirectX::XMVectorSet(position.x, position.y, position.z, 0.0f),
-                DirectX::XMMatrixInverse(nullptr, DirectX::XMLoadFloat4x4(&parent.world)));
-            position = {DirectX::XMVectorGetX(local_position), DirectX::XMVectorGetY(local_position),
-                        DirectX::XMVectorGetZ(local_position)};
-            rotation = Mirror(Store(DirectX::XMQuaternionMultiply(
-                                  Load(rotation), DirectX::XMQuaternionInverse(Load(parent.world_rotation)))),
-                              parent.sign);
+            local_pose = ToLocalPose(world_pose, parent.world, parent.world_rotation, parent.sign);
         }
         Transform& transform = node.entity.Get<Transform>();
-        transform.local_position = position;
-        transform.local_rotation = rotation;
+        transform.local_position = local_pose.position;
+        transform.local_rotation = local_pose.rotation;
+    }
+
+    void PhysicsHierarchy::ResetDisplayPose(uint32_t index)
+    {
+        PhysicsNode& node = this->nodes[index];
+        node.display_matrix = node.world;
+        node.display_rotation = node.world_rotation;
+        node.is_displaced = false;
+    }
+
+    void PhysicsHierarchy::SetDisplayPose(uint32_t index, const Physics::BodyPose& local_pose)
+    {
+        PhysicsNode& node = this->nodes[index];
+        const PhysicsNode* parent = node.parent >= 0 ? &this->nodes[static_cast<size_t>(node.parent)] : nullptr;
+        node.display_matrix =
+            MultiplyMatrices(ComposeLocalMatrix(node.local.local_scale, local_pose.rotation, local_pose.position),
+                             parent != nullptr ? parent->display_matrix : IDENTITY);
+        node.display_rotation =
+            ToWorldRotation(local_pose.rotation, parent != nullptr ? parent->display_rotation : Quaternion{},
+                            parent != nullptr ? parent->sign : Vector3{1.0f, 1.0f, 1.0f});
+        node.is_displaced = true;
+    }
+
+    Physics::BodyPose PhysicsHierarchy::ToDisplayLocalPose(uint32_t index, const Physics::BodyPose& world_pose) const
+    {
+        const PhysicsNode& node = this->nodes[index];
+        if (node.parent < 0)
+        {
+            return world_pose;
+        }
+        const PhysicsNode& parent = this->nodes[static_cast<size_t>(node.parent)];
+        return ToLocalPose(world_pose, parent.display_matrix, parent.display_rotation, parent.sign);
     }
 
     void PhysicsHierarchy::Build(Scene& scene)
@@ -189,7 +236,8 @@ namespace SDEngine::Scene
             const PhysicsNode* parent =
                 pending.parent >= 0 ? &this->nodes[static_cast<size_t>(pending.parent)] : nullptr;
 
-            PhysicsNode node{.entity = entity, .parent = pending.parent, .world = IDENTITY, .chain = IDENTITY};
+            PhysicsNode node{
+                .entity = entity, .guid = pending.guid, .parent = pending.parent, .world = IDENTITY, .chain = IDENTITY};
             const DirectX::XMFLOAT4X4 local = this->ComputePose(node);
             node.is_finite = IsFinite(node.world, node.world_rotation);
             node.is_active = (parent == nullptr || parent->is_active) &&

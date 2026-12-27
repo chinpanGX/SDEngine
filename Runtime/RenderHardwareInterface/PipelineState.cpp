@@ -80,8 +80,18 @@ namespace SDEngine::RenderHardwareInterface
         desc.DepthStencilState.DepthWriteMask =
             options.depth_write ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
         // Reverse-Z: 近いほど深度が大きい。
-        desc.DepthStencilState.DepthFunc =
-            options.depth_compare == DepthCompare::Equal ? D3D12_COMPARISON_FUNC_EQUAL : D3D12_COMPARISON_FUNC_GREATER;
+        switch (options.depth_compare)
+        {
+        case DepthCompare::Greater:
+            desc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
+            break;
+        case DepthCompare::Equal:
+            desc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_EQUAL;
+            break;
+        case DepthCompare::LessEqual:
+            desc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+            break;
+        }
         if (options.stencil != StencilMode::None)
         {
             Check(options.depth_format.has_value(), "ステンシルは深度の形式があるときだけ使える");

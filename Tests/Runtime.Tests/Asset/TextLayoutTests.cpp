@@ -192,7 +192,8 @@ TEST_SUITE("TextLayout")
     TEST_CASE("a long text wraps without leading punctuation")
     {
         // 句読点が行の頭に来ないのは、1 字と句読点が 1 行に入る幅のとき。
-        // このフォントは「れ」と「。」の間をカーニングで広げる。大きさ 20 では「れ。」の幅が 40.2 になり、幅 40 に入らない。
+        // このフォントは「れ」と「。」の間をカーニングで広げる。大きさ 20 では「れ。」の幅が 40.2 になり、幅 40
+        // に入らない。
         for (int32_t width = 41; width <= 200; ++width)
         {
             CAPTURE(width);

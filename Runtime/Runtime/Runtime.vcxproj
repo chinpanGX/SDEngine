@@ -87,6 +87,7 @@
     <ClCompile Include="TestScenes.cpp" />
     <ClCompile Include="TestScenes\BasicScenes.cpp" />
     <ClCompile Include="TestScenes\UiGlyphScene.cpp" />
+    <ClCompile Include="TestScenes\UiScenes.cpp" />
     <ClCompile Include="TestScenes\EcsSceneFrame.cpp" />
     <ClCompile Include="TestScenes\EcsSceneLoad.cpp" />
     <ClCompile Include="TestScenes\EcsSceneResult.cpp" />
@@ -101,6 +102,7 @@
     <ClCompile Include="PhysicsMaterialLibrary.cpp" />
     <ClCompile Include="ModelLibrary.cpp" />
     <ClCompile Include="LatencyMeasurement.cpp" />
+    <ClCompile Include="ColliderGizmoExtract.cpp" />
     <ClCompile Include="RenderExtractSystem.cpp" />
     <ClCompile Include="UiExtractSystem.cpp" />
     <ClCompile Include="UiTextCache.cpp" />
@@ -168,6 +170,7 @@
     <ClInclude Include="TestScenes.h" />
     <ClInclude Include="TestScenes\BasicScenes.h" />
     <ClInclude Include="TestScenes\UiGlyphScene.h" />
+    <ClInclude Include="TestScenes\UiScenes.h" />
     <ClInclude Include="TestScenes\EcsSceneRun.h" />
     <ClInclude Include="TestScenes\EcsScenes.h" />
     <ClInclude Include="TestScenes\UiHandlesClient.h" />
@@ -178,6 +181,8 @@
     <ClInclude Include="PhysicsMaterialLibrary.h" />
     <ClInclude Include="ModelLibrary.h" />
     <ClInclude Include="LatencyMeasurement.h" />
+    <ClInclude Include="ColliderGizmoExtract.h" />
+    <ClInclude Include="App\GameViewRecord.h" />
     <ClInclude Include="RenderExtractSystem.h" />
     <ClInclude Include="UiExtractSystem.h" />
     <ClInclude Include="UiTextCache.h" />

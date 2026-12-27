@@ -199,9 +199,15 @@ namespace SDEngine::TestScenes
             {
                 this->extract.selection = this->request.selection;
             }
-            else if (const auto guid = Guid::Parse(this->options.default_selection))
+            else
             {
-                this->extract.selection.push_back(*guid);
+                for (const std::string_view text : this->options.default_selections)
+                {
+                    if (const auto guid = Guid::Parse(text))
+                    {
+                        this->extract.selection.push_back(*guid);
+                    }
+                }
             }
         }
         return {};
@@ -258,6 +264,13 @@ namespace SDEngine::TestScenes
         // Transform System より前に動くシステム（Orbit
         // Camera）が、最初のフレームでもワールドの行列を読めるようにする。
         Scene::UpdateTransforms(this->scene);
+        if (!this->options.play_events.empty())
+        {
+            // マウスの当たり判定は、前のフレームの配置を使う。イベントを入れる前に 1 フレーム回して、配置を作る。
+            this->play_input.play_state = Scene::PlayState::Playing;
+            this->scene.SetUiScreenSize(Scene::UiScreenSize{this->width, this->height});
+            this->system_runner->Run(this->scene, Scene::FrameAdvance{.run_play_only = true}, 0.0f, &this->play_input);
+        }
         return {};
     }
 }

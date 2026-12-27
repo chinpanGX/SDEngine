@@ -12,6 +12,7 @@
 #include "Core/Reflection/ValueTypes.h"
 #include "RenderPipeline/AntiAliasingMode.h"
 #include "RenderPipeline/Camera.h"
+#include "RenderPipeline/EditorOverlay/ColliderGizmoRenderer.h"
 #include "RenderPipeline/ReflectionProbeData.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
 
@@ -141,6 +142,8 @@ namespace SDEngine::RenderPipeline
         // 描画に使う Camera。無いときは何も描かない。
         std::optional<RenderCamera> camera;
         std::vector<VolumeInput> volumes;
+        // エディタで選んでいるエンティティの Collider の形（Scene View の線）。
+        std::vector<ColliderGizmoInput> colliders;
         // Volume パネルの Camera の候補（有効でアクティブな ECS のカメラ。Tag が MainCamera のものを先頭にする）。
         std::vector<RenderCameraEntry> cameras;
         // Game View の Camera 欄に出すメインカメラの名前（無ければ空）。容量は使い回す。

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -19,6 +20,7 @@ namespace SDEngine::Asset
         Material,
         Shader,
         Font,
+        Texture,
     };
 
     // 内蔵アセット 1 つ。名前は C# の定数名にもなる（BuiltinAssets.g.cs）。
@@ -50,6 +52,11 @@ namespace SDEngine::Asset
         // 内蔵のフォントの参照。Font の種類も表にだけあり、CreateModelData には入らない。
         // ファイルは、同梱するデータの Fonts/ にある（FontLibrary が読む）。
         [[nodiscard]] static AssetRef GetDefaultFont() noexcept;
+
+        // 内蔵の画像のファイルの絶対パス。guid と file_id が内蔵の画像を指さないときは std::nullopt。
+        // ファイルがあるかは見ない（読む側が、読めないときの扱いを決める）。
+        [[nodiscard]] static std::optional<std::filesystem::path> GetTexturePath(const AssetGuid& guid,
+                                                                                 int64_t file_id);
 
         // 内蔵のメッシュ 3 つ（表の順）と既定のマテリアル 1 つ（白の基底色）を 1 つのモデルにする。
         // 描く側は、通常のモデルと同じ経路で GPU に載せる。

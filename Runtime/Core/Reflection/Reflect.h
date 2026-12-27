@@ -138,9 +138,10 @@ namespace SDEngine
     }
 
     // AllowJson は、フィールドが JSON のままの値（FieldType::Json）を持ってよいか。メッセージと構造体だけ true。
-    template <typename Self, bool AllowJson, typename Member>
-        requires FieldValue<Member>
-    [[nodiscard]] FieldInfo MakeField(std::string_view member_name, Member Self::* member, FieldOptions options)
+    // Owner は、メンバを宣言した型。基底のメンバを、派生した型のフィールドとして登録できる。
+    template <typename Self, bool AllowJson, typename Owner, typename Member>
+        requires FieldValue<Member> && std::derived_from<Self, Owner>
+    [[nodiscard]] FieldInfo MakeField(std::string_view member_name, Member Owner::* member, FieldOptions options)
     {
         static_assert(AllowJson || !ContainsJson<Member>::value,
                       "JSON のままのフィールドは、メッセージと構造体だけで使える（コンポーネントでは使えない）");

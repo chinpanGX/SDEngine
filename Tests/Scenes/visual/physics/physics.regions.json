@@ -2,5 +2,14 @@
   "bottom_settled": {"x": 330, "y": 238, "width": 16, "height": 16},
   "top_start": {"x": 312, "y": 74, "width": 16, "height": 16},
   "top_settled": {"x": 312, "y": 139, "width": 16, "height": 16},
-  "beside_top": {"x": 410, "y": 139, "width": 16, "height": 16}
+  "beside_top": {"x": 410, "y": 139, "width": 16, "height": 16},
+  "gizmo_a": {"x": 105, "y": 83, "width": 80, "height": 70},
+  "gizmo_b": {"x": 212, "y": 68, "width": 100, "height": 100},
+  "gizmo_c": {"x": 328, "y": 68, "width": 100, "height": 100},
+  "gizmo_d_visible": {"x": 453, "y": 68, "width": 40, "height": 100},
+  "gizmo_d_hidden": {"x": 545, "y": 85, "width": 2, "height": 50},
+  "gizmo_e": {"x": 95, "y": 192, "width": 100, "height": 100},
+  "gizmo_f": {"x": 212, "y": 192, "width": 100, "height": 100},
+  "gizmo_g": {"x": 328, "y": 192, "width": 100, "height": 100},
+  "gizmo_h": {"x": 445, "y": 192, "width": 100, "height": 100}
 }

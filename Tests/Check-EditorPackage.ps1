@@ -76,6 +76,7 @@ try {
     Write-Pe 'Editor.Mcp.dll' 0x014C -Managed
     Write-Pe 'ModelContextProtocol.dll' 0x014C -Managed
     Write-Text 'Layout/Default.xml'
+    Write-Text 'Resources/UI/RoundedRect.png'
 
     $out = & pwsh -NoProfile -File $script -WorkTree $repo -NoBuild -NoSmoke 2>&1
     Assert-True ($LASTEXITCODE -eq 0) "ARM64 だけの一式で失敗した（終了コード $LASTEXITCODE）: $($out -join ' / ')"
@@ -87,7 +88,7 @@ try {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $z = [System.IO.Compression.ZipFile]::OpenRead($zip)
         try { $entries = @($z.Entries | ForEach-Object { $_.FullName -replace '\\', '/' } | Sort-Object) } finally { $z.Dispose() }
-        $want = @('D3D12/D3D12Core.dll', 'Editor.Cli.deps.json', 'Editor.Cli.dll', 'Editor.Cli.exe', 'Editor.Cli.runtimeconfig.json', 'Editor.dll', 'Editor.exe', 'Editor.Mcp.dll', 'Editor.Mcp.exe', 'Hub.dll', 'Hub.exe', 'ModelContextProtocol.dll', 'include/Core/Foo.h', 'Layout/Default.xml', 'Runtime.exe', 'Runtime.pdb', 'SDEngine.lib') | Sort-Object
+        $want = @('D3D12/D3D12Core.dll', 'Editor.Cli.deps.json', 'Editor.Cli.dll', 'Editor.Cli.exe', 'Editor.Cli.runtimeconfig.json', 'Editor.dll', 'Editor.exe', 'Editor.Mcp.dll', 'Editor.Mcp.exe', 'Hub.dll', 'Hub.exe', 'ModelContextProtocol.dll', 'include/Core/Foo.h', 'Layout/Default.xml', 'Resources/UI/RoundedRect.png', 'Runtime.exe', 'Runtime.pdb', 'SDEngine.lib') | Sort-Object
         Assert-True (($entries -join ',') -eq ($want -join ',')) "zip の中身が想定と違う: $($entries -join ', ')"
     }
 

@@ -11,6 +11,7 @@
 #include "Runtime/TestScenes/EcsScenes.h"
 #include "Runtime/TestScenes/TestSceneCommon.h"
 #include "Runtime/TestScenes/UiGlyphScene.h"
+#include "Runtime/TestScenes/UiScenes.h"
 
 // 名前と関数の表と、公開の関数。シーンの中身は Runtime/TestScenes/ にある。
 
@@ -24,7 +25,7 @@ namespace SDEngine::TestScenes
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 34> TEST_SCENES = {
+        constexpr std::array<TestScene, 40> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_triangle_off", &RenderTriangleOff},
              {"test_triangle_adjust", &RenderTriangleAdjust},
@@ -37,6 +38,8 @@ namespace SDEngine::TestScenes
              {"test_cornell_box", &RenderCornellBox},
              {"test_cornell_box_gi", &RenderCornellBoxGi},
              {"test_overlay", &RenderOverlayScene},
+             {"test_collider_gizmo", &RenderColliderGizmo},
+             {"test_collider_gizmo_off", &RenderColliderGizmoOff},
              {"test_placement", &RenderPlacementScene},
              {"test_render_graph", &RenderRenderGraph},
              {"test_render_graph_off", &RenderRenderGraphOff},
@@ -58,7 +61,11 @@ namespace SDEngine::TestScenes
              {"test_time_of_day_exposure_050", &RenderTimeOfDayExposure050},
              {"test_ui_glyphs", &RenderUiGlyphs},
              {"test_ui_scene_view", &RenderUiSceneView},
-             {"test_ui_scene_view_off", &RenderUiSceneViewOff}}};
+             {"test_ui_scene_view_off", &RenderUiSceneViewOff},
+             {"test_ui_button_normal", &RenderUiButtonNormal},
+             {"test_ui_button_highlighted", &RenderUiButtonHighlighted},
+             {"test_ui_button_pressed", &RenderUiButtonPressed},
+             {"test_ui_button_disabled", &RenderUiButtonDisabled}}};
 
         // 要素の数を多く書くと、名前が空で関数が無い要素が黙って残る。
         static_assert(std::ranges::none_of(TEST_SCENES, [](const TestScene& scene) { return scene.name.empty(); }));

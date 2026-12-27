@@ -1,0 +1,19 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/slider.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/slider.on.scene"}
+  ],
+  "responses": [
+    {"regions": ["slider_left_to_right_empty", "slider_left_to_right"], "metric": "luminance_mean", "order": ["on", "on"]},
+    {"region": "slider_right_to_left", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "slider_bottom_to_top", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "slider_top_to_bottom", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"regions": ["slider_left_to_right_empty", "slider_left_to_right_handle"], "metric": "red_mean", "order": ["on", "on"]},
+    {"region": "slider_right_to_left_handle", "metric": "red_mean", "order": ["off", "on"]},
+    {"region": "slider_bottom_to_top_handle", "metric": "red_mean", "order": ["off", "on"]},
+    {"region": "slider_top_to_bottom_handle", "metric": "red_mean", "order": ["off", "on"]},
+    {"regions": ["slider_handle_over_fill", "slider_left_to_right"], "metric": "green_mean", "order": ["on", "on"]}
+  ]
+}

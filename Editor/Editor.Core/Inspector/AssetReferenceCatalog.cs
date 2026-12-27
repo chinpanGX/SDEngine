@@ -25,6 +25,7 @@ public sealed class AssetReferenceCatalog
         ("Plane", AssetTypeResolver.Mesh, BuiltinAssets.Plane),
         ("Default Material", AssetTypeResolver.Material, BuiltinAssets.DefaultMaterial),
         ("Noto Sans JP", AssetTypeResolver.Font, BuiltinAssets.DefaultFont),
+        ("Rounded Rect", AssetTypeResolver.Texture2D, BuiltinAssets.RoundedRect),
     ];
 
     private readonly AssetDatabase _database;

@@ -3,10 +3,13 @@
 
 #include "Core/Log.h"
 #include "Scene/EntityInfo.h"
+#include "Scene/FixedStepClock.h"
+#include "Scene/Hierarchy.h"
 #include "Scene/Physics/BoxCollider.h"
 #include "Scene/Physics/CapsuleCollider.h"
 #include "Scene/Physics/ColliderShape.h"
 #include "Scene/Physics/PhysicsMaterialProvider.h"
+#include "Scene/Physics/PoseInterpolation.h"
 #include "Scene/Physics/Rigidbody.h"
 #include "Scene/Physics/SphereCollider.h"
 #include "Scene/Scene.h"
@@ -48,6 +51,44 @@ namespace SDEngine::Scene
         {
             // 「同じ入力から同じ計算で出た値か」を見たいので、誤差を許さずにビットで比べる。
             return std::memcmp(&a, &b, sizeof(Physics::BodyPose)) == 0;
+        }
+
+        [[nodiscard]] Physics::BodyPose ReadLocalPose(const Entity& entity)
+        {
+            const Transform& transform = entity.Read<Transform>();
+            return {transform.local_position, transform.local_rotation};
+        }
+
+        void WriteLocalPose(const Entity& entity, const Physics::BodyPose& pose)
+        {
+            Transform& transform = entity.Get<Transform>();
+            transform.local_position = pose.position;
+            transform.local_rotation = pose.rotation;
+        }
+
+        // 今の部品の値で決める補間。物理が動かさない体は、補間しない。
+        [[nodiscard]] RigidbodyInterpolation GetInterpolation(const Entity& entity)
+        {
+            if (!entity.IsValid() || !entity.Has<Rigidbody>())
+            {
+                return RigidbodyInterpolation::None;
+            }
+            const Rigidbody& rigidbody = entity.Read<Rigidbody>();
+            const bool is_fixed = rigidbody.freeze_position_x && rigidbody.freeze_position_y &&
+                                  rigidbody.freeze_position_z && rigidbody.freeze_rotation_x &&
+                                  rigidbody.freeze_rotation_y && rigidbody.freeze_rotation_z;
+            return rigidbody.is_kinematic || is_fixed ? RigidbodyInterpolation::None : rigidbody.interpolate;
+        }
+
+        // 今の親が、最後の刻みの親と同じか。
+        [[nodiscard]] bool HasStepParent(const PhysicsNode& node, std::span<const PhysicsNode> nodes)
+        {
+            const bool has_parent = node.entity.Has<Parent>();
+            if (node.parent < 0 || !has_parent)
+            {
+                return node.parent < 0 && !has_parent;
+            }
+            return node.entity.Read<Parent>().parent == nodes[static_cast<size_t>(node.parent)].guid;
         }
 
         [[nodiscard]] bool IsSameProperties(const Physics::BodyDesc& a, const Physics::BodyDesc& b)
@@ -183,8 +224,134 @@ namespace SDEngine::Scene
         this->ResolveSurfaces();
         this->UpdateBodies();
         this->AddBodies();
+        for (const BodySlot& slot : this->slots)
+        {
+            if (slot.record != nullptr)
+            {
+                slot.record->previous_pose = this->world.GetBodyPose(slot.record->id);
+            }
+        }
         this->world.Step(delta_seconds);
         this->WriteTransforms();
+        this->RecordStepTransforms();
+    }
+
+    void PhysicsScene::WriteDisplayPoses(const FixedStepClock& clock)
+    {
+        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
+        // 補間を切った直後は、書いた値を最後の刻みの値に戻すために、もう 1 回だけ通す。
+        const bool has_work = std::ranges::any_of(this->slots, [nodes](const BodySlot& slot) {
+            return slot.is_rigidbody && slot.record != nullptr &&
+                   (!IsSamePose(slot.record->written_transform, slot.record->step_transform) ||
+                    GetInterpolation(nodes[slot.node].entity) != RigidbodyInterpolation::None);
+        });
+        if (!has_work)
+        {
+            return;
+        }
+        for (uint32_t index = 0; index < nodes.size(); ++index)
+        {
+            this->hierarchy.ResetDisplayPose(index);
+            const PhysicsNode& node = nodes[index];
+            if (!node.entity.IsValid())
+            {
+                continue;
+            }
+            const int32_t slot_index = this->node_slots[index];
+            BodyRecord* record = nullptr;
+            if (slot_index >= 0 && this->slots[static_cast<size_t>(slot_index)].is_rigidbody &&
+                node.entity.Has<Transform>())
+            {
+                record = this->slots[static_cast<size_t>(slot_index)].record;
+            }
+            if (record != nullptr)
+            {
+                record->is_released =
+                    record->is_released || !IsSamePose(ReadLocalPose(node.entity), record->written_transform);
+                if (record->is_released)
+                {
+                    continue;
+                }
+            }
+
+            const std::optional<Physics::BodyPose> display_pose =
+                record != nullptr ? this->FindDisplayPose(node.entity, *record, clock) : std::nullopt;
+            const bool is_parent_displaced = node.parent >= 0 && nodes[static_cast<size_t>(node.parent)].is_displaced;
+            // 動いていない体は計算し直さない。丸めでビットが変わり、毎フレーム書くことになるため。
+            const bool is_displaced = (is_parent_displaced || display_pose.has_value()) && HasStepParent(node, nodes);
+            if (record == nullptr)
+            {
+                if (is_displaced)
+                {
+                    this->hierarchy.SetDisplayPose(index, {node.local.local_position, node.local.local_rotation});
+                }
+                continue;
+            }
+            Physics::BodyPose local_pose = record->step_transform;
+            if (is_displaced)
+            {
+                // 親は今の Transform ではなく見せる姿勢で見る。スクリプトが親を動かしたときに、子が付いて動くように。
+                local_pose = this->hierarchy.ToDisplayLocalPose(index, display_pose.value_or(record->seen));
+                this->hierarchy.SetDisplayPose(index, local_pose);
+            }
+            if (!IsSamePose(local_pose, record->written_transform))
+            {
+                WriteLocalPose(node.entity, local_pose);
+                record->written_transform = local_pose;
+            }
+        }
+    }
+
+    std::optional<Physics::BodyPose> PhysicsScene::FindDisplayPose(const Entity& entity, const BodyRecord& record,
+                                                                   const FixedStepClock& clock) const
+    {
+        switch (GetInterpolation(entity))
+        {
+        case RigidbodyInterpolation::Interpolate:
+            if (IsSamePose(record.previous_pose, record.seen))
+            {
+                return std::nullopt;
+            }
+            return InterpolatePose(record.previous_pose, record.seen, clock.GetAlpha());
+        case RigidbodyInterpolation::Extrapolate: {
+            const Physics::BodyVelocity velocity = this->world.GetBodyVelocity(record.id);
+            if (velocity.linear == Vector3{} && velocity.angular == Vector3{})
+            {
+                return std::nullopt;
+            }
+            return ExtrapolatePose(record.seen, velocity, this->world.GetBodyCenterOfMass(record.id),
+                                   clock.GetAccumulatedSeconds());
+        }
+        case RigidbodyInterpolation::None:
+            break;
+        }
+        return std::nullopt;
+    }
+
+    void PhysicsScene::RestoreStepPoses()
+    {
+        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
+        for (const BodySlot& slot : this->slots)
+        {
+            const Entity& entity = nodes[slot.node].entity;
+            // 消えたエンティティの記録は、次の Step が消すまで残る。
+            if (!slot.is_rigidbody || slot.record == nullptr || slot.record->is_released || !entity.IsValid() ||
+                !entity.Has<Transform>())
+            {
+                continue;
+            }
+            BodyRecord& record = *slot.record;
+            if (!IsSamePose(ReadLocalPose(entity), record.written_transform))
+            {
+                record.is_released = true;
+            }
+            else if (!IsSamePose(record.written_transform, record.step_transform))
+            {
+                // 計算し直さずに、覚えた値を書く。ビットまで同じなら、Step が体を移さないため。
+                WriteLocalPose(entity, record.step_transform);
+                record.written_transform = record.step_transform;
+            }
+        }
     }
 
     void PhysicsScene::ApplySettings(const Asset::PhysicsManagerSettings& settings)
@@ -553,6 +720,22 @@ namespace SDEngine::Scene
             if (record != nullptr)
             {
                 record->synced = this->hierarchy.GetWorldPose(index);
+            }
+        }
+    }
+
+    void PhysicsScene::RecordStepTransforms()
+    {
+        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
+        // 物理が書かなかった体も覚える。覚えないと、足したばかりの体が、毎フレーム「書き換えられた」になる。
+        for (const BodySlot& slot : this->slots)
+        {
+            if (slot.record != nullptr)
+            {
+                const Transform& local = nodes[slot.node].local;
+                slot.record->step_transform = {local.local_position, local.local_rotation};
+                slot.record->written_transform = slot.record->step_transform;
+                slot.record->is_released = false;
             }
         }
     }

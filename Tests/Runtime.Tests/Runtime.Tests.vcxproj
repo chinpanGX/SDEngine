@@ -224,6 +224,7 @@
     <ClCompile Include="RenderPipeline\DebugViewSettingsTests.cpp" />
     <ClCompile Include="RenderPipeline\MotionVectorTests.cpp" />
     <ClCompile Include="RenderPipeline\PostTaaDebugPassTests.cpp" />
+    <ClCompile Include="RenderPipeline\ColliderGizmoTests.cpp" />
     <ClCompile Include="RenderPipeline\EditorOverlayTests.cpp" />
     <ClCompile Include="RenderPipeline\IdBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
@@ -394,9 +395,16 @@
     <ClCompile Include="Scene\InputTests.cpp" />
     <ClCompile Include="Scene\GamepadInputTests.cpp" />
     <ClCompile Include="Demo\DemoSceneTests.cpp" />
+    <ClCompile Include="Demo\PhysicsSceneTests.cpp" />
+    <ClCompile Include="Scene\PrimitiveColliderTests.cpp" />
+    <ClCompile Include="Demo\UiControlsDemoSystemTests.cpp" />
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
     <ClCompile Include="Scene\CameraBrainTests.cpp" />
     <ClCompile Include="Scene\UiLayoutTests.cpp" />
+    <ClCompile Include="Scene\UiButtonTests.cpp" />
+    <ClCompile Include="Scene\UiSliderTests.cpp" />
+    <ClCompile Include="Scene\UiToggleTests.cpp" />
+    <ClCompile Include="Scene\UiPointerTests.cpp" />
     <ClCompile Include="RenderPipeline\UiGeometryTests.cpp" />
     <ClCompile Include="RenderPipeline\UiRendererTests.cpp" />
     <ClCompile Include="RenderPipeline\UiTextRenderTests.cpp" />
@@ -408,6 +416,7 @@
     <ClCompile Include="Scene\Physics\ColliderShapeTests.cpp" />
     <ClCompile Include="Scene\Physics\PhysicsSystemTests.cpp" />
     <ClCompile Include="Scene\Physics\PhysicsTransformTests.cpp" />
+    <ClCompile Include="Scene\Physics\RigidbodyInterpolationTests.cpp" />
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />
@@ -454,6 +463,12 @@
     <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCameraSystem.cpp">
       <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\UiControlsDemo.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\UiControlsDemoSystem.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDay.cpp">
       <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
     </ClCompile>
@@ -470,6 +485,7 @@
     <ClCompile Include="Scene\NamedFieldAccessTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
+    <ClCompile Include="Runtime\ColliderGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
     <ClCompile Include="Runtime\UiExtractTests.cpp" />
     <ClCompile Include="Runtime\UiTextCacheTests.cpp" />
@@ -483,6 +499,9 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\PhysicsMaterialLibrary.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\ColliderGizmoExtract.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">

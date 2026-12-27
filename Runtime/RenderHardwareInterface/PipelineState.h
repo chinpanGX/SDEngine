@@ -20,6 +20,8 @@ namespace SDEngine::RenderHardwareInterface
         Greater,
         // Depth Prepass の深度と同じ値の画素だけを描く（GBuffer）。
         Equal,
+        // Greater の逆。シーンの物の裏に隠れた画素だけを描く。
+        LessEqual,
     };
 
     // ステンシルの使い方。ステンシルの参照値は CommandList::SetStencilReference で決める。

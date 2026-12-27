@@ -1,0 +1,14 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "width": 640,
+  "height": 360,
+  "variants": [
+    {"name": "disabled", "builtin_scene": "test_ui_button_disabled"},
+    {"name": "pressed", "builtin_scene": "test_ui_button_pressed"},
+    {"name": "highlighted", "builtin_scene": "test_ui_button_highlighted"},
+    {"name": "normal", "builtin_scene": "test_ui_button_normal"}
+  ],
+  "responses": [
+    {"region": "button", "metric": "luminance_mean", "order": ["disabled", "pressed", "highlighted", "normal"]}
+  ]
+}

@@ -3,6 +3,8 @@
 
 #include "Core/Assert.h"
 #include "Core/TaskScheduler.h"
+#include "Scene/Physics/PhysicsScene.h"
+#include "Scene/Scene.h"
 
 namespace SDEngine::Scene
 {
@@ -93,6 +95,11 @@ namespace SDEngine::Scene
         // 刻まないフレームでは、待っているタスクも再開しない（再生していないときに、物理の続きを動かさない）。
         for (uint32_t step = 0; step < step_count; ++step)
         {
+            // システムにはできない。待っていたコルーチンは、その段階のどのシステムよりも先に動くため。
+            if (PhysicsScene* physics = scene.GetPhysicsScene(); physics != nullptr)
+            {
+                physics->RestoreStepPoses();
+            }
             this->RunStage(FrameTiming::FixedUpdate, fixed_context, advance.run_play_only);
         }
         this->RunStage(FrameTiming::Simulation, context, advance.run_play_only);

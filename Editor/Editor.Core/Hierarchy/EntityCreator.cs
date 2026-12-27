@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Undo;
@@ -51,8 +52,32 @@ public static class EntityCreator
         {
             new TransformView(transform).LocalPosition = position(target);
         }
-        var command = new CreateEntityCommand(document, EntityId.NewId(), target, name ?? template.Name, components);
-        return new EntityCreation(command.Id, canvas is null ? command : new CompositeCommand(command.Name, [canvas, command]));
+        // ID を 1 回だけ発番し、参照を入れてから、コマンドを作る（コマンドは、受けたコンポーネントの写しを持つ）。
+        // ID と参照はコマンドの中にあるので、Redo でも同じになる。
+        var parts = new List<Part> { new("", EntityId.NewId(), target, name ?? template.Name, components) };
+        CollectParts(schema, parts[0].Id, template.Children ?? [], parts);
+        foreach (var reference in template.References ?? [])
+        {
+            var from = parts.First(part => part.Key == reference.From).Components.First(component => component.TypeName == reference.Component);
+            from.Set(reference.Field, new JsonObject { ["entity"] = parts.First(part => part.Key == reference.To).Id.ToString() });
+        }
+        var creations = parts.Select(part => new CreateEntityCommand(document, part.Id, part.Parent, part.Name, part.Components)).ToList();
+        // 親は、いつも子より先に作る。
+        List<IUndoableCommand> commands = canvas is null ? [.. creations] : [canvas, .. creations];
+        return new EntityCreation(parts[0].Id, commands.Count == 1 ? commands[0] : new CompositeCommand(creations[0].Name, commands));
+    }
+
+    private sealed record Part(string Key, EntityId Id, EntityId? Parent, string Name, IReadOnlyList<ComponentData> Components);
+
+    // 親、その子孫、次の兄弟の順に並べる。
+    private static void CollectParts(SchemaDocument schema, EntityId parent, IReadOnlyList<EntityPart> children, List<Part> parts)
+    {
+        foreach (var child in children)
+        {
+            var part = new Part(child.Key, EntityId.NewId(), parent, child.Name, child.Build(schema));
+            parts.Add(part);
+            CollectParts(schema, part.Id, child.Children, parts);
+        }
     }
 
     private static bool IsInCanvas(SceneDocument document, EntityId? id)

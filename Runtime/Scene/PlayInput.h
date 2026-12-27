@@ -9,6 +9,7 @@
 #include "Scene/InputAxisSettings.h"
 #include "Scene/InputAxisState.h"
 #include "Scene/PlayState.h"
+#include "Scene/UI/UiPointer.h"
 
 namespace SDEngine::Scene
 {
@@ -27,7 +28,8 @@ namespace SDEngine::Scene
     // 再生中の入力。SystemContext::play_input でシステムに渡す。
     // PlayInputSystem が、フレームの初め（Initialization）に collector から写す。再生中で、Game View
     // にフォーカスがあるときだけ値が入り、ほかのときは空（キー、ボタン、移動量、ホイールが 0）。
-    // 読むシステムは、登録に .after = {"PlayInputSystem"} を付ける。
+    // 読むシステムは、登録に .after = {"PlayInputSystem"} を付ける。UI のシステムが先に動くので、UI が使った
+    // マウスのボタンとホイールを隠したあとの値が読める。
     struct PlayInput
     {
         // key は Windows の仮想キーコード（'2'、VK_SPACE など）。
@@ -42,7 +44,7 @@ namespace SDEngine::Scene
             return this->pressed.Test(key);
         }
 
-        // 入力を空にする。has_focus、play_state、collector は変えない。
+        // 入力を空にする。has_focus、play_state、collector、ui_pointer は変えない。
         void Clear() noexcept
         {
             this->down.Clear();
@@ -88,6 +90,9 @@ namespace SDEngine::Scene
         std::array<uint16_t, GAMEPAD_COUNT> gamepad_previous_buttons{};
         // 軸の値。PlayInputSystem が、読めるフレームごとに進める。
         InputAxisState axis_state;
+        // UI のシステムだけが使う入力。UiPointerSystem が書く。押し始めたボタンを一時停止のあとまで覚えるので、Clear
+        // では変えない。
+        UiPointer ui_pointer;
         // 再生中（コマ送りのフレームを含む）で、Game View にフォーカスがあるか。Input は、真のときだけ読む。
         bool readable = false;
     };
