@@ -25,7 +25,7 @@ namespace SDEngine::TestScenes
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 38> TEST_SCENES = {
+        constexpr std::array<TestScene, 40> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_triangle_off", &RenderTriangleOff},
              {"test_triangle_adjust", &RenderTriangleAdjust},
@@ -38,6 +38,8 @@ namespace SDEngine::TestScenes
              {"test_cornell_box", &RenderCornellBox},
              {"test_cornell_box_gi", &RenderCornellBoxGi},
              {"test_overlay", &RenderOverlayScene},
+             {"test_collider_gizmo", &RenderColliderGizmo},
+             {"test_collider_gizmo_off", &RenderColliderGizmoOff},
              {"test_placement", &RenderPlacementScene},
              {"test_render_graph", &RenderRenderGraph},
              {"test_render_graph_off", &RenderRenderGraphOff},

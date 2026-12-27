@@ -1,0 +1,93 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "Core/Math.h"
+#include "Core/Reflection/ValueTypes.h"
+#include "Core/Result.h"
+#include "RenderHardwareInterface/Format.h"
+
+namespace SDEngine::RenderHardwareInterface
+{
+    class DescriptorHeap;
+    class Device;
+    class FrameResources;
+    class GraphicsPipelineState;
+    class RootSignature;
+    class Texture;
+}
+
+namespace SDEngine::RenderPipeline
+{
+    // RenderScene.h がこのヘッダを読むので、ここでは前方宣言だけにする。
+    struct RenderScene;
+
+    enum class ColliderGizmoShape : uint32_t
+    {
+        Box,
+        Sphere,
+        Capsule,
+    };
+
+    // 拡大を掛けたあとの形。長さはメートル。
+    struct ColliderGizmoInput
+    {
+        ColliderGizmoShape shape = ColliderGizmoShape::Box;
+        // 形の中心と向き（ワールド）。カプセルの長い向きは、回す前の Y。rotation は、長さ 1 のものを入れる。
+        Float3 position;
+        Quaternion rotation;
+        // 箱だけが使う。
+        Float3 half_extents;
+        // 球とカプセルが使う。
+        float radius = 0.0f;
+        // カプセルの円筒の部分の長さの半分。半球を含まない。0 以下のカプセルは、球として描く。
+        float half_height = 0.0f;
+    };
+
+    // 線分の両端を 2 点ずつ、ワールドの位置で足す。描くクラスは、この関数の点だけを描く。
+    // 箱は 12 本。球は 3 つの円で 192 本。カプセルは 260 本。円の点は、軸の上の 4 点を必ず通る。
+    void AppendColliderLines(const ColliderGizmoInput& input, std::vector<Float3>& points);
+
+    // 選んだエンティティの Collider の線（Editor Overlay の一部）。シーンの物の裏に隠れる部分は、薄く描く。
+    // 深度には書かない。点はアップロードのリングに写し、頂点はシェーダが SV_VertexID から作る。
+    // 点の配列は使い回すので、定常の状態ではヒープを確保しない。
+    // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。device、heap、frames より先に壊す。
+    class ColliderGizmoRenderer
+    {
+      public:
+        // 線の太さ（画素）。
+        static constexpr float LINE_WIDTH = 1.5f;
+        // 1 つのビューで描く線分の数。超えた Collider から先は描かず、警告を 1 回出す。
+        static constexpr uint32_t MAX_SEGMENT_COUNT = 65536;
+
+        [[nodiscard]] static Result<std::unique_ptr<ColliderGizmoRenderer>> Create(
+            RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
+            RenderHardwareInterface::FrameResources& frames, RenderHardwareInterface::Format color_format);
+
+        ~ColliderGizmoRenderer();
+        ColliderGizmoRenderer(const ColliderGizmoRenderer&) = delete;
+        ColliderGizmoRenderer& operator=(const ColliderGizmoRenderer&) = delete;
+
+        // 今のフレームのコマンドリストに記録する。カメラが無いときと、Collider が無いときは何もしない。
+        // depth は、シーンを描いた深度（target と同じ大きさ）。
+        void Render(const RenderScene& scene, RenderHardwareInterface::Texture& target,
+                    RenderHardwareInterface::Texture& depth);
+
+      private:
+        ColliderGizmoRenderer(RenderHardwareInterface::DescriptorHeap& heap,
+                              RenderHardwareInterface::FrameResources& frames,
+                              RenderHardwareInterface::Format color_format);
+
+        RenderHardwareInterface::DescriptorHeap& heap;
+        RenderHardwareInterface::FrameResources& frames;
+        RenderHardwareInterface::Format color_format;
+        std::unique_ptr<RenderHardwareInterface::RootSignature> root;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> visible_pipeline;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> hidden_pipeline;
+        uint32_t ring_srv_index = 0;
+        std::vector<Float3> points;
+        bool has_warned_limit = false;
+    };
+}

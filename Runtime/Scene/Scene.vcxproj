@@ -88,6 +88,7 @@
     <ClCompile Include="Transform.cpp" />
     <ClCompile Include="TransformMath.cpp" />
     <ClCompile Include="GameClock.cpp" />
+    <ClCompile Include="FixedStepClock.cpp" />
     <ClCompile Include="PlayController.cpp" />
     <ClCompile Include="CameraBlendMath.cpp" />
     <ClCompile Include="CameraBrain.cpp" />
@@ -99,6 +100,19 @@
     <ClCompile Include="VirtualCameraLookAt.cpp" />
     <ClCompile Include="VirtualCameraOrbit.cpp" />
     <ClCompile Include="InputAxisSettings.cpp" />
+    <ClCompile Include="Physics\BoxCollider.cpp" />
+    <ClCompile Include="Physics\CapsuleCollider.cpp" />
+    <ClCompile Include="Physics\ColliderShape.cpp" />
+    <ClCompile Include="Physics\PhysicsHierarchy.cpp" />
+    <ClCompile Include="Physics\PhysicsMaterialProvider.cpp" />
+    <ClCompile Include="Physics\PhysicsScene.cpp" />
+    <ClCompile Include="Physics\PhysicsSystem.cpp" />
+    <ClCompile Include="Physics\PoseInterpolation.cpp" />
+    <ClCompile Include="Physics\Rigidbody.cpp" />
+    <ClCompile Include="Physics\RigidbodyInterpolationSystem.cpp" />
+    <ClCompile Include="Physics\SphereCollider.cpp" />
+    <ClCompile Include="PhysicsSettings.cpp" />
+    <ClCompile Include="SettingsFileWatcher.cpp" />
     <ClCompile Include="GamepadPoller.cpp" />
     <ClCompile Include="InputAxisState.cpp" />
     <ClCompile Include="Input.cpp" />
@@ -171,6 +185,7 @@
     <ClInclude Include="TransformMath.h" />
     <ClInclude Include="FrameTime.h" />
     <ClInclude Include="GameClock.h" />
+    <ClInclude Include="FixedStepClock.h" />
     <ClInclude Include="PlayController.h" />
     <ClInclude Include="CameraBlendMath.h" />
     <ClInclude Include="CameraBrain.h" />
@@ -184,6 +199,19 @@
     <ClInclude Include="VirtualCameraOrbit.h" />
     <ClInclude Include="PlayInput.h" />
     <ClInclude Include="InputAxisSettings.h" />
+    <ClInclude Include="Physics\BoxCollider.h" />
+    <ClInclude Include="Physics\CapsuleCollider.h" />
+    <ClInclude Include="Physics\ColliderShape.h" />
+    <ClInclude Include="Physics\PhysicsHierarchy.h" />
+    <ClInclude Include="Physics\PhysicsMaterialProvider.h" />
+    <ClInclude Include="Physics\PhysicsScene.h" />
+    <ClInclude Include="Physics\PhysicsSystem.h" />
+    <ClInclude Include="Physics\PoseInterpolation.h" />
+    <ClInclude Include="Physics\Rigidbody.h" />
+    <ClInclude Include="Physics\RigidbodyInterpolationSystem.h" />
+    <ClInclude Include="Physics\SphereCollider.h" />
+    <ClInclude Include="PhysicsSettings.h" />
+    <ClInclude Include="SettingsFileWatcher.h" />
     <ClInclude Include="GamepadPoller.h" />
     <ClInclude Include="InputAxisState.h" />
     <ClInclude Include="Input.h" />
@@ -230,6 +258,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\Physics\Physics.vcxproj" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

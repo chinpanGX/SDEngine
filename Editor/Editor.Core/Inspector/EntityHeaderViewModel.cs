@@ -17,13 +17,16 @@ public sealed class EntityHeaderViewModel : ObservableObject, IDisposable
     private readonly SceneDocument _scene;
     private readonly EntityId _id;
     private readonly UndoStack _undo;
+    private readonly LayerNames _layerNames;
     private string? _pendingName;
 
-    public EntityHeaderViewModel(SceneDocument scene, EntityId id, UndoStack undo)
+    /// <param name="layerNames">Layer の一覧。null のときは、組み込みの 5 つだけになる。</param>
+    public EntityHeaderViewModel(SceneDocument scene, EntityId id, UndoStack undo, LayerNames? layerNames = null)
     {
         _scene = scene;
         _id = id;
         _undo = undo;
+        _layerNames = layerNames ?? LayerNames.Default;
         _scene.Changed += OnSceneChanged;
     }
 
@@ -58,14 +61,24 @@ public sealed class EntityHeaderViewModel : ObservableObject, IDisposable
 
     public LayerOption Layer
     {
-        get => TagLayerDefaults.LayerAt(Info.Layer);
-        set => Apply("layer", Info.Layer, value.Index, JsonValue.Create(value.Index));
+        get => _layerNames.At(Info.Layer);
+        set
+        {
+            // 一覧が替わって選んでいる項目が無くなると、WPF が null を書き込むことがある。
+            if (value is not null)
+            {
+                Apply("layer", Info.Layer, value.Index, JsonValue.Create(value.Index));
+            }
+        }
     }
 
     public IReadOnlyList<string> TagChoices => TagLayerDefaults.Tags;
 
-    /// <summary>名前のある 5 つだけ（Unity と同じ）。</summary>
-    public IReadOnlyList<LayerOption> LayerChoices => TagLayerDefaults.NamedLayers;
+    /// <summary>名前のある Layer だけ（Unity と同じ）。</summary>
+    public IReadOnlyList<LayerOption> LayerChoices => _layerNames.Named;
+
+    /// <summary>名前の無い番号なら「Layer 6」。名前があれば空の文字列。一覧に無い値は、ドロップダウンの欄に出ないため。</summary>
+    public string UnnamedLayerText => _layerNames.Named.Any(layer => layer.Index == Info.Layer) ? "" : Layer.Name;
 
     /// <summary>名前の入力中の文字を置く。データは変えず、Undo にも積まない。</summary>
     public void EditName(string text)
@@ -116,6 +129,7 @@ public sealed class EntityHeaderViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IsStatic));
             OnPropertyChanged(nameof(Tag));
             OnPropertyChanged(nameof(Layer));
+            OnPropertyChanged(nameof(UnnamedLayerText));
         }
     }
 }

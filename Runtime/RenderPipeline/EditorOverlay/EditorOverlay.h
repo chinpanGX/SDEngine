@@ -24,6 +24,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    class ColliderGizmoRenderer;
     class GridRenderer;
     class IconRenderer;
     class ImGuiRenderer;
@@ -56,6 +57,8 @@ namespace SDEngine::RenderPipeline
         bool draw_selection_outline = true;
         // Local Volume のギズモ。Gizmos メニューの Volume の項目（ViewOptions::show_volume）。
         bool draw_volumes = true;
+        // 選んだ Collider の線。
+        bool draw_colliders = true;
         // Stats（FPS、CPU / GPU 時間）の元。null なら Stats は描かない（画像テストは、毎回変わる値を描かない）。
         const FrameStats* stats = nullptr;
         // ImGui のフレームに足すもの（ギズモ）。null なら足さない。
@@ -66,7 +69,7 @@ namespace SDEngine::RenderPipeline
 
     // ビューポート内の表示（Editor Overlay と
     // ImGui）。エディタで表示しているときだけ、 シーンを描いたあとに足す。
-    //   RenderOverlay: グリッド → Volume のギズモ → 選択アウトライン（描く先へ直接）。
+    //   RenderOverlay: グリッド → Volume のギズモ → Collider の線 → 選択アウトライン（描く先へ直接）。
     //   RenderImGui:   アイコン → Stats（Dear ImGui。ビューポートの Back Buffer へ）。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。device、heap、frames、textures より先に壊す。
     class EditorOverlay
@@ -109,6 +112,10 @@ namespace SDEngine::RenderPipeline
         {
             return *this->volume_gizmo;
         }
+        [[nodiscard]] ColliderGizmoRenderer& GetColliderGizmo() noexcept
+        {
+            return *this->collider_gizmo;
+        }
         [[nodiscard]] IconRenderer& GetIcons() noexcept
         {
             return *this->icons;
@@ -127,5 +134,6 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<GridRenderer> grid;
         std::unique_ptr<SelectionOutlinePass> outline;
         std::unique_ptr<VolumeGizmoRenderer> volume_gizmo;
+        std::unique_ptr<ColliderGizmoRenderer> collider_gizmo;
     };
 }

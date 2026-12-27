@@ -26,7 +26,7 @@ public sealed record EntityTemplate(
 /// <summary>
 /// 項目ごとの名前とコンポーネントの組。名前は Unity と同じ。値は型情報の既定値で、項目の種類を決めるフィールドだけを変える。
 /// 3D Object は Transform、Mesh Filter（<c>mesh</c> に内蔵のメッシュ）、Mesh Renderer（<c>materials</c> に既定のマテリアル）の組で、
-/// 内蔵アセット（<see cref="BuiltinAssets"/>）の固定の参照を指す。
+/// 内蔵アセット（<see cref="BuiltinAssets"/>）の固定の参照を指す。Cube と Sphere は、形の合う Collider も持つ。
 /// 項目を足すときは、<see cref="All"/> に 1 行足す（メニューの並びは <see cref="CreateMenuViewModel"/>）。
 /// </summary>
 public static class EntityTemplates
@@ -40,8 +40,8 @@ public static class EntityTemplates
     private static readonly IReadOnlyList<EntityTemplate> Templates =
     [
         new("CreateEmpty", "GameObject", schema => Basic(schema, "GameObject")),
-        new("Cube", "Cube", schema => Primitive(schema, "Cube", BuiltinAssets.Cube)),
-        new("Sphere", "Sphere", schema => Primitive(schema, "Sphere", BuiltinAssets.Sphere)),
+        new("Cube", "Cube", schema => Primitive(schema, "Cube", BuiltinAssets.Cube, "BoxCollider")),
+        new("Sphere", "Sphere", schema => Primitive(schema, "Sphere", BuiltinAssets.Sphere, "SphereCollider")),
         new("Plane", "Plane", schema => Primitive(schema, "Plane", BuiltinAssets.Plane)),
         new("DirectionalLight", "Directional Light", schema => Light(schema, "Directional Light", "Directional")),
         new("PointLight", "Point Light", schema => Light(schema, "Point Light", "Point")),
@@ -102,7 +102,7 @@ public static class EntityTemplates
         return [info, ComponentData.CreateDefault(schema, TransformView.TypeName)];
     }
 
-    private static List<ComponentData> Primitive(SchemaDocument schema, string name, AssetRef mesh)
+    private static List<ComponentData> Primitive(SchemaDocument schema, string name, AssetRef mesh, string? collider = null)
     {
         var components = Basic(schema, name);
         var filter = ComponentData.CreateDefault(schema, "MeshFilter");
@@ -111,6 +111,11 @@ public static class EntityTemplates
         renderer.Set("materials", new JsonArray(BuiltinAssets.DefaultMaterial.ToJson()));
         components.Add(filter);
         components.Add(renderer);
+        if (collider is not null)
+        {
+            // 既定値が、内蔵のメッシュの大きさと同じ。
+            components.Add(ComponentData.CreateDefault(schema, collider));
+        }
         return components;
     }
 

@@ -1,0 +1,739 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000001
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 847628677365047352}
+  - component: {fileID: -6710495221750342650}
+--- !u!4 &847628677365047352
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_LocalPosition: {x: 0, y: 2.5, z: -10}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &-6710495221750342650
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.1
+  m_FarClipPlane: 100
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 0
+  m_Antialiasing: 0
+--- !u!1 &2
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000002
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2155149657496565156}
+  - component: {fileID: -5326982294319351243}
+--- !u!4 &2155149657496565156
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0.408218, y: -0.23457, z: 0.109381, w: 0.875426}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-5326982294319351243
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 20000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &3
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000003
+  m_Name: "Floor"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 7946541773571540961}
+  - component: {fileID: 7729614853461574076}
+  - component: {fileID: -2147971314296030707}
+  - component: {fileID: 3065}
+--- !u!4 &7946541773571540961
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 5, y: 1, z: 5}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &7729614853461574076
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Mesh: {fileID: 10209, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-2147971314296030707
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000001, type: 2}
+--- !u!65 &3065
+BoxCollider:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Enabled: 1
+  m_IsTrigger: 0
+  m_Material: {fileID: 0}
+  m_Center: {x: 0, y: -0.5, z: 0}
+  m_Size: {x: 10, y: 1, z: 10}
+--- !u!1 &101
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000101
+  m_Name: "Box 1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10104}
+  - component: {fileID: 10133}
+  - component: {fileID: 10123}
+  - component: {fileID: 10154}
+  - component: {fileID: 10165}
+--- !u!4 &10104
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_LocalPosition: {x: -1.53, y: 2.5, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10133
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &10123
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000009, type: 2}
+--- !u!54 &10154
+Rigidbody:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_CollisionDetection: 0
+  m_FreezePositionX: 0
+  m_FreezePositionY: 0
+  m_FreezePositionZ: 0
+  m_FreezeRotationX: 0
+  m_FreezeRotationY: 0
+  m_FreezeRotationZ: 0
+--- !u!65 &10165
+BoxCollider:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_Enabled: 1
+  m_IsTrigger: 0
+  m_Material: {fileID: 0}
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+--- !u!1 &102
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000102
+  m_Name: "Box 2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10204}
+  - component: {fileID: 10233}
+  - component: {fileID: 10223}
+  - component: {fileID: 10254}
+  - component: {fileID: 10265}
+--- !u!4 &10204
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 102}
+  m_LocalPosition: {x: -0.51, y: 2.5, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10233
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 102}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &10223
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 102}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000009, type: 2}
+--- !u!54 &10254
+Rigidbody:
+  serializedVersion: 1
+  m_GameObject: {fileID: 102}
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_CollisionDetection: 0
+  m_FreezePositionX: 0
+  m_FreezePositionY: 0
+  m_FreezePositionZ: 0
+  m_FreezeRotationX: 0
+  m_FreezeRotationY: 0
+  m_FreezeRotationZ: 0
+--- !u!65 &10265
+BoxCollider:
+  serializedVersion: 1
+  m_GameObject: {fileID: 102}
+  m_Enabled: 1
+  m_IsTrigger: 0
+  m_Material: {fileID: 0}
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+--- !u!1 &103
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000103
+  m_Name: "Box 3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10304}
+  - component: {fileID: 10333}
+  - component: {fileID: 10323}
+  - component: {fileID: 10354}
+  - component: {fileID: 10365}
+--- !u!4 &10304
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_LocalPosition: {x: 0.51, y: 2.5, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10333
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &10323
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000009, type: 2}
+--- !u!54 &10354
+Rigidbody:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_CollisionDetection: 0
+  m_FreezePositionX: 0
+  m_FreezePositionY: 0
+  m_FreezePositionZ: 0
+  m_FreezeRotationX: 0
+  m_FreezeRotationY: 0
+  m_FreezeRotationZ: 0
+--- !u!65 &10365
+BoxCollider:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_Enabled: 1
+  m_IsTrigger: 0
+  m_Material: {fileID: 0}
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+--- !u!1 &104
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000104
+  m_Name: "Box 4"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10404}
+  - component: {fileID: 10433}
+  - component: {fileID: 10423}
+  - component: {fileID: 10454}
+  - component: {fileID: 10465}
+--- !u!4 &10404
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 104}
+  m_LocalPosition: {x: 1.53, y: 2.5, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10433
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 104}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &10423
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 104}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000009, type: 2}
+--- !u!54 &10454
+Rigidbody:
+  serializedVersion: 1
+  m_GameObject: {fileID: 104}
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_CollisionDetection: 0
+  m_FreezePositionX: 0
+  m_FreezePositionY: 0
+  m_FreezePositionZ: 0
+  m_FreezeRotationX: 0
+  m_FreezeRotationY: 0
+  m_FreezeRotationZ: 0
+--- !u!65 &10465
+BoxCollider:
+  serializedVersion: 1
+  m_GameObject: {fileID: 104}
+  m_Enabled: 1
+  m_IsTrigger: 0
+  m_Material: {fileID: 0}
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+--- !u!1 &105
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000105
+  m_Name: "Box 5"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10504}
+  - component: {fileID: 10533}
+  - component: {fileID: 10523}
+  - component: {fileID: 10554}
+  - component: {fileID: 10565}
+--- !u!4 &10504
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_LocalPosition: {x: -1.02, y: 3.51, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10533
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &10523
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000009, type: 2}
+--- !u!54 &10554
+Rigidbody:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_CollisionDetection: 0
+  m_FreezePositionX: 0
+  m_FreezePositionY: 0
+  m_FreezePositionZ: 0
+  m_FreezeRotationX: 0
+  m_FreezeRotationY: 0
+  m_FreezeRotationZ: 0
+--- !u!65 &10565
+BoxCollider:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_Enabled: 1
+  m_IsTrigger: 0
+  m_Material: {fileID: 0}
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+--- !u!1 &106
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000106
+  m_Name: "Box 6"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10604}
+  - component: {fileID: 10633}
+  - component: {fileID: 10623}
+  - component: {fileID: 10654}
+  - component: {fileID: 10665}
+--- !u!4 &10604
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 106}
+  m_LocalPosition: {x: 0, y: 3.51, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10633
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 106}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &10623
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 106}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000009, type: 2}
+--- !u!54 &10654
+Rigidbody:
+  serializedVersion: 1
+  m_GameObject: {fileID: 106}
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_CollisionDetection: 0
+  m_FreezePositionX: 0
+  m_FreezePositionY: 0
+  m_FreezePositionZ: 0
+  m_FreezeRotationX: 0
+  m_FreezeRotationY: 0
+  m_FreezeRotationZ: 0
+--- !u!65 &10665
+BoxCollider:
+  serializedVersion: 1
+  m_GameObject: {fileID: 106}
+  m_Enabled: 1
+  m_IsTrigger: 0
+  m_Material: {fileID: 0}
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+--- !u!1 &107
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000107
+  m_Name: "Box 7"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10704}
+  - component: {fileID: 10733}
+  - component: {fileID: 10723}
+  - component: {fileID: 10754}
+  - component: {fileID: 10765}
+--- !u!4 &10704
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_LocalPosition: {x: 1.02, y: 3.51, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10733
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &10723
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000009, type: 2}
+--- !u!54 &10754
+Rigidbody:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_CollisionDetection: 0
+  m_FreezePositionX: 0
+  m_FreezePositionY: 0
+  m_FreezePositionZ: 0
+  m_FreezeRotationX: 0
+  m_FreezeRotationY: 0
+  m_FreezeRotationZ: 0
+--- !u!65 &10765
+BoxCollider:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_Enabled: 1
+  m_IsTrigger: 0
+  m_Material: {fileID: 0}
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+--- !u!1 &108
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000108
+  m_Name: "Box 8"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10804}
+  - component: {fileID: 10833}
+  - component: {fileID: 10823}
+  - component: {fileID: 10854}
+  - component: {fileID: 10865}
+--- !u!4 &10804
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 108}
+  m_LocalPosition: {x: -0.51, y: 4.52, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10833
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 108}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &10823
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 108}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000009, type: 2}
+--- !u!54 &10854
+Rigidbody:
+  serializedVersion: 1
+  m_GameObject: {fileID: 108}
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_CollisionDetection: 0
+  m_FreezePositionX: 0
+  m_FreezePositionY: 0
+  m_FreezePositionZ: 0
+  m_FreezeRotationX: 0
+  m_FreezeRotationY: 0
+  m_FreezeRotationZ: 0
+--- !u!65 &10865
+BoxCollider:
+  serializedVersion: 1
+  m_GameObject: {fileID: 108}
+  m_Enabled: 1
+  m_IsTrigger: 0
+  m_Material: {fileID: 0}
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+--- !u!1 &109
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000109
+  m_Name: "Box 9"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10904}
+  - component: {fileID: 10933}
+  - component: {fileID: 10923}
+  - component: {fileID: 10954}
+  - component: {fileID: 10965}
+--- !u!4 &10904
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_LocalPosition: {x: 0.51, y: 4.52, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10933
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &10923
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000009, type: 2}
+--- !u!54 &10954
+Rigidbody:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_CollisionDetection: 0
+  m_FreezePositionX: 0
+  m_FreezePositionY: 0
+  m_FreezePositionZ: 0
+  m_FreezeRotationX: 0
+  m_FreezeRotationY: 0
+  m_FreezeRotationZ: 0
+--- !u!65 &10965
+BoxCollider:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_Enabled: 1
+  m_IsTrigger: 0
+  m_Material: {fileID: 0}
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+--- !u!1 &110
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c5050000000000000000000000000110
+  m_Name: "Box 10"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 11004}
+  - component: {fileID: 11033}
+  - component: {fileID: 11023}
+  - component: {fileID: 11054}
+  - component: {fileID: 11065}
+--- !u!4 &11004
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 110}
+  m_LocalPosition: {x: 0, y: 5.53, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &11033
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 110}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &11023
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 110}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000009, type: 2}
+--- !u!54 &11054
+Rigidbody:
+  serializedVersion: 1
+  m_GameObject: {fileID: 110}
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_CollisionDetection: 0
+  m_FreezePositionX: 0
+  m_FreezePositionY: 0
+  m_FreezePositionZ: 0
+  m_FreezeRotationX: 0
+  m_FreezeRotationY: 0
+  m_FreezeRotationZ: 0
+--- !u!65 &11065
+BoxCollider:
+  serializedVersion: 1
+  m_GameObject: {fileID: 110}
+  m_Enabled: 1
+  m_IsTrigger: 0
+  m_Material: {fileID: 0}
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}

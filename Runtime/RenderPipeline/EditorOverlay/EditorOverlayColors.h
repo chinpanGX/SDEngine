@@ -38,6 +38,13 @@ namespace SDEngine::RenderPipeline
     inline constexpr float VOLUME_GIZMO_SELECTED_SHAPE_ALPHA = 1.0f;
     inline constexpr float VOLUME_GIZMO_SELECTED_BLEND_ALPHA = 0.5f;
     inline constexpr float VOLUME_GIZMO_SELECTED_FILL_ALPHA = 0.1f;
+    // Collider の線の色。sRGB (145, 244, 139)（Unity の Collider の線の色と同じ）。Volume のギズモより明るい緑。
+    // アルファは、描くときに下の不透明度を掛ける。
+    inline constexpr OverlayColor8 COLLIDER_LINE_COLOR = {145, 244, 139, 255};
+    // 見える線の不透明度（Unity の同じ色の A）。
+    inline constexpr float COLLIDER_LINE_ALPHA = 210.0f / 255.0f;
+    // シーンの物の裏に隠れる線は、見える線の不透明度にこの値を掛ける（Unity が裏を向く線に掛ける値と同じ）。
+    inline constexpr float COLLIDER_HIDDEN_ALPHA_SCALE = 0.2f;
 
     // 描く先の形式に合わせた、シェーダへ渡す色（0〜1）。オーバーレイはポストプロセスのあとの、表示用の値（sRGB）を
     // 描く。形式が UNORM（値をそのまま書く）なら sRGB の値を 255 で割ったもの。_SRGB（書くときに線形から sRGB

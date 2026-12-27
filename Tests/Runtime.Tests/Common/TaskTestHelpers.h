@@ -13,6 +13,6 @@ namespace SDEngine::Tests
     // （再開されない続きがあっても、テスト全体が止まらないように）。
     void PumpMainThreadUntil(SDEngine::TaskScheduler& scheduler, const std::function<bool()>& condition);
 
-    // 1 フレームを回す。BeginFrame() のあと、3 つの段階を順に RunTiming() する。
+    // 1 フレームを回す。BeginFrame() のあと、4 つの段階を順に 1 回ずつ RunTiming() する。
     void RunFrame(SDEngine::TaskScheduler& scheduler);
 }

@@ -4,6 +4,7 @@
 #include <atomic>
 
 #include "Scene/Hierarchy.h"
+#include "Scene/Physics/PhysicsScene.h"
 
 namespace SDEngine::Scene
 {
@@ -18,6 +19,22 @@ namespace SDEngine::Scene
 
     Scene::Scene() : id(NextSceneId())
     {
+    }
+
+    Scene::~Scene() = default;
+
+    PhysicsScene* Scene::GetPhysicsScene() noexcept
+    {
+        return this->physics_scene.get();
+    }
+
+    PhysicsScene& Scene::GetOrCreatePhysicsScene()
+    {
+        if (this->physics_scene == nullptr)
+        {
+            this->physics_scene = std::make_unique<PhysicsScene>();
+        }
+        return *this->physics_scene;
     }
 
     uint64_t Scene::GetId() const noexcept

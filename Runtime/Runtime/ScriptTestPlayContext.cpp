@@ -8,6 +8,7 @@
 
 #include "Core/TaskScheduler.h"
 #include "Scene/InputAxisSettings.h"
+#include "Scene/PhysicsSettings.h"
 #include "Scene/PlayController.h"
 #include "Scene/PlayState.h"
 #include "Scene/TransformSystem.h"
@@ -46,6 +47,7 @@ namespace SDEngine
     {
         this->play_input.play_state = Scene::PlayState::Playing;
         this->play_input.axis_settings = Scene::LoadInputAxisSettings(this->project_directory);
+        this->runner.SetPhysicsSettings(Scene::LoadPhysicsSettings(this->project_directory));
         // フォーカスが無いと、入力はいつも空になる。
         Send(this->play_input, {.type = InputEventType::FocusGained});
         // 最初の MouseMove は基準になるだけで、移動量に入らない。先に渡して、最初の MoveMouse から移動量に入れる。

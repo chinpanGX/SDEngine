@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using SDEngine.Editor.Core.Data;
 
 namespace SDEngine.Editor.Core.Assets;
@@ -28,9 +27,7 @@ public static class InputManagerAssetSerializer
 
     public const string TopKey = "InputManager";
 
-    private const string Header = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
     private const int ClassId = 13;
-    private const long FileId = 1;
 
     private static readonly string[] KnownKeys = ["m_ObjectHideFlags", "serializedVersion", "m_Axes"];
 
@@ -47,24 +44,7 @@ public static class InputManagerAssetSerializer
             new("serializedVersion", Scalar("2")),
             new("m_Axes", axes),
         };
-        entries.AddRange(document.Extras);
-        if (document.KeyOrder.Count > 0)
-        {
-            // 読んだファイルの並びを保つ。並びに無い項目は、そのあとに足す。
-            var rank = document.KeyOrder.Select((key, index) => (key, index)).ToDictionary(pair => pair.key, pair => pair.index);
-            entries = entries
-                .Select((entry, index) => (entry, index))
-                .OrderBy(pair => rank.TryGetValue(pair.entry.Key, out var r) ? r : int.MaxValue)
-                .ThenBy(pair => pair.index)
-                .Select(pair => pair.entry)
-                .ToList();
-        }
-
-        var builder = new StringBuilder(Header);
-        builder.Append(CultureInfo.InvariantCulture, $"--- !u!{ClassId} &{FileId}\n");
-        builder.Append(TopKey).Append(":\n");
-        YamlTree.EmitEntries(builder, entries, 2);
-        return builder.ToString();
+        return SettingsAssetYaml.Write(ClassId, TopKey, entries, document.Extras, document.KeyOrder);
     }
 
     /// <exception cref="InputManagerAssetException">ファイルの形が違う、値が読めないとき。</exception>
@@ -76,32 +56,11 @@ public static class InputManagerAssetSerializer
     /// <exception cref="InputManagerAssetException">ファイルの形が違う、値が読めないとき。</exception>
     public static InputManagerAssetDocument Read(string yaml, string? path = null)
     {
-        List<SceneYaml.Document> documents;
-        try
-        {
-            documents = SceneYaml.SplitDocuments(yaml);
-        }
-        catch (SceneYamlException exception)
-        {
-            throw new InputManagerAssetException(exception.Message, exception.Line);
-        }
-        var matches = documents.Where(d => d.TopKey == TopKey).ToList();
-        if (matches.Count != 1)
-        {
-            throw new InputManagerAssetException($"{TopKey} のドキュメントが 1 つでない（{matches.Count}）");
-        }
-        var body = matches[0].Body;
-        var line = matches[0].Line;
-        var axes = body.Get("m_Axes") is { } list ? list.Items.Select(item => ReadAxis(item, line)).ToList() : [];
+        var source = SettingsAssetYaml.Read(yaml, TopKey, (message, line) => new InputManagerAssetException(message, line));
+        var body = source.Body;
+        var axes = body.Get("m_Axes") is { } list ? list.Items.Select(item => ReadAxis(item, source.Line)).ToList() : [];
         var document = new InputManagerAssetDocument(path, axes);
-        foreach (var entry in body.Entries)
-        {
-            document.KeyOrder.Add(entry.Key);
-            if (!KnownKeys.Contains(entry.Key))
-            {
-                document.Extras.Add(entry);
-            }
-        }
+        SettingsAssetYaml.KeepKeys(body, KnownKeys, document.Extras, document.KeyOrder);
         return document;
     }
 
@@ -110,7 +69,7 @@ public static class InputManagerAssetSerializer
     public static InputManagerAssetDocument? TryReadFile(string path)
     {
         var yaml = File.ReadAllText(path);
-        return yaml.Contains("\n" + TopKey + ":", StringComparison.Ordinal) ? Read(yaml, path) : null;
+        return SettingsAssetYaml.HasTopKey(yaml, TopKey) ? Read(yaml, path) : null;
     }
 
     private static YamlNode WriteAxis(InputAxis axis)

@@ -1,0 +1,34 @@
+#pragma once
+
+#include <cstdint>
+
+#include "Core/Reflection/ValueTypes.h"
+#include "Physics/SurfaceMaterial.h"
+
+namespace SDEngine::Physics
+{
+    enum class ShapeType : uint8_t
+    {
+        Box,
+        Sphere,
+        Capsule
+    };
+
+    // 拡大を掛けたあとの形。単位はメートル。position と rotation は、体から見た値。
+    // 長さは、type が使うものだけを見る（Box は half_extents、Sphere は radius、Capsule は radius と half_height）。
+    struct ShapeDesc
+    {
+        ShapeType type = ShapeType::Box;
+        Vector3 half_extents{0.5f, 0.5f, 0.5f};
+        float radius = 0.5f;
+        // Capsule の円柱の部分の半分。軸はローカルの Y。0 のときは球になる。
+        float half_height = 0.0f;
+        Vector3 position;
+        // 長さが 1 でなくてもよい。長さで割って使う。全部が 0 なら、回転なしにする。
+        Quaternion rotation;
+        // 0〜31。32 以上は、呼ぶ側のバグとして止める。
+        uint32_t layer = 0;
+        // 範囲の外の値は、呼ぶ側のバグとして止める。
+        SurfaceMaterial surface;
+    };
+}

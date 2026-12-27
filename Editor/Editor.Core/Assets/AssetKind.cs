@@ -9,4 +9,6 @@ public enum AssetKind
     ScriptComponent,
     ScriptSystem,
     InputManager,
+    PhysicsManager,
+    PhysicsMaterial,
 }

@@ -52,7 +52,8 @@ namespace SDEngine::Scene
         // 軸の数が変わったときだけ確保する。
         void Update(const PlayInput& input, float delta_seconds);
 
-        // 直前の Update の前の値に戻し、今の input で進め直す（UI がマウスのボタンを隠したあとに、その分を軸から除くため）。
+        // 直前の Update の前の値に戻し、今の input で進め直す（UI
+        // がマウスのボタンを隠したあとに、その分を軸から除くため）。
         void Reapply(const PlayInput& input, float delta_seconds);
 
         // 値をすべて 0 にする（読めないフレームのあとに、前の値から始めないため）。

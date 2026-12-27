@@ -39,6 +39,7 @@
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/AnimationLibrary.h"
+#include "Runtime/PhysicsMaterialLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/TestScenes.h"
@@ -73,8 +74,11 @@ namespace SDEngine::TestScenes
         bool ui_as_board = false;
         // true なら、Scene View と同じ UI の枠とつまみを描く（エディタ用の表示を描くときだけ）。
         bool ui_handles = false;
-        // 選択アウトラインを描くエンティティの GUID（--editor-overlay の値が無いときの既定）。
-        std::string_view default_selection;
+        // 選ぶエンティティの GUID（--editor-overlay の値が無いときの既定）。指す配列は、呼ぶ側が static constexpr
+        // で持つ。
+        std::span<const std::string_view> default_selections;
+        // false なら、選択アウトラインを描かない。
+        bool draw_selection_outline = true;
         // false なら、Local Volume のギズモを描かない（test_overlay の画像は、Volume
         // のギズモを含めない）。
         bool draw_volume_gizmos = true;
@@ -167,6 +171,8 @@ namespace SDEngine::TestScenes
         std::optional<ModelLibrary> library;
         // Animator が引くレストの姿勢とクリップ。
         std::optional<AnimationLibrary> animation_library;
+        // Collider の Material の値を引く。ファイルの変更は見ない。
+        std::optional<PhysicsMaterialLibrary> physics_materials;
         std::unique_ptr<RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<RenderPipeline::MaterialCache> material_cache;
         // エディタ用の表示の選択マスクと ID バッファを描く（Editor Overlay のときだけ）。

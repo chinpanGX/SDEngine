@@ -224,13 +224,14 @@ namespace SDEngine::TestScenes
             // 描画の最後の Editor Overlay（グリッド、選択アウトライン）と ImGui（アイコン）のパス。
             RenderPipeline::EditorOverlay* overlay_pointer = this->overlay.get();
             const bool draw_volumes = this->options.draw_volume_gizmos;
+            const bool draw_outline = this->options.draw_selection_outline;
             this->graph.AddPass(
                 "Editor Overlay", [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
-                [output, overlay_pointer, renderer_pointer, depth_pointer, library_pointer, scene_pointer,
-                 draw_volumes](RenderGraph::RenderGraphContext& context) {
-                    const RenderPipeline::EditorOverlayOptions overlay_options{.draw_volumes = draw_volumes};
-                    overlay_pointer->RenderOverlay(*scene_pointer, library_pointer->GetGpuModels(), *renderer_pointer,
-                                                   context.GetTexture(output), *depth_pointer, overlay_options);
+                [output, overlay_pointer, renderer_pointer, depth_pointer, library_pointer, scene_pointer, draw_volumes,
+                 draw_outline](RenderGraph::RenderGraphContext& context) {
+                    overlay_pointer->RenderOverlay(
+                        *scene_pointer, library_pointer->GetGpuModels(), *renderer_pointer, context.GetTexture(output),
+                        *depth_pointer, {.draw_selection_outline = draw_outline, .draw_volumes = draw_volumes});
                 });
             RenderPipeline::IImGuiClient* client_pointer = GetUiHandlesClient(
                 this->ui_handles_client, this->options.ui_handles, this->scene, this->extract.selection);

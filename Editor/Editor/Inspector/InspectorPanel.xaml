@@ -7,6 +7,8 @@
              xmlns:volume="clr-namespace:SDEngine.Editor.Inspector.Volume"
              xmlns:rpa="clr-namespace:SDEngine.Editor.Inspector.RenderPipeline"
              xmlns:input="clr-namespace:SDEngine.Editor.Inspector.InputManager"
+             xmlns:physics="clr-namespace:SDEngine.Editor.Inspector.PhysicsManager"
+             xmlns:physicsMaterial="clr-namespace:SDEngine.Editor.Inspector.PhysicsMaterial"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:InspectorPanelViewModel}"
@@ -23,6 +25,8 @@
                 <local:AssetInspectors />
                 <rpa:RenderPipelineAssetInspectorView />
                 <input:InputManagerInspectorView />
+                <physics:PhysicsManagerInspectorView />
+                <physicsMaterial:PhysicsMaterialInspectorView />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         </ResourceDictionary>
@@ -82,8 +86,30 @@
                 <ComboBox ItemsSource="{Binding TagChoices}" SelectedItem="{Binding Tag}" MinWidth="110" Margin="0,0,12,0"
                           AutomationProperties.AutomationId="Inspector_Tag" />
                 <TextBlock Text="Layer" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SubTextColorBrush}" />
-                <ComboBox ItemsSource="{Binding LayerChoices}" DisplayMemberPath="Name" SelectedItem="{Binding Layer}" MinWidth="110"
-                          AutomationProperties.AutomationId="Inspector_Layer" />
+                <Grid>
+                    <ComboBox ItemsSource="{Binding LayerChoices}" DisplayMemberPath="Name" SelectedItem="{Binding Layer}" MinWidth="110"
+                              AutomationProperties.AutomationId="Inspector_Layer">
+                        <ComboBox.ItemContainerStyle>
+                            <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                            </Style>
+                        </ComboBox.ItemContainerStyle>
+                    </ComboBox>
+                    <!-- 名前の無い番号は一覧に無く、ComboBox の欄が空白になるので、番号を重ねて出す。 -->
+                    <TextBlock Text="{Binding UnnamedLayerText}" Margin="{DynamicResource InputPadding}" VerticalAlignment="Center"
+                               IsHitTestVisible="False" Foreground="{DynamicResource TextColorBrush}"
+                               AutomationProperties.AutomationId="Inspector_LayerNumber">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding UnnamedLayerText}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
             </StackPanel>
             <!-- Prefab の行（インスタンスを選んでいるときだけ）。Open は Prefab Mode ができるまで押せない。Overrides は上書きの一覧を開く。
                  ヘッダの Grid は DataContext がヘッダなので、Inspector の ViewModel は外側の Grid から引く。 -->

@@ -17,6 +17,7 @@
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/FrameLoop.h"
 #include "Runtime/App/FrameSetup.h"
+#include "Runtime/App/GameViewRecord.h"
 #include "Runtime/App/SceneSource.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "Runtime/RenderExtractSystem.h"
@@ -213,26 +214,14 @@ namespace SDEngine::App
         if (debug_overlay.IsVisible() && sdr_target && view.game_overlay)
         {
             // 出しているあいだだけ、別のコンテキストで Stats と一緒に描く。隠すと下の元の描き方に戻る。
-            const RenderPipeline::EditorOverlayOptions options{.draw_grid = false,
-                                                               .draw_icons = false,
-                                                               .draw_selection_outline = false,
-                                                               .draw_volumes = false,
-                                                               .stats =
-                                                                   show_stats ? &context.debug.frame_stats : nullptr,
-                                                               .imgui_client = &debug_overlay,
-                                                               .draw_no_camera = !has_camera && !has_ui};
+            const RenderPipeline::EditorOverlayOptions options = MakeGameOverlayOptions(
+                show_stats ? &context.debug.frame_stats : nullptr, &debug_overlay, has_camera || has_ui);
             view.game_overlay->RenderImGui(render_scene, target, options);
         }
         else if (view.overlay && sdr_target)
         {
-            const RenderPipeline::EditorOverlayOptions options{.draw_grid = false,
-                                                               .draw_icons = false,
-                                                               .draw_selection_outline = false,
-                                                               .draw_volumes = false,
-                                                               .stats =
-                                                                   show_stats ? &context.debug.frame_stats : nullptr,
-                                                               .imgui_client = nullptr,
-                                                               .draw_no_camera = !has_camera && !has_ui};
+            const RenderPipeline::EditorOverlayOptions options = MakeGameOverlayOptions(
+                show_stats ? &context.debug.frame_stats : nullptr, nullptr, has_camera || has_ui);
             view.overlay->RenderImGui(render_scene, target, options);
         }
         RecordCapture(context, commands, target, EditorLink::GAME_VIEW_ID);

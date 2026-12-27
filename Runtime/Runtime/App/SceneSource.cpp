@@ -45,6 +45,25 @@ namespace SDEngine::App
         context.scene = {};
     }
 
+    void SceneSource::UpdateSettings()
+    {
+        if (this->input_axes_reloader)
+        {
+            static_cast<void>(this->input_axes_reloader->Update(this->play_input.axis_settings));
+        }
+        if (this->physics_materials)
+        {
+            static_cast<void>(this->physics_materials->Update());
+        }
+        if (this->physics_reloader)
+        {
+            if (const auto settings = this->physics_reloader->Update())
+            {
+                this->system_runner->SetPhysicsSettings(*settings);
+            }
+        }
+    }
+
     void ReloadDefaultVolumeProfile(SceneSource& scene)
     {
         scene.default_volume_profile.reset();
@@ -90,6 +109,13 @@ namespace SDEngine::App
             scene.font_library.emplace(scene.asset_registry, *scene.project_directory);
             LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
                                 scene.project_directory->generic_string()));
+            scene.physics_materials =
+                std::make_unique<PhysicsMaterialLibrary>(scene.asset_registry, *scene.project_directory);
+            if (const auto watching = scene.physics_materials->StartWatching(); !watching)
+            {
+                LogWarning(std::format("Physics Material の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(watching.error())));
+            }
             scene.prefab_source = Asset::MakePrefabTextSource(scene.asset_registry, *scene.project_directory);
             scene.script_source = Asset::MakeScriptTypeSource(scene.asset_registry);
             scene.sync_receiver.SetPrefabSource(scene.prefab_source, scene.script_source);
@@ -126,6 +152,17 @@ namespace SDEngine::App
             else
             {
                 LogWarning(std::format("入力の設定の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(reloader.error())));
+            }
+
+            scene.system_runner->SetPhysicsSettings(Scene::LoadPhysicsSettings(*scene.project_directory));
+            if (auto reloader = Scene::PhysicsSettingsReloader::Create(*scene.project_directory); reloader)
+            {
+                scene.physics_reloader = std::move(*reloader);
+            }
+            else
+            {
+                LogWarning(std::format("物理の設定の監視を始められない（変更を読み直さない）: {}",
                                        DescribeHresult(reloader.error())));
             }
         }
