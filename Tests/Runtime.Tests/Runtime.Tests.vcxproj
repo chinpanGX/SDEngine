@@ -127,6 +127,7 @@
     <ClCompile Include="Asset\TextureImportTests.cpp" />
     <ClCompile Include="Asset\TextureReloaderTests.cpp" />
     <ClCompile Include="Asset\FontLibraryTests.cpp" />
+    <ClCompile Include="Asset\GlyphSdfTests.cpp" />
     <ClCompile Include="Asset\TextLayoutTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
     <ClCompile Include="Common\BurleyReference.cpp" />
@@ -223,6 +224,7 @@
     <ClCompile Include="RenderPipeline\EditorOverlayTests.cpp" />
     <ClCompile Include="RenderPipeline\IdBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
+    <ClCompile Include="RenderPipeline\GlyphAtlasTests.cpp" />
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
@@ -302,6 +304,7 @@
     <ClCompile Include="EditorLink\PickingTests.cpp" />
     <ClCompile Include="EditorLink\GizmoControllerTests.cpp" />
     <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
+    <ClCompile Include="Runtime\UiGlyphSceneTests.cpp" />
     <ClCompile Include="Runtime\EmitScriptSchemaTests.cpp" />
     <ClCompile Include="Runtime\CommandLineTests.cpp" />
     <ClCompile Include="Runtime\CommandLineTableTests.cpp" />
@@ -512,6 +515,7 @@
     <ScreenSpaceShader Include="$(SDRoot)Runtime/Shaders/ScreenSpace/*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
     <DebugShader Include="$(SDRoot)Runtime/Shaders/Debug/*.hlsl" />
+    <UiShader Include="$(SDRoot)Runtime/Shaders/UI/*.hlsl;$(SDRoot)Runtime/Shaders/UI/*.hlsli" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
@@ -526,6 +530,7 @@
     <Copy SourceFiles="@(UpscaleShader)" DestinationFolder="$(OutDir)Shaders/Upscale" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ScreenSpaceShader)" DestinationFolder="$(OutDir)Shaders/ScreenSpace" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(DebugShader)" DestinationFolder="$(OutDir)Shaders/Debug" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(UiShader)" DestinationFolder="$(OutDir)Shaders/UI" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>

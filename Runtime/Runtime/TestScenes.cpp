@@ -10,6 +10,7 @@
 #include "Runtime/TestScenes/BasicScenes.h"
 #include "Runtime/TestScenes/EcsScenes.h"
 #include "Runtime/TestScenes/TestSceneCommon.h"
+#include "Runtime/TestScenes/UiGlyphScene.h"
 
 // 名前と関数の表と、公開の関数。シーンの中身は Runtime/TestScenes/ にある。
 
@@ -23,7 +24,7 @@ namespace SDEngine::TestScenes
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 31> TEST_SCENES = {
+        constexpr std::array<TestScene, 32> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_triangle_off", &RenderTriangleOff},
              {"test_triangle_adjust", &RenderTriangleAdjust},
@@ -54,7 +55,8 @@ namespace SDEngine::TestScenes
              {"test_animation_pose", &RenderAnimationPose},
              {"test_aerial_perspective", &RenderAerialPerspective},
              {"test_time_of_day_exposure_000", &RenderTimeOfDayExposure000},
-             {"test_time_of_day_exposure_050", &RenderTimeOfDayExposure050}}};
+             {"test_time_of_day_exposure_050", &RenderTimeOfDayExposure050},
+             {"test_ui_glyphs", &RenderUiGlyphs}}};
 
         // 要素の数を多く書くと、名前が空で関数が無い要素が黙って残る。
         static_assert(std::ranges::none_of(TEST_SCENES, [](const TestScene& scene) { return scene.name.empty(); }));
