@@ -236,6 +236,55 @@ TEST_CASE("surface material: shapes in one body keep their own material")
     CHECK(world.GetBodyPose(rough_box).position.x - 5.0f < 0.2f);
 }
 
+namespace
+{
+    // 同じ高さで並んだ 2 枚の板に箱をまたがせて、板の境目に沿って速さ 1 で押す。1 秒で進んだ距離を返す。
+    // 板のあいだを 0.5 空ける。くっつけると、境目の接触点だけで箱を支えられるので、板ごとの荷重が決まらない。
+    // is_set_later のときは、同じ表面の値で体を作ってから、SetBodySurfaces で値を分ける。
+    float PushBoxAlongSeam(const SurfaceMaterial& left, const SurfaceMaterial& right, bool is_set_later)
+    {
+        PhysicsWorld world{PhysicsWorldDesc{}};
+        const std::array<SurfaceMaterial, 2> surfaces{left, right};
+        const std::array<ShapeDesc, 2> plates{
+            MakeBox({4.0f, 0.5f, 8.0f}, is_set_later ? SurfaceMaterial{} : left, {-4.25f, 0.0f, 0.0f}),
+            MakeBox({4.0f, 0.5f, 8.0f}, is_set_later ? SurfaceMaterial{} : right, {4.25f, 0.0f, 0.0f}),
+        };
+        const BodyId ground =
+            Add(world, BodyMotion::Static, {0.0f, -0.5f, 0.0f}, Quaternion{0.0f, 0.0f, 0.0f, 1.0f}, plates);
+        if (is_set_later)
+        {
+            world.SetBodySurfaces(ground, surfaces);
+        }
+
+        const ShapeDesc box_shape = MakeBox({0.5f, 0.5f, 0.5f}, MakeSurface(0.0f, 0.0f, CombineMode::Maximum));
+        const BodyId box = Add(world, BodyMotion::Dynamic, {0.0f, 0.5f, 0.0f}, box_shape);
+        world.SetBodyVelocity(box, BodyVelocity{{0.0f, 0.0f, 1.0f}, {}});
+        StepTimes(world, 50);
+        return world.GetBodyPose(box).position.z;
+    }
+}
+
+TEST_CASE("surface material: a box across two shapes of one body uses both materials")
+{
+    const SurfaceMaterial slippery = MakeSurface(0.0f, 0.0f);
+    const SurfaceMaterial rough = MakeSurface(1.0f, 1.0f);
+    // 当たりの順で結果が変わらないことを見るため、板の並びを入れ替えた場合も見る。
+    for (const bool is_rough_left : {false, true})
+    {
+        for (const bool is_set_later : {false, true})
+        {
+            CAPTURE(is_rough_left);
+            CAPTURE(is_set_later);
+            const float distance = is_rough_left ? PushBoxAlongSeam(rough, slippery, is_set_later)
+                                                 : PushBoxAlongSeam(slippery, rough, is_set_later);
+            // 重さの半分が粗い板に載るので、減速は 9.81 × 0.5 = 4.9。止まるまでに 1 / (2 × 4.9) = 0.10 進む。
+            // 粗い板の値だけなら 0.05、滑る板の値だけなら 1 進む。
+            CHECK(distance >= 0.07f);
+            CHECK(distance <= 0.12f);
+        }
+    }
+}
+
 TEST_CASE("surface material: changing a surface wakes the touching body")
 {
     PhysicsWorld world{PhysicsWorldDesc{}};

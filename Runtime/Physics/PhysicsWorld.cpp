@@ -79,6 +79,13 @@ namespace SDEngine::Physics
             }
         }
 
+        // Jolt は、同じ体の組で法線の近い接触を 1 つの面にまとめる。まとめた面は、最初に当たった形しか覚えない。
+        // 形ごとに表面の値が違う体でまとめると、全部の接触点が片方の形の値になる。そういう体だけ、まとめない。
+        [[nodiscard]] bool CanReduceManifolds(const std::vector<SurfaceMaterial>& surfaces)
+        {
+            return std::ranges::adjacent_find(surfaces, std::ranges::not_equal_to{}) == surfaces.end();
+        }
+
         // pose のほかの値が同じか。
         [[nodiscard]] bool HasSameProperties(const BodyDesc& a, const BodyDesc& b)
         {
@@ -227,6 +234,7 @@ namespace SDEngine::Physics
         const JPH::BodyID id = body->GetID();
         this->impl->records[id.GetIndex()] = Impl::BodyRecord{id.GetIndexAndSequenceNumber(), desc};
         CopySurfaces(shapes, this->impl->surfaces[id.GetIndex()]);
+        body->SetUseManifoldReduction(CanReduceManifolds(this->impl->surfaces[id.GetIndex()]));
         this->impl->ApplyMotion(id, desc);
         body_interface.AddBody(id, motion_type == JPH::EMotionType::Static ? JPH::EActivation::DontActivate
                                                                            : JPH::EActivation::Activate);
@@ -291,6 +299,7 @@ namespace SDEngine::Physics
         body_interface.SetObjectLayer(id, Impl::MakeObjectLayer(created->layer, jolt_body.GetMotionType()));
         Impl::ApplyMass(jolt_body, this->impl->records[id.GetIndex()].desc);
         CopySurfaces(shapes, this->impl->surfaces[id.GetIndex()]);
+        body_interface.SetUseManifoldReduction(id, CanReduceManifolds(this->impl->surfaces[id.GetIndex()]));
         this->impl->WakeAround(previous_bounds);
         this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
         return {};
@@ -311,10 +320,12 @@ namespace SDEngine::Physics
             return;
         }
         std::ranges::copy(surfaces, current.begin());
+        JPH::BodyInterface& body_interface = this->impl->physics_system->GetBodyInterfaceNoLock();
+        body_interface.SetUseManifoldReduction(id, CanReduceManifolds(current));
         const JPH::Body& jolt_body = this->impl->GetBody(id);
         if (!jolt_body.IsStatic())
         {
-            this->impl->physics_system->GetBodyInterfaceNoLock().ActivateBody(id);
+            body_interface.ActivateBody(id);
         }
         this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
     }
