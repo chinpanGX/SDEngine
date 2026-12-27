@@ -1,10 +1,112 @@
 #include "pch.h"
 #include "Scene/UI/UiHitTest.h"
 
+#include <cmath>
+
+#include "Scene/Entity.h"
+#include "Scene/Scene.h"
+#include "Scene/UI/Image.h"
+#include "Scene/UI/Text.h"
+
 namespace SDEngine::Scene
 {
-    Vector2 InputToScreen(Float2, const UiInputRect&, UiScreenSize) noexcept { return {}; }
-    Vector2 ScreenToCanvas(Vector2, UiScreenSize, float) noexcept { return {}; }
-    std::optional<Vector2> CanvasToLocal(const UiLayoutResult&, Vector2) noexcept { return std::nullopt; }
-    Guid FindTopRaycastTarget(Scene&, Vector2) { return {}; }
+    namespace
+    {
+        // world の XY の 2×2 の行列式の絶対値がこれ以下なら、つぶれているとみなす（逆行列で割れない）。
+        constexpr float DETERMINANT_EPSILON = 1e-12f;
+
+        // 四角の全体で判定する。色のアルファと中身（字、塗り）は見ない。
+        [[nodiscard]] bool IsRaycastTarget(const Entity& entity)
+        {
+            if (entity.Has<Image>())
+            {
+                const Image& image = entity.Read<Image>();
+                if (image.enabled && image.raycast_target)
+                {
+                    return true;
+                }
+            }
+            if (entity.Has<Text>())
+            {
+                const Text& text = entity.Read<Text>();
+                return text.enabled && text.raycast_target;
+            }
+            return false;
+        }
+
+        // 画面の px では、上と左の辺を含み、下と右の辺を含まない（隣り合う四角の境で、どちらか 1 つだけに当てるため）。
+        [[nodiscard]] bool Contains(const UiRect& rect, Vector2 local) noexcept
+        {
+            if (!(rect.size.x > 0.0f) || !(rect.size.y > 0.0f))
+            {
+                return false;
+            }
+            return local.x >= rect.min.x && local.x < rect.min.x + rect.size.x && local.y > rect.min.y &&
+                   local.y <= rect.min.y + rect.size.y;
+        }
+    }
+
+    Vector2 InputToScreen(Float2 mouse, const UiInputRect& rect, UiScreenSize screen) noexcept
+    {
+        if (!(rect.width > 0.0f) || !(rect.height > 0.0f))
+        {
+            return {mouse.x, mouse.y};
+        }
+        return {(mouse.x - rect.x) * static_cast<float>(screen.width) / rect.width,
+                (mouse.y - rect.y) * static_cast<float>(screen.height) / rect.height};
+    }
+
+    Vector2 ScreenToCanvas(Vector2 screen_point, UiScreenSize screen, float scale_factor) noexcept
+    {
+        return {screen_point.x / scale_factor, (static_cast<float>(screen.height) - screen_point.y) / scale_factor};
+    }
+
+    std::optional<Vector2> CanvasToLocal(const UiLayoutResult& layout, Vector2 canvas_point) noexcept
+    {
+        // Z は捨てる（描画と同じ平行投影にするため）。
+        const DirectX::XMFLOAT4X4& world = layout.world;
+        const float determinant = world._11 * world._22 - world._12 * world._21;
+        if (!std::isfinite(determinant) || !(std::abs(determinant) > DETERMINANT_EPSILON))
+        {
+            return std::nullopt;
+        }
+        const float x = canvas_point.x - world._41;
+        const float y = canvas_point.y - world._42;
+        return Vector2{(x * world._22 - y * world._21) / determinant, (y * world._11 - x * world._12) / determinant};
+    }
+
+    Guid FindTopRaycastTarget(Scene& scene, Vector2 screen_point)
+    {
+        const UiScreenSize screen = scene.GetUiScreenSize();
+        // 絵の外（余白）は、端に寄せずに当たり無しにする。
+        if (!(screen_point.x >= 0.0f && screen_point.x < static_cast<float>(screen.width) && screen_point.y >= 0.0f &&
+              screen_point.y < static_cast<float>(screen.height)))
+        {
+            return {};
+        }
+        Guid top;
+        bool found = false;
+        uint32_t top_order = 0;
+        scene.ForEach<UiLayoutResult>([&](Entity entity) {
+            const UiLayoutResult& layout = entity.Read<UiLayoutResult>();
+            if (!layout.visible || (found && layout.draw_order <= top_order))
+            {
+                return;
+            }
+            if (!(layout.scale_factor > 0.0f) || !std::isfinite(layout.scale_factor) || !IsRaycastTarget(entity))
+            {
+                return;
+            }
+            const std::optional<Vector2> local =
+                CanvasToLocal(layout, ScreenToCanvas(screen_point, screen, layout.scale_factor));
+            if (!local || !Contains(layout.rect, *local))
+            {
+                return;
+            }
+            top = entity.GetGuid();
+            top_order = layout.draw_order;
+            found = true;
+        });
+        return top;
+    }
 }
