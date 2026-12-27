@@ -10,6 +10,7 @@
 #include "Scene/Scene.h"
 #include "Scene/UI/Image.h"
 #include "Scene/UI/Text.h"
+#include "Scene/UI/UiGraphicTint.h"
 #include "Scene/UI/UiHitTest.h"
 #include "Scene/UI/UiLayoutResult.h"
 
@@ -26,6 +27,12 @@ namespace SDEngine::EditorLink
 
         [[nodiscard]] bool IsDrawn(const Scene::Entity& entity)
         {
+            // 停止中のエディタでも、Toggle の印などは隠れる。
+            // 隠れた要素が、奥の見える要素の選択をさえぎらないようにする。
+            if (entity.Has<Scene::UiGraphicTint>() && entity.Read<Scene::UiGraphicTint>().is_hidden)
+            {
+                return false;
+            }
             return (entity.Has<Scene::Image>() && entity.Read<Scene::Image>().enabled) ||
                    (entity.Has<Scene::Text>() && entity.Read<Scene::Text>().enabled);
         }

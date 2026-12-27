@@ -6,6 +6,7 @@
 #include "EditorLink/UiPicking.h"
 #include "EditorLink/UiSceneFixture.h"
 #include "Scene/UI/Text.h"
+#include "Scene/UI/UiGraphicTint.h"
 
 // Scene View のクリックで UI を選ぶ。期待値は、共通の準備から手で求めた。
 namespace
@@ -132,6 +133,21 @@ TEST_CASE("ui picking: hidden and empty elements are skipped")
     fixture.Update();
 
     CHECK_FALSE(PickAt(fixture, 400.0f, 400.0f).has_value());
+}
+
+TEST_CASE("ui picking: hidden graphic lets the element behind be picked")
+{
+    UiSceneFixture fixture;
+    const Entity canvas = fixture.MakeCanvas();
+    const Entity behind = fixture.MakeImage(canvas);
+    Entity front = fixture.MakeImage(canvas);
+    fixture.Update();
+    REQUIRE(PickAt(fixture, 400.0f, 400.0f) == front.GetGuid());
+
+    // Is On が偽の Toggle の印と同じ状態。
+    front.Add(SDEngine::Scene::UiGraphicTint{.is_hidden = true});
+
+    CHECK(PickAt(fixture, 400.0f, 400.0f) == behind.GetGuid());
 }
 
 TEST_CASE("ui picking: text is picked like an image")
