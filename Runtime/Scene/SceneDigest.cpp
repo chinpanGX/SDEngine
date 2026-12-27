@@ -71,17 +71,19 @@ namespace SDEngine::Scene
             for (const ComponentOps& ops : ComponentRegistry::Get().GetAll())
             {
                 const std::string_view type_name = ops.GetTypeName();
+                // 持っていない型を先に外す。型情報を名前で引くほうが重く、型が増えるたびに全エンティティで効くため。
+                const bool has_component = ops.Has(entity);
+                const bool always = type_name == ENTITY_INFO_TYPE || type_name == TRANSFORM_TYPE;
+                if (!always && !has_component)
+                {
+                    continue;
+                }
                 const auto info = TypeRegistry::Get().FindComponent(type_name);
                 if (!info || info->get().runtime_only)
                 {
                     continue;
                 }
-                const bool always = type_name == ENTITY_INFO_TYPE || type_name == TRANSFORM_TYPE;
-                if (!always && !ops.Has(entity))
-                {
-                    continue;
-                }
-                const nlohmann::json values = ops.Has(entity) ? ops.ToJson(entity) : info->get().default_to_json();
+                const nlohmann::json values = has_component ? ops.ToJson(entity) : info->get().default_to_json();
                 AppendComponent(bytes, docs, info->get(), values, references);
             }
             return bytes.Hash();

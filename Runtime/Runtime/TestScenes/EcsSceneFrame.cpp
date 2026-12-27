@@ -76,6 +76,8 @@ namespace SDEngine::TestScenes
             }
             MoveDrawnCamera(this->scene, motion);
         }
+        // アップスケール中も、UI は内部解像度でなく出力の大きさに置く。
+        this->scene.SetUiScreenSize({this->width, this->height});
         if (this->request.fixed_delta)
         {
             float delta = static_cast<float>(*this->request.fixed_delta);

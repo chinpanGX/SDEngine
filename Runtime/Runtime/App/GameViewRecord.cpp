@@ -31,6 +31,26 @@ namespace SDEngine::App
         constexpr uint32_t RESOURCE_STATE_PRESENT = 0;
     } // namespace
 
+    std::optional<RenderPipeline::GameViewLayout> GetGameViewLayout(FrameContext& context)
+    {
+        SceneViewTools& view_tools = context.view_tools;
+        // つながっていないときの GetActiveSwapChain は窓の SwapChain を返すので、先に見る。
+        if (!view_tools.game_surface || !view_tools.game_surface->IsAttached())
+        {
+            return std::nullopt;
+        }
+        RenderPipeline::GameViewAspect aspect = RenderPipeline::GameViewAspect::Free;
+        RenderPipeline::GameViewResolution resolution = RenderPipeline::GameViewResolution::Panel;
+        if (view_tools.camera_service)
+        {
+            const auto& game_options = view_tools.camera_service->GetGameViewOptions();
+            aspect = game_options.aspect;
+            resolution = game_options.resolution;
+        }
+        RenderHardwareInterface::Texture& target = view_tools.game_surface->GetActiveSwapChain().GetCurrentBackBuffer();
+        return RenderPipeline::ComputeGameViewLayout(target.GetWidth(), target.GetHeight(), aspect, resolution);
+    }
+
     // Game View。メインカメラだけで描く。子ウィンドウはパネル全体で、描く大きさと、その中で絵を出す
     // 範囲は、Aspect と Res から ComputeGameViewLayout が決める（固定の Res は、その解像度で描き、Final が
     // 範囲に伸縮して書く。余白は黒）。
@@ -43,18 +63,9 @@ namespace SDEngine::App
         RenderHardwareInterface::Texture& target = view_tools.game_surface->GetActiveSwapChain().GetCurrentBackBuffer();
         commands.ClearRenderTarget(target, GAME_CLEAR_COLOR);
         auto& render_scene = GetRenderExtractContext().scene;
-        bool show_stats = false;
-        RenderPipeline::GameViewAspect aspect = RenderPipeline::GameViewAspect::Free;
-        RenderPipeline::GameViewResolution resolution = RenderPipeline::GameViewResolution::Panel;
-        if (view_tools.camera_service)
-        {
-            const auto& game_options = view_tools.camera_service->GetGameViewOptions();
-            show_stats = game_options.show_stats;
-            aspect = game_options.aspect;
-            resolution = game_options.resolution;
-        }
+        const bool show_stats = view_tools.camera_service && view_tools.camera_service->GetGameViewOptions().show_stats;
         const RenderPipeline::GameViewLayout layout =
-            RenderPipeline::ComputeGameViewLayout(target.GetWidth(), target.GetHeight(), aspect, resolution);
+            GetGameViewLayout(context).value_or(RenderPipeline::GameViewLayout{});
         const bool has_camera = view_tools.game_camera && view_tools.game_camera->is_main;
         if (has_camera && layout.render_width != 0 && layout.render_height != 0)
         {
