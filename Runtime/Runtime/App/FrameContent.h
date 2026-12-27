@@ -26,7 +26,7 @@ namespace SDEngine::App
         bool can_draw_scene = false;
         bool has_camera = false;
         bool has_meshes = false;
-        // 描く Image が 1 つ以上ある。
+        // 描く Image か Text が 1 つ以上ある。
         bool has_ui = false;
     };
 

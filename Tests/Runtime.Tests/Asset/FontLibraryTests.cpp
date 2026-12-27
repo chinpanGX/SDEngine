@@ -207,6 +207,7 @@ TEST_SUITE("FontLibrary")
         CHECK(std::abs((*face)->GetMetrics().line_gap) <= METRICS_TOLERANCE);
     }
 
+    // Shapes.otf は Tests/Data/Font/make_shapes_font.py で作った、CFF の輪郭のフォント。
     TEST_CASE("an otf font with cff outlines is loaded from its guid")
     {
         Project project;
