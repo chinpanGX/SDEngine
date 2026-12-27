@@ -81,6 +81,15 @@ namespace SDEngine::TestScenes
         // アップスケール中も、UI は内部解像度でなく出力の大きさに置く。
         this->scene.SetUiScreenSize(this->options.ui_as_board ? Scene::UiScreenSize{}
                                                               : Scene::UiScreenSize{this->width, this->height});
+        Scene::PlayInput* input = nullptr;
+        if (!this->options.play_events.empty())
+        {
+            input = &this->play_input;
+            if (frame == 0)
+            {
+                this->play_input.collector.Collect(this->options.play_events);
+            }
+        }
         if (this->request.fixed_delta)
         {
             float delta = static_cast<float>(*this->request.fixed_delta);
@@ -100,11 +109,11 @@ namespace SDEngine::TestScenes
                                            previous >= 1.0f ? 0.0f : previous);
                 }
             }
-            this->system_runner->Run(this->scene, Scene::FrameAdvance{.run_play_only = playing}, delta);
+            this->system_runner->Run(this->scene, Scene::FrameAdvance{.run_play_only = playing}, delta, input);
         }
         else
         {
-            this->system_runner->Run(this->scene, playing);
+            this->system_runner->Run(this->scene, Scene::FrameAdvance{.run_play_only = playing}, input);
         }
         const bool has_camera = static_cast<bool>(this->extract.scene.camera);
         if (this->extract.ui.IsEmpty())

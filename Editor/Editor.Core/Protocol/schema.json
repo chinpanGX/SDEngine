@@ -1,5 +1,5 @@
 {
-  "schemaHash": "ace7c5c934120f70",
+  "schemaHash": "f7afef5aa958bf3d",
   "builtinAssets": {
     "assets": [
       {
@@ -88,6 +88,96 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Animator"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "interactable"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "targetGraphic",
+          "ref": {
+            "kind": "entity"
+          }
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "normalColor"
+        },
+        {
+          "default": [
+            0.913098991,
+            0.913098991,
+            0.913098991,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "highlightedColor"
+        },
+        {
+          "default": [
+            0.577579975,
+            0.577579975,
+            0.577579975,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "pressedColor"
+        },
+        {
+          "default": [
+            0.577579975,
+            0.577579975,
+            0.577579975,
+            0.501960993
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "disabledColor"
+        },
+        {
+          "default": 0.100000001,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "fadeDuration"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Button"
     },
     {
       "category": "Rendering",

@@ -21,5 +21,11 @@ namespace SDEngine::Scene
         bool left_released = false;
         // UI が取ったマウスのボタン。離すまで残る。
         KeySet captured;
+        // 押している部品（Button など）。離すまで残る。
+        Guid pressed_selectable;
+        // このフレームに押していた部品。離したフレームにも残る。
+        Guid active_selectable;
+        // このフレームに、部品を押し始めたか。
+        bool has_press_started = false;
     };
 }

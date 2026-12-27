@@ -36,8 +36,10 @@ namespace SDEngine::Scene
             // フォーカスを持ったままの一時停止だけは残す（再開したときに押したままなら、また隠すため）。
             const bool keeps_capture = input.has_focus && input.play_state == PlayState::Paused;
             const KeySet captured = keeps_capture ? pointer.captured : KeySet{};
+            const Guid pressed_selectable = keeps_capture ? pointer.pressed_selectable : Guid{};
             pointer = {};
             pointer.captured = captured;
+            pointer.pressed_selectable = pressed_selectable;
             return;
         }
 
