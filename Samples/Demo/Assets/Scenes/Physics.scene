@@ -30,14 +30,14 @@ Camera:
   m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
   m_Projection: 0
   m_FieldOfView: 60
-  m_NearClipPlane: 0.1
-  m_FarClipPlane: 100
+  m_NearClipPlane: 0.3
+  m_FarClipPlane: 1000
   m_VolumeMask: 4294967295
   m_Aperture: 16
   m_ShutterSpeed: 0.005
   m_Iso: 200
   m_Dithering: 0
-  m_Antialiasing: 0
+  m_Antialiasing: 1
 --- !u!1 &2
 GameObject:
   serializedVersion: 1
