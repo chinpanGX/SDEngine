@@ -1,5 +1,5 @@
 {
-  "protocolHash": "51b2dc8991fb1e3f",
+  "protocolHash": "9b4d994130ab9a10",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -981,6 +981,37 @@
           "ftype": "list",
           "meta": {},
           "name": "entities"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "anchorMax": [
+                0.0,
+                0.0
+              ],
+              "anchorMin": [
+                0.0,
+                0.0
+              ],
+              "anchoredPosition": [
+                0.0,
+                0.0
+              ],
+              "guid": "",
+              "sizeDelta": [
+                0.0,
+                0.0
+              ]
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "GizmoRectState"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "rects"
         }
       ],
       "kind": "evt",
@@ -1036,6 +1067,37 @@
           "ftype": "list",
           "meta": {},
           "name": "entities"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "anchorMax": [
+                0.0,
+                0.0
+              ],
+              "anchorMin": [
+                0.0,
+                0.0
+              ],
+              "anchoredPosition": [
+                0.0,
+                0.0
+              ],
+              "guid": "",
+              "sizeDelta": [
+                0.0,
+                0.0
+              ]
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "GizmoRectState"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "rects"
         }
       ],
       "kind": "evt",
@@ -1079,6 +1141,37 @@
           "ftype": "list",
           "meta": {},
           "name": "entities"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "anchorMax": [
+                0.0,
+                0.0
+              ],
+              "anchorMin": [
+                0.0,
+                0.0
+              ],
+              "anchoredPosition": [
+                0.0,
+                0.0
+              ],
+              "guid": "",
+              "sizeDelta": [
+                0.0,
+                0.0
+              ]
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "GizmoRectState"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "rects"
         }
       ],
       "kind": "evt",
@@ -2553,6 +2646,53 @@
         }
       ],
       "name": "GizmoEntityState"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "anchorMin"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "anchorMax"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "anchoredPosition"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "sizeDelta"
+        }
+      ],
+      "name": "GizmoRectState"
     },
     {
       "fields": [

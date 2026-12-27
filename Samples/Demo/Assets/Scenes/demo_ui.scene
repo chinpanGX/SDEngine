@@ -1,0 +1,395 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: de100000000000000000000000000001
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6396432865885091217}
+  - component: {fileID: -2575047254778111592}
+--- !u!4 &6396432865885091217
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_LocalPosition: {x: 0, y: 2, z: -6}
+  m_LocalRotation: {x: 0.130526, y: 0, z: 0, w: 0.991445}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &-2575047254778111592
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_Enabled: 1
+  m_BackgroundType: 1
+  m_BackgroundColor: {r: 0.051, g: 0.216, b: 0.521, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.3
+  m_FarClipPlane: 1000
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 0
+  m_Antialiasing: 0
+--- !u!1 &2
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: de100000000000000000000000000002
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5413250832024278115}
+  - component: {fileID: -7818382071805715313}
+--- !u!4 &5413250832024278115
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_LocalPosition: {x: -3, y: 3, z: 2}
+  m_LocalRotation: {x: 0.408218, y: -0.23457, z: 0.109381, w: 0.875426}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-7818382071805715313
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 0.95, b: 0.85, a: 1}
+  m_Intensity: 21000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &3
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: de100000000000000000000000000003
+  m_Name: "Floor"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2107173738428822205}
+  - component: {fileID: 5329836088704067520}
+  - component: {fileID: 5657001506063447144}
+--- !u!4 &-2107173738428822205
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &5329836088704067520
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Mesh: {fileID: 10209, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &5657001506063447144
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 10303, guid: 5d3e0000000000000000000000000001, type: 2}
+--- !u!1 &4
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: de100000000000000000000000000004
+  m_Name: "Canvas"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2758437340106205977}
+  - component: {fileID: 8020492347825454155}
+  - component: {fileID: 4434030772733442146}
+--- !u!4 &2758437340106205977
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 5099557651920047364}
+  - {fileID: -2178612101055272172}
+  - {fileID: 2953052621087044086}
+  m_Father: {fileID: 0}
+--- !u!223 &8020492347825454155
+Canvas:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_Enabled: 1
+  m_SortingOrder: 0
+--- !u!114 &4434030772733442146
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_TypeName: "CanvasScaler"
+  m_Enabled: 1
+  m_UiScaleMode: 1
+  m_ReferenceResolution: {x: 1920, y: 1080}
+  m_MatchWidthOrHeight: 0.5
+--- !u!1 &5
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: de100000000000000000000000000005
+  m_Name: "Title"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5099557651920047364}
+  - component: {fileID: 1187913849766698323}
+  - component: {fileID: -139598082307022978}
+--- !u!4 &5099557651920047364
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 2758437340106205977}
+--- !u!224 &1187913849766698323
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_AnchorMin: {x: 0.5, y: 1}
+  m_AnchorMax: {x: 0.5, y: 1}
+  m_AnchoredPosition: {x: 0, y: -40}
+  m_SizeDelta: {x: 1000, y: 100}
+  m_Pivot: {x: 0.5, y: 1}
+--- !u!114 &-139598082307022978
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_TypeName: "Text"
+  m_Enabled: 1
+  m_Text: "SDEngine ゲーム内 UI の見本"
+  m_Font: {fileID: 0}
+  m_FontSize: 64
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_HorizontalAlignment: 1
+  m_VerticalAlignment: 1
+  m_Wrap: 0
+  m_Overflow: 0
+  m_LineSpacing: 1
+  m_RaycastTarget: 1
+--- !u!1 &6
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: de100000000000000000000000000006
+  m_Name: "Score Frame"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2178612101055272172}
+  - component: {fileID: 2320841078648073571}
+  - component: {fileID: 9116699849502741611}
+--- !u!4 &-2178612101055272172
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 5934951805578947069}
+  m_Father: {fileID: 2758437340106205977}
+--- !u!114 &2320841078648073571
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 0, g: 0, b: 0, a: 0.6}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!224 &9116699849502741611
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_AnchorMin: {x: 1, y: 1}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: -40, y: -40}
+  m_SizeDelta: {x: 360, y: 100}
+  m_Pivot: {x: 1, y: 1}
+--- !u!1 &7
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: de100000000000000000000000000007
+  m_Name: "Score"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5934951805578947069}
+  - component: {fileID: -3485993835247584478}
+  - component: {fileID: -8548953469005800116}
+--- !u!4 &5934951805578947069
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 7}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -2178612101055272172}
+--- !u!224 &-3485993835247584478
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 7}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: -40, y: -20}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &-8548953469005800116
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 7}
+  m_TypeName: "Text"
+  m_Enabled: 1
+  m_Text: "得点 1200"
+  m_Font: {fileID: 0}
+  m_FontSize: 48
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 1
+  m_Wrap: 0
+  m_Overflow: 0
+  m_LineSpacing: 1
+  m_RaycastTarget: 1
+--- !u!1 &8
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: de100000000000000000000000000008
+  m_Name: "Health Frame"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2953052621087044086}
+  - component: {fileID: 4855478216829365329}
+  - component: {fileID: -4447075346034135395}
+--- !u!4 &2953052621087044086
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 8}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -8257017900885461056}
+  m_Father: {fileID: 2758437340106205977}
+--- !u!114 &4855478216829365329
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 8}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 0, g: 0, b: 0, a: 0.6}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!224 &-4447075346034135395
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 8}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 40, y: 40}
+  m_SizeDelta: {x: 520, y: 60}
+  m_Pivot: {x: 0, y: 0}
+--- !u!1 &9
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: de100000000000000000000000000009
+  m_Name: "Health"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8257017900885461056}
+  - component: {fileID: -8601213099881622534}
+  - component: {fileID: 7919084599037995880}
+--- !u!4 &-8257017900885461056
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 2953052621087044086}
+--- !u!114 &-8601213099881622534
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 0.1, g: 0.8, b: 0.2, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 3
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 0
+  m_FillOrigin: 3
+  m_FillAmount: 0.7
+  m_FillClockwise: 1
+--- !u!224 &7919084599037995880
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: -16, y: -16}
+  m_Pivot: {x: 0.5, y: 0.5}

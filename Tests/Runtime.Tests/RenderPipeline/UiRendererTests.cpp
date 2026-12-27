@@ -19,6 +19,7 @@
 #include "RenderPipeline/PostProcess/PostProcessViewState.h"
 #include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/UI/UiDrawList.h"
+#include "RenderPipeline/UI/UiRenderer.h"
 #include "RenderPipeline/ViewRenderState.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
@@ -72,6 +73,10 @@ namespace
     {
         const RenderScene* scene = nullptr;
         const UiDrawList* ui = nullptr;
+        // ui の px からクリップ空間への行列。nullptr なら、画面に重ねる。
+        const Matrix4x4* ui_pixel_to_clip = nullptr;
+        // 真なら、同じフレームの先に、行列の有無を逆にした UI だけの描画を足す。
+        bool other_matrix_first = false;
         DebugViewMode debug_view_mode = DebugViewMode::None;
         // 真なら、深度の大きさを内部解像度、出力の大きさを出力解像度として描く。
         bool upscale = false;
@@ -167,6 +172,16 @@ namespace
                                                      .final_state = Rhi::ResourceState::RenderTarget});
             this->graph.SetImportedTexture(output_handle, *this->output);
             const uint64_t allocations_before = Tests::GetThreadAllocationCount();
+            if (request.other_matrix_first)
+            {
+                RenderView first;
+                first.width = this->depth_width;
+                first.height = this->depth_height;
+                first.ui = request.ui;
+                first.ui_pixel_to_clip = request.ui_pixel_to_clip == nullptr ? &this->other_matrix : nullptr;
+                this->renderer->RenderUiOnly(this->graph, first, *this->materials, output_handle, request.stack,
+                                             nullptr);
+            }
             if (request.scene != nullptr)
             {
                 RenderView view =
@@ -242,10 +257,14 @@ namespace
             return this->register_allocations;
         }
 
+        // other_matrix_first のときに、行列なしの描画の前に使う行列。
+        Matrix4x4 other_matrix;
+
       private:
         void FillView(RenderView& view, const Request& request) const
         {
             view.ui = request.ui;
+            view.ui_pixel_to_clip = request.ui_pixel_to_clip;
             view.debug_view_mode = request.debug_view_mode;
             view.temporal_history = request.history;
             if (request.upscale)
@@ -777,6 +796,60 @@ TEST_CASE("ui renderer: steady frame has no allocation or debug message")
         CheckPixel(image, 36, 8, {255.0f, 0.0f, 0.0f});
         CheckPixel(image, 52, 8, {0.0f, 255.0f, 0.0f});
         CheckPixel(image, 36, 24, {0.0f, 0.0f, 255.0f});
+    }
+    CHECK(fixture.GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("ui: board matrix maps pixels to the plane")
+{
+    // 縦の画角 90 度、800×800 のビューで、(400, 400, −400) から +Z を見る。このとき、板の px と画面の px が重なる。
+    constexpr uint32_t SIZE = 800;
+    UiFixture fixture(SIZE, SIZE);
+    const RenderScene scene = MakeCameraScene({0.0f, 0.0f, 0.0f});
+    Camera camera;
+    camera.position = {400.0f, 400.0f, -400.0f};
+    camera.fov_y = 1.57079633f;
+    const Matrix4x4 board = MakeUiBoardMatrix(camera, SIZE, SIZE, SIZE);
+    fixture.other_matrix = board;
+    UiDrawList ui;
+    AddImage(ui, MakeRect(300.0f, 350.0f, 200.0f, 100.0f, UI_COLOR));
+
+    const auto check = [](const Image& image) {
+        CheckPixel(image, 400, 400, UI_COLOR_SRGB);
+        CheckPixel(image, 303, 353, UI_COLOR_SRGB);
+        CheckPixel(image, 496, 446, UI_COLOR_SRGB);
+        CheckPixel(image, 290, 400, BLACK);
+        CheckPixel(image, 400, 460, BLACK);
+    };
+    (void)fixture.Render({.scene = &scene, .ui = &ui});
+    const Image on_screen = fixture.Render({.scene = &scene, .ui = &ui});
+    const Image on_board = fixture.Render({.scene = &scene, .ui = &ui, .ui_pixel_to_clip = &board});
+    check(on_screen);
+    check(on_board);
+    for (uint32_t channel = 0; channel < 3; ++channel)
+    {
+        CHECK(on_board.At(400, 400, channel) == on_screen.At(400, 400, channel));
+    }
+
+    SUBCASE("far plane does not cut the board")
+    {
+        // 板までの距離が、カメラの遠い面より遠い。
+        Camera near_sighted = camera;
+        near_sighted.far_plane = 100.0f;
+        const Matrix4x4 far_board = MakeUiBoardMatrix(near_sighted, SIZE, SIZE, SIZE);
+        check(fixture.Render({.scene = &scene, .ui = &ui, .ui_pixel_to_clip = &far_board}));
+    }
+    SUBCASE("two passes in one frame keep their own matrix")
+    {
+        // 板の行列は、同じ四角を画面の外へ出す。先のパスの行列が後のパスに残れば、四角が消える。
+        Camera away = camera;
+        away.position.x = 4000.0f;
+        const Matrix4x4 away_board = MakeUiBoardMatrix(away, SIZE, SIZE, SIZE);
+        fixture.other_matrix = away_board;
+        check(fixture.Render({.scene = &scene, .ui = &ui, .other_matrix_first = true}));
+        const Image moved =
+            fixture.Render({.scene = &scene, .ui = &ui, .ui_pixel_to_clip = &away_board, .other_matrix_first = true});
+        CheckPixel(moved, 400, 400, BLACK);
     }
     CHECK(fixture.GetDebugMessageCount() == 0);
 }

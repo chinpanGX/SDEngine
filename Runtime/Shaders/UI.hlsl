@@ -8,7 +8,7 @@
 // ルート定数:
 //   0: リング全体の SRV の番号    1: 頂点のリング内のバイトオフセット
 //   2: テクスチャ（Texture2D。sRGB の形式）の番号。文字では、字のアトラスの番号    3: サンプラの番号
-//   4 - 5: 位置に掛ける値（px から、クリップ空間へ）    6 - 7: 位置に足す値
+//   4 - 19: px からクリップ空間への行列（行ベクトル。1 行ずつ）。画面にも、Scene View の板にも同じ形で渡す
 //
 // 文字は PSText で描く。Image と同じ分岐に入れずに入口を分けるのは、字の縁の幅を決める画面の微分を、
 // 分岐の中で求めないため。
@@ -20,8 +20,10 @@ cbuffer Constants : register(b0)
     uint vertex_offset;
     uint texture_index;
     uint sampler_index;
-    float2 scale;
-    float2 translate;
+    float4 pixel_to_clip_row0;
+    float4 pixel_to_clip_row1;
+    float4 pixel_to_clip_row2;
+    float4 pixel_to_clip_row3;
 };
 
 struct Interpolants
@@ -39,7 +41,9 @@ Interpolants VSMain(uint id : SV_VertexID)
     ByteAddressBuffer ring = ResourceDescriptorHeap[ring_index];
     const uint address = vertex_offset + id * 40;
     Interpolants output;
-    output.position = float4(asfloat(ring.Load2(address)) * scale + translate, 0, 1);
+    const float4x4 pixel_to_clip =
+        float4x4(pixel_to_clip_row0, pixel_to_clip_row1, pixel_to_clip_row2, pixel_to_clip_row3);
+    output.position = mul(float4(asfloat(ring.Load2(address)), 0, 1), pixel_to_clip);
     output.uv = asfloat(ring.Load2(address + 8));
     output.color = asfloat(ring.Load4(address + 16));
     const uint2 packed = ring.Load2(address + 32);

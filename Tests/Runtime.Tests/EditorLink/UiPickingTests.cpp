@@ -1,0 +1,196 @@
+#include <cmath>
+#include <optional>
+
+#include <doctest/doctest.h>
+
+#include "EditorLink/UiPicking.h"
+#include "EditorLink/UiSceneFixture.h"
+#include "Scene/UI/Text.h"
+
+// Scene View のクリックで UI を選ぶ。期待値は、共通の準備から手で求めた。
+namespace
+{
+    using SDEngine::Float2;
+    using SDEngine::Guid;
+    using SDEngine::Quaternion;
+    using SDEngine::EditorLink::CanvasToLocal;
+    using SDEngine::EditorLink::ComputeViewRay;
+    using SDEngine::EditorLink::IntersectCanvasPlane;
+    using SDEngine::EditorLink::PickUi;
+    using SDEngine::Scene::Canvas;
+    using SDEngine::Scene::Entity;
+    using SDEngine::Scene::RectTransform;
+    using SDEngine::Scene::Transform;
+    using SDEngine::Scene::UiLayoutResult;
+    using SDEngine::Tests::MakeCenteredRect;
+    using SDEngine::Tests::MakeUiBoardCamera;
+    using SDEngine::Tests::UI_VIEW_SIZE;
+    using SDEngine::Tests::UiSceneFixture;
+
+    const Quaternion QUARTER_TURN_Z{0.0f, 0.0f, 0.70710678f, 0.70710678f};
+    const Quaternion QUARTER_TURN_Y{0.0f, 0.70710678f, 0.0f, 0.70710678f};
+    // Y 軸の 60 度。
+    const Quaternion TILT_Y_60{0.0f, 0.5f, 0.0f, 0.8660254f};
+
+    std::optional<Guid> PickAt(UiSceneFixture& fixture, float x, float y)
+    {
+        return PickUi(fixture.scene, MakeUiBoardCamera(), UI_VIEW_SIZE, UI_VIEW_SIZE, x, y);
+    }
+}
+
+TEST_CASE("ui picking: front element wins")
+{
+    UiSceneFixture fixture;
+    const Entity canvas = fixture.MakeCanvas();
+    fixture.MakeImage(canvas);
+    const Entity front = fixture.MakeImage(canvas);
+    fixture.Update();
+
+    CHECK(PickAt(fixture, 400.0f, 400.0f) == front.GetGuid());
+    // 四角の外。
+    CHECK_FALSE(PickAt(fixture, 290.0f, 400.0f).has_value());
+    CHECK_FALSE(PickAt(fixture, 400.0f, 460.0f).has_value());
+}
+
+TEST_CASE("ui picking: sort order beats hierarchy")
+{
+    UiSceneFixture fixture;
+    const Entity first_canvas = fixture.MakeCanvas(Canvas{.sorting_order = 1});
+    const Entity second_canvas = fixture.MakeCanvas();
+    const Entity on_first = fixture.MakeImage(first_canvas);
+    fixture.MakeImage(second_canvas);
+    fixture.Update();
+
+    CHECK(PickAt(fixture, 400.0f, 400.0f) == on_first.GetGuid());
+}
+
+TEST_CASE("ui picking: rotated element uses its own axes")
+{
+    UiSceneFixture fixture;
+    const Entity canvas = fixture.MakeCanvas();
+    const Entity element = fixture.MakeImage(canvas, MakeCenteredRect(), Transform{.local_rotation = QUARTER_TURN_Z});
+    fixture.Update();
+
+    // 回すと、ビューの x 350〜450、y 300〜500 に出る。
+    CHECK(PickAt(fixture, 400.0f, 310.0f) == element.GetGuid());
+    CHECK_FALSE(PickAt(fixture, 310.0f, 400.0f).has_value());
+}
+
+TEST_CASE("ui picking: tilted element is hit where it is drawn")
+{
+    UiSceneFixture fixture;
+    const Entity canvas = fixture.MakeCanvas();
+    const Entity element = fixture.MakeImage(canvas, MakeCenteredRect(), Transform{.local_rotation = TILT_Y_60});
+    fixture.Update();
+
+    // 板に投影すると、幅が cos 60° の半分になる（x 350〜450）。
+    CHECK(PickAt(fixture, 440.0f, 400.0f) == element.GetGuid());
+    CHECK_FALSE(PickAt(fixture, 470.0f, 400.0f).has_value());
+}
+
+TEST_CASE("ui picking: canvas scale is applied")
+{
+    UiSceneFixture fixture;
+    const Entity canvas = fixture.MakeCanvasWithScaleTwo();
+    const Entity element = fixture.MakeImage(canvas);
+    fixture.Update();
+    REQUIRE(element.Read<UiLayoutResult>().scale_factor == doctest::Approx(2.0f));
+
+    // 400×200 px になり、x 200〜600 に出る。
+    CHECK(PickAt(fixture, 590.0f, 400.0f) == element.GetGuid());
+    CHECK_FALSE(PickAt(fixture, 610.0f, 400.0f).has_value());
+}
+
+TEST_CASE("ui picking: hidden and empty elements are skipped")
+{
+    UiSceneFixture fixture;
+    SUBCASE("invisible")
+    {
+        const Entity canvas = fixture.MakeCanvas(Canvas{.enabled = false});
+        const Entity element = fixture.MakeImage(canvas);
+        fixture.Update();
+        REQUIRE_FALSE(element.Read<UiLayoutResult>().visible);
+    }
+    SUBCASE("zero size")
+    {
+        fixture.MakeImage(fixture.MakeCanvas(), RectTransform{.size_delta = {0.0f, 100.0f}});
+    }
+    SUBCASE("negative size")
+    {
+        fixture.MakeImage(fixture.MakeCanvas(), RectTransform{.size_delta = {200.0f, -100.0f}});
+    }
+    SUBCASE("nothing to draw")
+    {
+        fixture.MakeRect(fixture.MakeCanvas());
+    }
+    SUBCASE("disabled image and text")
+    {
+        Entity element = fixture.MakeRect(fixture.MakeCanvas());
+        element.Add(SDEngine::Scene::Image{.enabled = false});
+        element.Add(SDEngine::Scene::Text{.enabled = false});
+    }
+    fixture.Update();
+
+    CHECK_FALSE(PickAt(fixture, 400.0f, 400.0f).has_value());
+}
+
+TEST_CASE("ui picking: text is picked like an image")
+{
+    UiSceneFixture fixture;
+    Entity element = fixture.MakeRect(fixture.MakeCanvas());
+    element.Add(SDEngine::Scene::Text{});
+    fixture.Update();
+
+    CHECK(PickAt(fixture, 400.0f, 400.0f) == element.GetGuid());
+}
+
+TEST_CASE("ui picking: parallel ray and zero scale hit nothing")
+{
+    UiSceneFixture fixture;
+    const Entity canvas = fixture.MakeCanvas();
+    SUBCASE("perpendicular to the board")
+    {
+        const Entity element =
+            fixture.MakeImage(canvas, MakeCenteredRect(), Transform{.local_rotation = QUARTER_TURN_Y});
+        fixture.Update();
+        CHECK_FALSE(CanvasToLocal(element.Read<UiLayoutResult>(), Float2{400.0f, 400.0f}).has_value());
+        CHECK_FALSE(PickAt(fixture, 400.0f, 400.0f).has_value());
+    }
+    SUBCASE("zero scale")
+    {
+        const Entity element =
+            fixture.MakeImage(canvas, MakeCenteredRect(), Transform{.local_scale = {0.0f, 0.0f, 0.0f}});
+        fixture.Update();
+        CHECK_FALSE(CanvasToLocal(element.Read<UiLayoutResult>(), Float2{400.0f, 400.0f}).has_value());
+        CHECK_FALSE(PickAt(fixture, 400.0f, 400.0f).has_value());
+    }
+    SUBCASE("ray along the board")
+    {
+        const Entity element = fixture.MakeImage(canvas);
+        fixture.Update();
+        SDEngine::RenderPipeline::Camera camera = SDEngine::Tests::MakeUiBoardCamera();
+        // +X を向く。中央の光線は、板と平行になる。
+        camera.rotation = {0.0f, 0.70710678f, 0.0f, 0.70710678f};
+        const auto ray = ComputeViewRay(camera, UI_VIEW_SIZE, UI_VIEW_SIZE, 400.0f, 400.0f);
+        CHECK_FALSE(IntersectCanvasPlane(ray).has_value());
+        CHECK_FALSE(PickUi(fixture.scene, camera, UI_VIEW_SIZE, UI_VIEW_SIZE, 400.0f, 400.0f).has_value());
+        (void)element;
+    }
+    SUBCASE("board behind the camera")
+    {
+        fixture.MakeImage(canvas);
+        fixture.Update();
+        SDEngine::RenderPipeline::Camera camera = SDEngine::Tests::MakeUiBoardCamera();
+        camera.position.z = 400.0f;
+        CHECK_FALSE(PickUi(fixture.scene, camera, UI_VIEW_SIZE, UI_VIEW_SIZE, 400.0f, 400.0f).has_value());
+    }
+}
+
+TEST_CASE("ui picking: view pixel maps to the board")
+{
+    const auto ray = ComputeViewRay(MakeUiBoardCamera(), UI_VIEW_SIZE, UI_VIEW_SIZE, 500.0f, 350.0f);
+    const std::optional<Float2> point = IntersectCanvasPlane(ray);
+    REQUIRE(point.has_value());
+    CHECK(std::abs(point->x - 500.0f) <= 0.01f);
+    CHECK(std::abs(point->y - 450.0f) <= 0.01f);
+}

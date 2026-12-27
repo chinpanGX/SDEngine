@@ -306,7 +306,18 @@ namespace SDEngine::EditorLink
         Vector3 local_scale{1.0f, 1.0f, 1.0f};
     };
 
+    // UI のつまみのドラッグ中の、その時点の Rect Transform（絶対値）。Pivot はドラッグで変わらないので入れない。
+    struct GizmoRectState
+    {
+        std::string guid;
+        Vector2 anchor_min;
+        Vector2 anchor_max;
+        Vector2 anchored_position;
+        Vector2 size_delta;
+    };
+
     // session は、ランタイムが採番する整数（接続の中で一意）。
+    // UI のつまみのドラッグでは、entities を空にして rects に入れる。
     struct GizmoBegin
     {
         static constexpr std::string_view TYPE_NAME = "GizmoBegin";
@@ -315,6 +326,7 @@ namespace SDEngine::EditorLink
         GizmoTool tool = GizmoTool::Move;
         GizmoSpace space = GizmoSpace::Global;
         std::vector<GizmoEntityState> entities;
+        std::vector<GizmoRectState> rects;
     };
 
     struct GizmoUpdate
@@ -323,6 +335,7 @@ namespace SDEngine::EditorLink
 
         int32_t session = 0;
         std::vector<GizmoEntityState> entities;
+        std::vector<GizmoRectState> rects;
     };
 
     struct GizmoEnd
@@ -331,6 +344,7 @@ namespace SDEngine::EditorLink
 
         int32_t session = 0;
         std::vector<GizmoEntityState> entities;
+        std::vector<GizmoRectState> rects;
     };
 
     struct GizmoCancel

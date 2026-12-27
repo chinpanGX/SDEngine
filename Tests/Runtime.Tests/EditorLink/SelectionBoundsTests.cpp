@@ -9,6 +9,7 @@
 #include "Common/TestGuid.h"
 #include "Core/Math.h"
 #include "EditorLink/SelectionBounds.h"
+#include "EditorLink/UiSceneFixture.h"
 #include "Runtime/ModelLibrary.h"
 #include "Scene/MeshFilter.h"
 #include "Scene/Scene.h"
@@ -136,4 +137,23 @@ TEST_CASE("the builtin Cube mesh has a unit-sized local box")
     const Bounds bounds = SDEngine::EditorLink::ComputeMeshLocalBounds(models.GetModel(cube->model).meshes[cube->mesh]);
 
     ExpectBounds(bounds, {-0.5f, -0.5f, -0.5f}, {0.5f, 0.5f, 0.5f});
+}
+
+TEST_CASE("ui: selection bounds cover the rect")
+{
+    SDEngine::Tests::UiSceneFixture fixture;
+    const SDEngine::Scene::Entity element = fixture.MakeImage(fixture.MakeCanvas());
+    fixture.Update();
+    const std::vector<SDEngine::Guid> selection{element.GetGuid()};
+
+    const Bounds bounds = SDEngine::EditorLink::ComputeSelectionBounds(fixture.scene, selection, CubeBounds());
+
+    // 板の上の四角（左下が原点の px）。板は z=0 の平面。
+    REQUIRE_FALSE(bounds.IsEmpty());
+    CHECK(std::abs(bounds.min.x - 300.0f) <= 0.01f);
+    CHECK(std::abs(bounds.min.y - 350.0f) <= 0.01f);
+    CHECK(std::abs(bounds.min.z) <= 0.01f);
+    CHECK(std::abs(bounds.max.x - 500.0f) <= 0.01f);
+    CHECK(std::abs(bounds.max.y - 450.0f) <= 0.01f);
+    CHECK(std::abs(bounds.max.z) <= 0.01f);
 }

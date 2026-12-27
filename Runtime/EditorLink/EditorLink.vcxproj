@@ -94,6 +94,10 @@
     <ClCompile Include="GizmoInput.cpp" />
     <ClCompile Include="GizmoMath.cpp" />
     <ClCompile Include="GizmoTargets.cpp" />
+    <ClCompile Include="UiHandleDrag.cpp" />
+    <ClCompile Include="UiHandles.cpp" />
+    <ClCompile Include="UiPicking.cpp" />
+    <ClCompile Include="UiRectDrag.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="ChildWindowSurface.h" />
     <ClInclude Include="DebugPanelService.h" />
@@ -131,6 +135,10 @@
     <ClInclude Include="GizmoInput.h" />
     <ClInclude Include="GizmoMath.h" />
     <ClInclude Include="GizmoTargets.h" />
+    <ClInclude Include="UiHandleDrag.h" />
+    <ClInclude Include="UiHandles.h" />
+    <ClInclude Include="UiPicking.h" />
+    <ClInclude Include="UiRectDrag.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

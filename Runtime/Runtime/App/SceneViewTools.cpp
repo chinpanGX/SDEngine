@@ -24,6 +24,7 @@
 #include "Asset/GltfImporter.h"
 #include "Asset/ImageFile.h"
 #include "Core/Assert.h"
+#include "EditorLink/UiPicking.h"
 #include "Core/DebugPanel.h"
 #include "Core/FrameStats.h"
 #include "Core/Log.h"
@@ -198,15 +199,34 @@ namespace SDEngine::App
             return created;
         }
         // Scene は読み戻しのあいだに入れ替わることがあるので、頼んだときの ID と違えば引かない。
-        view_tools.picking.emplace(MakeSendFn(connection),
-                                   [&scene](uint64_t scene_id, uint32_t entity_index) -> std::optional<Guid> {
-                                       if (scene.scene_holder.Get().GetId() != scene_id)
-                                       {
-                                           return std::nullopt;
-                                       }
-                                       const auto entity = scene.scene_holder.Get().FindEntityByPickId(entity_index);
-                                       return entity ? std::optional<Guid>(entity->GetGuid()) : std::nullopt;
-                                   });
+        view_tools.picking.emplace(
+            MakeSendFn(connection),
+            [&scene](uint64_t scene_id, uint32_t entity_index) -> std::optional<Guid> {
+                if (scene.scene_holder.Get().GetId() != scene_id)
+                {
+                    return std::nullopt;
+                }
+                const auto entity = scene.scene_holder.Get().FindEntityByPickId(entity_index);
+                return entity ? std::optional<Guid>(entity->GetGuid()) : std::nullopt;
+            },
+            [&scene, &view_tools, &graphics](int32_t x, int32_t y) -> std::optional<Guid> {
+                if (!view_tools.camera_service)
+                {
+                    return std::nullopt;
+                }
+                // UI を描くのは、Shaded でデバッグ表示が無いときだけ。見えていない UI は選ばない。
+                // 描画に渡す値と同じ設定を読む。
+                const auto& settings = view_tools.camera_service->GetDebugViewSettings();
+                if (settings.GetDrawMode(EditorLink::SCENE_VIEW_ID) != RenderPipeline::DrawMode::Shaded ||
+                    settings.GetDebugViewMode(EditorLink::SCENE_VIEW_ID) != RenderPipeline::DebugViewMode::None)
+                {
+                    return std::nullopt;
+                }
+                const auto& back_buffer = view_tools.ActiveSwapChain(*graphics.swap_chain).GetCurrentBackBuffer();
+                return EditorLink::PickUi(
+                    scene.scene_holder.Get(), MakeSceneViewCamera(view_tools.camera_service->GetCamera()),
+                    back_buffer.GetWidth(), back_buffer.GetHeight(), static_cast<float>(x), static_cast<float>(y));
+            });
         if (scene.project_directory)
         {
             view_tools.node_tree_service.emplace(MakeSendFn(connection), scene.asset_registry,

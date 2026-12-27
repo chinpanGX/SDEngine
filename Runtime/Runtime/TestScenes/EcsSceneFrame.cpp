@@ -13,8 +13,10 @@
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/RenderView.h"
+#include "RenderPipeline/UI/UiRenderer.h"
 #include "Runtime/DemoRunStats.h"
 #include "Runtime/ScriptTimeOfDayFields.h"
+#include "Runtime/TestScenes/UiHandlesClient.h"
 #include "Scene/Camera.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/MainCamera.h"
@@ -77,7 +79,8 @@ namespace SDEngine::TestScenes
             MoveDrawnCamera(this->scene, motion);
         }
         // アップスケール中も、UI は内部解像度でなく出力の大きさに置く。
-        this->scene.SetUiScreenSize({this->width, this->height});
+        this->scene.SetUiScreenSize(this->options.ui_as_board ? Scene::UiScreenSize{}
+                                                              : Scene::UiScreenSize{this->width, this->height});
         if (this->request.fixed_delta)
         {
             float delta = static_cast<float>(*this->request.fixed_delta);
@@ -185,6 +188,13 @@ namespace SDEngine::TestScenes
         render_view.debug_view_mode = this->request.debug_view_mode;
         render_view.overlay_exposure_histogram = true; // ヘッドレスの最終出力にも重ねる
         render_view.ui = &this->extract.ui;
+        Matrix4x4 ui_board;
+        if (this->options.ui_as_board && render_view.camera)
+        {
+            ui_board = RenderPipeline::MakeUiBoardMatrix(*render_view.camera, this->width, this->height,
+                                                         this->scene.GetUiScreenSize().height);
+            render_view.ui_pixel_to_clip = &ui_board;
+        }
         if (this->options.post_process_from_scene_volumes && render_view.camera && scene_pointer->camera)
         {
             const auto& eye = render_view.camera->position;
@@ -213,10 +223,13 @@ namespace SDEngine::TestScenes
                     overlay_pointer->RenderOverlay(*scene_pointer, library_pointer->GetGpuModels(), *renderer_pointer,
                                                    context.GetTexture(output), *depth_pointer, overlay_options);
                 });
+            RenderPipeline::IImGuiClient* client_pointer = GetUiHandlesClient(
+                this->ui_handles_client, this->options.ui_handles, this->scene, this->extract.selection);
             this->graph.AddPass(
                 "ImGui", [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
-                [output, overlay_pointer, scene_pointer](RenderGraph::RenderGraphContext& context) {
-                    overlay_pointer->RenderImGui(*scene_pointer, context.GetTexture(output), {});
+                [output, overlay_pointer, scene_pointer, client_pointer](RenderGraph::RenderGraphContext& context) {
+                    overlay_pointer->RenderImGui(*scene_pointer, context.GetTexture(output),
+                                                 {.imgui_client = client_pointer});
                 });
         }
         if (this->motion_readback)

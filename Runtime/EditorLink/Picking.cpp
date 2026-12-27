@@ -9,8 +9,8 @@
 
 namespace SDEngine::EditorLink
 {
-    Picking::Picking(SendFunction send_, ResolveFunction resolve_)
-        : send(std::move(send_)), resolve(std::move(resolve_))
+    Picking::Picking(SendFunction send_, ResolveFunction resolve_, PickUiFunction pick_ui_)
+        : send(std::move(send_)), resolve(std::move(resolve_)), pick_ui(std::move(pick_ui_))
     {
         this->in_flight.reserve(8);
     }
@@ -46,13 +46,26 @@ namespace SDEngine::EditorLink
                 if (std::abs(event.x - pressed.x) <= CLICK_TOLERANCE_PIXELS &&
                     std::abs(event.y - pressed.y) <= CLICK_TOLERANCE_PIXELS)
                 {
-                    // 古い未処理のクリックは捨てて、最新だけ残す。
-                    this->pending_click = PickRequest{.kind = PickRequestKind::Click,
-                                                      .x = static_cast<int32_t>(std::lround(pressed.x)),
-                                                      .y = static_cast<int32_t>(std::lround(pressed.y)),
-                                                      .ctrl = pressed.ctrl,
-                                                      .shift = pressed.shift,
-                                                      .corr = std::nullopt};
+                    const PickRequest click{.kind = PickRequestKind::Click,
+                                            .x = static_cast<int32_t>(std::lround(pressed.x)),
+                                            .y = static_cast<int32_t>(std::lround(pressed.y)),
+                                            .ctrl = pressed.ctrl,
+                                            .shift = pressed.shift,
+                                            .corr = std::nullopt};
+                    if (const std::optional<Guid> ui = this->pick_ui ? this->pick_ui(click.x, click.y) : std::nullopt)
+                    {
+                        // 先に出したクリックの結果が、あとから届いて、この選択を上書きしないようにする。
+                        this->pending_click.reset();
+                        std::erase_if(this->in_flight, [](const PickRequest& request) {
+                            return request.kind == PickRequestKind::Click;
+                        });
+                        this->SendPicked(click, ui);
+                    }
+                    else
+                    {
+                        // 古い未処理のクリックは捨てて、最新だけ残す。
+                        this->pending_click = click;
+                    }
                 }
             }
             break;
@@ -100,6 +113,10 @@ namespace SDEngine::EditorLink
         {
             request.kind = PickRequestKind::Depth;
             this->pending_depth = request;
+        }
+        else if (const std::optional<Guid> ui = this->pick_ui ? this->pick_ui(request.x, request.y) : std::nullopt)
+        {
+            this->SendQueryResult(request, ui);
         }
         else
         {
@@ -165,21 +182,26 @@ namespace SDEngine::EditorLink
         }
         if (request.kind == PickRequestKind::Click)
         {
-            Picked picked;
-            picked.view_id = SCENE_VIEW_ID;
-            if (guid)
-            {
-                picked.guid = guid->ToString();
-            }
-            // 何も無いときは、guid は JSON の null のまま。
-            picked.ctrl = request.ctrl;
-            picked.shift = request.shift;
-            picked.x = request.x;
-            picked.y = request.y;
-            this->Emit(MakeEnvelope(picked));
+            this->SendPicked(request, guid);
             return;
         }
         this->SendQueryResult(request, guid);
+    }
+
+    void Picking::SendPicked(const PickRequest& request, const std::optional<Guid>& guid) const
+    {
+        Picked picked;
+        picked.view_id = SCENE_VIEW_ID;
+        if (guid)
+        {
+            picked.guid = guid->ToString();
+        }
+        // 何も無いときは、guid は JSON の null のまま。
+        picked.ctrl = request.ctrl;
+        picked.shift = request.shift;
+        picked.x = request.x;
+        picked.y = request.y;
+        this->Emit(MakeEnvelope(picked));
     }
 
     void Picking::Cancel(uint64_t request_id)

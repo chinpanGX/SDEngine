@@ -10,6 +10,9 @@
 #include <ImGuizmo.h>
 
 #include "EditorLink/GizmoHitTest.h"
+#include "EditorLink/UiHandles.h"
+#include "Scene/Entity.h"
+#include "Scene/UI/UiLayoutResult.h"
 #include "Scene/Scene.h"
 
 namespace SDEngine::EditorLink
@@ -76,7 +79,13 @@ namespace SDEngine::EditorLink
 
     void GizmoController::RequestCancel()
     {
-        if (this->drag.dragging)
+        // 内側を押しただけなら、まだ何も送っていないので、その場でやめる。
+        // 次の MouseMove まで待つと、ツールや選択を戻したときに、前の押しでドラッグが始まるため。
+        if (this->ui_drag.phase == UiHandleDrag::Phase::Pressed)
+        {
+            this->ui_drag.phase = UiHandleDrag::Phase::Idle;
+        }
+        if (this->IsDragging())
         {
             this->input.cancel_requested = true;
         }
@@ -146,7 +155,7 @@ namespace SDEngine::EditorLink
 
     void GizmoController::BeforeFrame(uint32_t, uint32_t)
     {
-        this->input.BeforeFrame(this->drag.dragging, this->ctrl_down);
+        this->input.BeforeFrame(this->IsDragging(), this->ctrl_down);
     }
 
     void GizmoController::Draw(const RenderPipeline::RenderScene& scene, uint32_t width, uint32_t height)
@@ -170,6 +179,35 @@ namespace SDEngine::EditorLink
                                                    this->UsesLocalAxes(), this->selection_dirty, this->mesh_bounds);
     }
 
+    GizmoController::GizmoMode GizmoController::SelectMode(Scene::Scene& scene) const
+    {
+        if (this->tool == GizmoTool::Hand)
+        {
+            return GizmoMode::Hidden;
+        }
+        bool has_ui = false;
+        bool has_root_canvas = false;
+        for (const Guid& guid : this->selection)
+        {
+            const auto entity = scene.FindEntity(guid);
+            if (entity && entity->Has<Scene::UiLayoutResult>())
+            {
+                has_ui = true;
+                // 根の Canvas の配置は、画面の大きさから決まる。Transform を変えても動かない。
+                has_root_canvas = has_root_canvas || entity->Read<Scene::UiLayoutResult>().canvas == guid;
+            }
+        }
+        if (!has_ui)
+        {
+            return GizmoMode::Transform;
+        }
+        if (this->selection.size() >= 2 || has_root_canvas)
+        {
+            return GizmoMode::Hidden;
+        }
+        return this->tool == GizmoTool::Move ? GizmoMode::UiHandles : GizmoMode::Transform;
+    }
+
     void GizmoController::DrawGizmo(const RenderPipeline::Camera& camera, uint32_t width, uint32_t height)
     {
         if (width == 0 || height == 0)
@@ -179,7 +217,14 @@ namespace SDEngine::EditorLink
         Scene::Scene& scene = this->get_scene();
         const bool cancel = this->input.cancel_requested;
         this->input.cancel_requested = false;
-        bool visible = this->tool != GizmoTool::Hand;
+        const GizmoMode gizmo_mode = this->SelectMode(scene);
+        // UI のつまみの取りやめでは、ImGuizmo の操作は始まっていないので、下の印（force_release など）は立てない。
+        this->ui_drag.Update(scene, camera, width, height, cancel, this->drag.session, this->space, this->send);
+        DrawUiOverlay(*ImGui::GetBackgroundDrawList(), scene, this->selection,
+                      gizmo_mode == GizmoMode::UiHandles ? std::optional<Guid>(this->selection.front()) : std::nullopt,
+                      camera, width, height);
+        // ドラッグ中は、対象を集め直さない（今までと同じに、ツールだけを見る）。
+        bool visible = this->drag.dragging ? this->tool != GizmoTool::Hand : gizmo_mode == GizmoMode::Transform;
         if (this->drag.dragging && (cancel || !visible))
         {
             this->drag.CancelDrag(scene, this->target_set.targets, this->send);
@@ -278,7 +323,7 @@ namespace SDEngine::EditorLink
             return true;
         }
         Scene::Scene& scene = this->get_scene();
-        if (!this->target_set.CollectTargets(scene, this->selection))
+        if (this->SelectMode(scene) != GizmoMode::Transform || !this->target_set.CollectTargets(scene, this->selection))
         {
             return false;
         }
@@ -311,6 +356,17 @@ namespace SDEngine::EditorLink
     bool GizmoController::ConsumesForPicking(const InputEvent& event, const RenderPipeline::Camera& camera,
                                              uint32_t width, uint32_t height)
     {
+        {
+            // カメラと大きさを受け取るのは、この関数だけなので、UI のつまみの入力もここで見る。
+            Scene::Scene& scene = this->get_scene();
+            const std::optional<Guid> handle_target = this->SelectMode(scene) == GizmoMode::UiHandles
+                                                          ? std::optional<Guid>(this->selection.front())
+                                                          : std::nullopt;
+            if (this->ui_drag.HandleInput(scene, handle_target, event, camera, width, height))
+            {
+                return true;
+            }
+        }
         if (event.type == InputEventType::Reset)
         {
             this->input.press_on_gizmo = false;

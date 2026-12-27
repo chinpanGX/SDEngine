@@ -134,7 +134,7 @@ namespace SDEngine::RenderPipeline
             // UI は、トーンマップと FXAA のあと、表示の大きさに縮める前に重ねる。
             const RenderGraph::TextureHandle ui_target = AddFinalPassToUiTarget(graph, *this->active_post);
             this->ui_renderer->AddPass(graph, *view.ui, materials, ui_target, this->active_post->width,
-                                       this->active_post->height);
+                                       this->active_post->height, view.ui_pixel_to_clip);
             AddUiOutputPass(graph, *this->active_post, ui_target, output);
         }
         else

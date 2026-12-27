@@ -68,7 +68,8 @@ namespace SDEngine::RenderPipeline
             });
         if (view.ui != nullptr)
         {
-            this->ui_renderer->AddPass(graph, *view.ui, materials, s->ui_target, s->width, s->height);
+            this->ui_renderer->AddPass(graph, *view.ui, materials, s->ui_target, s->width, s->height,
+                                       view.ui_pixel_to_clip);
         }
         AddUiOutputPass(graph, *s, s->ui_target, output);
     }

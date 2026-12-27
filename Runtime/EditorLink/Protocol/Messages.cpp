@@ -41,6 +41,8 @@ namespace SDEngine::EditorLink
     SDENGINE_STRUCT(ViewGizmos, SDENGINE_FIELD(grid), SDENGINE_FIELD(icons), SDENGINE_FIELD(volume))
     SDENGINE_STRUCT(GizmoEntityState, SDENGINE_FIELD(guid), SDENGINE_FIELD(local_position),
                     SDENGINE_FIELD(local_rotation), SDENGINE_FIELD(local_scale))
+    SDENGINE_STRUCT(GizmoRectState, SDENGINE_FIELD(guid), SDENGINE_FIELD(anchor_min), SDENGINE_FIELD(anchor_max),
+                    SDENGINE_FIELD(anchored_position), SDENGINE_FIELD(size_delta))
     SDENGINE_STRUCT(ViewSnap, SDENGINE_FIELD(move), SDENGINE_FIELD(rotate), SDENGINE_FIELD(scale))
     SDENGINE_STRUCT(ViewResolution, SDENGINE_FIELD(width), SDENGINE_FIELD(height))
     SDENGINE_STRUCT(RenderMode, SDENGINE_FIELD(draw_mode), SDENGINE_FIELD(debug_view_mode))
@@ -81,9 +83,11 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(debug_layer_warning_count))
     SDENGINE_MESSAGE(PlayValues, MessageKind::Event, SDENGINE_FIELD(values))
     SDENGINE_MESSAGE(GizmoBegin, MessageKind::Event, SDENGINE_FIELD(session), SDENGINE_FIELD(tool),
-                     SDENGINE_FIELD(space), SDENGINE_FIELD(entities))
-    SDENGINE_MESSAGE(GizmoUpdate, MessageKind::Event, SDENGINE_FIELD(session), SDENGINE_FIELD(entities))
-    SDENGINE_MESSAGE(GizmoEnd, MessageKind::Event, SDENGINE_FIELD(session), SDENGINE_FIELD(entities))
+                     SDENGINE_FIELD(space), SDENGINE_FIELD(entities), SDENGINE_FIELD(rects))
+    SDENGINE_MESSAGE(GizmoUpdate, MessageKind::Event, SDENGINE_FIELD(session), SDENGINE_FIELD(entities),
+                     SDENGINE_FIELD(rects))
+    SDENGINE_MESSAGE(GizmoEnd, MessageKind::Event, SDENGINE_FIELD(session), SDENGINE_FIELD(entities),
+                     SDENGINE_FIELD(rects))
     SDENGINE_MESSAGE(GizmoCancel, MessageKind::Event, SDENGINE_FIELD(session))
 
     SDENGINE_MESSAGE(PickAt, MessageKind::Query, SDENGINE_FIELD(view_id), SDENGINE_FIELD(x), SDENGINE_FIELD(y),

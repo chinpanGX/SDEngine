@@ -57,6 +57,9 @@ namespace SDEngine::RenderPipeline
         // 重ねるゲーム内 UI。nullptr か空なら重ねない。持ち主は呼ぶ側で、グラフの実行の終わりまで変えない。
         // 位置は、出力の大きさ（アップスケール中は output_width x output_height）の px。
         const UiDrawList* ui = nullptr;
+        // ui の px からクリップ空間への行列。nullptr なら、画面にそのまま重ねる。Scene View は、板の行列を渡す。
+        // 持ち主は呼ぶ側で、Render の呼び出しのあいだだけ生かせばよい（登録のときに写す）。
+        const Matrix4x4* ui_pixel_to_clip = nullptr;
 
         [[nodiscard]] bool IsUpscaling() const noexcept
         {

@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "Core/Math.h"
 #include "Core/Result.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderPipeline/UI/GlyphAtlas.h"
@@ -23,6 +24,15 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    struct Camera;
+
+    // Scene View で、UI を板として 3D 空間に出すときの行列。UI の px (x, y) を、ワールドの
+    // (x, ui_height − y, 0) に置いて、camera で width x height のビューに写す。
+    // 遠い面は、camera の値を使わずに広げる。画面の大きさの板の全体が入る距離は、3D の描画の遠い面を
+    // 超えるため。深度は見ないので、精度は要らない。
+    [[nodiscard]] Matrix4x4 MakeUiBoardMatrix(const Camera& camera, uint32_t width, uint32_t height,
+                                              uint32_t ui_height);
+
     class MaterialCache;
 
     // ゲーム内 UI を、トーンマップのあとのリニアの絵（Rgba16Float）に重ねる。
@@ -51,8 +61,10 @@ namespace SDEngine::RenderPipeline
         // list を target（Rgba16Float、width x height）に重ねるパスを足す。登録のときに、画像を読み、頂点を
         // アップロードのリングへ写す。そのため、FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
         // 描くものが無ければ、パスを足さない。
+        // pixel_to_clip は、list の px からクリップ空間への行列。nullptr なら、target の全面に重ねる。
         void AddPass(RenderGraph::RenderGraph& graph, const UiDrawList& list, MaterialCache& materials,
-                     RenderGraph::TextureHandle target, uint32_t width, uint32_t height);
+                     RenderGraph::TextureHandle target, uint32_t width, uint32_t height,
+                     const Matrix4x4* pixel_to_clip = nullptr);
 
       private:
         // 同じ画像（文字は、同じアトラス）が続く要素を、1 回の描画にまとめたもの。
@@ -79,6 +91,8 @@ namespace SDEngine::RenderPipeline
         std::vector<UiVertex> vertices;
         // このフレームに登録したパスの描画。パスは、自分の範囲だけを読む。フレームが変わったら空にする。
         std::vector<Batch> batches;
+        // AddPass ごとの行列。パスの関数に写すと関数がヒープを確保する大きさになるので、番号で引く。
+        std::vector<Matrix4x4> pass_matrices;
         uint64_t batch_frame = 0;
         bool limit_warned = false;
     };

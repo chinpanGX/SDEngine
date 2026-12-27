@@ -56,6 +56,30 @@ namespace SDEngine::TestScenes
                                .draw_volume_gizmos = false});
     }
 
+    // Scene View の UI の画像テスト。UI を板として出す。選択は無く、枠とつまみも描かない。
+    Result<TestSceneImage> RenderUiSceneViewOff(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        return RenderEcsScene(device, request,
+                              {.scene_file = "test_ui_scene_view.scene",
+                               .width = 640,
+                               .height = 360,
+                               .always_editor_overlay = true,
+                               .ui_as_board = true});
+    }
+
+    // 上と同じ絵に、板の枠、選んだ UI（Front）の枠、つまみ、アンカーの印を足す。
+    Result<TestSceneImage> RenderUiSceneView(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        return RenderEcsScene(device, request,
+                              {.scene_file = "test_ui_scene_view.scene",
+                               .width = 640,
+                               .height = 360,
+                               .always_editor_overlay = true,
+                               .ui_as_board = true,
+                               .ui_handles = true,
+                               .default_selection = "35900000000000000000000000000004"});
+    }
+
     // 配置の統合テスト用シーン。床（Plane）と箱（Cube）、固定のカメラ。
     Result<TestSceneImage> RenderPlacementScene(Rhi::Device& device, const TestSceneRequest& request)
     {

@@ -9,6 +9,7 @@
 
 #include "Core/Assert.h"
 #include "Core/Log.h"
+#include "RenderPipeline/Camera.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/FrameResources.h"
@@ -115,12 +116,14 @@ namespace SDEngine::RenderPipeline
     }
 
     void UiRenderer::AddPass(RenderGraph::RenderGraph& graph, const UiDrawList& list, MaterialCache& materials,
-                             RenderGraph::TextureHandle target, uint32_t width, uint32_t height)
+                             RenderGraph::TextureHandle target, uint32_t width, uint32_t height,
+                             const Matrix4x4* pixel_to_clip)
     {
         if (const uint64_t frame = this->frames.GetFrameFenceValue(); frame != this->batch_frame)
         {
             this->batch_frame = frame;
             this->batches.clear();
+            this->pass_matrices.clear();
         }
         this->vertices.clear();
         const auto first_batch = static_cast<uint32_t>(this->batches.size());
@@ -220,10 +223,25 @@ namespace SDEngine::RenderPipeline
 
         const auto ring_offset = static_cast<uint32_t>(allocation->offset);
         const auto batch_count = static_cast<uint32_t>(this->batches.size()) - first_batch;
+        const auto matrix_index = static_cast<uint32_t>(this->pass_matrices.size());
+        if (pixel_to_clip != nullptr)
+        {
+            this->pass_matrices.push_back(*pixel_to_clip);
+        }
+        else
+        {
+            // px（左上が原点、Y は下向き）から、クリップ空間へ。
+            Matrix4x4 screen;
+            screen.m[0][0] = 2.0f / static_cast<float>(width);
+            screen.m[1][1] = -2.0f / static_cast<float>(height);
+            screen.m[3][0] = -1.0f;
+            screen.m[3][1] = 1.0f;
+            this->pass_matrices.push_back(screen);
+        }
         graph.AddPass(
             "UI", [target](RenderGraph::RenderGraphBuilder& builder) { builder.Write(target); },
-            [this, target, first_batch, batch_count, ring_offset, width,
-             height](RenderGraph::RenderGraphContext& context) {
+            [this, target, first_batch, batch_count, ring_offset, width, height,
+             matrix_index](RenderGraph::RenderGraphContext& context) {
                 Rhi::CommandList& commands = context.GetCommandList();
                 commands.SetDescriptorHeaps(this->heap);
                 auto& render_target = context.GetTexture(target);
@@ -233,11 +251,8 @@ namespace SDEngine::RenderPipeline
                 std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> constants{};
                 constants[0] = this->ring_srv_index;
                 constants[3] = Rhi::LINEAR_SAMPLER_INDEX;
-                // px（左上が原点、Y は下向き）から、クリップ空間へ。
-                constants[4] = std::bit_cast<uint32_t>(2.0f / static_cast<float>(width));
-                constants[5] = std::bit_cast<uint32_t>(-2.0f / static_cast<float>(height));
-                constants[6] = std::bit_cast<uint32_t>(-1.0f);
-                constants[7] = std::bit_cast<uint32_t>(1.0f);
+                static_assert(4 + sizeof(Matrix4x4) / sizeof(uint32_t) <= Rhi::RootSignature::CONSTANT_COUNT);
+                std::memcpy(&constants[4], &this->pass_matrices[matrix_index], sizeof(Matrix4x4));
                 for (uint32_t index = 0; index < batch_count; ++index)
                 {
                     const Batch& batch = this->batches[first_batch + index];
@@ -255,5 +270,18 @@ namespace SDEngine::RenderPipeline
                     commands.Draw(batch.vertex_count);
                 }
             });
+    }
+
+    Matrix4x4 MakeUiBoardMatrix(const Camera& camera, uint32_t width, uint32_t height, uint32_t ui_height)
+    {
+        constexpr float BOARD_FAR_PLANE = 100000.0f;
+        Camera board_camera = camera;
+        board_camera.far_plane = BOARD_FAR_PLANE;
+        // px は左上が原点で Y が下向き。板は左下が原点で Y が上向き。
+        Matrix4x4 pixel_to_world;
+        pixel_to_world.m[1][1] = -1.0f;
+        pixel_to_world.m[3][1] = static_cast<float>(ui_height);
+        const float aspect = height == 0 ? 1.0f : static_cast<float>(width) / static_cast<float>(height);
+        return Multiply(pixel_to_world, board_camera.GetViewProjectionMatrix(aspect));
     }
 }

@@ -15,6 +15,7 @@
 #include "Runtime/App/FrameLoop.h"
 #include "Runtime/App/FrameSetup.h"
 #include "Runtime/App/SceneViewTools.h"
+#include "RenderPipeline/UI/UiRenderer.h"
 #include "Runtime/App/UiRecord.h"
 #include "Runtime/RenderExtractSystem.h"
 
@@ -58,10 +59,18 @@ namespace SDEngine::App
                 render_scene, back_buffer.GetWidth(), back_buffer.GetHeight(), render.scene_view->depth.get());
             render_view.temporal_history = &render.scene_view->main_history;
             render_view.overlay_exposure_histogram = true; // Scene View だけ。Game View には重ねない
-            // エディタにつないだ窓は Scene View なので、ゲームの UI を重ねない。
+            // エディタにつないだ窓は Scene View なので、ゲームの UI を画面に重ねず、板として 3D 空間に出す。
+            Matrix4x4 ui_board;
             if (context.connection.editor == nullptr)
             {
                 render_view.ui = &GetRenderExtractContext().ui;
+            }
+            else if (render_scene.camera)
+            {
+                ui_board = RenderPipeline::MakeUiBoardMatrix(render_scene.camera->camera, back_buffer.GetWidth(),
+                                                             back_buffer.GetHeight(), context.ui_screen_size.height);
+                render_view.ui = &GetRenderExtractContext().ui;
+                render_view.ui_pixel_to_clip = &ui_board;
             }
             // 描画モードとデバッグ表示。エディタにつないでいないときは、Shaded と None。
             if (context.view_tools.camera_service)
