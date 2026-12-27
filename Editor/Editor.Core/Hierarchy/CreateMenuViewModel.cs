@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Placement;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Shell;
@@ -12,7 +13,7 @@ namespace SDEngine.Editor.Core.Hierarchy;
 /// Hierarchy の作成メニューの項目とコマンド。右クリックのメニューと GameObject メニューが同じ <see cref="Items"/> を使う。
 /// 各項目のコマンドの引数は、親にするエンティティ（<see cref="EntityId"/>）。null（引数なし）は最上位に作る。
 /// Hierarchy でエンティティを右クリックして作るときは、画面がそのエンティティを渡す。作ったエンティティは選ぶ（Unity と同じ）。
-/// 1 回の作成が 1 回の Undo（<see cref="CreateEntityCommand"/>）。位置は <see cref="PlacementService"/> が決める: Scene View の注視点（停止中は最後に受け取った値、無ければ原点）。
+/// 1 回の作成が 1 回の Undo（<see cref="EntityCreator"/>）。位置は <see cref="PlacementService"/> が決める: Scene View の注視点（停止中は最後に受け取った値、無ければ原点）。
 /// 位置決めを渡さないときは原点。
 /// </summary>
 public sealed class CreateMenuViewModel
@@ -41,25 +42,26 @@ public sealed class CreateMenuViewModel
             Group("Light", "DirectionalLight", "PointLight", "SpotLight"),
             Leaf("Camera", "Camera"),
             Group("Volume", "GlobalVolume", "BoxVolume", "SphereVolume"),
+            Group("UI", "Canvas", "Image", "Text"),
         ];
     }
 
-    /// <summary>メニューの項目（最上位は Create Empty、3D Object、Light、Camera、Volume）。葉のコマンドの引数が親（null は最上位）。</summary>
+    /// <summary>メニューの項目（最上位は Create Empty、3D Object、Light、Camera、Volume、UI）。葉のコマンドの引数が親（null は最上位。UI は <see cref="EntityCreator"/> が決める）。</summary>
     public IReadOnlyList<MenuItemViewModel> Items { get; }
 
-    /// <summary>エンティティを作って選ぶ。親が無い（シーンに無い）ときは最上位に作る。1 回の Undo。</summary>
+    /// <summary>Prefab Mode。開いている間は、親の決まらない Canvas を Prefab の根の子に作る。</summary>
+    public PrefabStage? PrefabStage { get; set; }
+
+    /// <summary>エンティティを作って選ぶ。親が無い（シーンに無い）ときは最上位に作る。UI の項目の親は <see cref="EntityCreator"/> が決める。1 回の Undo。</summary>
     /// <returns>作ったエンティティの ID。</returns>
     public EntityId Create(EntityTemplate template, EntityId? parent)
     {
         ArgumentNullException.ThrowIfNull(template);
-        var id = EntityId.NewId();
-        var validParent = parent is { } candidate && _document.Contains(candidate) ? parent : null;
-        var components = template.Build(_schema);
-        if (_placement is not null && components.FirstOrDefault(component => component.TypeName == TransformView.TypeName) is { } transform)
-        {
-            new TransformView(transform).LocalPosition = _placement.LocalPosition(_document, validParent);
-        }
-        _undo.Execute(new CreateEntityCommand(_document, id, validParent, template.Name, components));
+        var (id, command) = EntityCreator.Build(
+            _document, _schema, template, parent, _selection.Primary,
+            position: _placement is null || template.IsUi ? null : target => _placement.LocalPosition(_document, target),
+            prefabRoot: PrefabStage is { IsOpen: true } && _document.Roots.Count > 0 ? _document.Roots[0] : null);
+        _undo.Execute(command);
         _selection.Set([id], id);
         return id;
     }

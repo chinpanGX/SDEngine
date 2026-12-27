@@ -11,7 +11,7 @@ namespace SDEngine::Scene
     SDENGINE_ENUM(TextOverflow, Overflow, Truncate, Ellipsis)
 
     // Unity の Text はスクリプトなので、クラス ID も同じにする。
-    SDENGINE_COMPONENT(Text, "UI", ClassId::Script, SDENGINE_FIELD(enabled), SDENGINE_FIELD(text),
+    SDENGINE_COMPONENT(Text, "UI", ClassId::Script, SDENGINE_FIELD(enabled), SDENGINE_FIELD(text, .multiline = true),
                        SDENGINE_FIELD(font, .asset_type = "Font"), SDENGINE_FIELD(font_size, .min = 0.0f),
                        SDENGINE_FIELD(color, .show_alpha = true), SDENGINE_FIELD(horizontal_alignment),
                        SDENGINE_FIELD(vertical_alignment), SDENGINE_FIELD(wrap), SDENGINE_FIELD(overflow),

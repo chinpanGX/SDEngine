@@ -139,7 +139,7 @@ public partial class MainWindow : Window
         {
             prefabStage.Changed += () => _sync.Session.RequestFullResync(SyncReason.SceneOpen);
         }
-        _sceneFiles.PrefabStage = _inspector.PrefabStage = sceneView.PrefabStage = prefabStage;
+        _sceneFiles.PrefabStage = _createMenu.PrefabStage = _inspector.PrefabStage = sceneView.PrefabStage = prefabStage;
         _title = new WindowTitleViewModel(Scene, DirtyAssets);
         // Hierarchy:シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
         _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack)

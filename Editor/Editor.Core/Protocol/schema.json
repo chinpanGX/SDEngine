@@ -1,5 +1,5 @@
 {
-  "schemaHash": "fd2b189bd0932f54",
+  "schemaHash": "714300304086f16b",
   "builtinAssets": {
     "assets": [
       {
@@ -845,7 +845,9 @@
         {
           "default": "",
           "ftype": "string",
-          "meta": {},
+          "meta": {
+            "multiline": true
+          },
           "name": "text"
         },
         {

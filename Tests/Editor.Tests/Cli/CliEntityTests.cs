@@ -70,7 +70,24 @@ public sealed class CliEntityTests
         Assert.Equal(0, result.ExitCode);
         var id = JsonNode.Parse(result.Output)!["id"]!.GetValue<string>();
         Assert.Contains(id, File.ReadAllText(path), StringComparison.Ordinal);
-        AssertSameNormalized(Expected(host, scene => CreateCommand(scene, template, null, null, null)), path);
+        AssertSameNormalized(Expected(host, scene => EntityTemplates.Get(template) is { NeedsCanvas: true } ui
+            ? EntityCreator.Build(scene, PrefabTestContext.Schema, ui, null).Command
+            : CreateCommand(scene, template, null, null, null)), path);
+    }
+
+    [Fact]
+    public void CreateImageAddsACanvas()
+    {
+        using var host = new CliTestHost();
+        var path = CopySource(host);
+        var result = host.Run("create", path, "Image");
+        Assert.Equal(0, result.ExitCode);
+
+        var scene = new SceneDocument();
+        new SceneSerializer(PrefabTestContext.Schema).Load(path, scene);
+        var image = scene.Find(Id(JsonNode.Parse(result.Output)!["id"]!.GetValue<string>()))!;
+        Assert.NotNull(image.FindComponent("Image"));
+        Assert.NotNull(scene.Find(image.Parent!.Value)!.FindComponent("Canvas"));
     }
 
     [Fact]

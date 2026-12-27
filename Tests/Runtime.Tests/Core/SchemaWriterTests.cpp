@@ -64,6 +64,15 @@ TEST_CASE("schema.json lists the test component with its meta and condition")
     CHECK(schema.contains("schemaHash"));
 }
 
+TEST_CASE("schema.json writes multiline only for the fields that set it")
+{
+    const auto schema = nlohmann::json::parse(SDEngine::WriteSchemaJson());
+    const auto text = FindComponentByType(schema, "Text");
+    REQUIRE(text.has_value());
+    CHECK(FieldByName(*text, "text")["meta"].value("multiline", false));
+    CHECK_FALSE(FieldByName(*text, "color")["meta"].contains("multiline"));
+}
+
 TEST_CASE("schema.json writes the enums, and the reference kinds of reference fields")
 {
     const auto schema = nlohmann::json::parse(SDEngine::WriteSchemaJson());
