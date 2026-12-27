@@ -75,12 +75,16 @@
     <ClCompile Include="JoltRuntime.cpp" />
     <ClCompile Include="JoltShapes.cpp" />
     <ClCompile Include="PhysicsWorld.cpp" />
+    <ClCompile Include="SurfaceContactListener.cpp" />
+    <ClCompile Include="SurfaceMaterial.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="JoltRuntime.h" />
     <ClInclude Include="PhysicsBody.h" />
     <ClInclude Include="PhysicsShape.h" />
     <ClInclude Include="PhysicsWorld.h" />
     <ClInclude Include="PhysicsWorldImpl.h" />
+    <ClInclude Include="SurfaceContactListener.h" />
+    <ClInclude Include="SurfaceMaterial.h" />
   </ItemGroup>
   <ItemGroup>
     <!-- Jolt Physics の本体。同じ名前の .cpp は無いので、obj は 1 つのフォルダに出す -->

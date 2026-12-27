@@ -54,6 +54,30 @@ public sealed class OpenAssetDocumentsTests : IDisposable
     }
 
     [Fact]
+    public void PhysicsMaterialIsDirtyUntilSavedAndIsReadAgainAfterClose()
+    {
+        var path = _files.Full("Assets/Ice.physicMaterial");
+        new PhysicsMaterialDocument(path).Save();
+        var documents = new OpenAssetDocuments(_tracker, _channel, null);
+        var first = documents.OpenPhysicsMaterial(path)!;
+        Assert.Same(first, documents.OpenPhysicsMaterial(path));
+        PhysicsMaterialCommands.Set(first, "Change Bounciness", data => data with { Bounciness = 0.5f }).Do();
+        Assert.Same(first, Assert.Single(_tracker.DirtyAssets));
+
+        first.Save();
+        Assert.Empty(_tracker.DirtyAssets);
+        Assert.Equal(0.5f, PhysicsMaterialSerializer.ReadFile(path).Data.Bounciness);
+
+        PhysicsMaterialCommands.Set(first, "Change Bounciness", data => data with { Bounciness = 1f }).Do();
+        documents.Close(_files.Full("Assets"));
+        Assert.Empty(_tracker.DirtyAssets);
+        var second = documents.OpenPhysicsMaterial(path)!;
+
+        Assert.NotSame(first, second);
+        Assert.Equal(0.5f, second.Data.Bounciness);
+    }
+
+    [Fact]
     public void ClosedVrmStopsSendingAndIsReadAgain()
     {
         var path = VrmMaterialOverridesTests.CreateVrm(_files.Full("Assets"));

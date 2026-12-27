@@ -17,6 +17,7 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Body/BodyLockInterface.h>
+#include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
 #include <Jolt/Physics/Collision/SimShapeFilter.h>
 #include <Jolt/Physics/EPhysicsUpdateError.h>
@@ -25,13 +26,12 @@
 #pragma warning(pop)
 
 #include "Physics/PhysicsWorldImpl.h"
+#include "Physics/SurfaceContactListener.h"
 
 namespace SDEngine::Physics
 {
     namespace
     {
-        constexpr float FRICTION = 0.6f;
-        constexpr float RESTITUTION = 0.0f;
         // ラジアン毎秒。
         constexpr float MAX_ANGULAR_VELOCITY = 50.0f;
         // これより遅い衝突は跳ね返らない。メートル毎秒。
@@ -48,6 +48,35 @@ namespace SDEngine::Physics
             Check(std::isfinite(desc.linear_damping) && desc.linear_damping >= 0.0f &&
                       std::isfinite(desc.angular_damping) && desc.angular_damping >= 0.0f,
                   "the damping of a physics body must not be negative");
+        }
+
+        void CheckSurface(const SurfaceMaterial& surface)
+        {
+            Check(std::isfinite(surface.dynamic_friction) && surface.dynamic_friction >= 0.0f &&
+                      std::isfinite(surface.static_friction) && surface.static_friction >= 0.0f,
+                  "the friction of a physics surface must not be negative");
+            Check(std::isfinite(surface.bounciness) && surface.bounciness >= 0.0f && surface.bounciness <= 1.0f,
+                  "the bounciness of a physics surface must be 0 to 1");
+            // 外の値は、優先の表の外を読む。
+            Check(surface.friction_combine <= CombineMode::Maximum && surface.bounce_combine <= CombineMode::Maximum,
+                  "the combine mode of a physics surface must be 0 to 3");
+        }
+
+        void CheckSurfaces(std::span<const ShapeDesc> shapes)
+        {
+            for (const ShapeDesc& shape : shapes)
+            {
+                CheckSurface(shape.surface);
+            }
+        }
+
+        void CopySurfaces(std::span<const ShapeDesc> shapes, std::vector<SurfaceMaterial>& surfaces)
+        {
+            surfaces.clear();
+            for (const ShapeDesc& shape : shapes)
+            {
+                surfaces.push_back(shape.surface);
+            }
         }
 
         // pose のほかの値が同じか。
@@ -68,16 +97,21 @@ namespace SDEngine::Physics
     {
         this->matrix.fill(0xffffffffu);
         this->records.resize(desc.max_bodies);
+        this->surfaces.resize(desc.max_bodies);
+        this->contact_listener = std::make_unique<SurfaceContactListener>(this->surfaces);
         // 作ったスレッドだけで使うので、体のロックは既定の数にする。
         this->physics_system->Init(desc.max_bodies, 0, desc.max_body_pairs, desc.max_contacts, this->broad_phase_layers,
                                    this->object_versus_broad_phase_filter, this->object_pair_filter);
         this->physics_system->SetSimShapeFilter(&this->shape_pair_filter);
+        this->physics_system->SetContactListener(this->contact_listener.get());
         this->physics_system->SetGravity(ToJolt(desc.gravity));
         JPH::PhysicsSettings settings = this->physics_system->GetPhysicsSettings();
         settings.mMinVelocityForRestitution = MIN_VELOCITY_FOR_RESTITUTION;
         settings.mPenetrationSlop = PENETRATION_SLOP;
         this->physics_system->SetPhysicsSettings(settings);
     }
+
+    PhysicsWorld::Impl::~Impl() = default;
 
     JPH::BodyID PhysicsWorld::Impl::Resolve(BodyId body) const
     {
@@ -163,6 +197,7 @@ namespace SDEngine::Physics
         CheckProperties(desc);
         Check(IsFinite(desc.pose.position) && IsFinite(desc.pose.rotation),
               "the pose of a physics body must be finite");
+        CheckSurfaces(shapes);
         Result<Impl::CreatedShape, PhysicsError> created = Impl::CreateShape(shapes);
         if (!created.has_value())
         {
@@ -179,8 +214,6 @@ namespace SDEngine::Physics
                                            Impl::MakeObjectLayer(created->layer, motion_type));
         // あとで動き方を変えられるようにする。
         settings.mAllowDynamicOrKinematic = true;
-        settings.mFriction = FRICTION;
-        settings.mRestitution = RESTITUTION;
         settings.mMaxAngularVelocity = MAX_ANGULAR_VELOCITY;
         settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
         settings.mMassPropertiesOverride.mMass = desc.mass;
@@ -193,6 +226,7 @@ namespace SDEngine::Physics
         }
         const JPH::BodyID id = body->GetID();
         this->impl->records[id.GetIndex()] = Impl::BodyRecord{id.GetIndexAndSequenceNumber(), desc};
+        CopySurfaces(shapes, this->impl->surfaces[id.GetIndex()]);
         this->impl->ApplyMotion(id, desc);
         body_interface.AddBody(id, motion_type == JPH::EMotionType::Static ? JPH::EActivation::DontActivate
                                                                            : JPH::EActivation::Activate);
@@ -207,6 +241,7 @@ namespace SDEngine::Physics
         body_interface.RemoveBody(id);
         body_interface.DestroyBody(id);
         this->impl->records[id.GetIndex()] = Impl::BodyRecord{};
+        this->impl->surfaces[id.GetIndex()].clear();
         this->impl->WakeAround(bounds);
     }
 
@@ -242,6 +277,7 @@ namespace SDEngine::Physics
     Result<void, PhysicsError> PhysicsWorld::SetBodyShapes(BodyId body, std::span<const ShapeDesc> shapes)
     {
         const JPH::BodyID id = this->impl->Resolve(body);
+        CheckSurfaces(shapes);
         Result<Impl::CreatedShape, PhysicsError> created = Impl::CreateShape(shapes);
         if (!created.has_value())
         {
@@ -254,9 +290,33 @@ namespace SDEngine::Physics
         body_interface.SetShape(id, created->shape.GetPtr(), false, JPH::EActivation::DontActivate);
         body_interface.SetObjectLayer(id, Impl::MakeObjectLayer(created->layer, jolt_body.GetMotionType()));
         Impl::ApplyMass(jolt_body, this->impl->records[id.GetIndex()].desc);
+        CopySurfaces(shapes, this->impl->surfaces[id.GetIndex()]);
         this->impl->WakeAround(previous_bounds);
         this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
         return {};
+    }
+
+    void PhysicsWorld::SetBodySurfaces(BodyId body, std::span<const SurfaceMaterial> surfaces)
+    {
+        const JPH::BodyID id = this->impl->Resolve(body);
+        std::vector<SurfaceMaterial>& current = this->impl->surfaces[id.GetIndex()];
+        // 数が違うまま進むと、接触のリスナが別の形の値を使う。
+        Check(surfaces.size() == current.size(), "the number of physics surfaces must match the shapes of the body");
+        for (const SurfaceMaterial& surface : surfaces)
+        {
+            CheckSurface(surface);
+        }
+        if (std::ranges::equal(surfaces, current))
+        {
+            return;
+        }
+        std::ranges::copy(surfaces, current.begin());
+        const JPH::Body& jolt_body = this->impl->GetBody(id);
+        if (!jolt_body.IsStatic())
+        {
+            this->impl->physics_system->GetBodyInterfaceNoLock().ActivateBody(id);
+        }
+        this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
     }
 
     BodyPose PhysicsWorld::GetBodyPose(BodyId body) const
@@ -367,6 +427,8 @@ namespace SDEngine::Physics
     void PhysicsWorld::Step(float delta_seconds)
     {
         Check(std::isfinite(delta_seconds) && delta_seconds > 0.0f, "the physics step must be greater than 0");
+        const JPH::Vec3 gravity = this->impl->physics_system->GetGravity();
+        this->impl->contact_listener->SetStep({gravity.GetX(), gravity.GetY(), gravity.GetZ()}, delta_seconds);
         JPH::EPhysicsUpdateError errors = JPH::EPhysicsUpdateError::None;
         {
             const StepAllocationScope scope(this->impl->step_cache);

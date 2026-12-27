@@ -29,27 +29,6 @@ namespace SDEngine::Asset
             return std::unexpected(PhysicsManagerError{.message = std::move(message)});
         }
 
-        // 値が辞書か並び。
-        bool IsContainer(c4::yml::ConstNodeRef map, std::string_view key)
-        {
-            return map.has_child(ToSubstr(key)) && map[ToSubstr(key)].is_container();
-        }
-
-        // 項目が無いときと、値が空のときは fallback。有限の数として読めないときは空。
-        std::optional<float> ReadFloat(c4::yml::ConstNodeRef map, std::string_view key, float fallback)
-        {
-            if (IsContainer(map, key))
-            {
-                return std::nullopt;
-            }
-            if (GetText(map, key).empty())
-            {
-                return fallback;
-            }
-            const auto value = ReadNumber<float>(map, key);
-            return value && std::isfinite(*value) ? value : std::nullopt;
-        }
-
         // Unity と同じ並び。レイヤーごとに、小さい桁のバイトから 16 進で書いてある。
         std::optional<std::array<uint32_t, LAYER_COUNT>> ParseMatrix(std::string_view text)
         {

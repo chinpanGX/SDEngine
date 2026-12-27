@@ -88,6 +88,13 @@ namespace SDEngine::App
             scene.asset_registry.Scan(*scene.project_directory, asset_folders);
             LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
                                 scene.project_directory->generic_string()));
+            scene.physics_materials =
+                std::make_unique<PhysicsMaterialLibrary>(scene.asset_registry, *scene.project_directory);
+            if (const auto watching = scene.physics_materials->StartWatching(); !watching)
+            {
+                LogWarning(std::format("Physics Material の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(watching.error())));
+            }
             scene.prefab_source = Asset::MakePrefabTextSource(scene.asset_registry, *scene.project_directory);
             scene.script_source = Asset::MakeScriptTypeSource(scene.asset_registry);
             scene.sync_receiver.SetPrefabSource(scene.prefab_source, scene.script_source);

@@ -104,7 +104,8 @@ namespace SDEngine::Physics
         const LayerMatrix& matrix;
     };
 
-    // 末端の形の UserData は「レイヤー + 1」。0 は、形をまとめる形。
+    // 末端の形の UserData は、下の 32 ビットが「レイヤー + 1」、上の 32 ビットが体の中の形の番号。
+    // 0 は、形をまとめる形。
     class ShapePairFilter final : public JPH::SimShapeFilter
     {
       public:
@@ -115,18 +116,20 @@ namespace SDEngine::Physics
         bool ShouldCollide(const JPH::Body&, const JPH::Shape* shape_a, const JPH::SubShapeID&, const JPH::Body&,
                            const JPH::Shape* shape_b, const JPH::SubShapeID&) const override
         {
-            const JPH::uint64 data_a = shape_a->GetUserData();
-            const JPH::uint64 data_b = shape_b->GetUserData();
+            const uint32_t data_a = static_cast<uint32_t>(shape_a->GetUserData());
+            const uint32_t data_b = static_cast<uint32_t>(shape_b->GetUserData());
             if (data_a == 0 || data_b == 0)
             {
                 return true;
             }
-            return LayersCollide(this->matrix, static_cast<uint32_t>(data_a - 1), static_cast<uint32_t>(data_b - 1));
+            return LayersCollide(this->matrix, data_a - 1, data_b - 1);
         }
 
       private:
         const LayerMatrix& matrix;
     };
+
+    class SurfaceContactListener;
 
     class PhysicsWorld::Impl
     {
@@ -146,6 +149,8 @@ namespace SDEngine::Physics
         };
 
         explicit Impl(const PhysicsWorldDesc& desc);
+        // SurfaceContactListener の定義が見える .cpp に置く。
+        ~Impl();
 
         // レイヤーが 32 以上の形は Check で止める。長さ、position、rotation の誤りは InvalidShape を返す。
         [[nodiscard]] static Result<CreatedShape, PhysicsError> CreateShape(std::span<const ShapeDesc> shapes);
@@ -181,6 +186,9 @@ namespace SDEngine::Physics
         ObjectVersusBroadPhaseFilter object_versus_broad_phase_filter;
         ObjectPairFilter object_pair_filter;
         ShapePairFilter shape_pair_filter;
+        // 体の番号（BodyID の index）、形の番号の順で引く。contact_listener が読む。
+        std::vector<std::vector<SurfaceMaterial>> surfaces;
+        std::unique_ptr<SurfaceContactListener> contact_listener;
         std::unique_ptr<JPH::PhysicsSystem> physics_system;
         // 体の番号（BodyID の index）で引く。
         std::vector<BodyRecord> records;

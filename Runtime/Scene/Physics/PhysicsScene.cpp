@@ -6,6 +6,7 @@
 #include "Scene/Physics/BoxCollider.h"
 #include "Scene/Physics/CapsuleCollider.h"
 #include "Scene/Physics/ColliderShape.h"
+#include "Scene/Physics/PhysicsMaterialProvider.h"
 #include "Scene/Physics/Rigidbody.h"
 #include "Scene/Physics/SphereCollider.h"
 #include "Scene/Scene.h"
@@ -96,8 +97,8 @@ namespace SDEngine::Scene
                 return false;
             }
             // q と -q は同じ回転。
-            const float dot = a.rotation.x * b.rotation.x + a.rotation.y * b.rotation.y +
-                              a.rotation.z * b.rotation.z + a.rotation.w * b.rotation.w;
+            const float dot = a.rotation.x * b.rotation.x + a.rotation.y * b.rotation.y + a.rotation.z * b.rotation.z +
+                              a.rotation.w * b.rotation.w;
             const float sign = dot < 0.0f ? -1.0f : 1.0f;
             const float rotation_difference =
                 std::max({std::abs(a.rotation.x - sign * b.rotation.x), std::abs(a.rotation.y - sign * b.rotation.y),
@@ -130,10 +131,10 @@ namespace SDEngine::Scene
             linear._42 = 0.0f;
             linear._43 = 0.0f;
             DirectX::XMFLOAT4X4 inverse_rotation;
-            DirectX::XMStoreFloat4x4(&inverse_rotation,
-                                     DirectX::XMMatrixRotationQuaternion(DirectX::XMQuaternionInverse(
-                                         DirectX::XMVectorSet(node.world_rotation.x, node.world_rotation.y,
-                                                              node.world_rotation.z, node.world_rotation.w))));
+            DirectX::XMStoreFloat4x4(
+                &inverse_rotation,
+                DirectX::XMMatrixRotationQuaternion(DirectX::XMQuaternionInverse(DirectX::XMVectorSet(
+                    node.world_rotation.x, node.world_rotation.y, node.world_rotation.z, node.world_rotation.w))));
             return MultiplyMatrices(linear, inverse_rotation);
         }
 
@@ -179,6 +180,7 @@ namespace SDEngine::Scene
         // 消す、変える、足すの順にする。体の上限に空きを作ってから足す。足す順は階層だけで決まり、同じシーンで
         // 同じ結果になる。
         this->RemoveStaleBodies();
+        this->ResolveSurfaces();
         this->UpdateBodies();
         this->AddBodies();
         this->world.Step(delta_seconds);
@@ -227,8 +229,8 @@ namespace SDEngine::Scene
         if (!shape.has_value())
         {
             problems = static_cast<uint8_t>(problems | (1u << bit));
-            reason = shape.error() == ColliderProblem::NotFinite ? PhysicsProblem::NotFinite
-                                                                 : PhysicsProblem::NotPositive;
+            reason =
+                shape.error() == ColliderProblem::NotFinite ? PhysicsProblem::NotFinite : PhysicsProblem::NotPositive;
             return;
         }
         if (slot_index < 0)
@@ -238,7 +240,7 @@ namespace SDEngine::Scene
             this->node_slots[node_index] = slot_index;
             this->slots.push_back(BodySlot{.node = node_index, .is_rigidbody = false, .body_scale = body_scale});
         }
-        PendingShape pending{.slot = static_cast<uint32_t>(slot_index), .shape = *shape};
+        PendingShape pending{.slot = static_cast<uint32_t>(slot_index), .shape = *shape, .material = collider.material};
         pending.shape.layer = GetLayer(node.entity);
         this->pending_shapes.push_back(pending);
     }
@@ -285,8 +287,7 @@ namespace SDEngine::Scene
         }
     }
 
-    void PhysicsScene::UpdateReports(const PhysicsNode& node, uint8_t problems,
-                                     std::span<const PhysicsProblem> reasons)
+    void PhysicsScene::UpdateReports(const PhysicsNode& node, uint8_t problems, std::span<const PhysicsProblem> reasons)
     {
         const Guid guid = node.entity.GetGuid();
         const auto found = this->reports.find(guid);
@@ -339,9 +340,39 @@ namespace SDEngine::Scene
             begin += this->slots[index].shape_count;
         }
         this->sorted_shapes.resize(this->pending_shapes.size());
+        this->sorted_materials.resize(this->pending_shapes.size());
         for (const PendingShape& pending : this->pending_shapes)
         {
-            this->sorted_shapes[this->shape_cursors[pending.slot]++] = pending.shape;
+            const uint32_t index = this->shape_cursors[pending.slot]++;
+            this->sorted_shapes[index] = pending.shape;
+            this->sorted_materials[index] = pending.material;
+        }
+    }
+
+    void PhysicsScene::ResolveSurfaces()
+    {
+        IPhysicsMaterialProvider* const provider = GetPhysicsMaterialProvider();
+        // 実体の版は 1 から始まるので、入口があとからできても、版の違いで見つかる。
+        const uint64_t revision = provider != nullptr ? provider->GetRevision() : 0;
+        const bool is_revision_changed = revision != this->material_revision;
+        this->material_revision = revision;
+        for (const BodySlot& slot : this->slots)
+        {
+            for (uint32_t i = 0; i < slot.shape_count; ++i)
+            {
+                const AssetRef& material = this->sorted_materials[slot.shape_begin + i];
+                Physics::ShapeDesc& shape = this->sorted_shapes[slot.shape_begin + i];
+                // 参照を替えただけでは版が増えないので、参照も比べる。
+                if (!is_revision_changed && slot.record != nullptr && i < slot.record->materials.size() &&
+                    slot.record->materials[i] == material)
+                {
+                    shape.surface = slot.record->shapes[i].surface;
+                }
+                else if (provider != nullptr)
+                {
+                    shape.surface = provider->Find(material);
+                }
+            }
         }
     }
 
@@ -424,6 +455,21 @@ namespace SDEngine::Scene
                 Check(result.has_value(), "MakeShapeDesc が通した形を、PhysicsWorld が断った");
                 record.shapes.assign(shapes.begin(), shapes.end());
             }
+            else if (!std::ranges::equal(shapes, record.shapes, {}, &Physics::ShapeDesc::surface,
+                                         &Physics::ShapeDesc::surface))
+            {
+                // 形は作り直さない。体の番号と速度を残すため。
+                this->surface_buffer.clear();
+                for (const Physics::ShapeDesc& shape : shapes)
+                {
+                    this->surface_buffer.push_back(shape.surface);
+                }
+                this->world.SetBodySurfaces(record.id, this->surface_buffer);
+                record.shapes.assign(shapes.begin(), shapes.end());
+            }
+            const std::span<const AssetRef> materials =
+                std::span<const AssetRef>(this->sorted_materials).subspan(slot.shape_begin, slot.shape_count);
+            record.materials.assign(materials.begin(), materials.end());
 
             const Physics::BodyPose pose = this->hierarchy.GetWorldPose(slot.node);
             if (!IsSamePose(pose, record.synced))
@@ -467,6 +513,8 @@ namespace SDEngine::Scene
             record.synced = desc.pose;
             record.seen = this->world.GetBodyPose(*added);
             record.shapes.assign(shapes.begin(), shapes.end());
+            record.materials.assign(this->sorted_materials.begin() + slot.shape_begin,
+                                    this->sorted_materials.begin() + slot.shape_begin + slot.shape_count);
             record.stamp = this->stamp;
             slot.record = &this->records.emplace(node.entity.GetGuid(), std::move(record)).first->second;
         }

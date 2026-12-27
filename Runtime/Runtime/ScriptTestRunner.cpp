@@ -20,6 +20,7 @@
 #include "Core/TerminateHandler.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
+#include "Runtime/PhysicsMaterialLibrary.h"
 #include "Runtime/ScriptAssemblyLoader.h"
 #include "Runtime/ScriptTestPlayContext.h"
 #include "Scene/SystemSchedule.h"
@@ -154,6 +155,8 @@ namespace SDEngine
         registry.Scan(request.project_directory);
         const Asset::PrefabTextSource prefabs = Asset::MakePrefabTextSource(registry, request.project_directory);
         const Asset::ScriptTypeSource scripts = Asset::MakeScriptTypeSource(registry);
+        // Play mode のテストの Collider が、Material の値を引けるようにする。ファイルの変更は見ない。
+        const PhysicsMaterialLibrary physics_materials(registry, request.project_directory);
 
         std::vector<ScriptTestResult> results;
         results.reserve(edit_tests->size() + play_tests->size());

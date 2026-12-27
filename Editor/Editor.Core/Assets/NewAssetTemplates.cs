@@ -17,6 +17,7 @@ public static class NewAssetTemplates
     public const string ScriptSystemName = "NewSystem";
     public const string InputManagerName = "InputManager";
     public const string PhysicsManagerName = "PhysicsManager";
+    public const string PhysicsMaterialName = "New Physics Material";
     public const string ScriptHeaderExtension = ".h";
     public const string ScriptSourceExtension = ".cpp";
 
@@ -48,6 +49,7 @@ public static class NewAssetTemplates
             AssetKind.ScriptSystem => (ScriptSystemName, ScriptSourceExtension),
             AssetKind.InputManager => (InputManagerName, ".asset"),
             AssetKind.PhysicsManager => (PhysicsManagerName, ".asset"),
+            AssetKind.PhysicsMaterial => (PhysicsMaterialName, ".physicMaterial"),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
     }
@@ -86,6 +88,12 @@ public static class NewAssetTemplates
     public static MaterialDocument Material(string name, string fullPath)
     {
         return MaterialDocument.CreateLit(name, fullPath);
+    }
+
+    /// <summary>既定の値の Physics Material。名前は、ファイルの名前から決まる。</summary>
+    public static PhysicsMaterialDocument PhysicsMaterial(string fullPath)
+    {
+        return new PhysicsMaterialDocument(fullPath);
     }
 
     /// <summary>

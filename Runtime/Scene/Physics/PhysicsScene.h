@@ -49,6 +49,8 @@ namespace SDEngine::Scene
             // 最後に世界から読んだ姿勢。違えば、物理が動かした。
             Physics::BodyPose seen;
             std::vector<Physics::ShapeDesc> shapes;
+            // 形ごとの Material の参照。並びは shapes と同じ。値は shapes の surface に持つ。
+            std::vector<AssetRef> materials;
             uint64_t stamp = 0;
         };
 
@@ -68,6 +70,7 @@ namespace SDEngine::Scene
         {
             uint32_t slot = 0;
             Physics::ShapeDesc shape;
+            AssetRef material;
         };
 
         // 警告を出した部品の印。部品が直るか消えるまで、もう出さない。
@@ -79,11 +82,13 @@ namespace SDEngine::Scene
 
         void ApplySettings(const Asset::PhysicsManagerSettings& settings);
         void CollectBodies();
-        template <typename Collider> void CollectCollider(uint32_t node_index, uint8_t bit, uint8_t& problems,
-                                                          PhysicsProblem& reason);
+        template <typename Collider>
+        void CollectCollider(uint32_t node_index, uint8_t bit, uint8_t& problems, PhysicsProblem& reason);
         void UpdateReports(const PhysicsNode& node, uint8_t problems, std::span<const PhysicsProblem> reasons);
         void SortShapes();
         void RemoveStaleBodies();
+        // Material の参照から、形ごとの表面の値を入れる。版も参照も前と同じ形は、引き直さない。
+        void ResolveSurfaces();
         void UpdateBodies();
         void AddBodies();
         void WriteTransforms();
@@ -98,7 +103,12 @@ namespace SDEngine::Scene
         std::vector<int32_t> node_slots;
         std::vector<PendingShape> pending_shapes;
         std::vector<Physics::ShapeDesc> sorted_shapes;
+        // 並びは sorted_shapes と同じ。
+        std::vector<AssetRef> sorted_materials;
+        std::vector<Physics::SurfaceMaterial> surface_buffer;
         std::vector<uint32_t> shape_cursors;
+        // 前の刻みで見た、Material の入口の版。入口が無いときは 0。
+        uint64_t material_revision = 0;
         uint64_t stamp = 0;
         Vector3 applied_gravity;
         std::array<uint32_t, Asset::LAYER_COUNT> applied_matrix{};

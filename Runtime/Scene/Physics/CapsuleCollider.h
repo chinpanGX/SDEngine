@@ -17,7 +17,7 @@ namespace SDEngine::Scene
     // カプセルの形（データだけ）。height は、両端の半球を含む全体の長さ。
     // 拡大は、direction の軸の絶対値を height に、ほかの 2 軸の絶対値の大きいほうを radius に掛ける。
     // height が直径より短いとき（0 と負の値を含む）は、球になる。
-    // is_trigger が真のあいだは、物理に入れない。material は、まだ読まない（摩擦 0.6、跳ね返り 0 で動く）。
+    // is_trigger が真のあいだは、物理に入れない。material が空か引けないときは、摩擦 0.6、跳ね返り 0 で動く。
     struct CapsuleCollider
     {
         bool enabled = true;

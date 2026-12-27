@@ -62,7 +62,7 @@ namespace SDEngine::Physics
             return false;
         }
 
-        [[nodiscard]] JPH::Ref<JPH::Shape> CreateLeaf(const ShapeDesc& desc)
+        [[nodiscard]] JPH::Ref<JPH::Shape> CreateLeaf(const ShapeDesc& desc, size_t shape_index)
         {
             JPH::Ref<JPH::Shape> shape;
             if (desc.type == ShapeType::Box)
@@ -79,7 +79,8 @@ namespace SDEngine::Physics
             {
                 shape = new JPH::CapsuleShape(desc.half_height, desc.radius);
             }
-            shape->SetUserData(desc.layer + 1);
+            // 接触のリスナが、形の番号から表面の値を引く。
+            shape->SetUserData((static_cast<JPH::uint64>(shape_index) << 32) | (desc.layer + 1));
             return shape;
         }
     }
@@ -135,7 +136,7 @@ namespace SDEngine::Physics
 
         if (shapes.size() == 1)
         {
-            const JPH::Ref<JPH::Shape> leaf = CreateLeaf(shapes[0]);
+            const JPH::Ref<JPH::Shape> leaf = CreateLeaf(shapes[0], 0);
             const JPH::Vec3 position = ToJolt(shapes[0].position);
             const JPH::Quat rotation = ToNormalizedJolt(shapes[0].rotation);
             if (position == JPH::Vec3::sZero() && rotation == JPH::Quat::sIdentity())
@@ -148,9 +149,10 @@ namespace SDEngine::Physics
         JPH::StaticCompoundShapeSettings settings;
         // スタックに置いた設定を、参照の数が 0 になったときに delete させない。
         settings.SetEmbedded();
-        for (const ShapeDesc& shape : shapes)
+        for (size_t i = 0; i < shapes.size(); ++i)
         {
-            settings.AddShape(ToJolt(shape.position), ToNormalizedJolt(shape.rotation), CreateLeaf(shape));
+            settings.AddShape(ToJolt(shapes[i].position), ToNormalizedJolt(shapes[i].rotation),
+                              CreateLeaf(shapes[i], i));
         }
         const JPH::ShapeSettings::ShapeResult result = settings.Create();
         if (result.HasError())

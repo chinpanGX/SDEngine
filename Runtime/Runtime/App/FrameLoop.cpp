@@ -287,6 +287,10 @@ namespace SDEngine::App
         {
             static_cast<void>(scene.input_axes_reloader->Update(scene.play_input.axis_settings));
         }
+        if (scene.physics_materials)
+        {
+            static_cast<void>(scene.physics_materials->Update());
+        }
         if (scene.physics_reloader)
         {
             if (const auto settings = scene.physics_reloader->Update())

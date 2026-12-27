@@ -100,6 +100,8 @@
     <ClCompile Include="Asset\ImageFileTests.cpp" />
     <ClCompile Include="Asset\VisualManifestTests.cpp" />
     <ClCompile Include="Physics\PhysicsWorldTests.cpp" />
+    <ClCompile Include="Physics\SurfaceMaterialTests.cpp" />
+    <ClCompile Include="Runtime\PhysicsMaterialLibraryTests.cpp" />
     <ClCompile Include="Core\AutoRegistryTests.cpp" />
     <ClCompile Include="Core\DummyAutoRegistration.cpp" />
     <ClCompile Include="Core\DebugPanelRegistryTests.cpp" />
@@ -262,6 +264,7 @@
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
     <ClCompile Include="Asset\InputManagerFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsManagerFileTests.cpp" />
+    <ClCompile Include="Asset\PhysicsMaterialFileTests.cpp" />
     <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
     <ClCompile Include="Asset\AssetRegistryTests.cpp" />
     <ClCompile Include="Scene\EntityCommandBufferTests.cpp" />
@@ -459,6 +462,9 @@
     </ClCompile>
     <!-- デモのシーンで Animator がポーズを書くことを確かめるため、Runtime.exe のクリップの表も同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\AnimationLibrary.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\PhysicsMaterialLibrary.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">

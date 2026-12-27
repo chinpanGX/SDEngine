@@ -52,6 +52,27 @@ public sealed class ProjectCreateMenuTests
         Assert.True(File.Exists(Path.Combine(folder.Path, "Assets", "Settings", "InputManager.asset")));
     });
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void PhysicsMaterialItemCreatesTheAsset(int menuIndex) => StaTest.Run(() =>
+    {
+        ThemeBrushTests.EnsureApplication();
+        using var folder = TempFolder.Create();
+        Directory.CreateDirectory(Path.Combine(folder.Path, "Assets"));
+        var database = new AssetDatabase(folder.Path);
+        database.Refresh();
+        var project = new ProjectViewModel(new PhysicalAssetFileSystem(folder.Path), ProjectViewModel.DefaultRoot, database);
+        var schema = SchemaDocument.Load(Path.Combine(AppContext.BaseDirectory, "schema.json"), null);
+        project.CreateAsset = new CreateAssetViewModel(new AssetFactory(database, schema), project, new AssetSelectionService());
+        var panel = new ProjectPanel { DataContext = project };
+
+        var item = Leaves(CreateMenus(panel)[menuIndex]).Single(leaf => leaf.Item.Header is "Physics Material").Item;
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+        Assert.True(File.Exists(Path.Combine(folder.Path, "Assets", "New Physics Material.physicMaterial")));
+    });
+
     // [0] は + Create の直下、[1] は一覧の右クリック > Create の下。
     private static ItemsControl[] CreateMenus(ProjectPanel panel)
     {

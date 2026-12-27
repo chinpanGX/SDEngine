@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "Asset/SettingsYaml.h"
 
+#include <cmath>
+
 namespace SDEngine::Asset
 {
     c4::csubstr ToSubstr(std::string_view text)
@@ -47,5 +49,24 @@ namespace SDEngine::Asset
             return {};
         }
         return std::string_view(child.val().data(), child.val().size());
+    }
+
+    bool IsContainer(c4::yml::ConstNodeRef map, std::string_view key)
+    {
+        return map.has_child(ToSubstr(key)) && map[ToSubstr(key)].is_container();
+    }
+
+    std::optional<float> ReadFloat(c4::yml::ConstNodeRef map, std::string_view key, float fallback)
+    {
+        if (IsContainer(map, key))
+        {
+            return std::nullopt;
+        }
+        if (GetText(map, key).empty())
+        {
+            return fallback;
+        }
+        const auto value = ReadNumber<float>(map, key);
+        return value && std::isfinite(*value) ? value : std::nullopt;
     }
 }

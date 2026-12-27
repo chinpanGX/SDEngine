@@ -6,12 +6,14 @@
 #include <source_location>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include <doctest/doctest.h>
 
 #include "Common/AllocationCounter.h"
+#include "Common/ChildProcess.h"
 #include "Core/Assert.h"
 #include "Core/Log.h"
 #include "Physics/PhysicsWorld.h"
@@ -930,5 +932,125 @@ TEST_CASE("physics world: changed properties wake the body itself")
 
         world.SetBodyVelocity(sphere, {{1.0f, 0.0f, 0.0f}, {}});
         CHECK_FALSE(world.IsBodySleeping(sphere));
+    }
+}
+
+TEST_CASE("physics world: replacing shapes replaces the surfaces")
+{
+    PhysicsWorld world{PhysicsWorldDesc{}};
+    AddFloor(world);
+    ShapeDesc shape = MakeBox({0.5f, 0.5f, 0.5f});
+    shape.surface.dynamic_friction = 0.0f;
+    shape.surface.static_friction = 0.0f;
+    shape.surface.friction_combine = CombineMode::Minimum;
+    const BodyId box = Add(world, BodyMotion::Dynamic, {0.0f, 0.5f, 0.0f}, shape);
+    world.SetBodyVelocity(box, BodyVelocity{{2.0f, 0.0f, 0.0f}, {}});
+    StepTimes(world, 10);
+    CHECK(std::abs(world.GetBodyVelocity(box).linear.x - 2.0f) <= 0.03f);
+
+    // 1 刻みに減る速さは、摩擦 × 9.81 × 0.02。0.5 なら 0.098。
+    shape.surface.dynamic_friction = 0.5f;
+    shape.surface.static_friction = 0.5f;
+    REQUIRE(world.SetBodyShapes(box, std::span<const ShapeDesc>(&shape, 1)).has_value());
+    world.Step(STEP_SECONDS);
+    CHECK(std::abs(world.GetBodyVelocity(box).linear.x - 1.9f) <= 0.03f);
+
+    ShapeDesc broken = MakeSphere(NOT_A_NUMBER);
+    broken.surface.dynamic_friction = 0.0f;
+    broken.surface.static_friction = 0.0f;
+    broken.surface.friction_combine = CombineMode::Minimum;
+    const auto result = world.SetBodyShapes(box, std::span<const ShapeDesc>(&broken, 1));
+    REQUIRE(!result.has_value());
+    CHECK(result.error() == PhysicsError::InvalidShape);
+    world.Step(STEP_SECONDS);
+    CHECK(std::abs(world.GetBodyVelocity(box).linear.x - 1.8f) <= 0.03f);
+}
+
+namespace
+{
+    constexpr uint32_t INVALID_SURFACE_CASE_COUNT = 11;
+
+    // 番号ごとに、Check で止まるはずの呼び出しを 1 つ行う。
+    void CallWithInvalidSurface(uint32_t index)
+    {
+        PhysicsWorld world{PhysicsWorldDesc{}};
+        ShapeDesc shape = MakeBox({0.5f, 0.5f, 0.5f});
+        const BodyId body = Add(world, BodyMotion::Dynamic, {}, shape);
+        std::array<SurfaceMaterial, 2> surfaces{};
+        size_t surface_count = 1;
+        switch (index)
+        {
+        case 0:
+            surface_count = 0;
+            break;
+        case 1:
+            surface_count = 2;
+            break;
+        case 2:
+            surfaces[0].dynamic_friction = -1.0f;
+            break;
+        case 3:
+            surfaces[0].static_friction = NOT_A_NUMBER;
+            break;
+        case 4:
+            surfaces[0].bounciness = 1.1f;
+            break;
+        case 5:
+            surfaces[0].bounciness = POSITIVE_INFINITY;
+            break;
+        case 6:
+            surfaces[0].friction_combine = static_cast<CombineMode>(4);
+            break;
+        case 7:
+            surfaces[0].bounce_combine = static_cast<CombineMode>(4);
+            break;
+        case 8:
+            world.SetBodySurfaces(BodyId{}, std::span<const SurfaceMaterial>(surfaces).first(1));
+            return;
+        case 9:
+            shape.surface.dynamic_friction = -1.0f;
+            static_cast<void>(world.AddBody(MakeBody(BodyMotion::Dynamic, {}), std::span<const ShapeDesc>(&shape, 1)));
+            return;
+        default:
+            shape.surface.dynamic_friction = -1.0f;
+            static_cast<void>(world.SetBodyShapes(body, std::span<const ShapeDesc>(&shape, 1)));
+            return;
+        }
+        world.SetBodySurfaces(body, std::span<const SurfaceMaterial>(surfaces).first(surface_count));
+    }
+}
+
+// Check で止まるとプロセスが終わるので、子プロセスで 1 つずつ確かめる。
+#define SD_INVALID_SURFACE_CHILD(index)                                                                                \
+    TEST_CASE("child: physics world invalid surface " #index* doctest::skip())                                         \
+    {                                                                                                                  \
+        if (SDEngine::Tests::PrepareChildTestCase())                                                                   \
+        {                                                                                                              \
+            CallWithInvalidSurface(index);                                                                             \
+        }                                                                                                              \
+    }
+SD_INVALID_SURFACE_CHILD(0)
+SD_INVALID_SURFACE_CHILD(1)
+SD_INVALID_SURFACE_CHILD(2)
+SD_INVALID_SURFACE_CHILD(3)
+SD_INVALID_SURFACE_CHILD(4)
+SD_INVALID_SURFACE_CHILD(5)
+SD_INVALID_SURFACE_CHILD(6)
+SD_INVALID_SURFACE_CHILD(7)
+SD_INVALID_SURFACE_CHILD(8)
+SD_INVALID_SURFACE_CHILD(9)
+SD_INVALID_SURFACE_CHILD(10)
+#undef SD_INVALID_SURFACE_CHILD
+
+TEST_CASE("physics world: invalid surfaces stop")
+{
+    for (uint32_t index = 0; index < INVALID_SURFACE_CASE_COUNT; ++index)
+    {
+        const std::string name = "child: physics world invalid surface " + std::to_string(index);
+        const SDEngine::Tests::ChildProcessResult result = SDEngine::Tests::RunTestCaseInChildProcess(name.c_str());
+        INFO(name);
+        INFO(result.output);
+        // Check の失敗は std::abort() まで届き、3 で終わる。
+        CHECK(result.exit_code == 3);
     }
 }

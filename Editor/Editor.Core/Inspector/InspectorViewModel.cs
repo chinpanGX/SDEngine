@@ -4,6 +4,7 @@ using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector.Material;
 using SDEngine.Editor.Core.Inspector.InputManager;
 using SDEngine.Editor.Core.Inspector.PhysicsManager;
+using SDEngine.Editor.Core.Inspector.PhysicsMaterial;
 using SDEngine.Editor.Core.Inspector.RenderPipeline;
 using SDEngine.Editor.Core.Inspector.Volume;
 using SDEngine.Editor.Core.Platform;
@@ -47,6 +48,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly Func<string, RenderPipelineAssetDocument?>? _pipelineOpener;
     private readonly Func<string, InputManagerAssetDocument?>? _inputManagerOpener;
     private readonly Func<string, PhysicsManagerAssetDocument?>? _physicsManagerOpener;
+    private readonly Func<string, PhysicsMaterialDocument?>? _physicsMaterialOpener;
     private readonly Func<string, int, MToonMaterialInspectorViewModel?>? _mtoonOpener;
     private readonly PlayValueStore? _playValues;
     private readonly LayerNames? _layerNames;
@@ -66,10 +68,12 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null,
         PlayValueStore? playValues = null, Func<string, string?>? prefabPathOfGuid = null,
         PrefabApplyRevert? prefabs = null, Func<string, InputManagerAssetDocument?>? inputManagerOpener = null,
-        Func<string, PhysicsManagerAssetDocument?>? physicsManagerOpener = null, LayerNames? layerNames = null)
+        Func<string, PhysicsManagerAssetDocument?>? physicsManagerOpener = null,
+        Func<string, PhysicsMaterialDocument?>? physicsMaterialOpener = null, LayerNames? layerNames = null)
     {
         _inputManagerOpener = inputManagerOpener;
         _physicsManagerOpener = physicsManagerOpener;
+        _physicsMaterialOpener = physicsMaterialOpener;
         _layerNames = layerNames;
         if (_layerNames is not null)
         {
@@ -106,6 +110,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildPipelineAsset();
         RebuildInputManager();
         RebuildPhysicsManager();
+        RebuildPhysicsMaterial();
     }
 
     /// <summary>
@@ -275,6 +280,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildPipelineAsset();
         RebuildInputManager();
         RebuildPhysicsManager();
+        RebuildPhysicsMaterial();
         RebuildMToon();
     }
 
@@ -289,6 +295,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildPipelineAsset();
         RebuildInputManager();
         RebuildPhysicsManager();
+        RebuildPhysicsMaterial();
         RebuildMToon();
     }
 
@@ -340,6 +347,19 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             ShowAsset(new PhysicsManagerInspectorViewModel(document, _undo));
         }
         else if (_assetView is PhysicsManagerInspectorViewModel)
+        {
+            ShowAsset(null);
+        }
+    }
+
+    private void RebuildPhysicsMaterial()
+    {
+        if (_assetSelection?.Path is { } path && _physicsMaterialOpener is not null
+            && path.EndsWith(".physicMaterial", StringComparison.OrdinalIgnoreCase) && _physicsMaterialOpener(path) is { } document)
+        {
+            ShowAsset(new PhysicsMaterialInspectorViewModel(document, _undo));
+        }
+        else if (_assetView is PhysicsMaterialInspectorViewModel)
         {
             ShowAsset(null);
         }

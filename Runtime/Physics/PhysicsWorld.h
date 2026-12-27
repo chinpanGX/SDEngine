@@ -32,6 +32,7 @@ namespace SDEngine::Physics
     // 物理の世界 1 つ。単位はメートル、秒、キログラム、ラジアン。
     // コピーも移動もしない。作ったスレッドだけで使う。計算も、Step を呼んだスレッドだけで行う。
     // 無効な BodyId、有限でない値、0 以下の質量、負の減衰は、呼ぶ側のバグとして Check で止める。
+    // 形の表面の値（負か有限でない摩擦、0〜1 の外の bounciness、0〜3 の外の混ぜ方）も同じ。
     class PhysicsWorld
     {
       public:
@@ -51,6 +52,10 @@ namespace SDEngine::Physics
         void SetBodyProperties(BodyId body, const BodyDesc& desc);
         // 失敗したときは、前の形、姿勢、速度、眠りをそのまま残す。
         [[nodiscard]] Result<void, PhysicsError> SetBodyShapes(BodyId body, std::span<const ShapeDesc> shapes);
+        // surfaces は、体を作ったときの形の並びと同じ数と順。数が違えば Check で止める。形と速度は変えない。
+        // 体と、体に触れている体を起こす。眠った体も次の刻みから新しい値を使うため。
+        // 全部の値が今と同じなら、何もしない。
+        void SetBodySurfaces(BodyId body, std::span<const SurfaceMaterial> surfaces);
 
         [[nodiscard]] BodyPose GetBodyPose(BodyId body) const;
         // 速度は残す。

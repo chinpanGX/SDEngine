@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "Core/Reflection/ValueTypes.h"
+#include "Physics/SurfaceMaterial.h"
 
 namespace SDEngine::Physics
 {
@@ -27,5 +28,7 @@ namespace SDEngine::Physics
         Quaternion rotation;
         // 0〜31。32 以上は、呼ぶ側のバグとして止める。
         uint32_t layer = 0;
+        // 範囲の外の値は、呼ぶ側のバグとして止める。
+        SurfaceMaterial surface;
     };
 }

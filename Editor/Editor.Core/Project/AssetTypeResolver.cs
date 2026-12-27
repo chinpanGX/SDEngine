@@ -22,13 +22,14 @@ public static class AssetTypeResolver
     public const string Mesh = "Mesh";
     public const string Material = "Material";
     public const string RenderPipelineAsset = "RenderPipelineAsset";
+    public const string PhysicsMaterial = "PhysicsMaterial";
 
     /// <summary>
     /// <c>t:</c> に書ける種類名。検索の型のフィルタは、この順に並べる。
     /// <see cref="Mesh"/> のほかは、<see cref="ByExtension"/> に拡張子がある。
     /// </summary>
     public static IReadOnlyList<string> KnownTypes { get; } =
-        [Scene, Prefab, VolumeProfile, Material, RenderPipelineAsset, Texture2D, Model, Mesh, Vrm, AnimationClip, Script, AssemblyDefinition];
+        [Scene, Prefab, VolumeProfile, Material, RenderPipelineAsset, Texture2D, Model, Mesh, Vrm, AnimationClip, Script, AssemblyDefinition, PhysicsMaterial];
 
     private static readonly Dictionary<string, string> ByExtension = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -47,6 +48,7 @@ public static class AssetTypeResolver
         [".cpp"] = Script,
         [".h"] = Script,
         [".asmdef"] = AssemblyDefinition,
+        [".physicMaterial"] = PhysicsMaterial,
     };
 
     /// <summary>種類の名前。決まらない拡張子（<c>.hlsl</c> など）は null（汎用のアイコンで並べる）。</summary>

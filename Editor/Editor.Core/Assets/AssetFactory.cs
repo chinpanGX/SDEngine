@@ -56,6 +56,9 @@ public sealed class AssetFactory(AssetDatabase database, SchemaDocument schema)
             case AssetKind.Material:
                 NewAssetTemplates.Material(unique, full).Save();
                 break;
+            case AssetKind.PhysicsMaterial:
+                NewAssetTemplates.PhysicsMaterial(full).Save();
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
         }

@@ -13,6 +13,7 @@ public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChanne
 {
     private readonly Dictionary<string, InputManagerAssetDocument> _inputManagers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PhysicsManagerAssetDocument> _physicsManagers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, PhysicsMaterialDocument> _physicsMaterials = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (VrmMaterialOverrides Document, VrmMaterialSyncBridge Bridge)> _vrms = new(StringComparer.OrdinalIgnoreCase);
     private bool _pipelineClosed;
 
@@ -29,6 +30,15 @@ public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChanne
     public PhysicsManagerAssetDocument? OpenPhysicsManager(string fullPath)
     {
         return OpenSettings(_physicsManagers, fullPath, PhysicsManagerAssetSerializer.TryReadFile, "物理の設定");
+    }
+
+    /// <summary>
+    /// Physics Material を開く。読めないときは null（壊れたファイルを、既定の値で上書きしないため）。
+    /// Runtime はファイルの変更を監視して読み直すので、送り手は作らない。
+    /// </summary>
+    public PhysicsMaterialDocument? OpenPhysicsMaterial(string fullPath)
+    {
+        return OpenSettings(_physicsMaterials, fullPath, PhysicsMaterialSerializer.ReadFile, "Physics Material ");
     }
 
     /// <summary>VRM のマテリアルの上書きを開く。VRM ごとに、文書と送り手を 1 つだけ持つ。</summary>
@@ -90,6 +100,7 @@ public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChanne
         var root = Path.GetFullPath(fullPath);
         CloseSettings(_inputManagers, root);
         CloseSettings(_physicsManagers, root);
+        CloseSettings(_physicsMaterials, root);
         foreach (var key in _vrms.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
         {
             _vrms.Remove(key, out var vrm);
@@ -123,7 +134,7 @@ public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChanne
             return document;
         }
         catch (Exception exception) when (exception is InputManagerAssetException or PhysicsManagerAssetException
-            or IOException or UnauthorizedAccessException)
+            or PhysicsMaterialException or IOException or UnauthorizedAccessException)
         {
             Trace.TraceError($"{label}を読めない: {key}: {exception.Message}");
             return null;

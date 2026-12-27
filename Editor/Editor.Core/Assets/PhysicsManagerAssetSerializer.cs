@@ -159,17 +159,9 @@ public static class PhysicsManagerAssetSerializer
             ReadFloat(node, "x", fallback.X, line), ReadFloat(node, "y", fallback.Y, line), ReadFloat(node, "z", fallback.Z, line));
     }
 
-    // 空白と先頭の + は、C++ の std::from_chars が受けないので、ここでも受けない。
     private static float ReadFloat(YamlNode map, string key, float fallback, int line)
     {
-        if (ReadText(map, key, line) is not { } text)
-        {
-            return fallback;
-        }
-        const NumberStyles Style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
-        return !text.StartsWith('+') && float.TryParse(text, Style, CultureInfo.InvariantCulture, out var value) && float.IsFinite(value)
-            ? value
-            : throw new PhysicsManagerAssetException($"{key} が有限の数でない: {text}", line);
+        return SettingsAssetYaml.ReadFloat(map, key, fallback, line, (message, at) => new PhysicsManagerAssetException(message, at));
     }
 
     // 項目が無いときと、値が空のときは null。

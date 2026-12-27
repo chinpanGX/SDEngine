@@ -36,6 +36,7 @@
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/AnimationLibrary.h"
+#include "Runtime/PhysicsMaterialLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/TestScenes.h"
@@ -56,8 +57,9 @@ namespace SDEngine::TestScenes
         std::optional<Float3> uniform_environment;
         // GUID の表を作るフォルダ（Tests/Data の下）。内蔵アセットだけを使うシーンは、空のまま。
         std::string_view asset_folder;
-        // リポジトリ直下からの相対の走査先（同梱の資材。例: Samples/Demo/Assets/Characters/...）。空でなければ、表の根を
-        // リポジトリ直下にし、asset_folder と --asset-root は Tests/Data の下として足す。
+        // リポジトリ直下からの相対の走査先（同梱の資材。例:
+        // Samples/Demo/Assets/Characters/...）。空でなければ、表の根を リポジトリ直下にし、asset_folder と --asset-root
+        // は Tests/Data の下として足す。
         std::string_view repo_asset_folder;
         // repo_asset_folder に足す、もう 1 つのリポジトリ直下からの走査先（モーションなど）。空なら足さない。
         std::string_view extra_repo_asset_folder;
@@ -150,6 +152,8 @@ namespace SDEngine::TestScenes
         std::optional<ModelLibrary> library;
         // Animator が引くレストの姿勢とクリップ。
         std::optional<AnimationLibrary> animation_library;
+        // Collider の Material の値を引く。ファイルの変更は見ない。
+        std::optional<PhysicsMaterialLibrary> physics_materials;
         std::unique_ptr<RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<RenderPipeline::MaterialCache> material_cache;
         // エディタ用の表示の選択マスクと ID バッファを描く（Editor Overlay のときだけ）。

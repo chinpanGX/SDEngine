@@ -42,6 +42,7 @@ public sealed class CreateAssetViewModel
         new(AssetKind.ScriptSystem, "System", "Script"),
         new(AssetKind.InputManager, "Input Manager"),
         new(AssetKind.PhysicsManager, "Physics Manager"),
+        new(AssetKind.PhysicsMaterial, "Physics Material"),
     ];
 
     /// <summary><see cref="AllItems"/> と同じ。</summary>

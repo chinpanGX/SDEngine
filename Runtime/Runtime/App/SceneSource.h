@@ -10,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Runtime/CommandLine.h"
+#include "Runtime/PhysicsMaterialLibrary.h"
 #include "Core/Result.h"
 #include "Asset/AssetRegistry.h"
 #include "EditorLink/FaultInjector.h"
@@ -58,6 +59,8 @@ namespace SDEngine::App
         std::unique_ptr<Scene::InputAxisSettingsReloader> input_axes_reloader;
         // 物理の設定のファイルの変更を受けて、system_runner に渡す。空になるときは、input_axes_reloader と同じ。
         std::unique_ptr<Scene::PhysicsSettingsReloader> physics_reloader;
+        // Collider の Material の値を引く。asset_registry を参照するので、あとに置く。プロジェクトが無いときは空。
+        std::unique_ptr<PhysicsMaterialLibrary> physics_materials;
     };
 
     // 既定の Volume Profile を、Render Pipeline Asset の今の中身から読み直す。
