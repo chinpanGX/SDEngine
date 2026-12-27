@@ -69,5 +69,15 @@
   "scene_view_anchor": {"x": 32, "y": 341, "width": 8, "height": 8},
   "button": {"x": 230, "y": 140, "width": 180, "height": 80},
   "toggle_mark": {"x": 300, "y": 160, "width": 40, "height": 40},
-  "toggle_background": {"x": 272, "y": 140, "width": 14, "height": 80}
+  "toggle_background": {"x": 272, "y": 140, "width": 14, "height": 80},
+  "slider_left_to_right_empty": {"x": 60, "y": 122, "width": 76, "height": 116},
+  "slider_left_to_right": {"x": 22, "y": 122, "width": 22, "height": 116},
+  "slider_right_to_left": {"x": 276, "y": 122, "width": 22, "height": 116},
+  "slider_bottom_to_top": {"x": 376, "y": 216, "width": 82, "height": 22},
+  "slider_top_to_bottom": {"x": 536, "y": 122, "width": 82, "height": 22},
+  "slider_left_to_right_handle": {"x": 51, "y": 122, "width": 2, "height": 116},
+  "slider_right_to_left_handle": {"x": 267, "y": 122, "width": 2, "height": 116},
+  "slider_bottom_to_top_handle": {"x": 376, "y": 207, "width": 82, "height": 2},
+  "slider_top_to_bottom_handle": {"x": 536, "y": 151, "width": 82, "height": 2},
+  "slider_handle_over_fill": {"x": 47, "y": 122, "width": 2, "height": 116}
 }

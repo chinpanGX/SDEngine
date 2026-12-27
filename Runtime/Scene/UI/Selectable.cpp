@@ -7,6 +7,7 @@
 #include "Scene/Scene.h"
 #include "Scene/UI/Button.h"
 #include "Scene/UI/SelectableState.h"
+#include "Scene/UI/Slider.h"
 #include "Scene/UI/Toggle.h"
 #include "Scene/UI/UiGraphicTint.h"
 
@@ -25,8 +26,15 @@ namespace SDEngine::Scene
 
     const SelectableSettings* FindSelectable(Entity entity)
     {
-        const SelectableSettings* button = FindEnabled<Button>(entity);
-        return button != nullptr ? button : FindEnabled<Toggle>(entity);
+        if (const SelectableSettings* button = FindEnabled<Button>(entity))
+        {
+            return button;
+        }
+        if (const SelectableSettings* toggle = FindEnabled<Toggle>(entity))
+        {
+            return toggle;
+        }
+        return FindEnabled<Slider>(entity);
     }
 
     Guid FindSelectableAncestor(Scene& scene, const Guid& entity)
