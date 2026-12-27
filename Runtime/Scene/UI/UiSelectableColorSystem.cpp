@@ -61,11 +61,23 @@ namespace SDEngine::Scene
                 state.fade_to = target;
                 state.fade_elapsed = 0.0f;
             }
+            if (state.fade_from == state.fade_to)
+            {
+                return;
+            }
             const float duration = settings.fade_duration;
             const bool is_immediate = !std::isfinite(duration) || duration <= 0.0f;
-            // 着いたあとは足さない（止まっている部品で、値が増え続けないように）。
-            state.fade_elapsed = is_immediate ? 0.0f : std::min(state.fade_elapsed + delta_seconds, duration);
-            const float t = is_immediate ? 1.0f : state.fade_elapsed / duration;
+            state.fade_elapsed += delta_seconds;
+            const float t = is_immediate ? 1.0f : std::min(state.fade_elapsed / duration, 1.0f);
+            if (t >= 1.0f)
+            {
+                // 着いたら始めの色もそろえる。あとで Fade Duration を長くしても、色が前の色へ戻らない。
+                // 経過時間も 0 に戻す（止まっている部品で、値が増え続けないように）。
+                state.fade_from = state.fade_to;
+                state.current_color = state.fade_to;
+                state.fade_elapsed = 0.0f;
+                return;
+            }
             state.current_color = Lerp(state.fade_from, state.fade_to, t);
         }
     }

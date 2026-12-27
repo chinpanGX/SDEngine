@@ -438,6 +438,29 @@ TEST_CASE("ui button: zero duration is immediate")
     }
 }
 
+TEST_CASE("ui button: longer duration after arrival keeps the color")
+{
+    // 0.1 秒で着いたあとに 1.0 秒へ、すぐに変わったあとに 0.1 秒へ延ばす。
+    for (const auto& [before, after] : {std::pair{0.1f, 1.0f}, std::pair{0.0f, 0.1f}})
+    {
+        CAPTURE(before);
+        CAPTURE(after);
+        ButtonFixture fixture({.frame_seconds = FADE_FRAME_SECONDS, .button = FadeButton(before)});
+        fixture.RunFrame({MoveInside()});
+        for (int frame = 0; frame < 5; ++frame)
+        {
+            fixture.RunFrame();
+        }
+        CHECK(fixture.GetTint() == Color{0.0f, 0.0f, 0.0f, 0.0f});
+        fixture.button->Get<Button>().fade_duration = after;
+        for (int frame = 0; frame < 3; ++frame)
+        {
+            fixture.RunFrame();
+            CHECK(fixture.GetTint() == Color{0.0f, 0.0f, 0.0f, 0.0f});
+        }
+    }
+}
+
 TEST_CASE("ui button: pause holds the color")
 {
     ButtonFixture fixture({.frame_seconds = FADE_FRAME_SECONDS, .button = FadeButton()});
