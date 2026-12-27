@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
+#include <format>
 #include <functional>
 #include <limits>
 #include <new>
@@ -12,6 +14,8 @@
 #include <d2d1.h>
 
 #include "Asset/Font/DirectWriteInternal.h"
+#include "Core/Log.h"
+#include "Core/TerminateHandler.h"
 
 namespace SDEngine::Asset
 {
@@ -43,7 +47,7 @@ namespace SDEngine::Asset
         struct Crossing
         {
             double x = 0.0;
-            int direction = 0;
+            int32_t direction = 0;
         };
 
         // DirectWrite から輪郭を受け取る。スタックに置くので、参照は数えない。
@@ -79,7 +83,7 @@ namespace SDEngine::Asset
             {
             }
 
-            IFACEMETHODIMP_(void) BeginFigure(D2D1_POINT_2F start, D2D1_FIGURE_BEGIN) override
+            IFACEMETHODIMP_(void) BeginFigure(D2D1_POINT_2F start, D2D1_FIGURE_BEGIN) noexcept override
             {
                 this->Guard([this, start] {
                     this->outline.contours.emplace_back();
@@ -87,7 +91,7 @@ namespace SDEngine::Asset
                 });
             }
 
-            IFACEMETHODIMP_(void) AddLines(const D2D1_POINT_2F* points, UINT32 count) override
+            IFACEMETHODIMP_(void) AddLines(const D2D1_POINT_2F* points, UINT32 count) noexcept override
             {
                 this->Guard([this, points, count] {
                     for (UINT32 i = 0; i < count; ++i)
@@ -97,7 +101,7 @@ namespace SDEngine::Asset
                 });
             }
 
-            IFACEMETHODIMP_(void) AddBeziers(const D2D1_BEZIER_SEGMENT* beziers, UINT32 count) override
+            IFACEMETHODIMP_(void) AddBeziers(const D2D1_BEZIER_SEGMENT* beziers, UINT32 count) noexcept override
             {
                 this->Guard([this, beziers, count] {
                     for (UINT32 i = 0; i < count; ++i)
@@ -128,7 +132,9 @@ namespace SDEngine::Asset
 
           private:
             // DirectWrite の中を例外が通り抜けないよう、ここで止める。
-            template <typename Function> void Guard(Function&& function) noexcept
+            // メモリ不足は回復できないので投げ直す。呼ぶ側の受け口が noexcept なので、DirectWrite
+            // の中を通らずに終わる。
+            template <typename Function> void Guard(Function&& function)
             {
                 try
                 {
@@ -139,6 +145,12 @@ namespace SDEngine::Asset
                 }
                 catch (const std::bad_alloc&)
                 {
+                    throw;
+                }
+                catch (...)
+                {
+                    LogError("Asset",
+                             std::format("字の輪郭を受け取れない: {}", DescribeException(std::current_exception())));
                     this->failed = true;
                 }
             }
@@ -165,8 +177,8 @@ namespace SDEngine::Asset
                                              std::hypot(p1.x - 2.0 * p2.x + p3.x, p1.y - 2.0 * p2.y + p3.y)) *
                                     GlyphSdf::TEXELS_PER_EM;
                 const double wanted = std::ceil(std::sqrt(0.75 * bend / FLATTEN_TOLERANCE));
-                const int steps = static_cast<int>(std::clamp(wanted, 1.0, MAX_CURVE_STEPS));
-                for (int i = 1; i <= steps; ++i)
+                const int32_t steps = static_cast<int32_t>(std::clamp(wanted, 1.0, MAX_CURVE_STEPS));
+                for (int32_t i = 1; i <= steps; ++i)
                 {
                     const double t = static_cast<double>(i) / steps;
                     const double s = 1.0 - t;
@@ -193,9 +205,9 @@ namespace SDEngine::Asset
 
         // 点から右へ伸ばした線と、線分の交わりを向きつきで数える。
         // 端点を 2 回数えないよう、線分の Y の範囲は下の端だけを含める。
-        [[nodiscard]] int GetWinding(const std::vector<Segment>& segments, Point point) noexcept
+        [[nodiscard]] int32_t GetWinding(std::span<const Segment> segments, Point point) noexcept
         {
-            int winding = 0;
+            int32_t winding = 0;
             for (const Segment& segment : segments)
             {
                 const bool up = segment.a.y <= point.y && point.y < segment.b.y;
@@ -214,14 +226,15 @@ namespace SDEngine::Asset
         }
 
         // 線分 segment を分ける位置（0 から 1）を cuts に集める。
-        void CollectCuts(const std::vector<Segment>& segments, size_t index, double length, std::vector<double>& cuts)
+        void CollectCuts(std::span<const Segment> segments, uint32_t index, double length, std::vector<double>& cuts)
         {
             const Segment& segment = segments[index];
             const Point direction = {segment.b.x - segment.a.x, segment.b.y - segment.a.y};
             cuts.clear();
             cuts.push_back(0.0);
             cuts.push_back(1.0);
-            for (size_t other_index = 0; other_index < segments.size(); ++other_index)
+            const uint32_t segment_count = static_cast<uint32_t>(segments.size());
+            for (uint32_t other_index = 0; other_index < segment_count; ++other_index)
             {
                 if (other_index == index)
                 {
@@ -262,11 +275,12 @@ namespace SDEngine::Asset
 
         // 重なった輪郭の内側の線を消す。残すのは、片側が内で、もう片側が外の線分だけ。
         // 消さないと、重なりの中に偽の縁ができる。
-        [[nodiscard]] std::vector<Segment> RemoveInnerEdges(const std::vector<Segment>& segments)
+        [[nodiscard]] std::vector<Segment> RemoveInnerEdges(std::span<const Segment> segments)
         {
             std::vector<Segment> edges;
             std::vector<double> cuts;
-            for (size_t index = 0; index < segments.size(); ++index)
+            const uint32_t segment_count = static_cast<uint32_t>(segments.size());
+            for (uint32_t index = 0; index < segment_count; ++index)
             {
                 const Segment& segment = segments[index];
                 const Point direction = {segment.b.x - segment.a.x, segment.b.y - segment.a.y};
@@ -277,7 +291,8 @@ namespace SDEngine::Asset
                 }
                 CollectCuts(segments, index, length, cuts);
                 const Point normal = {-direction.y / length * SIDE_OFFSET, direction.x / length * SIDE_OFFSET};
-                for (size_t i = 0; i + 1 < cuts.size(); ++i)
+                const uint32_t cut_count = static_cast<uint32_t>(cuts.size());
+                for (uint32_t i = 0; i + 1 < cut_count; ++i)
                 {
                     const double begin = cuts[i];
                     const double end = cuts[i + 1];
@@ -312,7 +327,7 @@ namespace SDEngine::Asset
         }
 
         // 画像の 1 行を埋める。point_y は、その行のテクセルの中心。
-        void FillRow(const std::vector<Segment>& segments, const std::vector<Segment>& edges, double point_y,
+        void FillRow(std::span<const Segment> segments, std::span<const Segment> edges, double point_y,
                      std::vector<Crossing>& crossings, std::span<uint8_t> row)
         {
             crossings.clear();
@@ -327,10 +342,11 @@ namespace SDEngine::Asset
                 }
             }
             constexpr double RANGE = 2.0 * GlyphSdf::SPREAD;
-            for (size_t x = 0; x < row.size(); ++x)
+            const uint32_t width = static_cast<uint32_t>(row.size());
+            for (uint32_t x = 0; x < width; ++x)
             {
                 const Point point = {static_cast<double>(x) + 0.5 - GlyphSdf::SPREAD, point_y};
-                int winding = 0;
+                int32_t winding = 0;
                 for (const Crossing& crossing : crossings)
                 {
                     winding += crossing.x > point.x ? crossing.direction : 0;
@@ -375,7 +391,7 @@ namespace SDEngine::Asset
         }
         if (sink.HasFailed())
         {
-            return std::unexpected(E_OUTOFMEMORY);
+            return std::unexpected(E_FAIL);
         }
         return sink.Take();
     }
@@ -409,10 +425,11 @@ namespace SDEngine::Asset
         std::vector<Segment> segments;
         for (const auto& contour : outline.contours)
         {
-            for (size_t i = 0; i < contour.size(); ++i)
+            const uint32_t point_count = static_cast<uint32_t>(contour.size());
+            for (uint32_t i = 0; i < point_count; ++i)
             {
                 const Float2 a = contour[i];
-                const Float2 b = contour[(i + 1) % contour.size()];
+                const Float2 b = contour[(i + 1) % point_count];
                 segments.push_back(
                     {{(a.x - min_x) * scale, (a.y - min_y) * scale}, {(b.x - min_x) * scale, (b.y - min_y) * scale}});
             }

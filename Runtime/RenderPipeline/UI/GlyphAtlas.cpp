@@ -9,6 +9,7 @@
 #include <iterator>
 #include <limits>
 #include <mutex>
+#include <new>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -36,7 +37,7 @@ namespace SDEngine::RenderPipeline
         constexpr uint64_t PLACEMENT_ALIGNMENT = 512;
         constexpr uint64_t PITCH_ALIGNMENT = 256;
         // 待たないフレームで受け取る結果の上限。1 フレームの転送が、リングを使い切らないようにする。
-        constexpr size_t MAX_RESULTS_PER_FRAME = 256;
+        constexpr uint32_t MAX_RESULTS_PER_FRAME = 256;
         constexpr std::string_view LOG_CATEGORY = "UI";
 
         struct GlyphResult
@@ -97,6 +98,11 @@ namespace SDEngine::RenderPipeline
                     result.message = std::format("0x{:08X}", static_cast<uint32_t>(outline.error()));
                 }
             }
+            catch (const std::bad_alloc&)
+            {
+                // メモリ不足は回復できない。作れなかった字に変えずに、プロセスを終わらせる。
+                throw;
+            }
             catch (...)
             {
                 // 結果を返さないと、そろうのを待つ側が止まる。握りつぶさずに、警告の文にして返す。
@@ -147,7 +153,7 @@ namespace SDEngine::RenderPipeline
         }
 
         // 列の先頭から limit 個までを received に移す。block なら、1 つ来るまで待つ。
-        void Take(bool block, size_t limit)
+        void Take(bool block, uint32_t limit)
         {
             this->received.clear();
             std::unique_lock lock(this->queue->mutex);
@@ -156,7 +162,7 @@ namespace SDEngine::RenderPipeline
                 this->queue->changed.wait(lock, [this] { return !this->queue->results.empty(); });
             }
             std::vector<GlyphResult>& results = this->queue->results;
-            const auto count = static_cast<std::ptrdiff_t>(std::min(limit, results.size()));
+            const auto count = static_cast<std::ptrdiff_t>(std::min<uint64_t>(limit, results.size()));
             if (count == 0)
             {
                 return;
@@ -314,7 +320,7 @@ namespace SDEngine::RenderPipeline
             {
                 for (;;)
                 {
-                    this->Take(this->pending_count > 0, std::numeric_limits<size_t>::max());
+                    this->Take(this->pending_count > 0, std::numeric_limits<uint32_t>::max());
                     if (this->received.empty())
                     {
                         break;

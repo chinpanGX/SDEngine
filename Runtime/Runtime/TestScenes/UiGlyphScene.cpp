@@ -200,7 +200,7 @@ namespace SDEngine::TestScenes
             constants[9] = std::bit_cast<uint32_t>(size.y);
             constants[10] = std::bit_cast<uint32_t>(static_cast<float>(SAMPLE_WIDTH));
             constants[11] = std::bit_cast<uint32_t>(static_cast<float>(SAMPLE_HEIGHT));
-            for (size_t i = 0; i < color.size(); ++i)
+            for (uint32_t i = 0; i < static_cast<uint32_t>(color.size()); ++i)
             {
                 constants[12 + i] = std::bit_cast<uint32_t>(color[i]);
             }
