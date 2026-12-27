@@ -33,6 +33,7 @@ namespace SDEngine
         bool hide_in_inspector = false;
         bool hdr = false;
         bool show_alpha = false;
+        bool multiline = false;
         std::string unit;
         std::optional<float> step;
         std::vector<std::string> enum_labels;
@@ -178,6 +179,7 @@ namespace SDEngine
             .hide_in_inspector = options.hide_in_inspector,
             .hdr = options.hdr,
             .show_alpha = options.show_alpha,
+            .multiline = options.multiline,
             .unit = std::move(options.unit),
             .step = options.step,
             .enum_labels = std::move(options.enum_labels),

@@ -36,6 +36,7 @@ public sealed class FieldMetaSchema
         HideInInspector = SchemaJson.OptionalBool(meta, "hideInInspector");
         Hdr = SchemaJson.OptionalBool(meta, "hdr");
         ShowAlpha = SchemaJson.OptionalBool(meta, "showAlpha");
+        Multiline = SchemaJson.OptionalBool(meta, "multiline");
         Unit = SchemaJson.OptionalString(meta, "unit");
         Step = SchemaJson.OptionalFloat(meta, "step");
         EnumLabels = meta?["enumLabels"] is JsonArray labels ? [.. labels.Select(label => label!.GetValue<string>())] : [];
@@ -50,6 +51,10 @@ public sealed class FieldMetaSchema
     public bool HideInInspector { get; }
     public bool Hdr { get; }
     public bool ShowAlpha { get; }
+
+    /// <summary>文字列の欄を、改行を入れられる複数行にする。</summary>
+    public bool Multiline { get; }
+
     public string Unit { get; }
     public float? Step { get; }
 

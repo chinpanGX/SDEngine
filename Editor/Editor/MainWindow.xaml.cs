@@ -111,7 +111,7 @@ public partial class MainWindow : Window
             path => assets.Documents.OpenPipeline(assets.FullPath(path)),
             (path, index) => new MToonMaterialInspectorViewModel(assets.Documents.OpenVrm(assets.FullPath(path)), index, UndoStack, assets.Catalog),
             _runtime.PlayValues, assets.PathOfGuid, assets.PrefabOverrides,
-            path => assets.Documents.OpenInputManager(assets.FullPath(path)));
+            path => assets.Documents.OpenInputManager(assets.FullPath(path)), () => gameView.UiScreenSize);
         // モデルと Prefab のドロップは、Inspector のあとにつなぐ（ランタイムへの問い合わせの購読の順番を保つ）。
         var modelDrop = assets.Database is { } database && assets.PathOfGuid is { } pathOfGuid
             ? new ModelDropServices(database, pathOfGuid, Scene, Selection, UndoStack, schema, connection, _runtime.Events, WriteWarning)
@@ -139,7 +139,7 @@ public partial class MainWindow : Window
         {
             prefabStage.Changed += () => _sync.Session.RequestFullResync(SyncReason.SceneOpen);
         }
-        _sceneFiles.PrefabStage = _inspector.PrefabStage = sceneView.PrefabStage = prefabStage;
+        _sceneFiles.PrefabStage = _createMenu.PrefabStage = _inspector.PrefabStage = sceneView.PrefabStage = prefabStage;
         _title = new WindowTitleViewModel(Scene, DirtyAssets);
         // Hierarchy:シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
         _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack)

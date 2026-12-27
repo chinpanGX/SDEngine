@@ -33,7 +33,8 @@
 
     <DataTemplate DataType="{x:Type rows:TransformVectorRowViewModel}">
         <local:InspectorRow>
-            <Grid Margin="8,2,8,2">
+            <!-- 根の Canvas の Rect Transform の行は、編集できないようにする。Transform の行は、いつも編集できる。 -->
+            <Grid Margin="8,2,8,2" IsEnabled="{Binding IsEnabled}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
                     <ColumnDefinition Width="*" />

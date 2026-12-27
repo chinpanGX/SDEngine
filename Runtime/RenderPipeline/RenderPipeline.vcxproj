@@ -220,6 +220,9 @@
     <ClCompile Include="GBuffer.cpp" />
     <ClCompile Include="LitMaterial.cpp" />
     <ClCompile Include="MaterialCache.cpp" />
+    <ClCompile Include="UI\UiGeometry.cpp" />
+    <ClCompile Include="UI\UiRenderer.cpp" />
+    <ClCompile Include="DeferredRendererUi.cpp" />
     <ClCompile Include="Passes\DepthPrepass.cpp" />
     <ClCompile Include="Passes\GBufferPass.cpp" />
     <ClCompile Include="Passes\DeferredLightingPass.cpp" />
@@ -275,6 +278,9 @@
     <ClInclude Include="GBufferEncoding.h" />
     <ClInclude Include="LitMaterial.h" />
     <ClInclude Include="MaterialCache.h" />
+    <ClInclude Include="UI\UiDrawList.h" />
+    <ClInclude Include="UI\UiGeometry.h" />
+    <ClInclude Include="UI\UiRenderer.h" />
     <ClInclude Include="RenderView.h" />
     <ClInclude Include="ViewRenderState.h" />
     <ClInclude Include="GameViewLayout.h" />
@@ -340,8 +346,12 @@
     <ClInclude Include="EditorMeshRenderer.h" />
     <ClCompile Include="GuidTextureTable.cpp" />
     <ClCompile Include="TextureUploader.cpp" />
+    <ClCompile Include="UI\GlyphAtlas.cpp" />
+    <ClCompile Include="UI\GlyphAtlasCache.cpp" />
     <ClInclude Include="GuidTextureTable.h" />
     <ClInclude Include="TextureUploader.h" />
+    <ClInclude Include="UI\GlyphAtlas.h" />
+    <ClInclude Include="UI\GlyphAtlasCache.h" />
     <ClCompile Include="EditorOverlay\EditorOverlay.cpp" />
     <ClCompile Include="EditorOverlay\EditorOverlayColors.cpp" />
     <ClCompile Include="EditorOverlay\GridRenderer.cpp" />

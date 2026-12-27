@@ -83,6 +83,13 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(final_fxaa.error());
         }
         state->final_fxaa = std::move(*final_fxaa);
+        auto final_fxaa_ui_target =
+            MakeFullscreenPipeline(device, root, compiler, shader_directory, "FinalFxaa.hlsl", UBER_OUTPUT_FORMAT);
+        if (!final_fxaa_ui_target)
+        {
+            return std::unexpected(final_fxaa_ui_target.error());
+        }
+        state->final_fxaa_ui_target = std::move(*final_fxaa_ui_target);
         auto color_lookup =
             MakeFullscreenPipeline(device, root, compiler, shader_directory, "ColorLookup.hlsl", UBER_OUTPUT_FORMAT);
         if (!color_lookup)

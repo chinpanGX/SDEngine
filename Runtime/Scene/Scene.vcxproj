@@ -107,6 +107,13 @@
     <ClCompile Include="SystemRunner.cpp" />
     <ClCompile Include="SystemSchedule.cpp" />
     <ClCompile Include="TransformSystem.cpp" />
+    <ClCompile Include="UI\Canvas.cpp" />
+    <ClCompile Include="UI\CanvasScaler.cpp" />
+    <ClCompile Include="UI\Image.cpp" />
+    <ClCompile Include="UI\Text.cpp" />
+    <ClCompile Include="UI\RectTransform.cpp" />
+    <ClCompile Include="UI\UiLayoutMath.cpp" />
+    <ClCompile Include="UI\UiLayoutSystem.cpp" />
     <ClCompile Include="NamedFieldAccess.cpp" />
     <ClCompile Include="Volume.cpp" />
     <ClInclude Include="pch.h" />
@@ -174,6 +181,15 @@
     <ClInclude Include="SystemRunner.h" />
     <ClInclude Include="SystemSchedule.h" />
     <ClInclude Include="TransformSystem.h" />
+    <ClInclude Include="UI\Canvas.h" />
+    <ClInclude Include="UI\CanvasScaler.h" />
+    <ClInclude Include="UI\Image.h" />
+    <ClInclude Include="UI\Text.h" />
+    <ClInclude Include="UI\RectTransform.h" />
+    <ClInclude Include="UI\UiLayoutMath.h" />
+    <ClInclude Include="UI\UiLayoutSystem.h" />
+    <ClInclude Include="UI\UiLayoutResult.h" />
+    <ClInclude Include="UI\UiScreenSize.h" />
     <ClInclude Include="NamedFieldAccess.h" />
     <ClInclude Include="Volume.h" />
   </ItemGroup>

@@ -22,6 +22,12 @@ namespace SDEngine::RenderPipeline
     inline constexpr OverlayColor8 GRID_COLOR = {128, 128, 128, 255};
     // ライト、カメラ、Volume のアイコンの色。
     inline constexpr OverlayColor8 ICON_COLOR = {230, 230, 230, 255};
+    // Scene View の UI。根の Canvas の板の枠は、選択の枠より目立たせない。
+    inline constexpr OverlayColor8 UI_CANVAS_OUTLINE_COLOR = {230, 230, 230, 255};
+    // UI の色によらず、枠の上で見える色。
+    inline constexpr OverlayColor8 UI_HANDLE_COLOR = {255, 255, 255, 255};
+    // つまみと、形と色で見分ける。
+    inline constexpr OverlayColor8 UI_ANCHOR_COLOR = {77, 166, 255, 255};
     // Volume のギズモの色。sRGB (51, 204, 26)（Unity の Volume のギズモの既定色 (0.2, 0.8, 0.1) と同じ）。
     // アルファは、描くときに下の不透明度を掛ける。
     inline constexpr OverlayColor8 VOLUME_GIZMO_COLOR = {51, 204, 26, 255};

@@ -1,0 +1,17 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/sliced.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/sliced.on.scene"}
+  ],
+  "responses": [
+    {"region": "medium_inner_edge", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "large_inner_edge", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "large_inner_top", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "large_left_border", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "large_right_border", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "small", "metric": "red_mean", "order": ["off", "on"]},
+    {"region": "small", "metric": "green_mean", "order": ["on", "off"]}
+  ]
+}

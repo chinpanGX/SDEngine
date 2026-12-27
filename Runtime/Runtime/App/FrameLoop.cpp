@@ -6,7 +6,9 @@
 #include "Core/Log.h"
 #include "Core/TaskScheduler.h"
 #include "Runtime/App/AppCommon.h"
+#include "Runtime/App/FrameContent.h"
 #include "Runtime/App/FrameSetup.h"
+#include "Runtime/App/UiRecord.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/ScriptTimeOfDayFields.h"
 #include "Scene/NamedFieldAccess.h"
@@ -287,6 +289,7 @@ namespace SDEngine::App
         {
             static_cast<void>(scene.input_axes_reloader->Update(scene.play_input.axis_settings));
         }
+        UpdateUiScreenSize(context);
         if (IsCaptureLockstep(context))
         {
             // 実時間の経過時間は撮るたびに違うので、露出の適応などが毎回同じになるように固定する。
@@ -311,12 +314,17 @@ namespace SDEngine::App
             // 毎フレームは比べるだけで、文字列を作らない。名前を写すのは、変わったときだけ。
             const std::string_view shown =
                 tools.game_camera && tools.game_camera->is_main ? std::string_view(name) : std::string_view();
-            if (!tools.game_state_sent || shown != tools.sent_main_camera_name)
+            const Scene::UiScreenSize screen = scene.scene_holder.Get().GetUiScreenSize();
+            if (NeedsGameViewState(tools.game_state_sent, shown, tools.sent_main_camera_name, screen,
+                                   tools.sent_ui_screen_size))
             {
                 tools.sent_main_camera_name = shown;
+                tools.sent_ui_screen_size = screen;
                 tools.game_state_sent = true;
-                static_cast<void>(
-                    context.connection.editor->SendGameViewState({.main_camera_name = tools.sent_main_camera_name}));
+                static_cast<void>(context.connection.editor->SendGameViewState(
+                    {.main_camera_name = tools.sent_main_camera_name,
+                     .screen_width = static_cast<int32_t>(screen.width),
+                     .screen_height = static_cast<int32_t>(screen.height)}));
             }
         }
         if (context.view_tools.camera_service && !context.render.gltf_mode)

@@ -10,12 +10,14 @@
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/GameViewLayout.h"
 #include "Runtime/App/DebugTools.h"
 #include "Runtime/App/EditorConnection.h"
 #include "Runtime/App/GraphicsContext.h"
 #include "Runtime/App/SceneSource.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "Runtime/CommandLine.h"
+#include "Scene/UI/UiScreenSize.h"
 
 namespace SDEngine::App
 {
@@ -47,6 +49,8 @@ namespace SDEngine::App
         bool is_player = false;
         // 描くカメラが無い警告を書いたか。毎フレームくり返さない。
         bool missing_camera_logged = false;
+        // 最後に選んだ UI の画面の大きさ。毎フレーム Scene に入れる（全体送りで Scene が替わっても消えないため）。
+        Scene::UiScreenSize ui_screen_size;
 
         RenderHardwareInterface::SwapChain& ActiveSwapChain()
         {
@@ -63,6 +67,10 @@ namespace SDEngine::App
     // Render Pipeline Asset の変更（Shadows、Default Volume Profile）と HDR Output を反映する。FrameSetup.cpp。
     void ApplyPipelineAssetChange(FrameContext& context);
 
+    // シーンを描くもの（Deferred、マテリアルの表、グラフのプール、簡易描画、深度）を scene_view に作る。
+    // 値があれば、その終了コードで終える。FrameSetup.cpp。
+    std::optional<int32_t> CreateSceneRenderer(FrameContext& context, RenderHardwareInterface::Texture& back_buffer);
+
     // システムの実行と、Scene View のカメラの取り出し。
     void UpdateScene(FrameContext& context);
 
@@ -73,6 +81,10 @@ namespace SDEngine::App
     // CaptureFrame の依頼が view_id のビューのものなら、描き終えた絵を読み戻しのバッファに写す。FrameRecord.cpp。
     void RecordCapture(FrameContext& context, RenderHardwareInterface::CommandList& commands,
                        RenderHardwareInterface::Texture& target, int32_t view_id);
+
+    // Game View の描く大きさと、絵を出す範囲。Game View の入れ物が無いか、つながっていなければ空。
+    // GameViewRecord.cpp。
+    [[nodiscard]] std::optional<RenderPipeline::GameViewLayout> GetGameViewLayout(FrameContext& context);
 
     // Game View の記録。RecordFrame が呼ぶ。GameViewRecord.cpp。
     std::optional<int32_t> DrawGameView(FrameContext& context, RenderHardwareInterface::CommandList& commands);

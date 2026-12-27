@@ -18,7 +18,13 @@ public sealed class CreateEntityIntegrationTests
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(15);
 
     [Fact]
-    public async Task CreateUndoRedo_AreReflectedInTheRuntimeWorld()
+    public Task CreateUndoRedo_AreReflectedInTheRuntimeWorld() => CreateUndoRedoAsync("Cube", countAfterCreate: 2);
+
+    // Canvas の無いシーンの Image は、Canvas と 2 つを 1 回の Undo で作る。親子がつながらないと digest が合わない。
+    [Fact]
+    public Task CreateImageWithCanvas_IsReflectedInTheRuntimeWorld() => CreateUndoRedoAsync("Image", countAfterCreate: 3);
+
+    private static async Task CreateUndoRedoAsync(string template, int countAfterCreate)
     {
         var schema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(
             BuildOutput.RepositoryRoot, "Editor", "Editor.Core", "Protocol", "schema.json")));
@@ -49,42 +55,42 @@ public sealed class CreateEntityIntegrationTests
         manager.Start();
         await manager.WaitForStateAsync(ConnectionState.Connected, s_wait);
 
-        // 操作のあとに届いた DigestResult だけを見る（古い結果を数えない）。
-        async Task ExpectCountAsync(int expected, string what)
-        {
-            int from;
-            lock (gate)
-            {
-                from = results.Count;
-            }
-            var deadline = DateTime.UtcNow + s_wait;
-            while (true)
-            {
-                lock (gate)
-                {
-                    if (results.Skip(from).Any(result => result.Match && result.EntityCount == expected))
-                    {
-                        return;
-                    }
-                }
-                if (DateTime.UtcNow > deadline)
-                {
-                    throw new TimeoutException($"{s_wait.TotalSeconds} 秒以内に、ランタイムのエンティティ数が {expected} で digest が一致しなかった: {what}");
-                }
-                await Task.Delay(50);
-            }
-        }
-
-        await ExpectCountAsync(1, "最初の同期");
+        await ExpectCountAsync(results, gate, 1, "最初の同期");
 
         var stack = new UndoStack();
         var menu = new CreateMenuViewModel(scene, new SelectionService(), stack, schema);
-        menu.Create(EntityTemplates.Get("Cube"), null);
-        await ExpectCountAsync(2, "作成");
+        menu.Create(EntityTemplates.Get(template), null);
+        await ExpectCountAsync(results, gate, countAfterCreate, "作成");
         stack.Undo();
-        await ExpectCountAsync(1, "Undo");
+        await ExpectCountAsync(results, gate, 1, "Undo");
         stack.Redo();
-        await ExpectCountAsync(2, "Redo");
+        await ExpectCountAsync(results, gate, countAfterCreate, "Redo");
         Assert.Equal(SyncState.Synced, session.State);
+    }
+
+    // 操作のあとに届いた DigestResult だけを見る（古い結果を数えない）。
+    private static async Task ExpectCountAsync(List<DigestResult> results, Lock gate, int expected, string what)
+    {
+        int from;
+        lock (gate)
+        {
+            from = results.Count;
+        }
+        var deadline = DateTime.UtcNow + s_wait;
+        while (true)
+        {
+            lock (gate)
+            {
+                if (results.Skip(from).Any(result => result.Match && result.EntityCount == expected))
+                {
+                    return;
+                }
+            }
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException($"{s_wait.TotalSeconds} 秒以内に、ランタイムのエンティティ数が {expected} で digest が一致しなかった: {what}");
+            }
+            await Task.Delay(50);
+        }
     }
 }

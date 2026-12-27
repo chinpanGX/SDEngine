@@ -40,6 +40,7 @@ namespace SDEngine::App
     {
         RenderExtractContext& context = GetRenderExtractContext();
         context.models = nullptr;
+        context.fonts = nullptr;
         context.volume_profiles = nullptr;
         context.scene = {};
     }
@@ -86,6 +87,7 @@ namespace SDEngine::App
                 asset_folders.push_back(relative.generic_string());
             }
             scene.asset_registry.Scan(*scene.project_directory, asset_folders);
+            scene.font_library.emplace(scene.asset_registry, *scene.project_directory);
             LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
                                 scene.project_directory->generic_string()));
             scene.prefab_source = Asset::MakePrefabTextSource(scene.asset_registry, *scene.project_directory);
@@ -307,6 +309,7 @@ namespace SDEngine::App
             render.scene_view.emplace(*graphics.device, *graphics.heap, *graphics.frames, scene.asset_registry,
                                       *scene.project_directory);
             GetRenderExtractContext().models = &render.scene_view->library;
+            GetRenderExtractContext().fonts = scene.font_library ? &*scene.font_library : nullptr;
             view_tools.gizmo_models = &render.scene_view->library;
             GetRenderExtractContext().scene.ambient = {0.25f, 0.27f, 0.32f};
         }

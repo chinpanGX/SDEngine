@@ -166,11 +166,13 @@ namespace SDEngine::RenderHardwareInterface
         void CopyStencilToReadback(Texture& depth, uint32_t x, uint32_t y, const ReadbackBuffer& readback);
         // buffer の offset から、footprint の並びでテクスチャの 1 つのサブリソースへ写す。buffer はアップロード用で、
         // offset は 512 バイトの境目。テクスチャは自動でコピー先の状態にする。
+        // x と y は、写す先の左上のテクセル。テクスチャの一部だけを書き換えるときに使う。
         void CopyBufferToTexture(const Buffer& buffer, uint64_t offset, Texture& texture, uint32_t subresource,
-                                 const SubresourceFootprint& footprint);
+                                 const SubresourceFootprint& footprint, uint32_t x = 0, uint32_t y = 0);
         // アップロードのリングの allocation（offset が 512 バイトの境目）から、同じように写す。
         void CopyUploadToTexture(const UploadRingBuffer& ring, const UploadAllocation& allocation, Texture& texture,
-                                 uint32_t subresource, const SubresourceFootprint& footprint);
+                                 uint32_t subresource, const SubresourceFootprint& footprint, uint32_t x = 0,
+                                 uint32_t y = 0);
 
         // DEFAULT ヒープのバッファ dst（作ったまま、1 回目の書き込み）へ、size バイト写し、シェーダから読む状態にする。
         // src は、アップロード用のバッファ（srcOffset から）か、リングの allocation。

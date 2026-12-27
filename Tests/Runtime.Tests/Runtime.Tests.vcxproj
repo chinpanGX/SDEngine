@@ -126,6 +126,9 @@
     <ClCompile Include="Asset\MeshCompareTests.cpp" />
     <ClCompile Include="Asset\TextureImportTests.cpp" />
     <ClCompile Include="Asset\TextureReloaderTests.cpp" />
+    <ClCompile Include="Asset\FontLibraryTests.cpp" />
+    <ClCompile Include="Asset\GlyphSdfTests.cpp" />
+    <ClCompile Include="Asset\TextLayoutTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
     <ClCompile Include="Common\BurleyReference.cpp" />
     <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
@@ -221,6 +224,7 @@
     <ClCompile Include="RenderPipeline\EditorOverlayTests.cpp" />
     <ClCompile Include="RenderPipeline\IdBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
+    <ClCompile Include="RenderPipeline\GlyphAtlasTests.cpp" />
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Audio\AudioEngineTests.cpp" />
     <ClCompile Include="Audio\AudioDeviceTests.cpp" />
@@ -301,7 +305,11 @@
     <ClCompile Include="EditorLink\ViewOptionsTests.cpp" />
     <ClCompile Include="EditorLink\PickingTests.cpp" />
     <ClCompile Include="EditorLink\GizmoControllerTests.cpp" />
+    <ClCompile Include="EditorLink\UiGizmoControllerTests.cpp" />
+    <ClCompile Include="EditorLink\UiPickingTests.cpp" />
+    <ClCompile Include="EditorLink\UiRectDragTests.cpp" />
     <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
+    <ClCompile Include="Runtime\UiGlyphSceneTests.cpp" />
     <ClCompile Include="Runtime\EmitScriptSchemaTests.cpp" />
     <ClCompile Include="Runtime\CommandLineTests.cpp" />
     <ClCompile Include="Runtime\CommandLineTableTests.cpp" />
@@ -380,6 +388,12 @@
     <ClCompile Include="Demo\DemoSceneTests.cpp" />
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
     <ClCompile Include="Scene\CameraBrainTests.cpp" />
+    <ClCompile Include="Scene\UiLayoutTests.cpp" />
+    <ClCompile Include="RenderPipeline\UiGeometryTests.cpp" />
+    <ClCompile Include="RenderPipeline\UiRendererTests.cpp" />
+    <ClCompile Include="RenderPipeline\UiTextRenderTests.cpp" />
+    <ClCompile Include="Scene\UiImageTests.cpp" />
+    <ClCompile Include="Scene\UiTextTests.cpp" />
     <ClCompile Include="Scene\CameraMotionTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
@@ -446,6 +460,8 @@
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
+    <ClCompile Include="Runtime\UiExtractTests.cpp" />
+    <ClCompile Include="Runtime\UiTextCacheTests.cpp" />
     <ClCompile Include="Runtime\TestSponzaSceneTests.cpp" />
     <!-- Runtime.exe のモデルの表と、描画データの取り出し（FR-ECS-04）。CommandLine.cpp と同じく、同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\ModelLibrary.cpp">
@@ -456,6 +472,12 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\UiTextCache.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\UiExtractSystem.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <!-- Runtime.exe の Volume の入力の組み立て。CommandLine.cpp と同じく、同じソースをコンパイルする -->
@@ -472,6 +494,7 @@
     <ClInclude Include="Asset\VrmTestHelpers.h" />
     <ClInclude Include="RenderPipeline\PathTracerTestScene.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
+    <ClInclude Include="EditorLink\UiSceneFixture.h" />
     <ClInclude Include="Common\RaytracingSupport.h" />
     <ClInclude Include="Common\OrbitReference.h" />
     <ClInclude Include="Common\ChildProcess.h" />
@@ -529,6 +552,7 @@
     <ScreenSpaceShader Include="$(SDRoot)Runtime/Shaders/ScreenSpace/*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
     <DebugShader Include="$(SDRoot)Runtime/Shaders/Debug/*.hlsl" />
+    <UiShader Include="$(SDRoot)Runtime/Shaders/UI/*.hlsl;$(SDRoot)Runtime/Shaders/UI/*.hlsli" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
@@ -543,6 +567,7 @@
     <Copy SourceFiles="@(UpscaleShader)" DestinationFolder="$(OutDir)Shaders/Upscale" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ScreenSpaceShader)" DestinationFolder="$(OutDir)Shaders/ScreenSpace" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(DebugShader)" DestinationFolder="$(OutDir)Shaders/Debug" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(UiShader)" DestinationFolder="$(OutDir)Shaders/UI" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>

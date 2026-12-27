@@ -25,6 +25,7 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCache.h"
 #include "RenderPipeline/RenderView.h"
+#include "RenderPipeline/UI/GlyphAtlas.h"
 #include "RenderPipeline/Toon/ToonDrawList.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
@@ -47,6 +48,7 @@ namespace SDEngine::RenderPipeline
     class DeferredSurfaceCache;
     struct ViewRenderState;
     struct PostProcessViewState;
+    class UiRenderer;
     class ExposureState;
 }
 
@@ -107,6 +109,21 @@ namespace SDEngine::RenderPipeline
         void Render(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
                     std::span<const GpuModel> models, MaterialCache& materials, RenderGraph::TextureHandle output,
                     const VolumeStack* volume_stack = nullptr, ViewRenderState* view_state = nullptr);
+
+        // カメラの無いビューに、黒い背景と view.ui だけを描く。view の width、height（アップスケール中は
+        // output_width、output_height）が描く大きさ。view.depth と view.camera は使わない。view.temporal_history が
+        // あれば、履歴を捨てる（カメラが戻ったフレームで、古い履歴を使わないため）。volume_stack は HDR 出力の
+        // 基準白の出どころで、nullptr なら Render と同じ既定の Volume を使う。呼ぶ場所の決まりは Render と同じ。
+        void RenderUiOnly(RenderGraph::RenderGraph& graph, const RenderView& view, MaterialCache& materials,
+                          RenderGraph::TextureHandle output, const VolumeStack* volume_stack = nullptr,
+                          ViewRenderState* view_state = nullptr);
+
+        // view.ui の Text が使う字を用意する。1 フレームに 1 回、どのビューの Render と RenderUiOnly よりも前に、
+        // FrameResources::BeginFrame と EndFrame のあいだで呼ぶ。UI が無いフレームでも呼ぶ。
+        // All は、字がそろうまで待つ（画像を撮るとき）。失敗しても、文字が描かれないだけで続けられる。
+        [[nodiscard]] Result<void> PrepareUiGlyphs(const UiDrawList& list, GlyphWait wait);
+        // 用意した字を全部捨てる。次の PrepareUiGlyphs で作り直す。
+        void ClearUiGlyphs();
 
         // 追加のビュー（Game View）の状態を作る。Render の view_state に渡す。渡さない（nullptr）Render は、
         // Create が作った最初のビュー（Scene View、ヘッドレス）の状態を使う。ビューを作るときに 1 回だけ呼ぶ。
@@ -217,6 +234,8 @@ namespace SDEngine::RenderPipeline
         PostProcessViewState* active_post = nullptr;
         std::unique_ptr<VolumeStack> default_volume;
         std::unique_ptr<SkinningPass> skinning;
+        // ゲーム内 UI を重ねる。data.root を参照するので、data より後に宣言して先に壊す。
+        std::unique_ptr<UiRenderer> ui_renderer;
         ToonDrawList toon_list;
         // シーンの Volume をカメラの位置でブレンドする（空気遠近を掛けるかの判定に使う）。
         VolumeManager scene_volume_manager;

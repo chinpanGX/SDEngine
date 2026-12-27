@@ -11,12 +11,16 @@ namespace SDEngine::RenderPipeline
 {
     class VolumeStack;
 
-    // PP のパスを URP の順に足す: Exposure、Bloom、LUT の焼き、Uber、Color Lookup、Final。
+    // PP のパスを URP の順に足す: Exposure、Bloom、LUT の焼き、Uber、Color Lookup。
     // LUT の焼きのパスは、VolumeStack のハッシュが変わったフレームだけ足す（AddColorGradingLutPass）。
-    // scene_color は HDR の Scene Color、output は Rgba8Unorm か Rgba8UnormSrgb。
+    // scene_color は HDR の Scene Color。Final は足さない。UI を重ねるかで形が変わるので、呼ぶ側が
+    // state.final_input を読む Final（FinalPass.h）を足す。
     void AddPostProcessPasses(RenderGraph::RenderGraph& graph, const VolumeStack& stack, PostProcessViewState& state,
                               uint32_t width, uint32_t height, float camera_ev100, bool dither,
-                              RenderGraph::TextureHandle scene_color, RenderGraph::TextureHandle output);
+                              RenderGraph::TextureHandle scene_color);
+
+    // HDR 出力の基準白と範囲（Tonemapping の paper_white、min_nits、max_nits）を constants に入れる。
+    void FillOutputConstants(const VolumeStack& stack, FinalConstants& constants);
 
     namespace PostProcessPass
     {

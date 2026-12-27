@@ -16,6 +16,7 @@
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/Messages.h"
 #include "EditorLink/SelectionBounds.h"
+#include "EditorLink/UiHandleDrag.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 
@@ -123,9 +124,10 @@ namespace SDEngine::EditorLink
         [[nodiscard]] GizmoScreenPoints GetScreenPoints(const RenderPipeline::Camera& camera, uint32_t width,
                                                         uint32_t height);
 
+        // ImGuizmo のドラッグか、UI のつまみのドラッグが動いている。
         [[nodiscard]] bool IsDragging() const noexcept
         {
-            return this->drag.dragging;
+            return this->drag.dragging || this->ui_drag.IsDragging();
         }
         // 今のドラッグ（なければ、最後のドラッグ）の番号。1 から。
         [[nodiscard]] int32_t GetSession() const noexcept
@@ -141,6 +143,17 @@ namespace SDEngine::EditorLink
         void DrawGizmo(const RenderPipeline::Camera& camera, uint32_t width, uint32_t height);
 
       private:
+        // 選択とツールから決まる、今の出し方。
+        enum class GizmoMode : uint8_t
+        {
+            // 何も出さない（Hand、根の Canvas、UI を含む複数の選択）。
+            Hidden,
+            // ImGuizmo のギズモ。
+            Transform,
+            // UI のつまみ（Move で、UI を 1 つだけ選んだとき）。
+            UiHandles,
+        };
+        [[nodiscard]] GizmoMode SelectMode(Scene::Scene& scene) const;
         // 対象（target_set）から、ギズモの行列（Pivot か Center の位置と、Local のときの向き）を作る。
         [[nodiscard]] Matrix4x4 ComputeGizmoMatrix(Scene::Scene& scene);
         // 今のギズモの行列。出ていなければ false（Hand ツール、対象が無い）。
@@ -168,5 +181,7 @@ namespace SDEngine::EditorLink
         GizmoInput input;
         GizmoTargets target_set;
         GizmoDrag drag;
+        // UI のつまみのドラッグ。session の番号は、drag.session を共有して 1 つの連番にする。
+        UiHandleDrag ui_drag;
     };
 }

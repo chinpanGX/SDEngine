@@ -15,7 +15,8 @@ public sealed class CreateEntityCommandTests
     public static TheoryData<string> Keys()
     {
         var data = new TheoryData<string>();
-        foreach (var template in EntityTemplates.All)
+        // Canvas も一緒に作る項目は、EntityCreatorTests で見る。
+        foreach (var template in EntityTemplates.All.Where(template => !template.NeedsCanvas))
         {
             data.Add(template.Key);
         }

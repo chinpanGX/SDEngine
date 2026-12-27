@@ -182,6 +182,12 @@
     <ClCompile Include="ModelData.cpp" />
     <ClCompile Include="TextureImporter.cpp" />
     <ClCompile Include="TextureReloader.cpp" />
+    <ClCompile Include="Font\DirectWriteInternal.cpp" />
+    <ClCompile Include="Font\FontFace.cpp" />
+    <ClCompile Include="Font\FontLibrary.cpp" />
+    <ClCompile Include="Font\GlyphRunCollector.cpp" />
+    <ClCompile Include="Font\GlyphSdf.cpp" />
+    <ClCompile Include="Font\TextLayout.cpp" />
     <ClInclude Include="GltfImporter.h" />
     <ClInclude Include="GltfInternal.h" />
     <ClInclude Include="Vrm\VrmImporter.h" />
@@ -205,6 +211,12 @@
     <ClInclude Include="TextureImage.h" />
     <ClInclude Include="TextureImporter.h" />
     <ClInclude Include="TextureReloader.h" />
+    <ClInclude Include="Font\DirectWriteInternal.h" />
+    <ClInclude Include="Font\FontFace.h" />
+    <ClInclude Include="Font\FontLibrary.h" />
+    <ClInclude Include="Font\GlyphRunCollector.h" />
+    <ClInclude Include="Font\GlyphSdf.h" />
+    <ClInclude Include="Font\TextLayout.h" />
   </ItemGroup>
   <ItemGroup>
     <!-- ufbx（FBX の読み込み。D-ENG-16）。単一ファイルの C ライブラリ。C としてビルドし、警告は出さない設定にする -->

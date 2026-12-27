@@ -17,15 +17,28 @@ namespace SDEngine.Editor.Core.SceneView;
 /// </summary>
 public sealed class GizmoSession : IDisposable
 {
-    private static readonly string[] s_transformFields = ["localPosition", "localRotation", "localScale"];
+    // ドラッグで変わるフィールド。Default は、エディタのデータの形が違うときに読む値（型付きの窓口の既定値と同じ）。
+    private static readonly FieldDef[] s_transformFields =
+    [
+        new("localPosition", [0, 0, 0]), new("localRotation", [0, 0, 0, 1]), new("localScale", [1, 1, 1]),
+    ];
+
+    // Pivot は、つまみのドラッグでは変わらないので入れない。
+    private static readonly FieldDef[] s_rectFields =
+    [
+        new(RectTransformView.AnchorMinField, [0.5f, 0.5f]), new(RectTransformView.AnchorMaxField, [0.5f, 0.5f]),
+        new(RectTransformView.AnchoredPositionField, [0, 0]), new(RectTransformView.SizeDeltaField, [100, 100]),
+    ];
+
+    private static readonly float[] s_unreadable = [];
 
     private readonly SceneDocument _document;
     private readonly UndoStack _stack;
     private readonly IRuntimeChannel _channel;
     private readonly Action<bool>? _onDraggingChanged;
-    private readonly List<EntityId> _targets = [];
-    private readonly Dictionary<EntityId, TransformValues> _expected = [];
-    private readonly List<EntityId> _ignoredTargets = [];
+    private readonly List<Target> _targets = [];
+    private readonly Dictionary<Target, float[][]> _expected = [];
+    private readonly List<Target> _ignoredTargets = [];
     private UndoTransaction? _transaction;
     private int _session;
     private int? _ignoredSession;
@@ -33,7 +46,16 @@ public sealed class GizmoSession : IDisposable
     private bool _open;
     private RuntimeConnectionManager? _manager;
 
-    private readonly record struct TransformValues(System.Numerics.Vector3 Position, System.Numerics.Quaternion Rotation, System.Numerics.Vector3 Scale);
+    private sealed record FieldDef(string Name, float[] Default);
+
+    /// <summary>ドラッグの対象のコンポーネント 1 つ。Transform と Rect Transform を、同じ処理に通すための形。</summary>
+    private readonly record struct Target(EntityId Id, string TypeName)
+    {
+        public FieldDef[] Fields => TypeName == RectTransformView.TypeName ? s_rectFields : s_transformFields;
+    }
+
+    /// <summary>メッセージの 1 件。Values は、<see cref="Target.Fields"/> と同じ並び。</summary>
+    private readonly record struct State(string Guid, string TypeName, JsonNode?[] Values);
 
     /// <param name="document">エディタのデータ。</param>
     /// <param name="stack">Undo の履歴。</param>
@@ -92,23 +114,26 @@ public sealed class GizmoSession : IDisposable
         UndoTransaction transaction;
         try
         {
-            transaction = _stack.BeginTransaction(message.Tool switch
-            {
-                GizmoTool.Rotate => "Rotate",
-                GizmoTool.Scale => "Scale",
-                _ => "Move",
-            });
+            // UI のつまみは、位置と大きさをまとめて変えるので、ツールの名前にしない。
+            transaction = _stack.BeginTransaction(message.Entities.Count == 0 && message.Rects.Count > 0
+                ? "Rect Transform"
+                : message.Tool switch
+                {
+                    GizmoTool.Rotate => "Rotate",
+                    GizmoTool.Scale => "Scale",
+                    _ => "Move",
+                });
         }
         catch (InvalidOperationException)
         {
             // 別のドラッグ（Inspector のスライダーなど）が履歴を使っている。このセッションの Update と End は無視する。
             // ただしランタイムは先に動かしているので、End と Cancel でエディタの値を送って戻す。
             _ignoredSession = message.Session;
-            foreach (var state in message.Entities)
+            foreach (var state in States(message.Entities, message.Rects))
             {
-                if (EntityId.TryParse(state.Guid, out var ignoredId) && _document.Find(ignoredId)?.FindComponent(TransformView.TypeName) is not null)
+                if (EntityId.TryParse(state.Guid, out var ignoredId) && _document.Find(ignoredId)?.FindComponent(state.TypeName) is not null)
                 {
-                    _ignoredTargets.Add(ignoredId);
+                    _ignoredTargets.Add(new Target(ignoredId, state.TypeName));
                 }
             }
             return;
@@ -118,20 +143,17 @@ public sealed class GizmoSession : IDisposable
         _targets.Clear();
         _expected.Clear();
         _stale = false;
-        foreach (var state in message.Entities)
+        foreach (var state in States(message.Entities, message.Rects))
         {
-            if (EntityId.TryParse(state.Guid, out var id) && _document.Find(id)?.FindComponent(TransformView.TypeName) is { } component)
+            if (EntityId.TryParse(state.Guid, out var id) && _document.Find(id)?.FindComponent(state.TypeName) is { } component)
             {
-                _targets.Add(id);
+                var target = new Target(id, state.TypeName);
+                _targets.Add(target);
                 // ランタイムの開始の値がエディタの今の値と違うなら（未確定の入力が、このドラッグの開始のあとに確定したなど）、
                 // エディタの値が正なので、このセッションは反映しない（エディタの確定値が正）。
-                var current = new TransformView(component);
-                if (ViewCameraState.ReadVector3(state.LocalPosition) is { } p
-                    && ViewCameraState.ReadQuaternion(state.LocalRotation) is { } r
-                    && ViewCameraState.ReadVector3(state.LocalScale) is { } sc
-                    && current.LocalPosition == p && current.LocalRotation == r && current.LocalScale == sc)
+                if (ReadMessage(target, state) is { } values && Same(ReadDocument(target, component), values))
                 {
-                    _expected[id] = new TransformValues(p, r, sc);
+                    _expected[target] = values;
                 }
                 else
                 {
@@ -150,7 +172,7 @@ public sealed class GizmoSession : IDisposable
         {
             return;
         }
-        Apply(message.Entities);
+        Apply(States(message.Entities, message.Rects));
     }
 
     /// <summary>ドラッグの終了。最後の値を入れて Undo を 1 項目積み、確定の値をランタイムへ送る。</summary>
@@ -164,7 +186,7 @@ public sealed class GizmoSession : IDisposable
         {
             return;
         }
-        Apply(message.Entities);
+        Apply(States(message.Entities, message.Rects));
         var targets = _targets.ToArray();
         Close(rollBack: false);
         SendCurrentValues(targets);
@@ -208,7 +230,7 @@ public sealed class GizmoSession : IDisposable
         }
     }
 
-    private void Apply(IReadOnlyList<GizmoEntityState> states)
+    private void Apply(IEnumerable<State> states)
     {
         if (_transaction is null || _stale)
         {
@@ -218,35 +240,93 @@ public sealed class GizmoSession : IDisposable
         using var scope = _document.BeginRuntimeOriginChange();
         foreach (var state in states)
         {
-            if (!EntityId.TryParse(state.Guid, out var id) || !_targets.Contains(id)
-                || ViewCameraState.ReadVector3(state.LocalPosition) is not { } position
-                || ViewCameraState.ReadQuaternion(state.LocalRotation) is not { } rotation
-                || ViewCameraState.ReadVector3(state.LocalScale) is not { } scale)
+            if (!EntityId.TryParse(state.Guid, out var id))
             {
                 continue;
             }
-            // 値が変わらないなら、コマンドにしない（動かさずに終わったドラッグが、何もしない Undo を積まないため）。
-            var current = new TransformView(_document.Find(id)!.FindComponent(TransformView.TypeName)!);
-            // 途中でエディタの値が外から変わったら（Inspector の確定など）、エディタの値が正。これ以降は反映しない。
-            if (_expected.TryGetValue(id, out var expected)
-                && (current.LocalPosition != expected.Position || current.LocalRotation != expected.Rotation || current.LocalScale != expected.Scale))
+            var target = new Target(id, state.TypeName);
+            if (!_targets.Contains(target) || ReadMessage(target, state) is not { } values)
+            {
+                continue;
+            }
+            // ドラッグの途中で対象が消えたら（エンティティや親の削除）、戻す先が無い。これ以降は反映しない。
+            if (_document.Find(id)?.FindComponent(state.TypeName) is not { } component)
             {
                 _stale = true;
                 return;
             }
-            if (current.LocalPosition == position && current.LocalRotation == rotation && current.LocalScale == scale)
+            var current = ReadDocument(target, component);
+            // 途中でエディタの値が外から変わったら（Inspector の確定など）、エディタの値が正。これ以降は反映しない。
+            if (_expected.TryGetValue(target, out var expected) && !Same(current, expected))
+            {
+                _stale = true;
+                return;
+            }
+            // 値が変わらないなら、コマンドにしない（動かさずに終わったドラッグが、何もしない Undo を積まないため）。
+            if (Same(current, values))
             {
                 continue;
             }
-            _transaction.Apply(SetFieldsCommand.Create(
-                _document,
-                id,
-                TransformView.TypeName,
-                ("localPosition", Write(position.X, position.Y, position.Z)),
-                ("localRotation", Write(rotation.X, rotation.Y, rotation.Z, rotation.W)),
-                ("localScale", Write(scale.X, scale.Y, scale.Z))));
-            _expected[id] = new TransformValues(position, rotation, scale);
+            var fields = target.Fields;
+            var changes = new (string Path, JsonNode? Value)[fields.Length];
+            for (var index = 0; index < fields.Length; index++)
+            {
+                changes[index] = (fields[index].Name, Write(values[index]));
+            }
+            _transaction.Apply(SetFieldsCommand.Create(_document, id, state.TypeName, changes));
+            _expected[target] = values;
         }
+    }
+
+    private static IEnumerable<State> States(IReadOnlyList<GizmoEntityState> entities, IReadOnlyList<GizmoRectState> rects)
+    {
+        foreach (var entity in entities)
+        {
+            yield return new State(entity.Guid, TransformView.TypeName, [entity.LocalPosition, entity.LocalRotation, entity.LocalScale]);
+        }
+        foreach (var rect in rects)
+        {
+            yield return new State(rect.Guid, RectTransformView.TypeName, [rect.AnchorMin, rect.AnchorMax, rect.AnchoredPosition, rect.SizeDelta]);
+        }
+    }
+
+    /// <summary>メッセージの値。どれかのフィールドの形が違えば null（その 1 件を読み飛ばす）。</summary>
+    private static float[][]? ReadMessage(Target target, State state)
+    {
+        var fields = target.Fields;
+        var values = new float[fields.Length][];
+        for (var index = 0; index < fields.Length; index++)
+        {
+            values[index] = JsonVectors.Read(state.Values[index], fields[index].Default.Length, s_unreadable);
+            if (ReferenceEquals(values[index], s_unreadable))
+            {
+                return null;
+            }
+        }
+        return values;
+    }
+
+    private static float[][] ReadDocument(Target target, ComponentData component)
+    {
+        var fields = target.Fields;
+        var values = new float[fields.Length][];
+        for (var index = 0; index < fields.Length; index++)
+        {
+            values[index] = JsonVectors.Read(component.Get(fields[index].Name), fields[index].Default.Length, fields[index].Default);
+        }
+        return values;
+    }
+
+    private static bool Same(float[][] left, float[][] right)
+    {
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].AsSpan().SequenceEqual(right[index]))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void Close(bool rollBack)
@@ -270,14 +350,14 @@ public sealed class GizmoSession : IDisposable
         _onDraggingChanged?.Invoke(false);
     }
 
-    private void SendCurrentValues(IReadOnlyList<EntityId> targets)
+    private void SendCurrentValues(IReadOnlyList<Target> targets)
     {
         var changes = new List<SceneChange>();
-        foreach (var id in targets)
+        foreach (var target in targets)
         {
-            if (_document.Find(id)?.FindComponent(TransformView.TypeName) is not null)
+            if (_document.Find(target.Id)?.FindComponent(target.TypeName) is not null)
             {
-                changes.Add(new FieldsChanged(id, TransformView.TypeName, s_transformFields));
+                changes.Add(new FieldsChanged(target.Id, target.TypeName, [.. target.Fields.Select(field => field.Name)]));
             }
         }
         if (EditCommandBuilder.Build(_document, changes) is { } envelope)

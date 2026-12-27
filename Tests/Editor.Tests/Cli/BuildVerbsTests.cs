@@ -17,6 +17,7 @@ public sealed class BuildVerbsTests : IDisposable
         "Runtime.exe", "SDEngine.dll", "dxcompiler.dll", "dxil.dll", "WinPixEventRuntime.dll",
         "D3D12/D3D12Core.dll", "Shaders/Triangle.hlsl", "Shaders/PostProcess/Uber.hlsl",
         "Resources/PostProcess/FilmGrain/Thin1.png", "Fonts/MaterialSymbolsOutlined.ttf",
+        "Resources/Fonts/NotoSansJP-Regular.ttf", "Resources/Fonts/NotoSansJP-OFL.txt",
     ];
 
     private static readonly string[] s_otherFiles =
@@ -29,6 +30,7 @@ public sealed class BuildVerbsTests : IDisposable
 
     private static readonly string[] s_projectFiles =
     [
+        "Assets/Fonts/Title.otf", "Assets/Fonts/Title.otf.meta",
         "Assets/Health.cpp", "Assets/Scenes/main.scene", "Assets/Scenes/main.scene.meta",
         "Assets/Tests/GameTests.asmdef", "Assets/Tests/HealthTests.cpp",
     ];
@@ -47,6 +49,8 @@ public sealed class BuildVerbsTests : IDisposable
             File.WriteAllText(path, file);
         }
         _project.Write("Health.cpp", "int Health() { return 1; }\n");
+        _project.Write("Fonts/Title.otf", "font\n");
+        _project.Write("Fonts/Title.otf.meta", "meta\n");
         _project.Write("Scenes/main.scene", "scene\n");
         _project.Write("Scenes/main.scene.meta", "meta\n");
         _project.Write("Tests/GameTests.asmdef", """{ "testAssembly": true }""");
@@ -184,7 +188,7 @@ public sealed class BuildVerbsTests : IDisposable
 
         Assert.True(result.ExitCode == 0, result.Error);
         Assert.True((bool)JsonNode.Parse(result.Output)!["ok"]!);
-        AssertPackage([.. s_gameFiles, Scene, Scene + ".meta", "player.json"]);
+        AssertPackage([.. s_gameFiles, "Assets/Fonts/Title.otf", "Assets/Fonts/Title.otf.meta", Scene, Scene + ".meta", "player.json"]);
     }
 
     [Fact]
