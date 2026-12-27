@@ -151,8 +151,23 @@ public sealed class EditorBuildSettingsTests : IDisposable
         Assert.Empty(_failed);
     }
 
-    [Fact]
-    public void Rewritten_list_does_not_reload_the_project()
+    // 置き換えの保存を、本物の監視が知らせる並びで送る（一時ファイルを書き、一覧を消して作り直す）。
+    private void RaiseListReplaced()
+    {
+        var list = _files.Full(ListPath);
+        var temporary = list + ".tmp";
+        _source.Raise(
+            new FileChange(temporary, FileChangeKind.Created),
+            new FileChange(temporary, FileChangeKind.Changed),
+            new FileChange(temporary, FileChangeKind.Deleted),
+            new FileChange(list, FileChangeKind.Deleted),
+            new FileChange(list, FileChangeKind.Created));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Rewritten_list_does_not_reload_the_project(bool replaced)
     {
         WriteList(Row("Assets/Scenes/A.scene"));
         using var watcher = new AssetWatcher(_files.Database, _source);
@@ -161,11 +176,34 @@ public sealed class EditorBuildSettingsTests : IDisposable
         EditorBuildSettingsPaths.Attach(_files.Database, watcher.Ledger, _failed.Add);
 
         Assert.True(_files.Database.Rename("Assets/Scenes/A.scene", "Boss").Succeeded);
-        _source.Raise(new FileChange(_files.Full(ListPath), FileChangeKind.Created), new FileChange(_files.Full(ListPath), FileChangeKind.Changed));
+        if (replaced)
+        {
+            RaiseListReplaced();
+        }
+        else
+        {
+            _source.Raise(new FileChange(_files.Full(ListPath), FileChangeKind.Created), new FileChange(_files.Full(ListPath), FileChangeKind.Changed));
+        }
 
         Assert.Equal("Assets/Scenes/Boss.scene", Assert.Single(ReadList()).Path);
         Assert.Equal(0, assetsChanged);
         Assert.Equal(0, watcher.RefreshCount);
+    }
+
+    [Fact]
+    public void Rewritten_list_does_not_ask_about_unsaved_edits()
+    {
+        using var rig = new ReloadRig(this, ReloadChoice.LoadFromFile);
+        _undo.Execute(EditorBuildSettingsCommands.SetEnabled(rig.Document, 0, false));
+        EditorBuildSettingsPaths.Attach(_files.Database, rig.Ledger, _failed.Add);
+
+        Assert.True(_files.Database.Rename("Assets/Scenes/A.scene", "Boss").Succeeded);
+        RaiseListReplaced();
+
+        Assert.Equal(0, rig.AskCount);
+        Assert.Equal("Assets/Scenes/Boss.scene", Assert.Single(ReadList()).Path);
+        Assert.False(rig.Document.Scenes[0].Enabled);
+        Assert.True(rig.Document.IsDirty);
     }
 
     [Fact]
@@ -320,6 +358,8 @@ public sealed class EditorBuildSettingsTests : IDisposable
         }
 
         public EditorBuildSettingsDocument Document { get; }
+
+        public OwnWriteLedger Ledger => _watcher.Ledger;
 
         public int AskCount { get; private set; }
 
