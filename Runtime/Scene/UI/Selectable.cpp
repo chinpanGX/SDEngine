@@ -7,6 +7,7 @@
 #include "Scene/Scene.h"
 #include "Scene/UI/Button.h"
 #include "Scene/UI/SelectableState.h"
+#include "Scene/UI/Toggle.h"
 #include "Scene/UI/UiGraphicTint.h"
 
 namespace SDEngine::Scene
@@ -14,17 +15,18 @@ namespace SDEngine::Scene
     SDENGINE_RUNTIME_ONLY_COMPONENT(SelectableState, ClassId::Script)
     SDENGINE_RUNTIME_ONLY_COMPONENT(UiGraphicTint, ClassId::Script)
 
+    namespace
+    {
+        template <typename T> [[nodiscard]] const SelectableSettings* FindEnabled(Entity entity)
+        {
+            return entity.Has<T>() && entity.Read<T>().enabled ? &entity.Read<T>() : nullptr;
+        }
+    }
+
     const SelectableSettings* FindSelectable(Entity entity)
     {
-        if (entity.Has<Button>())
-        {
-            const Button& button = entity.Read<Button>();
-            if (button.enabled)
-            {
-                return &button;
-            }
-        }
-        return nullptr;
+        const SelectableSettings* button = FindEnabled<Button>(entity);
+        return button != nullptr ? button : FindEnabled<Toggle>(entity);
     }
 
     Guid FindSelectableAncestor(Scene& scene, const Guid& entity)

@@ -388,6 +388,7 @@
     <ClCompile Include="Scene\CameraBrainTests.cpp" />
     <ClCompile Include="Scene\UiLayoutTests.cpp" />
     <ClCompile Include="Scene\UiButtonTests.cpp" />
+    <ClCompile Include="Scene\UiToggleTests.cpp" />
     <ClCompile Include="Scene\UiPointerTests.cpp" />
     <ClCompile Include="RenderPipeline\UiGeometryTests.cpp" />
     <ClCompile Include="RenderPipeline\UiRendererTests.cpp" />

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "f7afef5aa958bf3d",
+  "schemaHash": "4bb91971ee668883",
   "builtinAssets": {
     "assets": [
       {
@@ -1034,6 +1034,144 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Text"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "interactable"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "targetGraphic",
+          "ref": {
+            "kind": "entity"
+          }
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "normalColor"
+        },
+        {
+          "default": [
+            0.913098991,
+            0.913098991,
+            0.913098991,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "highlightedColor"
+        },
+        {
+          "default": [
+            0.577579975,
+            0.577579975,
+            0.577579975,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "pressedColor"
+        },
+        {
+          "default": [
+            0.577579975,
+            0.577579975,
+            0.577579975,
+            0.501960993
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "disabledColor"
+        },
+        {
+          "default": 0.100000001,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "fadeDuration"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isOn"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "graphic",
+          "ref": {
+            "kind": "entity"
+          }
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "group",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "ToggleGroup"
+            ]
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Toggle"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "allowSwitchOff"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ToggleGroup"
     },
     {
       "category": "Transform",

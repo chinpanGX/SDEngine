@@ -67,5 +67,7 @@
   "scene_view_handle": {"x": 413, "y": 233, "width": 7, "height": 7},
   "scene_view_canvas_outline": {"x": 100, "y": 24, "width": 100, "height": 6},
   "scene_view_anchor": {"x": 32, "y": 341, "width": 8, "height": 8},
-  "button": {"x": 230, "y": 140, "width": 180, "height": 80}
+  "button": {"x": 230, "y": 140, "width": 180, "height": 80},
+  "toggle_mark": {"x": 300, "y": 160, "width": 40, "height": 40},
+  "toggle_background": {"x": 272, "y": 140, "width": 14, "height": 80}
 }

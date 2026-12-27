@@ -1,0 +1,12 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/toggle.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/toggle.on.scene"}
+  ],
+  "responses": [
+    {"region": "toggle_mark", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "toggle_background", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"}
+  ]
+}

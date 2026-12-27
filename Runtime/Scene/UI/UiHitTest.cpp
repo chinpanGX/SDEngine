@@ -7,6 +7,7 @@
 #include "Scene/Scene.h"
 #include "Scene/UI/Image.h"
 #include "Scene/UI/Text.h"
+#include "Scene/UI/UiGraphicTint.h"
 
 namespace SDEngine::Scene
 {
@@ -18,6 +19,11 @@ namespace SDEngine::Scene
         // 四角の全体で判定する。色のアルファと中身（字、塗り）は見ない。
         [[nodiscard]] bool IsRaycastTarget(const Entity& entity)
         {
+            // 描かれない要素は、奥の UI をさえぎらない。
+            if (entity.Has<UiGraphicTint>() && entity.Read<UiGraphicTint>().is_hidden)
+            {
+                return false;
+            }
             if (entity.Has<Image>())
             {
                 const Image& image = entity.Read<Image>();
