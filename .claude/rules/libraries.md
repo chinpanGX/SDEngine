@@ -44,7 +44,9 @@ paths:
 | ImGuizmo | `External/ImGuizmo` | master の 105e4fd | 2026-11-21 | ギズモ（D-ENG-08） | RenderPipeline で `ImGuizmo.cpp` をビルドする（D-ENG-52。警告は出さない設定）。新しいタグが無いので、コミットで固定した |
 | rapidyaml | `External/rapidyaml` | v0.16.0 | 2026-11-21 | YAML を読む: `.meta`（D-ENG-14）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） | `Asset` が `.cpp` をビルドする（同梱の c4core を含む） |
 | NVIDIA FLIP（LDR-FLIP） | `External/flip` | v1.6 の 7967578 | 2026-11-29 | 画像比較の CLI の FLIP の平均（`Core/ImageCompare` の `ComputeFlipMean()`。アップスケーラの選択 FR-RND-08。D-GI-11、D-PH-37）。BSD-3-Clause（`LICENSE`。2026-11-23 に確かめた）。テストの期待値 `Tests/Data/Flip/expected.json` は、固定したコミットの `src/tests/test.py` の `expected_ldr_mean` を写した（FR-RND-08 の決めたこと 8） | ヘッダだけ（`src/cpp/FLIP.h`）。公式のリポジトリ https://github.com/NVlabs/flip にタグが無いので、コミットで固定した |
+| Jolt Physics | `External/JoltPhysics` | v5.7.0 | 2026-12-28 | 物理（D-PHY-01）。MIT（`LICENSE`。2026-12-28 に確かめた） | `Physics` が `Jolt/` の `.cpp` 153 個を全部ビルドする（警告は出さない設定。Debug だけ `JPH_DEBUG` を定義する） |
 
+- **Jolt Physics のヘッダの場所は、`Cpp.Common.props` に書かない。** `Runtime/Physics/Physics.vcxproj` だけに書く。ほかの層が Jolt を include すると、ビルドが失敗する。Jolt を include してよいのは、`Runtime/Physics` の `.cpp` だけ（`Tests/Check-JoltInclude.ps1`）。配るエディタの一式が、`Runtime/` の全部の `.h` を含むため。
 - 「`.cpp` のビルドは未設定」のものは、ヘッダの場所だけを `Cpp.Common.props` に通してある。`.cpp` をどのプロジェクトでビルドするかは、そのライブラリを使う機能を作るときに決める。決めたら、この表を書き換える。
 - **rapidyaml は、エラーを例外でしか受けられない**（`RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS` を定義してある）。rapidyaml を呼ぶ関数の中だけで、`try` / `catch` する。捕まえたエラーは、戻り値に変えて返す（[coding-style.md](coding-style.md) の例外の項。D-ENG-14、D-ENG-24）。
 

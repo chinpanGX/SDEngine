@@ -31,3 +31,6 @@
 [submodule "External/flip"]
 	path = External/flip
 	url = https://github.com/NVlabs/flip
+[submodule "External/JoltPhysics"]
+	path = External/JoltPhysics
+	url = https://github.com/jrouwe/JoltPhysics

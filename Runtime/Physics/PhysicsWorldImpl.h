@@ -1,0 +1,192 @@
+#pragma once
+
+// Jolt の型を持つ。このヘッダは Jolt を include しない。読む .cpp が、先に Jolt のヘッダを include する。
+// Jolt を読むファイルを、この層の .cpp だけにするため。
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <vector>
+
+#include "Physics/JoltRuntime.h"
+#include "Physics/PhysicsWorld.h"
+
+namespace SDEngine::Physics
+{
+    inline constexpr uint32_t LAYER_COUNT = 32;
+    // ObjectLayer の下の 6 ビットに入れる値。0〜31 はレイヤー。1 つの体に違うレイヤーの形が混ざるときは 32。
+    inline constexpr JPH::ObjectLayer MIXED_LAYER = 32;
+    inline constexpr JPH::ObjectLayer LAYER_MASK = 0x3f;
+    // 動く体（Jolt の Dynamic と Kinematic）の印。
+    inline constexpr JPH::ObjectLayer MOVING_FLAG = 0x40;
+
+    using LayerMatrix = std::array<uint32_t, LAYER_COUNT>;
+
+    [[nodiscard]] inline bool LayersCollide(const LayerMatrix& matrix, uint32_t a, uint32_t b)
+    {
+        return ((matrix[a] >> b) & 1u) != 0 && ((matrix[b] >> a) & 1u) != 0;
+    }
+
+    [[nodiscard]] inline JPH::Vec3 ToJolt(const Vector3& value)
+    {
+        return JPH::Vec3(value.x, value.y, value.z);
+    }
+
+    [[nodiscard]] inline Vector3 FromJolt(JPH::Vec3Arg value)
+    {
+        return {value.GetX(), value.GetY(), value.GetZ()};
+    }
+
+    [[nodiscard]] inline bool IsFinite(const Vector3& value)
+    {
+        return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+    }
+
+    [[nodiscard]] inline bool IsFinite(const Quaternion& value)
+    {
+        return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z) && std::isfinite(value.w);
+    }
+
+    // 長さが 1 でない回転を、長さで割る。全部が 0 なら、回転なしにする。描くときの Transform の扱いに合わせるため。
+    [[nodiscard]] JPH::Quat ToNormalizedJolt(const Quaternion& rotation);
+
+    // 動かない体と動く体の 2 つに分ける。32 のレイヤーごとには分けない。
+    class BroadPhaseLayers final : public JPH::BroadPhaseLayerInterface
+    {
+      public:
+        JPH::uint GetNumBroadPhaseLayers() const override
+        {
+            return 2;
+        }
+
+        JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer layer) const override
+        {
+            return JPH::BroadPhaseLayer(static_cast<JPH::BroadPhaseLayer::Type>((layer & MOVING_FLAG) != 0 ? 1 : 0));
+        }
+    };
+
+    // 動かない体どうしは調べない。
+    class ObjectVersusBroadPhaseFilter final : public JPH::ObjectVsBroadPhaseLayerFilter
+    {
+      public:
+        bool ShouldCollide(JPH::ObjectLayer layer, JPH::BroadPhaseLayer broad_phase_layer) const override
+        {
+            return (layer & MOVING_FLAG) != 0 || broad_phase_layer == JPH::BroadPhaseLayer(1);
+        }
+    };
+
+    class ObjectPairFilter final : public JPH::ObjectLayerPairFilter
+    {
+      public:
+        explicit ObjectPairFilter(const LayerMatrix& matrix) : matrix(matrix)
+        {
+        }
+
+        bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override
+        {
+            if (((a | b) & MOVING_FLAG) == 0)
+            {
+                return false;
+            }
+            const uint32_t layer_a = a & LAYER_MASK;
+            const uint32_t layer_b = b & LAYER_MASK;
+            // レイヤーが混ざる体は、いったん通す。形ごとの判定で分ける。
+            if (layer_a == MIXED_LAYER || layer_b == MIXED_LAYER)
+            {
+                return true;
+            }
+            return LayersCollide(this->matrix, layer_a, layer_b);
+        }
+
+      private:
+        const LayerMatrix& matrix;
+    };
+
+    // 末端の形の UserData は「レイヤー + 1」。0 は、形をまとめる形。
+    class ShapePairFilter final : public JPH::SimShapeFilter
+    {
+      public:
+        explicit ShapePairFilter(const LayerMatrix& matrix) : matrix(matrix)
+        {
+        }
+
+        bool ShouldCollide(const JPH::Body&, const JPH::Shape* shape_a, const JPH::SubShapeID&, const JPH::Body&,
+                           const JPH::Shape* shape_b, const JPH::SubShapeID&) const override
+        {
+            const JPH::uint64 data_a = shape_a->GetUserData();
+            const JPH::uint64 data_b = shape_b->GetUserData();
+            if (data_a == 0 || data_b == 0)
+            {
+                return true;
+            }
+            return LayersCollide(this->matrix, static_cast<uint32_t>(data_a - 1), static_cast<uint32_t>(data_b - 1));
+        }
+
+      private:
+        const LayerMatrix& matrix;
+    };
+
+    class PhysicsWorld::Impl
+    {
+      public:
+        struct CreatedShape
+        {
+            JPH::RefConst<JPH::Shape> shape;
+            // 0〜31 か MIXED_LAYER。
+            JPH::ObjectLayer layer = 0;
+        };
+
+        struct BodyRecord
+        {
+            uint32_t id = 0xffffffffu;
+            // 前に渡された値。違いがあるときだけ体を起こすために持つ。
+            BodyDesc desc;
+        };
+
+        explicit Impl(const PhysicsWorldDesc& desc);
+
+        // レイヤーが 32 以上の形は Check で止める。長さ、position、rotation の誤りは InvalidShape を返す。
+        [[nodiscard]] static Result<CreatedShape, PhysicsError> CreateShape(std::span<const ShapeDesc> shapes);
+        // 位置と回転の 6 つを全部固定した体は、Static にする。Jolt は、自由度 0 の動く体を受けないため。
+        [[nodiscard]] static JPH::EMotionType GetJoltMotionType(const BodyDesc& desc);
+        [[nodiscard]] static JPH::ObjectLayer MakeObjectLayer(JPH::ObjectLayer layer, JPH::EMotionType motion_type);
+        // Freeze Rotation が 1 軸か 2 軸のとき、固定した軸（体のローカル）の成分を消す。
+        [[nodiscard]] static JPH::Vec3 RemoveFrozenAngularVelocity(const BodyDesc& desc, JPH::QuatArg rotation,
+                                                                   JPH::Vec3Arg angular_velocity);
+
+        // 動き方、減衰、重力、速い物の判定、質量、固定を体に入れる。
+        void ApplyMotion(const JPH::BodyID& id, const BodyDesc& desc);
+        // 質量と固定を入れ直す。形の変更と質量の変更は、逆慣性を上書きするため。
+        static void ApplyMass(JPH::Body& body, const BodyDesc& desc);
+
+        // 無効な値は Check で止める。
+        [[nodiscard]] JPH::BodyID Resolve(BodyId body) const;
+        [[nodiscard]] JPH::Body& GetBody(const JPH::BodyID& id) const;
+        // 箱を少し広げて、中の眠った体を起こす。Jolt
+        // は、体を消したときと動かない体を移したときに、周りを起こさないため。
+        void WakeAround(JPH::AABox box);
+        void WakeAllMoving();
+        [[nodiscard]] PhysicsError ReportBodyLimit();
+        void ReportStepErrors(JPH::EPhysicsUpdateError errors);
+
+        // physics_system が使うものは、physics_system より先に作り、あとに壊す。
+        StepAllocationCache step_cache;
+        // Jolt の型は整列が大きいので、ヒープに置く。この型の中に置くと、詰め物の警告が出る。
+        std::unique_ptr<JPH::TempAllocatorImplWithMallocFallback> temp_allocator;
+        std::unique_ptr<JPH::JobSystemSingleThreaded> job_system;
+        LayerMatrix matrix;
+        BroadPhaseLayers broad_phase_layers;
+        ObjectVersusBroadPhaseFilter object_versus_broad_phase_filter;
+        ObjectPairFilter object_pair_filter;
+        ShapePairFilter shape_pair_filter;
+        std::unique_ptr<JPH::PhysicsSystem> physics_system;
+        // 体の番号（BodyID の index）で引く。
+        std::vector<BodyRecord> records;
+        uint32_t max_bodies = 0;
+        // 上限のエラーは、種類ごとに 1 回だけログに出す。毎刻み出すと、文字列の確保が続くため。
+        bool is_body_limit_reported = false;
+        uint32_t reported_step_errors = 0;
+    };
+}

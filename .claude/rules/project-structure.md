@@ -42,6 +42,7 @@ Runtime/                      C++。層の役割は §3
   RenderHardwareInterface/
   RenderGraph/
   Asset/
+  Physics/                   物理。Jolt Physics を包む。Jolt のヘッダを読むのは、ここの .cpp だけ
   Scene/
   RenderPipeline/
   EditorLink/
@@ -109,6 +110,7 @@ flowchart TD
         RP["RenderPipeline"]
         SC["Scene"]
         AS["Asset"]
+        PH["Physics"]
         RG["RenderGraph"]
         RenderHardwareInterface["RenderHardwareInterface"]
         CORE["Core"]
@@ -122,6 +124,7 @@ flowchart TD
     end
     RT --> DLL
     DLL --> EL
+    DLL --> PH
     EL --> RP
     EL --> SC
     RP --> RG
@@ -130,6 +133,7 @@ flowchart TD
     RenderHardwareInterface --> CORE
     SC --> AS
     AS --> CORE
+    PH --> CORE
     HUB --> ED
     HUB --> EC
     ED --> EC
@@ -144,6 +148,7 @@ flowchart TD
 | RenderHardwareInterface | D3D12 の薄いラッパー（デバイス、キュー、bindless、D3D12MA、DXR） | Core |
 | RenderGraph | パスをどう実行するか。依存、バリア、一時リソース、GPU タイマ | RenderHardwareInterface |
 | Asset | アセットの管理。GUID と `.meta`、glTF・DDS・PNG・シェーダ・YAML（`.meta`、シーン、アセットの本体）の読み込み、ホットリロード。CPU 側のデータだけを返す | Core |
+| Physics | 物理の世界。Jolt Physics を包む。形（箱、球、カプセル）を作る、体を足す、消す、1 刻み進める、体の位置と速度を読み書きする。Jolt のヘッダを読むのは、この層の `.cpp` だけ（`Tests/Check-JoltInclude.ps1` が検査する）。計算は、呼んだスレッドだけで行う | Core |
 | Scene | 1 つのシーンの実行時の中身。ECS の world（EnTT）とコンポーネント（`Volume` を含む）。Asset が返したシーンの CPU のデータから world を作る | Asset、Core |
 | RenderPipeline | 何を描くか。パスの並び、Volume（`VolumeParameter`、`VolumeProfile`、`VolumeManager` など）、Renderer Feature、Surface Cache GI、ポストプロセス、ImGui と ImGuizmo のビルド。アセットの GPU への転送 | RenderGraph、RenderHardwareInterface、Asset |
 | EditorLink | エディタとつなぐランタイム側。通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作 | Scene、RenderPipeline、RenderGraph、Asset、Core |
