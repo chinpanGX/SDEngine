@@ -59,10 +59,10 @@ namespace SDEngine::Scene
                 const std::optional<Entity> found = FindToggleGroup(scene, entity);
                 return found && found->GetGuid() == group.GetGuid();
             };
-            int member_count = 0;
-            int on_count = 0;
-            int was_on_count = 0;
-            int newly_on_count = 0;
+            uint32_t member_count = 0;
+            uint32_t on_count = 0;
+            uint32_t was_on_count = 0;
+            uint32_t newly_on_count = 0;
             scene.ForEach<Toggle>([&](Entity entity) {
                 if (!is_member(entity))
                 {
@@ -71,9 +71,9 @@ namespace SDEngine::Scene
                 const bool is_on = entity.Read<Toggle>().is_on;
                 const bool was_on = WasOn(entity);
                 ++member_count;
-                on_count += is_on ? 1 : 0;
-                was_on_count += was_on ? 1 : 0;
-                newly_on_count += is_on && !was_on ? 1 : 0;
+                on_count += is_on ? 1u : 0u;
+                was_on_count += was_on ? 1u : 0u;
+                newly_on_count += is_on && !was_on ? 1u : 0u;
             });
 
             if (on_count >= 2)

@@ -162,9 +162,9 @@ namespace
             this->runner->Run(this->ui.scene, this->controller.BeginFrame(), FRAME_SECONDS, &this->play_input);
         }
 
-        void RunFrames(int count)
+        void RunFrames(uint32_t count)
         {
-            for (int frame = 0; frame < count; ++frame)
+            for (uint32_t frame = 0; frame < count; ++frame)
             {
                 this->RunFrame();
             }
@@ -305,7 +305,7 @@ TEST_CASE("ui toggle: hidden mark is not drawn")
     {
         CAPTURE(is_on);
         SetOn(a, is_on);
-        for (int frame = 0; frame < 3; ++frame)
+        for (uint32_t frame = 0; frame < 3; ++frame)
         {
             CAPTURE(frame);
             fixture.RunFrame();
@@ -325,7 +325,7 @@ TEST_CASE("ui toggle: disabled toggle keeps the mark in sync")
     {
         CAPTURE(is_on);
         SetOn(a, is_on);
-        for (int frame = 0; frame < 2; ++frame)
+        for (uint32_t frame = 0; frame < 2; ++frame)
         {
             CAPTURE(frame);
             fixture.RunFrame();
@@ -477,9 +477,9 @@ TEST_CASE("ui toggle: several newly on keep the first")
     // 初めにオンの番号と、スクリプトがオンにする 2 つ。残るのは、2 つのうち Hierarchy で前のもの。
     struct Case
     {
-        int initial;
-        int first;
-        int second;
+        uint32_t initial;
+        uint32_t first;
+        uint32_t second;
     };
     for (const Case& test : {Case{2, 0, 1}, Case{0, 1, 2}})
     {
@@ -494,7 +494,7 @@ TEST_CASE("ui toggle: several newly on keep the first")
             SetOn(toggles[test.first], true);
             SetOn(toggles[test.second], true);
         });
-        for (int index = 0; index < 3; ++index)
+        for (uint32_t index = 0; index < 3; ++index)
         {
             CAPTURE(index);
             CHECK(IsOn(toggles[index]) == (index == test.first));
@@ -614,7 +614,7 @@ TEST_CASE("ui toggle: pause keeps the edit until a step")
         CHECK_FALSE(WasChangedByUser(a));
         CHECK_FALSE(WasChangedByUser(c));
     };
-    for (int frame = 0; frame < 2; ++frame)
+    for (uint32_t frame = 0; frame < 2; ++frame)
     {
         fixture.RunFrame();
         check_not_reported();
@@ -622,7 +622,7 @@ TEST_CASE("ui toggle: pause keeps the edit until a step")
 
     fixture.controller.SetState(PlayState::Paused);
     SetOn(c, true);
-    for (int frame = 0; frame < 2; ++frame)
+    for (uint32_t frame = 0; frame < 2; ++frame)
     {
         CAPTURE(frame);
         fixture.RunFrame();
