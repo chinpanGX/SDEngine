@@ -43,6 +43,7 @@ namespace SDEngine::Scene
         std::array<std::vector<SystemDesc>, FRAME_TIMING_COUNT> stages;
     };
 
-    // 段階ごとに、前後の指定で並べる。指定で決まらない順番は名前の辞書順にする（登録順は使わない）。
+    // 段階ごとに、前後の指定で並べる。指定で決まらない順番は、runs_first
+    // のあるものを先にし、その中を名前の辞書順にする（登録順は使わない）。
     [[nodiscard]] Result<SystemSchedule, ScheduleError> BuildSchedule(std::span<const SystemDesc> systems);
 }

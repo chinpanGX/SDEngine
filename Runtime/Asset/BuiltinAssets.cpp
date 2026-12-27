@@ -2,9 +2,11 @@
 #include "Asset/BuiltinAssets.h"
 
 #include <array>
+#include <string>
 
 #include "Asset/BuiltinPrimitives.h"
 #include "Core/Assert.h"
+#include "Core/ResourceDirectory.h"
 
 namespace SDEngine::Asset
 {
@@ -18,7 +20,7 @@ namespace SDEngine::Asset
         // Unity の内蔵のフォントの fileID に合わせた。ほかの内蔵アセットと重ならなければよい。
         constexpr int64_t DEFAULT_FONT_FILE_ID = 10102;
 
-        constexpr std::array<BuiltinAssetInfo, 6> ASSETS = {{
+        constexpr std::array<BuiltinAssetInfo, 7> ASSETS = {{
             {.name = "Cube", .kind = BuiltinAssetKind::Mesh, .file_id = 10202},
             {.name = "Sphere", .kind = BuiltinAssetKind::Mesh, .file_id = 10207},
             {.name = "Plane", .kind = BuiltinAssetKind::Mesh, .file_id = 10209},
@@ -26,6 +28,8 @@ namespace SDEngine::Asset
             // Unity の Shader の fileID（4800000）。Material の m_Shader が指す内蔵の Lit。
             {.name = "LitShader", .kind = BuiltinAssetKind::Shader, .file_id = 4800000},
             {.name = "DefaultFont", .kind = BuiltinAssetKind::Font, .file_id = DEFAULT_FONT_FILE_ID},
+            // ゲーム内 UI の既定の画像（角の丸い四角）。ファイルは、同梱するデータの UI/ にある。
+            {.name = "RoundedRect", .kind = BuiltinAssetKind::Texture, .file_id = 10905},
         }};
 
         std::string_view ToString(BuiltinAssetKind kind)
@@ -40,6 +44,8 @@ namespace SDEngine::Asset
                 return "Shader";
             case BuiltinAssetKind::Font:
                 return "Font";
+            case BuiltinAssetKind::Texture:
+                return "Texture";
             }
             return "Mesh";
         }
@@ -97,13 +103,29 @@ namespace SDEngine::Asset
         return AssetRef{.guid = GetGuid().GetGuid(), .file_id = DEFAULT_FONT_FILE_ID};
     }
 
+    std::optional<std::filesystem::path> BuiltinAssets::GetTexturePath(const AssetGuid& guid, int64_t file_id)
+    {
+        const auto asset = Find(guid, file_id);
+        if (!asset || asset->kind != BuiltinAssetKind::Texture)
+        {
+            return std::nullopt;
+        }
+        const std::filesystem::path directory = GetResourceDirectory();
+        if (directory.empty())
+        {
+            return std::nullopt;
+        }
+        return directory / "UI" / (std::string(asset->name) + ".png");
+    }
+
     ModelData BuiltinAssets::CreateModelData()
     {
         ModelData model;
         for (const BuiltinAssetInfo& asset : ASSETS)
         {
-            // シェーダとフォントは、モデルの中身ではない。
-            if (asset.kind == BuiltinAssetKind::Shader || asset.kind == BuiltinAssetKind::Font)
+            // シェーダとフォントと画像は、モデルの中身ではない。
+            if (asset.kind == BuiltinAssetKind::Shader || asset.kind == BuiltinAssetKind::Font ||
+                asset.kind == BuiltinAssetKind::Texture)
             {
                 continue;
             }

@@ -27,4 +27,7 @@ public static class BuiltinAssets
 
     /// <summary>Font。</summary>
     public static readonly AssetRef DefaultFont = new(Guid, 10102);
+
+    /// <summary>Texture。</summary>
+    public static readonly AssetRef RoundedRect = new(Guid, 10905);
 }

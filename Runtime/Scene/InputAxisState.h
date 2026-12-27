@@ -52,6 +52,9 @@ namespace SDEngine::Scene
         // 軸の数が変わったときだけ確保する。
         void Update(const PlayInput& input, float delta_seconds);
 
+        // 直前の Update の前の値に戻し、今の input で進め直す（UI がマウスのボタンを隠したあとに、その分を軸から除くため）。
+        void Reapply(const PlayInput& input, float delta_seconds);
+
         // 値をすべて 0 にする（読めないフレームのあとに、前の値から始めないため）。
         void Reset() noexcept;
 
@@ -67,7 +70,12 @@ namespace SDEngine::Scene
             float value = 0.0f;
             // 正と負の両方を押しているときに使う、あとから押した向き（1 か -1）。
             int8_t latest_direction = 1;
+            // 直前の Update の前の値。Reapply が戻す。
+            float previous_value = 0.0f;
+            int8_t previous_direction = 1;
         };
+
+        void Advance(const PlayInput& input, float delta_seconds);
 
         // invert と dead を掛ける前の、平滑化しない値。
         [[nodiscard]] static float GetUnfilteredRawValue(const PlayInput& input, const Asset::InputAxis& axis,
