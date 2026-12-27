@@ -269,6 +269,13 @@ namespace PlayerCheckTests
     if (-not (Test-Path (Join-Path $package 'Resources\PostProcess\FilmGrain\Thin1.png'))) {
         throw '一式に Resources\PostProcess\FilmGrain\Thin1.png が無い'
     }
+    # ゲーム内 UI の既定の画像。ビルドの出力に無ければ、配るエディタの一式にも入らない。
+    foreach ($folder in $BinDir, $package) {
+        $sprite = Get-Item -LiteralPath (Join-Path $folder 'Resources\UI\RoundedRect.png') -ErrorAction Ignore
+        if ($null -eq $sprite -or $sprite.Length -eq 0) {
+            throw "Resources\UI\RoundedRect.png が無いか、空: $folder"
+        }
+    }
     # 読まないことを確かめるために、わざと置く。
     New-Item -ItemType Directory -Force (Join-Path $package 'Library\TestAssemblies') | Out-Null
     Copy-Item $testAssemblies.FullName (Join-Path $package 'Library\TestAssemblies')

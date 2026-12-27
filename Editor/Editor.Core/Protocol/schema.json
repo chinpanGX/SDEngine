@@ -1,5 +1,5 @@
 {
-  "schemaHash": "95fb122eb1bada84",
+  "schemaHash": "0d027beb5036ebdc",
   "builtinAssets": {
     "assets": [
       {
@@ -31,6 +31,11 @@
         "fileID": 10102,
         "kind": "Font",
         "name": "DefaultFont"
+      },
+      {
+        "fileID": 10905,
+        "kind": "Texture",
+        "name": "RoundedRect"
       }
     ],
     "guid": "5d3e0000000000000000000000000001"

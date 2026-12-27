@@ -39,6 +39,7 @@ public class BuiltinAssetsGeneratorTests
             ["DefaultMaterial"] = BuiltinAssets.DefaultMaterial,
             ["LitShader"] = BuiltinAssets.LitShader,
             ["DefaultFont"] = BuiltinAssets.DefaultFont,
+            ["RoundedRect"] = BuiltinAssets.RoundedRect,
         };
         var assets = section["assets"]!.AsArray();
         Assert.Equal(references.Count, assets.Count);

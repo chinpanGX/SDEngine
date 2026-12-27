@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Protocol;
@@ -5,11 +6,22 @@ using SDEngine.Editor.Core.Schema;
 
 namespace SDEngine.Editor.Core.Hierarchy;
 
+/// <summary>作成メニューの項目が一緒に作る子。</summary>
+/// <param name="Key">項目の中だけで使う名前。<see cref="EntityReference"/> が指す。項目の中で重ならないこと。</param>
+public sealed record EntityPart(
+    string Key, string Name, Func<SchemaDocument, IReadOnlyList<ComponentData>> Build, IReadOnlyList<EntityPart> Children);
+
+/// <summary><paramref name="From"/> の部品の <paramref name="Component"/> の <paramref name="Field"/> に、<paramref name="To"/> のエンティティへの参照を入れる。項目自身の Key は <c>""</c>。</summary>
+public sealed record EntityReference(string From, string Component, string Field, string To);
+
 /// <summary>作成メニューの 1 項目が作るエンティティの型: 項目の識別子、作るエンティティの名前、コンポーネントの組を作る関数。</summary>
 /// <param name="IsUi">UI の項目。注視点に置くと Z がずれて Canvas の板から離れるので、位置を入れない。</param>
 /// <param name="NeedsCanvas">Canvas の子孫でないと描かれない項目。親の決め方は <see cref="EntityCreator"/>。</param>
+/// <param name="Children">項目と一緒に作る子。null なら、項目のエンティティだけを作る。</param>
+/// <param name="References">作ったエンティティどうしの参照。発番した ID は <see cref="EntityCreator"/> が入れる。</param>
 public sealed record EntityTemplate(
-    string Key, string Name, Func<SchemaDocument, IReadOnlyList<ComponentData>> Build, bool IsUi = false, bool NeedsCanvas = false);
+    string Key, string Name, Func<SchemaDocument, IReadOnlyList<ComponentData>> Build, bool IsUi = false, bool NeedsCanvas = false,
+    IReadOnlyList<EntityPart>? Children = null, IReadOnlyList<EntityReference>? References = null);
 
 /// <summary>
 /// 項目ごとの名前とコンポーネントの組。名前は Unity と同じ。値は型情報の既定値で、項目の種類を決めるフィールドだけを変える。
@@ -19,6 +31,12 @@ public sealed record EntityTemplate(
 /// </summary>
 public static class EntityTemplates
 {
+    // 操作の部品の文字と印の色（リニア。sRGB の 50）。
+    private const float Dark = 0.031896f;
+    private static readonly Vector2 Zero = Vector2.Zero;
+    private static readonly Vector2 One = Vector2.One;
+    private static readonly Vector2 Half = new(0.5f, 0.5f);
+
     private static readonly IReadOnlyList<EntityTemplate> Templates =
     [
         new("CreateEmpty", "GameObject", schema => Basic(schema, "GameObject")),
@@ -37,6 +55,34 @@ public static class EntityTemplates
         ], IsUi: true),
         new("Image", "Image", schema => [.. Ui(schema, "Image"), ComponentData.CreateDefault(schema, "Image")], IsUi: true, NeedsCanvas: true),
         new("Text", "Text", Text, IsUi: true, NeedsCanvas: true),
+        // 操作の部品の形と大きさは、Unity の既定の部品に合わせた。
+        new("Button", "Button",
+            schema => [.. Rect(schema, "Button", Half, Half, Zero, new(160, 30)), RoundedImage(schema, 1f), ComponentData.CreateDefault(schema, "Button")],
+            IsUi: true, NeedsCanvas: true,
+            Children: [Part("Text", schema => [.. Rect(schema, "Text", Zero, One, Zero, Zero), Label(schema, "Button", centered: true)])],
+            References: [new("", "Button", "targetGraphic", "")]),
+        new("Toggle", "Toggle",
+            schema => [.. Rect(schema, "Toggle", Half, Half, Zero, new(160, 20)), Toggle(schema)],
+            IsUi: true, NeedsCanvas: true,
+            Children:
+            [
+                Part("Background", schema => [.. Rect(schema, "Background", new(0, 1), new(0, 1), new(10, -10), new(20, 20)), RoundedImage(schema, 1f)],
+                    Part("Checkmark", schema => [.. Rect(schema, "Checkmark", Half, Half, Zero, new(12, 12)), RoundedImage(schema, Dark)])),
+                Part("Label", schema => [.. Rect(schema, "Label", Zero, One, new(9, -0.5f), new(-28, -3)), Label(schema, "Toggle", centered: false)]),
+            ],
+            References: [new("", "Toggle", "targetGraphic", "Background"), new("", "Toggle", "graphic", "Checkmark")]),
+        new("Slider", "Slider",
+            schema => [.. Rect(schema, "Slider", Half, Half, Zero, new(160, 20)), ComponentData.CreateDefault(schema, "Slider")],
+            IsUi: true, NeedsCanvas: true,
+            Children:
+            [
+                Part("Background", schema => [.. Rect(schema, "Background", new(0, 0.25f), new(1, 0.75f), Zero, Zero), RoundedImage(schema, 0.2f)]),
+                Part("Fill Area", schema => Rect(schema, "Fill Area", new(0, 0.25f), new(1, 0.75f), new(-5, 0), new(-20, 0)),
+                    Part("Fill", schema => [.. Rect(schema, "Fill", Zero, One, Zero, new(10, 0)), RoundedImage(schema, 1f)])),
+                Part("Handle Slide Area", schema => Rect(schema, "Handle Slide Area", Zero, One, Zero, new(-20, 0)),
+                    Part("Handle", schema => [.. Rect(schema, "Handle", Zero, One, Zero, new(20, 0)), RoundedImage(schema, 1f)])),
+            ],
+            References: [new("", "Slider", "targetGraphic", "Handle"), new("", "Slider", "fillRect", "Fill"), new("", "Slider", "handleRect", "Handle")]),
     ];
 
     public static IReadOnlyList<EntityTemplate> All => Templates;
@@ -90,6 +136,57 @@ public static class EntityTemplates
     private static List<ComponentData> Ui(SchemaDocument schema, string name)
     {
         return [.. Basic(schema, name), ComponentData.CreateDefault(schema, RectTransformView.TypeName)];
+    }
+
+    // 部品の Key は、エンティティの名前と同じにする（項目の中で名前は重ならない）。
+    private static EntityPart Part(string name, Func<SchemaDocument, IReadOnlyList<ComponentData>> build, params EntityPart[] children)
+    {
+        return new EntityPart(name, name, build, children);
+    }
+
+    private static List<ComponentData> Rect(SchemaDocument schema, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 size)
+    {
+        var components = Ui(schema, name);
+        var rect = components[^1];
+        rect.Set(RectTransformView.AnchorMinField, new JsonArray(anchorMin.X, anchorMin.Y));
+        rect.Set(RectTransformView.AnchorMaxField, new JsonArray(anchorMax.X, anchorMax.Y));
+        rect.Set(RectTransformView.AnchoredPositionField, new JsonArray(position.X, position.Y));
+        rect.Set(RectTransformView.SizeDeltaField, new JsonArray(size.X, size.Y));
+        return components;
+    }
+
+    // 既定の画像（角の丸い四角）を Sliced で描く Image。境界を角の半径に合わせるので、小さな四角では円に見える。
+    private static ComponentData RoundedImage(SchemaDocument schema, float gray)
+    {
+        var image = ComponentData.CreateDefault(schema, "Image");
+        image.Set("sprite", BuiltinAssets.RoundedRect.ToJson());
+        image.Set("color", new JsonArray(gray, gray, gray, 1f));
+        image.Set("type", JsonValue.Create("Sliced"));
+        foreach (var border in new[] { "borderLeft", "borderBottom", "borderRight", "borderTop" })
+        {
+            image.Set(border, JsonValue.Create(10f));
+        }
+        return image;
+    }
+
+    private static ComponentData Label(SchemaDocument schema, string content, bool centered)
+    {
+        var text = ComponentData.CreateDefault(schema, "Text");
+        text.Set("text", JsonValue.Create(content));
+        text.Set("color", new JsonArray(Dark, Dark, Dark, 1f));
+        if (centered)
+        {
+            text.Set("horizontalAlignment", JsonValue.Create("Center"));
+            text.Set("verticalAlignment", JsonValue.Create("Middle"));
+        }
+        return text;
+    }
+
+    private static ComponentData Toggle(SchemaDocument schema)
+    {
+        var toggle = ComponentData.CreateDefault(schema, "Toggle");
+        toggle.Set("isOn", JsonValue.Create(true));
+        return toggle;
     }
 
     // 大きさと文字列は Unity と同じ。既定の空の文字列のままだと、作っても画面に何も出ない。

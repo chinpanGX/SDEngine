@@ -303,6 +303,13 @@
       "checkedBy": ""
     },
     {
+      "path": "Runtime/Resources/UI/RoundedRect.png",
+      "source": "自作（Tools/New-UiSprite.ps1 で作った角の丸い四角）",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/Flip/expected.json",
       "source": "https://github.com/NVlabs/flip commit 7967578 (v1.6) の src/tests/test.py の expected_ldr_mean の値だけを書き写した。画像は External/flip/images/ を読む",
       "license": "BSD-3-Clause",
