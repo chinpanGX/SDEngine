@@ -47,6 +47,52 @@ public sealed class LayerCollisionCell : ObservableObject
     }
 }
 
+/// <summary>レイヤーの名前の欄 1 つ。</summary>
+public sealed class LayerNameItem : ObservableObject
+{
+    private readonly PhysicsManagerInspectorViewModel _owner;
+
+    internal LayerNameItem(PhysicsManagerInspectorViewModel owner, int index)
+    {
+        _owner = owner;
+        Index = index;
+    }
+
+    public int Index { get; }
+
+    /// <summary>欄の左の文字。Unity と同じ。</summary>
+    public string Label => (IsReadOnly ? "Builtin Layer " : "User Layer ") + Index;
+
+    /// <summary>組み込みのレイヤーは、名前を変えられない。</summary>
+    public bool IsReadOnly => LayerNames.IsBuiltin(Index);
+
+    /// <summary>前後の空白を除いて入れる。見えない名前を一覧に作らないため。</summary>
+    public string Name
+    {
+        get => IsReadOnly
+            ? TagLayerDefaults.NamedLayers.Single(layer => layer.Index == Index).Name
+            : _owner.Document.Settings.LayerNames[Index];
+        set
+        {
+            var name = value.Trim();
+            if (IsReadOnly || name == Name)
+            {
+                // 欄に残った空白を消す。
+                Refresh();
+                return;
+            }
+            _owner.Set("Change Layer Name", settings => settings.WithLayerName(Index, name));
+        }
+    }
+
+    public string AutomationId => $"Inspector.PhysicsManager.Layer.{Index}";
+
+    internal void Refresh()
+    {
+        OnPropertyChanged(nameof(Name));
+    }
+}
+
 /// <summary>
 /// 物理の設定（<c>PhysicsManager.asset</c>）の Inspector。編集は Undo できるコマンドで行い、ファイルへは保存のときに書く。
 /// </summary>
@@ -58,6 +104,7 @@ public sealed class PhysicsManagerInspectorViewModel : ObservableObject, IDispos
     {
         Document = document;
         _undo = undo;
+        LayerNameItems = [.. Enumerable.Range(0, PhysicsManagerSettings.LayerCount).Select(index => new LayerNameItem(this, index))];
         RebuildMatrix();
         Document.Changed += OnDocumentChanged;
         Document.DirtyChanged += OnDirtyChanged;
@@ -99,6 +146,9 @@ public sealed class PhysicsManagerInspectorViewModel : ObservableObject, IDispos
         }
     }
 
+    /// <summary>レイヤーの名前の欄。いつも 32 個で、作り直さない（フォーカスを保つため）。</summary>
+    public IReadOnlyList<LayerNameItem> LayerNameItems { get; }
+
     /// <summary>名前のあるレイヤー。Unity と同じく、番号の大きい順。</summary>
     public IReadOnlyList<LayerOption> MatrixColumns { get; private set; } = [];
 
@@ -125,11 +175,7 @@ public sealed class PhysicsManagerInspectorViewModel : ObservableObject, IDispos
     // 名前の一覧が同じなら、マスを作り直さない（フォーカスを保つため）。
     private void RebuildMatrix()
     {
-        var names = Document.Settings.LayerNames;
-        var columns = Enumerable.Range(0, names.Length).Reverse()
-            .Where(index => names[index].Length > 0)
-            .Select(index => new LayerOption(index, names[index]))
-            .ToList();
+        var columns = LayerNames.FromSettings(Document.Settings).Reverse().ToList();
         if (columns.SequenceEqual(MatrixColumns))
         {
             foreach (var cell in MatrixRows.SelectMany(row => row.Cells))
@@ -151,6 +197,10 @@ public sealed class PhysicsManagerInspectorViewModel : ObservableObject, IDispos
     private void OnDocumentChanged(object? sender, EventArgs e)
     {
         RebuildMatrix();
+        foreach (var item in LayerNameItems)
+        {
+            item.Refresh();
+        }
         OnPropertyChanged(nameof(GravityX));
         OnPropertyChanged(nameof(GravityY));
         OnPropertyChanged(nameof(GravityZ));

@@ -49,6 +49,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly Func<string, PhysicsManagerAssetDocument?>? _physicsManagerOpener;
     private readonly Func<string, int, MToonMaterialInspectorViewModel?>? _mtoonOpener;
     private readonly PlayValueStore? _playValues;
+    private readonly LayerNames? _layerNames;
     private EntityHeaderViewModel? _header;
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
 
@@ -57,6 +58,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     /// <param name="profiles">開いている Volume Profile の置き場。null のときは、Volume は型情報からの自動表示になる。</param>
     /// <param name="assets">アセット参照の欄が名前と選択リストを引く窓口。null のときは、名前を引けず、選択リストは None だけになる。</param>
     /// <param name="prefabPathOfGuid">Prefab の GUID（32 桁）からプロジェクトのパスを引く。null のときは、Prefab の行の Select を押せない。</param>
+    /// <param name="layerNames">Layer の一覧。null のときは、組み込みの 5 つだけになる。</param>
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
@@ -64,10 +66,16 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null,
         PlayValueStore? playValues = null, Func<string, string?>? prefabPathOfGuid = null,
         PrefabApplyRevert? prefabs = null, Func<string, InputManagerAssetDocument?>? inputManagerOpener = null,
-        Func<string, PhysicsManagerAssetDocument?>? physicsManagerOpener = null)
+        Func<string, PhysicsManagerAssetDocument?>? physicsManagerOpener = null, LayerNames? layerNames = null)
     {
         _inputManagerOpener = inputManagerOpener;
         _physicsManagerOpener = physicsManagerOpener;
+        _layerNames = layerNames;
+        if (_layerNames is not null)
+        {
+            // 欄は選択のたびに作り直すので、欄ごとに購読させず、ここで受けて作り直す。
+            _layerNames.Changed += OnLayerNamesChanged;
+        }
         _prefabPathOfGuid = prefabPathOfGuid;
         _prefabs = prefabs;
         if (_prefabs is not null)
@@ -202,6 +210,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         _selection.Changed -= OnSelectionChanged;
         _scene.Changed -= OnSceneChanged;
+        if (_layerNames is not null)
+        {
+            _layerNames.Changed -= OnLayerNamesChanged;
+        }
         if (_prefabs is not null)
         {
             _prefabs.Changed -= Rebuild;
@@ -398,6 +410,11 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         };
     }
 
+    private void OnLayerNamesChanged(object? sender, EventArgs e)
+    {
+        Rebuild();
+    }
+
     private void Rebuild()
     {
         var oldHeader = _header;
@@ -410,7 +427,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         TargetId = single?.Id;
         IsMultiSelection = ids.Count >= 2;
         MultiSelectionMessage = ids.Count >= 2 ? $"{ids.Count} 個のオブジェクトを選択中。複数の同時編集には対応しない" : null;
-        Header = single is null ? null : new EntityHeaderViewModel(_scene, single.Id, _undo);
+        Header = single is null ? null : new EntityHeaderViewModel(_scene, single.Id, _undo, _layerNames);
         if (single?.PrefabLink is not { } link)
         {
             PrefabHeader = null;
@@ -457,7 +474,8 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
     {
         var context = new ComponentEditContext(
-            _scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues, _prefabs);
+            _scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues, _prefabs,
+            _layerNames);
         return
         [
             .. entity.Components

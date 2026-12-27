@@ -69,6 +69,46 @@ public sealed class PhysicsManagerInspectorViewTests
         });
     });
 
+    [Fact]
+    public void LayerNameFieldsEditTheDocument() => StaTest.Run(() =>
+    {
+        const string LayerPrefix = "Inspector.PhysicsManager.Layer.";
+        ThemeInputPartsTests.EnsureThemedApplication();
+        var schema = SchemaDocument.Load(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"), null);
+        var document = new PhysicsManagerAssetDocument("Assets/Settings/PhysicsManager.asset");
+        var selection = new AssetSelectionService();
+        using var inspector = new InspectorViewModel(
+            new SceneDocument(), new SelectionService(), new UndoStack(), schema, assetSelection: selection,
+            physicsManagerOpener: _ => document);
+        selection.Select("Assets/Settings/PhysicsManager.asset");
+        var panel = new InspectorPanel { DataContext = new InspectorPanelViewModel(inspector) };
+
+        ThemeInputPartsTests.Host(panel, window =>
+        {
+            string HeaderText(string id) =>
+                Descendants<TextBlock>(panel).Single(text => AutomationProperties.GetAutomationId(text) == id).Text;
+            string LabelOf(TextBox box) => ((Grid)box.Parent).Children.OfType<TextBlock>().Single().Text;
+
+            var boxes = Descendants<TextBox>(panel)
+                .Where(box => AutomationProperties.GetAutomationId(box).StartsWith(LayerPrefix, StringComparison.Ordinal))
+                .OrderBy(box => box.TransformToAncestor(window).Transform(default).Y)
+                .ToList();
+            Assert.Equal(Enumerable.Range(0, 32).Select(index => LayerPrefix + index), boxes.Select(AutomationProperties.GetAutomationId));
+            Assert.Equal([0, 1, 2, 4, 5], Enumerable.Range(0, 32).Where(index => boxes[index].IsReadOnly));
+            Assert.Equal(["Default", "TransparentFX", "Ignore Raycast", "Water", "UI"], boxes.Where(box => box.IsReadOnly).Select(box => box.Text));
+            Assert.Equal("Builtin Layer 0", LabelOf(boxes[0]));
+            Assert.Equal("User Layer 6", LabelOf(boxes[6]));
+
+            boxes[6].Text = "Player";
+            boxes[6].GetBindingExpression(TextBox.TextProperty).UpdateSource();
+            window.UpdateLayout();
+
+            Assert.Equal("Player", document.Settings.LayerNames[6]);
+            Assert.Equal("Player", HeaderText(RowPrefix + "6"));
+            Assert.Equal("Player", HeaderText(ColumnPrefix + "6"));
+        });
+    });
+
     private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)

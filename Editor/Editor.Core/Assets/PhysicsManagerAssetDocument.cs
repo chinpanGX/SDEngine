@@ -48,6 +48,12 @@ public sealed record PhysicsManagerSettings
         return this with { LayerCollisionMatrix = matrix.ToImmutable() };
     }
 
+    /// <summary>1 つの番号の名前を変える。組み込みの番号は変えない。</summary>
+    public PhysicsManagerSettings WithLayerName(int index, string name)
+    {
+        return Inspector.LayerNames.IsBuiltin(index) ? this : this with { LayerNames = LayerNames.SetItem(index, name) };
+    }
+
     // ImmutableArray の == は、中身でなく、元の配列が同じかを見る。
     public bool Equals(PhysicsManagerSettings? other)
     {
