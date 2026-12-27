@@ -65,60 +65,68 @@ namespace SDEngine::Asset
         }
 
         // このファイルだけのフォントの集まりを作る。PC に入っているフォントを混ぜないため。
-        HRESULT CreateCollection(IDWriteFactory5& factory, IDWriteFontFile& file,
-                                 ComPtr<IDWriteFontCollection1>& collection)
+        Result<ComPtr<IDWriteFontCollection1>> CreateCollection(IDWriteFactory5& factory, IDWriteFontFile& file)
         {
             ComPtr<IDWriteFontSetBuilder1> builder;
             if (const HRESULT result = factory.CreateFontSetBuilder(&builder); FAILED(result))
             {
-                return result;
+                return std::unexpected(result);
             }
             if (const HRESULT result = builder->AddFontFile(&file); FAILED(result))
             {
-                return result;
+                return std::unexpected(result);
             }
             ComPtr<IDWriteFontSet> font_set;
             if (const HRESULT result = builder->CreateFontSet(&font_set); FAILED(result))
             {
-                return result;
+                return std::unexpected(result);
             }
-            return factory.CreateFontCollectionFromFontSet(font_set.Get(), &collection);
+            ComPtr<IDWriteFontCollection1> collection;
+            if (const HRESULT result = factory.CreateFontCollectionFromFontSet(font_set.Get(), &collection);
+                FAILED(result))
+            {
+                return std::unexpected(result);
+            }
+            return collection;
         }
 
-        HRESULT ReadFamilyName(IDWriteFontFamily& family, std::wstring& name)
+        Result<std::wstring> ReadFamilyName(IDWriteFontFamily& family)
         {
             ComPtr<IDWriteLocalizedStrings> names;
             if (const HRESULT result = family.GetFamilyNames(&names); FAILED(result))
             {
-                return result;
+                return std::unexpected(result);
             }
             if (names->GetCount() == 0)
             {
-                return DWRITE_E_FILEFORMAT;
+                return std::unexpected(DWRITE_E_FILEFORMAT);
             }
             UINT32 length = 0;
             if (const HRESULT result = names->GetStringLength(0, &length); FAILED(result))
             {
-                return result;
+                return std::unexpected(result);
             }
             // GetString は、終端の 0 の分まで書く。
-            name.resize(static_cast<size_t>(length) + 1);
-            const HRESULT result = names->GetString(0, name.data(), length + 1);
+            std::wstring name(static_cast<size_t>(length) + 1, L'\0');
+            if (const HRESULT result = names->GetString(0, name.data(), length + 1); FAILED(result))
+            {
+                return std::unexpected(result);
+            }
             name.resize(length);
-            return result;
+            return name;
         }
 
-        HRESULT FillNative(std::span<const uint8_t> bytes, FontFaceNative& native)
+        Result<std::unique_ptr<FontFaceNative>> FillNative(std::span<const uint8_t> bytes)
         {
             const auto factory = GetDirectWriteFactory();
             if (!factory)
             {
-                return factory.error();
+                return std::unexpected(factory.error());
             }
             const auto file = CreateMemoryFontFile(bytes);
             if (!file)
             {
-                return file.error();
+                return std::unexpected(file.error());
             }
             BOOL is_supported = FALSE;
             DWRITE_FONT_FILE_TYPE file_type = DWRITE_FONT_FILE_TYPE_UNKNOWN;
@@ -127,41 +135,50 @@ namespace SDEngine::Asset
             if (const HRESULT result = (*file)->Analyze(&is_supported, &file_type, &face_type, &face_count);
                 FAILED(result))
             {
-                return result;
+                return std::unexpected(result);
             }
             if (!is_supported)
             {
-                return DWRITE_E_FILEFORMAT;
+                return std::unexpected(DWRITE_E_FILEFORMAT);
             }
-            if (const HRESULT result = CreateCollection(**factory, *file->Get(), native.collection); FAILED(result))
+            auto collection = CreateCollection(**factory, *file->Get());
+            if (!collection)
             {
-                return result;
+                return std::unexpected(collection.error());
             }
-            if (native.collection->GetFontFamilyCount() == 0)
+            auto native = std::make_unique<FontFaceNative>();
+            native->collection = std::move(*collection);
+            if (native->collection->GetFontFamilyCount() == 0)
             {
-                return DWRITE_E_FILEFORMAT;
+                return std::unexpected(DWRITE_E_FILEFORMAT);
             }
             ComPtr<IDWriteFontFamily1> family;
-            if (const HRESULT result = native.collection->GetFontFamily(0, &family); FAILED(result))
+            if (const HRESULT result = native->collection->GetFontFamily(0, &family); FAILED(result))
             {
-                return result;
+                return std::unexpected(result);
             }
-            if (const HRESULT result = ReadFamilyName(*family.Get(), native.family_name); FAILED(result))
+            auto family_name = ReadFamilyName(*family.Get());
+            if (!family_name)
             {
-                return result;
+                return std::unexpected(family_name.error());
             }
+            native->family_name = std::move(*family_name);
             // 太さが何通りもあるファイルでは、標準の太さに一番近いものを使う。
             ComPtr<IDWriteFont> font;
             if (const HRESULT result = family->GetFirstMatchingFont(
                     DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, &font);
                 FAILED(result))
             {
-                return result;
+                return std::unexpected(result);
             }
-            native.weight = font->GetWeight();
-            native.stretch = font->GetStretch();
-            native.style = font->GetStyle();
-            return font->CreateFontFace(&native.face);
+            native->weight = font->GetWeight();
+            native->stretch = font->GetStretch();
+            native->style = font->GetStyle();
+            if (const HRESULT result = font->CreateFontFace(&native->face); FAILED(result))
+            {
+                return std::unexpected(result);
+            }
+            return native;
         }
 
         uint64_t TakeNextId()
@@ -180,13 +197,13 @@ namespace SDEngine::Asset
         {
             return std::unexpected(DWRITE_E_FILEFORMAT);
         }
-        auto native = std::make_unique<FontFaceNative>();
-        if (const HRESULT result = FillNative(bytes, *native); FAILED(result))
+        auto native = FillNative(bytes);
+        if (!native)
         {
-            return std::unexpected(result);
+            return std::unexpected(native.error());
         }
         DWRITE_FONT_METRICS design_metrics = {};
-        native->face->GetMetrics(&design_metrics);
+        (*native)->face->GetMetrics(&design_metrics);
         if (design_metrics.designUnitsPerEm == 0)
         {
             return std::unexpected(DWRITE_E_FILEFORMAT);
@@ -196,7 +213,7 @@ namespace SDEngine::Asset
         // コンストラクタを公開しないので、std::make_shared は使えない。
         std::shared_ptr<FontFace> face(new FontFace());
         face->bytes = std::move(bytes);
-        face->native = std::move(native);
+        face->native = std::move(*native);
         face->metrics = FontMetrics{.ascent = static_cast<float>(design_metrics.ascent) / units_per_em,
                                     .descent = static_cast<float>(design_metrics.descent) / units_per_em,
                                     .line_gap = static_cast<float>(design_metrics.lineGap) / units_per_em};
