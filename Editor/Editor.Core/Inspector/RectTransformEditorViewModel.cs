@@ -190,7 +190,7 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
             rotation = view.LocalRotation;
             scale = view.LocalScale;
         }
-        return RectTransformMath.WithPivot(v, pivot, ParentSize(), rotation, scale);
+        return RectTransformMath.WithPivot(v, Clamp01(pivot), ParentSize(), rotation, scale);
     }
 
     private static Vector2 Clamp01(Vector2 value)

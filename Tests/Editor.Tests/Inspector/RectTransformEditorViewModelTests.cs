@@ -293,6 +293,50 @@ public class RectTransformEditorViewModelTests
     }
 
     [Fact]
+    public void AnchorMinBelowZeroStopsAtZero()
+    {
+        var h = Create(RectTransformFixture.Rect(anchorMin: new Vector2(0.2f, 0.5f)));
+        var parent = UiParentSize.Compute(h.Scene, h.Entity.Id, Screen);
+        var start = h.Values;
+
+        Field(h.Editor.AnchorMin, "X").Commit(-3);
+
+        Assert.Equal(new Vector2(0, 0.5f), h.Values.AnchorMin);
+        Assert.Equal(Half, h.Values.AnchorMax);
+        Assert.Equal(1, h.Undo.UndoCount);
+        AssertNear(RectTransformMath.Min(start, parent), RectTransformMath.Min(h.Values, parent));
+        AssertNear(RectTransformMath.Size(start, parent), RectTransformMath.Size(h.Values, parent));
+    }
+
+    [Fact]
+    public void PivotOutOfRangeStopsAtZeroAndOne()
+    {
+        var h = Create(RectTransformFixture.Rect(anchoredPosition: new Vector2(10, 20), sizeDelta: new Vector2(200, 100)));
+        var parent = UiParentSize.Compute(h.Scene, h.Entity.Id, Screen);
+        var start = h.Values;
+
+        Field(h.Editor.Pivot, "X").Commit(-2);
+
+        Assert.Equal(new Vector2(0, 0.5f), h.Values.Pivot);
+        Assert.Equal(0, Field(h.Editor.Pivot, "X").Value);
+        Assert.Equal(1, h.Undo.UndoCount);
+        AssertNear(RectTransformMath.Min(start, parent), RectTransformMath.Min(h.Values, parent));
+        AssertNear(RectTransformMath.Size(start, parent), RectTransformMath.Size(h.Values, parent));
+
+        Field(h.Editor.Pivot, "Y").Commit(3);
+
+        Assert.Equal(new Vector2(0, 1), h.Values.Pivot);
+        Assert.Equal(1, Field(h.Editor.Pivot, "Y").Value);
+        Assert.Equal(2, h.Undo.UndoCount);
+        AssertNear(RectTransformMath.Min(start, parent), RectTransformMath.Min(h.Values, parent));
+        AssertNear(RectTransformMath.Size(start, parent), RectTransformMath.Size(h.Values, parent));
+
+        h.Undo.Undo();
+        h.Undo.Undo();
+        Assert.Equal(start, h.Values);
+    }
+
+    [Fact]
     public void InvalidNumberIsIgnored()
     {
         var h = Create();
