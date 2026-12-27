@@ -106,7 +106,6 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
     /// <summary>Camera 欄は表示だけ。描くカメラは、Tag が MainCamera のカメラに決まっている。</summary>
     public bool IsCameraSelectable => false;
 
-    /// <summary>Camera 欄の表示。メインカメラの名前。無いときは「なし」。</summary>
     /// <summary>ランタイムから大きさを受け取る前に使う、UI を置く画面の大きさ（px）。</summary>
     public static Vector2 DefaultUiScreenSize { get; } = new(1920, 1080);
 
@@ -116,6 +115,7 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
     /// </summary>
     public Vector2 UiScreenSize { get; private set; } = DefaultUiScreenSize;
 
+    /// <summary>Camera 欄の表示。メインカメラの名前。無いときは「なし」。</summary>
     public string CameraText => _mainCameraName.Length > 0 ? _mainCameraName : NoCameraText;
 
     /// <summary>Res を固定したときは、Aspect は使わないので選べない。</summary>
