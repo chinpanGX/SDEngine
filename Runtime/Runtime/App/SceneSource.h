@@ -20,6 +20,7 @@
 #include "Scene/GamepadPoller.h"
 #include "Scene/PlayController.h"
 #include "Scene/InputAxisSettings.h"
+#include "Scene/PhysicsSettings.h"
 #include "Scene/PlayInput.h"
 #include "Scene/SceneHolder.h"
 #include "Scene/SystemRunner.h"
@@ -55,6 +56,8 @@ namespace SDEngine::App
         // 入力の設定のファイルの変更を受けて、play_input
         // の軸を読み直す。プロジェクトが無いとき、監視を始められないときは空。
         std::unique_ptr<Scene::InputAxisSettingsReloader> input_axes_reloader;
+        // 物理の設定のファイルの変更を受けて、system_runner に渡す。空になるときは、input_axes_reloader と同じ。
+        std::unique_ptr<Scene::PhysicsSettingsReloader> physics_reloader;
     };
 
     // 既定の Volume Profile を、Render Pipeline Asset の今の中身から読み直す。

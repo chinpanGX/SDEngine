@@ -177,6 +177,8 @@
     <ClCompile Include="BuiltinPrimitives.cpp" />
     <ClCompile Include="MaterialLoader.cpp" />
     <ClCompile Include="InputManagerFile.cpp" />
+    <ClCompile Include="PhysicsManagerFile.cpp" />
+    <ClCompile Include="SettingsYaml.cpp" />
     <ClCompile Include="RenderPipelineAssetLoader.cpp" />
     <ClCompile Include="MeshCompare.cpp" />
     <ClCompile Include="ModelData.cpp" />
@@ -199,6 +201,8 @@
     <ClInclude Include="MaterialLoader.h" />
     <ClInclude Include="RenderPipelineAssetDesc.h" />
     <ClInclude Include="InputManagerFile.h" />
+    <ClInclude Include="PhysicsManagerFile.h" />
+    <ClInclude Include="SettingsYaml.h" />
     <ClInclude Include="RenderPipelineAssetLoader.h" />
     <ClInclude Include="MeshCompare.h" />
     <ClInclude Include="ModelData.h" />

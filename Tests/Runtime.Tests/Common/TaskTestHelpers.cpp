@@ -12,6 +12,7 @@ namespace SDEngine::Tests
     {
         scheduler.BeginFrame();
         scheduler.RunTiming(SDEngine::FrameTiming::Initialization);
+        scheduler.RunTiming(SDEngine::FrameTiming::FixedUpdate);
         scheduler.RunTiming(SDEngine::FrameTiming::Simulation);
         scheduler.RunTiming(SDEngine::FrameTiming::Presentation);
     }

@@ -88,6 +88,7 @@
     <ClCompile Include="Transform.cpp" />
     <ClCompile Include="TransformMath.cpp" />
     <ClCompile Include="GameClock.cpp" />
+    <ClCompile Include="FixedStepClock.cpp" />
     <ClCompile Include="PlayController.cpp" />
     <ClCompile Include="CameraBlendMath.cpp" />
     <ClCompile Include="CameraBrain.cpp" />
@@ -99,6 +100,8 @@
     <ClCompile Include="VirtualCameraLookAt.cpp" />
     <ClCompile Include="VirtualCameraOrbit.cpp" />
     <ClCompile Include="InputAxisSettings.cpp" />
+    <ClCompile Include="PhysicsSettings.cpp" />
+    <ClCompile Include="SettingsFileWatcher.cpp" />
     <ClCompile Include="GamepadPoller.cpp" />
     <ClCompile Include="InputAxisState.cpp" />
     <ClCompile Include="Input.cpp" />
@@ -150,6 +153,7 @@
     <ClInclude Include="TransformMath.h" />
     <ClInclude Include="FrameTime.h" />
     <ClInclude Include="GameClock.h" />
+    <ClInclude Include="FixedStepClock.h" />
     <ClInclude Include="PlayController.h" />
     <ClInclude Include="CameraBlendMath.h" />
     <ClInclude Include="CameraBrain.h" />
@@ -163,6 +167,8 @@
     <ClInclude Include="VirtualCameraOrbit.h" />
     <ClInclude Include="PlayInput.h" />
     <ClInclude Include="InputAxisSettings.h" />
+    <ClInclude Include="PhysicsSettings.h" />
+    <ClInclude Include="SettingsFileWatcher.h" />
     <ClInclude Include="GamepadPoller.h" />
     <ClInclude Include="InputAxisState.h" />
     <ClInclude Include="Input.h" />

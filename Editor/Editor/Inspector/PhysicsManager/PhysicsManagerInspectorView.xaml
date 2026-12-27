@@ -1,0 +1,100 @@
+<ResourceDictionary x:Class="SDEngine.Editor.Inspector.PhysicsManager.PhysicsManagerInspectorView"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
+                    xmlns:inspector="clr-namespace:SDEngine.Editor.Core.Inspector;assembly=Editor.Core"
+                    xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector.PhysicsManager;assembly=Editor.Core">
+    <!-- 物理の設定（PhysicsManager.asset）の Inspector。
+         UI 自動化の ID: Inspector.PhysicsManager（全体）、.Title、.Gravity.X から .Z、.FixedTimestep。
+         マスは .Matrix.<小さい番号>.<大きい番号>、行と列の見出しは .Matrix.Row.<番号> と .Matrix.Column.<番号>。色はテーマのキーだけを使う。 -->
+    <ItemsPanelTemplate x:Key="PhysicsMatrixLine">
+        <StackPanel Orientation="Horizontal" />
+    </ItemsPanelTemplate>
+
+    <DataTemplate x:Key="PhysicsMatrixColumn" DataType="{x:Type inspector:LayerOption}">
+        <Grid Width="20">
+            <TextBlock Text="{Binding Name}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Foreground="{DynamicResource SubTextColorBrush}"
+                       AutomationProperties.AutomationId="{Binding Index, StringFormat=Inspector.PhysicsManager.Matrix.Column.{0}}">
+                <TextBlock.LayoutTransform>
+                    <RotateTransform Angle="-90" />
+                </TextBlock.LayoutTransform>
+            </TextBlock>
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:LayerCollisionCell}">
+        <Grid Width="20">
+            <CheckBox IsChecked="{Binding Collides, Mode=TwoWay}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      AutomationProperties.Name="{Binding Name}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:LayerCollisionRow}">
+        <Grid Margin="0,2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="PhysicsMatrixLabel" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Layer.Name}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"
+                       Foreground="{DynamicResource SubTextColorBrush}"
+                       AutomationProperties.AutomationId="{Binding Layer.Index, StringFormat=Inspector.PhysicsManager.Matrix.Row.{0}}" />
+            <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}" ItemsPanel="{StaticResource PhysicsMatrixLine}" Focusable="False" />
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:PhysicsManagerInspectorViewModel}">
+        <StackPanel AutomationProperties.AutomationId="Inspector.PhysicsManager" Grid.IsSharedSizeScope="True">
+            <TextBlock Text="{Binding Title}" Margin="8,8,8,4" FontWeight="SemiBold" AutomationProperties.Name="{Binding Title}"
+                       AutomationProperties.AutomationId="Inspector.PhysicsManager.Title" />
+            <Grid Margin="8,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Gravity" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                <Grid Grid.Column="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="X" Margin="0,0,3,0" VerticalAlignment="Center" Foreground="{DynamicResource SubTextColorBrush}" />
+                    <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}" MinWidth="40"
+                             Text="{Binding GravityX, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
+                             AutomationProperties.Name="Gravity X" AutomationProperties.AutomationId="Inspector.PhysicsManager.Gravity.X" />
+                    <TextBlock Grid.Column="2" Text="Y" Margin="4,0,3,0" VerticalAlignment="Center" Foreground="{DynamicResource SubTextColorBrush}" />
+                    <TextBox Grid.Column="3" Style="{DynamicResource ThemedTextBox}" MinWidth="40"
+                             Text="{Binding GravityY, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
+                             AutomationProperties.Name="Gravity Y" AutomationProperties.AutomationId="Inspector.PhysicsManager.Gravity.Y" />
+                    <TextBlock Grid.Column="4" Text="Z" Margin="4,0,3,0" VerticalAlignment="Center" Foreground="{DynamicResource SubTextColorBrush}" />
+                    <TextBox Grid.Column="5" Style="{DynamicResource ThemedTextBox}" MinWidth="40"
+                             Text="{Binding GravityZ, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
+                             AutomationProperties.Name="Gravity Z" AutomationProperties.AutomationId="Inspector.PhysicsManager.Gravity.Z" />
+                </Grid>
+            </Grid>
+            <Grid Margin="8,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Fixed Timestep" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}"
+                         Text="{Binding FixedTimestep, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
+                         AutomationProperties.Name="Fixed Timestep" AutomationProperties.AutomationId="Inspector.PhysicsManager.FixedTimestep" />
+            </Grid>
+            <TextBlock Text="Layer Collision Matrix" Margin="8,8,8,4" Foreground="{DynamicResource SubTextColorBrush}" />
+            <Grid Margin="8,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="PhysicsMatrixLabel" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding MatrixColumns}" ItemTemplate="{StaticResource PhysicsMatrixColumn}"
+                              ItemsPanel="{StaticResource PhysicsMatrixLine}" Focusable="False" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding MatrixRows}" Focusable="False" Margin="8,2,8,8" />
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

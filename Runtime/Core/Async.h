@@ -447,15 +447,18 @@ namespace SDEngine::Async
     [[nodiscard]] SwitchToMainThreadAwaiter SwitchToMainThread(FrameTiming timing = FrameTiming::Simulation,
                                                                std::stop_token stop_token = {}) noexcept;
 
-    // 今のフレームでその段階をまだ回していなければ同じフレームで、回したあとなら次のフレームで再開する。
+    // 次にその段階を回すときに再開する。FixedUpdate では、同じフレームの次の刻みでも再開する。
+    // FixedUpdate は、停止中、一時停止中、Time Scale 0 の間は回らない。その間は、stop_token で止めても再開しない。
+    // 再生を止めても待ちは残り、次の再生の最初の刻みで再開する。待つ側は、再開したあとにシーンの中身が変わっているとみなす。
     // 名前は Yield にしない（Win32 のマクロとぶつかる）。
     [[nodiscard]] FrameAwaiter WaitForTiming(FrameTiming timing, std::stop_token stop_token = {}) noexcept;
 
-    // 必ず次のフレーム以降の、指定した段階で再開する。
+    // 必ず次のフレーム以降の、指定した段階で再開する。FixedUpdate でも、刻みではなくフレームを数える。
     [[nodiscard]] FrameAwaiter NextFrame(FrameTiming timing = FrameTiming::Simulation,
                                          std::stop_token stop_token = {}) noexcept;
 
     // 呼んだフレームから数えて frame_count 回目の BeginFrame() のあと、指定した段階で再開する。frame_count は 1 以上。
+    // FixedUpdate でも、刻みではなくフレームを数える。
     [[nodiscard]] FrameAwaiter DelayFrame(uint32_t frame_count, FrameTiming timing = FrameTiming::Simulation,
                                           std::stop_token stop_token = {});
 

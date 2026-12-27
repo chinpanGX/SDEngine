@@ -2,11 +2,10 @@
 #include "Scene/InputAxisSettings.h"
 
 #include <format>
-#include <span>
 #include <string>
 
-#include "Core/FileWatcher.h"
 #include "Core/Log.h"
+#include "Scene/SettingsFileWatcher.h"
 
 namespace SDEngine::Scene
 {
@@ -49,7 +48,7 @@ namespace SDEngine::Scene
     Result<std::unique_ptr<InputAxisSettingsReloader>> InputAxisSettingsReloader::Create(
         const std::filesystem::path& project_directory)
     {
-        auto watcher = FileWatcher::Create(project_directory / "Assets");
+        auto watcher = SettingsFileWatcher::Create(project_directory, GetInputManagerAssetPath(project_directory));
         if (!watcher)
         {
             return std::unexpected(watcher.error());
@@ -57,8 +56,6 @@ namespace SDEngine::Scene
         std::unique_ptr<InputAxisSettingsReloader> reloader(new InputAxisSettingsReloader());
         reloader->watcher = std::move(*watcher);
         reloader->project_directory = project_directory;
-        reloader->asset_key =
-            NormalizePathKey(ToUtf8(std::filesystem::absolute(GetInputManagerAssetPath(project_directory))));
         return reloader;
     }
 
@@ -66,17 +63,7 @@ namespace SDEngine::Scene
 
     bool InputAxisSettingsReloader::Update(InputAxisSettings& settings)
     {
-        const std::span<const std::string> changed = this->watcher->TakeChangedPaths();
-        const std::span<const std::string> removed = this->watcher->TakeRemovedPaths();
-        bool touched = false;
-        for (const std::span<const std::string> paths : {changed, removed})
-        {
-            for (const std::string& path : paths)
-            {
-                touched = touched || NormalizePathKey(path) == this->asset_key;
-            }
-        }
-        if (!touched)
+        if (!this->watcher->TakeChanged())
         {
             return false;
         }
