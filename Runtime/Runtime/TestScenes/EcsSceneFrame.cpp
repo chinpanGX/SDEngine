@@ -103,9 +103,20 @@ namespace SDEngine::TestScenes
         {
             this->system_runner->Run(this->scene, playing);
         }
-        if (this->extract.scene.meshes.empty() || !this->extract.scene.camera)
+        const bool has_camera = static_cast<bool>(this->extract.scene.camera);
+        if (this->extract.ui.IsEmpty())
         {
-            LogError("シーンから描くものを取り出せなかった（メッシュかカメラが無い）");
+            if (this->extract.scene.meshes.empty() || !has_camera)
+            {
+                LogError("シーンから描くものを取り出せなかった（メッシュかカメラが無い）");
+                return std::unexpected(E_FAIL);
+            }
+        }
+        // UI だけの絵には、シーンの色、モーションベクトル、後処理の入力が無い。
+        else if (!has_camera && (this->request.capture_motion_vectors || this->request.exposure_report ||
+                                 this->request.indirect_diffuse_frames > 0 || this->frame_statistics))
+        {
+            LogError("カメラが無いので、シーンの絵を読む検査を実行できない");
             return std::unexpected(E_FAIL);
         }
         return {};
@@ -136,6 +147,23 @@ namespace SDEngine::TestScenes
             [output](RenderGraph::RenderGraphContext& context) {
                 context.GetCommandList().ClearRenderTarget(context.GetTexture(output), DEFAULT_CLEAR_COLOR);
             });
+        if (!scene_pointer->camera && !this->extract.ui.IsEmpty())
+        {
+            RenderPipeline::RenderView ui_view;
+            ui_view.width = this->internal_size.x;
+            ui_view.height = this->internal_size.y;
+            if (this->upscaling)
+            {
+                ui_view.output_width = this->width;
+                ui_view.output_height = this->height;
+            }
+            ui_view.ui = &this->extract.ui;
+            // カメラが戻ったときに古い履歴を使わせないため、アンチエイリアスの種類によらず渡す。
+            ui_view.temporal_history = &this->view_history;
+            this->deferred->RenderUiOnly(this->graph, ui_view, *this->material_cache, output);
+            // 深度をクリアしていないので、Editor Overlay と ImGui は足さない。
+            return {};
+        }
         // 描画のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）。
         RenderPipeline::RenderView render_view =
             RenderPipeline::MakeRenderView(*scene_pointer, this->internal_size.x, this->internal_size.y, depth_pointer);
@@ -156,6 +184,7 @@ namespace SDEngine::TestScenes
         render_view.draw_mode = this->request.draw_mode;
         render_view.debug_view_mode = this->request.debug_view_mode;
         render_view.overlay_exposure_histogram = true; // ヘッドレスの最終出力にも重ねる
+        render_view.ui = &this->extract.ui;
         if (this->options.post_process_from_scene_volumes && render_view.camera && scene_pointer->camera)
         {
             const auto& eye = render_view.camera->position;

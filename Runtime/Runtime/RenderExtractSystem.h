@@ -5,6 +5,7 @@
 
 #include "Core/Guid.h"
 #include "RenderPipeline/RenderScene.h"
+#include "RenderPipeline/UI/UiDrawList.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/VolumeInputBuilder.h"
 #include "Scene/System.h"
@@ -28,6 +29,8 @@ namespace SDEngine
         // --editor-overlay）。これらのメッシュに RenderMeshItem::selected
         // を付ける（選択アウトラインの対象）。
         std::vector<Guid> selection;
+        // 出力。UiExtractSystem が毎フレーム作り直す。描く側は、グラフの実行の終わりまで読む。
+        RenderPipeline::UiDrawList ui;
     };
 
     [[nodiscard]] RenderExtractContext& GetRenderExtractContext();

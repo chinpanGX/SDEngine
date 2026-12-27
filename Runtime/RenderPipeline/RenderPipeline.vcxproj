@@ -220,6 +220,9 @@
     <ClCompile Include="GBuffer.cpp" />
     <ClCompile Include="LitMaterial.cpp" />
     <ClCompile Include="MaterialCache.cpp" />
+    <ClCompile Include="UI\UiGeometry.cpp" />
+    <ClCompile Include="UI\UiRenderer.cpp" />
+    <ClCompile Include="DeferredRendererUi.cpp" />
     <ClCompile Include="Passes\DepthPrepass.cpp" />
     <ClCompile Include="Passes\GBufferPass.cpp" />
     <ClCompile Include="Passes\DeferredLightingPass.cpp" />
@@ -275,6 +278,9 @@
     <ClInclude Include="GBufferEncoding.h" />
     <ClInclude Include="LitMaterial.h" />
     <ClInclude Include="MaterialCache.h" />
+    <ClInclude Include="UI\UiDrawList.h" />
+    <ClInclude Include="UI\UiGeometry.h" />
+    <ClInclude Include="UI\UiRenderer.h" />
     <ClInclude Include="RenderView.h" />
     <ClInclude Include="ViewRenderState.h" />
     <ClInclude Include="GameViewLayout.h" />

@@ -17,6 +17,7 @@
 #include "RenderPipeline/PostProcess/Overrides/FilmGrain.h"
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
 #include "RenderPipeline/PostProcess/PostProcessViewState.h"
+#include "RenderPipeline/UI/UiRenderer.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
 namespace SDEngine::RenderPipeline
@@ -46,7 +47,7 @@ namespace SDEngine::RenderPipeline
             }
             const ColorLookup& lookup = stack.Get<ColorLookup>();
             const uint32_t index = LoadOptionalTexture(materials, lookup.texture.value, false);
-            const auto info = materials.GetTextureInfo(lookup.texture.value);
+            const auto info = materials.GetTextureInfo(lookup.texture.value, false);
             if (index == 0 || !info || !IsValidLookupTexture(*info))
             {
                 if (!state.lookup_warned)
@@ -123,10 +124,23 @@ namespace SDEngine::RenderPipeline
         this->active_post->background_depth = d.targets.depth;
         this->active_post->taa_inputs.motion_vectors = d.targets.motion_vectors;
         this->active_post->taa_inputs.depth = d.targets.depth;
-        this->active_post->fxaa = SelectFinalPassFeatures(view).fxaa;
+        const FinalPassFeatures features = SelectFinalPassFeatures(view);
+        this->active_post->fxaa = features.fxaa;
         AddPostProcessPasses(graph, stack, *this->active_post, view.IsUpscaling() ? view.output_width : d.width,
                              view.IsUpscaling() ? view.output_height : d.height, d.camera_ev100, d.dither,
-                             d.scene_color, output);
+                             d.scene_color);
+        if (features.ui)
+        {
+            // UI は、トーンマップと FXAA のあと、表示の大きさに縮める前に重ねる。
+            const RenderGraph::TextureHandle ui_target = AddFinalPassToUiTarget(graph, *this->active_post);
+            this->ui_renderer->AddPass(graph, *view.ui, materials, ui_target, this->active_post->width,
+                                       this->active_post->height);
+            AddUiOutputPass(graph, *this->active_post, ui_target, output);
+        }
+        else
+        {
+            AddFinalPass(graph, *this->active_post, output);
+        }
         if (view.overlay_exposure_histogram)
         {
             // パネルの EV100 は、デバッグを出すビュー（Scene View とヘッドレス）の露出を読み戻して出す。

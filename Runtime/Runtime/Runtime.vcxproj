@@ -101,6 +101,7 @@
     <ClCompile Include="ModelLibrary.cpp" />
     <ClCompile Include="LatencyMeasurement.cpp" />
     <ClCompile Include="RenderExtractSystem.cpp" />
+    <ClCompile Include="UiExtractSystem.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="App\AppCommon.cpp" />
     <ClCompile Include="App\EditorConnection.cpp" />
@@ -174,6 +175,7 @@
     <ClInclude Include="ModelLibrary.h" />
     <ClInclude Include="LatencyMeasurement.h" />
     <ClInclude Include="RenderExtractSystem.h" />
+    <ClInclude Include="UiExtractSystem.h" />
     <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

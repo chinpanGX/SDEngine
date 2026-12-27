@@ -47,6 +47,7 @@ namespace SDEngine::RenderPipeline
     class DeferredSurfaceCache;
     struct ViewRenderState;
     struct PostProcessViewState;
+    class UiRenderer;
     class ExposureState;
 }
 
@@ -107,6 +108,14 @@ namespace SDEngine::RenderPipeline
         void Render(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
                     std::span<const GpuModel> models, MaterialCache& materials, RenderGraph::TextureHandle output,
                     const VolumeStack* volume_stack = nullptr, ViewRenderState* view_state = nullptr);
+
+        // カメラの無いビューに、黒い背景と view.ui だけを描く。view の width、height（アップスケール中は
+        // output_width、output_height）が描く大きさ。view.depth と view.camera は使わない。view.temporal_history が
+        // あれば、履歴を捨てる（カメラが戻ったフレームで、古い履歴を使わないため）。volume_stack は HDR 出力の
+        // 基準白の出どころで、nullptr なら Render と同じ既定の Volume を使う。呼ぶ場所の決まりは Render と同じ。
+        void RenderUiOnly(RenderGraph::RenderGraph& graph, const RenderView& view, MaterialCache& materials,
+                          RenderGraph::TextureHandle output, const VolumeStack* volume_stack = nullptr,
+                          ViewRenderState* view_state = nullptr);
 
         // 追加のビュー（Game View）の状態を作る。Render の view_state に渡す。渡さない（nullptr）Render は、
         // Create が作った最初のビュー（Scene View、ヘッドレス）の状態を使う。ビューを作るときに 1 回だけ呼ぶ。
@@ -217,6 +226,8 @@ namespace SDEngine::RenderPipeline
         PostProcessViewState* active_post = nullptr;
         std::unique_ptr<VolumeStack> default_volume;
         std::unique_ptr<SkinningPass> skinning;
+        // ゲーム内 UI を重ねる。data.root を参照するので、data より後に宣言して先に壊す。
+        std::unique_ptr<UiRenderer> ui_renderer;
         ToonDrawList toon_list;
         // シーンの Volume をカメラの位置でブレンドする（空気遠近を掛けるかの判定に使う）。
         VolumeManager scene_volume_manager;

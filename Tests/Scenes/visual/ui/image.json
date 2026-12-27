@@ -1,0 +1,18 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/image.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/image.on.scene"}
+  ],
+  "responses": [
+    {"region": "color", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "color", "metric": "red_green_ratio", "order": ["off", "on"]},
+    {"regions": ["quad_top_left", "quad_top_right"], "metric": "green_mean", "order": ["on", "on"]},
+    {"regions": ["quad_top_left", "quad_bottom_left"], "metric": "blue_mean", "order": ["on", "on"]},
+    {"region": "translucent", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"regions": ["background", "translucent"], "metric": "luminance_mean", "order": ["on", "on"]},
+    {"region": "aspect_side", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "rotated_tip", "metric": "luminance_mean", "order": ["off", "on"]}
+  ]
+}

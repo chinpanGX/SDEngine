@@ -1,0 +1,72 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <vector>
+
+#include "Core/Result.h"
+#include "RenderGraph/RenderGraph.h"
+#include "RenderPipeline/UI/UiDrawList.h"
+#include "RenderPipeline/UI/UiGeometry.h"
+
+namespace SDEngine::RenderHardwareInterface
+{
+    class DescriptorHeap;
+    class Device;
+    class FrameResources;
+    class GraphicsPipelineState;
+    class RootSignature;
+    class ShaderCompiler;
+}
+
+namespace SDEngine::RenderPipeline
+{
+    class MaterialCache;
+
+    // ゲーム内 UI を、トーンマップのあとのリニアの絵（Rgba16Float）に重ねる。
+    // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。定常状態では、ヒープを確保しない。
+    class UiRenderer
+    {
+      public:
+        // 1 つのビューに描ける頂点の数。超えた要素から先は描かない（アップロードのリングを使い切らないため）。
+        static constexpr uint32_t MAX_VERTEX_COUNT = 262144;
+
+        // root は、呼ぶ側が持つ。この UiRenderer より長く生かす。
+        [[nodiscard]] static Result<std::unique_ptr<UiRenderer>> Create(
+            RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
+            RenderHardwareInterface::FrameResources& frames, const RenderHardwareInterface::RootSignature& root,
+            RenderHardwareInterface::ShaderCompiler& compiler, const std::filesystem::path& shader_directory);
+        ~UiRenderer();
+
+        // list を target（Rgba16Float、width x height）に重ねるパスを足す。登録のときに、画像を読み、頂点を
+        // アップロードのリングへ写す。そのため、FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
+        // 描くものが無ければ、パスを足さない。
+        void AddPass(RenderGraph::RenderGraph& graph, const UiDrawList& list, MaterialCache& materials,
+                     RenderGraph::TextureHandle target, uint32_t width, uint32_t height);
+
+      private:
+        // 同じ画像が続く要素を、1 回の描画にまとめたもの。
+        struct Batch
+        {
+            uint32_t texture_index = 0;
+            uint32_t first_vertex = 0;
+            uint32_t vertex_count = 0;
+        };
+
+        UiRenderer(RenderHardwareInterface::DescriptorHeap& heap, RenderHardwareInterface::FrameResources& frames,
+                   const RenderHardwareInterface::RootSignature& root);
+
+        RenderHardwareInterface::DescriptorHeap& heap;
+        RenderHardwareInterface::FrameResources& frames;
+        const RenderHardwareInterface::RootSignature& root;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> pipeline;
+        uint32_t ring_srv_index = 0;
+        // 毎フレーム使い回す（容量を残す）。
+        std::vector<UiVertex> vertices;
+        // このフレームに登録したパスの描画。パスは、自分の範囲だけを読む。フレームが変わったら空にする。
+        std::vector<Batch> batches;
+        uint64_t batch_frame = 0;
+        bool limit_warned = false;
+    };
+}
