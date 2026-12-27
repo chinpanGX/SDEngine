@@ -1,5 +1,5 @@
 {
-  "schemaHash": "714300304086f16b",
+  "schemaHash": "ace7c5c934120f70",
   "builtinAssets": {
     "assets": [
       {
@@ -393,7 +393,25 @@
           "default": false,
           "ftype": "bool",
           "meta": {},
-          "name": "preserveAspect"
+          "name": "preserveAspect",
+          "visibleIf": {
+            "children": [
+              {
+                "field": "type",
+                "op": "in",
+                "value": [
+                  "Simple",
+                  "Filled"
+                ]
+              },
+              {
+                "field": "sprite",
+                "op": "!=",
+                "value": null
+              }
+            ],
+            "op": "and"
+          }
         },
         {
           "default": 0.0,
