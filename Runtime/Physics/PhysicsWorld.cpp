@@ -36,6 +36,9 @@ namespace SDEngine::Physics
         constexpr float MAX_ANGULAR_VELOCITY = 50.0f;
         // これより遅い衝突は跳ね返らない。メートル毎秒。
         constexpr float MIN_VELOCITY_FOR_RESTITUTION = 2.0f;
+        // 止まった体に残るめり込みの上限。メートル。Jolt の既定（0.02）だと、落ちて止まった箱がちょうど 0.02 沈んだ
+        // まま残り、置いた高さとの差が 0.02 に収まらない。
+        constexpr float PENETRATION_SLOP = 0.01f;
         // 周りを起こす箱を広げる長さ。Jolt が接触とみなす距離（めり込みの許容と、先読みの距離の和）より大きくする。
         constexpr float WAKE_MARGIN = 0.05f;
 
@@ -72,6 +75,7 @@ namespace SDEngine::Physics
         this->physics_system->SetGravity(ToJolt(desc.gravity));
         JPH::PhysicsSettings settings = this->physics_system->GetPhysicsSettings();
         settings.mMinVelocityForRestitution = MIN_VELOCITY_FOR_RESTITUTION;
+        settings.mPenetrationSlop = PENETRATION_SLOP;
         this->physics_system->SetPhysicsSettings(settings);
     }
 

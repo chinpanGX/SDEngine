@@ -100,6 +100,14 @@
     <ClCompile Include="VirtualCameraLookAt.cpp" />
     <ClCompile Include="VirtualCameraOrbit.cpp" />
     <ClCompile Include="InputAxisSettings.cpp" />
+    <ClCompile Include="Physics\BoxCollider.cpp" />
+    <ClCompile Include="Physics\CapsuleCollider.cpp" />
+    <ClCompile Include="Physics\ColliderShape.cpp" />
+    <ClCompile Include="Physics\PhysicsHierarchy.cpp" />
+    <ClCompile Include="Physics\PhysicsScene.cpp" />
+    <ClCompile Include="Physics\PhysicsSystem.cpp" />
+    <ClCompile Include="Physics\Rigidbody.cpp" />
+    <ClCompile Include="Physics\SphereCollider.cpp" />
     <ClCompile Include="PhysicsSettings.cpp" />
     <ClCompile Include="SettingsFileWatcher.cpp" />
     <ClCompile Include="GamepadPoller.cpp" />
@@ -167,6 +175,14 @@
     <ClInclude Include="VirtualCameraOrbit.h" />
     <ClInclude Include="PlayInput.h" />
     <ClInclude Include="InputAxisSettings.h" />
+    <ClInclude Include="Physics\BoxCollider.h" />
+    <ClInclude Include="Physics\CapsuleCollider.h" />
+    <ClInclude Include="Physics\ColliderShape.h" />
+    <ClInclude Include="Physics\PhysicsHierarchy.h" />
+    <ClInclude Include="Physics\PhysicsScene.h" />
+    <ClInclude Include="Physics\PhysicsSystem.h" />
+    <ClInclude Include="Physics\Rigidbody.h" />
+    <ClInclude Include="Physics\SphereCollider.h" />
     <ClInclude Include="PhysicsSettings.h" />
     <ClInclude Include="SettingsFileWatcher.h" />
     <ClInclude Include="GamepadPoller.h" />
@@ -185,6 +201,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\Physics\Physics.vcxproj" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

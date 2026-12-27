@@ -236,7 +236,22 @@ async Task<int> CaptureAsync(VisualShot shot)
     await client.WaitForEventAsync<ViewReady>(ViewReady.MessageType, ready => ready.ViewId == GameViewViewModel.GameViewId, wait);
     // シーンがランタイムに入る前に撮ると、空のシーン（No Main Camera）が写る。
     await synced.Task.WaitAsync(wait);
-    await SettleAndCaptureAsync(shot.Name, SettleStatsCount);
+    if (shot.PlayFrames is { } playFrames)
+    {
+        // 停止中の SyncSession は、定期的に digest を確かめ、ずれると全体を送り直す。物理が Transform を書くとずれて、
+        // 動いた物が初めの位置に戻る。エディタでは PlaybackViewModel が伝えるので、ここでも同じように伝える。
+        session.IsPlaying = true;
+        session.Send(Envelope.Create(
+            EnvelopeKind.Command,
+            SetPlayState.MessageType,
+            new SetPlayState { State = SDEngine.Editor.Core.Playback.PlaybackViewModel.Playing, StepFrame = false }));
+        // 撮影の依頼が無いあいだはフレームが進まないので、撮るフレームまでに進む回数は、いつも playFrames 回になる。
+        await CaptureAfterFramesAsync(shot.Name, playFrames - 1);
+    }
+    else
+    {
+        await SettleAndCaptureAsync(shot.Name, SettleStatsCount);
+    }
     foreach (var step in shot.Steps)
     {
         // 起こし直さずに、シーンの差だけを Inspector の編集と同じ命令で送る。ランタイムが持つ履歴（GI のキャッシュ）を残したまま、
@@ -264,7 +279,9 @@ async Task<int> CaptureAsync(VisualShot shot)
         await SettleAndCaptureAsync(step.Name, step.SettleStats);
     }
 
-    async Task SettleAndCaptureAsync(string name, int settleStats)
+    Task SettleAndCaptureAsync(string name, int settleStats) => CaptureAfterFramesAsync(name, settleStats * FramesPerSettleStats);
+
+    async Task CaptureAfterFramesAsync(string name, int settleFrames)
     {
         var result = await client.AskAsync<CaptureFrame, CaptureFrameResult>(
             CaptureFrame.MessageType,
@@ -273,7 +290,7 @@ async Task<int> CaptureAsync(VisualShot shot)
                 ViewId = GameViewViewModel.GameViewId,
                 Path = Path.Combine(output, name + ".png"),
                 EditorOverlay = false,
-                SettleFrames = settleStats * FramesPerSettleStats,
+                SettleFrames = settleFrames,
             },
             wait);
         if (!result.Written)

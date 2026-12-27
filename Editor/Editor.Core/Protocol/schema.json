@@ -1,5 +1,5 @@
 {
-  "schemaHash": "15e6c64771c82226",
+  "schemaHash": "b72cb0f9198b1430",
   "builtinAssets": {
     "assets": [
       {
@@ -83,6 +83,57 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Animator"
+    },
+    {
+      "category": "Physics",
+      "classId": 65,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isTrigger"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "material",
+          "ref": {
+            "assetType": "PhysicsMaterial",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "center"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "size"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "BoxCollider"
     },
     {
       "category": "Rendering",
@@ -218,6 +269,76 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "CameraBrain"
+    },
+    {
+      "category": "Physics",
+      "classId": 136,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isTrigger"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "material",
+          "ref": {
+            "assetType": "PhysicsMaterial",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "center"
+        },
+        {
+          "default": 0.5,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "radius"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "height"
+        },
+        {
+          "default": "YAxis",
+          "enum": "CapsuleDirection",
+          "ftype": "enum",
+          "meta": {
+            "enumLabels": [
+              "X-Axis",
+              "Y-Axis",
+              "Z-Axis"
+            ]
+          },
+          "name": "direction"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "CapsuleCollider"
     },
     {
       "category": "Core",
@@ -469,6 +590,101 @@
       "type": "ReflectionProbe"
     },
     {
+      "category": "Physics",
+      "classId": 54,
+      "fields": [
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 9.99999975e-05
+          },
+          "name": "mass"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "linearDamping"
+        },
+        {
+          "default": 0.0500000007,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "angularDamping"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "useGravity"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isKinematic"
+        },
+        {
+          "default": "None",
+          "enum": "RigidbodyInterpolation",
+          "ftype": "enum",
+          "meta": {},
+          "name": "interpolate"
+        },
+        {
+          "default": "Discrete",
+          "enum": "CollisionDetectionMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "collisionDetection"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "freezePositionX"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "freezePositionY"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "freezePositionZ"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "freezeRotationX"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "freezeRotationY"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "freezeRotationZ"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Rigidbody"
+    },
+    {
       "category": "Rendering",
       "classId": 137,
       "fields": [
@@ -532,6 +748,55 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "SkinnedMeshRenderer"
+    },
+    {
+      "category": "Physics",
+      "classId": 135,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isTrigger"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "material",
+          "ref": {
+            "assetType": "PhysicsMaterial",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "center"
+        },
+        {
+          "default": 0.5,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "radius"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "SphereCollider"
     },
     {
       "category": "Transform",
@@ -1029,6 +1294,36 @@
       ]
     },
     {
+      "name": "CapsuleDirection",
+      "values": [
+        {
+          "name": "XAxis",
+          "value": 0
+        },
+        {
+          "name": "YAxis",
+          "value": 1
+        },
+        {
+          "name": "ZAxis",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "CollisionDetectionMode",
+      "values": [
+        {
+          "name": "Discrete",
+          "value": 0
+        },
+        {
+          "name": "Continuous",
+          "value": 1
+        }
+      ]
+    },
+    {
       "name": "DebugViewMode",
       "values": [
         {
@@ -1500,6 +1795,23 @@
         {
           "name": "InternalError",
           "value": 3
+        }
+      ]
+    },
+    {
+      "name": "RigidbodyInterpolation",
+      "values": [
+        {
+          "name": "None",
+          "value": 0
+        },
+        {
+          "name": "Interpolate",
+          "value": 1
+        },
+        {
+          "name": "Extrapolate",
+          "value": 2
         }
       ]
     },

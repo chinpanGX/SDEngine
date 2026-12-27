@@ -386,6 +386,9 @@
     <ClCompile Include="Scene\CameraMotionTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
+    <ClCompile Include="Scene\Physics\ColliderShapeTests.cpp" />
+    <ClCompile Include="Scene\Physics\PhysicsSystemTests.cpp" />
+    <ClCompile Include="Scene\Physics\PhysicsTransformTests.cpp" />
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />
@@ -491,6 +494,7 @@
     <ClInclude Include="Common\TestFiles.h" />
     <ClInclude Include="Common\TestGuid.h" />
     <ClInclude Include="Scene\TestComponents.h" />
+    <ClInclude Include="Scene\Physics\PhysicsTestScene.h" />
     <ClInclude Include="Scene\SystemTestHelpers.h" />
     <ClInclude Include="Common\GpuTestContext.h" />
     <ClInclude Include="Common\SurfaceCacheMeasurements.h" />

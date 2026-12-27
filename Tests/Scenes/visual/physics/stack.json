@@ -1,0 +1,15 @@
+{
+  "regions": "Tests/Scenes/visual/physics/physics.regions.json",
+  "width": 640,
+  "height": 360,
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "start", "scene": "Assets/VisualTests/physics/stack.scene"},
+    {"name": "settled", "scene": "Assets/VisualTests/physics/stack.scene", "play_frames": 300}
+  ],
+  "responses": [
+    {"region": "bottom_settled", "metric": "red_green_ratio", "order": ["start", "settled"]},
+    {"region": "top_start", "metric": "red_green_ratio", "order": ["settled", "start"]},
+    {"regions": ["beside_top", "top_settled"], "metric": "red_green_ratio", "order": ["settled", "settled"]}
+  ]
+}
