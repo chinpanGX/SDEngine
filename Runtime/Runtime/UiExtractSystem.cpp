@@ -12,6 +12,7 @@
 #include "Scene/SystemRegistry.h"
 #include "Scene/UI/Image.h"
 #include "Scene/UI/Text.h"
+#include "Scene/UI/UiGraphicTint.h"
 #include "Scene/UI/UiLayoutResult.h"
 
 namespace SDEngine
@@ -35,6 +36,12 @@ namespace SDEngine
             {
                 return;
             }
+            const Scene::UiGraphicTint tint =
+                entity.Has<Scene::UiGraphicTint>() ? entity.Read<Scene::UiGraphicTint>() : Scene::UiGraphicTint{};
+            if (tint.is_hidden)
+            {
+                return;
+            }
             const float scale = layout.scale_factor;
             const DirectX::XMFLOAT4X4& world = layout.world;
             this->order.push_back(layout.draw_order);
@@ -45,7 +52,8 @@ namespace SDEngine
                 .to_pixel = {.x_axis = {scale * world._11, -scale * world._12},
                              .y_axis = {scale * world._21, -scale * world._22},
                              .origin = {scale * world._41, screen_height - scale * world._42}},
-                .color = {image.color.r, image.color.g, image.color.b, image.color.a},
+                .color = {image.color.r * tint.color.r, image.color.g * tint.color.g, image.color.b * tint.color.b,
+                          image.color.a * tint.color.a},
                 .texture = image.sprite,
                 .type = static_cast<RenderPipeline::UiImageType>(image.type),
                 .preserve_aspect = image.preserve_aspect,
@@ -87,6 +95,12 @@ namespace SDEngine
                 {
                     return;
                 }
+                const Scene::UiGraphicTint tint =
+                    entity.Has<Scene::UiGraphicTint>() ? entity.Read<Scene::UiGraphicTint>() : Scene::UiGraphicTint{};
+                if (tint.is_hidden)
+                {
+                    return;
+                }
                 // 並びは UI の単位で求める。倍率を掛けた大きさを渡すと、画面の大きさが変わるたびに並べ直す。
                 auto glyphs =
                     this->text_cache.Find(entity.GetGuid(), text, {layout.rect.size.x, layout.rect.size.y}, *fonts);
@@ -105,7 +119,8 @@ namespace SDEngine
                     .to_pixel = {.x_axis = {scale * world._11, -scale * world._12},
                                  .y_axis = {scale * world._21, -scale * world._22},
                                  .origin = {scale * world._41, screen_height - scale * world._42}},
-                    .color = {text.color.r, text.color.g, text.color.b, text.color.a},
+                    .color = {text.color.r * tint.color.r, text.color.g * tint.color.g, text.color.b * tint.color.b,
+                              text.color.a * tint.color.a},
                     .layout = std::move(glyphs),
                 });
             });

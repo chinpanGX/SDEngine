@@ -18,13 +18,17 @@ namespace SDEngine::App
     void UpdateUiScreenSize(FrameContext& context)
     {
         RenderHardwareInterface::SwapChain& swap_chain = context.ActiveSwapChain();
+        const std::optional<RenderPipeline::GameViewLayout> game_view = GetGameViewLayout(context);
         context.ui_screen_size = ChooseUiScreenSize({
             .has_game_surface = context.view_tools.game_surface.has_value(),
-            .game_view = GetGameViewLayout(context),
+            .game_view = game_view,
             .back_buffer = {swap_chain.GetWidth(), swap_chain.GetHeight()},
             .last = context.ui_screen_size,
         });
-        context.scene.scene_holder.Get().SetUiScreenSize(context.ui_screen_size);
+        Scene::Scene& scene = context.scene.scene_holder.Get();
+        scene.SetUiScreenSize(context.ui_screen_size);
+        // マウスの位置は窓の px で届くので、絵を出している範囲も渡す（余白と拡大があっても、同じ UI に当てるため）。
+        scene.SetUiInputRect(ChooseUiInputRect(game_view));
     }
 
     bool HasUi()

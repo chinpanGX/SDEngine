@@ -10,6 +10,7 @@
 
 #include "Asset/AssetRegistry.h"
 #include "Asset/Font/FontLibrary.h"
+#include "Core/InputCollector.h"
 #include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
@@ -43,6 +44,7 @@
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/TestScenes.h"
 #include "Runtime/TestScenes/TestSceneCommon.h"
+#include "Scene/PlayInput.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRunner.h"
 
@@ -96,6 +98,9 @@ namespace SDEngine::TestScenes
         // true なら Stopped で回す（Play のシステムを動かさず、Time Of Day
         // の時刻を進めない）。
         bool is_stopped = false;
+        // フレーム 0 で、再生中の入力として渡すイベント。空でなければ、再生中の入力を付けてシステムを回す
+        // （UI の部品が、マウスの位置とボタンから状態を作る）。空なら、入力を渡さない。
+        std::span<const InputEvent> play_events;
     };
 
     // 描画は Render Graph のパス（Clear、Scene）で行い、GpuTimer を通す。出力先は ImportTexture で
@@ -151,6 +156,8 @@ namespace SDEngine::TestScenes
         std::optional<Asset::FontLibrary> font_library;
         Scene::Scene scene;
         std::optional<Scene::SystemRunner> system_runner;
+        // options.play_events があるときだけ、システムに渡す。
+        Scene::PlayInput play_input;
         RenderExtractContext& extract;
         std::optional<RenderPipeline::VolumeProfile> volume_profile;
         RenderPipeline::VolumeStack volume_stack;

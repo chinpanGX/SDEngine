@@ -76,14 +76,31 @@ namespace SDEngine::RenderPipeline
         // 内容から、描画で使う形を作る（テクスチャは引いて載せる）。
         [[nodiscard]] LitMaterialGpu BuildGpu(const Asset::LitMaterialDesc& desc);
 
+        // テクスチャの控えのキー。内蔵アセットは全部が同じ GUID なので、fileID でも分ける。
+        // ほかの GUID では、file_id は 0（1 つのファイルが 1 つの画像）。
+        struct TextureKey
+        {
+            Asset::AssetGuid guid;
+            int64_t file_id = 0;
+            [[nodiscard]] bool operator==(const TextureKey&) const = default;
+        };
+        struct TextureKeyHash
+        {
+            [[nodiscard]] size_t operator()(const TextureKey& key) const noexcept
+            {
+                return Asset::AssetGuidHash{}(key.guid) ^ (std::hash<int64_t>{}(key.file_id) * 0x9E3779B97F4A7C15ull);
+            }
+        };
+        [[nodiscard]] static TextureKey MakeTextureKey(const AssetRef& reference);
+
         TextureUploader& uploader;
         const Asset::AssetRegistry& registry;
         std::filesystem::path project_root;
         GpuTexture white;
         std::unordered_map<Asset::AssetGuid, std::optional<LitMaterialGpu>, Asset::AssetGuidHash> materials;
         // 同じ画像でも、線形で読んだものと sRGB で読んだものは色が違うので、別に控える。添え字は srgb（0 が線形）。
-        std::array<std::unordered_map<Asset::AssetGuid, GpuTexture, Asset::AssetGuidHash>, 2> textures;
-        std::array<std::unordered_map<Asset::AssetGuid, LookupTextureInfo, Asset::AssetGuidHash>, 2> texture_infos;
+        std::array<std::unordered_map<TextureKey, GpuTexture, TextureKeyHash>, 2> textures;
+        std::array<std::unordered_map<TextureKey, LookupTextureInfo, TextureKeyHash>, 2> texture_infos;
         std::unordered_map<std::string, GpuTexture> resource_textures;
         // エディタから受けた、保存していない編集の内容（DocSet、DocPatch）。ファイルより先に使う。
         std::unordered_map<Asset::AssetGuid, Asset::LitMaterialDesc, Asset::AssetGuidHash> edits;

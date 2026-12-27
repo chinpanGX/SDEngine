@@ -16,12 +16,14 @@
 #include "Scene/UI/Canvas.h"
 #include "Scene/UI/CanvasScaler.h"
 #include "Scene/UI/RectTransform.h"
+#include "Scene/UI/UiDrivenAnchors.h"
 #include "Scene/UI/UiLayoutMath.h"
 
 namespace SDEngine::Scene
 {
     // 保存と digest の対象外。
     SDENGINE_RUNTIME_ONLY_COMPONENT(UiLayoutResult, ClassId::Script)
+    SDENGINE_RUNTIME_ONLY_COMPONENT(UiDrivenAnchors, ClassId::Script)
 
     namespace
     {
@@ -173,7 +175,13 @@ namespace SDEngine::Scene
             const bool has_rect = entity.Has<RectTransform>();
             if (has_rect)
             {
-                const UiRectPlacement placement = ComputeUiRect(node.parent_rect, entity.Read<RectTransform>());
+                RectTransform rect_transform = entity.Read<RectTransform>();
+                if (entity.Has<UiDrivenAnchors>())
+                {
+                    rect_transform.anchor_min = entity.Read<UiDrivenAnchors>().anchor_min;
+                    rect_transform.anchor_max = entity.Read<UiDrivenAnchors>().anchor_max;
+                }
+                const UiRectPlacement placement = ComputeUiRect(node.parent_rect, rect_transform);
                 rect = placement.rect;
                 // X と Y は Rect Transform が決める。Transform からは Z だけを使う。
                 position = Vector3{placement.position.x, placement.position.y, transform.local_position.z};

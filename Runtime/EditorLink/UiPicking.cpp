@@ -10,6 +10,8 @@
 #include "Scene/Scene.h"
 #include "Scene/UI/Image.h"
 #include "Scene/UI/Text.h"
+#include "Scene/UI/UiGraphicTint.h"
+#include "Scene/UI/UiHitTest.h"
 #include "Scene/UI/UiLayoutResult.h"
 
 namespace SDEngine::EditorLink
@@ -18,12 +20,19 @@ namespace SDEngine::EditorLink
     {
         // 光線の z（視点の空間で 1 の長さ）がこれ以下なら、板と平行とみなす。
         constexpr float PARALLEL_EPSILON = 1e-6f;
-        // world の XY の 2×2 の行列式がこれ以下なら、板の上でつぶれているとみなす。
+        // world の XY の 2×2 の行列式がこれ以下なら、板の上でつぶれているとみなす。逆行列を求める Scene の関数より
+        // 広く捨てる（Scene View では、板に垂直な要素を選ばせないため）。
         // 90 度の回転を float で作ると、0 にならずに 1e-7 ほど残るため、0 との比べにはしない。
         constexpr float DETERMINANT_EPSILON = 1e-6f;
 
         [[nodiscard]] bool IsDrawn(const Scene::Entity& entity)
         {
+            // 停止中のエディタでも、Toggle の印などは隠れる。
+            // 隠れた要素が、奥の見える要素の選択をさえぎらないようにする。
+            if (entity.Has<Scene::UiGraphicTint>() && entity.Read<Scene::UiGraphicTint>().is_hidden)
+            {
+                return false;
+            }
             return (entity.Has<Scene::Image>() && entity.Read<Scene::Image>().enabled) ||
                    (entity.Has<Scene::Text>() && entity.Read<Scene::Text>().enabled);
         }
@@ -57,13 +66,15 @@ namespace SDEngine::EditorLink
     {
         const DirectX::XMFLOAT4X4& world = result.world;
         const float determinant = world._11 * world._22 - world._12 * world._21;
-        if (!(std::abs(determinant) > DETERMINANT_EPSILON) || !(result.scale_factor > 0.0f))
+        if (!(std::abs(determinant) > DETERMINANT_EPSILON) || !(result.scale_factor > 0.0f) ||
+            !std::isfinite(result.scale_factor))
         {
             return std::nullopt;
         }
-        const float x = canvas_point.x / result.scale_factor - world._41;
-        const float y = canvas_point.y / result.scale_factor - world._42;
-        return Float2{(x * world._22 - y * world._21) / determinant, (y * world._11 - x * world._12) / determinant};
+        // ここの点は px なので、UI の単位に直してから渡す。
+        const std::optional<Vector2> local = Scene::CanvasToLocal(
+            result, Vector2{canvas_point.x / result.scale_factor, canvas_point.y / result.scale_factor});
+        return local ? std::optional<Float2>(Float2{local->x, local->y}) : std::nullopt;
     }
 
     Float2 LocalToCanvas(const Scene::UiLayoutResult& result, const Float2& local_point)

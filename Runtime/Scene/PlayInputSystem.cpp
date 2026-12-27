@@ -6,7 +6,7 @@
 
 namespace SDEngine::Scene
 {
-    SDENGINE_SYSTEM(PlayInputSystem, FrameTiming::Initialization, .run_mode = SystemRunMode::Always)
+    SDENGINE_SYSTEM(PlayInputSystem, FrameTiming::Initialization, .run_mode = SystemRunMode::Always, .runs_first = true)
 
     void PlayInputSystem::Update(SystemContext& context)
     {

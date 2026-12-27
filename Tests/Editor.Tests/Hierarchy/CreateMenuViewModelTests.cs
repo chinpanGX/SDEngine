@@ -36,7 +36,7 @@ public sealed class CreateMenuViewModelTests
         Assert.Equal(["Cube", "Sphere", "Plane"], menu.Items[1].Children.Select(item => item.Header));
         Assert.Equal(["Directional Light", "Point Light", "Spot Light"], menu.Items[2].Children.Select(item => item.Header));
         Assert.Equal(["Global Volume", "Box Volume", "Sphere Volume"], menu.Items[4].Children.Select(item => item.Header));
-        Assert.Equal(["Canvas", "Image", "Text"], menu.Items[5].Children.Select(item => item.Header));
+        Assert.Equal(["Canvas", "Image", "Text", "Button", "Toggle", "Slider"], menu.Items[5].Children.Select(item => item.Header));
     }
 
     [Fact]
