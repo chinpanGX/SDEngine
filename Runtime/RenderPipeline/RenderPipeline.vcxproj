@@ -340,8 +340,12 @@
     <ClInclude Include="EditorMeshRenderer.h" />
     <ClCompile Include="GuidTextureTable.cpp" />
     <ClCompile Include="TextureUploader.cpp" />
+    <ClCompile Include="UI\GlyphAtlas.cpp" />
+    <ClCompile Include="UI\GlyphAtlasCache.cpp" />
     <ClInclude Include="GuidTextureTable.h" />
     <ClInclude Include="TextureUploader.h" />
+    <ClInclude Include="UI\GlyphAtlas.h" />
+    <ClInclude Include="UI\GlyphAtlasCache.h" />
     <ClCompile Include="EditorOverlay\EditorOverlay.cpp" />
     <ClCompile Include="EditorOverlay\EditorOverlayColors.cpp" />
     <ClCompile Include="EditorOverlay\GridRenderer.cpp" />

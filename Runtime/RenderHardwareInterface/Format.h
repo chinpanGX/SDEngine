@@ -23,6 +23,8 @@ namespace SDEngine::RenderHardwareInterface
         Rgb10A2Unorm,
         // 32 ビットの浮動小数点 1 チャンネル（深度のピラミッド、画面空間の AO）。
         R32Float,
+        // 8 ビットの 1 チャンネル（字の距離の画像）。
+        R8Unorm,
     };
 
     [[nodiscard]] uint32_t GetBytesPerPixel(Format format) noexcept;
