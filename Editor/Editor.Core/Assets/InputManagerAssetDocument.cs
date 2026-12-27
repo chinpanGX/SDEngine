@@ -1,6 +1,3 @@
-using System.Text;
-using SDEngine.Editor.Core.Data;
-
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
@@ -103,77 +100,18 @@ public static class InputAxisOptions
 }
 
 /// <summary>
-/// メモリ上の入力の設定（<c>Assets/Settings/InputManager.asset</c>）。編集はここに入れ、ファイルに書くのは <see cref="Save"/> のとき。
-/// 編集は <see cref="InputManagerAssetCommands"/> の Undo のコマンドで行う。知らない最上位の項目は <see cref="Extras"/> で保ち、書き戻す。
-/// Runtime はファイルの変更を監視して読み直すので、保存すれば再生中の入力に効く。
+/// メモリ上の入力の設定（<c>Assets/Settings/InputManager.asset</c>）。
+/// 編集は <see cref="InputManagerAssetCommands"/> の Undo のコマンドで行う。
 /// </summary>
-public sealed class InputManagerAssetDocument : ISavableAsset
+public sealed class InputManagerAssetDocument(string? path = null, IReadOnlyList<InputAxis>? axes = null)
+    : SettingsAssetDocument<IReadOnlyList<InputAxis>>(path, axes ?? InputAxisOptions.DefaultAxes)
 {
-    private long _revision;
-    private long _savedRevision;
+    public IReadOnlyList<InputAxis> Axes => Value;
 
-    public InputManagerAssetDocument(string? path = null, IReadOnlyList<InputAxis>? axes = null)
+    private protected override string Label => "入力の設定";
+
+    private protected override string Write()
     {
-        Path = path;
-        Axes = axes ?? InputAxisOptions.DefaultAxes;
-    }
-
-    public string? Path { get; }
-
-    public IReadOnlyList<InputAxis> Axes { get; private set; }
-
-    /// <summary>知らない最上位の項目（書き戻すために持つ）。</summary>
-    internal List<KeyValuePair<string, YamlNode>> Extras { get; } = [];
-
-    /// <summary>読んだファイルの最上位の項目の並び。新しく作った文書では空。</summary>
-    internal List<string> KeyOrder { get; } = [];
-
-    public string Name => Path is null ? "Untitled" : System.IO.Path.GetFileNameWithoutExtension(Path);
-
-    public string DisplayName => IsDirty ? Name + "*" : Name;
-
-    public bool IsDirty => _revision != _savedRevision;
-
-    public event EventHandler? DirtyChanged;
-
-    public event EventHandler? Saved;
-
-    /// <summary>軸が変わったとき（編集、Undo、Redo）。</summary>
-    public event EventHandler? Changed;
-
-    /// <summary>軸の並びを入れ替える。<paramref name="revisionDelta"/> は、やり直しで +1、元に戻すで -1。</summary>
-    internal void Apply(IReadOnlyList<InputAxis> axes, int revisionDelta)
-    {
-        var wasDirty = IsDirty;
-        Axes = axes;
-        _revision += revisionDelta;
-        if (wasDirty != IsDirty)
-        {
-            DirtyChanged?.Invoke(this, EventArgs.Empty);
-        }
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    /// <exception cref="InvalidOperationException">パスが無い。</exception>
-    public void Save()
-    {
-        var path = Path ?? throw new InvalidOperationException("パスの無い入力の設定は保存できない");
-        var text = InputManagerAssetSerializer.Write(this);
-        var directory = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path));
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-        // Runtime が監視して読むので、書きかけのファイルを読ませないよう、一時ファイルから置き換える。
-        var temporary = path + ".tmp";
-        File.WriteAllText(temporary, text, new UTF8Encoding(false));
-        File.Move(temporary, path, overwrite: true);
-        var wasDirty = IsDirty;
-        _savedRevision = _revision;
-        if (wasDirty)
-        {
-            DirtyChanged?.Invoke(this, EventArgs.Empty);
-        }
-        Saved?.Invoke(this, EventArgs.Empty);
+        return InputManagerAssetSerializer.Write(this);
     }
 }

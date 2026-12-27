@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "Asset/PhysicsManagerFile.h"
 #include "Core/FrameTiming.h"
 #include "Scene/FixedStepClock.h"
 #include "Scene/GameClock.h"
@@ -44,6 +45,10 @@ namespace SDEngine::Scene
         // 一定の時間刻みの時計。1 刻みの時間を変えるときに使う。
         [[nodiscard]] FixedStepClock& GetFixedStepClock();
 
+        // 物理の設定の写しを持ち、SystemContext::physics_settings としてシステムに渡す。1 刻みの時間は、FixedStepClock
+        // に渡す。次の Run から効く。
+        void SetPhysicsSettings(const Asset::PhysicsManagerSettings& settings);
+
         [[nodiscard]] std::array<std::vector<std::string>, FRAME_TIMING_COUNT> GetExecutionOrder() const;
 
       private:
@@ -59,6 +64,7 @@ namespace SDEngine::Scene
         std::array<std::vector<Entry>, FRAME_TIMING_COUNT> stages;
         GameClock game_clock;
         FixedStepClock fixed_step_clock;
+        Asset::PhysicsManagerSettings physics_settings;
         std::chrono::steady_clock::time_point last_run_time;
         bool has_run = false;
     };

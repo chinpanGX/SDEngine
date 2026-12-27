@@ -2,6 +2,11 @@
 
 #include "Scene/FrameTime.h"
 
+namespace SDEngine::Asset
+{
+    struct PhysicsManagerSettings;
+}
+
 namespace SDEngine::Scene
 {
     class FixedStepClock;
@@ -21,6 +26,8 @@ namespace SDEngine::Scene
         PlayInput* play_input = nullptr;
         // 一定の時間刻みの時計（補間が、割合とためた時間を読む）。SystemRunner を通さずに作ったときは nullptr。
         const FixedStepClock* fixed_clock = nullptr;
+        // 物理の設定。SystemRunner を通せば、設定を読んでいなくても既定の値を指す。通さずに作ったときは nullptr。
+        const Asset::PhysicsManagerSettings* physics_settings = nullptr;
     };
 
     class ISystem

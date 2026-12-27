@@ -260,6 +260,7 @@
     <ClCompile Include="Asset\MetaFileTests.cpp" />
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
     <ClCompile Include="Asset\InputManagerFileTests.cpp" />
+    <ClCompile Include="Asset\PhysicsManagerFileTests.cpp" />
     <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
     <ClCompile Include="Asset\AssetRegistryTests.cpp" />
     <ClCompile Include="Scene\EntityCommandBufferTests.cpp" />
@@ -374,6 +375,7 @@
     <ClCompile Include="Scene\PlayControllerTests.cpp" />
     <ClCompile Include="Scene\FixedStepClockTests.cpp" />
     <ClCompile Include="Scene\FixedUpdateTests.cpp" />
+    <ClCompile Include="Scene\PhysicsSettingsTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
     <ClCompile Include="Scene\InputTests.cpp" />
     <ClCompile Include="Scene\GamepadInputTests.cpp" />

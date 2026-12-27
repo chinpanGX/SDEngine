@@ -5,13 +5,14 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// 開いている、入力の設定、VRM のマテリアル、Render Pipeline Asset の文書の置き場。ファイルごとに 1 つの文書を持ち、未保存の一覧に載せる。
+/// 開いている、入力と物理の設定、VRM のマテリアル、Render Pipeline Asset の文書の置き場。ファイルごとに 1 つの文書を持ち、未保存の一覧に載せる。
 /// パスは、どれも絶対パス。
 /// </summary>
 /// <param name="pipeline">使っている Render Pipeline Asset。最初の登録は、呼ぶ側が済ませておく。</param>
 public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChannel channel, RenderPipelineAssetDocument? pipeline)
 {
     private readonly Dictionary<string, InputManagerAssetDocument> _inputManagers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, PhysicsManagerAssetDocument> _physicsManagers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (VrmMaterialOverrides Document, VrmMaterialSyncBridge Bridge)> _vrms = new(StringComparer.OrdinalIgnoreCase);
     private bool _pipelineClosed;
 
@@ -21,26 +22,13 @@ public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChanne
     /// </summary>
     public InputManagerAssetDocument? OpenInputManager(string fullPath)
     {
-        var key = Path.GetFullPath(fullPath);
-        if (_inputManagers.TryGetValue(key, out var opened))
-        {
-            return opened;
-        }
-        try
-        {
-            if (InputManagerAssetSerializer.TryReadFile(key) is not { } document)
-            {
-                return null;
-            }
-            _inputManagers.Add(key, document);
-            tracker.Register(document);
-            return document;
-        }
-        catch (Exception exception) when (exception is InputManagerAssetException or IOException or UnauthorizedAccessException)
-        {
-            Trace.TraceError($"入力の設定を読めない: {key}: {exception.Message}");
-            return null;
-        }
+        return OpenSettings(_inputManagers, fullPath, InputManagerAssetSerializer.TryReadFile, "入力の設定");
+    }
+
+    /// <summary>物理の設定の <c>.asset</c> を開く。決まりは <see cref="OpenInputManager"/> と同じ。</summary>
+    public PhysicsManagerAssetDocument? OpenPhysicsManager(string fullPath)
+    {
+        return OpenSettings(_physicsManagers, fullPath, PhysicsManagerAssetSerializer.TryReadFile, "物理の設定");
     }
 
     /// <summary>VRM のマテリアルの上書きを開く。VRM ごとに、文書と送り手を 1 つだけ持つ。</summary>
@@ -100,11 +88,8 @@ public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChanne
     public void Close(string fullPath)
     {
         var root = Path.GetFullPath(fullPath);
-        foreach (var key in _inputManagers.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
-        {
-            _inputManagers.Remove(key, out var document);
-            tracker.Unregister(document!);
-        }
+        CloseSettings(_inputManagers, root);
+        CloseSettings(_physicsManagers, root);
         foreach (var key in _vrms.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
         {
             _vrms.Remove(key, out var vrm);
@@ -115,6 +100,43 @@ public sealed class OpenAssetDocuments(DirtyAssetTracker tracker, IRuntimeChanne
         {
             tracker.Unregister(pipeline);
             _pipelineClosed = true;
+        }
+    }
+
+    private TDocument? OpenSettings<TDocument>(
+        Dictionary<string, TDocument> documents, string fullPath, Func<string, TDocument?> tryRead, string label)
+        where TDocument : class, ISavableAsset
+    {
+        var key = Path.GetFullPath(fullPath);
+        if (documents.TryGetValue(key, out var opened))
+        {
+            return opened;
+        }
+        try
+        {
+            if (tryRead(key) is not { } document)
+            {
+                return null;
+            }
+            documents.Add(key, document);
+            tracker.Register(document);
+            return document;
+        }
+        catch (Exception exception) when (exception is InputManagerAssetException or PhysicsManagerAssetException
+            or IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceError($"{label}を読めない: {key}: {exception.Message}");
+            return null;
+        }
+    }
+
+    private void CloseSettings<TDocument>(Dictionary<string, TDocument> documents, string root)
+        where TDocument : class, ISavableAsset
+    {
+        foreach (var key in documents.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
+        {
+            documents.Remove(key, out var document);
+            tracker.Unregister(document!);
         }
     }
 

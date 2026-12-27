@@ -45,6 +45,12 @@ namespace SDEngine::Scene
         return this->fixed_step_clock;
     }
 
+    void SystemRunner::SetPhysicsSettings(const Asset::PhysicsManagerSettings& settings)
+    {
+        this->physics_settings = settings;
+        this->fixed_step_clock.SetStepSeconds(settings.fixed_timestep);
+    }
+
     void SystemRunner::RunStage(FrameTiming timing, SystemContext& context, bool run_play_only)
     {
         // 待っているタスクの続きが、その段階のシステムより先に動く。
@@ -74,9 +80,14 @@ namespace SDEngine::Scene
         const float step_seconds = this->fixed_step_clock.GetStepSeconds();
         const uint32_t step_count = advance.run_play_only ? this->fixed_step_clock.Advance(time.delta_seconds) : 0;
 
-        SystemContext context{scene, time, advance.run_play_only, play_input, &this->fixed_step_clock};
-        SystemContext fixed_context{scene, FrameTime{step_seconds, time.frame_index}, advance.run_play_only, play_input,
-                                    &this->fixed_step_clock};
+        SystemContext context{
+            scene, time, advance.run_play_only, play_input, &this->fixed_step_clock, &this->physics_settings};
+        SystemContext fixed_context{scene,
+                                    FrameTime{step_seconds, time.frame_index},
+                                    advance.run_play_only,
+                                    play_input,
+                                    &this->fixed_step_clock,
+                                    &this->physics_settings};
 
         this->RunStage(FrameTiming::Initialization, context, advance.run_play_only);
         // 刻まないフレームでは、待っているタスクも再開しない（再生していないときに、物理の続きを動かさない）。

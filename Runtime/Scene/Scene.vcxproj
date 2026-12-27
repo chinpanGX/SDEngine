@@ -100,6 +100,8 @@
     <ClCompile Include="VirtualCameraLookAt.cpp" />
     <ClCompile Include="VirtualCameraOrbit.cpp" />
     <ClCompile Include="InputAxisSettings.cpp" />
+    <ClCompile Include="PhysicsSettings.cpp" />
+    <ClCompile Include="SettingsFileWatcher.cpp" />
     <ClCompile Include="GamepadPoller.cpp" />
     <ClCompile Include="InputAxisState.cpp" />
     <ClCompile Include="Input.cpp" />
@@ -165,6 +167,8 @@
     <ClInclude Include="VirtualCameraOrbit.h" />
     <ClInclude Include="PlayInput.h" />
     <ClInclude Include="InputAxisSettings.h" />
+    <ClInclude Include="PhysicsSettings.h" />
+    <ClInclude Include="SettingsFileWatcher.h" />
     <ClInclude Include="GamepadPoller.h" />
     <ClInclude Include="InputAxisState.h" />
     <ClInclude Include="Input.h" />

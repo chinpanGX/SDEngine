@@ -287,6 +287,13 @@ namespace SDEngine::App
         {
             static_cast<void>(scene.input_axes_reloader->Update(scene.play_input.axis_settings));
         }
+        if (scene.physics_reloader)
+        {
+            if (const auto settings = scene.physics_reloader->Update())
+            {
+                scene.system_runner->SetPhysicsSettings(*settings);
+            }
+        }
         if (IsCaptureLockstep(context))
         {
             // 実時間の経過時間は撮るたびに違うので、露出の適応などが毎回同じになるように固定する。

@@ -126,6 +126,17 @@ namespace SDEngine::App
                 LogWarning(std::format("入力の設定の監視を始められない（変更を読み直さない）: {}",
                                        DescribeHresult(reloader.error())));
             }
+
+            scene.system_runner->SetPhysicsSettings(Scene::LoadPhysicsSettings(*scene.project_directory));
+            if (auto reloader = Scene::PhysicsSettingsReloader::Create(*scene.project_directory); reloader)
+            {
+                scene.physics_reloader = std::move(*reloader);
+            }
+            else
+            {
+                LogWarning(std::format("物理の設定の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(reloader.error())));
+            }
         }
         ReloadDefaultVolumeProfile(scene);
         scene.applied_pipeline_revision = scene.render_pipeline_asset.GetRevision();

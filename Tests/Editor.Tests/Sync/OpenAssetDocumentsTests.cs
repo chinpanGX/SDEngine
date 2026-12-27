@@ -35,6 +35,25 @@ public sealed class OpenAssetDocumentsTests : IDisposable
     }
 
     [Fact]
+    public void ClosedPhysicsManagerIsReadAgain()
+    {
+        var path = _files.Full("Assets/Settings/PhysicsManager.asset");
+        new PhysicsManagerAssetDocument(path).Save();
+        var documents = new OpenAssetDocuments(_tracker, _channel, null);
+        var first = documents.OpenPhysicsManager(path)!;
+        PhysicsManagerAssetCommands.Set(first, "Fixed Timestep", settings => settings with { FixedTimestep = 0.01f }).Do();
+        Assert.Single(_tracker.DirtyAssets);
+
+        documents.Close(_files.Full("Assets/Settings"));
+        Assert.Empty(_tracker.DirtyAssets);
+        var second = documents.OpenPhysicsManager(path)!;
+
+        Assert.NotSame(first, second);
+        Assert.Equal(0.02f, second.Settings.FixedTimestep);
+        Assert.Same(second, documents.OpenPhysicsManager(path));
+    }
+
+    [Fact]
     public void ClosedVrmStopsSendingAndIsReadAgain()
     {
         var path = VrmMaterialOverridesTests.CreateVrm(_files.Full("Assets"));
