@@ -8,7 +8,7 @@ paths:
 
 構成と依存の向きは [project-structure.md](project-structure.md)。
 
-- 依存は `Core <- RenderHardwareInterface <- RenderGraph <- RenderPipeline`、`Core <- Asset <- Scene`、`Core <- Physics`、`RenderPipeline -> Asset`、`EditorLink -> Scene、RenderPipeline`（D-ENG-52）。上向きの参照を作らない。**RenderPipeline は Scene を参照しない**。RenderPipeline と Scene は、Runtime.exe がつなぐ。エディタとつなぐ処理は、EditorLink に置く。Runtime.exe は、`main` と組み立てだけにする。こうするのは、doctest のテストからリンクできるようにするため。
+- 依存は `Core <- RenderHardwareInterface <- RenderGraph <- RenderPipeline`、`Core <- Asset <- Scene`、`Core <- Physics <- Scene`、`RenderPipeline -> Asset`、`EditorLink -> Scene、RenderPipeline`（D-ENG-52）。上向きの参照を作らない。**RenderPipeline は Scene を参照しない**。RenderPipeline と Scene は、Runtime.exe がつなぐ。エディタとつなぐ処理は、EditorLink に置く。Runtime.exe は、`main` と組み立てだけにする。こうするのは、doctest のテストからリンクできるようにするため。
 - include は `Runtime/` からの相対で書く（`#include "Core/Core.h"`）。外部ライブラリは `<>`。
 - 各ライブラリは `pch.h`（プリコンパイルヘッダ）を持つ。`.cpp` の先頭で `#include "pch.h"`。
   - **`pch.h` には、重くて変わらないヘッダを入れる。** 重くて変わらないヘッダは、`windows.h`、DirectX 12、STL、外部ライブラリ。自分のヘッダはよく変わるので入れない（D-ENG-35）。
