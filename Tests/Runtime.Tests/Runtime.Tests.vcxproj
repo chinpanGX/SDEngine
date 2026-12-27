@@ -222,6 +222,8 @@
     <ClCompile Include="RenderPipeline\IdBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
+    <ClCompile Include="Audio\AudioEngineTests.cpp" />
+    <ClCompile Include="Audio\AudioDeviceTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />
@@ -491,6 +493,7 @@
     <ClInclude Include="Common\SurfaceCacheMeasurements.h" />
     <ClInclude Include="Common\Tolerances.h" />
     <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
+    <ClInclude Include="Audio\AudioTestSupport.h" />
     <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />
     <ClInclude Include="RenderPipeline\ColorGradingTestUtilities.h" />
     <ClInclude Include="RenderPipeline\LensDistortionReference.h" />

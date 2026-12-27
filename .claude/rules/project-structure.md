@@ -42,6 +42,7 @@ Runtime/                      C++。層の役割は §3
   RenderHardwareInterface/
   RenderGraph/
   Asset/
+  Audio/                      音の層。声を混ぜて、装置に出す。miniaudio を包む
   Scene/
   RenderPipeline/
   EditorLink/
@@ -109,6 +110,7 @@ flowchart TD
         RP["RenderPipeline"]
         SC["Scene"]
         AS["Asset"]
+        AU["Audio"]
         RG["RenderGraph"]
         RenderHardwareInterface["RenderHardwareInterface"]
         CORE["Core"]
@@ -130,6 +132,8 @@ flowchart TD
     RenderHardwareInterface --> CORE
     SC --> AS
     AS --> CORE
+    DLL --> AU
+    AU --> CORE
     HUB --> ED
     HUB --> EC
     ED --> EC
@@ -144,6 +148,7 @@ flowchart TD
 | RenderHardwareInterface | D3D12 の薄いラッパー（デバイス、キュー、bindless、D3D12MA、DXR） | Core |
 | RenderGraph | パスをどう実行するか。依存、バリア、一時リソース、GPU タイマ | RenderHardwareInterface |
 | Asset | アセットの管理。GUID と `.meta`、glTF・DDS・PNG・シェーダ・YAML（`.meta`、シーン、アセットの本体）の読み込み、ホットリロード。CPU 側のデータだけを返す | Core |
+| Audio | 音。声（鳴っている音 1 つ）を作り、混ぜて、音の装置に出す。miniaudio を包む。miniaudio のヘッダを読むのは、この層の `.cpp` だけ | Core |
 | Scene | 1 つのシーンの実行時の中身。ECS の world（EnTT）とコンポーネント（`Volume` を含む）。Asset が返したシーンの CPU のデータから world を作る | Asset、Core |
 | RenderPipeline | 何を描くか。パスの並び、Volume（`VolumeParameter`、`VolumeProfile`、`VolumeManager` など）、Renderer Feature、Surface Cache GI、ポストプロセス、ImGui と ImGuizmo のビルド。アセットの GPU への転送 | RenderGraph、RenderHardwareInterface、Asset |
 | EditorLink | エディタとつなぐランタイム側。通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作 | Scene、RenderPipeline、RenderGraph、Asset、Core |
@@ -185,7 +190,7 @@ flowchart TD
 - DirectX 系（Agility SDK、DXC、DirectXTex、WinPixEventRuntime）は、`packages.config` で入れる。`.vcxproj` が、`PackageReference` に正式には対応していないため。
 - `packages.config` は exe のプロジェクト（`Runtime/Runtime/`、`Tests/Runtime.Tests/`）に置く。版を変えるときは、この 2 つと `Cpp.Packages.props` の 3 か所を合わせる。
 - 復元は、Visual Studio ではビルドの前に自動で行われる。コマンドラインでは `Tests\RunTests.bat` が最初に行う（`msbuild -t:Restore -p:RestorePackagesConfig=true`）。
-- git submodule のライブラリは、ヘッダの場所を `Cpp.Common.props` に書く。
+- git submodule のライブラリは、ヘッダの場所を `Cpp.Common.props` に書く。miniaudio だけは、`Runtime/Audio/Audio.vcxproj` に書く。ほかの層から include させないため。
 
 ## 5. ビルドの呼び出し
 

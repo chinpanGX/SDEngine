@@ -43,6 +43,7 @@ paths:
 | Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | RenderPipeline で `imgui.cpp`、`imgui_draw.cpp`、`imgui_tables.cpp`、`imgui_widgets.cpp` をビルド（FR-SV-02）。描画は、自前のバックエンド（`RenderPipeline/ImGui/ImGuiRenderer`）。公式の `backends/` は使わない |
 | ImGuizmo | `External/ImGuizmo` | master の 105e4fd | 2026-11-21 | ギズモ（D-ENG-08） | RenderPipeline で `ImGuizmo.cpp` をビルドする（D-ENG-52。警告は出さない設定）。新しいタグが無いので、コミットで固定した |
 | rapidyaml | `External/rapidyaml` | v0.16.0 | 2026-11-21 | YAML を読む: `.meta`（D-ENG-14）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） | `Asset` が `.cpp` をビルドする（同梱の c4core を含む） |
+| miniaudio | `External/miniaudio` | 0.11.26 | 2026-12-28 | 音の装置への出力（WASAPI）。混ぜる処理は自前で、`ma_engine` は使わない。ライセンスはパブリックドメインと MIT-0 の選択（`LICENSE`。2026-12-28 に確かめた） | `Audio` が `MiniaudioImplementation.cpp` で `MINIAUDIO_IMPLEMENTATION` を定義してビルドする（警告は出さない設定）。ヘッダの場所と `MA_` の定義は、`Audio.vcxproj` だけに書く |
 | NVIDIA FLIP（LDR-FLIP） | `External/flip` | v1.6 の 7967578 | 2026-11-29 | 画像比較の CLI の FLIP の平均（`Core/ImageCompare` の `ComputeFlipMean()`。アップスケーラの選択 FR-RND-08。D-GI-11、D-PH-37）。BSD-3-Clause（`LICENSE`。2026-11-23 に確かめた）。テストの期待値 `Tests/Data/Flip/expected.json` は、固定したコミットの `src/tests/test.py` の `expected_ldr_mean` を写した（FR-RND-08 の決めたこと 8） | ヘッダだけ（`src/cpp/FLIP.h`）。公式のリポジトリ https://github.com/NVlabs/flip にタグが無いので、コミットで固定した |
 
 - 「`.cpp` のビルドは未設定」のものは、ヘッダの場所だけを `Cpp.Common.props` に通してある。`.cpp` をどのプロジェクトでビルドするかは、そのライブラリを使う機能を作るときに決める。決めたら、この表を書き換える。
@@ -98,7 +99,7 @@ paths:
 **git submodule**
 
 1. `git submodule add <URL> External/<名前>` のあと、タグを checkout する。そして、`git add External/<名前>` する。
-2. ヘッダの場所を `Cpp.Common.props` の `AdditionalIncludeDirectories` に足す。
+2. ヘッダの場所を `Cpp.Common.props` の `AdditionalIncludeDirectories` に足す。miniaudio だけは、`Runtime/Audio/Audio.vcxproj` に書く。ほかの層から include させないため。
 3. clone したあとは `git submodule update --init --recursive`。rapidyaml は、中に submodule を持つ。
 
 **C# の NuGet**
