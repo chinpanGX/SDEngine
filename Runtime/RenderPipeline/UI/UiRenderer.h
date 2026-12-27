@@ -7,6 +7,7 @@
 
 #include "Core/Result.h"
 #include "RenderGraph/RenderGraph.h"
+#include "RenderPipeline/UI/GlyphAtlas.h"
 #include "RenderPipeline/UI/UiDrawList.h"
 #include "RenderPipeline/UI/UiGeometry.h"
 
@@ -39,6 +40,14 @@ namespace SDEngine::RenderPipeline
             RenderHardwareInterface::ShaderCompiler& compiler, const std::filesystem::path& shader_directory);
         ~UiRenderer();
 
+        // list の Text が使う字を、アトラスに用意する。1 フレームに 1 回、どのビューの AddPass よりも前に、
+        // FrameResources::BeginFrame と EndFrame のあいだで呼ぶ。texts が空でも呼ぶ（できた字を受け取るため）。
+        // All は、字がそろうまで待つ（画像を撮るとき）。None で間に合わなかった字は、そのフレームは描かない。
+        // 失敗したときは、文字だけが描かれない。ログは 1 回だけ出す。TaskScheduler のあるスレッドで呼ぶ。
+        [[nodiscard]] Result<void> PrepareGlyphs(const UiDrawList& list, GlyphWait wait);
+        // 用意した字を全部捨てる。次の PrepareGlyphs で作り直す。
+        void ClearGlyphs();
+
         // list を target（Rgba16Float、width x height）に重ねるパスを足す。登録のときに、画像を読み、頂点を
         // アップロードのリングへ写す。そのため、FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
         // 描くものが無ければ、パスを足さない。
@@ -46,10 +55,11 @@ namespace SDEngine::RenderPipeline
                      RenderGraph::TextureHandle target, uint32_t width, uint32_t height);
 
       private:
-        // 同じ画像が続く要素を、1 回の描画にまとめたもの。
+        // 同じ画像（文字は、同じアトラス）が続く要素を、1 回の描画にまとめたもの。
         struct Batch
         {
             uint32_t texture_index = 0;
+            bool is_text = false;
             uint32_t first_vertex = 0;
             uint32_t vertex_count = 0;
         };
@@ -61,7 +71,10 @@ namespace SDEngine::RenderPipeline
         RenderHardwareInterface::FrameResources& frames;
         const RenderHardwareInterface::RootSignature& root;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> pipeline;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> text_pipeline;
         uint32_t ring_srv_index = 0;
+        std::unique_ptr<GlyphAtlas> glyphs;
+        bool glyph_error_logged = false;
         // 毎フレーム使い回す（容量を残す）。
         std::vector<UiVertex> vertices;
         // このフレームに登録したパスの描画。パスは、自分の範囲だけを読む。フレームが変わったら空にする。

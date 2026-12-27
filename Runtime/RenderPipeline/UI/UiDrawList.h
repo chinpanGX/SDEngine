@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
+#include "Asset/Font/TextLayout.h"
 #include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
 
@@ -61,21 +63,52 @@ namespace SDEngine::RenderPipeline
         bool fill_clockwise = true;
     };
 
+    // Text 1 つの描画の入力。
+    struct UiTextItem
+    {
+        // pivot を原点とした四角の左下。UI の単位で、Y は上向き。字の位置に足す。
+        Float2 rect_min;
+        UiPixelTransform to_pixel;
+        // リニア。
+        Float4 color{1.0f, 1.0f, 1.0f, 1.0f};
+        // 字の並び。値が変わらないあいだは、同じものを指す。
+        std::shared_ptr<const Asset::TextLayoutResult> layout;
+    };
+
+    enum class UiDrawKind : uint32_t
+    {
+        Image,
+        Text,
+    };
+
+    // images か texts の 1 つを指す。
+    struct UiDrawItem
+    {
+        UiDrawKind kind = UiDrawKind::Image;
+        uint32_t index = 0;
+        [[nodiscard]] bool operator==(const UiDrawItem&) const = default;
+    };
+
     // 1 つのビューに重ねる UI。持ち主は呼ぶ側で、グラフの実行の終わりまで変えない。
     struct UiDrawList
     {
         // 奥から手前の順。
         std::vector<UiImageItem> images;
+        std::vector<UiTextItem> texts;
+        // 描く順（奥から手前）。images と texts は、ここから指されたものだけを描く。
+        std::vector<UiDrawItem> order;
 
         [[nodiscard]] bool IsEmpty() const noexcept
         {
-            return this->images.empty();
+            return this->order.empty();
         }
 
         // 容量は残す（毎フレーム作り直しても、ヒープを確保しないため）。
         void Clear() noexcept
         {
             this->images.clear();
+            this->texts.clear();
+            this->order.clear();
         }
     };
 }

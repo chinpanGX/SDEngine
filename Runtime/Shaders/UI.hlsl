@@ -1,13 +1,19 @@
-// ゲーム内 UI の Image。頂点（32 バイト: 位置 float2、UV float2、色 float4）は、アップロードのリング
-// （バイトアドレスバッファ）に三角形の順で書いてあり、SV_VertexID から bindless で引く（頂点バッファは使わない）。
+// ゲーム内 UI の Image と Text。頂点（40 バイト: 位置 float2、UV float2、色 float4、マス uint、マスの大きさ uint）は、
+// アップロードのリング（バイトアドレスバッファ）に三角形の順で書いてあり、SV_VertexID から bindless で引く
+// （頂点バッファは使わない）。
 // 位置は、描く大きさの px（左上が原点、Y は下向き）。
 //
 // 描く先はトーンマップのあとのリニアの絵（Rgba16Float）なので、アルファのブレンドはリニアの合成になる。
 //
 // ルート定数:
 //   0: リング全体の SRV の番号    1: 頂点のリング内のバイトオフセット
-//   2: テクスチャ（Texture2D。sRGB の形式）の番号    3: サンプラの番号
+//   2: テクスチャ（Texture2D。sRGB の形式）の番号。文字では、字のアトラスの番号    3: サンプラの番号
 //   4 - 5: 位置に掛ける値（px から、クリップ空間へ）    6 - 7: 位置に足す値
+//
+// 文字は PSText で描く。Image と同じ分岐に入れずに入口を分けるのは、字の縁の幅を決める画面の微分を、
+// 分岐の中で求めないため。
+#include "UI/GlyphSdf.hlsli"
+
 cbuffer Constants : register(b0)
 {
     uint ring_index;
@@ -23,16 +29,22 @@ struct Interpolants
     float4 position : SV_Position;
     float4 color : COLOR0;
     float2 uv : TEXCOORD0;
+    // 字だけが使う。アトラスのマスの左上と、画像の大きさ（テクセル）。
+    nointerpolation uint2 cell : TEXCOORD1;
+    nointerpolation uint2 cell_size : TEXCOORD2;
 };
 
 Interpolants VSMain(uint id : SV_VertexID)
 {
     ByteAddressBuffer ring = ResourceDescriptorHeap[ring_index];
-    const uint address = vertex_offset + id * 32;
+    const uint address = vertex_offset + id * 40;
     Interpolants output;
     output.position = float4(asfloat(ring.Load2(address)) * scale + translate, 0, 1);
     output.uv = asfloat(ring.Load2(address + 8));
     output.color = asfloat(ring.Load4(address + 16));
+    const uint2 packed = ring.Load2(address + 32);
+    output.cell = uint2(packed.x & 0xFFFF, packed.x >> 16);
+    output.cell_size = uint2(packed.y & 0xFFFF, packed.y >> 16);
     return output;
 }
 
@@ -42,4 +54,13 @@ float4 PSMain(Interpolants input) : SV_Target
     SamplerState linear_sampler = SamplerDescriptorHeap[sampler_index];
     // UI の白は 1.0（HDR 出力では基準白）。1 を超える色は出さない。
     return saturate(source.Sample(linear_sampler, input.uv) * input.color);
+}
+
+// 字。uv は、字の画像の左上からのテクセルの位置。
+float4 PSText(Interpolants input) : SV_Target
+{
+    Texture2D<float> atlas = ResourceDescriptorHeap[texture_index];
+    const float coverage = GlyphCoverage(atlas, input.cell, input.cell_size, input.uv);
+    // 塗る割合は、アルファにだけ掛ける（ブレンドが色に掛けるので、色にも掛けると縁が暗くなる）。
+    return saturate(float4(input.color.rgb, input.color.a * coverage));
 }

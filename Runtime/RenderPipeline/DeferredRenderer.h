@@ -25,6 +25,7 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCache.h"
 #include "RenderPipeline/RenderView.h"
+#include "RenderPipeline/UI/GlyphAtlas.h"
 #include "RenderPipeline/Toon/ToonDrawList.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
@@ -116,6 +117,13 @@ namespace SDEngine::RenderPipeline
         void RenderUiOnly(RenderGraph::RenderGraph& graph, const RenderView& view, MaterialCache& materials,
                           RenderGraph::TextureHandle output, const VolumeStack* volume_stack = nullptr,
                           ViewRenderState* view_state = nullptr);
+
+        // view.ui の Text が使う字を用意する。1 フレームに 1 回、どのビューの Render と RenderUiOnly よりも前に、
+        // FrameResources::BeginFrame と EndFrame のあいだで呼ぶ。UI が無いフレームでも呼ぶ。
+        // All は、字がそろうまで待つ（画像を撮るとき）。失敗しても、文字が描かれないだけで続けられる。
+        [[nodiscard]] Result<void> PrepareUiGlyphs(const UiDrawList& list, GlyphWait wait);
+        // 用意した字を全部捨てる。次の PrepareUiGlyphs で作り直す。
+        void ClearUiGlyphs();
 
         // 追加のビュー（Game View）の状態を作る。Render の view_state に渡す。渡さない（nullptr）Render は、
         // Create が作った最初のビュー（Scene View、ヘッドレス）の状態を使う。ビューを作るときに 1 回だけ呼ぶ。

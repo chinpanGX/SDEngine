@@ -2,12 +2,15 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
+#include "Asset/Font/FontLibrary.h"
 #include "RenderPipeline/UI/UiDrawList.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/UI/Image.h"
+#include "Scene/UI/Text.h"
 #include "Scene/UI/UiLayoutResult.h"
 
 namespace SDEngine
@@ -62,6 +65,65 @@ namespace SDEngine
                 std::swap(out.images[j - 1], out.images[j]);
             }
         }
+
+        this->keys.clear();
+        for (size_t i = 0; i < this->order.size(); ++i)
+        {
+            this->keys.push_back(
+                {.draw_order = this->order[i], .item = {RenderPipeline::UiDrawKind::Image, static_cast<uint32_t>(i)}});
+        }
+        this->text_cache.BeginFrame();
+        if (Asset::FontLibrary* fonts = GetRenderExtractContext().fonts; fonts != nullptr)
+        {
+            scene.ForEach<Scene::Text>([&](Scene::Entity entity) {
+                const Scene::Text& text = entity.Read<Scene::Text>();
+                if (!text.enabled || !entity.Has<Scene::UiLayoutResult>())
+                {
+                    return;
+                }
+                const Scene::UiLayoutResult& layout = entity.Read<Scene::UiLayoutResult>();
+                if (!layout.visible)
+                {
+                    return;
+                }
+                // 並びは UI の単位で求める。倍率を掛けた大きさを渡すと、画面の大きさが変わるたびに並べ直す。
+                auto glyphs =
+                    this->text_cache.Find(entity.GetGuid(), text, {layout.rect.size.x, layout.rect.size.y}, *fonts);
+                // 字の無い Text を入れると、カメラの無い画面で「UI がある」と判定される。
+                if (!glyphs || glyphs->glyphs.empty())
+                {
+                    return;
+                }
+                const float scale = layout.scale_factor;
+                const DirectX::XMFLOAT4X4& world = layout.world;
+                this->keys.push_back(
+                    {.draw_order = layout.draw_order,
+                     .item = {RenderPipeline::UiDrawKind::Text, static_cast<uint32_t>(out.texts.size())}});
+                out.texts.push_back(RenderPipeline::UiTextItem{
+                    .rect_min = {layout.rect.min.x, layout.rect.min.y},
+                    .to_pixel = {.x_axis = {scale * world._11, -scale * world._12},
+                                 .y_axis = {scale * world._21, -scale * world._22},
+                                 .origin = {scale * world._41, screen_height - scale * world._42}},
+                    .color = {text.color.r, text.color.g, text.color.b, text.color.a},
+                    .layout = std::move(glyphs),
+                });
+            });
+        }
+        this->text_cache.EndFrame();
+        // 同じエンティティ（同じ draw_order）では、Image を奥にする。文字が手前になる。
+        std::sort(this->keys.begin(), this->keys.end(), [](const DrawKey& left, const DrawKey& right) {
+            return left.draw_order != right.draw_order ? left.draw_order < right.draw_order
+                                                       : left.item.kind < right.item.kind;
+        });
+        for (const DrawKey& key : this->keys)
+        {
+            out.order.push_back(key.item);
+        }
+    }
+
+    uint32_t UiExtractSystem::GetTextLayoutCount() const noexcept
+    {
+        return this->text_cache.GetLayoutCount();
     }
 
     SDENGINE_SYSTEM(UiExtractSystem, FrameTiming::Presentation, .after = {"UiLayoutSystem"},

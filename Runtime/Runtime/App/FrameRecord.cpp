@@ -130,13 +130,6 @@ namespace SDEngine::App
             SceneViewTools& view_tools = context.view_tools;
             SceneRender& render = context.render;
             DebugTools& debug = context.debug;
-            if (!render.scene_view->renderer)
-            {
-                if (const auto code = CreateSceneRenderer(context, back_buffer))
-                {
-                    return code;
-                }
-            }
             if (!EnsureDepthSize(*graphics.device, *graphics.frames, render.scene_view->depth, back_buffer))
             {
                 return 1;
@@ -243,6 +236,11 @@ namespace SDEngine::App
                 LogInfo(std::format("テクスチャを読み直した: {}", texture.path));
                 context.reloaded_guids.push_back(texture.guid.ToString());
             }
+            // 差し替わったフォントは、次のフレームの抽出から使う。
+            if (context.scene.font_library)
+            {
+                context.scene.font_library->Update(graphics.texture_reloader->GetChangedFonts());
+            }
         }
 
         // ECS のシーンを描くフレームか（メッシュとカメラが取り出されている）。
@@ -257,6 +255,16 @@ namespace SDEngine::App
                                                          .has_ui = HasUi()});
         // プレイヤーの背景は、Game View と同じ色にそろえる。
         commands.ClearRenderTarget(back_buffer, context.is_player || draws_scene ? SCENE_CLEAR_COLOR : CLEAR_COLOR);
+        // 描画を作るのは、ここの 1 か所。最初のフレームでも、字の準備の前に作っておく。
+        const bool draws_ui_only = content == FrameContent::Black && can_draw_scene && HasUi();
+        if ((content == FrameContent::Scene || draws_ui_only) && !render.scene_view->renderer)
+        {
+            if (const auto code = CreateSceneRenderer(context, back_buffer))
+            {
+                return code;
+            }
+        }
+        PrepareUiGlyphs(context);
         // エディタのビューは、メッシュが 0 件でも描く（グリッド、アイコン、クリック選択の ID バッファのため。
         // ライトだけのシーンでも、アイコンを選べ、背景のクリックで選択を解除できる）。
         if (content == FrameContent::Scene)
@@ -268,15 +276,8 @@ namespace SDEngine::App
         }
         else if (content == FrameContent::Black)
         {
-            if (can_draw_scene && HasUi())
+            if (draws_ui_only)
             {
-                if (!render.scene_view->renderer)
-                {
-                    if (const auto code = CreateSceneRenderer(context, back_buffer))
-                    {
-                        return code;
-                    }
-                }
                 if (const auto code = RecordUiOnly(context, commands, back_buffer))
                 {
                     return code;

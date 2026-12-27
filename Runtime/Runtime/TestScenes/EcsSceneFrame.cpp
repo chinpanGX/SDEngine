@@ -274,6 +274,9 @@ namespace SDEngine::TestScenes
             {
                 return std::unexpected(uploaded.error());
             }
+            // 撮る画像に字の欠けを残さないよう、字がそろうまで待つ。失敗しても、文字が出ないだけで続ける
+            // （ログは、描画の側が出す）。
+            (void)this->deferred->PrepareUiGlyphs(this->extract.ui, RenderPipeline::GlyphWait::All);
             Rhi::CommandList& commands = this->frames->GetCommandList();
             // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る。
             if (const auto captured = this->deferred->CaptureReflectionProbes(

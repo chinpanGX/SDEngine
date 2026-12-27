@@ -10,6 +10,11 @@
 #include "Runtime/VolumeInputBuilder.h"
 #include "Scene/System.h"
 
+namespace SDEngine::Asset
+{
+    class FontLibrary;
+}
+
 namespace SDEngine
 {
     // RenderExtractSystem の入力と出力（Runtime.exe の中で 1 つ）。システムは自己登録で作られ、コンストラクタに引数を
@@ -29,6 +34,8 @@ namespace SDEngine
         // --editor-overlay）。これらのメッシュに RenderMeshItem::selected
         // を付ける（選択アウトラインの対象）。
         std::vector<Guid> selection;
+        // 入力。Text のフォントを引く。null のときは、文字を描かない。
+        Asset::FontLibrary* fonts = nullptr;
         // 出力。UiExtractSystem が毎フレーム作り直す。描く側は、グラフの実行の終わりまで読む。
         RenderPipeline::UiDrawList ui;
     };

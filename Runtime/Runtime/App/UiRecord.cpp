@@ -32,6 +32,19 @@ namespace SDEngine::App
         return !GetRenderExtractContext().ui.IsEmpty();
     }
 
+    void PrepareUiGlyphs(FrameContext& context)
+    {
+        SceneRender& render = context.render;
+        if (!render.scene_view || !render.scene_view->deferred)
+        {
+            return;
+        }
+        const bool captures = context.debug.frame_capture && context.debug.frame_capture->HasRequest();
+        // 失敗のログは、描画の側が 1 回だけ出す。
+        (void)render.scene_view->deferred->PrepareUiGlyphs(
+            GetRenderExtractContext().ui, captures ? RenderPipeline::GlyphWait::All : RenderPipeline::GlyphWait::None);
+    }
+
     std::optional<int32_t> RecordUiOnly(FrameContext& context, RenderHardwareInterface::CommandList& commands,
                                         RenderHardwareInterface::Texture& back_buffer)
     {

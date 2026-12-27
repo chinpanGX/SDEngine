@@ -40,9 +40,10 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<UiRenderer> renderer(new UiRenderer(heap, frames, root));
         const auto vertex = compiler.Compile(shader_directory / "UI.hlsl", "VSMain", Rhi::ShaderStage::Vertex);
         const auto pixel = compiler.Compile(shader_directory / "UI.hlsl", "PSMain", Rhi::ShaderStage::Pixel);
-        if (!vertex || !pixel)
+        const auto text_pixel = compiler.Compile(shader_directory / "UI.hlsl", "PSText", Rhi::ShaderStage::Pixel);
+        if (!vertex || !pixel || !text_pixel)
         {
-            LogError(vertex ? pixel.error().message : vertex.error().message);
+            LogError(!vertex ? vertex.error().message : !pixel ? pixel.error().message : text_pixel.error().message);
             return std::unexpected(E_FAIL);
         }
         Rhi::GraphicsPipelineOptions options;
@@ -56,6 +57,15 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(pipeline.error());
         }
         renderer->pipeline = std::move(*pipeline);
+        auto text_pipeline =
+            Rhi::GraphicsPipelineState::Create(device, root, *vertex, *text_pixel, UBER_OUTPUT_FORMAT, options);
+        if (!text_pipeline)
+        {
+            LogError(
+                std::format("UI の文字用の PSO を作れない: 0x{:08X}", static_cast<uint32_t>(text_pipeline.error())));
+            return std::unexpected(text_pipeline.error());
+        }
+        renderer->text_pipeline = std::move(*text_pipeline);
         const auto ring_srv = frames.GetUploadRing().GetOrCreateSrv(heap);
         if (!ring_srv)
         {
@@ -63,7 +73,45 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(ring_srv.error());
         }
         renderer->ring_srv_index = *ring_srv;
+        auto glyphs = GlyphAtlas::Create(device, heap, frames);
+        if (!glyphs)
+        {
+            LogError(std::format("字のアトラスを作れない: 0x{:08X}", static_cast<uint32_t>(glyphs.error())));
+            return std::unexpected(glyphs.error());
+        }
+        renderer->glyphs = std::move(*glyphs);
         return renderer;
+    }
+
+    Result<void> UiRenderer::PrepareGlyphs(const UiDrawList& list, GlyphWait wait)
+    {
+        for (const UiTextItem& item : list.texts)
+        {
+            if (!item.layout)
+            {
+                continue;
+            }
+            for (const Asset::PositionedGlyph& glyph : item.layout->glyphs)
+            {
+                if (glyph.font_index < item.layout->fonts.size())
+                {
+                    this->glyphs->Request(item.layout->fonts[glyph.font_index], glyph.glyph_index);
+                }
+            }
+        }
+        auto result = this->glyphs->Update(wait);
+        if (!result && !this->glyph_error_logged)
+        {
+            this->glyph_error_logged = true;
+            LogError(
+                std::format("UI の字を用意できない。文字を描かない: 0x{:08X}", static_cast<uint32_t>(result.error())));
+        }
+        return result;
+    }
+
+    void UiRenderer::ClearGlyphs()
+    {
+        this->glyphs->Clear();
     }
 
     void UiRenderer::AddPass(RenderGraph::RenderGraph& graph, const UiDrawList& list, MaterialCache& materials,
@@ -76,8 +124,75 @@ namespace SDEngine::RenderPipeline
         }
         this->vertices.clear();
         const auto first_batch = static_cast<uint32_t>(this->batches.size());
-        for (const UiImageItem& item : list.images)
+        const auto warn_limit = [this] {
+            if (!this->limit_warned)
+            {
+                this->limit_warned = true;
+                LogWarning("UI",
+                           std::format("UI の頂点が上限の {} を超えた。超えた要素から先は描かない", MAX_VERTEX_COUNT));
+            }
+        };
+        // 順番は入れ替えない。続く要素の画像（文字は、アトラス）が同じときだけ、まとめる。
+        const auto add_batch = [this, first_batch](uint32_t texture_index, bool is_text, size_t before) {
+            const auto added = static_cast<uint32_t>(this->vertices.size() - before);
+            if (added == 0)
+            {
+                return;
+            }
+            if (this->batches.size() > first_batch && this->batches.back().texture_index == texture_index &&
+                this->batches.back().is_text == is_text)
+            {
+                this->batches.back().vertex_count += added;
+            }
+            else
+            {
+                this->batches.push_back({.texture_index = texture_index,
+                                         .is_text = is_text,
+                                         .first_vertex = static_cast<uint32_t>(before),
+                                         .vertex_count = added});
+            }
+        };
+        for (const UiDrawItem& draw : list.order)
         {
+            if (draw.kind == UiDrawKind::Text)
+            {
+                const UiTextItem& text = list.texts[draw.index];
+                if (!text.layout)
+                {
+                    continue;
+                }
+                bool is_full = false;
+                for (const Asset::PositionedGlyph& glyph : text.layout->glyphs)
+                {
+                    if (glyph.font_index >= text.layout->fonts.size())
+                    {
+                        continue;
+                    }
+                    // まだ用意できていない字と、形の無い字（空白）は、このフレームは描かない。
+                    const GlyphAtlasEntry* entry = this->glyphs->Find(
+                        {.font_id = text.layout->fonts[glyph.font_index]->GetId(), .glyph_index = glyph.glyph_index});
+                    if (entry == nullptr)
+                    {
+                        continue;
+                    }
+                    constexpr size_t GLYPH_VERTEX_COUNT = 6;
+                    if (this->vertices.size() + GLYPH_VERTEX_COUNT > MAX_VERTEX_COUNT)
+                    {
+                        is_full = true;
+                        break;
+                    }
+                    const size_t before = this->vertices.size();
+                    AppendUiGlyph(text, glyph, *entry, this->vertices);
+                    add_batch(entry->srv_index, true, before);
+                }
+                if (is_full)
+                {
+                    warn_limit();
+                    break;
+                }
+                continue;
+            }
+            const UiImageItem& item = list.images[draw.index];
             // 読めない画像は白が返り、情報は空になる。Color だけで塗る。
             const uint32_t texture_index = materials.LoadTexture(item.texture, true);
             const auto info = materials.GetTextureInfo(item.texture, true);
@@ -88,30 +203,10 @@ namespace SDEngine::RenderPipeline
             if (this->vertices.size() > MAX_VERTEX_COUNT)
             {
                 this->vertices.resize(before);
-                if (!this->limit_warned)
-                {
-                    this->limit_warned = true;
-                    LogWarning("UI", std::format("UI の頂点が上限の {} を超えた。超えた要素から先は描かない",
-                                                 MAX_VERTEX_COUNT));
-                }
+                warn_limit();
                 break;
             }
-            const auto added = static_cast<uint32_t>(this->vertices.size() - before);
-            if (added == 0)
-            {
-                continue;
-            }
-            // 順番は入れ替えない。続く要素の画像が同じときだけ、まとめる。
-            if (this->batches.size() > first_batch && this->batches.back().texture_index == texture_index)
-            {
-                this->batches.back().vertex_count += added;
-            }
-            else
-            {
-                this->batches.push_back({.texture_index = texture_index,
-                                         .first_vertex = static_cast<uint32_t>(before),
-                                         .vertex_count = added});
-            }
+            add_batch(texture_index, false, before);
         }
         if (this->vertices.empty())
         {
@@ -131,8 +226,10 @@ namespace SDEngine::RenderPipeline
              height](RenderGraph::RenderGraphContext& context) {
                 Rhi::CommandList& commands = context.GetCommandList();
                 commands.SetDescriptorHeaps(this->heap);
-                commands.SetPipeline(this->root, *this->pipeline, context.GetTexture(target));
-                commands.SetViewportAndScissor(width, height);
+                auto& render_target = context.GetTexture(target);
+                // 最初の描画で、必ず PSO を設定する。
+                bool is_first = true;
+                bool is_text = false;
                 std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> constants{};
                 constants[0] = this->ring_srv_index;
                 constants[3] = Rhi::LINEAR_SAMPLER_INDEX;
@@ -144,6 +241,14 @@ namespace SDEngine::RenderPipeline
                 for (uint32_t index = 0; index < batch_count; ++index)
                 {
                     const Batch& batch = this->batches[first_batch + index];
+                    if (is_first || batch.is_text != is_text)
+                    {
+                        is_first = false;
+                        is_text = batch.is_text;
+                        commands.SetPipeline(this->root, is_text ? *this->text_pipeline : *this->pipeline,
+                                             render_target);
+                        commands.SetViewportAndScissor(width, height);
+                    }
                     constants[1] = ring_offset + batch.first_vertex * static_cast<uint32_t>(sizeof(UiVertex));
                     constants[2] = batch.texture_index;
                     commands.SetRootConstants(std::span<const uint32_t>(constants));

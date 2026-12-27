@@ -1,0 +1,221 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &-7663673220554200927
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 453cc860c3a8499c95a529cf4e3168a1
+  m_Name: "GameObject"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5429005580715044913}
+  - component: {fileID: 7119065623993429659}
+--- !u!4 &-5429005580715044913
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7663673220554200927}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 2656477974166220545}
+  - {fileID: -5602025769789046014}
+  - {fileID: 4299227087104707307}
+  - {fileID: 5000439859219328591}
+  m_Father: {fileID: 0}
+--- !u!223 &7119065623993429659
+Canvas:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7663673220554200927}
+  m_Enabled: 1
+  m_SortingOrder: 0
+--- !u!1 &-5762526615798319881
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 797e6d7c52a9453fb0076492f89b74f7
+  m_Name: "GameObject"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2656477974166220545}
+  - component: {fileID: 4142610171830317942}
+  - component: {fileID: -7490119249326337583}
+--- !u!4 &2656477974166220545
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5762526615798319881}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -5429005580715044913}
+--- !u!224 &4142610171830317942
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5762526615798319881}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 320, y: 332}
+  m_SizeDelta: {x: 600, y: 24}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &-7490119249326337583
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5762526615798319881}
+  m_TypeName: "Text"
+  m_Enabled: 1
+  m_Text: "あ漢字Ag8"
+  m_Font: {fileID: 0}
+  m_FontSize: 12
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_HorizontalAlignment: 0
+  m_VerticalAlignment: 0
+  m_Wrap: 0
+  m_Overflow: 0
+  m_LineSpacing: 1
+  m_RaycastTarget: 1
+--- !u!1 &-5498159655628102863
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 14aaf0db7f154aebb3b29cec77e72331
+  m_Name: "GameObject"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5602025769789046014}
+  - component: {fileID: 5120486765311039403}
+  - component: {fileID: -7711810102688886271}
+--- !u!4 &-5602025769789046014
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5498159655628102863}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -5429005580715044913}
+--- !u!224 &5120486765311039403
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5498159655628102863}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 320, y: 298}
+  m_SizeDelta: {x: 600, y: 28}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &-7711810102688886271
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5498159655628102863}
+  m_TypeName: "Text"
+  m_Enabled: 1
+  m_Text: "あ漢字Ag8"
+  m_Font: {fileID: 0}
+  m_FontSize: 16
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_HorizontalAlignment: 0
+  m_VerticalAlignment: 0
+  m_Wrap: 0
+  m_Overflow: 0
+  m_LineSpacing: 1
+  m_RaycastTarget: 1
+--- !u!1 &-5303386930805462316
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 061753e38bb0403bb66695af5ae42ad4
+  m_Name: "GameObject"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4299227087104707307}
+  - component: {fileID: -2696264186027848997}
+  - component: {fileID: -2539495448518618721}
+--- !u!4 &4299227087104707307
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5303386930805462316}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -5429005580715044913}
+--- !u!224 &-2696264186027848997
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5303386930805462316}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 320, y: 246}
+  m_SizeDelta: {x: 600, y: 52}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &-2539495448518618721
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5303386930805462316}
+  m_TypeName: "Text"
+  m_Enabled: 1
+  m_Text: "あ漢字Ag8"
+  m_Font: {fileID: 0}
+  m_FontSize: 32
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_HorizontalAlignment: 0
+  m_VerticalAlignment: 0
+  m_Wrap: 0
+  m_Overflow: 0
+  m_LineSpacing: 1
+  m_RaycastTarget: 1
+--- !u!1 &-6441810571523682696
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 5e19ca93a94d47b7a69a176a55f98e78
+  m_Name: "GameObject"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5000439859219328591}
+  - component: {fileID: -3877885556078236452}
+  - component: {fileID: -2925124135479155049}
+--- !u!4 &5000439859219328591
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6441810571523682696}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -5429005580715044913}
+--- !u!224 &-3877885556078236452
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6441810571523682696}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 320, y: 130}
+  m_SizeDelta: {x: 600, y: 148}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &-2925124135479155049
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6441810571523682696}
+  m_TypeName: "Text"
+  m_Enabled: 1
+  m_Text: "あ漢字Ag8"
+  m_Font: {fileID: 0}
+  m_FontSize: 96
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_HorizontalAlignment: 0
+  m_VerticalAlignment: 0
+  m_Wrap: 0
+  m_Overflow: 0
+  m_LineSpacing: 1
+  m_RaycastTarget: 1

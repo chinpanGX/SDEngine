@@ -220,6 +220,37 @@ namespace SDEngine::RenderPipeline
         }
     }
 
+    void AppendUiGlyph(const UiTextItem& item, const Asset::PositionedGlyph& glyph, const GlyphAtlasEntry& entry,
+                       std::vector<UiVertex>& vertices)
+    {
+        const float font_size = item.layout->font_size;
+        // 画像は、字の基準点から em の値でずれた所にある。Y は上向きなので、上の辺から高さを引く。
+        const float left = item.rect_min.x + glyph.position.x + entry.top_left.x * font_size;
+        const float top = item.rect_min.y + glyph.position.y + entry.top_left.y * font_size;
+        const float texel = font_size / entry.texels_per_em;
+        const float right = left + static_cast<float>(entry.width) * texel;
+        const float bottom = top - static_cast<float>(entry.height) * texel;
+        const float u = static_cast<float>(entry.width);
+        const float v = static_cast<float>(entry.height);
+        const uint32_t cell = entry.x | (entry.y << 16);
+        const uint32_t cell_size = entry.width | (entry.height << 16);
+        const UiPixelTransform& t = item.to_pixel;
+        const auto append = [&](float x, float y, float vertex_u, float vertex_v) {
+            vertices.push_back({.position = {x * t.x_axis.x + y * t.y_axis.x + t.origin.x,
+                                             x * t.x_axis.y + y * t.y_axis.y + t.origin.y},
+                                .uv = {vertex_u, vertex_v},
+                                .color = item.color,
+                                .cell = cell,
+                                .cell_size = cell_size});
+        };
+        append(left, bottom, 0.0f, v);
+        append(left, top, 0.0f, 0.0f);
+        append(right, top, u, 0.0f);
+        append(left, bottom, 0.0f, v);
+        append(right, top, u, 0.0f);
+        append(right, bottom, u, v);
+    }
+
     void AppendUiImage(const UiImageItem& item, Float2 texture_size, std::vector<UiVertex>& vertices)
     {
         const Float2 size = item.rect_size;

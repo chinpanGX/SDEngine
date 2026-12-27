@@ -1,5 +1,5 @@
 {
-  "schemaHash": "aacab6b1d18a1911",
+  "schemaHash": "fd2b189bd0932f54",
   "builtinAssets": {
     "assets": [
       {
@@ -831,6 +831,99 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "SkinnedMeshRenderer"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "text"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "font",
+          "ref": {
+            "assetType": "Font",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": 14.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "fontSize"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "color"
+        },
+        {
+          "default": "Left",
+          "enum": "TextHorizontalAlignment",
+          "ftype": "enum",
+          "meta": {},
+          "name": "horizontalAlignment"
+        },
+        {
+          "default": "Top",
+          "enum": "TextVerticalAlignment",
+          "ftype": "enum",
+          "meta": {},
+          "name": "verticalAlignment"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "wrap"
+        },
+        {
+          "default": "Overflow",
+          "enum": "TextOverflow",
+          "ftype": "enum",
+          "meta": {},
+          "name": "overflow"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "lineSpacing"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "raycastTarget"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Text"
     },
     {
       "category": "Transform",
@@ -2014,6 +2107,57 @@
         {
           "name": "DocumentReload",
           "value": 9
+        }
+      ]
+    },
+    {
+      "name": "TextHorizontalAlignment",
+      "values": [
+        {
+          "name": "Left",
+          "value": 0
+        },
+        {
+          "name": "Center",
+          "value": 1
+        },
+        {
+          "name": "Right",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "TextOverflow",
+      "values": [
+        {
+          "name": "Overflow",
+          "value": 0
+        },
+        {
+          "name": "Truncate",
+          "value": 1
+        },
+        {
+          "name": "Ellipsis",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "TextVerticalAlignment",
+      "values": [
+        {
+          "name": "Top",
+          "value": 0
+        },
+        {
+          "name": "Middle",
+          "value": 1
+        },
+        {
+          "name": "Bottom",
+          "value": 2
         }
       ]
     },

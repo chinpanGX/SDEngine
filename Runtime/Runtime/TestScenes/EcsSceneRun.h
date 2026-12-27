@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Asset/AssetRegistry.h"
+#include "Asset/Font/FontLibrary.h"
 #include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
@@ -56,8 +57,9 @@ namespace SDEngine::TestScenes
         std::optional<Float3> uniform_environment;
         // GUID の表を作るフォルダ（Tests/Data の下）。内蔵アセットだけを使うシーンは、空のまま。
         std::string_view asset_folder;
-        // リポジトリ直下からの相対の走査先（同梱の資材。例: Samples/Demo/Assets/Characters/...）。空でなければ、表の根を
-        // リポジトリ直下にし、asset_folder と --asset-root は Tests/Data の下として足す。
+        // リポジトリ直下からの相対の走査先（同梱の資材。例:
+        // Samples/Demo/Assets/Characters/...）。空でなければ、表の根を リポジトリ直下にし、asset_folder と --asset-root
+        // は Tests/Data の下として足す。
         std::string_view repo_asset_folder;
         // repo_asset_folder に足す、もう 1 つのリポジトリ直下からの走査先（モーションなど）。空なら足さない。
         std::string_view extra_repo_asset_folder;
@@ -135,6 +137,8 @@ namespace SDEngine::TestScenes
         // 相対のパス（Volume Profile、Render Pipeline Asset）を引く根。
         std::filesystem::path repo_root;
         Asset::AssetRegistry registry;
+        // Text のフォントを引く。registry を参照するので、それより後に宣言して先に壊す。
+        std::optional<Asset::FontLibrary> font_library;
         Scene::Scene scene;
         std::optional<Scene::SystemRunner> system_runner;
         RenderExtractContext& extract;

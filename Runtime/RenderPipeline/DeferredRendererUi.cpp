@@ -17,6 +17,16 @@
 
 namespace SDEngine::RenderPipeline
 {
+    Result<void> DeferredRenderer::PrepareUiGlyphs(const UiDrawList& list, GlyphWait wait)
+    {
+        return this->ui_renderer->PrepareGlyphs(list, wait);
+    }
+
+    void DeferredRenderer::ClearUiGlyphs()
+    {
+        this->ui_renderer->ClearGlyphs();
+    }
+
     void DeferredRenderer::RenderUiOnly(RenderGraph::RenderGraph& graph, const RenderView& view,
                                         MaterialCache& materials, RenderGraph::TextureHandle output,
                                         const VolumeStack* volume_stack, ViewRenderState* view_state)

@@ -39,6 +39,14 @@ namespace
     constexpr const char* QUAD_TEXTURE_GUID = "7b0200000000000000000000000001a1";
 
     // 左上が (x, y) px、大きさが width x height px の Image。
+    // 描くのは order から指された項目だけなので、images と一緒に足す。
+    void AddImage(UiDrawList& ui, const UiImageItem& item)
+    {
+        ui.order.push_back(
+            {.kind = SDEngine::RenderPipeline::UiDrawKind::Image, .index = static_cast<uint32_t>(ui.images.size())});
+        ui.images.push_back(item);
+    }
+
     UiImageItem MakeRect(float x, float y, float width, float height, Float4 color)
     {
         UiImageItem item;
@@ -404,7 +412,7 @@ TEST_CASE("ui renderer: opaque color ignores bloom and exposure")
     UiFixture fixture(64, 64);
     const RenderScene scene = MakeCameraScene({0.0f, 0.0f, 0.0f});
     UiDrawList ui;
-    ui.images.push_back(MakeRect(16.0f, 16.0f, 32.0f, 32.0f, UI_COLOR));
+    AddImage(ui, MakeRect(16.0f, 16.0f, 32.0f, 32.0f, UI_COLOR));
     std::vector<Image> images;
     for (const float compensation : {0.0f, 3.0f})
     {
@@ -454,10 +462,10 @@ TEST_CASE("ui renderer: translucent color blends in linear")
     const RenderScene scene = MakeCameraScene({0.0f, 0.0f, 0.0f});
     UiDrawList ui;
     // 黒の上の白 50%: リニアの 0.5 は sRGB の 188。sRGB の値で混ぜると 128 になる。
-    ui.images.push_back(MakeRect(4.0f, 4.0f, 24.0f, 24.0f, {1.0f, 1.0f, 1.0f, 0.5f}));
+    AddImage(ui, MakeRect(4.0f, 4.0f, 24.0f, 24.0f, {1.0f, 1.0f, 1.0f, 0.5f}));
     // リニア 0.8 の上の 0.2 を 25%: 0.8 * 0.75 + 0.2 * 0.25 = 0.65 は sRGB の 211。
-    ui.images.push_back(MakeRect(36.0f, 36.0f, 24.0f, 24.0f, {0.8f, 0.8f, 0.8f, 1.0f}));
-    ui.images.push_back(MakeRect(36.0f, 36.0f, 24.0f, 24.0f, {0.2f, 0.2f, 0.2f, 0.25f}));
+    AddImage(ui, MakeRect(36.0f, 36.0f, 24.0f, 24.0f, {0.8f, 0.8f, 0.8f, 1.0f}));
+    AddImage(ui, MakeRect(36.0f, 36.0f, 24.0f, 24.0f, {0.2f, 0.2f, 0.2f, 0.25f}));
     const Image image = fixture.Render({.scene = &scene, .ui = &ui});
     CheckPixel(image, 16, 16, {188.0f, 188.0f, 188.0f});
     CheckPixel(image, 48, 48, {211.0f, 211.0f, 211.0f});
@@ -469,7 +477,7 @@ TEST_CASE("ui renderer: no camera shows ui on black")
 {
     UiFixture fixture(64, 64);
     UiDrawList ui;
-    ui.images.push_back(MakeRect(16.0f, 16.0f, 32.0f, 32.0f, UI_COLOR));
+    AddImage(ui, MakeRect(16.0f, 16.0f, 32.0f, 32.0f, UI_COLOR));
     const auto state = fixture.CreateViewState();
 
     Image image = fixture.Render({.ui = &ui, .state = state.get()});
@@ -498,7 +506,7 @@ TEST_CASE("ui renderer: no camera scales to the output range")
 {
     UiFixture fixture(256, 256);
     UiDrawList ui;
-    ui.images.push_back(MakeRect(64.0f, 64.0f, 128.0f, 128.0f, WHITE));
+    AddImage(ui, MakeRect(64.0f, 64.0f, 128.0f, 128.0f, WHITE));
     const auto state = fixture.CreateViewState();
     // 256 x 256 で描いた絵を、出力の (64, 0) から 128 x 128 に縮める。
     state->post_state->output_x = 64;
@@ -520,7 +528,7 @@ TEST_CASE("ui renderer: no camera drops the temporal history")
 {
     UiFixture fixture(32, 32);
     UiDrawList ui;
-    ui.images.push_back(MakeRect(8.0f, 8.0f, 16.0f, 16.0f, WHITE));
+    AddImage(ui, MakeRect(8.0f, 8.0f, 16.0f, 16.0f, WHITE));
     TemporalHistory history;
     history.valid = true;
     (void)fixture.Render({.ui = &ui, .history = &history});
@@ -536,8 +544,8 @@ TEST_CASE("ui renderer: upscaling keeps ui at the output size")
     // 内部解像度は 128 x 128、出力は 256 x 256。UI の位置は、出力の px。
     UiFixture fixture(256, 256, Rhi::Format::Rgba8Unorm, 128, 128);
     UiDrawList ui;
-    ui.images.push_back(MakeRect(64.0f, 64.0f, 128.0f, 128.0f, UI_COLOR));
-    ui.images.push_back(MakeRect(32.0f, 64.0f, 1.0f, 128.0f, WHITE));
+    AddImage(ui, MakeRect(64.0f, 64.0f, 128.0f, 128.0f, UI_COLOR));
+    AddImage(ui, MakeRect(32.0f, 64.0f, 1.0f, 128.0f, WHITE));
     const RenderScene scene = MakeCameraScene({0.0f, 0.0f, 0.0f});
     TemporalHistory history;
     for (const bool with_camera : {true, false})
@@ -565,7 +573,7 @@ TEST_CASE("ui renderer: no camera uses the given volume stack")
     // scRGB は 1.0 が 80 nit。UI の白は基準白（paper_white）になる。
     UiFixture fixture(32, 32, Rhi::Format::Rgba16Float);
     UiDrawList ui;
-    ui.images.push_back(MakeRect(8.0f, 8.0f, 16.0f, 16.0f, WHITE));
+    AddImage(ui, MakeRect(8.0f, 8.0f, 16.0f, 16.0f, WHITE));
     VolumeProfile profile;
     auto& tonemapping = profile.Add<Tonemapping>();
     tonemapping.paper_white.value = 200.0f;
@@ -584,7 +592,7 @@ TEST_CASE("ui renderer: no camera uses the given volume stack")
 TEST_CASE("ui renderer: debug views and wireframe draw no ui")
 {
     UiDrawList ui;
-    ui.images.push_back(MakeRect(8.0f, 8.0f, 16.0f, 16.0f, WHITE));
+    AddImage(ui, MakeRect(8.0f, 8.0f, 16.0f, 16.0f, WHITE));
     RenderView view;
     view.ui = &ui;
     CHECK(SelectFinalPassFeatures(view).ui);
@@ -648,7 +656,7 @@ TEST_CASE("ui renderer: fxaa does not touch ui")
     UiFixture fixture(64, 64);
     const RenderScene scene = MakeCameraScene({0.2f, 0.2f, 0.2f}, AntiAliasingMode::FastApproximateAntiAliasing);
     UiDrawList ui;
-    ui.images.push_back(MakeRect(16.0f, 16.0f, 32.0f, 32.0f, UI_COLOR));
+    AddImage(ui, MakeRect(16.0f, 16.0f, 32.0f, 32.0f, UI_COLOR));
     const Image image = fixture.Render({.scene = &scene, .ui = &ui});
     CHECK(fixture.HasPass("FXAA"));
     CHECK(fixture.HasPass("UI"));
@@ -669,7 +677,7 @@ TEST_CASE("ui renderer: ui is composed before downscaling")
     UiFixture fixture(256, 256);
     const RenderScene scene = MakeCameraScene({0.0f, 0.0f, 0.0f});
     UiDrawList ui;
-    ui.images.push_back(MakeRect(100.0f, 0.0f, 1.0f, 256.0f, WHITE));
+    AddImage(ui, MakeRect(100.0f, 0.0f, 1.0f, 256.0f, WHITE));
     const auto state = fixture.CreateViewState();
     state->post_state->output_width = 128;
     state->post_state->output_height = 128;
@@ -684,7 +692,7 @@ TEST_CASE("ui renderer: ui is composed before downscaling")
 TEST_CASE("ui renderer: hdr white is paper white")
 {
     UiDrawList ui;
-    ui.images.push_back(MakeRect(8.0f, 8.0f, 16.0f, 16.0f, WHITE));
+    AddImage(ui, MakeRect(8.0f, 8.0f, 16.0f, 16.0f, WHITE));
     for (const AntiAliasingMode mode : {AntiAliasingMode::None, AntiAliasingMode::FastApproximateAntiAliasing})
     {
         CAPTURE(static_cast<int>(mode));
@@ -712,7 +720,7 @@ TEST_CASE("ui renderer: missing texture uses color and warns once")
     UiDrawList ui;
     UiImageItem item = MakeRect(8.0f, 8.0f, 16.0f, 16.0f, UI_COLOR);
     item.texture = AssetRef{.guid = Tests::TestGuid(0x7701)};
-    ui.images.push_back(item);
+    AddImage(ui, item);
     const WarningCounter warnings;
     for (int frame = 0; frame < 2; ++frame)
     {
@@ -730,7 +738,7 @@ TEST_CASE("ui renderer: vertex limit warns and does not crash")
     // 300,000 頂点。上限（262,144）を超える。
     for (int index = 0; index < 50000; ++index)
     {
-        ui.images.push_back(MakeRect(8.0f, 8.0f, 16.0f, 16.0f, WHITE));
+        AddImage(ui, MakeRect(8.0f, 8.0f, 16.0f, 16.0f, WHITE));
     }
     const WarningCounter warnings;
     for (int frame = 0; frame < 2; ++frame)
@@ -746,15 +754,15 @@ TEST_CASE("ui renderer: steady frame has no allocation or debug message")
 {
     UiFixture fixture(64, 64);
     UiDrawList ui;
-    ui.images.push_back(MakeRect(4.0f, 4.0f, 24.0f, 24.0f, UI_COLOR));
+    AddImage(ui, MakeRect(4.0f, 4.0f, 24.0f, 24.0f, UI_COLOR));
     UiImageItem textured = MakeRect(32.0f, 4.0f, 24.0f, 24.0f, WHITE);
     textured.texture = AssetRef{.guid = *Guid::Parse(QUAD_TEXTURE_GUID)};
-    ui.images.push_back(textured);
+    AddImage(ui, textured);
     UiImageItem sliced = MakeRect(4.0f, 32.0f, 48.0f, 24.0f, {1.0f, 1.0f, 1.0f, 0.5f});
     sliced.texture = AssetRef{.guid = *Guid::Parse("7b0200000000000000000000000001a2")};
     sliced.type = UiImageType::Sliced;
     sliced.border = {8.0f, 12.0f, 16.0f, 20.0f};
-    ui.images.push_back(sliced);
+    AddImage(ui, sliced);
     const RenderScene scene = MakeCameraScene({0.0f, 0.0f, 0.0f});
     for (const bool with_camera : {true, false})
     {
