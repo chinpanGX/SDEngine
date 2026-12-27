@@ -250,6 +250,16 @@ namespace SDEngine::App
             {
                 context.scene.font_library->Update(graphics.texture_reloader->GetChangedFonts());
             }
+            // 差し替わった音は、次に鳴らす声から使う。
+            if (context.scene.audio_clip_library)
+            {
+                context.scene.audio_clip_library->Update(graphics.texture_reloader->GetChangedAudioClips());
+            }
+        }
+        else if (context.scene.audio_clip_library)
+        {
+            // 見張りが無くても、ワーカーが読み終えた音を受け取る。
+            context.scene.audio_clip_library->Update({});
         }
 
         // ECS のシーンを描くフレームか（メッシュとカメラが取り出されている）。

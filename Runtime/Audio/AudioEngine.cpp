@@ -58,6 +58,11 @@ namespace SDEngine::Audio
         {
             this->device->Close();
         }
+        // 読むコルーチンは、スケジューラが次に再開したときに終わる。入れ物は、コルーチンが手放すまで生きる。
+        for (SlotRecord& record : this->slots)
+        {
+            record.stop_source.request_stop();
+        }
     }
 
     void AudioEngine::OpenDevice()
@@ -216,9 +221,11 @@ namespace SDEngine::Audio
                                .is_finished = false,
                                .is_mixed = record.is_mixed};
         }
+        const std::shared_ptr<AudioStream>& stream = this->slots[record.slot].stream;
         return VoiceStatus{.position_seconds = this->mixer->GetPosition(record.slot) / record.clip->GetSampleRate(),
                            .is_finished = false,
-                           .is_mixed = record.is_mixed};
+                           .is_mixed = record.is_mixed,
+                           .buffered_frames = stream != nullptr ? stream->GetBufferedFrames() : 0};
     }
 
     uint32_t AudioEngine::GetVoiceCount() const noexcept
@@ -234,6 +241,7 @@ namespace SDEngine::Audio
         const bool advances_without_device = this->ShouldAdvanceWithoutDevice(elapsed_seconds, advance_seconds);
 
         this->CollectFinishedSlots();
+        this->RefuseReversedStreams();
         this->BindRequestedPositions();
         this->ChooseMixedVoices();
         this->PublishSlotStates();
@@ -331,9 +339,35 @@ namespace SDEngine::Audio
             }
             // 音のスレッドは、終わった世代を書いたあと波形を読まない。ここで手放すので、波形の解放はメインスレッドで起きる。
             record.clip.reset();
+            record.stop_source.request_stop();
+            record.stop_source = std::stop_source(std::nostopstate);
+            record.stream.reset();
             record.voice = NO_INDEX;
             (*this->slot_states)[slot] = VoiceSlotState{};
             this->free_slots.push_back(slot);
+        }
+    }
+
+    void AudioEngine::RefuseReversedStreams()
+    {
+        for (VoiceRecord& voice : this->voices)
+        {
+            if (!voice.is_used || voice.is_finished || voice.parameters.pitch >= 0.0f || !voice.clip->IsStreaming())
+            {
+                continue;
+            }
+            // 少しずつ読む音は、前へしか読めない。
+            LogWarning(LOG_CATEGORY, "A streaming audio clip cannot play backwards. The voice was stopped. "
+                                     "Use a pitch of 0 or more, or a clip shorter than the streaming threshold.");
+            if (voice.slot != NO_INDEX)
+            {
+                this->FadeOutSlot(voice.slot);
+            }
+            voice.slot = NO_INDEX;
+            voice.has_requested_position = false;
+            voice.is_finished = true;
+            voice.is_mixed = false;
+            voice.clip.reset();
         }
     }
 
@@ -377,11 +411,25 @@ namespace SDEngine::Audio
                 std::min(voice.requested_position_seconds * voice.clip->GetSampleRate(), frame_count);
             // 新しい世代を渡す前に書く。前の声の位置が、この声の位置として見えないようにする。
             this->mixer->SetStartPosition(slot, start_position);
-            (*this->slot_states)[slot] = VoiceSlotState{.generation = record.generation,
-                                                        .samples = voice.clip->GetSamples().data(),
-                                                        .frame_count = voice.clip->GetFrameCount(),
-                                                        .channel_count = voice.clip->GetChannelCount(),
-                                                        .start_position = start_position};
+            if (voice.clip->IsStreaming())
+            {
+                // 終わりの位置から始めると、くり返す声は初めから鳴り、くり返さない声はすぐ終わる。
+                const bool starts_at_end = start_position >= frame_count;
+                if (!starts_at_end || voice.parameters.is_looping)
+                {
+                    const uint64_t start_frame = starts_at_end ? 0 : static_cast<uint64_t>(start_position);
+                    record.stream = std::make_shared<AudioStream>(voice.clip, start_frame);
+                    record.stop_source = std::stop_source();
+                    RunAudioStream(record.stream, record.stop_source.get_token()).Forget();
+                }
+            }
+            (*this->slot_states)[slot] =
+                VoiceSlotState{.generation = record.generation,
+                               .samples = voice.clip->IsStreaming() ? nullptr : voice.clip->GetSamples().data(),
+                               .stream = record.stream.get(),
+                               .frame_count = voice.clip->GetFrameCount(),
+                               .channel_count = voice.clip->GetChannelCount(),
+                               .start_position = start_position};
             voice.slot = slot;
             voice.has_requested_position = false;
         }

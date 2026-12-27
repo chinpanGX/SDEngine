@@ -56,5 +56,7 @@ namespace SDEngine::Audio
         bool is_finished = false;
         // 直前の Update で、混ぜる声に選ばれた。
         bool is_mixed = false;
+        // 少しずつ読む音の、読み終えて待っているフレーム数。波形で持つ音では 0。
+        uint32_t buffered_frames = 0;
     };
 }

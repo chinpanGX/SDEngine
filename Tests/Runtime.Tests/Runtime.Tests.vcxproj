@@ -228,6 +228,8 @@
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Audio\AudioEngineTests.cpp" />
     <ClCompile Include="Audio\AudioDeviceTests.cpp" />
+    <ClCompile Include="Audio\AudioClipDataTests.cpp" />
+    <ClCompile Include="Audio\AudioStreamTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />
@@ -471,6 +473,11 @@
     <ClCompile Include="..\..\Runtime\Runtime\AnimationLibrary.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <!-- Runtime.exe の音の表。同じソースをコンパイルして、読み込みと読み直しを確かめる -->
+    <ClCompile Include="..\..\Runtime\Runtime\AudioClipLibrary.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Runtime\AudioClipLibraryTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
@@ -517,6 +524,7 @@
     <ClInclude Include="Common\Tolerances.h" />
     <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
     <ClInclude Include="Audio\AudioTestSupport.h" />
+    <ClInclude Include="Audio\AudioFileTestSupport.h" />
     <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />
     <ClInclude Include="RenderPipeline\ColorGradingTestUtilities.h" />
     <ClInclude Include="RenderPipeline\LensDistortionReference.h" />

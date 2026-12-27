@@ -9,6 +9,7 @@
 
 #include "Asset/AssetRegistry.h"
 #include "Asset/Font/FontLibrary.h"
+#include "Runtime/AudioClipLibrary.h"
 #include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
@@ -144,6 +145,8 @@ namespace SDEngine::TestScenes
         Asset::AssetRegistry registry;
         // Text のフォントを引く。registry を参照するので、それより後に宣言して先に壊す。
         std::optional<Asset::FontLibrary> font_library;
+        // 音を引く。registry を参照するので、それより後に宣言して先に壊す。
+        std::optional<AudioClipLibrary> audio_clip_library;
         Scene::Scene scene;
         std::optional<Scene::SystemRunner> system_runner;
         RenderExtractContext& extract;

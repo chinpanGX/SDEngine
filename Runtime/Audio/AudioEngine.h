@@ -4,10 +4,12 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <stop_token>
 #include <vector>
 
 #include "Audio/AudioClipData.h"
 #include "Audio/AudioDevice.h"
+#include "Audio/AudioStream.h"
 #include "Audio/AudioVoice.h"
 #include "Audio/TripleBuffer.h"
 #include "Audio/VoiceMixer.h"
@@ -28,6 +30,8 @@ namespace SDEngine::Audio
     };
 
     // 声を作り、混ぜて、装置に出す。時間は秒。
+    // 少しずつ読む音（AudioClipData::IsStreaming）を鳴らすときは、TaskScheduler が要る。ワーカーで読むため。
+    // その音では、pitch の負の値は使えない。警告を 1 回出して、声を終わった扱いにする。
     // 作ったスレッドだけで使う。渡す値の誤り（消した VoiceId、空の clip、有限でない数、負の
     // volume、範囲の外の位置）は、 呼ぶ側のバグとして Check で止める。
     class AudioEngine
@@ -89,6 +93,9 @@ namespace SDEngine::Audio
         {
             // 音のスレッドが枠を使い終えるまで、波形を生かしておく。
             std::shared_ptr<const AudioClipData> clip;
+            // 少しずつ読む声の入れ物。もう 1 つの持ち主は、読むコルーチン。
+            std::shared_ptr<AudioStream> stream;
+            std::stop_source stop_source{std::nostopstate};
             uint32_t generation = 0;
             uint32_t voice = NO_INDEX;
         };
@@ -99,6 +106,7 @@ namespace SDEngine::Audio
         void OnDeviceRender(std::span<float> interleaved) noexcept;
         [[nodiscard]] bool ShouldAdvanceWithoutDevice(double elapsed_seconds, double& advance_seconds);
         void CollectFinishedSlots();
+        void RefuseReversedStreams();
         void FadeOutSlot(uint32_t slot) noexcept;
         void BindRequestedPositions();
         void ChooseMixedVoices();

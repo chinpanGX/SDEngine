@@ -43,6 +43,7 @@ public sealed class MetaFile
     public const string NativeFormatImporter = "NativeFormatImporter";
     public const string PrefabImporter = "PrefabImporter";
     public const string TrueTypeFontImporter = "TrueTypeFontImporter";
+    public const string AudioImporter = "AudioImporter";
 
     private const string FileFormatVersionKey = "fileFormatVersion";
     private const string GuidKey = "guid";
@@ -77,6 +78,11 @@ public sealed class MetaFile
             // 何本も入った .ttc は載せない。1 つのファイルが 1 つのフォントである形だけを扱う。
             [".ttf"] = (TrueTypeFontImporter, () => [Entry("userData", YamlNode.Scalar(string.Empty, quoted: true))]),
             [".otf"] = (TrueTypeFontImporter, () => [Entry("userData", YamlNode.Scalar(string.Empty, quoted: true))]),
+            // 音の読み込みの設定は、まだ持たない。
+            [".wav"] = (AudioImporter, () => [Entry("userData", YamlNode.Scalar(string.Empty, quoted: true))]),
+            [".ogg"] = (AudioImporter, () => [Entry("userData", YamlNode.Scalar(string.Empty, quoted: true))]),
+            [".mp3"] = (AudioImporter, () => [Entry("userData", YamlNode.Scalar(string.Empty, quoted: true))]),
+            [".flac"] = (AudioImporter, () => [Entry("userData", YamlNode.Scalar(string.Empty, quoted: true))]),
         };
 
     private readonly YamlNode _importerBody;

@@ -131,6 +131,7 @@ flowchart TD
     RG --> RenderHardwareInterface
     RenderHardwareInterface --> CORE
     SC --> AS
+    SC --> AU
     AS --> CORE
     DLL --> AU
     AU --> CORE
@@ -149,7 +150,7 @@ flowchart TD
 | RenderGraph | パスをどう実行するか。依存、バリア、一時リソース、GPU タイマ | RenderHardwareInterface |
 | Asset | アセットの管理。GUID と `.meta`、glTF・DDS・PNG・シェーダ・YAML（`.meta`、シーン、アセットの本体）の読み込み、ホットリロード。CPU 側のデータだけを返す | Core |
 | Audio | 音。声（鳴っている音 1 つ）を作り、混ぜて、音の装置に出す。miniaudio を包む。miniaudio のヘッダを読むのは、この層の `.cpp` だけ | Core |
-| Scene | 1 つのシーンの実行時の中身。ECS の world（EnTT）とコンポーネント（`Volume` を含む）。Asset が返したシーンの CPU のデータから world を作る | Asset、Core |
+| Scene | 1 つのシーンの実行時の中身。ECS の world（EnTT）とコンポーネント（`Volume` を含む）。Asset が返したシーンの CPU のデータから world を作る。音のアセットを引く入口（`Scene/Audio/AudioClipProvider.h`）を持つ | Asset、Audio、Core |
 | RenderPipeline | 何を描くか。パスの並び、Volume（`VolumeParameter`、`VolumeProfile`、`VolumeManager` など）、Renderer Feature、Surface Cache GI、ポストプロセス、ImGui と ImGuizmo のビルド。アセットの GPU への転送 | RenderGraph、RenderHardwareInterface、Asset |
 | EditorLink | エディタとつなぐランタイム側。通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作 | Scene、RenderPipeline、RenderGraph、Asset、Core |
 | SDEngine.dll | エンジンの DLL。中身は上のすべての層 | 上のすべての層 |

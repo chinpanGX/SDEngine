@@ -65,6 +65,9 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="AudioClipData.cpp" />
+    <ClCompile Include="AudioDecoder.cpp" />
+    <ClCompile Include="AudioFileFormat.cpp" />
+    <ClCompile Include="AudioStream.cpp" />
     <ClCompile Include="AudioEngine.cpp" />
     <ClCompile Include="VoiceMixer.cpp" />
     <ClCompile Include="MiniaudioDevice.cpp" />
@@ -73,8 +76,17 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
     </ClCompile>
+    <!-- OGG を読む実体。miniaudio に同梱の C のソース。PCH を使わず、警告は出さない設定にする -->
+    <ClCompile Include="..\..\External\miniaudio\extras\stb_vorbis.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)stb_vorbis\</ObjectFileName>
+    </ClCompile>
     <ClInclude Include="pch.h" />
     <ClInclude Include="AudioClipData.h" />
+    <ClInclude Include="AudioDecoder.h" />
+    <ClInclude Include="AudioFileFormat.h" />
+    <ClInclude Include="AudioStream.h" />
     <ClInclude Include="AudioDevice.h" />
     <ClInclude Include="AudioEngine.h" />
     <ClInclude Include="AudioVoice.h" />

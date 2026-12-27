@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "Audio/VoiceMixer.h"
 
+#include "Audio/AudioStream.h"
+
 namespace SDEngine::Audio
 {
     namespace
@@ -35,9 +37,15 @@ namespace SDEngine::Audio
     {
         std::ranges::fill(interleaved, 0.0f);
         const uint64_t frame_count = static_cast<uint64_t>(interleaved.size()) / OUTPUT_CHANNEL_COUNT;
-        for (uint32_t slot = 0; slot < MAX_VOICE_SLOTS; ++slot)
+        // 長く頼まれても、区切りに分ける。少しずつ読む声が、区切りごとに残りを調べられるようにする。
+        for (uint64_t offset = 0; offset < frame_count; offset += MIX_SEGMENT_FRAMES)
         {
-            this->ProcessSlot(slot, states[slot], interleaved.data(), frame_count);
+            const uint64_t segment_frames = std::min<uint64_t>(MIX_SEGMENT_FRAMES, frame_count - offset);
+            float* const output = interleaved.data() + offset * OUTPUT_CHANNEL_COUNT;
+            for (uint32_t slot = 0; slot < MAX_VOICE_SLOTS; ++slot)
+            {
+                this->ProcessSlot(slot, states[slot], output, segment_frames);
+            }
         }
         for (float& value : interleaved)
         {
@@ -68,6 +76,27 @@ namespace SDEngine::Audio
         return this->shared[slot].finished_generation.load(std::memory_order_acquire);
     }
 
+    bool VoiceMixer::WrapSlotPosition(SlotRuntime& voice, const VoiceSlotState& state) noexcept
+    {
+        const double before = voice.position;
+        const bool is_finished = WrapPosition(voice.position, state);
+        if (state.stream != nullptr && voice.position < before)
+        {
+            const double laps = std::round((before - voice.position) / static_cast<double>(state.frame_count));
+            voice.lap_start += static_cast<uint64_t>(laps) * state.frame_count;
+        }
+        return is_finished;
+    }
+
+    bool VoiceMixer::HasBufferedFrames(const SlotRuntime& voice, const VoiceSlotState& state,
+                                       uint64_t frame_count) noexcept
+    {
+        const double current = static_cast<double>(voice.lap_start) + voice.position;
+        const double last = std::floor(current + state.step * static_cast<double>(frame_count + GAIN_RAMP_FRAMES));
+        // + 1 は、補間の隣の値の分。
+        return last + 1.0 < static_cast<double>(state.stream->GetWrittenFrame());
+    }
+
     void VoiceMixer::ProcessSlot(uint32_t slot, const VoiceSlotState& state, float* output,
                                  uint64_t frame_count) noexcept
     {
@@ -96,10 +125,24 @@ namespace SDEngine::Audio
             }
         }
 
-        if (state.left_target != voice.left_target || state.right_target != voice.right_target)
+        AudioStream* const stream = state.stream;
+        // 波形も入れ物も無い枠は、鳴らすものが無い。終わりの位置から始めた、くり返さない声がこうなる。
+        bool is_finished = (state.samples == nullptr && stream == nullptr) || WrapSlotPosition(voice, state);
+
+        // 読み終えた波形が足りない声は、一時停止と同じ形で、滑らかに消して待つ。ここでは読まない。
+        const bool is_starved =
+            stream != nullptr && output != nullptr && !is_finished && !HasBufferedFrames(voice, state, frame_count);
+        const float left_target = is_starved ? 0.0f : state.left_target;
+        const float right_target = is_starved ? 0.0f : state.right_target;
+        // 聞こえない声（選ばれなかった声）は、足りなくても位置を進める。
+        const bool is_waiting =
+            state.is_paused || (is_starved && (state.left_target != 0.0f || state.right_target != 0.0f));
+        const uint64_t written_frame = stream != nullptr ? stream->GetWrittenFrame() : 0;
+
+        if (left_target != voice.left_target || right_target != voice.right_target)
         {
-            voice.left_target = state.left_target;
-            voice.right_target = state.right_target;
+            voice.left_target = left_target;
+            voice.right_target = right_target;
             voice.left_gain_step = (voice.left_target - voice.left_gain) / static_cast<float>(GAIN_RAMP_FRAMES);
             voice.right_gain_step = (voice.right_target - voice.right_gain) / static_cast<float>(GAIN_RAMP_FRAMES);
             voice.ramp_frames_left = GAIN_RAMP_FRAMES;
@@ -111,7 +154,6 @@ namespace SDEngine::Audio
             voice.ramp_frames_left = 0;
         }
 
-        bool is_finished = WrapPosition(voice.position, state);
         const float* const samples = state.samples;
         const uint64_t last_frame = state.frame_count - 1;
         uint64_t frame = 0;
@@ -124,11 +166,11 @@ namespace SDEngine::Audio
                 {
                     is_finished = true;
                 }
-                else if (!(is_silent && state.is_paused))
+                else if (!(is_silent && is_waiting))
                 {
                     // 聞こえないあいだは、波形を読まずに、残りをまとめて進める。
                     voice.position += state.step * static_cast<double>(frame_count - frame);
-                    is_finished = WrapPosition(voice.position, state);
+                    is_finished = WrapSlotPosition(voice, state);
                 }
                 break;
             }
@@ -139,7 +181,30 @@ namespace SDEngine::Audio
             const uint64_t next = index < last_frame ? index + 1 : (state.is_looping ? 0 : index);
             float left = 0.0f;
             float right = 0.0f;
-            if (state.channel_count == 1)
+            bool can_advance = true;
+            if (stream != nullptr)
+            {
+                const uint64_t current_frame = voice.lap_start + index;
+                // ワーカーは、終わりのあとも初めへ続けて読む。くり返しの隣の値は、次の番号にある。
+                const uint64_t next_frame = next == index ? current_frame : current_frame + 1;
+                if (next_frame < written_frame)
+                {
+                    const float* const current_values = stream->GetFrame(current_frame);
+                    const float* const next_values = stream->GetFrame(next_frame);
+                    const uint32_t right_channel = state.channel_count - 1;
+                    voice.held_left = current_values[0] + (next_values[0] - current_values[0]) * fraction;
+                    voice.held_right = current_values[right_channel] +
+                                       (next_values[right_channel] - current_values[right_channel]) * fraction;
+                }
+                else
+                {
+                    // 書いた位置より先は、輪の古い値。読まずに、最後の値のまま消す。
+                    can_advance = false;
+                }
+                left = voice.held_left;
+                right = voice.held_right;
+            }
+            else if (state.channel_count == 1)
             {
                 left = samples[index] + (samples[next] - samples[index]) * fraction;
                 right = left;
@@ -162,9 +227,35 @@ namespace SDEngine::Audio
                     voice.ramp_frames_left == 0 ? voice.right_target : voice.right_gain + voice.right_gain_step;
             }
 
-            voice.position += state.step;
-            is_finished = WrapPosition(voice.position, state);
+            if (stream != nullptr && can_advance)
+            {
+                // 進めた先が読めないなら、進めない。メインスレッドに見せる位置が、読み終えた波形を越えないようにする。
+                const double advanced = voice.position + state.step;
+                const bool is_ending = !state.is_looping && advanced >= static_cast<double>(state.frame_count);
+                can_advance = is_ending || static_cast<double>(voice.lap_start) + std::floor(advanced) + 1.0 <
+                                               static_cast<double>(written_frame);
+            }
+            if (can_advance)
+            {
+                voice.position += state.step;
+                is_finished = WrapSlotPosition(voice, state);
+            }
             ++frame;
+        }
+
+        if (stream != nullptr && !is_finished)
+        {
+            // 自分で進めた位置は、読み終えた波形を追い越していることがある。
+            // 読み足しが済むまで 0 を出し、そのあと滑らかに上げる。
+            if (output == nullptr && !HasBufferedFrames(voice, state, MIX_SEGMENT_FRAMES))
+            {
+                voice.left_gain = 0.0f;
+                voice.right_gain = 0.0f;
+                voice.left_target = 0.0f;
+                voice.right_target = 0.0f;
+                voice.ramp_frames_left = 0;
+            }
+            stream->SetReadFrame(voice.lap_start + static_cast<uint64_t>(voice.position));
         }
 
         // 先に位置、あとで終わった世代を書く。メインスレッドは、終わった世代を見たら、この枠を次の声に使い回す。

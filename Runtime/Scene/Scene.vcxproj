@@ -149,6 +149,8 @@
     <ClInclude Include="Vrm\VrmSkinBinder.h" />
     <ClInclude Include="Animation\ClipSampler.h" />
     <ClInclude Include="Animation\AnimationProvider.h" />
+    <ClInclude Include="Audio\AudioClipProvider.h" />
+    <ClCompile Include="Audio\AudioClipProvider.cpp" />
     <ClInclude Include="Animator.h" />
     <ClInclude Include="AnimatorPlaybackState.h" />
     <ClInclude Include="AnimatorSystem.h" />
@@ -195,6 +197,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\Audio\Audio.vcxproj" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

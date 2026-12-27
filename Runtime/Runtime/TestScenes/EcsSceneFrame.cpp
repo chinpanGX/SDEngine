@@ -100,10 +100,14 @@ namespace SDEngine::TestScenes
                                            previous >= 1.0f ? 0.0f : previous);
                 }
             }
+            // ワーカーが読み終えた音を受け取る。ヘッドレスの実行は、ファイルの変更を見張らない。
+            this->audio_clip_library->Update({});
             this->system_runner->Run(this->scene, Scene::FrameAdvance{.run_play_only = playing}, delta);
         }
         else
         {
+            // ワーカーが読み終えた音を受け取る。ヘッドレスの実行は、ファイルの変更を見張らない。
+            this->audio_clip_library->Update({});
             this->system_runner->Run(this->scene, playing);
         }
         const bool has_camera = static_cast<bool>(this->extract.scene.camera);
