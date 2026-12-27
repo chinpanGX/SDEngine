@@ -1,0 +1,87 @@
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include <DirectXMath.h>
+
+#include "Core/Guid.h"
+#include "Core/Reflection/ValueTypes.h"
+#include "Physics/PhysicsBody.h"
+#include "Scene/Entity.h"
+
+namespace SDEngine::Scene
+{
+    class Scene;
+
+    // 物理の部品を使わない理由。
+    enum class PhysicsProblem : uint8_t
+    {
+        None,
+        NotPositive,
+        NotFinite,
+        MassNotPositive,
+        ParentScaleZero
+    };
+
+    // 階層の 1 つのエンティティ。並びは、根から深さ優先で、Children の順。親は、いつも自分より前にある。
+    struct PhysicsNode
+    {
+        Entity entity;
+        // 親の添字。根は -1。
+        int32_t parent = -1;
+        // TransformSystem と同じ計算のワールドの行列。
+        DirectX::XMFLOAT4X4 world;
+        // 自分から、持ち主の体のすぐ下までの、ローカルの行列の積。持ち主の体と、持ち主の無いエンティティは単位行列。
+        DirectX::XMFLOAT4X4 chain;
+        // 行列から取り出さずに、長さ 1 のクォータニオンの積で求めたワールドの回転。
+        Quaternion world_rotation;
+        // 自分と祖先の拡大の符号の積（1 か -1）。子の回転を鏡写しに合わせるために使う。
+        Vector3 sign{1.0f, 1.0f, 1.0f};
+        // 自分か、いちばん近い祖先の、使える Rigidbody のエンティティの添字。無ければ -1。
+        int32_t owner = -1;
+        // 祖先を含めてアクティブか。
+        bool is_active = true;
+        // ワールドの行列と回転に、数でない値も無限大も無いか。
+        bool is_finite = true;
+        // 使える Rigidbody を持つか。
+        bool has_rigidbody = false;
+        // Rigidbody を持つが使えないときの理由。
+        PhysicsProblem rigidbody_problem = PhysicsProblem::None;
+        // 1 刻みの終わりに、自分か祖先の Transform を書き直したか。
+        bool is_dirty = false;
+    };
+
+    // 階層を 1 回回り、ワールドの姿勢と持ち主の体を求める。
+    // 並びと走査用のスタックをメンバに持って使い回し、定常状態ではヒープを確保しない。
+    class PhysicsHierarchy
+    {
+      public:
+        void Build(Scene& scene);
+
+        [[nodiscard]] std::span<PhysicsNode> GetNodes() noexcept;
+
+        // 親の今の姿勢と自分の Transform から、ワールドの行列、回転、符号を求め直す。
+        void UpdatePose(uint32_t index);
+
+        // ワールドの姿勢を、親から見た値に直して Transform に書く。拡大は変えない。Transform が無ければ何もしない。
+        void WriteLocalPose(uint32_t index, const Physics::BodyPose& world_pose);
+
+        // 体に渡すワールドの姿勢。
+        [[nodiscard]] Physics::BodyPose GetWorldPose(uint32_t index) const;
+
+      private:
+        struct Pending
+        {
+            Guid guid;
+            int32_t parent = -1;
+        };
+
+        // 求めたローカルの行列を返す。
+        DirectX::XMFLOAT4X4 ComputePose(PhysicsNode& node) const;
+
+        std::vector<PhysicsNode> nodes;
+        std::vector<Pending> stack;
+    };
+}

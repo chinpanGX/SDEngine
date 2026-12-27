@@ -44,5 +44,6 @@ namespace SDEngine::Scene
     };
 
     // 段階ごとに、前後の指定で並べる。指定で決まらない順番は名前の辞書順にする（登録順は使わない）。
+    // runs_last のシステムは、指定で決まらないものの最後に置く。
     [[nodiscard]] Result<SystemSchedule, ScheduleError> BuildSchedule(std::span<const SystemDesc> systems);
 }

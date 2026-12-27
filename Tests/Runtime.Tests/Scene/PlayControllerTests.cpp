@@ -77,3 +77,23 @@ TEST_CASE("leaving paused drops a step that was not run yet")
     controller.SetState(PlayState::Paused);
     CHECK_FALSE(controller.BeginFrame().run_play_only);
 }
+
+TEST_CASE("play controller: restart is reported once")
+{
+    PlayController controller;
+    CHECK(controller.BeginFrame().restarts_play); // 初めの状態は、再生の前
+    CHECK_FALSE(controller.BeginFrame().restarts_play);
+
+    controller.SetState(PlayState::Playing);
+    CHECK_FALSE(controller.BeginFrame().restarts_play);
+
+    controller.SetState(PlayState::Paused);
+    CHECK_FALSE(controller.BeginFrame().restarts_play);
+    controller.SetState(PlayState::Playing);
+    CHECK_FALSE(controller.BeginFrame().restarts_play); // 再開は、再生の始まりではない
+
+    // 停止と再生が同じフレームに届いても、次の再生の最初のフレームで知らせる。
+    controller.SetState(PlayState::Stopped);
+    controller.SetState(PlayState::Playing);
+    CHECK(controller.BeginFrame().restarts_play);
+}

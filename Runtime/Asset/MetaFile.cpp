@@ -19,9 +19,10 @@ namespace SDEngine::Asset
         // 小文字にして比べる。C# 側の表（OrdinalIgnoreCase）と合わせる。
         // .cpp、.h、.asmdef はスクリプトのファイル。シーンが、型を宣言する .h を GUID で指す。
         // .ttf と .otf はフォント。何本も入った .ttc は載せない。
-        constexpr std::array<std::string_view, 17> META_EXTENSIONS = {
-            ".scene", ".volumeprofile", ".mat", ".renderpipeline", ".png",    ".dds", ".gltf", ".glb", ".fbx", ".vrm",
-            ".vrma",  ".cpp",           ".h",   ".asmdef",         ".prefab", ".ttf", ".otf",
+        constexpr std::array<std::string_view, 18> META_EXTENSIONS = {
+            ".scene",  ".volumeprofile", ".mat", ".renderpipeline", ".png", ".dds", ".gltf",
+            ".glb",    ".fbx",           ".vrm", ".vrma",           ".cpp", ".h",   ".asmdef",
+            ".prefab", ".ttf",           ".otf", ".physicmaterial",
         };
 
         std::string_view ToView(c4::csubstr text)

@@ -1,0 +1,6 @@
+{
+  "bottom_settled": {"x": 330, "y": 238, "width": 16, "height": 16},
+  "top_start": {"x": 312, "y": 74, "width": 16, "height": 16},
+  "top_settled": {"x": 312, "y": 139, "width": 16, "height": 16},
+  "beside_top": {"x": 410, "y": 139, "width": 16, "height": 16}
+}

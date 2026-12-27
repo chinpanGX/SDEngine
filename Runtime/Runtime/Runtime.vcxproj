@@ -98,6 +98,7 @@
     <ClCompile Include="TestScenes\TestSceneCommon.cpp" />
     <ClCompile Include="VolumeInputBuilder.cpp" />
     <ClCompile Include="AnimationLibrary.cpp" />
+    <ClCompile Include="PhysicsMaterialLibrary.cpp" />
     <ClCompile Include="ModelLibrary.cpp" />
     <ClCompile Include="LatencyMeasurement.cpp" />
     <ClCompile Include="RenderExtractSystem.cpp" />
@@ -174,6 +175,7 @@
     <ClInclude Include="TestScenes\TestSceneCommon.h" />
     <ClInclude Include="VolumeInputBuilder.h" />
     <ClInclude Include="AnimationLibrary.h" />
+    <ClInclude Include="PhysicsMaterialLibrary.h" />
     <ClInclude Include="ModelLibrary.h" />
     <ClInclude Include="LatencyMeasurement.h" />
     <ClInclude Include="RenderExtractSystem.h" />

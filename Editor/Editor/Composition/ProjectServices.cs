@@ -42,6 +42,8 @@ internal sealed class ProjectServices
         if (database is not null)
         {
             AssetFactory = new AssetFactory(database, schema);
+            // エディタが書いたファイルはファイル監視が無視するので、物理の設定を作ったことをここで受ける。
+            AssetFactory.FileWritten += _ => assets.LayerNames.Refresh();
             Project.CreateAsset = new CreateAssetViewModel(AssetFactory, Project, assets.Selection);
             shellCommands.AttachCreateAsset(Project.CreateAsset);
             Project.PrefabCreator = new PrefabCreator(scene, undo, database, schema, new MessageBoxPrefabCreateChoice(window), warn);

@@ -321,6 +321,9 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     /// <summary>アセット参照の欄が名前と選択リストを引く窓口。履歴につないでいない、またはプロジェクトが無いときは null。</summary>
     internal AssetReferenceCatalog? Assets => _context?.Assets ?? _assets;
 
+    /// <summary>LayerMask の欄が使う Layer の一覧。履歴につないでいないときは、組み込みの 5 つだけ。</summary>
+    internal LayerNames Layers => _context?.Layers ?? LayerNames.Default;
+
     /// <summary>アセット参照の欄から、アセットを Inspector で開く窓口。無いときは null。</summary>
     internal Action<string>? OpenAsset => _context?.OpenAsset;
 

@@ -18,6 +18,7 @@
 #include "Scene/Animator.h"
 #include "Scene/AnimatorSystem.h"
 #include "Scene/NamedFieldAccess.h"
+#include "Scene/PhysicsSettings.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemSchedule.h"
@@ -144,6 +145,7 @@ namespace SDEngine::TestScenes
             return std::unexpected(E_FAIL);
         }
         this->system_runner.emplace(*schedule);
+        this->system_runner->SetPhysicsSettings(Scene::LoadPhysicsSettings(this->project_root));
         this->extract.volume_profiles = nullptr;
         if (!this->options.volume_profile.empty())
         {

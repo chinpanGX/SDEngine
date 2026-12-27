@@ -37,6 +37,7 @@
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/AnimationLibrary.h"
+#include "Runtime/PhysicsMaterialLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/TestScenes.h"
@@ -159,6 +160,8 @@ namespace SDEngine::TestScenes
         std::optional<ModelLibrary> library;
         // Animator が引くレストの姿勢とクリップ。
         std::optional<AnimationLibrary> animation_library;
+        // Collider の Material の値を引く。ファイルの変更は見ない。
+        std::optional<PhysicsMaterialLibrary> physics_materials;
         std::unique_ptr<RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<RenderPipeline::MaterialCache> material_cache;
         // エディタ用の表示の選択マスクと ID バッファを描く（Editor Overlay のときだけ）。

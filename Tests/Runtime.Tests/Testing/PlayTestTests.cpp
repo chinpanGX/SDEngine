@@ -17,6 +17,7 @@
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
+#include "Asset/AssetGuid.h"
 #include "Common/TestFiles.h"
 #include "Common/TestGuid.h"
 #include "Core/Async.h"
@@ -33,6 +34,10 @@
 #include "Scene/Entity.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/LocalToWorld.h"
+#include "Scene/Physics/BoxCollider.h"
+#include "Scene/Physics/PhysicsMaterialProvider.h"
+#include "Scene/Physics/PhysicsScene.h"
+#include "Scene/Physics/Rigidbody.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneWriter.h"
 #include "Scene/System.h"
@@ -250,6 +255,26 @@ namespace
         SDENGINE_CHECK_EQ(CountByName(ctx.GetScene(), "PlayTestSpawned"), 0);
     }
 
+    constexpr std::string_view SLIPPERY_MATERIAL_GUID = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
+
+    // 床は TestGuid(1)、箱は TestGuid(2)。箱の Material は、2 つの摩擦が 0 で Minimum のアセット。
+    SDENGINE_PLAY_TEST(PlayTestPhysicsMaterial, "Assets/PhysicsMaterial.scene")
+    {
+        // 1/60 秒が 2 回で、1 刻み進んで体ができる。
+        ctx.Step(2);
+        SDEngine::Scene::PhysicsScene* const physics = ctx.GetScene().GetPhysicsScene();
+        const auto body = physics != nullptr ? physics->FindBody(TestGuid(2)) : std::nullopt;
+        SDENGINE_CHECK(body.has_value());
+        if (!body)
+        {
+            return;
+        }
+        physics->GetWorld().SetBodyVelocity(*body, SDEngine::Physics::BodyVelocity{{2.0f, 0.0f, 0.0f}, {}});
+        ctx.Step(60);
+        // 既定の摩擦 0.6 なら、1 秒たたずに止まる。
+        SDENGINE_CHECK_NEAR(physics->GetWorld().GetBodyVelocity(*body).linear.x, 2.0f, 0.03f);
+    }
+
     SDENGINE_PLAY_TEST(PlayTestWorldMatrix, "Assets/Counter.scene")
     {
         const auto entity = ctx.GetScene().FindEntity(TestGuid(1));
@@ -299,6 +324,34 @@ namespace
         return *text;
     }
 
+    // 上面が y = 0 の床と、その上の箱。箱の Collider は SLIPPERY_MATERIAL_GUID の Material を指す。
+    std::string PhysicsMaterialSceneText()
+    {
+        SDEngine::Scene::Scene scene;
+        const auto floor = scene.CreateEntity(TestGuid(1));
+        REQUIRE(floor.has_value());
+        floor->Add(SDEngine::Scene::EntityInfo{.name = "floor"});
+        floor->Add(SDEngine::Scene::Transform{.local_position = {0.0f, -0.5f, 0.0f}});
+        SDEngine::Scene::BoxCollider floor_collider;
+        floor_collider.size = {20.0f, 1.0f, 20.0f};
+        floor->Add(floor_collider);
+
+        const auto box = scene.CreateEntity(TestGuid(2));
+        REQUIRE(box.has_value());
+        box->Add(SDEngine::Scene::EntityInfo{.name = "box"});
+        box->Add(SDEngine::Scene::Transform{.local_position = {0.0f, 0.5f, 0.0f}});
+        const auto material = SDEngine::Asset::AssetGuid::Parse(SLIPPERY_MATERIAL_GUID);
+        REQUIRE(material.has_value());
+        SDEngine::Scene::BoxCollider box_collider;
+        box_collider.material = SDEngine::AssetRef{.guid = material->GetGuid(), .file_id = 13400000};
+        box->Add(box_collider);
+        box->Add(SDEngine::Scene::Rigidbody{});
+
+        const auto text = SDEngine::Scene::WriteSceneYaml(scene);
+        REQUIRE(text.has_value());
+        return *text;
+    }
+
     // 一時フォルダに作る、テスト用のプロジェクト。終わるときに消す。
     struct TemporaryProject
     {
@@ -321,6 +374,11 @@ namespace
             this->WriteMeta("Assets/Spawned.prefab.meta", SPAWNED_PREFAB_GUID);
             this->Write("Assets/Thrower.scene", SceneText<PlayTestThrower>());
             this->Write("Assets/Broken.scene", "%YAML 1.1\n[broken\n");
+            this->Write("Assets/PhysicsMaterial.scene", PhysicsMaterialSceneText());
+            this->Write("Assets/Slippery.physicMaterial",
+                        "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!134 &13400000\nPhysicsMaterial:\n"
+                        "  m_DynamicFriction: 0\n  m_StaticFriction: 0\n  m_FrictionCombine: 2\n");
+            this->WriteMeta("Assets/Slippery.physicMaterial.meta", SLIPPERY_MATERIAL_GUID);
         }
 
         TemporaryProject(const TemporaryProject&) = delete;
@@ -635,4 +693,18 @@ TEST_CASE("PlayTest: edit は PlayMode のテストを実行しない")
     REQUIRE(run.results.is_object());
     CHECK(run.results["mode"] == "edit");
     CHECK(run.results["tests"].empty());
+}
+
+TEST_CASE("play tests: physics materials reach the scene")
+{
+    const TemporaryProject project;
+
+    const TestRun run = RunTests(project.root, SDEngine::ScriptTestMode::Play, "PlayTestPhysicsMaterial");
+
+    INFO(Dump(run));
+    CHECK(run.exit_code == SDEngine::ExitCode::PASS);
+    REQUIRE(run.results["tests"].size() == 1);
+    CHECK(run.results["tests"][0]["passed"] == true);
+    // ランナーが作った入口は、終わったら残さない。
+    CHECK(SDEngine::Scene::GetPhysicsMaterialProvider() == nullptr);
 }

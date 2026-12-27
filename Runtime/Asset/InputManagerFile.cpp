@@ -1,13 +1,13 @@
 #include "pch.h"
 #include "Asset/InputManagerFile.h"
 
-#include <charconv>
 #include <format>
 #include <fstream>
-#include <optional>
 #include <sstream>
 
 #include <ryml_std.hpp>
+
+#include "Asset/SettingsYaml.h"
 
 namespace SDEngine::Asset
 {
@@ -15,45 +15,9 @@ namespace SDEngine::Asset
     {
         constexpr std::string_view TOP_KEY = "InputManager";
 
-        c4::csubstr ToSubstr(std::string_view text)
-        {
-            return c4::csubstr(text.data(), text.size());
-        }
-
         std::unexpected<InputManagerError> Fail(std::string message)
         {
             return std::unexpected(InputManagerError{.message = std::move(message)});
-        }
-
-        // 空の値（Unity は "negativeButton: " と書く）と、無い項目は空の文字列。
-        std::string_view GetText(c4::yml::ConstNodeRef map, std::string_view key)
-        {
-            if (!map.has_child(ToSubstr(key)))
-            {
-                return {};
-            }
-            const c4::yml::ConstNodeRef child = map[ToSubstr(key)];
-            if (!child.has_val() || child.val_is_null())
-            {
-                return {};
-            }
-            return std::string_view(child.val().data(), child.val().size());
-        }
-
-        template <typename T> std::optional<T> ReadNumber(c4::yml::ConstNodeRef map, std::string_view key)
-        {
-            const std::string_view text = GetText(map, key);
-            T value{};
-            if (text.empty())
-            {
-                return value;
-            }
-            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-            if (error != std::errc{} || end != text.data() + text.size())
-            {
-                return std::nullopt;
-            }
-            return value;
         }
 
         Result<InputAxis, InputManagerError> ReadAxis(c4::yml::ConstNodeRef item)
@@ -92,34 +56,6 @@ namespace SDEngine::Asset
                              .type = static_cast<InputAxisType>(*type),
                              .axis = *axis,
                              .joy_num = *joy_num};
-        }
-
-        // %YAML、%TAG の行と、--- !u!13 &1 の区切りを除いた、最初のドキュメントの本文。
-        std::string ExtractBody(std::string_view text)
-        {
-            std::string body;
-            bool found_document = false;
-            while (!text.empty())
-            {
-                const auto end = text.find('\n');
-                std::string_view line = text.substr(0, end);
-                text = end == std::string_view::npos ? std::string_view() : text.substr(end + 1);
-                if (line.starts_with("---"))
-                {
-                    if (found_document)
-                    {
-                        break;
-                    }
-                    found_document = true;
-                    continue;
-                }
-                if (found_document)
-                {
-                    body += line;
-                    body += '\n';
-                }
-            }
-            return body;
         }
 
         InputAxis Button(std::string name, std::string negative, std::string positive, std::string alt_negative,

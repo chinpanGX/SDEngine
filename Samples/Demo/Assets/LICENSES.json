@@ -149,6 +149,20 @@
       "checkedBy": ""
     },
     {
+      "path": "Tests/Data/PhysicsManager/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/PhysicsMaterial/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/Debugger/",
       "source": "自作",
       "license": "自作",

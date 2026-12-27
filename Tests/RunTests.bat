@@ -323,6 +323,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-NoTimeOfDayInclude.ps1" > "%BUILD%\no-
 call :record "L1 no time of day include (Runtime, EditorLink)"
 type "%BUILD%\no-time-of-day-include.txt" >> "%LOG%"
 
+rem Only the .cpp files of Runtime\Physics include the Jolt Physics headers.
+>> "%LOG%" echo ===== L1 jolt include =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-JoltInclude.ps1" > "%BUILD%\jolt-include.txt" 2>&1
+call :record "L1 jolt include (Runtime\Physics .cpp only)"
+type "%BUILD%\jolt-include.txt" >> "%LOG%"
+
 rem The types moved to scripts (Samples\Demo\Assets\Scripts) leave no file under Runtime\.
 >> "%LOG%" echo ===== L1 moved scripts =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-MovedScripts.ps1" > "%BUILD%\moved-scripts.txt" 2>&1
