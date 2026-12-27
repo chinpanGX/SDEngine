@@ -4,12 +4,13 @@
 
 namespace SDEngine::Scene
 {
+    class FixedStepClock;
     class Scene;
     struct PlayInput;
 
     // システムの Update に渡す、そのフレームの情報。
     // Scene& はフレームごとに渡し、システムは持ち続けない（全体送りで Scene を持ち替えるため）。
-    // time の経過時間は、Time Scale を掛けたあと。
+    // time の経過時間は、Time Scale を掛けたあと。FixedUpdate の段階では、1 刻みの時間。
     struct SystemContext
     {
         Scene& scene;
@@ -18,6 +19,8 @@ namespace SDEngine::Scene
         bool is_playing = false;
         // 再生中の入力。渡されないとき（テスト、入力の無い実行）は nullptr。
         PlayInput* play_input = nullptr;
+        // 一定の時間刻みの時計（補間が、割合とためた時間を読む）。SystemRunner を通さずに作ったときは nullptr。
+        const FixedStepClock* fixed_clock = nullptr;
     };
 
     class ISystem

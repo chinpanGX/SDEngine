@@ -168,8 +168,6 @@ namespace SDEngine::App
 
     void LogExecutionOrder(const SDEngine::Scene::SystemRunner& runner)
     {
-        constexpr std::array<std::string_view, SDEngine::FRAME_TIMING_COUNT> STAGE_NAMES = {
-            "Initialization", "Simulation", "Presentation"};
         const auto order = runner.GetExecutionOrder();
         for (const auto& [stage, names] : std::views::enumerate(order))
         {
@@ -178,7 +176,8 @@ namespace SDEngine::App
             {
                 joined += joined.empty() ? name : " -> " + name;
             }
-            SDEngine::LogInfo(std::format("システムの順番 {}: {}", STAGE_NAMES[static_cast<uint32_t>(stage)],
+            SDEngine::LogInfo(std::format("システムの順番 {}: {}",
+                                          SDEngine::FRAME_TIMING_NAMES[static_cast<uint32_t>(stage)],
                                           joined.empty() ? "(なし)" : joined));
         }
     }

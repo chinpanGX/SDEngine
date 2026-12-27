@@ -40,25 +40,52 @@ namespace SDEngine::Scene
         return this->game_clock;
     }
 
+    FixedStepClock& SystemRunner::GetFixedStepClock()
+    {
+        return this->fixed_step_clock;
+    }
+
+    void SystemRunner::RunStage(FrameTiming timing, SystemContext& context, bool run_play_only)
+    {
+        // 待っているタスクの続きが、その段階のシステムより先に動く。
+        TaskScheduler::GetCurrent().RunTiming(timing);
+        for (Entry& entry : this->stages[static_cast<uint32_t>(timing)])
+        {
+            if (run_play_only || entry.run_mode == SystemRunMode::Always)
+            {
+                entry.system->Update(context);
+            }
+        }
+    }
+
     void SystemRunner::Run(Scene& scene, FrameAdvance advance, float raw_delta_seconds, PlayInput* play_input)
     {
-        TaskScheduler& scheduler = TaskScheduler::GetCurrent();
         // コマ送りの 1 フレームは、実際の経過時間ではなく固定の時間を渡す（止めていた時間で結果が変わらないように）。
         const float delta_seconds = advance.is_step ? STEP_DELTA_SECONDS : raw_delta_seconds;
 
-        SystemContext context{scene, this->game_clock.Advance(delta_seconds), advance.run_play_only, play_input};
-        for (uint32_t stage = 0; stage < FRAME_TIMING_COUNT; ++stage)
+        const FrameTime time = this->game_clock.Advance(delta_seconds);
+
+        if (advance.restarts_play)
         {
-            // 待っているタスクの続きが、その段階のシステムより先に動く。
-            scheduler.RunTiming(static_cast<FrameTiming>(stage));
-            for (Entry& entry : this->stages[stage])
-            {
-                if (advance.run_play_only || entry.run_mode == SystemRunMode::Always)
-                {
-                    entry.system->Update(context);
-                }
-            }
+            this->fixed_step_clock.Reset();
         }
+        // 刻みの回数と 1 刻みの時間は、ここで一緒に決める。システムが途中で刻みの時間を変えても、
+        // 回数 × 渡す時間が、ためた時間から引いた分と合う。
+        const float step_seconds = this->fixed_step_clock.GetStepSeconds();
+        const uint32_t step_count = advance.run_play_only ? this->fixed_step_clock.Advance(time.delta_seconds) : 0;
+
+        SystemContext context{scene, time, advance.run_play_only, play_input, &this->fixed_step_clock};
+        SystemContext fixed_context{scene, FrameTime{step_seconds, time.frame_index}, advance.run_play_only, play_input,
+                                    &this->fixed_step_clock};
+
+        this->RunStage(FrameTiming::Initialization, context, advance.run_play_only);
+        // 刻まないフレームでは、待っているタスクも再開しない（再生していないときに、物理の続きを動かさない）。
+        for (uint32_t step = 0; step < step_count; ++step)
+        {
+            this->RunStage(FrameTiming::FixedUpdate, fixed_context, advance.run_play_only);
+        }
+        this->RunStage(FrameTiming::Simulation, context, advance.run_play_only);
+        this->RunStage(FrameTiming::Presentation, context, advance.run_play_only);
     }
 
     std::array<std::vector<std::string>, FRAME_TIMING_COUNT> SystemRunner::GetExecutionOrder() const

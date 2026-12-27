@@ -53,9 +53,12 @@ namespace SDEngine::Scene
         }
 
         // 1 つの段階を、前後の指定で並べる。順番が決まらない候補は、名前の辞書順で先に取る。
+        // runs_last のシステムは、ほかに取れるものが無くなってから取る。
         Result<std::vector<SystemDesc>, ScheduleError> SortStage(std::vector<const SystemDesc*> nodes)
         {
-            std::ranges::sort(nodes, {}, [](const SystemDesc* desc) { return std::string_view(desc->name); });
+            std::ranges::sort(nodes, {}, [](const SystemDesc* desc) {
+                return std::pair(desc->runs_last, std::string_view(desc->name));
+            });
             std::unordered_map<std::string, uint32_t, StringHash, std::equal_to<>> indices;
             for (const auto& [index, desc] : std::views::enumerate(nodes))
             {
@@ -84,7 +87,7 @@ namespace SDEngine::Scene
                 }
             }
 
-            // 添字は名前の順なので、添字の最小が辞書順の先頭。
+            // 添字は (runs_last, 名前) の順なので、添字の最小が先に取る候補。
             std::set<uint32_t> ready;
             for (uint32_t index = 0; index < count; ++index)
             {
