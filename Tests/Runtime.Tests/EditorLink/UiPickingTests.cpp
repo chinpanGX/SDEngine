@@ -186,6 +186,13 @@ TEST_CASE("ui picking: parallel ray and zero scale hit nothing")
     }
 }
 
+TEST_CASE("ui picking: zero scale factor hits nothing")
+{
+    const UiLayoutResult layout{.scale_factor = 0.0f};
+    CHECK_FALSE(CanvasToLocal(layout, Float2{0.0f, 0.0f}).has_value());
+    CHECK_FALSE(CanvasToLocal(layout, Float2{10.0f, 10.0f}).has_value());
+}
+
 TEST_CASE("ui picking: view pixel maps to the board")
 {
     const auto ray = ComputeViewRay(MakeUiBoardCamera(), UI_VIEW_SIZE, UI_VIEW_SIZE, 500.0f, 350.0f);

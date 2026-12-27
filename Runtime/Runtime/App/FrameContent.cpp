@@ -33,6 +33,11 @@ namespace SDEngine::App
         return chosen.width == 0 || chosen.height == 0 ? input.last : chosen;
     }
 
+    Scene::UiInputRect ChooseUiInputRect(const std::optional<RenderPipeline::GameViewLayout>&)
+    {
+        return {};
+    }
+
     bool NeedsGameViewState(bool sent, std::string_view name, std::string_view sent_name, Scene::UiScreenSize screen,
                             Scene::UiScreenSize sent_screen)
     {

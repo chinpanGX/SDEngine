@@ -281,6 +281,9 @@ namespace SDEngine::Scene
         }
     }
 
+    void InputAxisState::Advance(const PlayInput&, float) {}
+    void InputAxisState::Reapply(const PlayInput&, float) {}
+
     void InputAxisState::Reset() noexcept
     {
         for (Entry& entry : this->entries)

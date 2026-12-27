@@ -112,8 +112,10 @@
     <ClCompile Include="UI\Image.cpp" />
     <ClCompile Include="UI\Text.cpp" />
     <ClCompile Include="UI\RectTransform.cpp" />
+    <ClCompile Include="UI\UiHitTest.cpp" />
     <ClCompile Include="UI\UiLayoutMath.cpp" />
     <ClCompile Include="UI\UiLayoutSystem.cpp" />
+    <ClCompile Include="UI\UiPointerSystem.cpp" />
     <ClCompile Include="NamedFieldAccess.cpp" />
     <ClCompile Include="Volume.cpp" />
     <ClInclude Include="pch.h" />
@@ -186,9 +188,13 @@
     <ClInclude Include="UI\Image.h" />
     <ClInclude Include="UI\Text.h" />
     <ClInclude Include="UI\RectTransform.h" />
+    <ClInclude Include="UI\UiHitTest.h" />
+    <ClInclude Include="UI\UiInputRect.h" />
     <ClInclude Include="UI\UiLayoutMath.h" />
     <ClInclude Include="UI\UiLayoutSystem.h" />
     <ClInclude Include="UI\UiLayoutResult.h" />
+    <ClInclude Include="UI\UiPointer.h" />
+    <ClInclude Include="UI\UiPointerSystem.h" />
     <ClInclude Include="UI\UiScreenSize.h" />
     <ClInclude Include="NamedFieldAccess.h" />
     <ClInclude Include="Volume.h" />

@@ -5,17 +5,20 @@
 #include "RenderPipeline/GameViewLayout.h"
 #include "Runtime/App/FrameContent.h"
 #include "Scene/Scene.h"
+#include "Scene/UI/UiInputRect.h"
 #include "Scene/UI/UiScreenSize.h"
 
 namespace
 {
     using SDEngine::App::ChooseFrameContent;
+    using SDEngine::App::ChooseUiInputRect;
     using SDEngine::App::ChooseUiScreenSize;
     using SDEngine::App::FrameContent;
     using SDEngine::App::NeedsGameViewState;
     using SDEngine::RenderPipeline::ComputeGameViewLayout;
     using SDEngine::RenderPipeline::GameViewAspect;
     using SDEngine::RenderPipeline::GameViewResolution;
+    using SDEngine::Scene::UiInputRect;
     using SDEngine::Scene::UiScreenSize;
 }
 
@@ -114,6 +117,13 @@ TEST_CASE("ui screen size: zero size keeps the last size")
                             .back_buffer = {1600, 900},
                             .last = {800, 450}}) == UiScreenSize{800, 450});
     CHECK(ChooseUiScreenSize({.back_buffer = {0, 900}, .last = {800, 450}}) == UiScreenSize{800, 450});
+}
+
+TEST_CASE("ui input rect: follows the game view layout")
+{
+    CHECK(ChooseUiInputRect(ComputeGameViewLayout(800, 600, GameViewAspect::R16x9, GameViewResolution::Panel)) ==
+          UiInputRect{0.0f, 75.0f, 800.0f, 450.0f});
+    CHECK(ChooseUiInputRect(std::nullopt) == UiInputRect{});
 }
 
 TEST_CASE("ui screen size: player uses the back buffer")

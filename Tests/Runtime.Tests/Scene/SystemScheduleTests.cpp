@@ -57,6 +57,19 @@ TEST_CASE("before moves a system in front of its target")
     CHECK(schedule->GetOrder(FrameTiming::Simulation) == Names{"B", "Z", "A"});
 }
 
+TEST_CASE("system schedule: runs first wins over the name")
+{
+    const std::array<SDEngine::Scene::SystemDesc, 4> table = {{
+        MakeDesc("A", FrameTiming::Initialization, {}, {.after = {"Z"}}),
+        MakeDesc("B", FrameTiming::Initialization, {}, {}),
+        MakeDesc("Y", FrameTiming::Initialization, {}, {.after = {"Z"}, .runs_first = true}),
+        MakeDesc("Z", FrameTiming::Initialization, {}, {.runs_first = true}),
+    }};
+    const auto schedule = SDEngine::Scene::BuildSchedule(table);
+    REQUIRE(schedule.has_value());
+    CHECK(schedule->GetOrder(FrameTiming::Initialization) == Names{"Z", "Y", "A", "B"});
+}
+
 TEST_CASE("each stage has its own order")
 {
     const std::array<SDEngine::Scene::SystemDesc, 3> table = {{
