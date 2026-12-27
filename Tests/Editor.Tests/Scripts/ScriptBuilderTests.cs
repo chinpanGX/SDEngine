@@ -110,6 +110,29 @@ public sealed class ScriptBuilderTests : IDisposable
     }
 
     [Fact]
+    public void SwitchingConfiguration_RelinksDllForTheCurrentConfiguration()
+    {
+        WriteComponentAndSystem();
+        var debugEnv = _project.CreateEngineStub();
+        var releaseEnv = new ScriptBuildEnvironment(debugEnv.IncludeDirectories, debugEnv.EngineLibrary, ScriptBuildConfiguration.Release);
+        var debug = new ScriptBuilder(ScriptTestProject.Locator, debugEnv);
+        var release = new ScriptBuilder(ScriptTestProject.Locator, releaseEnv);
+        var dll = Path.Combine(_project.OutputDir, "Assembly-Cpp.dll");
+
+        Assert.Empty(debug.Build(_project.Root).Errors);
+        Assert.True(ImportsDebugRuntime(dll));
+        Assert.Empty(release.Build(_project.Root).Errors);
+        Assert.False(ImportsDebugRuntime(dll));
+
+        var again = debug.Build(_project.Root);
+
+        Assert.Empty(again.Errors);
+        // obj は構成ごとに残っているので、コンパイルはしない。リンクだけをやり直す。
+        Assert.Empty(again.CompiledSources);
+        Assert.True(ImportsDebugRuntime(dll));
+    }
+
+    [Fact]
     public void MissingBuildTools_ReportsOneError()
     {
         WriteComponentAndSystem();
@@ -153,6 +176,11 @@ public sealed class ScriptBuilderTests : IDisposable
         var builder = new ScriptBuilder(ScriptTestProject.Locator, _project.CreateEngineStub());
         return builder.Build(_project.Root);
     }
+
+    /// <summary>Debug の DLL だけが、デバッグ用の CRT（名前の終わりが D）をインポートする。</summary>
+    private static bool ImportsDebugRuntime(string dll)
+        => System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(dll))
+            .Contains("VCRUNTIME140D.dll", StringComparison.OrdinalIgnoreCase);
 
     private void WriteComponentAndSystem()
     {

@@ -165,7 +165,9 @@ public sealed class ScriptBuilder(
             .Where(File.Exists)
             .ToList();
         var linkArgs = compiler.LinkArguments(dll, importLibrary, objects, referenceLibraries);
-        var linkStamp = Path.Combine(objDir, "link.args");
+        // DLL は Debug と Release で同じ場所に出る。控えを構成ごとに分けると、別の構成の DLL を最新とみなしてしまう。
+        // 控えを DLL と同じく 1 つにして、構成を切り替えたら（obj のパスが変わるので）必ずリンクし直す。
+        var linkStamp = Path.Combine(outDir, "obj", assembly.Name + ".link.args");
         var linkText = string.Join('\n', linkArgs);
         var inputs = objects.Append(environment.EngineLibrary).Concat(referenceLibraries);
         if (IncrementalState.IsOutputUpToDate(dll, inputs, linkStamp, linkText))
