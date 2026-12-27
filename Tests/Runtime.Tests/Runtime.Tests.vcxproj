@@ -127,6 +127,7 @@
     <ClCompile Include="Asset\TextureImportTests.cpp" />
     <ClCompile Include="Asset\TextureReloaderTests.cpp" />
     <ClCompile Include="Asset\FontLibraryTests.cpp" />
+    <ClCompile Include="Asset\TextLayoutTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
     <ClCompile Include="Common\BurleyReference.cpp" />
     <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
