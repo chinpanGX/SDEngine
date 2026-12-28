@@ -148,6 +148,10 @@ namespace SDEngine
             {
                 json["displayName"] = meta.display_name;
             }
+            if (meta.omit_default)
+            {
+                json["omitDefault"] = true;
+            }
             return json;
         }
 

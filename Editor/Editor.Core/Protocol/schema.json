@@ -1,5 +1,5 @@
 {
-  "schemaHash": "bd7e80f467d6a331",
+  "schemaHash": "9ae22e985d4da4a0",
   "builtinAssets": {
     "assets": [
       {
@@ -50,6 +50,18 @@
           "ftype": "bool",
           "meta": {},
           "name": "enabled"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {
+            "omitDefault": true
+          },
+          "name": "controller",
+          "ref": {
+            "assetType": "AnimatorController",
+            "kind": "asset"
+          }
         },
         {
           "default": [],

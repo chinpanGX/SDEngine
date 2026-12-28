@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector;
@@ -24,6 +25,8 @@ public sealed class PlaySceneSwitchIntegrationTests
     private const string SceneBGuid = "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c10b";
     private const string BrokenProfileGuid = "0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d";
     private const string UnknownGuid = "ffffffffffffffffffffffffffffffff";
+    private const string ControllerGuid = "0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4e";
+    private const string ControllerPath = "Assets/Settings/play.controller";
     private const string BrokenProfileWarning = "エディタの再生: Volume Profile を読めない: Assets/Settings/broken.volumeprofile";
     private const string UnknownClipWarning = "GUID の表に無い .vrma（再生しない）: " + UnknownGuid;
     private static readonly string[] s_sceneBGuids =
@@ -105,12 +108,23 @@ public sealed class PlaySceneSwitchIntegrationTests
                     animator.Set("clips", new JsonArray(new JsonObject { ["guid"] = UnknownGuid, ["fileID"] = 0 }));
                     extra = [volume, animator];
                 }
+                else if (windowed && index == 1)
+                {
+                    var animator = ComponentData.CreateDefault(Schema, "Animator");
+                    animator.Set("controller", new JsonObject { ["guid"] = ControllerGuid, ["fileID"] = 9100000 });
+                    extra = [animator];
+                }
                 AddEntity(sceneB, Schema, s_sceneBGuids[index], "B" + index, index, extra);
             }
             WriteAsset(Path.Combine(scenes, "B.scene"), SceneYaml.Write(sceneB, Schema), SceneBGuid);
             if (windowed)
             {
                 WriteAsset(Path.Combine(settings, "broken.volumeprofile"), "[broken", BrokenProfileGuid);
+                // 状態が 0 個なので、読んだときに警告が 1 行出る。ランタイムが読み終えたことが、これで分かる。
+                WriteAsset(
+                    Path.Combine(settings, "play.controller"),
+                    AnimatorControllerSerializer.Write(new AnimatorControllerDocument()),
+                    ControllerGuid);
             }
             File.WriteAllText(
                 Path.Combine(settings, "EditorBuildSettings.asset"),
@@ -204,6 +218,11 @@ public sealed class PlaySceneSwitchIntegrationTests
             {
                 return string.Join('\n', _logLines.TakeLast(15));
             }
+        }
+
+        public void WriteController(string text)
+        {
+            File.WriteAllText(Path.Combine(_project.Path, ControllerPath), text, s_utf8);
         }
 
         private static void WriteAsset(string path, string text, string guid)
@@ -416,5 +435,25 @@ public sealed class PlaySceneSwitchIntegrationTests
         await WaitUntilAsync(() => rig.CountLogLines(UnknownClipWarning) > 0, "GUID の表に無い動きの警告");
         await Task.Delay(500);
         Assert.Equal(1, rig.CountLogLines(UnknownClipWarning));
+    }
+
+    // 再生中に書き換えた .controller を、ランタイムが読み直す。描くランタイムで行う（ファイルの変更は、描くときだけ見るため）。
+    [GpuDesktopFact]
+    public async Task PlayAnimator_WindowedRuntime_ReloadsTheController()
+    {
+        using var rig = new Rig("B", windowed: true);
+        await rig.ConnectAsync();
+
+        await PlayAsync(rig);
+        await rig.WaitForSceneBAsync();
+        await WaitUntilAsync(() => rig.CountLogLines(ControllerPath) > 0, "状態が無い Controller の警告");
+        await Task.Delay(500);
+        Assert.Equal(1, rig.CountLogLines(ControllerPath));
+
+        // ファイルの監視が 1 回の書き込みを 2 回に分けて知らせても通るように、増えたことだけを見る。
+        var before = rig.CountLogLines(ControllerPath + ":");
+        rig.WriteController("[broken");
+        await WaitUntilAsync(() => rig.CountLogLines(ControllerPath + ":") > before, "読み直しに失敗したエラー");
+        Assert.Equal(PlaybackViewModel.Playing, rig.Playback.State);
     }
 }

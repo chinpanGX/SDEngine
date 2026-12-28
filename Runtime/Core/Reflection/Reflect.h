@@ -45,6 +45,8 @@ namespace SDEngine
         std::string asset_type;
         // EntityRef のフィールドで、持っていてほしいコンポーネントの型名。
         std::vector<std::string> required_components;
+        // 既定の値のときは、シーンのファイルに書かない。
+        bool omit_default = false;
     };
 
     // enum の名前の並び（"Off, On" の形）を分ける。
@@ -185,6 +187,7 @@ namespace SDEngine
             .step = options.step,
             .enum_labels = std::move(options.enum_labels),
             .display_name = std::move(options.display_name),
+            .omit_default = options.omit_default,
         };
         info.visible_if = std::move(options.visible_if);
         info.enabled_if = std::move(options.enabled_if);

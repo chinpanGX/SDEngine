@@ -13,6 +13,8 @@ namespace SDEngine::Scene
     struct Animator
     {
         bool enabled = true;
+        // Animator Controller（.controller）。空でなければ状態遷移で動き、clips、current_clip、loop は使わない。
+        AssetRef controller;
         // .vrma のクリップ。
         std::vector<AssetRef> clips;
         // clips の何番目を再生するか。

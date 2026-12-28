@@ -1,6 +1,11 @@
 # test_animation_pose.scene を、同梱 VRM のノードから作る（FR-ANIM-02）。Skinning 版の Make-SkinningPoseScene.ps1 から、姿勢の差分を除いて Animator を足したもの。
 # 全ノードのエンティティ + VrmNodeReference、skin のあるノードに SkinnedMeshRenderer、根のノードに Animator（walk の .vrma）。
-# 使い方: pwsh -NoProfile -File Tools/Make-AnimationPoseScene.ps1
+# 使い方: pwsh -NoProfile -File Tools/Make-AnimationPoseScene.ps1 [-Controller <.controller>] [-Out <.scene>]
+# どちらのパスも、リポジトリの根からの相対。-Controller があれば、Animator は Clips を空にして、その Controller で動く。
+param(
+    [string]$Controller = '',
+    [string]$Out = 'Tests/Scenes/test_animation_pose.scene'
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dir = Join-Path $root 'Samples/Demo/Assets/Characters/VRM1_Constraint_Twist_Sample'
@@ -35,6 +40,14 @@ while ($parent[$animRoot] -ge 0) { $animRoot = $parent[$animRoot] }
 $vrma = Get-Content (Join-Path $root 'Samples/Demo/Assets/Motions/Walk/walk_normal_002.vrma.meta') -Raw
 $vrmaGuid = [regex]::Match($vrma, 'guid: (\w+)').Groups[1].Value
 
+$animatorFields = "  m_Clips:`n  - {fileID: 0, guid: $vrmaGuid, type: 3}"
+if ($Controller) {
+    $controllerMeta = Join-Path $root "$Controller.meta"
+    if (-not (Test-Path $controllerMeta)) { throw "$Controller.meta が無い" }
+    $controllerGuid = [regex]::Match((Get-Content $controllerMeta -Raw), '(?m)^guid: (\w+)').Groups[1].Value
+    if (-not $controllerGuid) { throw "$Controller.meta から GUID を読めない" }
+    $animatorFields = "  m_Controller: {fileID: 9100000, guid: $controllerGuid, type: 2}`n  m_Clips: []"
+}
 $inv = [Globalization.CultureInfo]::InvariantCulture
 function F($v) { ([double]$v).ToString('0.######', $inv) }
 function Guid-Of($i) { 'c2000000000000000000000000' + ('{0:x6}' -f $i) }
@@ -63,7 +76,7 @@ for ($i = 0; $i -lt $n; $i++) {
     [void]$sb.AppendLine("--- !u!4 &$tr`nTransform:`n  serializedVersion: 1`n  m_GameObject: {fileID: $go}`n  m_LocalPosition: {x: $(F $t[0]), y: $(F $t[1]), z: $(F (-$t[2]))}`n  m_LocalRotation: {x: $(F (-$r[0])), y: $(F (-$r[1])), z: $(F $r[2]), w: $(F $r[3])}`n  m_LocalScale: {x: $(F $s[0]), y: $(F $s[1]), z: $(F $s[2])}`n  m_Children: $children`n  m_Father: {fileID: $father}")
     [void]$sb.AppendLine("--- !u!114 &$vr`nMonoBehaviour:`n  serializedVersion: 1`n  m_GameObject: {fileID: $go}`n  m_TypeName: `"VrmNodeReference`"`n  m_Vrm: {fileID: 0, guid: $guid, type: 3}`n  m_NodeIndex: $i")
     if ($i -eq $animRoot) {
-        [void]$sb.AppendLine("--- !u!114 &5000`nMonoBehaviour:`n  serializedVersion: 1`n  m_GameObject: {fileID: $go}`n  m_TypeName: `"Animator`"`n  m_Enabled: 1`n  m_Clips:`n  - {fileID: 0, guid: $vrmaGuid, type: 3}`n  m_CurrentClip: 0`n  m_Speed: 1`n  m_Loop: 1")
+        [void]$sb.AppendLine("--- !u!114 &5000`nMonoBehaviour:`n  serializedVersion: 1`n  m_GameObject: {fileID: $go}`n  m_TypeName: `"Animator`"`n  m_Enabled: 1`n$animatorFields`n  m_CurrentClip: 0`n  m_Speed: 1`n  m_Loop: 1")
     }
     if ($comps -contains $sk) {
         $mesh = $gltf.meshes[$node.mesh]
@@ -79,6 +92,6 @@ for ($i = 0; $i -lt $n; $i++) {
     }
 }
 [void]$sb.Append($tail)
-$out = ($sb.ToString() -replace "`r`n", "`n")
-[System.IO.File]::WriteAllText((Join-Path $root 'Tests/Scenes/test_animation_pose.scene'), $out, (New-Object System.Text.UTF8Encoding $false))
+$sceneText = ($sb.ToString() -replace "`r`n", "`n")
+[System.IO.File]::WriteAllText((Join-Path $root $Out), $sceneText, (New-Object System.Text.UTF8Encoding $false))
 "nodes=$n"

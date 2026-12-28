@@ -1,0 +1,14 @@
+{
+  "regions": "Tests/Scenes/visual/animation/animation.regions.json",
+  "width": 640,
+  "height": 360,
+  "variants": [
+    {"name": "start", "scene": "Assets/VisualTests/animation/blend.scene", "play_frames": 1},
+    {"name": "half", "scene": "Assets/VisualTests/animation/blend.scene", "play_frames": 31},
+    {"name": "end", "scene": "Assets/VisualTests/animation/blend.scene", "play_frames": 62}
+  ],
+  "responses": [
+    {"region": "body", "metric": "difference_ratio", "references": ["start", "start"], "order": ["half", "end"]},
+    {"region": "body", "metric": "difference_ratio", "references": ["end", "end"], "order": ["half", "start"]}
+  ]
+}
