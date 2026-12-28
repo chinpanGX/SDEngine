@@ -10,6 +10,7 @@
 
 #include "Asset/AssetRegistry.h"
 #include "Asset/Font/FontLibrary.h"
+#include "Runtime/AudioClipLibrary.h"
 #include "Core/InputCollector.h"
 #include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
@@ -160,6 +161,8 @@ namespace SDEngine::TestScenes
         Asset::AssetRegistry registry;
         // Text のフォントを引く。registry を参照するので、それより後に宣言して先に壊す。
         std::optional<Asset::FontLibrary> font_library;
+        // 音を引く。registry を参照するので、それより後に宣言して先に壊す。
+        std::optional<AudioClipLibrary> audio_clip_library;
         // スクリプトの .h の GUID を、シーンごとの表に無いときに引く表。script_source が参照する。
         Asset::AssetRegistry script_registry;
         // シーンの切り替えでも使うので、Load のあとも残す。

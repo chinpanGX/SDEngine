@@ -75,6 +75,7 @@ C#（Editor）は `.editorconfig` に従う（[csharp-editor.md](csharp-editor.m
 - RTTI（`dynamic_cast`、`typeid`）は使ってよい。
 - **スレッドと同期は標準ライブラリ**（`std::jthread`、`std::mutex`、`std::atomic`、`std::condition_variable`）。Win32 は、標準に無いこと（GPU のフェンスを待つイベント、`SetThreadDescription`、優先度）だけに使う。
   - **スレッドは `SDEngine::StartThread(name, function)`（`Core/Thread.h`）だけで作る**。`std::jthread` や `std::thread` を直接作らない。`StartThread` が、MSVC でスレッドごとに要る `std::set_terminate()` の登録、スレッド名、一番外側での例外のログを受け持つため。
+  - **miniaudio が作る音のスレッドは例外**。装置に音を渡すスレッドは、miniaudio が `External/` の中で作る。このスレッドで動く処理（`Audio` の混ぜる処理）は、例外を投げない。ほかのスレッドを待たない。ヒープを確保しない。ログを出さない。
 - **非同期処理は `SDEngine::Task` と `co_await` で書く**。仕様は、[03_非同期処理](../../work/仕様書/基盤/03_非同期処理.md) にある。
   - `co_await` のあとは元のスレッドに戻らない。ECS と RenderHardwareInterface に触る前に `co_await SDEngine::Async::SwitchToMainThread()` を書く。
   - 待たずに実行するときは、`TaskVoid` を返す。このときは、`.Forget()` を呼ぶ。`Task` を捨てない。

@@ -1,0 +1,19 @@
+{
+  "kind": "rsp",
+  "type": "QueryAudioClipResult",
+  "corr": 31,
+  "ok": true,
+  "body": {
+    "found": true,
+    "error": "",
+    "lengthSeconds": 1.5,
+    "frequency": 48000,
+    "channelCount": 2,
+    "peaks": [
+      0.125,
+      0.25,
+      0.5,
+      0.75
+    ]
+  }
+}

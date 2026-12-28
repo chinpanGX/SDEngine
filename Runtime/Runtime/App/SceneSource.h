@@ -17,6 +17,7 @@
 #include "Core/Result.h"
 #include "Asset/AssetRegistry.h"
 #include "Asset/Font/FontLibrary.h"
+#include "Runtime/AudioClipLibrary.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/Sync/SyncReceiver.h"
 #include "RenderPipeline/RenderPipelineAsset.h"
@@ -67,6 +68,9 @@ namespace SDEngine::App
         // 次の animation_provider_reset は、これより後に宣言して、入口を外してから壊す。
         std::optional<AnimationLibrary> animation_library;
         AnimationProviderReset animation_provider_reset;
+        // 音を引く。asset_registry を参照するので、それより後に宣言して先に壊す。
+        // プロジェクトが無いときは空（どの音も引けない）。壊すときに、Scene の入口から自分で外れる。
+        std::optional<AudioClipLibrary> audio_clip_library;
         // Prefab の GUID から YAML を引く。プロジェクトが無いときは空（どの Prefab も引けない）。
         Asset::PrefabTextSource prefab_source;
         // スクリプトの .h の GUID から型名を引く。プロジェクトが無いときは空（m_Script のコンポーネントは読まない）。

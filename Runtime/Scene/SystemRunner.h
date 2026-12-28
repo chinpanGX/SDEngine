@@ -8,6 +8,7 @@
 
 #include "Asset/PhysicsManagerFile.h"
 #include "Core/FrameTiming.h"
+#include "Scene/Audio/AudioOutput.h"
 #include "Scene/FixedStepClock.h"
 #include "Scene/GameClock.h"
 #include "Scene/PlayController.h"
@@ -54,6 +55,10 @@ namespace SDEngine::Scene
         // manager は、この SystemRunner より長く残す。
         void SetSceneManager(SceneManager* manager) noexcept;
 
+        // 音の出口。SystemContext::audio_output としてシステムに渡す。装置を使う実行は、最初の Run の前に
+        // UseDevice を呼ぶ。
+        [[nodiscard]] AudioOutput& GetAudioOutput() noexcept;
+
         [[nodiscard]] std::array<std::vector<std::string>, FRAME_TIMING_COUNT> GetExecutionOrder() const;
 
       private:
@@ -71,6 +76,7 @@ namespace SDEngine::Scene
         FixedStepClock fixed_step_clock;
         Asset::PhysicsManagerSettings physics_settings;
         SceneManager* scene_manager = nullptr;
+        AudioOutput audio_output;
         std::chrono::steady_clock::time_point last_run_time;
         bool has_run = false;
     };

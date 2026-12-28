@@ -26,9 +26,9 @@ namespace SDEngine::Scene
     // 行列の 3 本の軸の長さを拡大の絶対値として使い、ゆがみは無視する。layer は 0 のまま返すので、呼ぶ側が入れる。
     // 成功した形は、PhysicsWorld が InvalidShape で断る条件に当たらない。
     [[nodiscard]] Result<Physics::ShapeDesc, ColliderProblem> MakeShapeDesc(const BoxCollider& collider,
-                                                                           const DirectX::XMFLOAT4X4& matrix);
+                                                                            const DirectX::XMFLOAT4X4& matrix);
     [[nodiscard]] Result<Physics::ShapeDesc, ColliderProblem> MakeShapeDesc(const SphereCollider& collider,
-                                                                           const DirectX::XMFLOAT4X4& matrix);
+                                                                            const DirectX::XMFLOAT4X4& matrix);
     [[nodiscard]] Result<Physics::ShapeDesc, ColliderProblem> MakeShapeDesc(const CapsuleCollider& collider,
-                                                                           const DirectX::XMFLOAT4X4& matrix);
+                                                                            const DirectX::XMFLOAT4X4& matrix);
 }

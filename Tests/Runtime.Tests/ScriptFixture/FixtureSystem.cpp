@@ -2,6 +2,8 @@
 
 #include "Core/FrameTiming.h"
 #include "Scene/Animation/AnimatorControl.h"
+#include "Scene/Audio/AudioScene.h"
+#include "Scene/Audio/AudioSource.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneManager.h"
@@ -14,6 +16,8 @@ namespace ScriptFixture
     {
         // 名前が FixtureLoadScene:<シーン> のエンティティがあれば、そのシーンへ切り替える。スクリプトの DLL から
         // シーンの切り替えを呼べることを、テストが確かめるため。
+        // 名前が FixturePlayOneShot の Audio Source には、毎フレーム、その音を重ねて鳴らす。スクリプトの DLL から
+        // 音の関数を呼べることを、テストが確かめるため。
         void Update(SDEngine::Scene::SystemContext& context) override
         {
             // スクリプトの DLL から Animator の関数を呼べることを、テストが確かめるため。
@@ -25,6 +29,16 @@ namespace ScriptFixture
                     control.Play("Walk");
                 }
             });
+            // 当てはまるものが無いシーンに、AudioScene を作らない。
+            context.scene.ForEach<SDEngine::Scene::AudioSource>([&context](SDEngine::Scene::Entity entity) {
+                if (entity.Has<SDEngine::Scene::EntityInfo>() &&
+                    entity.Read<SDEngine::Scene::EntityInfo>().name == "FixturePlayOneShot")
+                {
+                    context.scene.GetOrCreateAudioScene().PlayOneShot(
+                        entity, entity.Read<SDEngine::Scene::AudioSource>().audio_clip);
+                }
+            });
+
             constexpr std::string_view PREFIX = "FixtureLoadScene:";
             if (context.scene_manager == nullptr)
             {

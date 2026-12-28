@@ -74,6 +74,7 @@ namespace SDEngine::TestScenes
         this->extract.models = nullptr;
         this->extract.fonts = nullptr;
         Scene::SetAnimationProvider(nullptr);
+        Scene::SetAudioClipProvider(nullptr);
         this->extract.selection.clear();
         this->extract.scene = {};
     }

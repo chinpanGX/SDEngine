@@ -235,6 +235,10 @@
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
     <ClCompile Include="RenderPipeline\GlyphAtlasTests.cpp" />
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
+    <ClCompile Include="Audio\AudioEngineTests.cpp" />
+    <ClCompile Include="Audio\AudioDeviceTests.cpp" />
+    <ClCompile Include="Audio\AudioClipDataTests.cpp" />
+    <ClCompile Include="Audio\AudioStreamTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />
@@ -315,6 +319,7 @@
     <ClCompile Include="EditorLink\SelectionBoundsTests.cpp" />
     <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />
     <ClCompile Include="EditorLink\NodeTreeServiceTests.cpp" />
+    <ClCompile Include="EditorLink\AudioPreviewServiceTests.cpp" />
     <ClCompile Include="EditorLink\ViewOptionsTests.cpp" />
     <ClCompile Include="EditorLink\PickingTests.cpp" />
     <ClCompile Include="EditorLink\GizmoControllerTests.cpp" />
@@ -440,6 +445,11 @@
     <ClCompile Include="Scene\Physics\RigidbodyInterpolationTests.cpp" />
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
+    <ClCompile Include="Scene\AudioSystemTests.cpp" />
+    <ClCompile Include="Scene\AudioPauseTests.cpp" />
+    <ClCompile Include="Scene\AudioPlaybackTests.cpp" />
+    <ClCompile Include="Scene\AudioSceneSwitchTests.cpp" />
+    <ClCompile Include="Runtime\AudioDeviceOptionTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />
     <ClCompile Include="Scene\DeterministicStepTests.cpp" />
     <ClCompile Include="Scene\DummySystems.cpp" />
@@ -519,6 +529,11 @@
     <ClCompile Include="..\..\Runtime\Runtime\AnimationLibrary.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <!-- Runtime.exe の音の表。同じソースをコンパイルして、読み込みと読み直しを確かめる -->
+    <ClCompile Include="..\..\Runtime\Runtime\AudioClipLibrary.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Runtime\AudioClipLibraryTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\PhysicsMaterialLibrary.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
@@ -573,10 +588,13 @@
     <ClInclude Include="EditorLink\SceneSwitchSyncFixture.h" />
     <ClInclude Include="Scene\SceneManagerTestScene.h" />
     <ClInclude Include="Scene\SystemTestHelpers.h" />
+    <ClInclude Include="Scene\AudioTestHelpers.h" />
     <ClInclude Include="Common\GpuTestContext.h" />
     <ClInclude Include="Common\SurfaceCacheMeasurements.h" />
     <ClInclude Include="Common\Tolerances.h" />
     <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
+    <ClInclude Include="Audio\AudioTestSupport.h" />
+    <ClInclude Include="Audio\AudioFileTestSupport.h" />
     <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />
     <ClInclude Include="RenderPipeline\ColorGradingTestUtilities.h" />
     <ClInclude Include="RenderPipeline\LensDistortionReference.h" />

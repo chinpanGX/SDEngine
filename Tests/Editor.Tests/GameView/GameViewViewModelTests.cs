@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.GameView;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Tests.Fakes;
@@ -273,6 +274,86 @@ public sealed class GameViewViewModelTests
         finally
         {
             File.Delete(file);
+        }
+    }
+
+    private static void RaiseReady(FakeRuntimeChannel channel)
+    {
+        channel.RaiseMessage(Envelope.Create(EnvelopeKind.Event, RuntimeReady.MessageType, new RuntimeReady()));
+    }
+
+    [Fact]
+    public void MuteAudio_SendsOneCommand_AndStaysAfterStop()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var viewModel = new GameViewViewModel(channel);
+        Assert.False(viewModel.MuteAudio);
+        // RuntimeReady の前は、送らない。
+        viewModel.MuteAudio = true;
+        viewModel.MuteAudio = false;
+        Assert.Empty(channel.Sent<SetAudioMute>());
+
+        RaiseReady(channel);
+        Assert.Empty(channel.Sent<SetAudioMute>());
+        viewModel.MuteAudio = true;
+        // 再生と停止では、変わらない。
+        foreach (var state in new[] { "Playing", "Stopped" })
+        {
+            channel.RaiseMessage(Envelope.Create(
+                EnvelopeKind.Event, PlayStateChanged.MessageType, new JsonObject { ["state"] = state }));
+        }
+
+        Assert.True(Assert.Single(channel.Sent<SetAudioMute>()).Muted);
+        Assert.True(viewModel.MuteAudio);
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void MuteAudio_IsSentAgainOnTheNextRuntimeReady_OnlyWhenOn(bool muted, int expectedCount)
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var viewModel = new GameViewViewModel(channel);
+        RaiseReady(channel);
+        viewModel.MuteAudio = muted;
+        channel.RaiseDisconnected();
+        // つながっていないあいだは、送らない。
+        viewModel.MuteAudio = !muted;
+        viewModel.MuteAudio = muted;
+        channel.Clear();
+
+        channel.RaiseConnected();
+        Assert.Empty(channel.Sent<SetAudioMute>());
+        RaiseReady(channel);
+        Assert.Equal(expectedCount, channel.Sent<SetAudioMute>().Count);
+        Assert.All(channel.Sent<SetAudioMute>(), message => Assert.True(message.Muted));
+    }
+
+    [Fact]
+    public void MuteAudio_IsSavedInTheSettingsFile()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"sdengine-gameview-{Guid.NewGuid():N}");
+        var file = Path.Combine(directory, "GameView.json");
+        var oldFile = Path.Combine(directory, "Old.json");
+        try
+        {
+            _ = new GameViewViewModel(new FakeRuntimeChannel(), file) { MuteAudio = true };
+            Assert.True(new GameViewViewModel(new FakeRuntimeChannel(), file).MuteAudio);
+
+            // Mute Audio を足す前の形。
+            File.WriteAllText(oldFile, """{"Aspect":"4:3","Resolution":"1920x1080","ShowStats":true}""");
+            var old = new GameViewViewModel(new FakeRuntimeChannel(), oldFile);
+            Assert.False(old.MuteAudio);
+            Assert.Equal("4:3", old.SelectedAspect);
+            Assert.Equal("1920x1080", old.SelectedResolution);
+            Assert.True(old.ShowStats);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
         }
     }
 }

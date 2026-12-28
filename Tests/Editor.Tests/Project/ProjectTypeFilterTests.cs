@@ -58,7 +58,8 @@ public sealed class ProjectTypeFilterTests : IDisposable
         var types = _project.TypeFilters.Select(item => item.Type).ToList();
         Assert.Equal(
             ["Scene", "Prefab", "VolumeProfile", "Material", "RenderPipelineAsset", "Texture2D", "Model", "Mesh", "VRM",
-             "AnimationClip", "Font", "Script", "AssemblyDefinition", "PhysicsMaterial", "AnimatorController"],
+             "AnimationClip", "AudioClip", "Font", "Script", "AssemblyDefinition", "PhysicsMaterial",
+             "AnimatorController"],
             types);
         Assert.Equal(AssetTypeResolver.KnownTypes, types);
         Assert.Empty(Selected());

@@ -27,10 +27,12 @@ internal sealed class ModelDropServices
     private readonly RuntimeRequiredGuard _runtimeGuard;
     private readonly RuntimeQueryService _modelQueries;
 
+    /// <param name="queries">ランタイムへの問い合わせの窓口。エディタで 1 つを共有する。</param>
     /// <param name="warn">警告の出し先。「ランタイムを起動してください」の知らせも、ここへ出す。</param>
     public ModelDropServices(
         AssetDatabase database, Func<string, string?> pathOfGuid, SceneDocument scene, SelectionService selection, UndoStack undo,
-        SchemaDocument schema, RuntimeConnectionManager connection, RuntimeEventRouter events, Action<string> warn)
+        SchemaDocument schema, RuntimeConnectionManager connection, RuntimeQueryService queries, RuntimeEventRouter events,
+        Action<string> warn)
     {
         _database = database;
         _pathOfGuid = pathOfGuid;
@@ -45,7 +47,7 @@ internal sealed class ModelDropServices
         _prefabs = new PrefabInstantiator(scene, selection, undo, database, schema, warn);
         _runtimeGuard = new RuntimeRequiredGuard(connection);
         _runtimeGuard.NoticeRaised += warn;
-        _modelQueries = new RuntimeQueryService(connection.Channel);
+        _modelQueries = queries;
         new ModelDropPlacer(
             scene,
             selection,

@@ -421,6 +421,61 @@ namespace SDEngine::EditorLink
         nlohmann::json skins = nlohmann::json::array();
     };
 
+    // エディタの Mute Audio。シーンの音の大きさを 0 にする。位置は進む。試し聞きには効かない。
+    struct SetAudioMute
+    {
+        static constexpr std::string_view TYPE_NAME = "SetAudioMute";
+
+        bool muted = false;
+    };
+
+    // 音のアセットの長さ、周波数、チャンネル数、波形の点を問い合わせる。guid は音のアセットの GUID。
+    // 読み終わるまで、応答は遅れる。
+    struct QueryAudioClip
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryAudioClip";
+
+        std::string guid;
+    };
+
+    // found が false のときは、error に理由を入れ、peaks は空、ほかの数は 0。
+    // peaks は 256 個。音を 256 の区間に分けた、区間ごとの絶対値の最大（0〜1）。
+    struct QueryAudioClipResult
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryAudioClipResult";
+
+        bool found = false;
+        std::string error;
+        float length_seconds = 0.0f;
+        int32_t frequency = 0;
+        int32_t channel_count = 0;
+        std::vector<float> peaks;
+    };
+
+    // 音を 1 つ試し聞きする。前の試し聞きは止める。preview_id は、エディタが開始のたびに変える番号。
+    struct PlayAudioPreview
+    {
+        static constexpr std::string_view TYPE_NAME = "PlayAudioPreview";
+
+        std::string guid;
+        int32_t preview_id = 0;
+    };
+
+    struct StopAudioPreview
+    {
+        static constexpr std::string_view TYPE_NAME = "StopAudioPreview";
+    };
+
+    // 試し聞きが鳴り終わったか、始められなかった（error に理由）。StopAudioPreview と、次の PlayAudioPreview で
+    // 止めたときは送らない。
+    struct AudioPreviewEnded
+    {
+        static constexpr std::string_view TYPE_NAME = "AudioPreviewEnded";
+
+        int32_t preview_id = 0;
+        std::string error;
+    };
+
     // ランタイムのワールドの要約か、特定のエンティティの全コンポーネントの値を返す（テストと診断用）。
     // guid が空ならエンティティ数（entityCount）、そうでなければ、そのエンティティの全コンポーネントを components
     // に入れる。

@@ -23,6 +23,7 @@
 
 namespace SDEngine::Scene
 {
+    class AudioScene;
     class PhysicsScene;
 
     // エンティティとコンポーネントのワールド。EnTT の registry を中に持つ薄いラッパ。
@@ -35,7 +36,7 @@ namespace SDEngine::Scene
         Scene& operator=(const Scene&) = delete;
         Scene(Scene&&) = delete;
         Scene& operator=(Scene&&) = delete;
-        // PhysicsScene の定義をこのヘッダに読ませないために、.cpp に置く。
+        // PhysicsScene と AudioScene の定義をこのヘッダに読ませないために、.cpp に置く。
         ~Scene();
 
         // 生きているエンティティと同じ GUID は DuplicateGuid で断る。
@@ -128,6 +129,11 @@ namespace SDEngine::Scene
         [[nodiscard]] PhysicsScene* GetPhysicsScene() noexcept;
         [[nodiscard]] PhysicsScene& GetOrCreatePhysicsScene();
 
+        // Audio Source のエンティティと声の対応。再生中に Audio Source が出てくるまで作らないので、作っていなければ
+        // nullptr。Scene と一緒に捨てる（停止の全体送りで Scene を入れ替えると、鳴っていた音も止まる）。
+        [[nodiscard]] AudioScene* GetAudioScene() noexcept;
+        [[nodiscard]] AudioScene& GetOrCreateAudioScene();
+
         // T を持つエンティティが 1 つでもあるか。ヒープを確保しない（その型を初めて調べたときを除く）。
         template <typename T>
             requires Component<T>
@@ -184,5 +190,6 @@ namespace SDEngine::Scene
         EntityCommandBuffer entity_commands;
         // registry を読む体の記録を持つので、registry より先に捨てる（後ろに置く）。
         std::unique_ptr<PhysicsScene> physics_scene;
+        std::unique_ptr<AudioScene> audio_scene;
     };
 }

@@ -21,24 +21,6 @@ namespace SDEngine::Scene
     // 保存と digest の対象外。
     SDENGINE_RUNTIME_ONLY_COMPONENT(AnimatorControllerPlayback, ClassId::Script)
 
-    bool IsActiveInHierarchy(Scene& scene, Entity entity)
-    {
-        std::optional<Entity> current = entity;
-        while (current)
-        {
-            if (current->Has<EntityInfo>() && !current->Read<EntityInfo>().is_active)
-            {
-                return false;
-            }
-            if (!current->Has<Parent>())
-            {
-                break;
-            }
-            current = scene.FindEntity(current->Read<Parent>().parent);
-        }
-        return true;
-    }
-
     namespace
     {
         constexpr int32_t NO_TRACK = -1;

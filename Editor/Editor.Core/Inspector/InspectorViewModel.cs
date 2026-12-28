@@ -1,3 +1,5 @@
+using SDEngine.Editor.Core.Inspector.Audio;
+using SDEngine.Editor.Core.Project;
 using System.Numerics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
@@ -58,6 +60,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private EntityHeaderViewModel? _header;
     private readonly Func<Vector2>? _uiScreenSize;
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
+    private readonly Func<string, AudioClipInspectorViewModel?>? _audioClipOpener;
 
     /// <param name="schema">コンポーネントの一覧を <see cref="InspectorViewModelBuilder"/> で作るための型情報。</param>
     /// <param name="browser">コンポーネントのヘルプ（?）を開くブラウザ。null のときはヘルプを無効にする。</param>
@@ -65,6 +68,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     /// <param name="assets">アセット参照の欄が名前と選択リストを引く窓口。null のときは、名前を引けず、選択リストは None だけになる。</param>
     /// <param name="uiScreenSize">UI を置く画面の大きさ（px）を答える。Rect Transform の編集が使う。null のときは、既定の大きさ。</param>
     /// <param name="prefabPathOfGuid">Prefab の GUID（32 桁）からプロジェクトのパスを引く。null のときは、Prefab の行の Select を押せない。</param>
+    /// <param name="audioClipOpener">音のアセットのパスから、その Inspector を作る。null か、null を返したときは、音の Inspector を出さない。</param>
     /// <param name="layerNames">Layer の一覧。null のときは、組み込みの 5 つだけになる。</param>
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
@@ -76,8 +80,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         Func<Vector2>? uiScreenSize = null,
         Func<string, PhysicsManagerAssetDocument?>? physicsManagerOpener = null,
         Func<string, PhysicsMaterialDocument?>? physicsMaterialOpener = null, LayerNames? layerNames = null,
-        Func<string, EditorBuildSettingsDocument?>? editorBuildSettingsOpener = null)
+        Func<string, EditorBuildSettingsDocument?>? editorBuildSettingsOpener = null,
+        Func<string, AudioClipInspectorViewModel?>? audioClipOpener = null)
     {
+        _audioClipOpener = audioClipOpener;
         _uiScreenSize = uiScreenSize;
         _inputManagerOpener = inputManagerOpener;
         _physicsManagerOpener = physicsManagerOpener;
@@ -428,6 +434,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             else if (path.EndsWith(".volumeprofile", StringComparison.OrdinalIgnoreCase) && _profiles?.Find(path) is { } profile)
             {
                 created = new VolumeProfileAssetInspectorViewModel(path, profile, _undo, _schema, _browser, _assets);
+            }
+            else if (AssetTypeResolver.Resolve(path) == AssetTypeResolver.AudioClip)
+            {
+                created = _audioClipOpener?.Invoke(path);
             }
         }
         AssetInfo = created;

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "9ae22e985d4da4a0",
+  "schemaHash": "1a34202181b011cf",
   "builtinAssets": {
     "assets": [
       {
@@ -105,6 +105,108 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Animator"
+    },
+    {
+      "category": "Audio",
+      "classId": 81,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "AudioListener"
+    },
+    {
+      "category": "Audio",
+      "classId": 82,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "audioClip",
+          "ref": {
+            "assetType": "AudioClip",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "mute"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "playOnAwake"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "loop"
+        },
+        {
+          "default": 128,
+          "ftype": "int",
+          "meta": {
+            "range": [
+              0.0,
+              256.0
+            ]
+          },
+          "name": "priority"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "volume"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -3.0,
+              3.0
+            ]
+          },
+          "name": "pitch"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -1.0,
+              1.0
+            ]
+          },
+          "name": "stereoPan"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "AudioSource"
     },
     {
       "category": "Physics",

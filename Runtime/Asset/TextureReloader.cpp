@@ -42,6 +42,12 @@ namespace SDEngine::Asset
             return EndsWithIgnoreCase(path, ".controller");
         }
 
+        bool IsAudioClipPath(std::string_view path)
+        {
+            return EndsWithIgnoreCase(path, ".wav") || EndsWithIgnoreCase(path, ".ogg") ||
+                   EndsWithIgnoreCase(path, ".mp3") || EndsWithIgnoreCase(path, ".flac");
+        }
+
         // FNV-1a 64。内容が同じかを見るだけなので、暗号の強さは要らない。
         uint64_t Fingerprint(std::span<const char> bytes)
         {
@@ -92,6 +98,7 @@ namespace SDEngine::Asset
         // 早く戻る前に空にする。変更の無いフレームに、前のフレームの一覧を残さないため。
         this->changed_fonts.clear();
         this->changed_animator_controllers.clear();
+        this->changed_audio_clips.clear();
         const std::span<const std::string> changed = this->watcher->TakeChangedPaths();
         const std::span<const std::string> removed = this->watcher->TakeRemovedPaths();
         if (changed.empty() && removed.empty() && this->retries.empty())
@@ -144,6 +151,15 @@ namespace SDEngine::Asset
                 if (guid && std::ranges::find(list, *guid) == list.end())
                 {
                     list.push_back(*guid);
+                }
+            }
+            else if (IsAudioClipPath(target))
+            {
+                // 音も開かない。フォントと同じく、GUID だけを知らせる。
+                const auto guid = this->registry->FindGuid(ToRelativePath(this->project_root, target));
+                if (guid && std::ranges::find(this->changed_audio_clips, *guid) == this->changed_audio_clips.end())
+                {
+                    this->changed_audio_clips.push_back(*guid);
                 }
             }
             else if (IsTexturePath(target) && std::ranges::find(candidates, target) == candidates.end())

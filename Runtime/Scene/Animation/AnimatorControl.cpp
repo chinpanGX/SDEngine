@@ -11,6 +11,7 @@
 #include "Core/Log.h"
 #include "Scene/Animation/AnimatorControllerPlayback.h"
 #include "Scene/Animator.h"
+#include "Scene/Hierarchy.h"
 #include "Scene/Scene.h"
 
 namespace SDEngine::Scene

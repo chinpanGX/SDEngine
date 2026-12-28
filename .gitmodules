@@ -31,6 +31,9 @@
 [submodule "External/flip"]
 	path = External/flip
 	url = https://github.com/NVlabs/flip
+[submodule "External/miniaudio"]
+	path = External/miniaudio
+	url = https://github.com/mackron/miniaudio
 [submodule "External/JoltPhysics"]
 	path = External/JoltPhysics
 	url = https://github.com/jrouwe/JoltPhysics

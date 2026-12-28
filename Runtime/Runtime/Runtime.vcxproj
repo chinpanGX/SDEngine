@@ -100,6 +100,7 @@
     <ClCompile Include="VolumeInputBuilder.cpp" />
     <ClCompile Include="VolumeProfileFiles.cpp" />
     <ClCompile Include="AnimationLibrary.cpp" />
+    <ClCompile Include="AudioClipLibrary.cpp" />
     <ClCompile Include="PhysicsMaterialLibrary.cpp" />
     <ClCompile Include="ModelLibrary.cpp" />
     <ClCompile Include="LatencyMeasurement.cpp" />
@@ -184,6 +185,7 @@
     <ClInclude Include="VolumeInputBuilder.h" />
     <ClInclude Include="VolumeProfileFiles.h" />
     <ClInclude Include="AnimationLibrary.h" />
+    <ClInclude Include="AudioClipLibrary.h" />
     <ClInclude Include="PhysicsMaterialLibrary.h" />
     <ClInclude Include="ModelLibrary.h" />
     <ClInclude Include="LatencyMeasurement.h" />

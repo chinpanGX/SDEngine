@@ -76,6 +76,46 @@ public class ProjectViewModelTests
     }
 
     [Fact]
+    public void Selecting_an_audio_clip_puts_it_in_the_asset_selection_but_other_kinds_wait_for_the_double_click()
+    {
+        var selection = new SDEngine.Editor.Core.Selection.AssetSelectionService();
+        var project = new ProjectViewModel(new InMemoryAssetFileSystem("Assets/Audio/chime.wav", "Assets/Audio/Floor.mat"))
+        {
+            AssetSelection = selection,
+        };
+        project.NavigateCommand.Execute("Assets/Audio");
+
+        project.SelectItem(project.Items.Single(item => item.Name == "Floor"));
+        Assert.Null(selection.Path);
+        project.SelectItem(null);
+        Assert.Null(selection.Path);
+        project.SelectItem(project.Items.Single(item => item.Name == "chime"));
+        Assert.Equal("Assets/Audio/chime.wav", selection.Path);
+    }
+
+    [Fact]
+    public void Selecting_another_kind_after_an_audio_clip_clears_the_audio_selection_but_keeps_other_selections()
+    {
+        var selection = new SDEngine.Editor.Core.Selection.AssetSelectionService();
+        var project = new ProjectViewModel(new InMemoryAssetFileSystem("Assets/Audio/chime.wav", "Assets/Audio/Floor.mat", "Assets/Audio/Wood.png"))
+        {
+            AssetSelection = selection,
+        };
+        project.NavigateCommand.Execute("Assets/Audio");
+
+        project.SelectItem(project.Items.Single(item => item.Name == "chime"));
+        project.SelectItem(null);
+        Assert.Equal("Assets/Audio/chime.wav", selection.Path);
+        project.SelectItem(project.Items.Single(item => item.Name == "Wood"));
+        Assert.Null(selection.Path);
+
+        // ダブルクリックで出した Material は、ほかの行を選んでも残る（今までの動き）。
+        project.Items.Single(item => item.Name == "Floor").OpenCommand.Execute(null);
+        project.SelectItem(project.Items.Single(item => item.Name == "Wood"));
+        Assert.Equal("Assets/Audio/Floor.mat", selection.Path);
+    }
+
+    [Fact]
     public void The_root_is_selected_first_and_folders_are_listed_before_assets()
     {
         var project = new ProjectViewModel(SampleAssets());

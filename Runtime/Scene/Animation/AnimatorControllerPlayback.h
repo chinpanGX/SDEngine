@@ -66,9 +66,6 @@ namespace SDEngine::Scene
         bool has_been_active = false;
     };
 
-    // 自分と、親のどれもがアクティブか。
-    [[nodiscard]] bool IsActiveInHierarchy(Scene& scene, Entity entity);
-
     // Controller のある Animator に、AnimatorControllerPlayback を足す。ForEach の外で呼ぶ。
     void EnsureControllerPlayback(Scene& scene);
 
