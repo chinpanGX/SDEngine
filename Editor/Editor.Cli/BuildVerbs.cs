@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Scripts;
 
 namespace SDEngine.Editor.Cli;
@@ -19,28 +20,16 @@ public static class BuildVerbs
         [("D3D12/", "*.dll"), ("Resources/", "*"), ("Fonts/", "*")];
 
     /// <summary>
-    /// <c>build player &lt;scene&gt; --out &lt;folder&gt;</c>: スクリプトをビルドし、<c>Runtime.exe</c> を引数なしで起動できる一式を
+    /// <c>build player [&lt;scene&gt;] --out &lt;folder&gt;</c>: スクリプトをビルドし、<c>Runtime.exe</c> を引数なしで起動できる一式を
     /// <c>--out</c> に作る。<c>{"ok","build","out","files"}</c> を返す。<c>files</c> は写したファイルの数で、<c>player.json</c> を含まない。
+    /// シーンを省くと、書き出すシーンの一覧の 0 番から始まる。
     /// ビルドの誤りでは <c>--out</c> を作らず、<c>{"ok":false,"build"}</c> を返す（終了コードは 0）。
     /// </summary>
     public static JsonNode Player(CliContext context, CliArguments arguments)
     {
         var target = Path.TrimEndingDirectorySeparator(context.Resolve(
             arguments.Get("out") ?? throw new CliUsageException("build player には --out <フォルダ> が要る")));
-        var scene = context.Resolve(arguments.Positionals[0]);
-        if (!File.Exists(scene))
-        {
-            throw new CliException($"ファイルが無い: {scene}");
-        }
-        if (!IsInAssets(context.Display(scene)))
-        {
-            throw new CliException($"シーンが Assets/ の外にある: {scene}");
-        }
-        // 一式に入れないフォルダのシーンを最初のシーンにすると、起動できない一式になる。
-        if (IsInVisualTests(context.Display(scene)))
-        {
-            throw new CliException($"シーンが {VisualTestsPrefix} の中にある（ゲームの一式に入れない）: {scene}");
-        }
+        var config = SelectScenes(context, arguments.Positionals.Count > 0 ? arguments.Positionals[0] : null);
         // Assets/ の中に作ると、次のビルドで一式がアセットとして読まれ、.meta の GUID とスクリプトが重なる。
         if (IsInAssets(context.Display(target) + "/"))
         {
@@ -72,8 +61,7 @@ public static class BuildVerbs
                 File.SetAttributes(destination, FileAttributes.Normal);
             }
             using var player = File.CreateText(Path.Combine(target, "player.json"));
-            // 引数は assets/ とも書ける。一式のフォルダの名前は Assets なので、先頭をそろえる。
-            CliContext.WriteJson(player, new JsonObject { ["startScene"] = AssetsPrefix + context.Display(scene)[AssetsPrefix.Length..] });
+            CliContext.WriteJson(player, config);
         }
         catch
         {
@@ -81,6 +69,56 @@ public static class BuildVerbs
             throw;
         }
         return new JsonObject { ["ok"] = true, ["build"] = build, ["out"] = target, ["files"] = files.Count };
+    }
+
+    /// <summary>最初のシーンと、書き出すシーンの一覧のオンの行を調べ、<c>player.json</c> の中身を返す。</summary>
+    private static JsonObject SelectScenes(CliContext context, string? argument)
+    {
+        var scene = argument is null ? null : CheckScene(context, context.Resolve(argument), context.Resolve(argument));
+        // context.Database は足りない .meta を作るので使わない。一覧のパスは、ファイルに書かれたまま読む。
+        var list = context.Resolve(EditorBuildSettingsSerializer.AssetPath);
+        if (!File.Exists(list))
+        {
+            return new JsonObject
+            {
+                ["startScene"] = scene ?? throw new CliException($"シーンの引数を省くには、書き出すシーンの一覧が要る: {list}"),
+            };
+        }
+        var scenes = EditorBuildSettingsSerializer.ReadFile(list).Scenes
+            .Where(row => row.Enabled)
+            .Select(row => CheckScene(context, context.Resolve(row.Path), $"{row.Path}（{EditorBuildSettingsSerializer.FileName} の行）"))
+            .ToList();
+        if (scenes.Count == 0)
+        {
+            throw new CliException($"書き出すシーンの一覧に、オンのシーンが無い: {list}");
+        }
+        var start = scene is null ? scenes[0] : scenes.Find(row => row.Equals(scene, StringComparison.OrdinalIgnoreCase));
+        return new JsonObject
+        {
+            ["startScene"] = start ?? throw new CliException($"シーンが、書き出すシーンの一覧のオンの行に無い: {scene}"),
+            ["scenes"] = new JsonArray([.. scenes.Select(row => (JsonNode)row)]),
+        };
+    }
+
+    /// <summary>一式に入るシーンかを調べ、<c>Assets/</c> から始まるパスを返す。<paramref name="label"/> は失敗の文に出す。</summary>
+    private static string CheckScene(CliContext context, string scene, string label)
+    {
+        if (!File.Exists(scene))
+        {
+            throw new CliException($"ファイルが無い: {label}");
+        }
+        var relative = context.Display(scene);
+        if (!IsInAssets(relative))
+        {
+            throw new CliException($"シーンが Assets/ の外にある: {label}");
+        }
+        // 一式に入れないフォルダのシーンを書くと、起動か切り替えのできない一式になる。
+        if (IsInVisualTests(relative))
+        {
+            throw new CliException($"シーンが {VisualTestsPrefix} の中にある（ゲームの一式に入れない）: {label}");
+        }
+        // 引数は assets/ とも書ける。一式のフォルダの名前は Assets なので、先頭をそろえる。
+        return AssetsPrefix + relative[AssetsPrefix.Length..];
     }
 
     private static bool IsInAssets(string relative) => relative.StartsWith(AssetsPrefix, StringComparison.OrdinalIgnoreCase);

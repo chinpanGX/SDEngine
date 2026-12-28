@@ -3,7 +3,9 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
+#include "Asset/BuildSceneListFile.h"
 #include "Core/Result.h"
 #include "Runtime/CommandLine.h"
 
@@ -14,7 +16,13 @@ namespace SDEngine::App
     {
         // Runtime.exe のフォルダからの相対パス（UTF-8）。
         std::string start_scene;
+        // 書き出すシーンの一覧。並びが番号になる。player.json に scenes が無ければ空。
+        // Runtime.exe のフォルダからの相対パス（UTF-8）。
+        std::vector<std::string> scenes;
     };
+
+    // SceneManager に渡す一覧。どの行もオンで、guid は空。
+    [[nodiscard]] Asset::BuildSceneList ToBuildSceneList(const PlayerConfig& config);
 
     // 失敗の理由（日本語）を返す。ログは書かない（呼び出し側が書く）。
     // start_scene のファイルがあるかは見ない（シーンを読む側が確かめる）。

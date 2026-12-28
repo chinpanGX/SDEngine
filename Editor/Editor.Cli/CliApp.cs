@@ -100,7 +100,7 @@ public static partial class CliApp
         ["build"] = new(StringComparer.Ordinal)
         {
             ["player"] = new("Build the game into a folder: Runtime.exe, script DLLs, Assets and player.json (--out is required)",
-                "<scene> --out <folder>", 1, s_noOptions, BuildVerbs.Player),
+                "[<scene>] --out <folder>", 0, s_noOptions, BuildVerbs.Player),
         },
         ["editor"] = new(StringComparer.Ordinal)
         {

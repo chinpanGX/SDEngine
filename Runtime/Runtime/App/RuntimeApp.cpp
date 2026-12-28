@@ -87,8 +87,8 @@ namespace SDEngine::App
             return std::nullopt;
         }
 
-        // start_scene があれば、プレイヤーとして動く。部品を作る順と後片付けは、どちらの起動でも同じにする。
-        int32_t Run(const CommandLineOptions& options, std::optional<std::string_view> start_scene)
+        // player があれば、プレイヤーとして動く。部品を作る順と後片付けは、どちらの起動でも同じにする。
+        int32_t Run(const CommandLineOptions& options, const PlayerConfig* player)
         {
             // 作る順に並べる。局所変数は逆順に壊れるので、メンバーの宣言の順と同じ壊す順になる。
             auto scene = SceneSource::Create(options);
@@ -96,10 +96,14 @@ namespace SDEngine::App
             {
                 return scene.error();
             }
-            // 読めないシーンで窓を出さないよう、窓を作る前に読む。
-            if (start_scene)
+            if (player != nullptr)
             {
-                if (const auto code = LoadStartScene(**scene, *start_scene))
+                // 一式の中の一覧のアセットではなく、player.json の一覧を使う。
+                // 監視も外し、あとから上書きされないようにする。
+                (*scene)->build_scenes = ToBuildSceneList(*player);
+                (*scene)->build_scenes_reloader.reset();
+                // 読めないシーンで窓を出さないよう、窓を作る前に読む。
+                if (const auto code = LoadStartScene(**scene, player->start_scene))
                 {
                     return *code;
                 }
@@ -114,7 +118,7 @@ namespace SDEngine::App
             {
                 return graphics.error();
             }
-            if (start_scene)
+            if (player != nullptr)
             {
                 // 窓は、scene より後に作ったので先に壊れる。壊れた collector に入力を渡すことは無い。
                 ConnectPlayerInput(*(*graphics)->window, (*scene)->play_input.collector);
@@ -137,7 +141,7 @@ namespace SDEngine::App
             // SceneRender::Create が入れたエディタ用の Volume Profile の引き方を、ファイルから引くものに置き換える。
             // そのため、render より後に作る。
             std::optional<PlayerAssets> player_assets;
-            if (start_scene)
+            if (player != nullptr)
             {
                 player_assets.emplace((*scene)->asset_registry, *(*scene)->project_directory);
             }
@@ -148,7 +152,7 @@ namespace SDEngine::App
                                  .view_tools = **view_tools,
                                  .debug = **debug,
                                  .render = **render,
-                                 .is_player = start_scene.has_value()};
+                                 .is_player = player != nullptr};
             if (const auto code = RunFrameLoop(context))
             {
                 return *code;
@@ -159,7 +163,7 @@ namespace SDEngine::App
 
     int32_t RunApp(const CommandLineOptions& options)
     {
-        return Run(options, std::nullopt);
+        return Run(options, nullptr);
     }
 
     int32_t RunPlayer(const CommandLineOptions& options)
@@ -170,6 +174,6 @@ namespace SDEngine::App
             LogError(config.error());
             return ExitCode::BAD_ARGUMENTS;
         }
-        return Run(options, config->start_scene);
+        return Run(options, &*config);
     }
 } // namespace SDEngine::App
