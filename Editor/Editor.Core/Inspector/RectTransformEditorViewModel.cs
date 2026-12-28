@@ -20,6 +20,8 @@ namespace SDEngine.Editor.Core.Inspector;
 /// <remarks>
 /// 根の Canvas（祖先に Canvas の無い Canvas）の Rect Transform は、配置に値を使わないので、編集できないようにする。
 /// 再生中の値は表示しない（Transform の欄と同じ）。編集は、いつもデータの値を元にする。
+/// 並べる部品（親の Layout Group、自分の Content Size Fitter）が決める値の欄は、編集できないようにして、ランタイムが決めた値を出す。
+/// どの欄を止めるかは、シーンのデータから決める（切断中も止めるため）。値がまだ届いていなければ、保存した値を出す。
 /// </remarks>
 [CustomEditor(TypeName)]
 public sealed class RectTransformEditorViewModel : ICustomComponentEditor
@@ -40,6 +42,9 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
     private readonly VectorComponentViewModel[] _horizontalOffsets;
     private readonly VectorComponentViewModel[] _verticalPosition;
     private readonly VectorComponentViewModel[] _verticalOffsets;
+
+    private UiDrivenFields _driven = UiDrivenFields.None;
+    private IReadOnlyList<string> _drivenSources = [];
 
     public RectTransformEditorViewModel(ComponentData data, ComponentEditContext? context)
     {
@@ -70,7 +75,7 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         ];
 
         Preset = new AnchorPresetRowViewModel(
-            () => AnchorPresets.Find(_view.Values.AnchorMin, _view.Values.AnchorMax)?.Name ?? "Custom", SelectPreset);
+            () => AnchorPresets.Find(Shown().AnchorMin, Shown().AnchorMax)?.Name ?? "Custom", SelectPreset);
         Horizontal = new TransformVectorRowViewModel(
             "Horizontal", "Horizontal", $"{id}.Horizontal", _horizontalPosition,
             () => IsOverridden(HorizontalPaths), apply => _context?.ChangePrefabOverrides(TypeName, HorizontalPaths, apply));
@@ -85,13 +90,19 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
             (v, max) => RectTransformMath.WithAnchors(v, v.AnchorMin, Vector2.Max(Clamp01(max), v.AnchorMin), ParentSize()));
         Pivot = AxisRow("Pivot", RectTransformView.PivotField, v => v.Pivot, WithPivot);
 
+        Driven = new UiDrivenRowViewModel($"{id}.Driven");
         _vectorRows = [Horizontal, Vertical, AnchorMin, AnchorMax, Pivot];
-        Rows = [Preset, .. _vectorRows];
+        Rows = [Preset, .. _vectorRows, Driven];
+        UpdateDriven();
         ShowAxisModes();
         UpdateEnabled();
         if (_context is not null)
         {
             _context.Scene.Changed += OnSceneChanged;
+            if (_context.UiDrivenRects is { } rects)
+            {
+                rects.Changed += OnDrivenRectChanged;
+            }
         }
     }
 
@@ -111,13 +122,16 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
 
     public TransformVectorRowViewModel Pivot { get; }
 
+    /// <summary>値を決めている部品の名前の行。決めている部品が無ければ、隠れる。</summary>
+    public UiDrivenRowViewModel Driven { get; }
+
     /// <summary>
     /// アンカーをプリセットの値にする。<paramref name="alignToParent"/> が偽なら見た目の四角を保ち、
     /// 真なら位置と大きさも親の端（伸ばす軸は親の大きさ）に合わせる。
     /// </summary>
     public void SelectPreset(AnchorPreset preset, bool alignToParent)
     {
-        var values = _view.Values;
+        var values = Shown();
         var parent = ParentSize();
         Write(alignToParent
             ? RectTransformMath.AlignToParent(values, preset.Min, preset.Max, parent)
@@ -129,17 +143,21 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         if (_context is not null)
         {
             _context.Scene.Changed -= OnSceneChanged;
+            if (_context.UiDrivenRects is { } rects)
+            {
+                rects.Changed -= OnDrivenRectChanged;
+            }
         }
     }
 
     private VectorComponentViewModel Field(
         string label, string automationId, Func<RectTransformValues, float> read, Func<RectTransformValues, float, RectTransformValues> change)
     {
-        return new VectorComponentViewModel(label, () => read(_view.Values), value =>
+        return new VectorComponentViewModel(label, () => read(Shown()), value =>
         {
             if (float.IsFinite(value))
             {
-                Write(change(_view.Values, value));
+                Write(change(Shown(), value));
             }
         }, automationId);
     }
@@ -199,12 +217,108 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
     }
 
     // 親の大きさは覚えない。親やほかのエンティティの編集がすぐ効くように、編集のたびに求める。
+    // 祖先の大きさを部品が決めているときは、ランタイムから届いた大きさを使う。
+    // 部品が決めた大きさは、シーンのデータからは分からないため。届くまでは、データから求める。
     private Vector2 ParentSize()
     {
-        return _context is null
-            ? Vector2.Zero
-            : UiParentSize.Compute(
-                _context.Scene, _context.Entity, _context.UiScreenSize?.Invoke() ?? GameViewViewModel.DefaultUiScreenSize);
+        if (_context is null)
+        {
+            return Vector2.Zero;
+        }
+        if (_context.UiDrivenRects is { } rects && UiDrivenValues.IsParentSizeDriven(_context.Scene, _context.Entity)
+            && rects.TryGet(_context.Entity, out _, out _, out var parentSize))
+        {
+            return parentSize;
+        }
+        return UiParentSize.Compute(
+            _context.Scene, _context.Entity, _context.UiScreenSize?.Invoke() ?? GameViewViewModel.DefaultUiScreenSize);
+    }
+
+    // 欄に出し、編集の計算の元にする値。保存した値のうち、部品が決める値を、ランタイムが決めた値に替える。
+    // 位置が決められる軸は、アンカーを親の左上にする（ランタイムの値は、親の左上から測ってあるため）。
+    private RectTransformValues Shown()
+    {
+        var values = _view.Values;
+        if (_driven == UiDrivenFields.None)
+        {
+            return values;
+        }
+        var (min, max, position, size) = (values.AnchorMin, values.AnchorMax, values.AnchoredPosition, values.SizeDelta);
+        // まだ届いていなければ、保存した値のまま出す。
+        if (_context?.UiDrivenRects is not { } rects || !rects.TryGet(_context.Entity, out var runtimePosition, out var runtimeSize, out _))
+        {
+            (runtimePosition, runtimeSize) = (position, size);
+        }
+        if (_driven.HasFlag(UiDrivenFields.PositionX))
+        {
+            (min.X, max.X, position.X) = (0, 0, runtimePosition.X);
+        }
+        if (_driven.HasFlag(UiDrivenFields.PositionY))
+        {
+            (min.Y, max.Y, position.Y) = (1, 1, runtimePosition.Y);
+        }
+        if (_driven.HasFlag(UiDrivenFields.Width))
+        {
+            size.X = runtimeSize.X;
+        }
+        if (_driven.HasFlag(UiDrivenFields.Height))
+        {
+            size.Y = runtimeSize.Y;
+        }
+        return values with { AnchorMin = min, AnchorMax = max, AnchoredPosition = position, SizeDelta = size };
+    }
+
+    // 部品が決める値を、保存した値に戻す。画面の止め方だけに頼らず、ランタイムの値をデータに書かないため。
+    private RectTransformValues KeepDriven(RectTransformValues next, RectTransformValues saved)
+    {
+        var (min, max, position, size) = (next.AnchorMin, next.AnchorMax, next.AnchoredPosition, next.SizeDelta);
+        if (_driven.HasFlag(UiDrivenFields.PositionX))
+        {
+            (min.X, max.X, position.X) = (saved.AnchorMin.X, saved.AnchorMax.X, saved.AnchoredPosition.X);
+        }
+        if (_driven.HasFlag(UiDrivenFields.PositionY))
+        {
+            (min.Y, max.Y, position.Y) = (saved.AnchorMin.Y, saved.AnchorMax.Y, saved.AnchoredPosition.Y);
+        }
+        if (_driven.HasFlag(UiDrivenFields.Width))
+        {
+            size.X = saved.SizeDelta.X;
+        }
+        if (_driven.HasFlag(UiDrivenFields.Height))
+        {
+            size.Y = saved.SizeDelta.Y;
+        }
+        return next with { AnchorMin = min, AnchorMax = max, AnchoredPosition = position, SizeDelta = size };
+    }
+
+    // 決められる値を求め直す。結果が前と違えば真。
+    private bool UpdateDriven()
+    {
+        if (_context is null)
+        {
+            return false;
+        }
+        var (fields, sources) = UiDrivenValues.Compute(_context.Scene, _context.Entity);
+        if (fields == _driven && sources.SequenceEqual(_drivenSources))
+        {
+            return false;
+        }
+        (_driven, _drivenSources) = (fields, sources);
+        Driven.Update(sources);
+        return true;
+    }
+
+    // 届いた値は、止めた欄だけに知らせる。編集できる欄に知らせると、入力の途中の文字が消える。
+    private void OnDrivenRectChanged(EntityId entity)
+    {
+        if (_driven == UiDrivenFields.None || entity != _context!.Entity)
+        {
+            return;
+        }
+        foreach (var component in Horizontal.Components.Concat(Vertical.Components).Where(component => !component.IsEnabled))
+        {
+            component.NotifyChanged();
+        }
     }
 
     private bool IsRootCanvas()
@@ -220,6 +334,7 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
             return;
         }
         var current = _view.Values;
+        next = KeepDriven(next, current);
         var fields = new List<(string Path, JsonNode? Value)>();
         void Add(string field, Vector2 before, Vector2 after)
         {
@@ -268,6 +383,13 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         {
             UpdateEnabled();
         }
+        // 決められる値は、親の付け替え、親の部品の値と増減、アクティブの切り替え、祖先の Canvas の増減で変わる。
+        // きっかけを並べると落とすので、変更の種類を見ずに求め直す。結果が同じなら知らせない（入力の途中の文字を消さないため）。
+        if (UpdateDriven())
+        {
+            UpdateEnabled();
+            NotifyAll();
+        }
     }
 
     private static bool IsFinite(Vector2 value)
@@ -284,7 +406,7 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
 
     private void ShowAxisModes()
     {
-        var values = _view.Values;
+        var values = Shown();
         Horizontal.ShowComponents(values.AnchorMin.X != values.AnchorMax.X ? _horizontalOffsets : _horizontalPosition);
         Vertical.ShowComponents(values.AnchorMin.Y != values.AnchorMax.Y ? _verticalOffsets : _verticalPosition);
     }
@@ -292,10 +414,27 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
     private void UpdateEnabled()
     {
         var enabled = !IsRootCanvas();
-        Preset.IsEnabled = enabled;
+        // 位置は、両方の軸がいつもいっしょに決まる。位置が決められると、アンカーも使われない。
+        var isPositionDriven = (_driven & (UiDrivenFields.PositionX | UiDrivenFields.PositionY)) != UiDrivenFields.None;
+        Preset.IsEnabled = enabled && !isPositionDriven;
         foreach (var row in _vectorRows)
         {
-            row.IsEnabled = enabled;
+            row.IsEnabled = enabled && (!isPositionDriven || (row != AnchorMin && row != AnchorMax));
+        }
+        var isWidthFree = !_driven.HasFlag(UiDrivenFields.Width);
+        var isHeightFree = !_driven.HasFlag(UiDrivenFields.Height);
+        _horizontalPosition[0].IsEnabled = !_driven.HasFlag(UiDrivenFields.PositionX);
+        _horizontalPosition[1].IsEnabled = isWidthFree;
+        _verticalPosition[0].IsEnabled = !_driven.HasFlag(UiDrivenFields.PositionY);
+        _verticalPosition[1].IsEnabled = isHeightFree;
+        // 端からの距離は、大きさと位置を分けて直せないので、大きさが決められると両方止める。
+        foreach (var component in _horizontalOffsets)
+        {
+            component.IsEnabled = isWidthFree;
+        }
+        foreach (var component in _verticalOffsets)
+        {
+            component.IsEnabled = isHeightFree;
         }
     }
 

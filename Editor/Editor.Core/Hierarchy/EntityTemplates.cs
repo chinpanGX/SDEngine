@@ -36,6 +36,8 @@ public static class EntityTemplates
     private static readonly Vector2 Zero = Vector2.Zero;
     private static readonly Vector2 One = Vector2.One;
     private static readonly Vector2 Half = new(0.5f, 0.5f);
+    private const string HorizontalBar = "Scrollbar Horizontal";
+    private const string VerticalBar = "Scrollbar Vertical";
 
     private static readonly IReadOnlyList<EntityTemplate> Templates =
     [
@@ -84,6 +86,32 @@ public static class EntityTemplates
                     Part("Handle", schema => [.. Rect(schema, "Handle", Zero, One, Zero, new(20, 0)), RoundedImage(schema, 1f)])),
             ],
             References: [new("", "Slider", "targetGraphic", "Handle"), new("", "Slider", "fillRect", "Fill"), new("", "Slider", "handleRect", "Handle")]),
+        new("Scrollbar", "Scrollbar",
+            schema => [.. Rect(schema, "Scrollbar", Half, Half, Zero, new(160, 20)), RoundedImage(schema, 1f), Scrollbar(schema, "LeftToRight")],
+            IsUi: true, NeedsCanvas: true,
+            Children: BarParts(""),
+            References: BarReferences("")),
+        // 棒はいつも出すので、Viewport を初めから棒の太さだけ狭くする。
+        new("ScrollView", "Scroll View",
+            schema => [.. Rect(schema, "Scroll View", Half, Half, Zero, new(200, 200)), RoundedImage(schema, 1f, 0.392f), ComponentData.CreateDefault(schema, "ScrollRect")],
+            IsUi: true, NeedsCanvas: true,
+            Children:
+            [
+                Part("Viewport", schema => [.. Rect(schema, "Viewport", Zero, One, Zero, new(-20, -20), new(0, 1)), ComponentData.CreateDefault(schema, "RectMask2D")],
+                    Part("Content", schema => Rect(schema, "Content", new(0, 1), One, Zero, new(0, 300), new(0, 1)))),
+                new(HorizontalBar, HorizontalBar,
+                    schema => [.. Rect(schema, HorizontalBar, Zero, new(1, 0), Zero, new(-20, 20), Zero), RoundedImage(schema, 1f), Scrollbar(schema, "LeftToRight")],
+                    BarParts(HorizontalBar)),
+                new(VerticalBar, VerticalBar,
+                    schema => [.. Rect(schema, VerticalBar, new(1, 0), One, Zero, new(20, -20), One), RoundedImage(schema, 1f), Scrollbar(schema, "BottomToTop")],
+                    BarParts(VerticalBar)),
+            ],
+            References:
+            [
+                new("", "ScrollRect", "content", "Content"), new("", "ScrollRect", "viewport", "Viewport"),
+                new("", "ScrollRect", "horizontalScrollbar", HorizontalBar), new("", "ScrollRect", "verticalScrollbar", VerticalBar),
+                .. BarReferences(HorizontalBar), .. BarReferences(VerticalBar),
+            ]),
     ];
 
     public static IReadOnlyList<EntityTemplate> All => Templates;
@@ -150,7 +178,32 @@ public static class EntityTemplates
         return new EntityPart(name, name, build, children);
     }
 
-    private static List<ComponentData> Rect(SchemaDocument schema, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 size)
+    // 棒の子。1 つの項目に棒が 2 本あるので、Key に棒の Key（項目自身の棒は ""）を付けて分ける。
+    private static EntityPart[] BarParts(string bar)
+    {
+        return
+        [
+            new(bar + "/Sliding Area", "Sliding Area", schema => Rect(schema, "Sliding Area", Zero, One, Zero, new(-20, -20)),
+            [
+                new(bar + "/Handle", "Handle", schema => [.. Rect(schema, "Handle", Zero, One, Zero, new(20, 20)), RoundedImage(schema, 1f)], []),
+            ]),
+        ];
+    }
+
+    private static EntityReference[] BarReferences(string bar)
+    {
+        return [new(bar, "Scrollbar", "targetGraphic", bar + "/Handle"), new(bar, "Scrollbar", "handleRect", bar + "/Handle")];
+    }
+
+    private static ComponentData Scrollbar(SchemaDocument schema, string direction)
+    {
+        var scrollbar = ComponentData.CreateDefault(schema, "Scrollbar");
+        scrollbar.Set("direction", JsonValue.Create(direction));
+        return scrollbar;
+    }
+
+    private static List<ComponentData> Rect(
+        SchemaDocument schema, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 size, Vector2? pivot = null)
     {
         var components = Ui(schema, name);
         var rect = components[^1];
@@ -158,15 +211,19 @@ public static class EntityTemplates
         rect.Set(RectTransformView.AnchorMaxField, new JsonArray(anchorMax.X, anchorMax.Y));
         rect.Set(RectTransformView.AnchoredPositionField, new JsonArray(position.X, position.Y));
         rect.Set(RectTransformView.SizeDeltaField, new JsonArray(size.X, size.Y));
+        if (pivot is { } value)
+        {
+            rect.Set(RectTransformView.PivotField, new JsonArray(value.X, value.Y));
+        }
         return components;
     }
 
     // 既定の画像（角の丸い四角）を Sliced で描く Image。境界を角の半径に合わせるので、小さな四角では円に見える。
-    private static ComponentData RoundedImage(SchemaDocument schema, float gray)
+    private static ComponentData RoundedImage(SchemaDocument schema, float gray, float alpha = 1f)
     {
         var image = ComponentData.CreateDefault(schema, "Image");
         image.Set("sprite", BuiltinAssets.RoundedRect.ToJson());
-        image.Set("color", new JsonArray(gray, gray, gray, 1f));
+        image.Set("color", new JsonArray(gray, gray, gray, alpha));
         image.Set("type", JsonValue.Create("Sliced"));
         foreach (var border in new[] { "borderLeft", "borderBottom", "borderRight", "borderTop" })
         {

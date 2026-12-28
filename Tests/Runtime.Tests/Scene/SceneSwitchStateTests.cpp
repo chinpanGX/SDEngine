@@ -34,6 +34,8 @@
 #include "Scene/SceneManagerTestScene.h"
 #include "Scene/SceneWriter.h"
 #include "Scene/UI/Button.h"
+#include "Scene/UI/ScrollRect.h"
+#include "Scene/UI/ScrollRectState.h"
 #include "Scene/UI/SelectableState.h"
 #include "Scene/VirtualCamera.h"
 #include "TimeOfDay.h"
@@ -431,51 +433,101 @@ TEST_CASE("scene switch: pressed, dragged and focused parts are released")
 {
     using SDEngine::InputEvent;
     using SDEngine::InputEventType;
-    // 画面は 400 × 300。中央に 100 × 100 の Button。読み直すと、同じ GUID の Button ができる。
-    SDEngine::Tests::UiSceneFixture ui;
-    const auto canvas = ui.MakeCanvas();
-    auto button = ui.MakeRect(canvas, {.anchor_min = {0.0f, 0.0f},
-                                       .anchor_max = {0.0f, 0.0f},
-                                       .anchored_position = {200.0f, 150.0f},
-                                       .size_delta = {100.0f, 100.0f}});
-    button.Add(SDEngine::Scene::Image{});
-    SDEngine::Scene::Button settings;
-    settings.target_graphic = {button.GetGuid()};
-    button.Add(settings);
-    const SDEngine::Guid button_guid = button.GetGuid();
-    const auto text = SDEngine::Scene::WriteSceneYaml(ui.scene);
-    REQUIRE(text.has_value());
+    SUBCASE("button")
+    {
+        // 画面は 400 × 300。中央に 100 × 100 の Button。読み直すと、同じ GUID の Button ができる。
+        SDEngine::Tests::UiSceneFixture ui;
+        const auto canvas = ui.MakeCanvas();
+        auto button = ui.MakeRect(canvas, {.anchor_min = {0.0f, 0.0f},
+                                           .anchor_max = {0.0f, 0.0f},
+                                           .anchored_position = {200.0f, 150.0f},
+                                           .size_delta = {100.0f, 100.0f}});
+        button.Add(SDEngine::Scene::Image{});
+        SDEngine::Scene::Button settings;
+        settings.target_graphic = {button.GetGuid()};
+        button.Add(settings);
+        const SDEngine::Guid button_guid = button.GetGuid();
+        const auto text = SDEngine::Scene::WriteSceneYaml(ui.scene);
+        REQUIRE(text.has_value());
 
-    SceneSwitchFixture fixture(true);
-    fixture.AddScene("A", *text);
-    fixture.Start("A");
-    fixture.scene.SetUiScreenSize({400, 300});
-    SDEngine::Scene::PlayInput input;
-    fixture.play_input = &input;
-    input.collector.Collect(std::initializer_list<InputEvent>{
-        {.type = InputEventType::FocusGained}, {.type = InputEventType::MouseMove, .x = 10.0f, .y = 10.0f}});
-    fixture.RunFrame();
+        SceneSwitchFixture fixture(true);
+        fixture.AddScene("A", *text);
+        fixture.Start("A");
+        fixture.scene.SetUiScreenSize({400, 300});
+        SDEngine::Scene::PlayInput input;
+        fixture.play_input = &input;
+        input.collector.Collect(std::initializer_list<InputEvent>{
+            {.type = InputEventType::FocusGained}, {.type = InputEventType::MouseMove, .x = 10.0f, .y = 10.0f}});
+        fixture.RunFrame();
 
-    // Button を押したまま、同じシーンを読み直す。
-    input.collector.Collect(
-        std::initializer_list<InputEvent>{{.type = InputEventType::MouseMove, .x = 200.0f, .y = 150.0f},
-                                          {.type = InputEventType::MouseDown, .button = SDEngine::MouseButton::Left}});
-    fixture.on_stage[SIMULATION] = LoadOnce("A");
-    fixture.RunFrame();
-    REQUIRE(input.ui_pointer.pressed_selectable == button_guid);
+        // Button を押したまま、同じシーンを読み直す。
+        input.collector.Collect(std::initializer_list<InputEvent>{
+            {.type = InputEventType::MouseMove, .x = 200.0f, .y = 150.0f},
+            {.type = InputEventType::MouseDown, .button = SDEngine::MouseButton::Left}});
+        fixture.on_stage[SIMULATION] = LoadOnce("A");
+        fixture.RunFrame();
+        REQUIRE(input.ui_pointer.pressed_selectable == button_guid);
 
-    fixture.RunFrame();
-    REQUIRE(fixture.manager.GetSwitchCount() == 1);
-    CHECK(input.ui_pointer.pressed_selectable == SDEngine::Guid{});
+        fixture.RunFrame();
+        REQUIRE(fixture.manager.GetSwitchCount() == 1);
+        CHECK(input.ui_pointer.pressed_selectable == SDEngine::Guid{});
 
-    // 作り直した Button の上で離しても、押したことにならない。
-    input.collector.Collect(
-        std::initializer_list<InputEvent>{{.type = InputEventType::MouseUp, .button = SDEngine::MouseButton::Left}});
-    fixture.RunFrame();
-    const auto rebuilt = fixture.scene.FindEntity(button_guid);
-    REQUIRE(rebuilt.has_value());
-    CHECK_FALSE(SDEngine::Scene::WasClicked(*rebuilt));
-    CHECK(input.ui_pointer.pressed_selectable == SDEngine::Guid{});
+        // 作り直した Button の上で離しても、押したことにならない。
+        input.collector.Collect(std::initializer_list<InputEvent>{
+            {.type = InputEventType::MouseUp, .button = SDEngine::MouseButton::Left}});
+        fixture.RunFrame();
+        const auto rebuilt = fixture.scene.FindEntity(button_guid);
+        REQUIRE(rebuilt.has_value());
+        CHECK_FALSE(SDEngine::Scene::WasClicked(*rebuilt));
+        CHECK(input.ui_pointer.pressed_selectable == SDEngine::Guid{});
+    }
+    SUBCASE("scroll rect")
+    {
+        // Scroll Rect をドラッグしたまま、同じシーンを読み直す。
+        SDEngine::Tests::UiSceneFixture ui;
+        const auto scroll = ui.MakeImage(ui.MakeCanvas(), {.size_delta = {200.0f, 200.0f}});
+        const auto content = ui.MakeImage(scroll, {.size_delta = {200.0f, 600.0f}});
+        scroll.Add(SDEngine::Scene::ScrollRect{.content = {content.GetGuid()}});
+        const auto text = SDEngine::Scene::WriteSceneYaml(ui.scene);
+        REQUIRE(text.has_value());
+
+        SceneSwitchFixture fixture(true);
+        fixture.AddScene("A", *text);
+        fixture.Start("A");
+        fixture.scene.SetUiScreenSize({400, 300});
+        SDEngine::Scene::PlayInput input;
+        fixture.play_input = &input;
+        const auto move_to = [&](float y) {
+            input.collector.Collect(
+                std::initializer_list<InputEvent>{{.type = InputEventType::MouseMove, .x = 200.0f, .y = y}});
+            fixture.RunFrame();
+        };
+        const auto read_state = [&]() -> const SDEngine::Scene::ScrollRectState& {
+            const auto entity = fixture.scene.FindEntity(scroll.GetGuid());
+            REQUIRE(entity.has_value());
+            return entity->Read<SDEngine::Scene::ScrollRectState>();
+        };
+        input.collector.Collect(std::initializer_list<InputEvent>{{.type = InputEventType::FocusGained}});
+        move_to(150.0f);
+        input.collector.Collect(std::initializer_list<InputEvent>{
+            {.type = InputEventType::MouseDown, .button = SDEngine::MouseButton::Left}});
+        fixture.RunFrame();
+        move_to(140.0f);
+        fixture.on_stage[SIMULATION] = LoadOnce("A");
+        move_to(120.0f);
+        REQUIRE(read_state().is_dragging);
+        REQUIRE(read_state().offset.y > 0.0f);
+
+        // 左は押したまま。作り直した Scroll Rect は、動かしても続きをしない。
+        for (const float y : {120.0f, 90.0f})
+        {
+            move_to(y);
+            REQUIRE(fixture.manager.GetSwitchCount() == 1);
+            CHECK_FALSE(read_state().is_pressed);
+            CHECK_FALSE(read_state().is_dragging);
+            CHECK(read_state().offset == SDEngine::Vector2{});
+        }
+    }
 }
 
 TEST_CASE("scene switch: a fixed time of day applies to the next scene")

@@ -123,7 +123,7 @@ public partial class MainWindow : Window
             path => assets.Documents.OpenEditorBuildSettings(assets.FullPath(path)),
             path => assets.Database is { } audioDatabase && audioDatabase.TryGetGuid(path, out var audioGuid)
                 ? new AudioClipInspectorViewModel(path, audioGuid.ToString(), connection.Channel, queries)
-                : null,
+                : null, _runtime.UiDrivenRects,
             path => projectRoot is not null && assets.Documents.OpenProjectSettings(assets.FullPath(path)) is { } projectSettings
                 ? new ProjectSettingsInspectorViewModel(projectSettings, UndoStack, projectRoot)
                 : null);

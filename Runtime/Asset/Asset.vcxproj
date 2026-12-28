@@ -169,6 +169,7 @@
   <ItemGroup>
     <ClCompile Include="GltfImporter.cpp" />
     <ClCompile Include="Vrm\VrmImporter.cpp" />
+    <ClCompile Include="Vrm\VrmNodeConstraint.cpp" />
     <ClCompile Include="Vrm\MToonMaterialDesc.cpp" />
     <ClCompile Include="Vrm\AnimationClip.cpp" />
     <ClCompile Include="Vrm\VrmaImporter.cpp" />
@@ -201,6 +202,7 @@
     <ClInclude Include="GltfInternal.h" />
     <ClInclude Include="Vrm\VrmImporter.h" />
     <ClInclude Include="Vrm\VrmModel.h" />
+    <ClInclude Include="Vrm\VrmNodeConstraint.h" />
     <ClInclude Include="Vrm\MToonMaterialDesc.h" />
     <ClInclude Include="Vrm\HumanoidBone.h" />
     <ClInclude Include="Vrm\AnimationClip.h" />

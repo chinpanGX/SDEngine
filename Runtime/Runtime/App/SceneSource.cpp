@@ -47,6 +47,9 @@ namespace SDEngine::App
         RenderExtractContext& context = GetRenderExtractContext();
         context.models = nullptr;
         context.fonts = nullptr;
+        Scene::SetUiContentProvider(nullptr);
+        // 控えを、次のシーンに残さない。
+        context.text_cache = {};
         context.volume_profiles = nullptr;
         context.scene = {};
     }
@@ -121,6 +124,8 @@ namespace SDEngine::App
             }
             scene.asset_registry.Scan(*scene.project_directory, asset_folders);
             scene.font_library.emplace(scene.asset_registry, *scene.project_directory);
+            scene.ui_content.emplace(scene.asset_registry, *scene.project_directory, *scene.font_library,
+                                     GetRenderExtractContext().text_cache);
             scene.animation_library.emplace(scene.asset_registry, *scene.project_directory);
             Scene::SetAnimationProvider(&*scene.animation_library);
             scene.audio_clip_library.emplace(scene.asset_registry, *scene.project_directory);
@@ -360,6 +365,7 @@ namespace SDEngine::App
                                       *scene.project_directory);
             GetRenderExtractContext().models = &render.scene_view->library;
             GetRenderExtractContext().fonts = scene.font_library ? &*scene.font_library : nullptr;
+            Scene::SetUiContentProvider(scene.ui_content ? &*scene.ui_content : nullptr);
             view_tools.gizmo_models = &render.scene_view->library;
             GetRenderExtractContext().scene.ambient = {0.25f, 0.27f, 0.32f};
         }

@@ -1,0 +1,17 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/rect_mask.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/rect_mask.on.scene"}
+  ],
+  "responses": [
+    {"region": "mask_inside", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "mask_outside", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "text_inside", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "text_outside", "metric": "edge_pixel_count", "order": ["on", "off"]},
+    {"region": "nested_inside", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "nested_left", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "nested_right", "metric": "luminance_mean", "order": ["on", "off"]}
+  ]
+}

@@ -11,6 +11,7 @@
 #include "Core/Log.h"
 #include "Scene/Animation/AnimationProvider.h"
 #include "Scene/Animation/AnimatorBones.h"
+#include "Scene/Animation/VrmConstraint.h"
 #include "Scene/ComponentRegistration.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
@@ -51,11 +52,13 @@ namespace SDEngine::Scene
                 playback.start_pose.clear();
             }
             playback.rest_pose = rest;
+            playback.constraint_targets.clear();
             if (rest == nullptr)
             {
                 return;
             }
             const AssetRef vrm = bones.front().reference.vrm;
+            BindVrmConstraints(bones, vrm, rest->constraints, playback.constraint_targets);
             for (const AnimatorBone& bone : bones)
             {
                 if (!(bone.reference.vrm == vrm) || bone.reference.node_index < 0)
@@ -333,5 +336,6 @@ namespace SDEngine::Scene
         }
         UpdateOutputPose(playback, output);
         WritePose(scene, playback);
+        ApplyVrmConstraints(scene, entity, playback.rest_pose->constraints, playback.constraint_targets);
     }
 }

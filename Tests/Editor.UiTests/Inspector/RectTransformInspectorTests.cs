@@ -105,6 +105,25 @@ public sealed class RectTransformInspectorTests
         app.CloseNormally();
     }
 
+    // Canvas の下に Panel（400×200。縦の Layout Group。Padding は左 10、右 20、上 30、下 40。Control Child Size は偽）、
+    // その下に A（保存した位置は (7, 9)、大きさ 50×20）。並べた位置は、X が 10 + 50 × 0.5、Y が −30 − 20 × 0.5。
+    [GpuDesktopFact]
+    public void DrivenFieldsShowTheRuntimeValues()
+    {
+        using var app = EditorApp.LaunchWithGpuRuntimeAndScene("Tests/Scenes/inspector_ui_driven.scene", select: "A");
+
+        // 値は、ランタイムが配置を計算したあとに届く。届くまでは、保存した値が出る。
+        PlayInputTests.WaitUntil(
+            () => Math.Abs(Number(app, $"{Id}.Horizontal.PosX") - 35f) <= 0.01f,
+            "Pos X に、ランタイムが並べた値が出る");
+        Assert.Equal(-40f, Number(app, $"{Id}.Vertical.PosY"), 0.01f);
+        Assert.False(app.Inspector().IsEnabled($"{Id}.Horizontal.PosX"));
+        Assert.False(app.Inspector().IsEnabled($"{Id}.Vertical.PosY"));
+        Assert.True(app.Inspector().IsEnabled($"{Id}.Horizontal.Width"));
+        Assert.Contains("Vertical Layout Group", app.Inspector().Text($"{Id}.Driven"), StringComparison.Ordinal);
+        app.CloseNormally();
+    }
+
     private static void SelectResolution(EditorApp app, string name)
     {
         var combo = app.FindElementAnywhere("GameView.Toolbar.Res")?.AsComboBox();

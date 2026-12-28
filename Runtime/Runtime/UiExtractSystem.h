@@ -4,7 +4,6 @@
 #include <vector>
 
 #include "RenderPipeline/UI/UiDrawList.h"
-#include "Runtime/UiTextCache.h"
 #include "Scene/System.h"
 
 namespace SDEngine
@@ -32,6 +31,5 @@ namespace SDEngine
             RenderPipeline::UiDrawItem item;
         };
         std::vector<DrawKey> keys;
-        UiTextCache text_cache;
     };
 }

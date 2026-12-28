@@ -109,6 +109,7 @@
     <ClCompile Include="Core\DummyDebugPanel.cpp" />
     <ClCompile Include="Asset\GltfImporterTests.cpp" />
     <ClCompile Include="Asset\VrmImporterTests.cpp" />
+    <ClCompile Include="Asset\VrmNodeConstraintTests.cpp" />
     <ClCompile Include="Asset\VrmMaterialOverrideTests.cpp" />
     <ClCompile Include="Asset\VrmSkinImportTests.cpp" />
     <ClCompile Include="RenderPipeline\SkinnedVertexHistoryTests.cpp" />
@@ -119,6 +120,7 @@
     <ClCompile Include="Scene\DebugOverlayAllocationTests.cpp" />
     <ClCompile Include="Scene\SkinningPoseSystemTests.cpp" />
     <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />
+    <ClCompile Include="Scene\VrmConstraintTests.cpp" />
     <ClCompile Include="Scene\AnimatorStateMachineTests.cpp" />
     <ClCompile Include="Scene\ClipSamplerTests.cpp" />
     <ClCompile Include="Scene\AnimatorSystemTests.cpp" />
@@ -312,6 +314,7 @@
     <ClCompile Include="EditorLink\RuntimeEventTests.cpp" />
     <ClCompile Include="EditorLink\SceneCommandApplierTests.cpp" />
     <ClCompile Include="EditorLink\PlayValuesSenderTests.cpp" />
+    <ClCompile Include="EditorLink\UiDrivenRectSenderTests.cpp" />
     <ClCompile Include="EditorLink\StatsSenderTests.cpp" />
     <ClCompile Include="EditorLink\TcpConnectionTests.cpp" />
     <ClCompile Include="EditorLink\ViewDropTargetTests.cpp" />
@@ -438,10 +441,18 @@
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
     <ClCompile Include="Scene\CameraBrainTests.cpp" />
     <ClCompile Include="Scene\UiLayoutTests.cpp" />
+    <ClCompile Include="Scene\UiGridLayoutTests.cpp" />
+    <ClCompile Include="Scene\UiLayoutGroupTests.cpp" />
+    <ClCompile Include="Scene\UiRectMaskTests.cpp" />
+    <ClCompile Include="Scene\UiContentSizeTests.cpp" />
     <ClCompile Include="Scene\UiButtonTests.cpp" />
     <ClCompile Include="Scene\UiSliderTests.cpp" />
     <ClCompile Include="Scene\UiToggleTests.cpp" />
     <ClCompile Include="Scene\UiPointerTests.cpp" />
+    <ClCompile Include="Scene\UiScrollTests.cpp" />
+    <ClCompile Include="Scene\UiScrollbarTests.cpp" />
+    <ClCompile Include="Scene\ScrollMathTests.cpp" />
+    <ClCompile Include="RenderPipeline\UiClippingTests.cpp" />
     <ClCompile Include="RenderPipeline\UiGeometryTests.cpp" />
     <ClCompile Include="RenderPipeline\UiRendererTests.cpp" />
     <ClCompile Include="RenderPipeline\UiTextRenderTests.cpp" />
@@ -531,6 +542,7 @@
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
     <ClCompile Include="Runtime\UiExtractTests.cpp" />
     <ClCompile Include="Runtime\UiTextCacheTests.cpp" />
+    <ClCompile Include="Runtime\UiContentLibraryTests.cpp" />
     <ClCompile Include="Runtime\TestSponzaSceneTests.cpp" />
     <!-- Runtime.exe のモデルの表と、描画データの取り出し（FR-ECS-04）。CommandLine.cpp と同じく、同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\ModelLibrary.cpp">
@@ -555,6 +567,9 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\UiTextCache.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\UiContentLibrary.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\UiExtractSystem.cpp">

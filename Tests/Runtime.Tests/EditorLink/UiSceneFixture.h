@@ -15,6 +15,7 @@
 #include "Scene/UI/Canvas.h"
 #include "Scene/UI/CanvasScaler.h"
 #include "Scene/UI/Image.h"
+#include "Scene/UI/LayoutGroup.h"
 #include "Scene/UI/RectTransform.h"
 #include "Scene/UI/UiLayoutResult.h"
 #include "Scene/UI/UiLayoutSystem.h"
@@ -107,4 +108,27 @@ namespace SDEngine::Tests
             this->system.Update(this->scene);
         }
     };
+
+    struct UiLayoutChild
+    {
+        Scene::Entity parent;
+        Scene::Entity child;
+    };
+
+    // 縦の Layout Group の親（中央の 400×400。Control Child Size と Child Force Expand は幅だけ真）と、その子。
+    // 子の保存した値は、位置 (7, 9)、大きさ 200×100。並べると 400×100 になり、ビューの x 200〜600、y 200〜300 に出る。
+    // 部品が決めるのは、位置の X と Y、幅。
+    [[nodiscard]] inline UiLayoutChild MakeUiLayoutChild(UiSceneFixture& fixture, Scene::Entity canvas)
+    {
+        Scene::Entity parent = fixture.MakeRect(canvas, Scene::RectTransform{.size_delta = {400.0f, 400.0f}});
+        Scene::VerticalLayoutGroup group;
+        group.child_alignment = Scene::LayoutChildAlignment::UpperLeft;
+        group.child_control_width = true;
+        group.child_control_height = false;
+        group.child_force_expand_width = true;
+        group.child_force_expand_height = false;
+        parent.Add(group);
+        return {parent, fixture.MakeRect(parent, Scene::RectTransform{.anchored_position = {7.0f, 9.0f},
+                                                                      .size_delta = {200.0f, 100.0f}})};
+    }
 }

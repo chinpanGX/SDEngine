@@ -5,6 +5,7 @@
 
 #include "EditorLink/UiPicking.h"
 #include "EditorLink/UiSceneFixture.h"
+#include "Scene/UI/RectMask2D.h"
 #include "Scene/UI/Text.h"
 #include "Scene/UI/UiGraphicTint.h"
 
@@ -216,4 +217,53 @@ TEST_CASE("ui picking: view pixel maps to the board")
     REQUIRE(point.has_value());
     CHECK(std::abs(point->x - 500.0f) <= 0.01f);
     CHECK(std::abs(point->y - 450.0f) <= 0.01f);
+}
+
+// Rect Mask 2D。枠は中央の 200×100（板の X 300〜500、Y 350〜450）。子は、右へ 100 ずらした 200×100。
+namespace
+{
+    Entity MakeMaskedChild(UiSceneFixture& fixture, Entity canvas)
+    {
+        const Entity frame = fixture.MakeRect(canvas);
+        frame.Add(SDEngine::Scene::RectMask2D{});
+        return fixture.MakeImage(frame,
+                                 RectTransform{.anchored_position = {100.0f, 0.0f}, .size_delta = {200.0f, 100.0f}});
+    }
+}
+
+TEST_CASE("ui picking: clipped ui is not picked")
+{
+    UiSceneFixture fixture;
+    const Entity child = MakeMaskedChild(fixture, fixture.MakeCanvas());
+    fixture.Update();
+
+    // 子は X 400〜600。枠の右の辺の 500 から先は、切り取られて見えない。
+    CHECK(PickAt(fixture, 450.0f, 400.0f) == child.GetGuid());
+    CHECK_FALSE(PickAt(fixture, 550.0f, 400.0f).has_value());
+}
+
+TEST_CASE("ui picking: clip uses the canvas scale")
+{
+    UiSceneFixture fixture;
+    const Entity child = MakeMaskedChild(fixture, fixture.MakeCanvasWithScaleTwo());
+    fixture.Update();
+
+    // 枠は X 200〜600、子は X 400〜800 の px。px のまま切り取る四角（UI の単位）と比べると、590 が外になる。
+    CHECK(PickAt(fixture, 590.0f, 400.0f) == child.GetGuid());
+    CHECK_FALSE(PickAt(fixture, 700.0f, 400.0f).has_value());
+}
+
+TEST_CASE("ui picking: visible ui outside a rotated mask is picked")
+{
+    UiSceneFixture fixture;
+    const Entity canvas = fixture.MakeCanvas();
+    // Z まわりの 30 度。切り取る四角は X 381.70〜418.30、Y 331.70〜468.30 で、回した枠の外にはみ出す。
+    const Entity frame = fixture.MakeRect(canvas, RectTransform{.size_delta = {100.0f, 100.0f}},
+                                          Transform{.local_rotation = {0.0f, 0.0f, 0.25881905f, 0.96592583f}});
+    frame.Add(SDEngine::Scene::RectMask2D{});
+    const Entity child = fixture.MakeImage(frame, RectTransform{.size_delta = {300.0f, 300.0f}});
+    fixture.Update();
+
+    // ビューの y 465 は、板の y 335。回した枠の外だが、切り取られずに見えている。
+    CHECK(PickAt(fixture, 400.0f, 465.0f) == child.GetGuid());
 }

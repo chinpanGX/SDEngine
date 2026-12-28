@@ -251,6 +251,8 @@ try {
 #include "Scene/NamedFieldAccess.h"
 #include "Scene/PlayerPrefs.h"
 #include "Scene/System.h"
+#include "Scene/UI/ScrollRectState.h"
+#include "Scene/UI/UiContentProvider.h"
 #include "Scene/SystemRegistry.h"
 
 namespace PlayerCheck
@@ -259,27 +261,42 @@ namespace PlayerCheck
     {
         bool found_mesh = false;
         bool found_animation_provider = false;
+        bool found_ui_content_provider = false;
         bool found_audio_clip = false;
         std::vector<SDEngine::Guid> stack;
 
         void Update(SDEngine::Scene::SystemContext& context) override
         {
-            if (!this->found_mesh &&
-                SDEngine::Scene::FindFirstWithComponent(context.scene, "MeshRenderer", this->stack))
+            if (!this->found_mesh)
             {
-                SDEngine::LogInfo("PlayerCheckSystem found mesh");
-                SDEngine::LogInfo(std::format(
-                    "PlayerCheckSystem data path {}",
-                    SDEngine::ToUtf8(SDEngine::Scene::Application::GetPersistentDataPath().generic_wstring())));
-                const int32_t launches = SDEngine::Scene::PlayerPrefs::GetInt("Launches") + 1;
-                SDEngine::Scene::PlayerPrefs::SetInt("Launches", launches);
-                SDEngine::LogInfo(std::format("PlayerCheckSystem launches {}", launches));
-                this->found_mesh = true;
+                if (const auto mesh =
+                        SDEngine::Scene::FindFirstWithComponent(context.scene, "MeshRenderer", this->stack))
+                {
+                    SDEngine::LogInfo("PlayerCheckSystem found mesh");
+                    SDEngine::LogInfo(std::format(
+                        "PlayerCheckSystem data path {}",
+                        SDEngine::ToUtf8(SDEngine::Scene::Application::GetPersistentDataPath().generic_wstring())));
+                    const int32_t launches = SDEngine::Scene::PlayerPrefs::GetInt("Launches") + 1;
+                    SDEngine::Scene::PlayerPrefs::SetInt("Launches", launches);
+                    SDEngine::LogInfo(std::format("PlayerCheckSystem launches {}", launches));
+                    this->found_mesh = true;
+                    // Scroll Rect が無いので、書けずに (0, 0) が返る。DLL からリンクできることを見る。
+                    if (!SDEngine::Scene::SetScrollPosition(*mesh, {1.0f, 1.0f}) &&
+                        SDEngine::Scene::GetScrollPosition(*mesh) == SDEngine::Vector2{})
+                    {
+                        SDEngine::LogInfo("PlayerCheckSystem called scroll functions");
+                    }
+                }
             }
             if (!this->found_animation_provider && SDEngine::Scene::GetAnimationProvider() != nullptr)
             {
                 SDEngine::LogInfo("PlayerCheckSystem found animation provider");
                 this->found_animation_provider = true;
+            }
+            if (!this->found_ui_content_provider && SDEngine::Scene::GetUiContentProvider() != nullptr)
+            {
+                SDEngine::LogInfo("PlayerCheckSystem found ui content provider");
+                this->found_ui_content_provider = true;
             }
             SDEngine::Scene::IAudioClipProvider* const audio_clips = SDEngine::Scene::GetAudioClipProvider();
             const auto audio_guid = SDEngine::Guid::Parse("AUDIO_GUID_PLACEHOLDER");
@@ -440,7 +457,9 @@ namespace PlayerCheckTests
     $lines = Invoke-Player 'main' 0
     Assert-LineCount 'main' $lines $LOADED 1
     Assert-LineCount 'main' $lines 'PlayerCheckSystem found mesh' 1
+    Assert-LineCount 'main' $lines 'PlayerCheckSystem called scroll functions' 1
     Assert-LineCount 'main' $lines 'PlayerCheckSystem found animation provider' 1
+    Assert-LineCount 'main' $lines 'PlayerCheckSystem found ui content provider' 1
     Assert-LineCount 'main' $lines 'プレイヤー: Volume Profile を読めない: Assets/Settings/broken.volumeprofile' 1
     Assert-LineCount 'main' $lines $NO_CAMERA 0
     Assert-LineCount 'main' $lines 'PlayerCheckTestSystem loaded' 0

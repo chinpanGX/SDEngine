@@ -23,7 +23,7 @@ namespace SDEngine::Scene
         SelectableVisualState visual_state = SelectableVisualState::Normal;
         // このフレームに押された。1 フレームだけ真。
         bool is_clicked = false;
-        // このフレームに、操作で値が変わった。Toggle と Slider が書く。
+        // このフレームに、操作で値が変わった。Toggle、Slider、Scrollbar が書く。
         bool is_changed_by_user = false;
         Color fade_from{1.0f, 1.0f, 1.0f, 1.0f};
         Color fade_to{1.0f, 1.0f, 1.0f, 1.0f};

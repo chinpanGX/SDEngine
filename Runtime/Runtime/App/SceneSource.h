@@ -17,6 +17,7 @@
 #include "Core/Result.h"
 #include "Asset/AssetRegistry.h"
 #include "Asset/Font/FontLibrary.h"
+#include "Runtime/UiContentLibrary.h"
 #include "Runtime/AudioClipLibrary.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/Sync/SyncReceiver.h"
@@ -65,6 +66,9 @@ namespace SDEngine::App
         // Text のフォントを引く。asset_registry を参照するので、それより後に宣言して先に壊す。
         // プロジェクトが無いときは空（文字を描かない）。
         std::optional<Asset::FontLibrary> font_library;
+        // Layout Group に、Text と Image の望ましい大きさを返す。font_library を参照するので、それより後に宣言する。
+        // プロジェクトが無いときは空。
+        std::optional<UiContentLibrary> ui_content;
         // Animator の動きを引く。asset_registry を参照する。プロジェクトが無いときは空（Animator は何もしない）。
         // 次の animation_provider_reset は、これより後に宣言して、入口を外してから壊す。
         std::optional<AnimationLibrary> animation_library;

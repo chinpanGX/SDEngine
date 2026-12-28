@@ -234,7 +234,9 @@ namespace SDEngine::EditorLink
             const std::optional<Float2> to = CanvasToLocal(*space_layout, *canvas_point);
             if (from && to)
             {
-                value = ApplyUiDrag(this->start, this->handle, Float2{to->x - from->x, to->y - from->y});
+                // 押した時点の印を、終わりまで使う（ほかの値も、開始の配置から計算するため）。
+                value = ApplyUiDrag(this->start, this->handle, Float2{to->x - from->x, to->y - from->y},
+                                    this->start_layout.driven);
             }
         }
         Write(*entity, value);

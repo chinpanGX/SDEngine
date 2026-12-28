@@ -108,6 +108,7 @@
     <ClCompile Include="RenderExtractSystem.cpp" />
     <ClCompile Include="UiExtractSystem.cpp" />
     <ClCompile Include="UiTextCache.cpp" />
+    <ClCompile Include="UiContentLibrary.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="App\AppCommon.cpp" />
     <ClCompile Include="App\EditorConnection.cpp" />
@@ -196,6 +197,7 @@
     <ClInclude Include="RenderExtractSystem.h" />
     <ClInclude Include="UiExtractSystem.h" />
     <ClInclude Include="UiTextCache.h" />
+    <ClInclude Include="UiContentLibrary.h" />
     <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

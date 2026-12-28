@@ -19,6 +19,8 @@ namespace SDEngine::Scene
         bool left_down = false;
         bool left_pressed = false;
         bool left_released = false;
+        // UI が使うホイールの量（ノッチの数）。スクリプトから隠したフレームだけ、隠す前の値。ほかは 0。
+        float wheel_steps = 0.0f;
         // UI が取ったマウスのボタン。離すまで残る。
         KeySet captured;
         // 押している部品（Button など）。離すまで残る。

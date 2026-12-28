@@ -1,5 +1,5 @@
 {
-  "protocolHash": "0d31bbe46c00c9ac",
+  "protocolHash": "edb00458b59f027f",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -2526,6 +2526,45 @@
       ],
       "kind": "evt",
       "type": "SyncFailed"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "entity"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "anchoredPosition"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "sizeDelta"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "parentSize"
+        }
+      ],
+      "kind": "evt",
+      "type": "UiDrivenRect"
     },
     {
       "fields": [

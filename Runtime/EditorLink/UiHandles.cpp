@@ -184,7 +184,7 @@ namespace SDEngine::EditorLink
                     points.anchor_center = *pixel;
                 }
             }
-            points.anchors_visible = true;
+            points.anchors_visible = IsUiHandleShown(UiHandle::AnchorAll, view.element->driven);
             points.anchor_center_visible = anchor_min == anchor_max;
             return points;
         }
@@ -257,7 +257,7 @@ namespace SDEngine::EditorLink
         }
         for (uint32_t index = 0; index < CORNER_COUNT; ++index)
         {
-            if (IsNear(points.corners[index], x, y))
+            if (IsUiHandleShown(CORNER_HANDLES[index], view.element->driven) && IsNear(points.corners[index], x, y))
             {
                 return CORNER_HANDLES[index];
             }
@@ -278,7 +278,8 @@ namespace SDEngine::EditorLink
         }
         for (const Edge& edge : EDGES)
         {
-            if (IsNearSegment(points.corners[edge.from], points.corners[edge.to], x, y))
+            if (IsUiHandleShown(edge.handle, view.element->driven) &&
+                IsNearSegment(points.corners[edge.from], points.corners[edge.to], x, y))
             {
                 return edge.handle;
             }
@@ -286,8 +287,8 @@ namespace SDEngine::EditorLink
         const std::optional<Float2> canvas_point = IntersectCanvasPlane(ComputeViewRay(camera, width, height, x, y));
         const std::optional<Float2> local = canvas_point ? CanvasToLocal(*view.element, *canvas_point) : std::nullopt;
         const Scene::UiRect& rect = view.element->rect;
-        if (local && local->x >= rect.min.x && local->y >= rect.min.y && local->x <= rect.min.x + rect.size.x &&
-            local->y <= rect.min.y + rect.size.y)
+        if (IsUiHandleShown(UiHandle::Inside, view.element->driven) && local && local->x >= rect.min.x &&
+            local->y >= rect.min.y && local->x <= rect.min.x + rect.size.x && local->y <= rect.min.y + rect.size.y)
         {
             return UiHandle::Inside;
         }
@@ -317,7 +318,11 @@ namespace SDEngine::EditorLink
         const ImU32 fill = ToImColor(RenderPipeline::UI_HANDLE_COLOR);
         const ImU32 border = ToImColor(RenderPipeline::SELECTION_OUTLINE_COLOR);
         const float half = UI_HANDLE_SIZE * 0.5f;
-        const auto draw_handle = [&](const Float2& center) {
+        const auto draw_handle = [&](UiHandle handle, const Float2& center) {
+            if (!IsUiHandleShown(handle, view.element->driven))
+            {
+                return;
+            }
             const ImVec2 min{center.x - half, center.y - half};
             const ImVec2 max{center.x + half, center.y + half};
             draw_list.AddRectFilled(min, max, fill);
@@ -327,11 +332,11 @@ namespace SDEngine::EditorLink
         {
             const Float2& from = points.corners[edge.from];
             const Float2& to = points.corners[edge.to];
-            draw_handle({(from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f});
+            draw_handle(edge.handle, {(from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f});
         }
-        for (const Float2& corner : points.corners)
+        for (uint32_t index = 0; index < CORNER_COUNT; ++index)
         {
-            draw_handle(corner);
+            draw_handle(CORNER_HANDLES[index], points.corners[index]);
         }
     }
 
