@@ -59,6 +59,12 @@ public static class EditorStateDigest
         return Text("PhysicsMaterial", PhysicsMaterialSerializer.Write(document));
     }
 
+    /// <summary>Animator Controller の照合値。保存する YAML と同じ中身から作る。</summary>
+    public static ulong AnimatorController(AnimatorControllerDocument document)
+    {
+        return Text("AnimatorController", AnimatorControllerSerializer.Write(document));
+    }
+
     /// <summary>VRM のマテリアルの上書きの digest。上書きは <c>.meta</c> に保存するので、保存する <c>.meta</c> の中身で数える。</summary>
     public static ulong VrmMaterialOverrides(VrmMaterialOverrides document)
     {
