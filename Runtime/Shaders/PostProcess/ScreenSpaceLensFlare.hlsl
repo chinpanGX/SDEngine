@@ -85,9 +85,10 @@ float4 PSStreakPrefilter(float4 position : SV_Position, float2 uv : TEXCOORD0) :
     Texture2D<float4> bloom = ResourceDescriptorHeap[source_index];
     uint width, height;
     bloom.GetDimensions(width, height);
-    // ストリークを横切る向きの 2 点を平均する。向きの x と y を入れ替えると、横のストリークでは縦になる。
-    const float2 across = float2(anamorphism_y, anamorphism_x) / float2(width, height);
-    float3 color = 0.5 * (SampleBilinear(bloom, uv - across).rgb + SampleBilinear(bloom, uv + across).rgb);
+    // 向きの x と y を入れ替えた先の 2 点を平均する。横と縦のストリークでは、ストリークに直交する向きになる。
+    // 斜めでは直交しない。今の見た目を保つため、入れ替えのままにする。
+    const float2 swapped_step = float2(anamorphism_y, anamorphism_x) / float2(width, height);
+    float3 color = 0.5 * (SampleBilinear(bloom, uv - swapped_step).rgb + SampleBilinear(bloom, uv + swapped_step).rgb);
     // いちばん明るい成分からしきい値を引き、色合いを変えずに暗くする。
     const float brightest = max(color.r, max(color.g, color.b));
     color *= max(brightest - streaks_threshold, 0.0) / max(brightest, 1e-4);

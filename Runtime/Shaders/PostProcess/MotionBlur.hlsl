@@ -51,11 +51,11 @@ float2 StaticSceneVelocity(float2 uv, float device_depth)
     return uv - NdcToUv(previous_clip.xy / previous_clip.w);
 }
 
-// 向きを変えずに、長さを limit までに切る。
+// 向きを変えずに、長さを limit までに切る。長さが 0 か NaN のときは、動きが無いものとして 0 を返す。
 float2 LimitLength(float2 v, float limit)
 {
     float len = length(v);
-    return len > limit ? v * (limit / len) : v;
+    return len > 0.0 ? v * (min(len, limit) / len) : float2(0.0, 0.0);
 }
 
 float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target

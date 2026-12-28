@@ -5,7 +5,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // URP の Lens Distortion。出典は Unity 6.7 の URP のドキュメント。
+    // Lens Distortion。項目、既定値、範囲は、Unity 6.7 の URP の Lens Distortion に合わせた。
     struct LensDistortion : VolumeComponent
     {
         ClampedFloatParameter intensity{0.0f, -1.0f, 1.0f};
