@@ -83,6 +83,7 @@ namespace SDEngine::RenderPipeline
         }
         this->materials.clear();
         this->edits.clear();
+        this->other_shaders.clear();
     }
 
     MaterialCache::TextureKey MaterialCache::MakeTextureKey(const AssetRef& reference)
@@ -192,6 +193,17 @@ namespace SDEngine::RenderPipeline
         {
             return edited->second;
         }
+        // エンジンの資源の GUID でここへ来るのは、既定の粒の材質だけ（Lit の既定の材質は、内蔵のモデルが持つ）。
+        if (guid == Asset::BuiltinAssets::GetGuid())
+        {
+            LogWarning(LOG_CATEGORY, "粒用の材質はメッシュに使えない（描かない）");
+            return std::nullopt;
+        }
+        if (this->other_shaders.contains(guid))
+        {
+            LogWarning(LOG_CATEGORY, std::format("GUID {} のマテリアルは Lit でない（描かない）", guid.ToString()));
+            return std::nullopt;
+        }
         const auto path = this->registry.FindPath(guid);
         if (!path)
         {
@@ -241,6 +253,7 @@ namespace SDEngine::RenderPipeline
             return false;
         }
         this->edits[guid] = *desc;
+        this->other_shaders.erase(guid);
         // 作り直す（次の Find で作る）。テクスチャは残す（同じものを使うことが多い）。
         this->materials.erase(guid);
         return true;
@@ -256,6 +269,13 @@ namespace SDEngine::RenderPipeline
         this->edits[guid] = *desc;
         this->materials.erase(guid);
         return true;
+    }
+
+    void MaterialCache::SetOtherShader(const Asset::AssetGuid& guid)
+    {
+        this->edits.erase(guid);
+        this->materials.erase(guid);
+        this->other_shaders.insert(guid);
     }
 
     const LitMaterialGpu* MaterialCache::Find(const AssetRef& reference)

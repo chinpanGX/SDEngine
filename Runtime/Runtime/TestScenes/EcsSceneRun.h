@@ -32,6 +32,7 @@
 #include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 #include "RenderPipeline/FrameStatistics.h"
 #include "RenderPipeline/MaterialCache.h"
+#include "RenderPipeline/Particles/ParticleMaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
@@ -198,6 +199,8 @@ namespace SDEngine::TestScenes
         std::optional<PhysicsMaterialLibrary> physics_materials;
         std::unique_ptr<RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<RenderPipeline::MaterialCache> material_cache;
+        // 粒用の材質の表。画像を material_cache から引くので、すぐ後ろに宣言して、先に壊す。
+        std::unique_ptr<RenderPipeline::ParticleMaterialCache> particle_materials;
         // エディタ用の表示の選択マスクと ID バッファを描く（Editor Overlay のときだけ）。
         std::unique_ptr<RenderPipeline::EditorMeshRenderer> renderer;
         std::unique_ptr<RenderPipeline::EditorOverlay> overlay;

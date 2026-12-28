@@ -1,3 +1,4 @@
+using VYaml;
 using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
@@ -138,7 +139,11 @@ public static class PrefabInstanceBuilder
             }
             else if (field.FieldType != "ref")
             {
-                data.Set(field.Name, SceneYaml.ParseValue(schema, field, YamlNode.Scalar(modification.Value), []));
+                // 曲線、色の変化、構造体は、値の全体を 1 行の {...} で持つ。ほかの型は、文字列のまま 1 つの値として読む。
+                var node = field.FieldType is "curve" or "gradient" or "struct"
+                    ? ParseWholeValue(modification.Value)
+                    : YamlNode.Scalar(modification.Value);
+                data.Set(field.Name, SceneYaml.ParseValue(schema, field, node, []));
                 return true;
             }
             else if (field.Reference?.Kind != ReferenceKind.Entity)
@@ -156,11 +161,24 @@ public static class PrefabInstanceBuilder
                 }
             }
         }
-        catch (Exception exception) when (exception is FormatException or OverflowException or InvalidDataException)
+        catch (Exception exception) when (exception is FormatException or OverflowException or InvalidDataException or YamlException)
         {
             // 読めない値は当てない。上書きは一覧に残っているので、書くときに失わない。
+            // 字句の誤りと構文の誤りは別の例外なので、共通の基底で捕まえる。逃すと、上書き 1 つでシーン全体が読めなくなる。
         }
 
         return false;
+    }
+
+    /// <summary>曲線、色の変化、構造体の上書きの値を読む。</summary>
+    /// <exception cref="InvalidDataException">値が、1 行の 1 つの <c>{...}</c> ではないとき。</exception>
+    private static YamlNode ParseWholeValue(string value)
+    {
+        // ランタイムは、改行のある値と、1 つの {...} ではない値を当てない。同じ値だけを当てて、エディタとランタイムの値をそろえる。
+        if (!value.StartsWith('{') || value.Contains('\n'))
+        {
+            throw new InvalidDataException("上書きの値が、1 行の {...} ではない");
+        }
+        return YamlTree.Parse(value, rejectRemainder: true);
     }
 }

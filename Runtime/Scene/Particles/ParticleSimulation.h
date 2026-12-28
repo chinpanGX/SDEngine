@@ -1,0 +1,85 @@
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "Core/Math.h"
+#include "Scene/Particles/ParticleEmission.h"
+
+namespace SDEngine::Scene
+{
+    struct Particle
+    {
+        Vector3 position;
+        Vector3 velocity;
+        float age = 0.0f;
+        float lifetime = 0.0f;
+        float start_size = 1.0f;
+        // 度。
+        float rotation = 0.0f;
+        Color start_color;
+        // over lifetime の割合を、項目ごとに引くための種。
+        uint32_t seed = 0;
+    };
+
+    // 1 回の更新に渡す値。行列は、Local なら単位の行列、World ならエンティティの位置と回転だけの行列。
+    // 拡大は行列に入れない。粒を出すときに掛ける拡大だけを渡す。描くときに掛ける拡大は、再生の側が持つ。
+    struct ParticleStep
+    {
+        // Simulation Speed を掛けたあとの秒数。掛けるのは再生の側で、粒の計算の中では掛けない。
+        float delta_seconds = 0.0f;
+        // 粒の空間の向きと大きさ。行列も拡大も掛けない。
+        Vector3 gravity;
+        // 1 回の更新の初めの行列。World の粒を、通った道に並べるために使う。
+        Matrix4x4 previous_emitter;
+        // 1 回の更新の終わりの行列。
+        Matrix4x4 emitter;
+        Vector3 position_scale{1.0f, 1.0f, 1.0f};
+        Vector3 velocity_scale{1.0f, 1.0f, 1.0f};
+        // この更新でエンティティが動いた長さ（m）。Local では行列が動かないので、世界での長さを別に渡す。
+        float moved_distance = 0.0f;
+    };
+
+    // 位置と回転だけの行列の間を取る。ratio が 0 なら previous、1 なら current。
+    [[nodiscard]] Matrix4x4 InterpolateEmitter(const Matrix4x4& previous, const Matrix4x4& current, float ratio);
+
+    // 粒の配列と、1 回の更新。
+    class ParticleSimulation
+    {
+      public:
+        // 粒の配列を確保し、時刻を 0 に戻す。Prewarm ならここで進める。
+        // 初めに確保するのは、Max Particles と 100000 個の小さい方まで。残りは、粒が増えたときに確保する。
+        void Start(const ParticleSystem& system, uint32_t seed, const ParticleStep& step);
+        void Advance(const ParticleSystem& system, const ParticleStep& step);
+        // 今の時刻で、年齢 0 の粒を出す。step の秒数は使わない。
+        void Emit(const ParticleSystem& system, uint32_t count, const ParticleStep& step);
+        // 時刻を 0 に戻し、また出し始める。粒は残す。
+        void Restart();
+        void StopEmitting();
+        // 止めた時刻の続きから、また出し始める。Looping がオフで出し終わっていれば、何もしない。
+        void ResumeEmitting();
+        void Clear();
+        [[nodiscard]] bool IsEmitting() const noexcept;
+        // 古い順。
+        [[nodiscard]] std::span<const Particle> GetParticles() const noexcept;
+
+      private:
+        // Max Particles に届いていて出せなければ、偽。
+        bool Spawn(const ParticleSystem& system, const ParticleStep& step, const ParticleSpawn& spawn,
+                   float gravity_progress);
+
+        std::vector<Particle> particles;
+        ParticleEmission emission;
+        uint32_t system_seed = 0;
+        // 次に出す粒の通し番号。粒の種を作るため。
+        uint32_t next_index = 0;
+    };
+
+    // Prewarm で進める秒数。Prewarm がオフでも、オンのときの長さを返す。
+    [[nodiscard]] float GetPrewarmSeconds(const ParticleSystem& system);
+
+    // 寿命の進みで決まる、今の大きさと色（リニア）。描く側と、粒の一覧を読む側が使う。
+    [[nodiscard]] float GetParticleSize(const ParticleSystem& system, const Particle& particle);
+    [[nodiscard]] Color GetParticleColor(const ParticleSystem& system, const Particle& particle);
+}

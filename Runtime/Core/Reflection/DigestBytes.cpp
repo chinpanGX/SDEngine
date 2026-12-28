@@ -5,7 +5,9 @@
 #include <cmath>
 #include <limits>
 
+#include "Core/Gradient.h"
 #include "Core/Hash64.h"
+#include "Core/Reflection/FieldJson.h"
 #include "Core/Reflection/TypeRegistry.h"
 
 namespace SDEngine
@@ -91,6 +93,31 @@ namespace SDEngine
                     return BAD_VALUE;
                 }
                 out.AppendI32(static_cast<int32_t>(value[name].get<int64_t>()));
+            }
+            return {};
+        }
+        // 時間は、ファイルと同じ刻みで足す。刻みに丸めていない値を持つ側と、ファイルから読んだ側で、値を合わせるため。
+        Result<void, FieldError> AppendGradient(DigestBytes& out, const nlohmann::json& value)
+        {
+            Gradient gradient;
+            if (const auto result = FieldFromJson(value, gradient); !result)
+            {
+                return result;
+            }
+            out.AppendI32(static_cast<int32_t>(gradient.mode));
+            out.AppendU32(static_cast<uint32_t>(gradient.color_keys.size()));
+            for (const GradientColorKey& key : gradient.color_keys)
+            {
+                out.AppendU32(GradientTimeToTicks(key.time));
+                out.AppendFloat(key.color.r);
+                out.AppendFloat(key.color.g);
+                out.AppendFloat(key.color.b);
+            }
+            out.AppendU32(static_cast<uint32_t>(gradient.alpha_keys.size()));
+            for (const GradientAlphaKey& key : gradient.alpha_keys)
+            {
+                out.AppendU32(GradientTimeToTicks(key.time));
+                out.AppendFloat(key.alpha);
             }
             return {};
         }
@@ -258,6 +285,8 @@ namespace SDEngine
         }
         case FieldType::Curve:
             return AppendCurve(*this, value);
+        case FieldType::Gradient:
+            return AppendGradient(*this, value);
         case FieldType::List: {
             if (!value.is_array() || !field.element)
             {

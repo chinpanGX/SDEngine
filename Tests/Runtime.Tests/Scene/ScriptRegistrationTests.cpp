@@ -14,6 +14,7 @@
 #include "Scene/AudioTestHelpers.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/EntityInfo.h"
+#include "Scene/ParticleSceneTestHelpers.h"
 #include "Scene/PlayerPrefs.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
@@ -189,4 +190,34 @@ TEST_CASE("ScriptRegistration: the fixture writes PlayerPrefs from the DLL")
     fixture->Update(context);
 
     CHECK(SDEngine::Scene::PlayerPrefs::GetInt("Fixture") == 7);
+}
+
+TEST_CASE("ScriptRegistration: the fixture emits particles from the DLL")
+{
+    REQUIRE(LoadScriptFixture());
+    const char* name = "FixtureParticles";
+    size_t expected = 5;
+    SUBCASE("名前が合う")
+    {
+    }
+    SUBCASE("ほかの名前")
+    {
+        name = "Other";
+        expected = 0;
+    }
+    SDEngine::Scene::Scene scene;
+    const auto entity = scene.CreateEntity(*SDEngine::Guid::Parse("00000000000000000000000000000001"));
+    REQUIRE(entity.has_value());
+    entity->Add(SDEngine::Scene::EntityInfo{.name = name});
+    SDEngine::Scene::ParticleSystem system = SDEngine::Tests::MakeSystem();
+    system.play_on_awake = false;
+    entity->Add(system);
+    const auto fixture_desc = SDEngine::Scene::SystemRegistry::Get().Find("FixtureSystem");
+    REQUIRE(fixture_desc.has_value());
+    const auto fixture = fixture_desc->get().factory();
+    SDEngine::Scene::SystemContext context{scene, SDEngine::Scene::FrameTime{0.1f, 0}};
+
+    fixture->Update(context);
+
+    CHECK(SDEngine::Tests::CopyParticles(scene, *entity).size() == expected);
 }

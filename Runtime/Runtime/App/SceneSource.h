@@ -23,6 +23,7 @@
 #include "EditorLink/Sync/SyncReceiver.h"
 #include "RenderPipeline/RenderPipelineAsset.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
+#include "Runtime/App/MaterialEdits.h"
 #include "Runtime/App/PersistentData.h"
 #include "Runtime/App/SceneView.h"
 #include "Scene/GamepadPoller.h"
@@ -105,17 +106,6 @@ namespace SDEngine::App
 
     // 既定の Volume Profile を、Render Pipeline Asset の今の中身から読み直す。
     void ReloadDefaultVolumeProfile(SceneSource& scene);
-
-    // Material の編集（DocPatch / DocSet）。MaterialCache は描画ループの中で遅れて作るので、まだ無い間の
-    // 編集は、順番を保ったまま溜めて、作った直後に流す。
-    struct PendingMaterialEdit
-    {
-        Asset::AssetGuid guid;
-        std::string path;
-        nlohmann::json value;
-        std::string yaml;
-        bool is_set = false;
-    };
 
     // グローバルな表示元の解除は、宣言の寿命の終わりに行う（メンバーの位置で、壊す順が決まる）。
     struct MaterialLightingPanelReset

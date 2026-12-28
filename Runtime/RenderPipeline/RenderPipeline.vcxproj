@@ -70,7 +70,6 @@
     <ClCompile Include="ReflectionProbeCapture.cpp" />
     <ClCompile Include="Debug\VolumeDebugPanel.cpp" />
     <ClCompile Include="PostProcess\ColorGradingLut.cpp" />
-    <ClCompile Include="Volume\AnimationCurve.cpp" />
     <ClCompile Include="PostProcess\ColorGradingParameters.cpp" />
     <ClCompile Include="PostProcess\Overrides\ColorAdjustments.cpp" />
     <ClCompile Include="PostProcess\Overrides\ExposureOverride.cpp" />
@@ -196,7 +195,6 @@
     <ClInclude Include="Volume\VolumeComponentRegistration.h" />
     <ClInclude Include="Volume\VolumeInput.h" />
     <ClInclude Include="Volume\VolumeManager.h" />
-    <ClInclude Include="Volume\AnimationCurve.h" />
     <ClInclude Include="Volume\VolumeParameter.h" />
     <ClInclude Include="Volume\VolumeValueText.h" />
     <ClInclude Include="Volume\VolumeProfile.h" />
@@ -220,6 +218,9 @@
     <ClCompile Include="GBuffer.cpp" />
     <ClCompile Include="LitMaterial.cpp" />
     <ClCompile Include="MaterialCache.cpp" />
+    <ClCompile Include="Particles\ParticleMaterialCache.cpp" />
+    <ClCompile Include="Particles\ParticleRenderer.cpp" />
+    <ClCompile Include="Particles\ParticleSort.cpp" />
     <ClCompile Include="UI\UiClipping.cpp" />
     <ClCompile Include="UI\UiGeometry.cpp" />
     <ClCompile Include="UI\UiRenderer.cpp" />
@@ -279,6 +280,11 @@
     <ClInclude Include="GBufferEncoding.h" />
     <ClInclude Include="LitMaterial.h" />
     <ClInclude Include="MaterialCache.h" />
+    <ClInclude Include="Particles\ParticleMaterial.h" />
+    <ClInclude Include="Particles\ParticleDraw.h" />
+    <ClInclude Include="Particles\ParticleMaterialCache.h" />
+    <ClInclude Include="Particles\ParticleRenderer.h" />
+    <ClInclude Include="Particles\ParticleSort.h" />
     <ClInclude Include="UI\UiDrawList.h" />
     <ClInclude Include="UI\UiClipping.h" />
     <ClInclude Include="UI\UiGeometry.h" />

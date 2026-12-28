@@ -25,8 +25,8 @@ namespace SDEngine::RenderPipeline
     {
         constexpr Rhi::Format BLOOM_FORMAT = Rhi::Format::Rgba16Float;
 
-        // Bloom のパスを足す。Bloom が効いていなくても、Screen Space Lens Flare が効くなら、その元として動かす
-        // （URP 17.7.0 の Runtime/PostProcess.cs の bloomRequiredByFlares）。どちらも効いていなければ、足さない。
+        // Bloom のパスを足す。Screen Space Lens Flare は Bloom の段を読んで描くので、Bloom が効いていなくても、
+        // フレアが効くなら、フレアのパスとして動かす。どちらも効いていなければ、足さない。
         template <typename Setup, typename Execute>
         void AddBloomVolumePass(RenderGraph::RenderGraph& graph, const VolumeStack& stack, std::string_view name,
                                 Setup&& setup, Execute&& execute)

@@ -96,8 +96,13 @@ public partial class FieldTemplates : ResourceDictionary
         }
     }
 
-    // Enter で確定し、↑ ↓ で step だけ動かす。
     private void OnNumberKeyDown(object sender, KeyEventArgs e)
+    {
+        HandleNumberKey(sender, e);
+    }
+
+    // Enter で確定し、↑ ↓ で step だけ動かす。ほかの辞書の数の欄も、同じ動きにするために呼ぶ。
+    internal static void HandleNumberKey(object sender, KeyEventArgs e)
     {
         var box = (TextBox)sender;
         switch (e.Key)

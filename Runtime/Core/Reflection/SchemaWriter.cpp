@@ -48,6 +48,8 @@ namespace SDEngine
                 return "int64";
             case FieldType::Json:
                 return "json";
+            case FieldType::Gradient:
+                return "gradient";
             }
             Check(false, "知らない FieldType");
             return {};

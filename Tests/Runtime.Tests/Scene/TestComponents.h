@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "Core/Reflection/ValueTypes.h"
 
@@ -32,6 +33,16 @@ struct TestPose
     SDEngine::EntityRef target;
     SDEngine::AssetRef texture;
     SDEngine::AssetRef material;
+};
+
+// 曲線、色の変化、値の決め方、色の決め方の、保存と同期を確かめるためのコンポーネント。
+struct TestParticleValues
+{
+    SDEngine::Curve fade;
+    SDEngine::Gradient ramp;
+    SDEngine::MinMaxCurve amount{.scalar = 5.0f};
+    SDEngine::MinMaxGradient tint;
+    std::vector<SDEngine::MinMaxCurve> amounts;
 };
 
 // コピーと移動が、スイッチが入っているあいだだけ例外を投げる印（読み込みの境目が例外を Result

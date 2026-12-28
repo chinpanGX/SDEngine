@@ -5,6 +5,7 @@
 #include "Scene/Audio/AudioScene.h"
 #include "Scene/Audio/AudioSource.h"
 #include "Scene/EntityInfo.h"
+#include "Scene/Particles/ParticleControl.h"
 #include "Scene/PlayerPrefs.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneManager.h"
@@ -28,6 +29,11 @@ namespace ScriptFixture
                     SDEngine::Scene::AnimatorControl control(context.scene, entity);
                     control.SetBool("Go", true);
                     control.Play("Walk");
+                }
+                // スクリプトの DLL から Particle System の関数を呼べることを、テストが確かめるため。
+                if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureParticles")
+                {
+                    SDEngine::Scene::ParticleControl(context.scene, entity).Emit(5);
                 }
                 // スクリプトの DLL から入れた値が、エンジンと同じ表に入ることを、テストが確かめるため。
                 if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixturePlayerPrefs")

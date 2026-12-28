@@ -1,0 +1,15 @@
+{
+  "regions": "Tests/Scenes/visual/particles/particles.regions.json",
+  "width": 640,
+  "height": 360,
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "no_behind", "scene": "Assets/VisualTests/particles/occlusion.no_behind.scene", "play_frames": 30},
+    {"name": "on", "scene": "Assets/VisualTests/particles/occlusion.on.scene", "play_frames": 30}
+  ],
+  "responses": [
+    {"region": "occlusion_hidden", "metric": "luminance_mean", "order": ["no_behind", "on"], "expect": "unchanged"},
+    {"region": "occlusion_beside", "metric": "red_green_ratio", "order": ["on", "no_behind"]},
+    {"regions": ["occlusion_front", "occlusion_hidden"], "metric": "red_green_ratio", "order": ["on", "on"]}
+  ]
+}

@@ -152,6 +152,7 @@ public sealed class FieldSchema
         Name = SchemaJson.RequiredString(json, "name");
         FieldType = SchemaJson.RequiredString(json, "ftype");
         EnumName = json["enum"]?.GetValue<string>();
+        StructName = json["struct"]?.GetValue<string>();
         DefaultValue = json["default"]?.DeepClone();
         Meta = new FieldMetaSchema(json["meta"] as JsonObject);
         if (json["element"] is JsonObject element)
@@ -188,6 +189,9 @@ public sealed class FieldSchema
 
     public string? EnumName { get; }
 
+    /// <summary>ftype が struct のときの、構造体の名前（<see cref="SchemaDocument.FindStruct"/> で引く）。struct でなければ null。</summary>
+    public string? StructName { get; }
+
     /// <summary>ftype が list のときの、要素 1 つ分のフィールド（名前は空）。list でなければ（型情報に無ければ）null。</summary>
     public FieldSchema? Element { get; }
 
@@ -220,6 +224,16 @@ public sealed class ComponentSchema
         _fieldsByName = Fields.ToDictionary(field => field.Name);
     }
 
+    /// <summary>構造体の中の値を、部品の項目と同じ欄で編集するための型情報。ファイルには書かない。</summary>
+    internal ComponentSchema(string typeName, StructSchema info)
+    {
+        TypeName = typeName;
+        Category = string.Empty;
+        FormerNames = [];
+        Fields = info.Fields;
+        _fieldsByName = Fields.ToDictionary(field => field.Name);
+    }
+
     public string TypeName { get; }
     public string Category { get; }
 
@@ -242,6 +256,9 @@ public sealed record EnumValueSchema(string Name, int Value);
 
 public sealed record EnumSchema(string Name, IReadOnlyList<EnumValueSchema> Values);
 
+/// <summary>構造体の型情報。<see cref="Fields"/> の順は、ファイルの順（照合の値と YAML が、この順で並べる）。</summary>
+public sealed record StructSchema(string Name, IReadOnlyList<FieldSchema> Fields);
+
 /// <summary>
 /// schema.json（型情報）。エディタはランタイムが止まっていても、このファイルで編集を続ける。
 /// schemaHash はファイルに書かれた値を読むだけで、C# では計算しない。
@@ -251,6 +268,7 @@ public sealed class SchemaDocument
     private readonly Dictionary<string, ComponentSchema> _componentsByName;
     private readonly Dictionary<string, ComponentSchema> _volumeOverridesByName;
     private readonly Dictionary<string, EnumSchema> _enumsByName;
+    private readonly Dictionary<string, StructSchema> _structsByName;
     private readonly HashSet<string> _scriptTypes;
 
     private SchemaDocument(
@@ -258,6 +276,7 @@ public sealed class SchemaDocument
         IReadOnlyList<ComponentSchema> components,
         IReadOnlyList<ComponentSchema> volumeOverrides,
         IReadOnlyList<EnumSchema> enums,
+        IReadOnlyList<StructSchema> structs,
         IEnumerable<string>? scriptTypes = null)
     {
         _scriptTypes = [.. scriptTypes ?? []];
@@ -268,6 +287,8 @@ public sealed class SchemaDocument
         _componentsByName = components.ToDictionary(component => component.TypeName);
         _volumeOverridesByName = volumeOverrides.ToDictionary(info => info.TypeName);
         _enumsByName = enums.ToDictionary(info => info.Name);
+        Structs = structs;
+        _structsByName = structs.ToDictionary(info => info.Name);
     }
 
     public string SchemaHash { get; }
@@ -277,6 +298,9 @@ public sealed class SchemaDocument
     public IReadOnlyList<ComponentSchema> VolumeOverrides { get; }
 
     public IReadOnlyList<EnumSchema> Enums { get; }
+
+    /// <summary>コンポーネントとメッセージが使う構造体の型情報。</summary>
+    public IReadOnlyList<StructSchema> Structs { get; }
 
     /// <exception cref="System.Text.Json.JsonException">JSON として読めないとき。</exception>
     /// <exception cref="InvalidDataException">schema.json の形になっていないとき。</exception>
@@ -295,7 +319,11 @@ public sealed class SchemaDocument
         var enums = SchemaJson.RequiredArray(root, "enums")
             .Select(ParseEnum)
             .ToList();
-        return new SchemaDocument(SchemaJson.RequiredString(root, "schemaHash"), components, volumeOverrides, enums);
+        // structs の節が無い schema.json（古いもの、スクリプトの型のもの）は、構造体が無いものとして読む。
+        var structs = (root["structs"] as JsonArray ?? [])
+            .Select(ParseStruct)
+            .ToList();
+        return new SchemaDocument(SchemaJson.RequiredString(root, "schemaHash"), components, volumeOverrides, enums, structs);
     }
 
     /// <summary>プロジェクトの中の、スクリプトの型の schema.json の場所。</summary>
@@ -328,6 +356,7 @@ public sealed class SchemaDocument
             [.. Components, .. added],
             [.. VolumeOverrides, .. project.VolumeOverrides.Where(info => !_volumeOverridesByName.ContainsKey(info.TypeName))],
             [.. Enums, .. project.Enums.Where(info => !_enumsByName.ContainsKey(info.Name))],
+            [.. Structs, .. project.Structs.Where(info => !_structsByName.ContainsKey(info.Name))],
             [.. _scriptTypes, .. added.Select(component => component.TypeName)]);
     }
 
@@ -353,6 +382,20 @@ public sealed class SchemaDocument
     public EnumSchema? FindEnum(string name)
     {
         return _enumsByName.GetValueOrDefault(name);
+    }
+
+    public StructSchema? FindStruct(string name)
+    {
+        return _structsByName.GetValueOrDefault(name);
+    }
+
+    private static StructSchema ParseStruct(JsonNode? node)
+    {
+        var json = node?.AsObject() ?? throw new InvalidDataException("structs に null がある");
+        var fields = SchemaJson.RequiredArray(json, "fields")
+            .Select(field => new FieldSchema(field?.AsObject() ?? throw new InvalidDataException("structs の fields に null がある")))
+            .ToList();
+        return new StructSchema(SchemaJson.RequiredString(json, "name"), fields);
     }
 
     private static EnumSchema ParseEnum(JsonNode? node)

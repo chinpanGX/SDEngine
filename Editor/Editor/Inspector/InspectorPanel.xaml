@@ -5,6 +5,7 @@
              xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
              xmlns:material="clr-namespace:SDEngine.Editor.Inspector.Material"
              xmlns:volume="clr-namespace:SDEngine.Editor.Inspector.Volume"
+             xmlns:particles="clr-namespace:SDEngine.Editor.Inspector.Particles"
              xmlns:rpa="clr-namespace:SDEngine.Editor.Inspector.RenderPipeline"
              xmlns:input="clr-namespace:SDEngine.Editor.Inspector.InputManager"
              xmlns:physics="clr-namespace:SDEngine.Editor.Inspector.PhysicsManager"
@@ -24,6 +25,7 @@
                 <material:MToonMaterialInspectorView />
                 <local:FieldTemplates />
                 <volume:VolumeEditorView />
+                <particles:ParticleSystemEditorView />
                 <local:AssetInspectors />
                 <rpa:RenderPipelineAssetInspectorView />
                 <input:InputManagerInspectorView />

@@ -7,10 +7,9 @@
 
 #include "Common/TestData.h"
 #include "Common/Tolerances.h"
-#include "RenderPipeline/Volume/AnimationCurve.h"
+#include "Core/AnimationCurve.h"
 
 using namespace SDEngine;
-using namespace SDEngine::RenderPipeline;
 
 namespace
 {

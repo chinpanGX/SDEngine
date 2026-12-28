@@ -20,7 +20,11 @@ namespace SDEngine::Asset
         // Unity の内蔵のフォントの fileID に合わせた。ほかの内蔵アセットと重ならなければよい。
         constexpr int64_t DEFAULT_FONT_FILE_ID = 10102;
 
-        constexpr std::array<BuiltinAssetInfo, 7> ASSETS = {{
+        // 保存した参照が切れるので、あとから変えない。
+        constexpr int64_t DEFAULT_PARTICLE_MATERIAL_FILE_ID = 10308;
+        constexpr int64_t DEFAULT_PARTICLE_TEXTURE_FILE_ID = 10300;
+
+        constexpr std::array<BuiltinAssetInfo, 9> ASSETS = {{
             {.name = "Cube", .kind = BuiltinAssetKind::Mesh, .file_id = 10202},
             {.name = "Sphere", .kind = BuiltinAssetKind::Mesh, .file_id = 10207},
             {.name = "Plane", .kind = BuiltinAssetKind::Mesh, .file_id = 10209},
@@ -29,7 +33,15 @@ namespace SDEngine::Asset
             {.name = "LitShader", .kind = BuiltinAssetKind::Shader, .file_id = 4800000},
             {.name = "DefaultFont", .kind = BuiltinAssetKind::Font, .file_id = DEFAULT_FONT_FILE_ID},
             // ゲーム内 UI の既定の画像（角の丸い四角）。ファイルは、同梱するデータの UI/ にある。
-            {.name = "RoundedRect", .kind = BuiltinAssetKind::Texture, .file_id = 10905},
+            {.name = "RoundedRect", .kind = BuiltinAssetKind::Texture, .file_id = 10905, .directory = "UI"},
+            {.name = "DefaultParticleMaterial",
+             .kind = BuiltinAssetKind::ParticleMaterial,
+             .file_id = DEFAULT_PARTICLE_MATERIAL_FILE_ID},
+            // 粒の既定の画像（丸くぼけた絵）。ファイルは、同梱するデータの Particles/ にある。
+            {.name = "DefaultParticle",
+             .kind = BuiltinAssetKind::Texture,
+             .file_id = DEFAULT_PARTICLE_TEXTURE_FILE_ID,
+             .directory = "Particles"},
         }};
 
         std::string_view ToString(BuiltinAssetKind kind)
@@ -46,6 +58,8 @@ namespace SDEngine::Asset
                 return "Font";
             case BuiltinAssetKind::Texture:
                 return "Texture";
+            case BuiltinAssetKind::ParticleMaterial:
+                return "ParticleMaterial";
             }
             return "Mesh";
         }
@@ -115,7 +129,18 @@ namespace SDEngine::Asset
         {
             return std::nullopt;
         }
-        return directory / "UI" / (std::string(asset->name) + ".png");
+        return directory / asset->directory / (std::string(asset->name) + ".png");
+    }
+
+    AssetRef BuiltinAssets::GetDefaultParticleMaterial() noexcept
+    {
+        return AssetRef{.guid = GetGuid().GetGuid(), .file_id = DEFAULT_PARTICLE_MATERIAL_FILE_ID};
+    }
+
+    ParticleMaterialDesc BuiltinAssets::CreateParticleMaterial()
+    {
+        return ParticleMaterialDesc{
+            .base_map = AssetRef{.guid = GetGuid().GetGuid(), .file_id = DEFAULT_PARTICLE_TEXTURE_FILE_ID}};
     }
 
     ModelData BuiltinAssets::CreateModelData()
@@ -123,17 +148,12 @@ namespace SDEngine::Asset
         ModelData model;
         for (const BuiltinAssetInfo& asset : ASSETS)
         {
-            // シェーダとフォントと画像は、モデルの中身ではない。
-            if (asset.kind == BuiltinAssetKind::Shader || asset.kind == BuiltinAssetKind::Font ||
-                asset.kind == BuiltinAssetKind::Texture)
-            {
-                continue;
-            }
+            // メッシュと Lit の材質のほか（シェーダ、フォント、画像、粒の材質）は、モデルの中身ではない。
             if (asset.kind == BuiltinAssetKind::Mesh)
             {
                 model.meshes.push_back(CreateMesh(asset.name));
             }
-            else
+            else if (asset.kind == BuiltinAssetKind::Material)
             {
                 // 白の基底色。Lit の既定のマテリアルへは、Deferred 描画の骨格ができたときに替える。
                 model.materials.push_back(MaterialData{.name = std::string(asset.name)});

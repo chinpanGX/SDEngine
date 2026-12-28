@@ -1,0 +1,14 @@
+{
+  "regions": "Tests/Scenes/visual/particles/particles.regions.json",
+  "width": 640,
+  "height": 360,
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/particles/sort.off.scene", "play_frames": 60},
+    {"name": "on", "scene": "Assets/VisualTests/particles/sort.on.scene", "play_frames": 60}
+  ],
+  "responses": [
+    {"regions": ["sort_distance", "sort_none"], "metric": "red_green_ratio", "order": ["on", "on"]},
+    {"regions": ["sort_oldest", "sort_youngest"], "metric": "red_green_ratio", "order": ["on", "on"]}
+  ]
+}

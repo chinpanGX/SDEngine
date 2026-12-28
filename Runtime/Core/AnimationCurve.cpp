@@ -1,11 +1,11 @@
 #include "pch.h"
 
-#include "RenderPipeline/Volume/AnimationCurve.h"
+#include "Core/AnimationCurve.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace SDEngine::RenderPipeline
+namespace SDEngine
 {
     namespace
     {

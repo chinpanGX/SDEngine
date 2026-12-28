@@ -1,5 +1,5 @@
 {
-  "schemaHash": "d74c2ffe9abaaaf9",
+  "schemaHash": "30b5d1a38446c3cc",
   "builtinAssets": {
     "assets": [
       {
@@ -36,6 +36,16 @@
         "fileID": 10905,
         "kind": "Texture",
         "name": "RoundedRect"
+      },
+      {
+        "fileID": 10308,
+        "kind": "ParticleMaterial",
+        "name": "DefaultParticleMaterial"
+      },
+      {
+        "fileID": 10300,
+        "kind": "Texture",
+        "name": "DefaultParticle"
       }
     ],
     "guid": "5d3e0000000000000000000000000001"
@@ -1283,6 +1293,604 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "MeshRenderer"
+    },
+    {
+      "category": "Effects",
+      "classId": 198,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": 5.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0500000007
+          },
+          "name": "duration"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "looping"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "prewarm"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "startDelay",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 5.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "startLifetime",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 5.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "startSpeed",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 1.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "startSize",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "startRotation",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxColor": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "maxGradient": {
+              "alphaKeys": [],
+              "colorKeys": [],
+              "mode": "Blend"
+            },
+            "minColor": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "minGradient": {
+              "alphaKeys": [],
+              "colorKeys": [],
+              "mode": "Blend"
+            },
+            "minMaxState": "Color"
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "startColor",
+          "struct": "MinMaxGradient"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "gravityModifier",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": "Local",
+          "enum": "ParticleSimulationSpace",
+          "ftype": "enum",
+          "meta": {},
+          "name": "simulationSpace"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "simulationSpeed"
+        },
+        {
+          "default": "Scaled",
+          "enum": "ParticleDeltaTime",
+          "ftype": "enum",
+          "meta": {},
+          "name": "deltaTime"
+        },
+        {
+          "default": "Local",
+          "enum": "ParticleScalingMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "scalingMode"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "playOnAwake"
+        },
+        {
+          "default": 1000,
+          "ftype": "int",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "maxParticles"
+        },
+        {
+          "default": "None",
+          "enum": "ParticleStopAction",
+          "ftype": "enum",
+          "meta": {},
+          "name": "stopAction"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "autoRandomSeed"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "randomSeed",
+          "visibleIf": {
+            "field": "autoRandomSeed",
+            "op": "==",
+            "value": false
+          }
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "emissionEnabled"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 10.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "rateOverTime",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "rateOverDistance",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "count": {
+                "maxCurve": {
+                  "keys": [],
+                  "postInfinity": 2,
+                  "preInfinity": 2
+                },
+                "minCurve": {
+                  "keys": [],
+                  "postInfinity": 2,
+                  "preInfinity": 2
+                },
+                "minMaxState": "Constant",
+                "minScalar": 0.0,
+                "scalar": 30.0
+              },
+              "cycles": 1,
+              "interval": 0.00999999978,
+              "probability": 1.0,
+              "time": 0.0
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "ParticleBurst"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "bursts"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "shapeEnabled"
+        },
+        {
+          "default": "Cone",
+          "enum": "ParticleShapeType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "shapeType"
+        },
+        {
+          "default": 25.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              90.0
+            ]
+          },
+          "name": "shapeAngle"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 9.99999975e-05
+          },
+          "name": "shapeRadius"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "shapeRadiusThickness"
+        },
+        {
+          "default": 360.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              360.0
+            ]
+          },
+          "name": "shapeArc"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "shapePosition"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "shapeRotation"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "shapeScale"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "colorOverLifetimeEnabled"
+        },
+        {
+          "default": {
+            "maxColor": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "maxGradient": {
+              "alphaKeys": [
+                {
+                  "alpha": 1.0,
+                  "time": 0.0
+                },
+                {
+                  "alpha": 1.0,
+                  "time": 1.0
+                }
+              ],
+              "colorKeys": [
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 0.0
+                },
+                {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "time": 1.0
+                }
+              ],
+              "mode": "Blend"
+            },
+            "minColor": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "minGradient": {
+              "alphaKeys": [],
+              "colorKeys": [],
+              "mode": "Blend"
+            },
+            "minMaxState": "Gradient"
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "colorOverLifetime",
+          "struct": "MinMaxGradient"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "sizeOverLifetimeEnabled"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [
+                {
+                  "inSlope": 0.0,
+                  "outSlope": 1.0,
+                  "time": 0.0,
+                  "value": 0.0
+                },
+                {
+                  "inSlope": 1.0,
+                  "outSlope": 0.0,
+                  "time": 1.0,
+                  "value": 1.0
+                }
+              ],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Curve",
+            "minScalar": 0.0,
+            "scalar": 1.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "sizeOverLifetime",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "rotationOverLifetimeEnabled"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 45.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "rotationOverLifetime",
+          "struct": "MinMaxCurve"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ParticleSystem"
+    },
+    {
+      "category": "Effects",
+      "classId": 199,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "material",
+          "ref": {
+            "assetType": "Material",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": "None",
+          "enum": "ParticleSortMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "sortMode"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "minParticleSize"
+        },
+        {
+          "default": 0.5,
+          "ftype": "float",
+          "meta": {},
+          "name": "maxParticleSize"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ParticleSystemRenderer"
     },
     {
       "category": "UI",
@@ -3113,6 +3721,19 @@
       ]
     },
     {
+      "name": "GradientMode",
+      "values": [
+        {
+          "name": "Blend",
+          "value": 0
+        },
+        {
+          "name": "Fixed",
+          "value": 1
+        }
+      ]
+    },
+    {
       "name": "GridAxis",
       "values": [
         {
@@ -3365,6 +3986,52 @@
       ]
     },
     {
+      "name": "MinMaxCurveMode",
+      "values": [
+        {
+          "name": "Constant",
+          "value": 0
+        },
+        {
+          "name": "Curve",
+          "value": 1
+        },
+        {
+          "name": "TwoCurves",
+          "value": 2
+        },
+        {
+          "name": "TwoConstants",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "MinMaxGradientMode",
+      "values": [
+        {
+          "name": "Color",
+          "value": 0
+        },
+        {
+          "name": "Gradient",
+          "value": 1
+        },
+        {
+          "name": "TwoColors",
+          "value": 2
+        },
+        {
+          "name": "TwoGradients",
+          "value": 3
+        },
+        {
+          "name": "RandomColor",
+          "value": 4
+        }
+      ]
+    },
+    {
       "name": "MotionBlurMode",
       "values": [
         {
@@ -3403,6 +4070,116 @@
         },
         {
           "name": "BT2390",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "ParticleDeltaTime",
+      "values": [
+        {
+          "name": "Scaled",
+          "value": 0
+        },
+        {
+          "name": "Unscaled",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "ParticleScalingMode",
+      "values": [
+        {
+          "name": "Hierarchy",
+          "value": 0
+        },
+        {
+          "name": "Local",
+          "value": 1
+        },
+        {
+          "name": "Shape",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "ParticleShapeType",
+      "values": [
+        {
+          "name": "Sphere",
+          "value": 0
+        },
+        {
+          "name": "Hemisphere",
+          "value": 2
+        },
+        {
+          "name": "Cone",
+          "value": 4
+        },
+        {
+          "name": "Box",
+          "value": 5
+        },
+        {
+          "name": "Circle",
+          "value": 10
+        },
+        {
+          "name": "Edge",
+          "value": 12
+        }
+      ]
+    },
+    {
+      "name": "ParticleSimulationSpace",
+      "values": [
+        {
+          "name": "Local",
+          "value": 0
+        },
+        {
+          "name": "World",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "ParticleSortMode",
+      "values": [
+        {
+          "name": "None",
+          "value": 0
+        },
+        {
+          "name": "ByDistance",
+          "value": 1
+        },
+        {
+          "name": "OldestInFront",
+          "value": 2
+        },
+        {
+          "name": "YoungestInFront",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "ParticleStopAction",
+      "values": [
+        {
+          "name": "None",
+          "value": 0
+        },
+        {
+          "name": "Disable",
+          "value": 1
+        },
+        {
+          "name": "Destroy",
           "value": 2
         }
       ]
@@ -3787,7 +4564,171 @@
       ]
     }
   ],
-  "structs": [],
+  "structs": [
+    {
+      "fields": [
+        {
+          "default": "Constant",
+          "enum": "MinMaxCurveMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "minMaxState"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "scalar"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "minScalar"
+        },
+        {
+          "default": {
+            "keys": [],
+            "postInfinity": 2,
+            "preInfinity": 2
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "maxCurve"
+        },
+        {
+          "default": {
+            "keys": [],
+            "postInfinity": 2,
+            "preInfinity": 2
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "minCurve"
+        }
+      ],
+      "name": "MinMaxCurve"
+    },
+    {
+      "fields": [
+        {
+          "default": "Color",
+          "enum": "MinMaxGradientMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "minMaxState"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "maxColor"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "minColor"
+        },
+        {
+          "default": {
+            "alphaKeys": [],
+            "colorKeys": [],
+            "mode": "Blend"
+          },
+          "ftype": "gradient",
+          "meta": {},
+          "name": "maxGradient"
+        },
+        {
+          "default": {
+            "alphaKeys": [],
+            "colorKeys": [],
+            "mode": "Blend"
+          },
+          "ftype": "gradient",
+          "meta": {},
+          "name": "minGradient"
+        }
+      ],
+      "name": "MinMaxGradient"
+    },
+    {
+      "fields": [
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "time"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 30.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "count",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": 1,
+          "ftype": "int",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "cycles"
+        },
+        {
+          "default": 0.00999999978,
+          "ftype": "float",
+          "meta": {
+            "min": 0.00999999978
+          },
+          "name": "interval"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "probability"
+        }
+      ],
+      "name": "ParticleBurst"
+    }
+  ],
   "volumeOverrides": [
     {
       "category": "Sky",

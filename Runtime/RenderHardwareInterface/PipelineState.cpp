@@ -36,6 +36,10 @@ namespace SDEngine::RenderHardwareInterface
         desc.pRootSignature = root.Get();
         desc.VS = {vertex.bytes.data(), vertex.bytes.size()};
         desc.PS = {pixel.bytes.data(), pixel.bytes.size()};
+        Check(static_cast<int>(options.alpha_blend) + static_cast<int>(options.premultiplied_alpha) +
+                      static_cast<int>(options.additive_blend) + static_cast<int>(options.multiply_blend) <=
+                  1,
+              "ブレンドの指定は 1 つだけにする");
         desc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
         if (options.alpha_blend && !color_formats.empty())
         {
@@ -55,6 +59,28 @@ namespace SDEngine::RenderHardwareInterface
             blend.BlendEnable = TRUE;
             blend.SrcBlend = D3D12_BLEND_ONE;
             blend.DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
+            blend.BlendOp = D3D12_BLEND_OP_ADD;
+            blend.SrcBlendAlpha = D3D12_BLEND_ZERO;
+            blend.DestBlendAlpha = D3D12_BLEND_ONE;
+            blend.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+        }
+        if (options.additive_blend && !color_formats.empty())
+        {
+            D3D12_RENDER_TARGET_BLEND_DESC& blend = desc.BlendState.RenderTarget[0];
+            blend.BlendEnable = TRUE;
+            blend.SrcBlend = D3D12_BLEND_ONE;
+            blend.DestBlend = D3D12_BLEND_ONE;
+            blend.BlendOp = D3D12_BLEND_OP_ADD;
+            blend.SrcBlendAlpha = D3D12_BLEND_ZERO;
+            blend.DestBlendAlpha = D3D12_BLEND_ONE;
+            blend.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+        }
+        if (options.multiply_blend && !color_formats.empty())
+        {
+            D3D12_RENDER_TARGET_BLEND_DESC& blend = desc.BlendState.RenderTarget[0];
+            blend.BlendEnable = TRUE;
+            blend.SrcBlend = D3D12_BLEND_ZERO;
+            blend.DestBlend = D3D12_BLEND_SRC_COLOR;
             blend.BlendOp = D3D12_BLEND_OP_ADD;
             blend.SrcBlendAlpha = D3D12_BLEND_ZERO;
             blend.DestBlendAlpha = D3D12_BLEND_ONE;

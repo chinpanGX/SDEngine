@@ -207,11 +207,52 @@ internal static class SchemaValueCheck
                 return DescribeReference(field, value);
             case "list":
                 return DescribeList(schema, field, value);
-            case "curve" or "struct":
+            case "curve":
                 return value is null ? "null" : null;
+            case "gradient":
+                try
+                {
+                    _ = Assets.GradientData.FromJson(value);
+                    return null;
+                }
+                catch (InvalidDataException exception)
+                {
+                    return exception.Message;
+                }
+            case "struct":
+                return DescribeStruct(schema, field, value);
             default:
                 return $"知らないフィールドの型: {field.FieldType}";
         }
+    }
+
+    // オブジェクトで、型情報の項目が全部あって値が合い、知らない項目が無いこと。
+    private static string? DescribeStruct(SchemaDocument schema, FieldSchema field, JsonNode? value)
+    {
+        if ((field.StructName is null ? null : schema.FindStruct(field.StructName)) is not { } info)
+        {
+            return $"構造体が型情報に無い: {field.StructName}";
+        }
+        if (value is not JsonObject members)
+        {
+            return "オブジェクトでない";
+        }
+        if (members.Select(member => member.Key).FirstOrDefault(name => info.Fields.All(candidate => candidate.Name != name)) is { } unknown)
+        {
+            return $"知らない項目がある: {unknown}";
+        }
+        foreach (var member in info.Fields)
+        {
+            if (!members.ContainsKey(member.Name))
+            {
+                return $"項目が無い: {member.Name}";
+            }
+            if (Describe(schema, member, members[member.Name]) is { } reason)
+            {
+                return $"{member.Name}: {reason}";
+            }
+        }
+        return null;
     }
 
     // 要素の型が分かれば、要素ごとに調べる。分からなければ、配列かどうかだけ。

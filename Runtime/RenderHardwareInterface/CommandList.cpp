@@ -94,6 +94,7 @@ namespace SDEngine::RenderHardwareInterface
     Result<void> CommandList::Begin()
     {
         this->emitted_barriers = 0;
+        this->draw_count = 0;
         this->bound_heap = nullptr;
         this->UseNative(0);
         HRESULT hr = this->allocator->Reset();
@@ -112,6 +113,7 @@ namespace SDEngine::RenderHardwareInterface
     Result<void> CommandList::Begin(ID3D12CommandAllocator& external_allocator)
     {
         this->emitted_barriers = 0;
+        this->draw_count = 0;
         this->bound_heap = nullptr;
         this->UseNative(0);
         const HRESULT hr = this->list->Reset(&external_allocator, nullptr);
@@ -611,7 +613,13 @@ namespace SDEngine::RenderHardwareInterface
 
     void CommandList::Draw(uint32_t vertex_count)
     {
+        ++this->draw_count;
         this->list->DrawInstanced(vertex_count, 1, 0, 0);
+    }
+
+    uint32_t CommandList::GetDrawCount() const noexcept
+    {
+        return this->draw_count;
     }
 
     void CommandList::SetComputePipeline(const RootSignature& root, const ComputePipelineState& pipeline)

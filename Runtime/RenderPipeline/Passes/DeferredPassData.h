@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "RenderGraph/RenderGraphBuilder.h"
@@ -10,6 +11,7 @@
 #include "RenderHardwareInterface/DescriptorIndexAllocator.h"
 #include "RenderPipeline/EnvironmentCubeSchedule.h"
 #include "RenderPipeline/GBuffer.h"
+#include "RenderPipeline/Particles/ParticleMaterial.h"
 #include "RenderPipeline/ReflectionProbeCapture.h"
 #include "RenderPipeline/ScreenSpace/ContactShadowsPass.h"
 #include "RenderPipeline/ScreenSpace/DepthPyramidPass.h"
@@ -35,6 +37,7 @@ namespace SDEngine::RenderPipeline
     class AerialPerspectiveLut;
     class AtmosphereLuts;
     class ClusteredLightCuller;
+    class ParticleRenderer;
     class SurfaceCache;
     struct SurfaceCacheGraphResources;
 
@@ -93,6 +96,8 @@ namespace SDEngine::RenderPipeline
         bool toon = false;
         // MToon の transparentWithZWrite。
         bool depth_write = false;
+        // 値があれば、粒の部品（draw.object_offset は部品の定数の場所、draw.index_count は 6 x 粒の数）。
+        std::optional<ParticleBlendMode> particle_blend;
     };
 
     // DeferredRenderer が持ち、パスの execute が、ポインタで読む（execute のキャプチャを PassFunction
@@ -172,6 +177,9 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<AerialPerspectiveLut> aerial_perspective_lut;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> aerial_perspective;
         bool aerial_perspective_enabled = false;
+
+        // 粒のパイプラインの持ち主（DeferredRenderer が持つ）。
+        ParticleRenderer* particle_renderer = nullptr;
 
         std::vector<DeferredDrawItem> draws;
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。

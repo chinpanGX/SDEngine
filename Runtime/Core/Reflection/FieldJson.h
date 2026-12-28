@@ -17,6 +17,13 @@
 
 namespace SDEngine
 {
+    // どの .cpp でも、下の型をフィールドにできるように、ここで宣言する。定義は Gradient.cpp と MinMaxCurve.cpp。
+    [[nodiscard]] const EnumInfo& ReflectEnumInfo(GradientMode);
+    [[nodiscard]] const EnumInfo& ReflectEnumInfo(MinMaxCurveMode);
+    [[nodiscard]] const EnumInfo& ReflectEnumInfo(MinMaxGradientMode);
+    [[nodiscard]] const StructInfo& ReflectStructInfo(const MinMaxCurve*);
+    [[nodiscard]] const StructInfo& ReflectStructInfo(const MinMaxGradient*);
+
     // SDENGINE_ENUM が、列挙型のある名前空間に作る関数（ADL で見つかる）が返す EnumInfo を持つ列挙型。
     template <typename E>
     concept ReflectedEnum = std::is_enum_v<E> && requires(E value) {
@@ -81,6 +88,11 @@ namespace SDEngine
     template <> struct FieldTraits<Curve>
     {
         static constexpr FieldType TYPE = FieldType::Curve;
+    };
+
+    template <> struct FieldTraits<Gradient>
+    {
+        static constexpr FieldType TYPE = FieldType::Gradient;
     };
 
     template <> struct FieldTraits<std::string>
@@ -151,6 +163,8 @@ namespace SDEngine
     [[nodiscard]] nlohmann::json FieldToJson(const Quaternion& value);
     [[nodiscard]] nlohmann::json FieldToJson(const Color& value);
     [[nodiscard]] nlohmann::json FieldToJson(const Curve& value);
+    // {"mode", "colorKeys": [{"time", "color": [赤, 緑, 青]}], "alphaKeys": [{"time", "alpha"}]}。
+    [[nodiscard]] nlohmann::json FieldToJson(const Gradient& value);
     [[nodiscard]] nlohmann::json FieldToJson(const std::string& value);
     // 符号なしの整数（ビットの集合）。
     [[nodiscard]] nlohmann::json FieldToJson(const LayerMask& value);
@@ -172,6 +186,9 @@ namespace SDEngine
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Quaternion& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Color& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Curve& out);
+    // 断る値: 点が GRADIENT_MAX_KEYS より多い。時間が 0〜1 の外か、前の点より小さい。項目が無い。
+    // 直して読むことはしない。同じ時間の点と、点の数 0 は受ける。色の点の color.a は 1 にする。
+    [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Gradient& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, std::string& out);
     // 0 から 4294967295 の整数だけを受ける。
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, LayerMask& out);
