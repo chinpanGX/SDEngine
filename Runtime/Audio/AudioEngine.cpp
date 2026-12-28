@@ -13,7 +13,7 @@ namespace SDEngine::Audio
         // 混ぜたフレームの数がこの時間進まなければ、装置が止まったとみなす。
         // 装置に 1 回で渡す長さ（10 ms）の 50 倍なので、ふつうの遅れでは超えない。
         constexpr double DEVICE_STALL_SECONDS = 0.5;
-        // 開き直す間隔。開く処理がフレームを何度も止めないようにし、OS の自動の切り替えを先に終わらせる。
+        // 開き直す間隔。OS の自動の切り替えを先に終わらせる。
         constexpr double DEVICE_REOPEN_SECONDS = 2.0;
 
         void CheckParameters(const VoiceParameters& parameters)

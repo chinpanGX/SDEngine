@@ -11,6 +11,7 @@
 #include <vector>
 
 #include <doctest/doctest.h>
+#include <objbase.h>
 
 #include "Audio/AudioTestSupport.h"
 #include "Common/AllocationCounter.h"
@@ -596,5 +597,38 @@ namespace SDEngine::Tests::Audio
         }
         CHECK(is_every_clip_released);
         CHECK(_CrtCheckMemory() != 0);
+    }
+
+    TEST_CASE("audio device: the real device leaves COM balanced on the opening and the closing thread")
+    {
+        // 装置が無い PC では Open が失敗する。そのときも、スレッドごとの COM の数は合う。
+        auto device = SDEngine::Audio::CreateDefaultAudioDevice();
+        HRESULT after_open = E_FAIL;
+        HRESULT after_close = E_FAIL;
+        StartThread("test audio open", [&](std::stop_token) {
+            (void)device->Open([](std::span<float>) {});
+            // STA で初期化できれば、このスレッドに MTA の初期化が残っていない。
+            after_open = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            if (SUCCEEDED(after_open))
+            {
+                CoUninitialize();
+            }
+        }).join();
+        StartThread("test audio close", [&](std::stop_token) {
+            const HRESULT own = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            device->Close();
+            // 閉じる処理が余分に終わらせていれば、このスレッドの MTA が外れて、STA で初期化できてしまう。
+            after_close = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            if (SUCCEEDED(after_close))
+            {
+                CoUninitialize();
+            }
+            if (SUCCEEDED(own))
+            {
+                CoUninitialize();
+            }
+        }).join();
+        CHECK(after_open == S_OK);
+        CHECK(after_close == RPC_E_CHANGED_MODE);
     }
 }
