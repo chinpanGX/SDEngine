@@ -60,6 +60,10 @@ public sealed class ScriptCompiler(BuildTools tools, ScriptBuildEnvironment envi
         };
         args.AddRange(objects);
         args.Add(environment.EngineLibrary);
+        if (ScriptBuildEnvironment.FindEngineAbiLinkOption(environment.EngineLibrary) is { } abiOption)
+        {
+            args.Add(abiOption);
+        }
         args.AddRange(referenceLibraries);
         return args;
     }

@@ -126,7 +126,9 @@ public sealed class ScriptBuilder(
         var objDir = ObjectDirectory(outDir, assembly);
         Directory.CreateDirectory(objDir);
         var compileStamp = Path.Combine(objDir, "compile.args");
-        var compileArgs = string.Join('\n', compiler.CompileArguments(assembly));
+        // エンジンの版の印も控えに入れる。印が変わったのに obj を使い回すと、古いヘッダで作った obj に新しい印が付く。
+        var compileArgs = string.Join('\n', compiler.CompileArguments(assembly)
+            .Append("abi:" + ScriptBuildEnvironment.FindEngineAbiLinkOption(environment.EngineLibrary)));
         var forceCompile = IncrementalState.ArgumentsChanged(compileStamp, compileArgs);
 
         var errors = new List<ScriptBuildError>();

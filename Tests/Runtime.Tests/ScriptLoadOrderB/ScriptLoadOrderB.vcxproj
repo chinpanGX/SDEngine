@@ -66,5 +66,8 @@
   <ItemGroup>
     <ClCompile Include="ScriptLoadOrderB.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Runtime\SDEngine\SDEngine.vcxproj" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

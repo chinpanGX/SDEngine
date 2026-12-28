@@ -15,7 +15,7 @@ public sealed class BuildVerbsTests : IDisposable
 
     private static readonly string[] s_gameFiles =
     [
-        "Runtime.exe", "SDEngine.dll", "dxcompiler.dll", "dxil.dll", "WinPixEventRuntime.dll",
+        "Runtime.exe", "SDEngine.dll", "ThirdPartyNotices.txt", "dxcompiler.dll", "dxil.dll", "WinPixEventRuntime.dll",
         "D3D12/D3D12Core.dll", "Shaders/Triangle.hlsl", "Shaders/PostProcess/Uber.hlsl",
         "Resources/PostProcess/FilmGrain/Thin1.png", "Fonts/MaterialSymbolsOutlined.ttf",
         "Resources/Fonts/NotoSansJP-Regular.ttf", "Resources/Fonts/NotoSansJP-OFL.txt",
@@ -207,7 +207,7 @@ public sealed class BuildVerbsTests : IDisposable
         Assert.All(files.Concat(folders), name => Assert.Contains($"{name} が無いので写さない", result.Error));
         AssertPackage(
         [
-            "Runtime.exe", "SDEngine.dll", "Shaders/Triangle.hlsl", "Shaders/PostProcess/Uber.hlsl",
+            "Runtime.exe", "SDEngine.dll", "ThirdPartyNotices.txt", "Shaders/Triangle.hlsl", "Shaders/PostProcess/Uber.hlsl",
             .. s_projectFiles, "Library/ScriptAssemblies/Assembly-Cpp.dll", "player.json",
         ]);
     }

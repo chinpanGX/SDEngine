@@ -69,6 +69,9 @@ $scanArgs = @('-IS', $cli, $WorkTree, '--no-sandbox', '--base', $Base, '--scope'
 Write-Output "command: python $($scanArgs -join ' ')"
 if ($DryRun) { Stop-Scan 'SKIP' '-DryRun なのでスキャンしない' 0 }
 
+# スキャンは長い。その間にまとまりがマージされて枝が消えると、worktree は枝の無い状態になる。そのため、名前は先に控える。
+$branch = "$(& git -C $WorkTree branch --show-current)".Trim()
+if (-not $branch) { $branch = "$(& git -C $WorkTree rev-parse --short HEAD)".Trim() }
 $before = @(Get-ChildItem -LiteralPath $output -Directory -Filter 'CLAUDE-SECURITY-*' | ForEach-Object FullName)
 & python @scanArgs
 $code = $LASTEXITCODE
@@ -81,7 +84,6 @@ if ($code -ne 0 -or -not $report) { Stop-Scan 'FAIL' "シェル版の終了コ�
 $sarif = Get-ChildItem -LiteralPath $report.FullName -Recurse -File -Filter '*.sarif' | Select-Object -First 1
 if (-not $sarif) { Stop-Scan 'FAIL' "報告に SARIF が無い: $($report.FullName)" 1 }
 $results = @((Get-Content -LiteralPath $sarif.FullName -Raw -Encoding utf8 | ConvertFrom-Json).runs | ForEach-Object { $_.results } | Where-Object { $_ })
-$branch = (& git -C $WorkTree branch --show-current).Trim()
 $newTask = Join-Path $PSScriptRoot 'Docs/New-Task.ps1'
 $tasks = 0
 foreach ($r in $results) {

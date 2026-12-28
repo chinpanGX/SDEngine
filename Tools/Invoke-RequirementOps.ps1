@@ -35,8 +35,15 @@ function Stop-Ops([string]$message, [int]$code) { [Console]::Out.WriteLine($mess
 
 # Runs git in the worktree and returns its stdout lines; stops with exit code 1 when git fails.
 function Invoke-Git {
-    $out = @(& git -c core.quotepath=false -C $WorkTree @args 2>&1)
-    if ($LASTEXITCODE -ne 0) { Stop-Ops ("git $($args -join ' ') failed:`n" + ($out -join "`n")) 1 }
+    # Another git process (a status from an editor or a watcher) can hold index.lock for a moment. Git changes nothing
+    # when it cannot take the lock, so the same call is repeated for about 10 seconds. The lock file is never removed
+    # here, because its owner may still be writing the index.
+    for ($try = 1; ; $try++) {
+        $out = @(& git -c core.quotepath=false -C $WorkTree @args 2>&1)
+        if ($LASTEXITCODE -eq 0) { break }
+        if ($try -ge 40 -or ($out -join "`n") -notmatch 'index\.lock') { Stop-Ops ("git $($args -join ' ') failed:`n" + ($out -join "`n")) 1 }
+        Start-Sleep -Milliseconds 250
+    }
     # Warnings on stderr (line endings and the like) are not part of the answer.
     return $out | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" }
 }

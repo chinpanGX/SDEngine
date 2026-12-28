@@ -106,3 +106,20 @@ SDENGINE_PLAY_TEST(SceneSwitcherSkipsEmptyNextSceneOnSecond, TEST_SCENE)
     SDENGINE_CHECK_EQ(g_loaded_count, 1);
     SDENGINE_CHECK_EQ(g_active_path, STAGE1);
 }
+
+// 一覧に無い名前は断られる。待ち時間を 0 から数え直さないと、断られたあとの毎フレームで頼み直す。
+SDENGINE_PLAY_TEST(SceneSwitcherRestartsWaitAfterRequest, TEST_SCENE)
+{
+    SetUp(ctx, "no_such_scene", "", 0.5f);
+    ctx.Step(60);
+    SDENGINE_CHECK_EQ(g_loaded_count, 0);
+    int32_t found = 0;
+    ctx.GetScene().ForEach<SceneSwitcher>([&](Entity entity) {
+        if (entity.Read<EntityInfo>().name == "First")
+        {
+            SDENGINE_CHECK(entity.Read<SceneSwitcher>().elapsed_seconds < 0.5f);
+            ++found;
+        }
+    });
+    SDENGINE_CHECK_EQ(found, 1);
+}

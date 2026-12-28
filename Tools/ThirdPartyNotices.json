@@ -1,0 +1,50 @@
+{
+  "submodules": [
+    {"folder": "External/D3D12MemoryAllocator", "in": "game", "name": "D3D12 Memory Allocator", "version": "v3.3.0", "commit": "600949266be004553f74c9ef809384380a9d44cf", "url": "https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator", "files": ["LICENSE.txt", "NOTICES.txt"]},
+    {"folder": "External/ImGuizmo", "in": "game", "name": "ImGuizmo", "version": "105e4fd", "commit": "105e4fde45e4e74aae8973d98750820ef7aca7e2", "url": "https://github.com/CedricGuillemet/ImGuizmo", "files": ["LICENSE"]},
+    {"folder": "External/JoltPhysics", "in": "game", "name": "Jolt Physics", "version": "v5.7.0", "commit": "cf16769bb0ede9c45d57d06068ff0689e9702f5c", "url": "https://github.com/jrouwe/JoltPhysics", "files": ["LICENSE"]},
+    {"folder": "External/cgltf", "in": "game", "name": "cgltf", "version": "v1.15", "commit": "360db1a95480fe102ae9c69b27c5d101167ff5ba", "url": "https://github.com/jkuhlmann/cgltf", "files": ["LICENSE"], "parts": [{"name": "jsmn", "file": "cgltf.h", "from": "-- jsmn\\.c start --", "to": "^ \\* THE SOFTWARE\\.$"}]},
+    {"folder": "External/doctest", "in": "none", "reason": "単体テストの exe だけが使う"},
+    {"folder": "External/entt", "in": "game", "name": "EnTT", "version": "v4.0.0", "commit": "85c6bba014049b5de8fad49d25424df2f1f6a8c1", "url": "https://github.com/skypjack/entt", "files": ["LICENSE"]},
+    {"folder": "External/flip", "in": "game", "name": "NVIDIA FLIP", "version": "v1.6 (7967578)", "commit": "79675788aa642fbb4732effe2b45b082ff4c4d52", "url": "https://github.com/NVlabs/flip", "files": ["LICENSE"]},
+    {"folder": "External/imgui", "in": "game", "name": "Dear ImGui", "version": "v1.93.0-docking", "commit": "b916186e66aa3c02b72c6ca17455516512ed8049", "url": "https://github.com/ocornut/imgui", "files": ["LICENSE.txt"], "parts": [{"name": "stb_truetype, stb_rect_pack, stb_textedit", "file": "imstb_truetype.h", "from": "^This software is available under 2 licenses", "to": "^WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE\\.$"}, {"name": "ProggyClean font", "file": "imgui_draw.cpp", "from": "^// MIT License / Copyright \\(c\\) 2004, 2005 Tristan Grimmer", "to": "proggyfonts"}, {"name": "ProggyForever font", "file": "imgui_draw.cpp", "from": "^// Based on ProggyForever", "to": "^// MIT license / Copyright"}]},
+    {"folder": "External/json", "in": "game", "name": "JSON for Modern C++ (nlohmann/json)", "version": "v3.12.0", "commit": "55f93686c01528224f448c19128836e7df245f72", "url": "https://github.com/nlohmann/json", "files": ["LICENSE.MIT"], "parts": [{"name": "UTF-8 Decoder, Grisu2, Hedley, Google Abseil", "file": "README.md", "from": "^- The class contains the UTF-8 Decoder", "to": "^- The class contains parts of \\[Google Abseil\\]"}, {"name": "Google Abseil", "files": ["LICENSES/Apache-2.0.txt"]}]},
+    {"folder": "External/meshoptimizer", "in": "game", "name": "meshoptimizer", "version": "v1.3", "commit": "9e1f07b159d3cb777f1c67ed31fc11fd117986f4", "url": "https://github.com/zeux/meshoptimizer", "files": ["LICENSE.md"]},
+    {"folder": "External/miniaudio", "in": "game", "name": "miniaudio", "version": "0.11.26", "commit": "877ea4a7c2601c7b0f2a44e83dfac42e6470fea6", "url": "https://github.com/mackron/miniaudio", "files": ["LICENSE"]},
+    {"folder": "External/ogg", "in": "game", "name": "libogg", "version": "v1.3.6", "commit": "be05b13e98b048f0b5a0f5fa8ce514d56db5f822", "url": "https://github.com/xiph/ogg", "files": ["COPYING"]},
+    {"folder": "External/rapidyaml", "in": "game", "name": "rapidyaml", "version": "v0.16.0", "commit": "f8ac8dd50f4f7916579d55a05ebf9c6488e52670", "url": "https://github.com/biojppm/rapidyaml", "files": ["LICENSE.txt"], "parts": [{"name": "c4core 0.6.0", "repoFiles": [{"path": "Tools/ThirdPartyLicenses/c4core-LICENSE.txt", "source": "https://raw.githubusercontent.com/biojppm/c4core/v0.6.0/LICENSE.txt"}]}, {"name": "fast_float", "file": "ext/c4core.src/c4/ext/fast_float_all.h", "from": "^// MIT License Notice", "to": "DEALINGS IN THE SOFTWARE\\.$"}, {"name": "debugbreak", "file": "ext/c4core.src/c4/ext/debugbreak/debugbreak.h", "from": "Copyright \\(c\\) 2011-2021, Scott Tsai", "to": "POSSIBILITY OF SUCH DAMAGE\\.$"}]},
+    {"folder": "External/ufbx", "in": "game", "name": "ufbx", "version": "v0.23.1", "commit": "26a482ae66871d7de36eb722aa060bce95bce274", "url": "https://github.com/ufbx/ufbx", "files": ["LICENSE"]},
+    {"folder": "External/vorbis", "in": "game", "name": "libvorbis", "version": "v1.3.7", "commit": "0657aee69dec8508a0011f47f3b69d7538e9d262", "url": "https://github.com/xiph/vorbis", "files": ["COPYING"], "parts": [{"name": "LPC routines (Jutta Degener and Carsten Bormann)", "file": "lib/lpc.c", "from": "^/\\* Copyright 1992, 1993, 1994 by Jutta Degener", "to": "^THIS SOFTWARE\\."}]}
+  ],
+  "cppPackages": [
+    {"id": "Microsoft.Direct3D.D3D12", "in": "game", "name": "DirectX 12 Agility SDK", "url": "https://www.nuget.org/packages/Microsoft.Direct3D.D3D12", "files": ["LICENSE.txt", "LICENSE-CODE.txt"]},
+    {"id": "Microsoft.Direct3D.DXC", "in": "game", "name": "DirectX Shader Compiler", "url": "https://github.com/microsoft/DirectXShaderCompiler", "files": ["LICENSE-MS.txt", "LICENSE-LLVM.txt", "LICENCE-MIT.txt"]},
+    {"id": "directxtex_desktop_win10", "in": "game", "name": "DirectXTex", "url": "https://github.com/microsoft/DirectXTex", "repoFiles": [{"path": "Tools/ThirdPartyLicenses/DirectXTex-LICENSE.txt", "source": "https://raw.githubusercontent.com/microsoft/DirectXTex/may2026/LICENSE"}]},
+    {"id": "WinPixEventRuntime", "in": "game", "name": "WinPixEventRuntime", "url": "https://www.nuget.org/packages/WinPixEventRuntime", "files": ["license.txt", "ThirdPartyNotices.txt"]}
+  ],
+  "csPackages": [
+    {"id": "CommunityToolkit.Mvvm", "in": "editor"},
+    {"id": "Dirkster.AvalonDock", "in": "editor"},
+    {"id": "Dirkster.AvalonDock.Mvvm.CommunityToolkit", "in": "editor"},
+    {"id": "Dirkster.AvalonDock.Serializer.Xml", "in": "editor"},
+    {"id": "Dirkster.AvalonDock.Themes.VS2013", "in": "editor"},
+    {"id": "FlaUI.Core", "in": "none", "reason": "UI 自動化のテストだけが使う"},
+    {"id": "FlaUI.UIA3", "in": "none", "reason": "UI 自動化のテストだけが使う"},
+    {"id": "Microsoft.NET.Test.Sdk", "in": "none", "reason": "テストのプロジェクトだけが使う"},
+    {"id": "ModelContextProtocol", "in": "editor"},
+    {"id": "VYaml", "in": "editor"},
+    {"id": "xunit", "in": "none", "reason": "テストのプロジェクトだけが使う"},
+    {"id": "xunit.runner.visualstudio", "in": "none", "reason": "テストのプロジェクトだけが使う"}
+  ],
+  "assets": [
+    {"in": "game", "name": "Material Symbols Outlined (font)", "url": "https://github.com/google/material-design-icons", "files": ["Editor/Editor/Fonts/MaterialSymbols-LICENSE.txt"]},
+    {"in": "game", "name": "Noto Sans JP (font)", "url": "https://fonts.google.com/noto/specimen/Noto+Sans+JP", "files": ["Runtime/Resources/Fonts/NotoSansJP-OFL.txt"]},
+    {"in": "game", "name": "Khronos PBR Neutral tone mapper (ported to HLSL in Shaders/PbrNeutral.hlsli)", "version": "commit f5dc101", "url": "https://github.com/KhronosGroup/ToneMapping", "repoFiles": [{"path": "Tools/ThirdPartyLicenses/Khronos-ToneMapping-LICENSE.txt", "source": "https://raw.githubusercontent.com/KhronosGroup/ToneMapping/f5dc101149fc5c85c0f9852fe2ba438853e8a7d1/LICENSE.adoc"}, {"path": "Tools/ThirdPartyLicenses/Khronos-ToneMapping-LICENSE-Apache-2.0.txt", "source": "https://raw.githubusercontent.com/KhronosGroup/ToneMapping/5c335949ea04c97cd8ab97f54d0304caa8e9c292/LICENSE.md"}, {"path": "Tools/ThirdPartyLicenses/Khronos-ToneMapping-reuse-dep5.txt", "source": "https://raw.githubusercontent.com/KhronosGroup/ToneMapping/5c335949ea04c97cd8ab97f54d0304caa8e9c292/.reuse/dep5"}]}
+  ],
+  "csLicenses": [
+    {"ids": ["VYaml", "VYaml.Annotations"], "version": "1.6.1", "repoFiles": [{"path": "Tools/ThirdPartyLicenses/VYaml-LICENSE.txt", "source": "https://raw.githubusercontent.com/hadashiA/VYaml/fcfad94680eaee42a0e9b4b6b8ffbfa53e6b432b/LICENSE"}]},
+    {"ids": ["ModelContextProtocol", "ModelContextProtocol.Core"], "version": "2.5.0", "repoFiles": [{"path": "Tools/ThirdPartyLicenses/ModelContextProtocol-LICENSE.txt", "source": "https://raw.githubusercontent.com/modelcontextprotocol/csharp-sdk/4e4544d127659e0966aeaa404c12932cc0e1572f/LICENSE"}, {"path": "Tools/ThirdPartyLicenses/ModelContextProtocol-THIRD-PARTY-NOTICES.txt", "source": "https://raw.githubusercontent.com/modelcontextprotocol/csharp-sdk/4e4544d127659e0966aeaa404c12932cc0e1572f/THIRD-PARTY-NOTICES.txt"}]},
+    {"ids": ["Microsoft.Extensions.AI.Abstractions"], "version": "11.1.0", "repoFiles": [{"path": "Tools/ThirdPartyLicenses/dotnet-extensions-LICENSE.txt", "source": "https://raw.githubusercontent.com/dotnet/extensions/ec513f282588f3913b27da41b51bca01c333b3a7/LICENSE"}]},
+    {"ids": ["Microsoft.Extensions.Caching.Abstractions", "Microsoft.Extensions.Configuration.Abstractions", "Microsoft.Extensions.DependencyInjection.Abstractions", "Microsoft.Extensions.Diagnostics.Abstractions", "Microsoft.Extensions.FileProviders.Abstractions", "Microsoft.Extensions.Hosting.Abstractions", "Microsoft.Extensions.Logging.Abstractions", "Microsoft.Extensions.Options", "Microsoft.Extensions.Primitives", "System.Diagnostics.DiagnosticSource"], "version": "11.0.1", "repoFiles": [{"path": "Tools/ThirdPartyLicenses/dotnet-LICENSE.txt", "source": "https://raw.githubusercontent.com/dotnet/dotnet/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/LICENSE.TXT"}]}
+  ]
+}

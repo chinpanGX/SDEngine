@@ -133,6 +133,22 @@ public sealed class ScriptBuilderTests : IDisposable
     }
 
     [Fact]
+    public void ChangedEngineAbiStamp_RecompilesAllSources()
+    {
+        WriteComponentAndSystem();
+        var builder = new ScriptBuilder(ScriptTestProject.Locator, _project.CreateEngineStub("0000000000000001"));
+        var first = builder.Build(_project.Root);
+        Assert.Empty(first.Errors);
+
+        _project.CreateEngineStub("0000000000000002");
+        var again = builder.Build(_project.Root);
+
+        Assert.Empty(again.Errors);
+        // 古いエンジンのヘッダで作った obj に、新しい印を付けない。
+        Assert.Equal(first.CompiledSources.Count, again.CompiledSources.Count);
+    }
+
+    [Fact]
     public void MissingBuildTools_ReportsOneError()
     {
         WriteComponentAndSystem();
