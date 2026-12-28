@@ -15,11 +15,7 @@ namespace SDEngine::RenderPipeline
         Bokeh = 2,
     };
 
-    // URP の Depth Of Field。URP 17.7.0（Unity 6.7）のソースで確かめた（2026-11-29）。
-    // Unity-Technologies/Graphics の com.unity.render-pipelines.universal:
-    //   Runtime/Overrides/DepthOfField.cs（項目、既定値、範囲）
-    //   Runtime/Passes/PostProcessPass.cs（CoC の係数、ぼかしの半径）
-    //   Shaders/PostProcessing/GaussianDepthOfField.shader、BokehDepthOfField.shader（ぼかし方）
+    // Depth Of Field。項目、既定値、範囲は、Unity の URP 17.7.0（Unity 6.7）の Depth Of Field に合わせた。
     //
     // Bokeh の焦点距離とフォーカス距離は、URP と同じくこのオーバーライドの値を使う（カメラの物理の値は使わない）。
     // 整数の項目（Blade Count）は、整数のパラメータの型がまだ無いので、実数で持って丸める。

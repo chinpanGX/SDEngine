@@ -149,7 +149,7 @@ namespace SDEngine::RenderPipeline
                               s->lens_flare_plan.width, s->lens_flare_plan.height);
             });
 
-        // Bloom の結果にフレアを足したものを、Uber が読む Bloom にする（URP は Bloom のテクスチャへ加算で書く）。
+        // Bloom の結果にフレアを足したものを、Uber が読む Bloom にする。
         // Uber のルート定数は満杯なので、Uber は変えない。
         const RenderGraph::TextureHandle bloom = s->bloom_result;
         AddVolumePass<ScreenSpaceLensFlare>(
