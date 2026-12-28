@@ -7,11 +7,13 @@
 #include <string_view>
 
 #include <doctest/doctest.h>
+#include <nlohmann/json.hpp>
 
 #include <windows.h>
 
 #include "Common/PersistentDataGuard.h"
 #include "Common/TemporaryDirectory.h"
+#include "Common/TestFiles.h"
 #include "Core/Log.h"
 #include "Scene/Application.h"
 
@@ -230,4 +232,32 @@ TEST_CASE("Application: a temporary folder in use is a warning, not an exception
     SDEngine::Scene::RemoveTemporaryDataPath();
     CHECK_FALSE(std::filesystem::exists(path));
     CHECK(warnings.count == 1);
+}
+
+// エディタ（C#）も同じ表を読む。2 つの言語で、同じ名前が同じフォルダになることを確かめる。
+TEST_CASE("Application: the shared name table")
+{
+    const std::filesystem::path file =
+        SDEngine::Tests::FindRepositoryRoot() / "Tests" / "Data" / "PersistentDataPath" / "names.json";
+    const nlohmann::json rows = nlohmann::json::parse(SDEngine::Tests::ReadAllBytes(file)).at("rows");
+    CHECK(rows.size() == 41);
+    for (const nlohmann::json& row : rows)
+    {
+        const auto company = row.at("company").get<std::string>();
+        const auto product = row.at("product").get<std::string>();
+        CAPTURE(company);
+        CAPTURE(product);
+        const auto path = MakePersistentDataPath(ROOT, company, product);
+        if (row.at("path").is_null())
+        {
+            CHECK_FALSE(path.has_value());
+            continue;
+        }
+        const auto relative = row.at("path").get<std::string>();
+        REQUIRE(path.has_value());
+        // 空のパスをつなぐと、末尾に区切りが付く。
+        CHECK(
+            *path ==
+            (relative.empty() ? ROOT : ROOT / std::filesystem::path(std::u8string(relative.begin(), relative.end()))));
+    }
 }

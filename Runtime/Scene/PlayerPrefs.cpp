@@ -182,6 +182,22 @@ namespace SDEngine::Scene
             }
         }
 
+        // 空のパスと無いファイルは、何もしない。
+        void RemoveFile(const std::filesystem::path& path)
+        {
+            if (path.empty())
+            {
+                return;
+            }
+            std::error_code error;
+            std::filesystem::remove(path, error);
+            if (error)
+            {
+                LogError(std::format("PlayerPrefs のファイルを消せない: {}: {}", ToUtf8(path.generic_wstring()),
+                                     error.message()));
+            }
+        }
+
         Store& GetLoadedStore()
         {
             Store& store = GetStore();
@@ -405,5 +421,24 @@ namespace SDEngine::Scene
         std::erase_if(store.entries, [](const auto& item) { return !item.second.is_changed; });
         store.path.clear();
         store.state = LoadState::NotLoaded;
+    }
+
+    void ClearAllPlayerPrefs()
+    {
+        Store& store = GetStore();
+        const std::filesystem::path read_path = std::move(store.path);
+        // 読み込みを通さない。壊れたファイルの警告を出さず、開けない状態も引き継がないため。
+        store = {};
+        std::filesystem::path current_path;
+        if (const std::filesystem::path folder = Application::GetPersistentDataPath(); !folder.empty())
+        {
+            current_path = folder / "PlayerPrefs.json";
+        }
+        // 会社名か製品名を変えたあとは、読んだファイルと今のファイルが違う。片方だけでは値が残る。
+        RemoveFile(read_path);
+        if (current_path != read_path)
+        {
+            RemoveFile(current_path);
+        }
     }
 }

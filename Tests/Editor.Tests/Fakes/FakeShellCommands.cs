@@ -21,6 +21,7 @@ public sealed class FakeShellCommands : IShellCommands
         Duplicate = Make("Duplicate");
         Delete = Make("Delete");
         Rename = Make("Rename");
+        ClearAllPlayerPrefs = Make("ClearAllPlayerPrefs");
         OpenRenderingDebugger = Make("OpenRenderingDebugger");
         About = Make("About");
     }
@@ -37,7 +38,7 @@ public sealed class FakeShellCommands : IShellCommands
 
     /// <summary>メニューの順に、つながるはずのコマンド。</summary>
     public IReadOnlyList<string> ExpectedCalls { get; } =
-        ["NewScene", "OpenScene", "Save", "SaveAs", "Exit", "Undo", "Redo", "Duplicate", "Delete", "Rename",
+        ["NewScene", "OpenScene", "Save", "SaveAs", "Exit", "Undo", "Redo", "Duplicate", "Delete", "Rename", "ClearAllPlayerPrefs",
          "CreateAsset:Scene", "CreateAsset:VolumeProfile", "CreateAsset:Material", "CreateAsset:ScriptComponent", "CreateAsset:ScriptSystem", "CreateAsset:InputManager", "CreateAsset:PhysicsManager", "CreateAsset:PhysicsMaterial", "CreateAsset:AnimatorController", "CreateAsset:EditorBuildSettings", "CreateAsset:ProjectSettings",
          "OpenPanel:PanelA", "OpenPanel:PanelB", "OpenRenderingDebugger", "About"];
 
@@ -60,6 +61,8 @@ public sealed class FakeShellCommands : IShellCommands
     public ICommand Delete { get; }
 
     public ICommand Rename { get; }
+
+    public ICommand ClearAllPlayerPrefs { get; }
 
     public ICommand OpenRenderingDebugger { get; }
 

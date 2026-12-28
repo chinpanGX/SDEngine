@@ -168,6 +168,8 @@ public partial class MainWindow : Window
         _hierarchy.ModelDrop = modelDrop?.CreateHierarchyDrop();
         // Edit メニューの Duplicate、Delete、Rename は、Hierarchy のコマンドにつなぐ。
         shellCommands.AttachHierarchy(_hierarchy.Commands!);
+        shellCommands.AttachPlayerPrefs(new ClearPlayerPrefsCommand(
+            connection, projectRoot, PersistentDataPath.FindLocalLow(), new MessageBoxClearPlayerPrefsPrompt(this), logs).Command);
         // Unity 互換のショートカット 11 個:ランタイムの子ウィンドウが受けた Shortcut と、WPF のキー入力（Hierarchy などにフォーカスがあるとき）が、同じ表を通る。
         // 行き先（Undo、Save、Duplicate など）は、メニューと同じコマンド。表は、行き先がそろったここで作る。
         _shortcuts = ShortcutMap.Create(viewModel.Tools, shellCommands, new FocusSelectionCommand(Selection, connection.Channel));

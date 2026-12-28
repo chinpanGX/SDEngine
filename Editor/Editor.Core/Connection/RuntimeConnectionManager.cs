@@ -159,6 +159,9 @@ public sealed class RuntimeConnectionManager : IDisposable
         }
     }
 
+    /// <summary>ランタイムを起動するときに渡す引数。</summary>
+    public IReadOnlyList<string> RuntimeArguments => _options.RuntimeArguments;
+
     /// <summary>今のランタイムのプロセス。起動していない、起動に失敗したときは null。再起動で替わる。</summary>
     public IRuntimeProcess? Process
     {

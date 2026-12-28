@@ -75,6 +75,18 @@ public sealed class MainMenuViewModelTests
     }
 
     [Fact]
+    public void EditMenu_EndsWithClearAllPlayerPrefs()
+    {
+        var commands = new FakeShellCommands();
+        var edit = MainMenuViewModel.Create(commands, FakeShellCommands.SamplePanels).Items.Single(item => item.Header == "Edit");
+
+        var last = edit.Children[^1];
+        Assert.Equal("Clear All PlayerPrefs", last.Header);
+        last.Command!.Execute(null);
+        Assert.Equal(["ClearAllPlayerPrefs"], commands.Calls);
+    }
+
+    [Fact]
     public void UnavailableShellCommandsCannotExecute()
     {
         foreach (var leaf in MainMenuViewModel.Create(new UnavailableShellCommands(), FakeShellCommands.SamplePanels).Leaves())

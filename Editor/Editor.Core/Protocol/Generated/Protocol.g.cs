@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "97a1178b51ce0c26";
+    public const string ProtocolHash = "0d31bbe46c00c9ac";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -429,6 +429,12 @@ public sealed record CaptureFrameResult
 public sealed record CapturePix
 {
     public const string MessageType = "CapturePix";
+    public const string MessageKind = "cmd";
+}
+
+public sealed record ClearPlayerPrefs
+{
+    public const string MessageType = "ClearPlayerPrefs";
     public const string MessageKind = "cmd";
 }
 

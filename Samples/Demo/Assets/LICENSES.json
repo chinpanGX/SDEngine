@@ -177,6 +177,13 @@
       "checkedBy": "実装者"
     },
     {
+      "path": "Tests/Data/PersistentDataPath/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/ProjectSettings/",
       "source": "自作",
       "license": "自作",

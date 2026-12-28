@@ -78,6 +78,7 @@
     <ClCompile Include="InputInjector.cpp" />
     <ClCompile Include="NodeTreeService.cpp" />
     <ClCompile Include="AudioPreviewService.cpp" />
+    <ClCompile Include="PlayerPrefsCommands.cpp" />
     <ClCompile Include="Picking.cpp" />
     <ClCompile Include="SceneCameraController.cpp" />
     <ClCompile Include="SelectionBounds.cpp" />
@@ -120,6 +121,7 @@
     <ClInclude Include="InputInjector.h" />
     <ClInclude Include="NodeTreeService.h" />
     <ClInclude Include="AudioPreviewService.h" />
+    <ClInclude Include="PlayerPrefsCommands.h" />
     <ClInclude Include="Picking.h" />
     <ClInclude Include="SceneCameraController.h" />
     <ClInclude Include="SelectionBounds.h" />

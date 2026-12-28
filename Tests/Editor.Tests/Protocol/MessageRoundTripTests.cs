@@ -97,6 +97,7 @@ public class MessageRoundTripTests
         CheckBodyRoundTrips<QueryAudioClipResult>(QueryAudioClipResult.MessageType);
         CheckBodyRoundTrips<PlayAudioPreview>(PlayAudioPreview.MessageType);
         CheckBodyRoundTrips<StopAudioPreview>(StopAudioPreview.MessageType);
+        CheckBodyRoundTrips<ClearPlayerPrefs>(ClearPlayerPrefs.MessageType);
         CheckBodyRoundTrips<AudioPreviewEnded>(AudioPreviewEnded.MessageType);
     }
 

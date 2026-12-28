@@ -30,6 +30,7 @@ public sealed class WindowShellCommands : UnavailableShellCommands
     private readonly ForwardingCommand _openScene = new();
     private readonly ForwardingCommand _save = new();
     private readonly ForwardingCommand _saveAs = new();
+    private readonly ForwardingCommand _clearAllPlayerPrefs = new();
     private readonly Dictionary<AssetKind, ForwardingCommand> _createAsset =
         CreateAssetViewModel.AllItems.ToDictionary(item => item.Kind, _ => new ForwardingCommand());
 
@@ -69,6 +70,8 @@ public sealed class WindowShellCommands : UnavailableShellCommands
 
     public override ICommand Rename => _rename;
 
+    public override ICommand ClearAllPlayerPrefs => _clearAllPlayerPrefs;
+
     /// <summary>File メニューの New Scene、Open Scene、Save、Save As を、シーンの保存と読み込みにつなぐ。保存と読み込みは GUID の表などが要るので、窓の部品より後に作り、あとから呼ぶ。</summary>
     public void AttachSceneFiles(SceneFileCommands commands)
     {
@@ -84,6 +87,12 @@ public sealed class WindowShellCommands : UnavailableShellCommands
         _duplicate.SetTarget(commands.Duplicate);
         _delete.SetTarget(commands.Delete);
         _rename.SetTarget(commands.Rename);
+    }
+
+    /// <summary>Edit メニューの Clear All PlayerPrefs をつなぐ。接続とプロジェクトの根が要るので、あとから呼ぶ。</summary>
+    public void AttachPlayerPrefs(ICommand command)
+    {
+        _clearAllPlayerPrefs.SetTarget(command);
     }
 
     /// <summary>Assets > Create を、Project の Create につなぐ。プロジェクトを開いてから呼ぶ。呼ばなければ、項目は使えないまま。</summary>

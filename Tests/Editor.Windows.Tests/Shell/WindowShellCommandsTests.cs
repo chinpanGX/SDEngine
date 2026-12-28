@@ -2,12 +2,14 @@ using System.IO;
 using System.Windows;
 using AvalonDock;
 using AvalonDock.Layout;
+using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Layout;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
+using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Layout;
 using SDEngine.Editor.Registration;
@@ -74,6 +76,36 @@ public sealed class WindowShellCommandsTests
         Assert.NotEmpty(host.LastWhenDockWasUsed);
         Assert.Null(host.LastWhenDockWasUsed[0]);
         Assert.NotNull(host.Create.Last);
+    });
+
+    [Fact]
+    public void ClearAllPlayerPrefsReachesTheAttachedCommand() => StaTest.Run(() =>
+    {
+        using var folder = TempFolder.Create();
+        var host = new Host(folder.Path);
+        var item = MainMenuViewModel.Create(host.Commands, []).Leaves().Single(leaf => leaf.Header == "Clear All PlayerPrefs");
+        Assert.False(item.Command!.CanExecute(null));
+        var count = 0;
+
+        host.Commands.AttachPlayerPrefs(new RelayCommand(() => count++));
+
+        Assert.True(item.Command.CanExecute(null));
+        item.Command.Execute(null);
+        Assert.Equal(1, count);
+    });
+
+    // 実行はしない。確認の画面が出て、テストが止まるため。
+    [Fact]
+    public void MainWindowAttachesClearAllPlayerPrefs() => StaTest.Run(() =>
+    {
+        using var folder = TempFolder.Create();
+        Directory.CreateDirectory(Path.Combine(folder.Path, "Assets"));
+        using var host = MainWindowTestHost.Show(projectRoot: folder.Path);
+        var menu = ((MainWindowViewModel)host.Window.DataContext).Menu;
+
+        var item = menu.Leaves().Single(leaf => leaf.Header == "Clear All PlayerPrefs");
+
+        Assert.True(item.Command!.CanExecute(null));
     });
 
     private sealed class Host

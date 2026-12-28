@@ -76,10 +76,18 @@ public sealed class FakeEndpoint : IRuntimeEndpoint
 
     public event Action<HelloRejectCode, string>? HandshakeRejected;
 
+    /// <summary>値があれば、次の <see cref="Send"/> は、送らずにこの値を返す。1 回で null に戻る。</summary>
+    public SendResult? NextSendResult { get; set; }
+
     public void Start() => IsStarted = true;
 
     public SendResult Send(Envelope envelope)
     {
+        if (NextSendResult is { } result)
+        {
+            NextSendResult = null;
+            return result;
+        }
         if (!IsConnected)
         {
             return SendResult.NotConnected;
@@ -132,13 +140,27 @@ public sealed class FakeProcess : IRuntimeProcess
 {
     public int Id => 4321;
 
-    public bool HasExited { get; private set; }
+    private bool _hasExited;
+
+    /// <summary>値があれば、次に <see cref="HasExited"/> を読んだとき、値を返す前に 1 回呼ぶ。読んでいる最中にプロセスが終わる形を作る。</summary>
+    public Action? BeforeNextHasExited { get; set; }
+
+    public bool HasExited
+    {
+        get
+        {
+            var before = BeforeNextHasExited;
+            BeforeNextHasExited = null;
+            before?.Invoke();
+            return _hasExited;
+        }
+    }
 
     public bool WasKilled { get; private set; }
 
     public event Action<int>? Exited;
 
-    public bool WaitForExit(TimeSpan timeout) => HasExited;
+    public bool WaitForExit(TimeSpan timeout) => _hasExited;
 
     public void Kill()
     {
@@ -149,11 +171,11 @@ public sealed class FakeProcess : IRuntimeProcess
     /// <summary>ランタイムが自分で終わったことにする。</summary>
     public void Exit(int exitCode)
     {
-        if (HasExited)
+        if (_hasExited)
         {
             return;
         }
-        HasExited = true;
+        _hasExited = true;
         Exited?.Invoke(exitCode);
     }
 
