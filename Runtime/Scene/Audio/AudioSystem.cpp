@@ -30,7 +30,10 @@ namespace SDEngine::Scene
             else
             {
                 audio = &scene.GetOrCreateAudioScene();
-                audio->Synchronize(scene, *context.audio_output);
+                // 作るのも消すのも、部品を回る外で行う。待ちは、Time Scale に関わらない時間で減らす。
+                audio->CreateClipEntities(scene);
+                audio->Synchronize(scene, *context.audio_output, context.time.unscaled_delta_seconds);
+                audio->DestroyFinishedClipEntities(scene);
             }
         }
         // 音は Time Scale に関わらず進める。

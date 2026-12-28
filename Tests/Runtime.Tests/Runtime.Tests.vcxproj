@@ -433,6 +433,7 @@
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\AudioSystemTests.cpp" />
+    <ClCompile Include="Scene\AudioPlaybackTests.cpp" />
     <ClCompile Include="Scene\AudioSceneSwitchTests.cpp" />
     <ClCompile Include="Runtime\AudioDeviceOptionTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />

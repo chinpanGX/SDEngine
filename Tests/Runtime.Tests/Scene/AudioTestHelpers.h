@@ -41,7 +41,8 @@ namespace SDEngine::Tests
         return std::abs(actual - expected) <= tolerance;
     }
 
-    // 決まった波形を返す。loading_frames は、Loading を返す残りの回数（行は、待つあいだフレームに 1 回引く）。
+    // 決まった波形を返す。loading_frames は、Loading を返す残りのフレーム数。同じフレームに何度引いても減らない。
+    // フレームを進めるたびに AdvanceFrame を呼ぶ。
     class FakeAudioClipProvider final : public Scene::IAudioClipProvider
     {
       public:
@@ -70,7 +71,6 @@ namespace SDEngine::Tests
                 }
                 if (entry.loading_frames > 0)
                 {
-                    --entry.loading_frames;
                     return Scene::AudioClipLookup{Scene::AudioClipState::Loading, nullptr};
                 }
                 if (entry.clip == nullptr)
@@ -80,6 +80,17 @@ namespace SDEngine::Tests
                 return Scene::AudioClipLookup{Scene::AudioClipState::Ready, entry.clip};
             }
             return Scene::AudioClipLookup{Scene::AudioClipState::Failed, nullptr};
+        }
+
+        void AdvanceFrame()
+        {
+            for (Entry& entry : this->entries)
+            {
+                if (entry.loading_frames > 0)
+                {
+                    --entry.loading_frames;
+                }
+            }
         }
 
       private:
@@ -195,6 +206,7 @@ namespace SDEngine::Tests
             {
                 this->scheduler.BeginFrame();
                 this->runner->Run(this->GetScene(), advance, AUDIO_FRAME_SECONDS);
+                this->provider.AdvanceFrame();
             }
         }
 

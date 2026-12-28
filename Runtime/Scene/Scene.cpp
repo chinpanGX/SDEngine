@@ -54,7 +54,7 @@ namespace SDEngine::Scene
     {
         if (this->audio_scene == nullptr)
         {
-            this->audio_scene = std::make_unique<AudioScene>();
+            this->audio_scene = std::make_unique<AudioScene>(*this);
         }
         return *this->audio_scene;
     }

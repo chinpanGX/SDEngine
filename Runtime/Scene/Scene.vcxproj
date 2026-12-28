@@ -190,6 +190,7 @@
     <ClCompile Include="Audio\AudioOutput.cpp" />
     <ClInclude Include="Audio\AudioScene.h" />
     <ClCompile Include="Audio\AudioScene.cpp" />
+    <ClCompile Include="Audio\AudioPlayback.cpp" />
     <ClInclude Include="Audio\AudioSource.h" />
     <ClCompile Include="Audio\AudioSource.cpp" />
     <ClInclude Include="Audio\AudioSystem.h" />
