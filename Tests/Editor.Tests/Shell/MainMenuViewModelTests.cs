@@ -26,7 +26,7 @@ public sealed class MainMenuViewModelTests
 
         var create = Assert.Single(assets.Children);
         Assert.Equal("Create", create.Header);
-        Assert.Equal(["Scene", "Volume Profile", "Material", "Script", "Input Manager", "Physics Manager", "Physics Material", "Animator Controller", "Editor Build Settings", "Project Settings"], create.Children.Select(item => item.Header));
+        Assert.Equal(["Scene", "Volume Profile", "Material", "Script", "Input Manager", "Physics Manager", "Physics Material", "Animator Controller", "Project Settings", "Editor Build Settings"], create.Children.Select(item => item.Header));
         Assert.Equal(["Component", "System"], create.Children.Single(item => item.Header == "Script").Children.Select(item => item.Header));
     }
 

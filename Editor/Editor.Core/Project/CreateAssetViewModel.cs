@@ -44,8 +44,8 @@ public sealed class CreateAssetViewModel
         new(AssetKind.PhysicsManager, "Physics Manager"),
         new(AssetKind.PhysicsMaterial, "Physics Material"),
         new(AssetKind.AnimatorController, "Animator Controller"),
-        new(AssetKind.EditorBuildSettings, "Editor Build Settings"),
         new(AssetKind.ProjectSettings, "Project Settings"),
+        new(AssetKind.EditorBuildSettings, "Editor Build Settings"),
     ];
 
     /// <summary><see cref="AllItems"/> と同じ。</summary>
