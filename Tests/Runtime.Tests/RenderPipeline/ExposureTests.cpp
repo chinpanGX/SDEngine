@@ -36,7 +36,7 @@ namespace
     }
 }
 
-TEST_CASE("EV100 and exposure follow the HDRP formula for known values")
+TEST_CASE("EV100 and exposure follow the Frostbite course notes formula for known values")
 {
     using namespace SDEngine::RenderPipeline;
     CHECK(ComputeEv100(16.0f, 0.01f, 100.0f) == doctest::Approx(std::log2(16.0f * 16.0f / 0.01f)));

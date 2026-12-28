@@ -1,7 +1,9 @@
-// 環境光の参照（FR-RND-05）。環境キューブ（RenderPipeline/AtmosphereLuts.h の EnvironmentSizes）の並びと、
+// 環境光の参照。環境キューブ（RenderPipeline/AtmosphereLuts.h の EnvironmentSizes）の並びと、
 // そこから作った SH9、GGX のプリフィルタ、DFG の LUT を、UAV の番号から引く。
-// 参考: Karis 2013 "Real Shading in Unreal Engine 4"（split-sum）、Fdez-Aguera 2019（マルチスキャッタリング補償）、
-// HDRP の Lit/Lighting（環境ライティング）。
+// 鏡面をプリフィルタと DFG の 2 つの表に分ける考え方の出典: Karis 2013 "Real Shading in Unreal Engine 4" の
+// split sum approximation。DFG の (A, B) の使い方（マルチスキャッタリング補償）は Brdf.hlsli にある。
+// このファイルの中身（half の詰め方、キューブの画素の番号、mip の並び、プローブの選び方、表の引き方）は、
+// バッファの並びに合わせた自前の設計（出典のコードは無い）。
 #ifndef ENVIRONMENT_IBL_HLSLI
 #define ENVIRONMENT_IBL_HLSLI
 

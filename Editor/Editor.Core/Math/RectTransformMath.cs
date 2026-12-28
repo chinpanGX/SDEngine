@@ -10,7 +10,7 @@ public readonly record struct RectTransformValues(
 public readonly record struct RectOffsets(float Left, float Right, float Top, float Bottom);
 
 /// <summary>
-/// Rect Transform の値の計算。式は Unity と同じ。parent は親の四角の大きさ。
+/// Rect Transform の値の計算。項目の意味と結果の値を、Unity の Rect Transform に合わせる。parent は親の四角の大きさ。
 /// 割り算を使わないので、親の大きさが 0 でも結果は有限になる。
 /// </summary>
 public static class RectTransformMath

@@ -198,8 +198,8 @@ namespace
     }
 }
 
-// URP の ColorUtils.PrepareLiftGammaGain と PrepareShadowsMidtonesHighlights の値（手で計算した値）。
-TEST_CASE("LGG and SMH parameters follow the URP preparation")
+// Lift、Gamma、Gain と Shadows、Midtones、Highlights のトラックボールの値から作る係数（手で計算した値）。
+TEST_CASE("LGG and SMH parameters follow the trackball preparation")
 {
     VolumeProfile profile;
     auto& lgg = profile.Add<LiftGammaGain>();

@@ -144,7 +144,7 @@ TEST_CASE("LensEffectsActive: Dirt が引けない（SRV が 0）とき、Dirt �
     CHECK((uber.flags & UBER_FLAG_BLOOM_DIRT) != 0);
 }
 
-TEST_CASE("LensEffectsActive: Bloom の段の数は URP と同じ求め方で、Max Iterations が上限")
+TEST_CASE("LensEffectsActive: Bloom の段の数は長い辺の 2 進の桁数から決まり、Max Iterations が上限")
 {
     const LensStackFixture fixture([](VolumeProfile& profile) { Set(profile.Add<Bloom>().intensity, 1.0f); });
     // Half: 1920x1080 → 960 の log2 から 1 を引いた 8 を、Max Iterations の 6 で止める。64x64 → 32 から 4。

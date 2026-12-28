@@ -1,7 +1,7 @@
 // Motion Vectors の確認表示。向きを色相（+x が赤）、長さ（UV の単位）を明るさで出す。動かない画素は黒。
 // ポストプロセスのあとに、出力の矩形（ビューポート）へ書く。
-// 色の付け方は URP の Rendering Debugger の Motion Vectors の表示に合わせたつもりだが、
-// URP のソースで確かめていない（版と取得日の記録なし。確かめたらここに書く）。
+// 向きは 1 周で元に戻る量なので、同じく 1 周で元に戻る色相に写す。
+// URP の Rendering Debugger の表示と同じかは、確かめていない。
 //
 // ルート定数: 0 Motion Vectors の SRV  1 幅  2 高さ  3 sRGB に符号化するか
 
@@ -24,7 +24,8 @@ float3 LinearToSrgb(float3 c)
     return lerp(1.055f * pow(max(c, 0.0f), 1.0f / 2.4f) - 0.055f, c * 12.92f, step(c, 0.0031308f));
 }
 
-// 彩度 1 の HSV から RGB へ。
+// 彩度 1 の HSV から RGB へ。色相を 6 倍すると、各チャンネルは、傾き 1 の台形（0 と 1 で切った |x - 3| - 1）を
+// 1/3 周ずつずらした形になる。
 float3 HueToRgb(float hue, float value)
 {
     float3 k = frac(hue + float3(1.0f, 2.0f / 3.0f, 1.0f / 3.0f)) * 6.0f - 3.0f;

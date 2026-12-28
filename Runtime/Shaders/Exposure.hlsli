@@ -2,13 +2,15 @@
 #ifndef SDENGINE_EXPOSURE_HLSLI
 #define SDENGINE_EXPOSURE_HLSLI
 
-// EV100 = log2(N^2 / t * 100 / S)（HDRP と Frostbite の式）。
+// EV100 = log2(N^2 / t * 100 / S)。絞り N、シャッター速度 t、ISO S。EV の定義（log2(N^2 / t)）を ISO 100 に直した式。
+// この式と、下の露出係数、輝度から EV への式（校正定数 K = 12.5）の出典: Lagarde と de Rousiers 2014
+// "Moving Frostbite to Physically Based Rendering 3.0"（SIGGRAPH 2014 のコースノート）の 5.1 節。
 float ComputeEv100(float aperture, float shutter_speed, float iso)
 {
     return log2(aperture * aperture / shutter_speed * 100.0f / iso);
 }
 
-// 露出係数 = 1 / (1.2 * 2^EV100)。
+// 露出係数 = 1 / (1.2 * 2^EV100)。センサーが飽和する輝度（1.2 * 2^EV100）を 1 に写す。
 float ComputeExposureFromEv100(float ev100)
 {
     return 1.0f / (1.2f * exp2(ev100));
@@ -28,6 +30,7 @@ static const uint EXPOSURE_OFFSET_TARGET_EV = 20;   // float 適応の目標の 
 static const uint EXPOSURE_OFFSET_BINS = 32;        // uint x 128
 static const uint EXPOSURE_OFFSET_DISPLAY_BINS = 544; // uint x 128 0 に戻す前のビンの写し（ヒストグラムの表示が読む）
 
+// EV100 = log2(L * 100 / K)、K = 12.5 なので L * 8。
 float ComputeEvFromLuminance(float luminance)
 {
     return log2(luminance * 8.0f);
