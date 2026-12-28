@@ -297,6 +297,35 @@ TEST_CASE("ParticleControl: moving while paused leaves no trail")
     }
 }
 
+TEST_CASE("ParticleControl: moving after stop leaves no trail")
+{
+    ParticleSystem system = MakeSystem();
+    system.simulation_space = ParticleSimulationSpace::World;
+    system.rate_over_distance = MakeConstant(2.0f);
+    // 粒を残す Stop は、粒が残るあいだ再生中のままなので、すぐ全部消す Stop と分けて確かめる。
+    for (const bool is_clear : {false, true})
+    {
+        CAPTURE(is_clear);
+        ControlFixture fixture(system);
+        fixture.RunFrames(FRAMES_PER_SECOND);
+        REQUIRE(fixture.control.GetParticleCount() == 9);
+        const size_t kept = is_clear ? 0 : 9;
+        fixture.control.Stop(ALL, is_clear ? CLEAR : ParticleStopMode::StopEmitting);
+        fixture.entity.Get<Transform>().local_position.x += 10.0f;
+        fixture.control.Play();
+        fixture.Run();
+        CHECK(fixture.control.GetParticleCount() == kept);
+        fixture.RunFrames(FRAMES_PER_SECOND - 1);
+        const std::vector<Particle> particles = fixture.Now();
+        REQUIRE(particles.size() == kept + 9);
+        for (size_t i = 0; i < particles.size(); ++i)
+        {
+            CAPTURE(i);
+            CHECK(IsNear(particles[i].position.x, i < kept ? 0.0f : 10.0f));
+        }
+    }
+}
+
 TEST_CASE("ParticleControl: the scale changes while paused")
 {
     ControlFixture fixture(MakeSystem());

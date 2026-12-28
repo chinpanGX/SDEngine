@@ -113,6 +113,11 @@ namespace SDEngine::Scene
             }
             instance.simulation.Restart();
             instance.is_stop_action_pending = true;
+            // 出すのをやめたあとも、粒が残るあいだは再生中のまま。そのあいだに動いた道にも、粒を並べない。
+            if (!is_emitting)
+            {
+                instance.has_previous_world = false;
+            }
             EnterPlaying(instance);
         }
 
