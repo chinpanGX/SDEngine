@@ -541,6 +541,7 @@
     <ClCompile Include="Scene\TimeOfDaySystemTests.cpp" />
     <ClCompile Include="Scene\FixedTimeOfDayTests.cpp" />
     <ClCompile Include="Scene\NamedFieldAccessTests.cpp" />
+    <ClCompile Include="Scene\ParticleSystemComponentTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\ColliderGizmoExtractTests.cpp" />

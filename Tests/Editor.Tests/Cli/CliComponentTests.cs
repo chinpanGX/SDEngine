@@ -69,6 +69,26 @@ public sealed class CliComponentTests
     }
 
     [Fact]
+    public void AddComponentAddsTheRendererWithTheParticleSystem()
+    {
+        using var host = new CliTestHost();
+        var path = CopySource(host, Scene("inspector_lights.scene"));
+
+        var first = host.Run("add-component", path, PointLightId, "ParticleSystem");
+        Assert.True(first.ExitCode == 0, first.Error);
+        var entity = Load(path).Find(Id(PointLightId))!;
+        Assert.NotNull(entity.FindComponent("ParticleSystem"));
+        Assert.NotNull(entity.FindComponent("ParticleSystemRenderer"));
+
+        // Inspector の Add Component と同じ動き。一緒に付いた Renderer は、もう足せない。
+        var saved = File.ReadAllText(path);
+        var second = host.Run("add-component", path, PointLightId, "ParticleSystemRenderer");
+        Assert.NotEqual(0, second.ExitCode);
+        Assert.Contains("すでにある", second.Error);
+        Assert.Equal(saved, File.ReadAllText(path));
+    }
+
+    [Fact]
     public void RemoveComponentMatchesCommand()
     {
         using var host = new CliTestHost();

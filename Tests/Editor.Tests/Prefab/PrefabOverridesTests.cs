@@ -212,6 +212,31 @@ public sealed class PrefabOverridesTests
     }
 
     [Fact]
+    public void AddingAParticleSystem_OnAnInstance_RecordsBoth()
+    {
+        string[] types = ["ParticleSystem", "ParticleSystemRenderer"];
+        using var ctx = PrefabTestContext.WithInstance("Box");
+        var id = ctx.Entity("Box").Id;
+        var before = ctx.Instance("Box").AddedComponents.ToList();
+
+        ctx.Undo.Execute(new AddComponentCommand(ctx.Scene, id, PrefabTestContext.Schema, "ParticleSystem"));
+
+        Assert.All(types, type => Assert.True(PrefabOverrides.IsAddedComponent(ctx.Entity("Box"), type), type));
+        // 両方を記録していないと、保存で Renderer が消える。
+        var loaded = ctx.Reload().Single(entity => PrefabTestContext.NameOf(entity) == "Box");
+        Assert.All(types, type => Assert.NotNull(loaded.FindComponent(type)));
+
+        ctx.Undo.Undo();
+        Assert.All(types, type => Assert.Null(ctx.Entity("Box").FindComponent(type)));
+        Assert.All(types, type => Assert.False(PrefabOverrides.IsAddedComponent(ctx.Entity("Box"), type), type));
+        Assert.Equal(before, ctx.Instance("Box").AddedComponents);
+
+        ctx.Undo.Redo();
+        Assert.All(types, type => Assert.NotNull(ctx.Entity("Box").FindComponent(type)));
+        Assert.All(types, type => Assert.True(PrefabOverrides.IsAddedComponent(ctx.Entity("Box"), type), type));
+    }
+
+    [Fact]
     public void AddingAComponent_IsRecorded_AndSurvivesSaveAndLoad()
     {
         using var ctx = PrefabTestContext.WithInstance("Box");
