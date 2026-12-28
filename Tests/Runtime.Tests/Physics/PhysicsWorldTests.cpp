@@ -420,6 +420,23 @@ TEST_CASE("physics world: moving boxes do not allocate")
     CHECK(gap_change_count >= 10);
 }
 
+TEST_CASE("physics world: the first steps do not allocate")
+{
+    PhysicsWorld world{PhysicsWorldDesc{}};
+    const auto boxes = AddStackedBoxes(world);
+    static_cast<void>(boxes);
+
+    // 慣らしの刻みを置かない。固定の刻みは、描くフレームよりまれに来るので、最初の刻みも毎フレームの処理に入る。
+    const uint64_t before = SDEngine::Tests::GetThreadAllocationCount();
+    StepTimes(world, 10);
+    const uint64_t after = SDEngine::Tests::GetThreadAllocationCount();
+
+    INFO("allocations in the first 10 steps: " << (after - before));
+#ifdef NDEBUG
+    CHECK(after - before == 0);
+#endif
+}
+
 TEST_CASE("physics world: library allocations are counted")
 {
     PhysicsWorld world{PhysicsWorldDesc{}};

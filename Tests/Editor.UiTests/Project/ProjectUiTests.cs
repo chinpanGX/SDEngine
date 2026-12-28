@@ -43,7 +43,13 @@ public class ProjectUiTests
         // 木でフォルダを選ぶと、一覧がその中身になり、アセットの種類ごとのアイコンが出る。
         scenes.Patterns.SelectionItem.Pattern.Select();
         var sceneIcons = ItemIcons(list, icons => icons.Contains("Scene"));
-        Assert.Equal(["Material", "PhysicsMaterial", "PhysicsMaterial", "Scene", "Scene", "Scene", "VolumeProfile"], sceneIcons.Order());
+        Assert.Equal(
+            [
+                "Material", "PhysicsMaterial", "PhysicsMaterial",
+                "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene",
+                "VolumeProfile",
+            ],
+            sceneIcons.Order());
         editor.CloseNormally();
     }
 
