@@ -138,7 +138,12 @@ namespace SDEngine::Asset
             }
             std::vector<cgltf_uint> joint_values(vertex_count * 4);
             std::vector<float> weight_values(vertex_count * 4);
-            cgltf_accessor_unpack_indices(joints, joint_values.data(), sizeof(cgltf_uint), joint_values.size());
+            // cgltf_accessor_unpack_indices は、要素ごとに先頭の成分 1 つしか読まない（SCALAR 用）。
+            // VEC4 の JOINTS_0 に使うと、2 番目以降の番号が欠ける。そのため、要素ごとに 4 成分を読む。
+            for (size_t i = 0; i < vertex_count; ++i)
+            {
+                cgltf_accessor_read_uint(joints, i, joint_values.data() + i * 4, 4);
+            }
             cgltf_accessor_unpack_floats(weights, weight_values.data(), weight_values.size());
             primitive.skin_vertices.resize(vertex_count);
             for (size_t i = 0; i < vertex_count; ++i)
