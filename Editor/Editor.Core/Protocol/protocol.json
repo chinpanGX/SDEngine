@@ -1,5 +1,5 @@
 {
-  "protocolHash": "2618e23587ee4d87",
+  "protocolHash": "97a1178b51ce0c26",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -2070,6 +2070,18 @@
       ],
       "kind": "cmd",
       "type": "SetFields"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "path"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetPlayScene"
     },
     {
       "fields": [

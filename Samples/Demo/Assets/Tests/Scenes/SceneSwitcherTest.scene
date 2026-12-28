@@ -1,0 +1,96 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &-7897914375162272429
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 97e4bdc1a27345fe9264f8b882006553
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2056794596712116043}
+  - component: {fileID: -2484356118921716364}
+--- !u!4 &2056794596712116043
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7897914375162272429}
+  m_LocalPosition: {x: 0, y: 1, z: -10}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &-2484356118921716364
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7897914375162272429}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.3
+  m_FarClipPlane: 1000
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 0
+  m_Antialiasing: 1
+--- !u!1 &-8161280377693006635
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 7dd22fd1f299406c8ebd4ebc9f3e14d5
+  m_Name: "First"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2404318151675133315}
+  - component: {fileID: -4606190751736422107}
+--- !u!4 &2404318151675133315
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -8161280377693006635}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &-4606190751736422107
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -8161280377693006635}
+  m_Script: {fileID: 11500000, guid: 42753b270d564a9c88949d837d2ec52e, type: 3}
+  m_NextScene: ""
+  m_WaitSeconds: 0
+--- !u!1 &-5771534578069254718
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 99717ba6202041cdafe763e1514c4dc2
+  m_Name: "Second"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4094713476801793871}
+  - component: {fileID: 8532498822120970597}
+--- !u!4 &4094713476801793871
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5771534578069254718}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &8532498822120970597
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5771534578069254718}
+  m_Script: {fileID: 11500000, guid: 42753b270d564a9c88949d837d2ec52e, type: 3}
+  m_NextScene: ""
+  m_WaitSeconds: 0

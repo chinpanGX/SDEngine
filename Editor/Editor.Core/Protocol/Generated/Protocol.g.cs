@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "2618e23587ee4d87";
+    public const string ProtocolHash = "97a1178b51ce0c26";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -1255,6 +1255,15 @@ public sealed record SetFields
 
     [JsonPropertyName("fields")]
     public JsonNode? Fields { get; init; }
+}
+
+public sealed record SetPlayScene
+{
+    public const string MessageType = "SetPlayScene";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("path")]
+    public string Path { get; init; } = "";
 }
 
 public sealed record SetPlayState

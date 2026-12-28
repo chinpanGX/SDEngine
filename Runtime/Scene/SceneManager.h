@@ -47,6 +47,14 @@ namespace SDEngine::Scene
         SceneInfo scene;
     };
 
+    enum class StartSceneContents : uint8_t
+    {
+        // 読み直しは、いつもファイルから。
+        File,
+        // 再生を始めたときの Scene の中身を使う。
+        Captured,
+    };
+
     struct SceneManagerSources
     {
         SceneTextSource scenes;
@@ -81,7 +89,12 @@ namespace SDEngine::Scene
         // ランタイムが使う。
         void SetSources(SceneManagerSources sources);
         // 再生を始めたときのシーン。SetSources のあとに呼ぶ（一覧から番号を引くため）。
-        void SetStartScene(std::string path);
+        // Captured は、エディタの再生で使う。保存していない変更を、読み直しで失わないため。
+        void SetStartScene(std::string path, StartSceneContents contents = StartSceneContents::File);
+        // 今の scene で、1 回でも切り替えたか。全体送りで Scene が替わると偽に戻る。
+        [[nodiscard]] bool HasSwitched(const Scene& scene) const noexcept;
+        // 全体送りで作った Scene が、次のフレームの入れ替えを待っているか。SyncReceiver が毎フレーム渡す。既定は偽。
+        void SetScenePending(bool is_pending) noexcept;
         // SystemRunner が、フレームの先頭で、どのシステムよりも先に呼ぶ。
         // 読めないシーンは、エラーをログに出して、今のシーンを変えない。std::bad_alloc だけは外へ投げる。
         void BeginFrame(Scene& scene, const FrameAdvance& advance);
@@ -97,6 +110,7 @@ namespace SDEngine::Scene
 
         void MarkPendingPersistent(Scene& scene);
         void Switch(Scene& scene, const Request& request);
+        void CaptureStartScene(Scene& scene);
         [[nodiscard]] std::optional<Asset::SceneFileData> ReadScene(std::string_view path) const;
         [[nodiscard]] bool Build(Scene& scene, const Asset::SceneFileData& file, std::string_view path) const;
         // 切り替えで消さない印のある根は残す。
@@ -116,5 +130,12 @@ namespace SDEngine::Scene
         uint32_t load_count = 0;
         uint32_t switch_count = 0;
         bool is_playing = false;
+        StartSceneContents start_contents = StartSceneContents::File;
+        // 再生を始めたときの、最初のシーンの YAML。取っていなければ空。
+        std::string start_text;
+        // 再生を始めたあと、まだ中身を取っていない。
+        bool needs_capture = false;
+        bool is_scene_pending = false;
+        bool has_switched = false;
     };
 }

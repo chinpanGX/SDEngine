@@ -227,6 +227,16 @@ namespace SDEngine::EditorLink
         bool step_frame = false;
     };
 
+    // 編集中のシーンのパス（制御のコマンド。seq は付けない）。停止から再生にする SetPlayState の直前に送る。
+    // ランタイムは、このシーンを読み直すときに、ファイルではなく、再生を始めたときの中身を使う。
+    struct SetPlayScene
+    {
+        static constexpr std::string_view TYPE_NAME = "SetPlayScene";
+
+        // プロジェクトの根からの / 区切り。保存していないシーンは空。
+        std::string path;
+    };
+
     // Time Scale（制御のコマンドなので最新が勝ち、seq は付けない）。システムに渡す経過時間全体に掛ける。
     // 0〜4 への丸めはエディタが行い、ランタイムは受け取った値をそのまま使う。
     struct SetTimeScale

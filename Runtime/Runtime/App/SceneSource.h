@@ -5,12 +5,14 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
 
 #include "Runtime/CommandLine.h"
 #include "Runtime/PhysicsMaterialLibrary.h"
+#include "Runtime/VolumeProfileFiles.h"
 #include "Core/Result.h"
 #include "Asset/AssetRegistry.h"
 #include "Asset/Font/FontLibrary.h"
@@ -117,7 +119,11 @@ namespace SDEngine::App
     // GraphicsContext より後ろに置く。
     struct SceneRender
     {
-        explicit SceneRender(EditorLink::SyncReceiver& receiver) : document_edit_handler_reset{receiver}
+        // project_root は、プロジェクトが無ければ空のパス。registry は、このオブジェクトより長く残す。
+        SceneRender(EditorLink::SyncReceiver& receiver, const Asset::AssetRegistry& registry,
+                    std::filesystem::path project_root)
+            : volume_profile_files(registry, std::move(project_root), "エディタの再生: "),
+              document_edit_handler_reset{receiver}
         {
         }
 
@@ -133,6 +139,8 @@ namespace SDEngine::App
         std::optional<SceneView> scene_view;
         MaterialLightingPanelReset material_lighting_panel_reset;
         std::vector<PendingMaterialEdit> pending_material_edits;
+        // 描画データの取り出しが引くので、extract_reset より前に宣言して、引く関数を外したあとに壊す。
+        VolumeProfileFiles volume_profile_files;
         DocumentEditHandlerReset document_edit_handler_reset;
         ExtractContextReset extract_reset;
     };

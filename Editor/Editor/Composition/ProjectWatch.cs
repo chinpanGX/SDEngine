@@ -4,6 +4,7 @@ using System.Windows;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Console;
+using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Playback;
@@ -29,7 +30,7 @@ internal sealed class ProjectWatch
     /// <param name="uiContext">ファイルの変更の知らせを UI のスレッドへ戻すための文脈。</param>
     public ProjectWatch(
         Window window, string projectRoot, string? engineSourceRoot, AssetDatabase database, AssetServices assets, ProjectServices project,
-        SaveService saveService, PrefabStage? prefabStage, HierarchyViewModel hierarchy, SyncSession sync, PlaybackViewModel playback,
+        SaveService saveService, SceneDocument scene, PrefabStage? prefabStage, HierarchyViewModel hierarchy, SyncSession sync, PlaybackViewModel playback,
         RuntimeConnectionManager connection, ConsoleViewModel console, UndoStack undo, LogStore logs, SynchronizationContext uiContext)
     {
         // ファイル監視とホットリロード:Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
@@ -75,6 +76,8 @@ internal sealed class ProjectWatch
             new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(engineSourceRoot),
             new ScriptSchemaGenerator(Path.Combine(AppContext.BaseDirectory, "Runtime.exe"))).Build(projectDir));
         ScriptBuild.BuildCompleted += result => console.ApplyBuildResult(result, projectRoot);
+        // Prefab を開いているあいだは、ドキュメントのパスが Prefab のファイルになるので、送らない。
+        playback.SendPlaySceneFrom(() => PlayScenePath.Resolve(projectRoot, scene.FilePath, prefabStage?.IsOpen == true));
         playback.BlockPlayWhile(() => ScriptBuild.HasBuildFailed, message => logs.AddEditorEntry(LogLevel.Error, message));
         // ランタイムは起動のときにだけスクリプトの DLL を読むので、ビルドが通ったら起動し直す。一時停止も再生中として待つ。
         var scriptRestart = new ScriptRestartPolicy(

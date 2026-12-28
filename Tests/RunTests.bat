@@ -471,6 +471,10 @@ rem A packaged game folder starts as a player and plays its first scene (FR-AID-
 >> "%LOG%" echo ===== L1 player build =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-PlayerBuild.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L1 packaged Runtime.exe plays the first scene as a player"
+rem The title and stage sample scenes pass validate and switch in order for 300 frames without any warning or error.
+>> "%LOG%" echo ===== L2 demo scenes =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-DemoScenes.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L2 title and stage sample scenes switch in order without warnings"
 goto :runtimedone
 :skipruntime
 >> "%OUT%" echo [SKIP] L1 Runtime.exe startup - Runtime.exe build failed

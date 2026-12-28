@@ -204,6 +204,9 @@ try {
     Invoke-Cli rename Assets/Scenes/switch_from.scene $switcher 'SwitchTo:switch_to' | Out-Null
     Invoke-Cli asset create scene Assets/Scenes --name switch_to | Out-Null
     Invoke-Cli create Assets/Scenes/switch_to.scene Sphere | Out-Null
+    # 書き出すシーンの一覧。build player が player.json に写す。最初のシーンの main を最後に置き、並びが保たれることも分かる。
+    $listed = 'switch_from', 'switch_to', 'main' | ForEach-Object { "Assets/Scenes/$_.scene" }
+    foreach ($scene in $listed) { Invoke-Cli buildscene add $scene | Out-Null }
 
     # 再生中だけ動くシステム。シーンを読んだこと、アニメーションの提供者があること、音を読めたこと、
     # キーが届いたことをログに書く。
@@ -377,6 +380,11 @@ namespace PlayerCheckTests
 
     New-PlayerPackage
     Assert-PackageContents
+    # あとの確かめが player.json を書き換えるので、build player が書いた中身を控える。
+    $playerConfig = Get-Content (Join-Path $package 'player.json') -Raw | ConvertFrom-Json
+    if ($playerConfig.startScene -cne 'Assets/Scenes/main.scene' -or ($playerConfig.scenes -join ', ') -cne ($listed -join ', ')) {
+        throw "player.json の中身が違う: $($playerConfig | ConvertTo-Json -Compress)"
+    }
     # 開発機では、元のフォルダの Resources/ を読むので、写し漏れは起動だけでは見つからない。
     if (-not (Test-Path (Join-Path $package 'Assets\Audio\sine440_mono.ogg'))) {
         throw '一式に Assets\Audio\sine440_mono.ogg が無い'
@@ -474,16 +482,13 @@ namespace PlayerCheckTests
     Assert-LineCount 'input' $lines $FOUND_AUDIO 1
     Assert-LineCount 'input' $lines $AUDIO_LOAD_ERROR 0
 
-    # シーンの切り替え。一覧を一式を作ったあとに足すのは、build player の結果を変えないため。
-    Invoke-Cli buildscene add Assets/Scenes/switch_from.scene | Out-Null
-    Invoke-Cli buildscene add Assets/Scenes/switch_to.scene | Out-Null
-    Copy-Item (Join-Path $project 'Assets\Settings\EditorBuildSettings.asset*') (Join-Path $package 'Assets\Settings')
-    Set-PlayerJson (@{
-            startScene = 'Assets/Scenes/switch_from.scene'
-            scenes     = @('Assets/Scenes/switch_from.scene', 'Assets/Scenes/switch_to.scene')
-        } | ConvertTo-Json -Compress)
+    # シーンの切り替え。build player が書いた scenes だけで引けるように、一覧のアセットを消す。
+    Remove-Item (Join-Path $package 'Assets\Settings\EditorBuildSettings.asset')
+    $playerConfig.startScene = 'Assets/Scenes/switch_from.scene'
+    Set-PlayerJson ($playerConfig | ConvertTo-Json -Compress)
     $lines = Invoke-Player 'switch' 0
     Assert-LineCount 'switch' $lines $SWITCHED 1
+    Assert-LineCount 'switch' $lines '[ERROR]' 0
 
     # 切り替えた直後の絵が、切り替える先のシーンから始めた絵と同じか。開発用の Runtime.exe を、窓なしで動かす。
     $devRuntime = Join-Path $BinDir 'Runtime.exe'
