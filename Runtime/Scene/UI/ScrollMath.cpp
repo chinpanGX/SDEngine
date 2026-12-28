@@ -11,7 +11,8 @@ namespace SDEngine::Scene
         // 丸めの差で動き続けないように、これ以下のすき間は合っているとみなす。
         constexpr float GAP_TOLERANCE = 0.001f;
         // 引くほど重くなる度合い。Unity の Scroll Rect（Elastic）で、引いた量と見える量を測り（枠は 100、200、400。
-        // 引いた量は枠の 5 倍まで）、RubberDelta の式の係数を逆に求めると、どの組も 0.55 になった。
+        // 引いた量は枠の 5 倍まで）、RubberDelta の式の係数を逆に求めると、引いた量が 0 でない 120 組の全部で 0.55
+        // になった。
         constexpr float RUBBER_STIFFNESS = 0.55f;
         constexpr float MIN_SMOOTH_TIME = 0.0001f;
     }

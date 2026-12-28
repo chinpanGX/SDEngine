@@ -8,8 +8,8 @@ namespace SDEngine::Scene
 {
     namespace
     {
-        // 割り切れる長さが、float の誤差で 1 つ少なく数えられないようにする余裕。Unity で測ると、ちょうど入る幅から
-        // 0.0005 足りない幅ではまだ入り、0.002 足りない幅では入らない。そのあいだの値にした。
+        // 割り切れる長さが、float の誤差で 1 つ少なく数えられないようにする余裕。Unity で、ちょうど入る幅から
+        // 0.0005 狭いと入り、0.002 狭いと入らないことを測った。そのあいだの値。
         constexpr float COUNT_TOLERANCE = 0.001f;
 
         float Finite(float value) noexcept
@@ -88,10 +88,8 @@ namespace SDEngine::Scene
         }
 
         // Fixed の数だけ行（Vertical なら列）を作るために、後ろから 1 つずつの行へ分ける子の数。前の子は per_line
-        // ずつ詰める。数え方は、Unity で測った配置から決めた（分ける子がある 1456 組の全部で、位置が合う）。
-        // 測った配置では、詰めた最後の行が埋まっていないときに、分けた子の手前に空の行が残る組がある。
-        // 例: 子が 34、Fixed が 11、1 行に 4 つのとき、8 行を詰め、1 行を空けて、最後の 2 つを 1 つずつ置く。
-        // そのため、最後の行が埋まっているものとして数える。
+        // ずつ詰め、分けた子は最後の行から順に置く。規則は、Unity で測った配置を、足りない行の数、1 行の数、
+        // 子を 1 行の数で割った余りごとにまとめた表から求めた。
         uint32_t CountSplitChildren(uint32_t child_count, uint32_t fixed_count, uint32_t per_line) noexcept
         {
             const uint32_t packed_lines = LinesNeeded(child_count, per_line);
@@ -99,16 +97,19 @@ namespace SDEngine::Scene
             {
                 return 0;
             }
-            // 分けた子は、1 つで 1 行を増やす。ただし per_line 個を分けると、詰めた行が 1 つ空いて、増えた分が 1
+            const uint32_t missing_lines = fixed_count - packed_lines;
+            // 余りが 0 の組: 1 つ分けると 1 行増える。per_line 個を分けると、詰めた行が 1 つ空いて、増えた分が 1
             // つ減る。 そのため、per_line - 1 行を増やすごとに、1 つ余分に分ける。 ここに来るのは per_line が 2
             // 以上のときだけなので、0 では割らない。
-            const uint32_t missing_lines = fixed_count - packed_lines;
             uint32_t split = missing_lines + missing_lines / (per_line - 1);
-            // 最後の行に 1 つだけある子は、分けても行が増えない。
+            // 余りが 1 の組: 余りが 0 の組より 1 つ多い。最後の行に 1 つだけある子は、分けても行が増えない。
             if (child_count % per_line == 1)
             {
                 ++split;
             }
+            // 余りが 2 以上の組: 分ける数は、余りが 0
+            // の組と同じ。それで行が足りない組では、分けた子の手前に空の行が残る。 例: 子が 34、Fixed が 11、1 行に 4
+            // つのとき、8 行を詰め、1 行を空けて、最後の 2 つを 1 つずつ置く。
             return split;
         }
 

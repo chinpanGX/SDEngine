@@ -21,10 +21,11 @@ namespace SDEngine::Scene
         Vector2 start;
     };
 
-    // 子の位置は、Unity 6000.6.10f1（uGUI 2.6.0）の Grid Layout Group を動かして測った位置と合う（子 0〜60、
-    // Constraint Count 1〜12）。合計も合うが、Flexible で子が無いときの Preferred の幅だけは、Unity が Min
-    // より小さい値を返すのに対して、ここでは Min 以上にする。有限でない値は、成分ごとに 0 とみなす。
-    // 合計は、Constraint が Fixed で子が無いとき、負にもなる。
+    // 子の位置と合計は、Unity 6000.6.10f1（uGUI 2.6.0）の Grid Layout Group を動かして測った値と合う（子 0〜60、
+    // Constraint Count 1〜12。列ごとの子の数は、子 0〜399、Constraint Count 1〜40）。
+    // 有限でない値は、成分ごとに 0 とみなす。合計は、Constraint が Fixed で子が無いとき、負にもなる。
+    // 合わないのは、Flexible で子が無いときの Preferred の幅だけ。Unity は Min より小さい値を返す。ここでは Min
+    // 以上にする。
     [[nodiscard]] UiAxisSizes SumGridWidth(const GridLayoutGroup& grid, uint32_t child_count) noexcept;
     [[nodiscard]] UiAxisSizes SumGridHeight(const GridLayoutGroup& grid, uint32_t child_count, float width) noexcept;
 

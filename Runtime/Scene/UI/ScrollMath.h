@@ -7,7 +7,8 @@ namespace SDEngine::Scene
 {
     // Scroll Rect と Scrollbar の計算。軸ごとに使う。Unity 6000.6.10f1（uGUI 2.6.0）を動かして測った値と合うのは、
     // 次のもの。RubberDelta、SmoothDamp（Mathf.SmoothDamp）、ComputeHandleAnchors、中身が枠以上のときの
-    // ComputeScrollbarSize、枠より小さい中身を寄せる端（CalculateScrollOverflow）。
+    // ComputeScrollbarSize。CalculateScrollOverflow は、枠より小さい中身を寄せる端が、中身の Pivot が左上のときだけ
+    // 測った値と合う。Unity は中身の Pivot の側へ寄せる（中央なら中央、右下なら右下）。ここでは、いつも左と上へ寄せる。
     // ComputeScrollbarDragValue は測っていない。つまみの中心を押した所に合わせる、ここでの設計。
 
     // 端の超え。範囲を動かして枠に合わせるための移動量で、合っていれば 0。axis は 0 が X、1 が Y。
