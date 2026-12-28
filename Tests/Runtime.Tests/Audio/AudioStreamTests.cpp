@@ -342,6 +342,7 @@ namespace
         FakeAudioDevice* const fake = device.get();
         AudioEngine engine{AudioEngineDesc{.device = std::move(device)}};
         engine.OpenDevice();
+        WaitForDeviceOpen(engine);
         const VoiceId voice = Play(engine, MakeConstantStreamingClip(0.5f));
         REQUIRE(rig.WaitUntilFull(engine, voice));
 
@@ -353,7 +354,7 @@ namespace
         // 装置が止まる。エンジンが自分で位置を進め、読み終えた波形を追い越す。
         for (uint32_t index = 0; index < 300; ++index)
         {
-            engine.Update(1.0 / 60.0);
+            UpdateAndWait(engine, 1.0 / 60.0);
         }
         const double advanced_position = engine.GetVoiceStatus(voice).position_seconds;
         CHECK(std::abs(advanced_position - 5.5) <= 0.05);
