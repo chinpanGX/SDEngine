@@ -41,7 +41,8 @@ function Get-SlotState([string]$path) {
     if (-not (Test-Path -LiteralPath (Join-Path $path '.git'))) { return $null }
     $head = (& git -C $path rev-parse --short HEAD 2>$null)
     $branch = (& git -C $path branch --show-current 2>$null)
-    $status = @(& git -C $path status --porcelain 2>$null)
+    # A plain git status takes index.lock to refresh the index, and a commit in that worktree fails while it is held.
+    $status = @(& git --no-optional-locks -C $path status --porcelain 2>$null)
     $newest = 0
     foreach ($line in $status) {
         if ($line.Length -lt 4) { continue }
