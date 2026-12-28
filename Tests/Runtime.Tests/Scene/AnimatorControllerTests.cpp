@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <memory>
 #include <numbers>
 #include <string>
@@ -372,11 +373,24 @@ TEST_CASE("animator controller: an unreadable controller changes nothing")
     }
     SUBCASE("状態が 0 個")
     {
-        ControllerProvider controllers;
-        controllers.Replace(CONTROLLER_REF, AnimatorControllerDesc{});
-        SetAnimationProvider(&controllers);
+        SDEngine::Tests::TemporaryDirectory directory;
+        std::filesystem::create_directories(directory.GetPath() / "Assets");
+        SDEngine::Tests::WriteTextFile(directory.GetPath() / "Assets" / "Empty.controller",
+                                       "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!91 &9100000\n"
+                                       "AnimatorController:\n  m_Name: Empty\n  m_AnimatorParameters: []\n"
+                                       "  m_AnimatorLayers: []\n");
+        SDEngine::Tests::WriteTextFile(
+            directory.GetPath() / "Assets" / "Empty.controller.meta",
+            "fileFormatVersion: 2\nguid: " + SDEngine::Asset::AssetGuid(CONTROLLER_REF.guid).ToString() +
+                "\nNativeFormatImporter:\n  mainObjectFileID: 9100000\n");
+        SDEngine::Asset::AssetRegistry registry;
+        registry.Scan(directory.GetPath());
+        SDEngine::AnimationLibrary library(registry, directory.GetPath());
+        SetAnimationProvider(&library);
         f.Update(10);
-        CHECK(log.warnings.empty());
+        // 警告は、ファイルを読んだときの 1 回だけ。フレームごとには出さない。
+        REQUIRE(log.warnings.size() == 1);
+        CHECK(log.warnings.front().find("状態が無い") != std::string::npos);
     }
     CHECK(SamePose(f.CapturePose(), before));
 }
