@@ -13,7 +13,8 @@ public static class BuildVerbs
     private const string VisualTestsPrefix = "Assets/VisualTests/";
 
     // 出力のフォルダにはエディタのファイルも入っている。除くものではなく写すものを並べ、新しく増えたファイルが一式に紛れないようにする。
-    private static readonly string[] s_requiredFiles = ["Runtime.exe", "SDEngine.dll"];
+    // ThirdPartyNotices.txt は、Runtime.exe に入っている外部のライブラリのライセンス文。無いまま配ると、ライセンスに反する。
+    private static readonly string[] s_requiredFiles = ["Runtime.exe", "SDEngine.dll", "ThirdPartyNotices.txt"];
     private static readonly string[] s_optionalFiles = ["dxcompiler.dll", "dxil.dll", "WinPixEventRuntime.dll"];
     private const string ShadersFolder = "Shaders/";
     private static readonly (string Folder, string Pattern)[] s_optionalFolders =

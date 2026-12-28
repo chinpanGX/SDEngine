@@ -94,6 +94,8 @@ paths:
 
 ## 足し方と、版の上げ方
 
+**足す、外す、版を変えるときは、`Tools/ThirdPartyNotices.json` も書き換える。** 配布物に入れるライセンスのまとめ（`ThirdPartyNotices.txt`）は、この一覧から作る（`Tools/New-ThirdPartyNotices.ps1`）。配るかどうか（`in`）、ライセンスのファイル、submodule のコミットを書く。漏れは `Tests/Check-ThirdPartyNotices.ps1` が見つける。
+
 **C++ の NuGet**。`.vcxproj` は、`PackageReference` に正式には対応していない。そのため、`packages.config` を使う。
 
 1. 版を 3 か所に書く: `Cpp.Packages.props`、`Runtime/Runtime/packages.config`、`Tests/Runtime.Tests/packages.config`。
