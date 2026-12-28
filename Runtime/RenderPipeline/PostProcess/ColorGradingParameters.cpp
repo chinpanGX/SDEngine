@@ -116,20 +116,49 @@ namespace SDEngine::RenderPipeline
         std::memcpy(f + COLOR_GRADING_EFFECT_HEADER_WORDS, p.curves, sizeof(p.curves));
     }
 
+    namespace
+    {
+        // ホワイトバランス。出典: keijiro/ColorSuite（af3fccf6、MIT License）の ColorSuite.cs の
+        // CalculateColorBalance、StandardIlluminantY、CIExyToLMS。
+
+        // 設定の値（-100 から 100）を、ColorSuite の色温度と色かぶりの値に直す割る数。
+        // 端の値で白色点がどこまで動くかを決める、このエンジンの値。
+        constexpr float WHITE_BALANCE_RANGE = 65.0f;
+
+        // D 系列の標準の光の色度の式（Judd ほか）を、D65 の白色点（x = 0.31271、y = 0.32902）に合わせたもの。
+        float StandardIlluminantY(float x) noexcept
+        {
+            return 2.87f * x - 3.0f * x * x - 0.27509507f;
+        }
+
+        // CIE xy の色度（Y は 1）を、CAT02 の LMS にする。
+        void CieXyToLms(float x, float y, float out_lms[3]) noexcept
+        {
+            const float big_x = x / y;
+            const float big_z = (1.0f - x - y) / y;
+            out_lms[0] = 0.7328f * big_x + 0.4296f - 0.1624f * big_z;
+            out_lms[1] = -0.7036f * big_x + 1.6975f + 0.0061f * big_z;
+            out_lms[2] = 0.0030f * big_x + 0.0136f + 0.9834f * big_z;
+        }
+    }
+
     void ComputeWhiteBalanceCoefficients(float temperature, float tint, float out_lms[3]) noexcept
     {
-        const float t1 = temperature / 65.0f;
-        const float t2 = tint / 65.0f;
-        const float x = 0.31271f - t1 * (t1 < 0.0f ? 0.1f : 0.05f);
-        const float y = (2.87f * x - 3.0f * x * x - 0.27509507f) + t2 * 0.05f;
-        const float big_x = x / y;
-        const float big_z = (1.0f - x - y) / y;
-        const float l = 0.7328f * big_x + 0.4296f - 0.1624f * big_z;
-        const float m = -0.7036f * big_x + 1.6975f + 0.0061f * big_z;
-        const float s = 0.0030f * big_x + 0.0136f + 0.9834f * big_z;
-        out_lms[0] = 0.949237f / l;
-        out_lms[1] = 1.03542f / m;
-        out_lms[2] = 1.08728f / s;
+        const float color_temperature = temperature / WHITE_BALANCE_RANGE;
+        const float color_tint = tint / WHITE_BALANCE_RANGE;
+
+        // 基準にする白色点の色度。色温度で x を動かし、色かぶりで y を動かす。
+        const float x = 0.31271f - color_temperature * (color_temperature < 0.0f ? 0.1f : 0.05f);
+        const float y = StandardIlluminantY(x) + color_tint * 0.05f;
+
+        // D65 の白の LMS を、基準の白色点の LMS で割る。
+        constexpr float D65_LMS[3] = {0.949237f, 1.03542f, 1.08728f};
+        float reference_lms[3];
+        CieXyToLms(x, y, reference_lms);
+        for (int i = 0; i < 3; ++i)
+        {
+            out_lms[i] = D65_LMS[i] / reference_lms[i];
+        }
     }
 
     ColorGradingParameters MakeColorGradingParameters(const VolumeStack& stack)

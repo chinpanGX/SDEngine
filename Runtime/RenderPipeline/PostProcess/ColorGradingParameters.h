@@ -62,7 +62,8 @@ namespace SDEngine::RenderPipeline
     void PackColorGradingEffects(const ColorGradingParameters& parameters,
                                  uint32_t out_words[COLOR_GRADING_EFFECT_WORDS]) noexcept;
 
-    // Temperature と Tint（-100 から 100）から、LMS の係数を求める（Unity の ColorBalanceToLMSCoeffs と同じ式）。
+    // Temperature と Tint（-100 から 100）から、LMS の係数を求める。
+    // 式は keijiro/ColorSuite（MIT License）の CalculateColorBalance。
     void ComputeWhiteBalanceCoefficients(float temperature, float tint, float out_lms[3]) noexcept;
 
     // VolumeStack の Tonemapping、Color Adjustments、White Balance から作る。
