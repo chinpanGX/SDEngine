@@ -285,6 +285,11 @@ TEST_CASE("ParticleLimits: small values are clamped")
     CHECK(LimitParticleValue(361.0f, PARTICLE_SHAPE_ARC) == 360.0f);
     CHECK(LimitParticleValue(1.5f, PARTICLE_SHAPE_RADIUS_THICKNESS) == 1.0f);
     CHECK(LimitParticleValue(1.5f, PARTICLE_BURST_PROBABILITY) == 1.0f);
+    CHECK(LimitParticleValue(100000.0f, PARTICLE_DURATION) == 100000.0f);
+    CHECK(LimitParticleValue(100001.0f, PARTICLE_DURATION) == 100000.0f);
+    CHECK(LimitParticleValue(10000000.0f, PARTICLE_RATE_OVER_TIME) == 10000000.0f);
+    CHECK(LimitParticleValue(10000001.0f, PARTICLE_RATE_OVER_TIME) == 10000000.0f);
+    CHECK(LimitParticleValue(std::numeric_limits<float>::max(), PARTICLE_RATE_OVER_TIME) == 10000000.0f);
 
     // どの定数も、端の外は端の値、端と端の内はそのまま。
     const float unlimited_min = std::numeric_limits<float>::lowest();

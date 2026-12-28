@@ -812,3 +812,35 @@ TEST_CASE("ParticleSimulation: ten thousand particles")
         MESSAGE((is_heavy ? "heavy" : "light"), ": average ", total / COUNT, " ms, max ", max, " ms");
     }
 }
+
+TEST_CASE("ParticleSimulation: a huge max particles does not reserve everything")
+{
+    SimulationRun run = MakePointRun();
+    run.system.max_particles = std::numeric_limits<int32_t>::max();
+    run.Start();
+    const size_t count = run.Advance(0.02f, 50);
+    CHECK(count >= 9);
+    CHECK(count <= 10);
+}
+
+TEST_CASE("ParticleSimulation: a huge rate with a short lifetime")
+{
+    constexpr int MAX_TRIES = 200001;
+    ParticleSystem system;
+    system.shape_enabled = false;
+    system.start_lifetime = MakeConstant(0.0001f);
+    system.rate_over_time = MakeConstant(std::numeric_limits<float>::max());
+    system.max_particles = 1000;
+
+    // 先に、出す数だけを数える。上限が無いと、粒の更新が終わらないため。
+    SDEngine::Scene::ParticleEmission emission;
+    emission.Start(system, 1);
+    int tries = 0;
+    emission.Advance(system, 0.02f, [&tries](const SDEngine::Scene::ParticleSpawn&) { return ++tries <= MAX_TRIES; });
+    REQUIRE(tries <= MAX_TRIES);
+
+    SimulationRun run;
+    run.system = system;
+    run.Start();
+    CHECK(run.Advance(0.02f) <= 1000);
+}

@@ -15,10 +15,10 @@ namespace SDEngine::Scene
 
     // MinMaxCurve の項目は、求めた後の値を止める。scalar や曲線の点を先に止めると、2 つの値の間の結果が変わるため。
     // 範囲の無い項目も定数を持つ。有限でない値が、粒の位置や大きさに入らないようにするため。
-    inline constexpr ParticleLimit PARTICLE_DURATION{.default_value = 5.0f, .min = 0.05f};
+    inline constexpr ParticleLimit PARTICLE_DURATION{.default_value = 5.0f, .min = 0.05f, .max = 100000.0f};
     inline constexpr ParticleLimit PARTICLE_START_LIFETIME{.default_value = 5.0f, .min = 0.0001f};
     inline constexpr ParticleLimit PARTICLE_SIMULATION_SPEED{.default_value = 1.0f, .min = 0.0f};
-    inline constexpr ParticleLimit PARTICLE_RATE_OVER_TIME{.default_value = 10.0f, .min = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_RATE_OVER_TIME{.default_value = 10.0f, .min = 0.0f, .max = 10000000.0f};
     inline constexpr ParticleLimit PARTICLE_SHAPE_RADIUS{.default_value = 1.0f, .min = 0.0001f};
     inline constexpr ParticleLimit PARTICLE_SHAPE_RADIUS_THICKNESS{.default_value = 1.0f, .min = 0.0f, .max = 1.0f};
     inline constexpr ParticleLimit PARTICLE_SHAPE_ANGLE{.default_value = 25.0f, .min = 0.0f, .max = 90.0f};

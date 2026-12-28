@@ -50,12 +50,20 @@ namespace SDEngine::Scene
         {
             return static_cast<size_t>(LimitParticleCount(system.max_particles));
         }
+
+        // 先に確保する数には上限を置く。極端に大きい Max Particles で、確保に失敗して落ちるのを防ぐため。
+        // 超えた分は、粒が増えたときに配列が伸びる。
+        [[nodiscard]] size_t GetReserveCount(const ParticleSystem& system)
+        {
+            constexpr size_t MAX_RESERVE_COUNT = 100000;
+            return std::min(GetMaxParticles(system), MAX_RESERVE_COUNT);
+        }
     }
 
     void ParticleSimulation::Start(const ParticleSystem& system, uint32_t seed, const ParticleStep& step)
     {
         this->particles.clear();
-        this->particles.reserve(GetMaxParticles(system));
+        this->particles.reserve(GetReserveCount(system));
         this->system_seed = seed;
         this->next_index = 0;
         this->emission.Start(system, seed);
@@ -83,7 +91,7 @@ namespace SDEngine::Scene
 
     void ParticleSimulation::Advance(const ParticleSystem& system, const ParticleStep& step)
     {
-        this->particles.reserve(GetMaxParticles(system));
+        this->particles.reserve(GetReserveCount(system));
         const float gravity_progress = this->emission.GetCycleProgress(system);
 
         // 残る粒を前に詰める。古い順を保つため、終わりの粒との入れ替えはしない。
@@ -109,7 +117,7 @@ namespace SDEngine::Scene
 
     void ParticleSimulation::Emit(const ParticleSystem& system, uint32_t count, const ParticleStep& step)
     {
-        this->particles.reserve(GetMaxParticles(system));
+        this->particles.reserve(GetReserveCount(system));
         const float progress = this->emission.GetCycleProgress(system);
         for (uint32_t i = 0; i < count; ++i)
         {
