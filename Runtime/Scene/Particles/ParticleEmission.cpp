@@ -36,11 +36,17 @@ namespace SDEngine::Scene
         this->distance_fraction = 0.0f;
         this->is_cycle_start = true;
         this->is_emitting = true;
+        this->has_finished = false;
     }
 
     void ParticleEmission::StopEmitting()
     {
         this->is_emitting = false;
+    }
+
+    void ParticleEmission::ResumeEmitting()
+    {
+        this->is_emitting = !this->has_finished;
     }
 
     bool ParticleEmission::IsEmitting() const noexcept
@@ -88,6 +94,7 @@ namespace SDEngine::Scene
             {
                 this->time = duration;
                 this->is_emitting = false;
+                this->has_finished = true;
                 return;
             }
             const float end = std::fmod(this->time + remaining - duration, duration);
@@ -113,6 +120,7 @@ namespace SDEngine::Scene
             {
                 this->time = duration;
                 this->is_emitting = false;
+                this->has_finished = true;
                 return;
             }
             seconds_before += duration - this->time;

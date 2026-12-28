@@ -56,6 +56,8 @@ namespace SDEngine::Scene
         // 時刻を 0 に戻し、また出し始める。粒は残す。
         void Restart();
         void StopEmitting();
+        // 止めた時刻の続きから、また出し始める。Looping がオフで出し終わっていれば、何もしない。
+        void ResumeEmitting();
         void Clear();
         [[nodiscard]] bool IsEmitting() const noexcept;
         // 古い順。

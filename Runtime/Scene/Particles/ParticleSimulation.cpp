@@ -220,6 +220,11 @@ namespace SDEngine::Scene
         this->emission.StopEmitting();
     }
 
+    void ParticleSimulation::ResumeEmitting()
+    {
+        this->emission.ResumeEmitting();
+    }
+
     void ParticleSimulation::Clear()
     {
         this->particles.clear();

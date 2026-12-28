@@ -34,6 +34,8 @@ namespace SDEngine::Scene
         // 時刻、出した量を 0 に戻し、Start で引いた Start Delay をもう一度待つ。
         void Restart();
         void StopEmitting();
+        // 止めた時刻の続きから、また出し始める。Looping がオフで出し終わっていれば、何もしない。
+        void ResumeEmitting();
         [[nodiscard]] bool IsEmitting() const noexcept;
         // 今の周の進み。Emit で出す粒と、Gravity Modifier が使う。
         [[nodiscard]] float GetCycleProgress(const ParticleSystem& system) const;
@@ -98,5 +100,7 @@ namespace SDEngine::Scene
         // 周の始めの 0 秒を、まだ通っていない。
         bool is_cycle_start = true;
         bool is_emitting = false;
+        // Looping がオフで、Duration に届いた。
+        bool has_finished = false;
     };
 }

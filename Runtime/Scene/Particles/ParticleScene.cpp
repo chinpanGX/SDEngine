@@ -62,4 +62,25 @@ namespace SDEngine::Scene
     {
         return this->instances;
     }
+
+    bool ParticleScene::RecordWarning(Entity entity, ParticleWarningReason reason)
+    {
+        const Warning warning{.entity = entity, .reason = reason};
+        if (std::ranges::contains(this->warnings, warning))
+        {
+            return false;
+        }
+        this->warnings.push_back(warning);
+        return true;
+    }
+
+    void ParticleScene::ForgetWarnings(Entity entity)
+    {
+        std::erase_if(this->warnings, [&entity](const Warning& warning) { return warning.entity == entity; });
+    }
+
+    std::vector<Guid>& ParticleScene::GetWalkStack() noexcept
+    {
+        return this->walk_stack;
+    }
 }

@@ -11,6 +11,7 @@
 #include "Core/Math.h"
 #include "Core/TaskScheduler.h"
 #include "Scene/EntityInfo.h"
+#include "Scene/ParticleSceneTestHelpers.h"
 #include "Scene/ParticleTestHelpers.h"
 #include "Scene/Particles/ParticleScene.h"
 #include "Scene/Particles/ParticleSystem.h"
@@ -40,35 +41,24 @@ namespace
     using SDEngine::Scene::ParticleStopAction;
     using SDEngine::Scene::ParticleSystem;
     using SDEngine::Scene::Transform;
+    using SDEngine::Tests::CopyParticles;
+    using SDEngine::Tests::FindRow;
+    using SDEngine::Tests::FRAMES_PER_SECOND;
+    using SDEngine::Tests::IsActive;
     using SDEngine::Tests::MakeBurst;
     using SDEngine::Tests::MakeConstant;
+    using SDEngine::Tests::MakeSystem;
     using SDEngine::Tests::MakeTwoConstants;
+    using SDEngine::Tests::ParticleFixture;
+    using SDEngine::Tests::SetActive;
     using SDEngine::Tests::TestGuid;
 
-    constexpr float FRAME_SECONDS = 0.02f;
-    constexpr int FRAMES_PER_SECOND = 50;
-    constexpr FrameAdvance PLAYING{.run_play_only = true};
     constexpr FrameAdvance STOPPED{};
     constexpr FrameAdvance STEPPING{.run_play_only = true, .is_step = true};
     // Y 軸に 90 度と、X 軸に 90 度。
     const float HALF = std::sqrt(0.5f);
     const Quaternion TURN_Y{0.0f, HALF, 0.0f, HALF};
     const Quaternion TURN_X{HALF, 0.0f, 0.0f, HALF};
-
-    [[nodiscard]] ParticleSystem MakeSystem()
-    {
-        ParticleSystem system;
-        system.start_lifetime = MakeConstant(5.0f);
-        system.start_speed = MakeConstant(0.0f);
-        system.gravity_modifier = MakeConstant(0.0f);
-        system.scaling_mode = ParticleScalingMode::Local;
-        system.auto_random_seed = false;
-        system.random_seed = 1;
-        system.rate_over_time = MakeConstant(10.0f);
-        system.rate_over_distance = MakeConstant(0.0f);
-        system.shape_enabled = false;
-        return system;
-    }
 
     // 動いた距離だけで出す、World の部品。
     [[nodiscard]] ParticleSystem MakeDistanceSystem(float rate_over_distance)
@@ -105,38 +95,6 @@ namespace
         return system;
     }
 
-    [[nodiscard]] bool IsActive(Entity entity)
-    {
-        return !entity.Has<EntityInfo>() || entity.Read<EntityInfo>().is_active;
-    }
-
-    void SetActive(Entity entity, bool is_active)
-    {
-        if (entity.Has<EntityInfo>())
-        {
-            entity.Get<EntityInfo>().is_active = is_active;
-            return;
-        }
-        entity.Add(EntityInfo{.is_active = is_active});
-    }
-
-    [[nodiscard]] ParticleInstance* FindRow(SDEngine::Scene::Scene& scene, Entity entity)
-    {
-        SDEngine::Scene::ParticleScene* const particles = scene.GetParticleScene();
-        return particles == nullptr ? nullptr : particles->Find(static_cast<entt::entity>(entity.GetPickId() - 1u));
-    }
-
-    [[nodiscard]] std::vector<Particle> CopyParticles(SDEngine::Scene::Scene& scene, Entity entity)
-    {
-        const ParticleInstance* const row = FindRow(scene, entity);
-        if (row == nullptr)
-        {
-            return {};
-        }
-        const auto particles = row->simulation.GetParticles();
-        return {particles.begin(), particles.end()};
-    }
-
     [[nodiscard]] bool IsNineOrTen(size_t count)
     {
         return count == 9 || count == 10;
@@ -147,64 +105,6 @@ namespace
         return SDEngine::Length(
             {particle.position.x * scale.x, particle.position.y * scale.y, particle.position.z * scale.z});
     }
-
-    struct ParticleFixture
-    {
-        ParticleFixture()
-        {
-            const auto transform = SDEngine::Scene::SystemRegistry::Get().Find("TransformSystem");
-            const auto particles = SDEngine::Scene::SystemRegistry::Get().Find("ParticleSystemSystem");
-            REQUIRE(transform.has_value());
-            REQUIRE(particles.has_value());
-            CHECK(particles->get().run_mode == SDEngine::Scene::SystemRunMode::PlayingOnly);
-            const std::array<SDEngine::Scene::SystemDesc, 2> table = {transform->get(), particles->get()};
-            const auto schedule = SDEngine::Scene::BuildSchedule(table);
-            REQUIRE(schedule.has_value());
-            this->runner.emplace(*schedule);
-        }
-
-        Entity Add(uint32_t id, const ParticleSystem& system, const Transform& transform = {})
-        {
-            Entity entity = *this->scene.CreateEntity(TestGuid(id));
-            entity.Add(transform);
-            entity.Add(system);
-            return entity;
-        }
-
-        void Run(float seconds = FRAME_SECONDS, FrameAdvance advance = PLAYING)
-        {
-            this->scheduler.BeginFrame();
-            this->runner->Run(this->scene, advance, seconds);
-            this->scene.FlushEntityCommands({});
-        }
-
-        void RunFrames(int count, FrameAdvance advance = PLAYING)
-        {
-            for (int i = 0; i < count; ++i)
-            {
-                this->Run(FRAME_SECONDS, advance);
-            }
-        }
-
-        [[nodiscard]] ParticleInstance* Row(Entity entity)
-        {
-            return FindRow(this->scene, entity);
-        }
-
-        [[nodiscard]] std::vector<Particle> Particles(Entity entity)
-        {
-            return CopyParticles(this->scene, entity);
-        }
-
-        [[nodiscard]] size_t Count(Entity entity)
-        {
-            return this->Particles(entity).size();
-        }
-
-        SDEngine::TaskScheduler scheduler;
-        std::optional<SDEngine::Scene::SystemRunner> runner;
-        SDEngine::Scene::Scene scene;
-    };
 
     // 粒が残るあいだは有効で、粒が 0 になったフレームの終わりに expectation が成り立つ。
     template <typename Expectation>
@@ -479,7 +379,7 @@ TEST_CASE("ParticleSystemSystem: switching scenes removes particles")
 {
     constexpr uint32_t A1 = 101;
     SDEngine::Tests::SceneSwitchFixture fixture(true);
-    fixture.delta_seconds = FRAME_SECONDS;
+    fixture.delta_seconds = SDEngine::Tests::PARTICLE_FRAME_SECONDS;
     fixture.AddScene(
         "A", SDEngine::Tests::MakeSceneYaml(SDEngine::Tests::SCENE_A_ENTITIES, {}, [](SDEngine::Scene::Scene& scene) {
             scene.FindEntity(TestGuid(A1))->Add(MakeSystem());

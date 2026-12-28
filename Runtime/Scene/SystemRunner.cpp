@@ -110,6 +110,8 @@ namespace SDEngine::Scene
         context.audio_output = &this->audio_output;
         fixed_context.audio_output = &this->audio_output;
 
+        // Simulation より前の段のスクリプトも、このフレームの重力で粒を始められるようにする。
+        scene.SetGravity(this->physics_settings.gravity);
         this->RunStage(FrameTiming::Initialization, context, advance.run_play_only);
         // 刻まないフレームでは、待っているタスクも再開しない（再生していないときに、物理の続きを動かさない）。
         for (uint32_t step = 0; step < step_count; ++step)
