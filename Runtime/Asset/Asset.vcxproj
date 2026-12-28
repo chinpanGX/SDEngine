@@ -59,6 +59,7 @@
     <ClCompile Include="ComponentYaml.cpp" />
     <ClCompile Include="PrefabExpander.cpp" />
     <ClCompile Include="SceneFile.cpp" />
+    <ClCompile Include="SceneGuidRemap.cpp" />
     <ClCompile Include="AssetGuid.cpp" />
     <ClCompile Include="AssetRegistry.cpp" />
     <ClCompile Include="AssetCache.cpp" />
@@ -67,6 +68,7 @@
     <ClInclude Include="ComponentYaml.h" />
     <ClInclude Include="PrefabExpander.h" />
     <ClInclude Include="SceneFile.h" />
+    <ClInclude Include="SceneGuidRemap.h" />
     <ClInclude Include="AssetGuid.h" />
     <ClInclude Include="AssetRegistry.h" />
     <ClInclude Include="AssetCache.h" />

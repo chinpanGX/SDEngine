@@ -53,6 +53,10 @@ namespace SDEngine::Scene
         // child を根にして、根の並びの index 番目に入れる（index が根の数以上なら末尾）。
         void MoveToRoot(Entity child, uint32_t index);
 
+        // root と子孫の全部に、切り替えで消さない印を付ける。属する Scene は、root から分かる。
+        // 無効な Entity や、根でない Entity を渡すのはバグとして止める。
+        static void MarkPersistent(Entity root);
+
         // 根のエンティティの並び順（Hierarchy の一番上）。次にシーンを変えるまで使える。
         [[nodiscard]] std::span<const Guid> GetRootGuids() const noexcept;
 
@@ -153,6 +157,10 @@ namespace SDEngine::Scene
 
         // 親（または根の並び）から外す。Parent と、空になった Children を消す。
         void Detach(Entity entity);
+
+        // top と子孫の、来たシーンの印（SceneMembership）を load_index にする。nullopt なら印を外す。
+        // もう同じ印のエンティティには書かない。
+        void WriteMembership(Entity top, std::optional<uint32_t> load_index);
 
         // Entity の世代番号に使う通し番号（EntityRevision）。1 から。
         uint64_t next_revision = 1;

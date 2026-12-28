@@ -16,6 +16,7 @@
 
 namespace SDEngine::Scene
 {
+    class Entity;
     class Scene;
 
     // プロジェクトの根からのパスで、シーンの YAML を引く。読めなければ nullopt。
@@ -66,6 +67,13 @@ namespace SDEngine::Scene
         // 一覧に無ければ、エラーをログに出して何もしない。再生していないときは、警告を出して何もしない。
         void LoadScene(std::string_view name_or_path);
         void LoadScene(int32_t build_index);
+        // entity と子孫を、切り替えで消さない。entity
+        // は、生きているエンティティ。根でなければ、警告を出して何もしない。
+        // 再生していないときも、警告を出して何もしない。
+        void DontDestroyOnLoad(Entity entity);
+        // Instantiate が返した GUID を、同じフレームに渡せる。印は、次のフレームの先頭で、切り替えの前に付ける。
+        // そのときにエンティティが無ければ、何もしない。
+        void DontDestroyOnLoad(const Guid& entity);
         [[nodiscard]] const SceneInfo& GetActiveScene() const noexcept;
         // このフレームの先頭で閉じたシーンと読んだシーン。切り替えたフレームのあいだだけ入っている。
         [[nodiscard]] std::span<const SceneEvent> GetSceneEvents() const noexcept;
@@ -87,9 +95,11 @@ namespace SDEngine::Scene
             int32_t build_index = -1;
         };
 
+        void MarkPendingPersistent(Scene& scene);
         void Switch(Scene& scene, const Request& request);
         [[nodiscard]] std::optional<Asset::SceneFileData> ReadScene(std::string_view path) const;
         [[nodiscard]] bool Build(Scene& scene, const Asset::SceneFileData& file, std::string_view path) const;
+        // 切り替えで消さない印のある根は残す。
         void DestroyRoots(Scene& scene);
 
         SceneManagerSources sources;
@@ -99,6 +109,8 @@ namespace SDEngine::Scene
         std::vector<Request> pending;
         // 実行中の依頼。例外が外へ出ても同じ依頼をくり返さないように、pending から移してから行う。
         std::vector<Request> running;
+        // GUID で頼まれた、切り替えで消さないエンティティ。
+        std::vector<Guid> pending_persistent;
         std::vector<Guid> roots;
         uint64_t scene_id = 0;
         uint32_t load_count = 0;

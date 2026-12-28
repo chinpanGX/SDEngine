@@ -12,4 +12,7 @@ namespace SDEngine::Scene
         // そのシーンを読んだときの、読み込みの回数（再生を始めてから 1、2、3）。
         uint32_t load_index = 0;
     };
+
+    // 切り替えで消さないエンティティの load_index。
+    inline constexpr uint32_t PERSISTENT_LOAD_INDEX = UINT32_MAX;
 }

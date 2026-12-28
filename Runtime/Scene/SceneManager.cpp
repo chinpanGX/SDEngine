@@ -8,8 +8,16 @@
 #include <new>
 #include <utility>
 
+#include <nlohmann/json.hpp>
+
+#include "Asset/SceneGuidRemap.h"
 #include "Core/Log.h"
+#include "Core/Reflection/TypeRegistry.h"
 #include "Core/TerminateHandler.h"
+#include "Scene/ComponentRegistry.h"
+#include "Scene/Entity.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Hierarchy.h"
 #include "Scene/Physics/PhysicsScene.h"
 #include "Scene/RenderSettings.h"
 #include "Scene/Scene.h"
@@ -39,6 +47,122 @@ namespace SDEngine::Scene
             info.path = std::move(path);
             info.build_index = build_index;
             return info;
+        }
+
+        [[nodiscard]] bool IsPersistent(Entity entity)
+        {
+            return entity.Has<SceneMembership>() && entity.Read<SceneMembership>().load_index == PERSISTENT_LOAD_INDEX;
+        }
+
+        void MarkPersistentRoot(Entity entity)
+        {
+            if (entity.Has<Parent>())
+            {
+                LogWarning(LOG_CATEGORY, std::format("根でないエンティティは、シーンの切り替えで残せない: {}",
+                                                     entity.Has<EntityInfo>() ? entity.Read<EntityInfo>().name
+                                                                              : entity.GetGuid().ToString()));
+                return;
+            }
+            Scene::MarkPersistent(entity);
+        }
+
+        [[nodiscard]] bool HasEntityRef(const FieldInfo& field)
+        {
+            switch (field.type)
+            {
+            case FieldType::Ref:
+                return field.ref.has_value() && field.ref->kind == RefKind::Entity;
+            case FieldType::List:
+                return field.element != nullptr && HasEntityRef(*field.element);
+            case FieldType::Struct: {
+                const auto info = TypeRegistry::Get().FindStruct(field.struct_name);
+                return info.has_value() && std::ranges::any_of(info->get().fields, HasEntityRef);
+            }
+            default:
+                return false;
+            }
+        }
+
+        // value（field の値の JSON）の中の、scene に無いエンティティへの参照を空にする。1 つでも変えたら true。
+        // 並びの要素は、番号に意味があるので消さない。
+        [[nodiscard]] bool ClearDeadRefs(Scene& scene, const FieldInfo& field, nlohmann::json& value)
+        {
+            if (!HasEntityRef(field) || value.is_null())
+            {
+                return false;
+            }
+            bool is_changed = false;
+            if (field.type == FieldType::List)
+            {
+                for (nlohmann::json& element : value)
+                {
+                    is_changed |= ClearDeadRefs(scene, *field.element, element);
+                }
+            }
+            else if (field.type == FieldType::Struct)
+            {
+                for (const FieldInfo& member : TypeRegistry::Get().FindStruct(field.struct_name)->get().fields)
+                {
+                    is_changed |= ClearDeadRefs(scene, member, value.at(member.name));
+                }
+            }
+            else
+            {
+                const auto guid = Guid::Parse(value.at("entity").get_ref<const std::string&>());
+                if (!guid.has_value() || !scene.FindEntity(*guid).has_value())
+                {
+                    value = nullptr;
+                    is_changed = true;
+                }
+            }
+            return is_changed;
+        }
+
+        // 残したエンティティの、消えたエンティティへの参照を空にする。
+        void ClearDeadRefsOfPersistent(Scene& scene)
+        {
+            struct RefField
+            {
+                std::reference_wrapper<const ComponentOps> ops;
+                std::reference_wrapper<const FieldInfo> field;
+            };
+            std::vector<RefField> ref_fields;
+            for (const ComponentOps& ops : ComponentRegistry::Get().GetAll())
+            {
+                if (const auto type = TypeRegistry::Get().FindComponent(ops.GetTypeName()); type.has_value())
+                {
+                    for (const FieldInfo& field : type->get().fields)
+                    {
+                        if (HasEntityRef(field))
+                        {
+                            ref_fields.push_back({ops, field});
+                        }
+                    }
+                }
+            }
+
+            scene.ForEach<SceneMembership>([&](Entity entity) {
+                if (!IsPersistent(entity))
+                {
+                    return;
+                }
+                for (const RefField& target : ref_fields)
+                {
+                    const ComponentOps& ops = target.ops;
+                    const FieldInfo& field = target.field;
+                    if (!ops.Has(entity))
+                    {
+                        continue;
+                    }
+                    nlohmann::json value = field.read(ops.ReadPointer(entity));
+                    // WritePointer は世代番号を進めるので、変わったときだけ呼ぶ。
+                    if (ClearDeadRefs(scene, field, value) && !field.write(ops.WritePointer(entity), value))
+                    {
+                        LogError(LOG_CATEGORY, std::format("消えたエンティティへの参照を空にできない: {}.{}",
+                                                           ops.GetTypeName(), field.name));
+                    }
+                }
+            });
         }
     }
 
@@ -105,6 +229,26 @@ namespace SDEngine::Scene
         this->pending.push_back(Request{std::move(match->path), match->build_index});
     }
 
+    void SceneManager::DontDestroyOnLoad(Entity entity)
+    {
+        if (!this->is_playing)
+        {
+            LogWarning(LOG_CATEGORY, "再生していないので、シーンの切り替えで残すエンティティにしない");
+            return;
+        }
+        MarkPersistentRoot(entity);
+    }
+
+    void SceneManager::DontDestroyOnLoad(const Guid& entity)
+    {
+        if (!this->is_playing)
+        {
+            LogWarning(LOG_CATEGORY, "再生していないので、シーンの切り替えで残すエンティティにしない");
+            return;
+        }
+        this->pending_persistent.push_back(entity);
+    }
+
     const SceneInfo& SceneManager::GetActiveScene() const noexcept
     {
         return this->active_scene;
@@ -140,6 +284,7 @@ namespace SDEngine::Scene
         if (advance.restarts_play)
         {
             this->pending.clear();
+            this->pending_persistent.clear();
             this->load_count = 0;
             this->active_scene = this->start_scene;
         }
@@ -147,8 +292,11 @@ namespace SDEngine::Scene
         {
             // 全体送りで Scene が替わった。中身は、再生を始めたときのシーンに戻っている。
             this->scene_id = scene.GetId();
+            this->pending_persistent.clear();
             this->active_scene = this->start_scene;
         }
+        // 待っている切り替えより前に付ける。同じフレームに切り替えも頼まれたエンティティを残すため。
+        this->MarkPendingPersistent(scene);
         this->is_playing = advance.run_play_only;
         if (!this->is_playing || this->pending.empty())
         {
@@ -232,6 +380,18 @@ namespace SDEngine::Scene
         }
     }
 
+    void SceneManager::MarkPendingPersistent(Scene& scene)
+    {
+        for (const Guid& guid : this->pending_persistent)
+        {
+            if (const std::optional<Entity> entity = scene.FindEntity(guid); entity.has_value())
+            {
+                MarkPersistentRoot(*entity);
+            }
+        }
+        this->pending_persistent.clear();
+    }
+
     void SceneManager::DestroyRoots(Scene& scene)
     {
         // 消すと根の並びが変わるので、写してから消す。
@@ -239,7 +399,9 @@ namespace SDEngine::Scene
         this->roots.assign(current.begin(), current.end());
         for (const Guid& guid : this->roots)
         {
-            if (const std::optional<Entity> entity = scene.FindEntity(guid); entity.has_value())
+            // 印は根と子孫で同じなので、根だけを見る。
+            if (const std::optional<Entity> entity = scene.FindEntity(guid);
+                entity.has_value() && !IsPersistent(*entity))
             {
                 scene.DestroyEntity(*entity);
             }
@@ -250,13 +412,23 @@ namespace SDEngine::Scene
     {
         // 失敗した回も数える。印の値が、読み込みごとに違うようにするため。
         ++this->load_count;
-        const std::optional<Asset::SceneFileData> file = this->ReadScene(request.path);
+        std::optional<Asset::SceneFileData> file = this->ReadScene(request.path);
         if (!file.has_value())
         {
             return;
         }
+        // 残すエンティティの GUID は変えずに、読む方を付け直す。これから消すエンティティとの重なりは数えない。
+        const std::vector<Asset::GuidRemap> remaps = Asset::RemapSceneGuids(
+            *file,
+            [&scene](const Guid& guid) {
+                const std::optional<Entity> entity = scene.FindEntity(guid);
+                return entity.has_value() && IsPersistent(*entity);
+            },
+            this->load_count);
 
         this->DestroyRoots(scene);
+        // 新しいシーンを作ったあとでは、同じ GUID の新しいエンティティと区別できない。
+        ClearDeadRefsOfPersistent(scene);
         // 同じ GUID のエンティティが戻る前に消す。残すと、物理が前の体を動かしたと見なし、速度を残すため。
         if (PhysicsScene* physics = scene.GetPhysicsScene(); physics != nullptr)
         {
@@ -268,6 +440,16 @@ namespace SDEngine::Scene
         {
             this->DestroyRoots(scene);
             return;
+        }
+        // Sun Source は GUID から作る fileID で持つので、付け直した GUID に合わせる。
+        RenderSettings settings = scene.GetRenderSettings();
+        const auto sun = std::ranges::find_if(remaps, [&settings](const Asset::GuidRemap& remap) {
+            return settings.sun_file_id != 0 && EntityFileId(remap.from) == settings.sun_file_id;
+        });
+        if (sun != remaps.end())
+        {
+            settings.sun_file_id = EntityFileId(sun->to);
+            scene.SetRenderSettings(settings);
         }
         for (const Asset::SceneDocumentData& document : file->documents)
         {
