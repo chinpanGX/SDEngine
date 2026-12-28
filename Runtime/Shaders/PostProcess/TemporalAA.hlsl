@@ -25,46 +25,6 @@ float4 VSMain(uint id : SV_VertexID, out float2 uv : TEXCOORD0) : SV_Position
     return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
 }
 
-// 3x3 で最も手前（Reverse-Z なので深度が最大）の画素。物の縁の画素が、手前の物の動きで履歴を引くようにする。
-// 同じ深度なら中心を選ぶ（平らな所では、その画素の MV を使う）。
-int2 FindClosestPixel3x3(Texture2D<float> depth_texture, int2 pixel, int2 last)
-{
-    int2 closest = pixel;
-    float closest_depth = depth_texture.Load(int3(pixel, 0));
-    for (int y = -1; y <= 1; ++y)
-    {
-        for (int x = -1; x <= 1; ++x)
-        {
-            const int2 neighbor = clamp(pixel + int2(x, y), int2(0, 0), last);
-            const float depth = depth_texture.Load(int3(neighbor, 0));
-            if (depth > closest_depth)
-            {
-                closest_depth = depth;
-                closest = neighbor;
-            }
-        }
-    }
-    return closest;
-}
-
-// 現在の色の 3x3 の最小と最大（YCoCg）。履歴がこの箱の外なら、今は見えていない色とみなす。
-void ComputeNeighborhoodBox3x3(Texture2D<float4> color_texture, int2 pixel, int2 last, out float3 box_min,
-                               out float3 box_max)
-{
-    box_min = RgbToYCoCg(color_texture.Load(int3(pixel, 0)).rgb);
-    box_max = box_min;
-    for (int y = -1; y <= 1; ++y)
-    {
-        for (int x = -1; x <= 1; ++x)
-        {
-            const int2 neighbor = clamp(pixel + int2(x, y), int2(0, 0), last);
-            const float3 neighbor_color = RgbToYCoCg(color_texture.Load(int3(neighbor, 0)).rgb);
-            box_min = min(box_min, neighbor_color);
-            box_max = max(box_max, neighbor_color);
-        }
-    }
-}
-
 float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 {
     Texture2D<float4> color_texture = ResourceDescriptorHeap[color_index];

@@ -1,8 +1,8 @@
 #ifndef SDENGINE_TEMPORAL_AA_HLSLI
 #define SDENGINE_TEMPORAL_AA_HLSLI
 
-// TAA の部品。近傍の箱へのクリップは Playdead の temporal（commit 4795aa0、MIT License）の clip_aabb、
-// 履歴の双三次は MJP の Tex2DCatmullRom.hlsl（gist c83b8c0、MIT License）から組み立てた。
+// TAA の部品。3x3 の最も手前の画素、3x3 の色の箱、箱へのクリップは Playdead の temporal（commit 4795aa0、
+// MIT License）の TemporalReprojection.shader、履歴の双三次は MJP の Tex2DCatmullRom.hlsl（gist c83b8c0、MIT License）から組み立てた。
 
 #include "ColorSpaceYCoCg.hlsli"
 
@@ -12,11 +12,51 @@ float2 ComputeHistoryUv(float2 uv, float2 motion)
     return uv - motion;
 }
 
+// 3x3 で最も手前（Reverse-Z なので深度が最大）の画素。物の縁の画素が、手前の物の動きで履歴を引くようにする。
+// 同じ深度なら中心を選ぶ（平らな所では、その画素の MV を使う）。
+int2 FindClosestPixel3x3(Texture2D<float> depth_texture, int2 pixel, int2 last)
+{
+    int2 closest = pixel;
+    float closest_depth = depth_texture.Load(int3(pixel, 0));
+    for (int y = -1; y <= 1; ++y)
+    {
+        for (int x = -1; x <= 1; ++x)
+        {
+            const int2 neighbor = clamp(pixel + int2(x, y), int2(0, 0), last);
+            const float depth = depth_texture.Load(int3(neighbor, 0));
+            if (depth > closest_depth)
+            {
+                closest_depth = depth;
+                closest = neighbor;
+            }
+        }
+    }
+    return closest;
+}
+
+// 現在の色の 3x3 の最小と最大（YCoCg）。履歴がこの箱の外なら、今は見えていない色とみなす。
+void ComputeNeighborhoodBox3x3(Texture2D<float4> color_texture, int2 pixel, int2 last, out float3 box_min,
+                               out float3 box_max)
+{
+    box_min = RgbToYCoCg(color_texture.Load(int3(pixel, 0)).rgb);
+    box_max = box_min;
+    for (int y = -1; y <= 1; ++y)
+    {
+        for (int x = -1; x <= 1; ++x)
+        {
+            const int2 neighbor = clamp(pixel + int2(x, y), int2(0, 0), last);
+            const float3 neighbor_color = RgbToYCoCg(color_texture.Load(int3(neighbor, 0)).rgb);
+            box_min = min(box_min, neighbor_color);
+            box_max = max(box_max, neighbor_color);
+        }
+    }
+}
+
 // 履歴の色（YCoCg）を、近傍の箱（box_min〜box_max）の中心に向けて箱の表面まで寄せる。箱の中ならそのまま。
 // 軸ごとに切る（clamp）と色相が変わるので、中心への線分の上で切る。
 float3 ClipHistoryYCoCg(float3 history, float3 box_min, float3 box_max)
 {
-    // 平らな所では箱の厚みが 0 になるので、0 で割らないための厚み。HDR の値でも桁落ちしない大きさにする
+    // 平らな所では箱の厚みが 0 になるので、0 で割らないための厚み
     const float MINIMUM_HALF_SIZE = 1e-5;
     const float3 box_center = 0.5 * (box_max + box_min);
     const float3 box_half_size = 0.5 * (box_max - box_min) + MINIMUM_HALF_SIZE;
