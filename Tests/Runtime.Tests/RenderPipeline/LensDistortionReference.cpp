@@ -5,24 +5,43 @@
 
 namespace SDEngine::Tests
 {
+    namespace
+    {
+        // Devernay と Faugeras 2001 の FOV モデル。画角 fov のレンズで、歪みの無い半径から歪んだ半径へ。
+        float DistortRadius(float undistorted, float fov)
+        {
+            return std::atan(2.0f * undistorted * std::tan(0.5f * fov)) / fov;
+        }
+
+        // 上の式を逆に解いたもの。歪んだ半径から歪みの無い半径へ。
+        float UndistortRadius(float distorted, float fov)
+        {
+            return std::tan(distorted * fov) / (2.0f * std::tan(0.5f * fov));
+        }
+
+        // Intensity の 1% を 1.6 度の画角にし、1.6 度から 160 度で切る（LensDistortion.hlsli と同じ換算）。
+        float FovFromIntensity(float intensity)
+        {
+            constexpr float RADIANS_PER_DEGREE = 3.14159265358979f / 180.0f;
+            return std::clamp(160.0f * std::abs(intensity), 1.6f, 160.0f) * RADIANS_PER_DEGREE;
+        }
+    }
+
     Float2 DistortUvReference(const LensDistortionValues& values)
     {
-        constexpr float DEG_TO_RAD = 3.14159265358979f / 180.0f;
-        const float scale_uv_x = (values.point[0] - 0.5f) * values.scale + 0.5f;
-        const float scale_uv_y = (values.point[1] - 0.5f) * values.scale + 0.5f;
-        const float rx = values.x_multiplier * (scale_uv_x - values.center[0]);
-        const float ry = values.y_multiplier * (scale_uv_y - values.center[1]);
-        const float ru = std::sqrt(rx * rx + ry * ry);
-        if (ru < 1e-6f)
+        const float u = 0.5f + (values.point[0] - 0.5f) * values.scale;
+        const float v = 0.5f + (values.point[1] - 0.5f) * values.scale;
+        const float dx = (u - values.center[0]) * values.x_multiplier;
+        const float dy = (v - values.center[1]) * values.y_multiplier;
+        const float radius = std::hypot(dx, dy);
+        if (radius < 1e-6f)
         {
-            return Float2{scale_uv_x, scale_uv_y};
+            return Float2{u, v};
         }
-        const float amount = values.intensity * 100.0f;
-        const float theta = std::min(160.0f, 1.6f * std::max(std::abs(amount), 1.0f)) * DEG_TO_RAD;
-        const float sigma = 2.0f * std::tan(theta * 0.5f);
-        const float factor =
-            values.intensity > 0.0f ? std::tan(ru * theta) / (ru * sigma) : (1.0f / theta) * std::atan(ru * sigma) / ru;
-        return Float2{scale_uv_x + rx * (factor - 1.0f), scale_uv_y + ry * (factor - 1.0f)};
+        const float fov = FovFromIntensity(values.intensity);
+        const float new_radius = values.intensity > 0.0f ? UndistortRadius(radius, fov) : DistortRadius(radius, fov);
+        const float move = (new_radius - radius) / radius;
+        return Float2{u + dx * move, v + dy * move};
     }
 
     std::vector<LensDistortionValues> MakeDistortionTestPoints()

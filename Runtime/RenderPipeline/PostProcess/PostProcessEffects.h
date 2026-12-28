@@ -126,7 +126,7 @@ namespace SDEngine::RenderPipeline
     };
     static_assert(sizeof(LensFlareConstants) == 24 * sizeof(uint32_t));
 
-    // ストリークを伸ばすパスの数の上限と、ならすパスの数（URP は、長い辺の log2 回と 2 回）。
+    // ストリークを伸ばすパスの数の上限と、ならすパスの数（伸ばす回数は、長い辺の log2 回）。
     inline constexpr uint32_t LENS_FLARE_MAX_STREAK_DOWNSAMPLES = 16;
     inline constexpr uint32_t LENS_FLARE_STREAK_UPSAMPLES = 2;
 
@@ -141,7 +141,7 @@ namespace SDEngine::RenderPipeline
         LensFlareConstants constants;
     };
 
-    // VolumeStack の値から Lens Flare の計画を作る（URP 17.7.0 と同じ換算）。bloom の段が無ければ効かない。
+    // VolumeStack の値から Lens Flare の計画を作る。bloom の段が無ければ効かない。
     [[nodiscard]] LensFlarePlan MakeLensFlarePlan(const VolumeStack& stack, const BloomPlan& bloom, uint32_t width,
                                                   uint32_t height);
 }
