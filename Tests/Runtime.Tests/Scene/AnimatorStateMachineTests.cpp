@@ -1691,6 +1691,41 @@ TEST_CASE("animator state machine: exit uses up the entry trigger")
     CHECK_FALSE(m.Get(JUMP));
 }
 
+TEST_CASE("animator state machine: exit and entry share one trigger")
+{
+    Machine m;
+    m.desc.entry_transitions = {{.destination = C, .conditions = {If(JUMP)}}};
+    m.desc.states[A].transitions = {Transition(AnimatorTransitionDesc::EXIT, {If(JUMP)})};
+    m.Start();
+    m.Step(1, 0.1);
+    m.Set(JUMP, true);
+    m.Step(1, 0.1);
+    m.Check(A, 0.2, C, 0.0, 0.0);
+    CHECK_FALSE(m.Get(JUMP));
+}
+
+TEST_CASE("animator state machine: any state never goes to exit")
+{
+    for (const bool can_transition_to_self : {true, false})
+    {
+        for (const int32_t state : {A, C})
+        {
+            CAPTURE(can_transition_to_self);
+            CAPTURE(state);
+            Machine m;
+            m.desc.default_state = state;
+            AnimatorTransitionDesc to_exit = Transition(AnimatorTransitionDesc::EXIT, {If(JUMP)});
+            to_exit.can_transition_to_self = can_transition_to_self;
+            m.desc.any_state_transitions = {to_exit};
+            m.Start();
+            m.Set(JUMP, true);
+            m.Step(2, 0.1);
+            m.Check(state, 0.2);
+            CHECK(m.Get(JUMP));
+        }
+    }
+}
+
 TEST_CASE("animator state machine: an empty motion runs one second per cycle")
 {
     for (const float length : {0.0f, -1.0f, NOT_A_NUMBER, INFINITE_VALUE})

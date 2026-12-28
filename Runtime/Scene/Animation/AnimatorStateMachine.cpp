@@ -256,6 +256,9 @@ namespace SDEngine::Scene
                 return TransitionCandidate{};
             if (transition.conditions.empty() && !transition.has_exit_time)
                 continue;
+            // Any State から Exit への遷移は、Unity では始まらない。Trigger も残る。
+            if (is_any_state && transition.destination == Asset::AnimatorTransitionDesc::EXIT)
+                continue;
             // 割り込みでは、今の状態へも、今の遷移の行き先へも始められる。
             if (is_any_state && !this->active_transition && !transition.can_transition_to_self &&
                 transition.destination == this->output.current.state)
