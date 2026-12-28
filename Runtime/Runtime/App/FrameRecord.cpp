@@ -259,6 +259,10 @@ namespace SDEngine::App
             {
                 context.scene.font_library->Update(graphics.texture_reloader->GetChangedFonts());
             }
+            if (context.scene.animation_library)
+            {
+                context.scene.animation_library->Update(graphics.texture_reloader->GetChangedAnimatorControllers());
+            }
         }
 
         // ECS のシーンを描くフレームか（メッシュとカメラが取り出されている）。

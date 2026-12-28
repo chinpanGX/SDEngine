@@ -37,6 +37,11 @@ namespace SDEngine::Asset
             return EndsWithIgnoreCase(path, ".ttf") || EndsWithIgnoreCase(path, ".otf");
         }
 
+        bool IsAnimatorControllerPath(std::string_view path)
+        {
+            return EndsWithIgnoreCase(path, ".controller");
+        }
+
         // FNV-1a 64。内容が同じかを見るだけなので、暗号の強さは要らない。
         uint64_t Fingerprint(std::span<const char> bytes)
         {
@@ -86,6 +91,7 @@ namespace SDEngine::Asset
         this->reloaded.clear();
         // 早く戻る前に空にする。変更の無いフレームに、前のフレームの一覧を残さないため。
         this->changed_fonts.clear();
+        this->changed_animator_controllers.clear();
         const std::span<const std::string> changed = this->watcher->TakeChangedPaths();
         const std::span<const std::string> removed = this->watcher->TakeRemovedPaths();
         if (changed.empty() && removed.empty() && this->retries.empty())
@@ -129,14 +135,15 @@ namespace SDEngine::Asset
             {
                 target.resize(target.size() - META_EXTENSION.size());
             }
-            if (IsFontPath(target))
+            if (const bool is_font = IsFontPath(target); is_font || IsAnimatorControllerPath(target))
             {
-                // フォントは開かない。GUID だけを知らせる。GUID は、上の Rescan のあとに引く（.meta
+                // ここではファイルを開かない。GUID だけを知らせる。GUID は、上の Rescan のあとに引く（.meta
                 // が後から届いたときのため）。
+                std::vector<AssetGuid>& list = is_font ? this->changed_fonts : this->changed_animator_controllers;
                 const auto guid = this->registry->FindGuid(ToRelativePath(this->project_root, target));
-                if (guid && std::ranges::find(this->changed_fonts, *guid) == this->changed_fonts.end())
+                if (guid && std::ranges::find(list, *guid) == list.end())
                 {
-                    this->changed_fonts.push_back(*guid);
+                    list.push_back(*guid);
                 }
             }
             else if (IsTexturePath(target) && std::ranges::find(candidates, target) == candidates.end())

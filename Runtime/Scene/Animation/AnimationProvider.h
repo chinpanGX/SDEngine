@@ -1,5 +1,8 @@
 #pragma once
 
+#include <memory>
+
+#include "Asset/AnimatorControllerFile.h"
 #include "Asset/Vrm/AnimationClip.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Scene/Animation/HumanoidRetarget.h"
@@ -19,6 +22,13 @@ namespace SDEngine::Scene
         [[nodiscard]] virtual const HumanoidRestPose* FindRestPose(const AssetRef& vrm) = 0;
         // .vrma のアセットの参照から、クリップを引く。
         [[nodiscard]] virtual const Asset::AnimationClip* FindClip(const AssetRef& clip) = 0;
+        // .controller のアセットの参照から、Animator Controller を引く。中身が変わると、別のポインタを返す。
+        // 既定の中身を持つのは、Controller を使わない提供の実装を変えずに済ませるため。
+        [[nodiscard]] virtual std::shared_ptr<const Asset::AnimatorControllerDesc> FindController(
+            [[maybe_unused]] const AssetRef& controller)
+        {
+            return nullptr;
+        }
     };
 
     // nullptr なら、Animator は何もしない。呼び出し側が所有し、外す前に nullptr を入れる。

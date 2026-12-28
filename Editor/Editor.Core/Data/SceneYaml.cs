@@ -518,7 +518,9 @@ public static partial class SceneYaml
             {
                 Flush();
                 header = DocumentHeader().Match(line);
-                if (!header.Success)
+                if (!header.Success
+                    || !int.TryParse(header.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out _)
+                    || !long.TryParse(header.Groups[2].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _))
                 {
                     throw new SceneYamlException($"ドキュメントの区切りの形が違う（--- !u!<クラス ID> &<fileID>）: {line}", index + 1);
                 }

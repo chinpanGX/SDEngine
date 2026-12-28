@@ -263,3 +263,38 @@ TEST_CASE("a removed font is not reported")
 
     CHECK(CountChangedFontsAfterQuiet(*project.reloader) == 0);
 }
+
+TEST_CASE("texture reloader: reports changed animator controllers")
+{
+    constexpr std::string_view CONTROLLER = "Assets/Fonts/C.controller";
+    SDEngine::Tests::TemporaryDirectory directory;
+    std::filesystem::create_directories(Full(directory.GetPath(), "Assets/Fonts"));
+    SDEngine::Tests::WriteTextFile(Full(directory.GetPath(), CONTROLLER), "controller 1");
+    WriteMeta(directory.GetPath(), CONTROLLER, GUID_A);
+    AssetRegistry registry;
+    registry.Scan(directory.GetPath());
+    const auto created = TextureReloader::Create(directory.GetPath(), registry);
+    REQUIRE(created.has_value());
+    TextureReloader& reloader = **created;
+
+    SDEngine::Tests::WriteTextFile(Full(directory.GetPath(), CONTROLLER), "controller 2");
+
+    std::vector<AssetGuid> changed;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (changed.empty() && std::chrono::steady_clock::now() < deadline)
+    {
+        CHECK(reloader.Update().empty());
+        CHECK(reloader.GetChangedFonts().empty());
+        const auto controllers = reloader.GetChangedAnimatorControllers();
+        changed.assign(controllers.begin(), controllers.end());
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    REQUIRE(changed.size() == 1);
+    CHECK(changed[0] == *AssetGuid::Parse(GUID_A));
+
+    // 同じ書き込みの知らせが遅れて届くことがあるので、届き終えてから、変更の無い Update を確かめる。
+    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+    (void)reloader.Update();
+    (void)reloader.Update();
+    CHECK(reloader.GetChangedAnimatorControllers().empty());
+}

@@ -25,6 +25,7 @@ public sealed class PlaySceneSwitchIntegrationTests
     private const string BrokenProfileGuid = "0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d";
     private const string UnknownGuid = "ffffffffffffffffffffffffffffffff";
     private const string BrokenProfileWarning = "エディタの再生: Volume Profile を読めない: Assets/Settings/broken.volumeprofile";
+    private const string UnknownClipWarning = "GUID の表に無い .vrma（再生しない）: " + UnknownGuid;
     private static readonly string[] s_sceneBGuids =
     [
         "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b101", "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b102", "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b103",
@@ -77,7 +78,7 @@ public sealed class PlaySceneSwitchIntegrationTests
         private readonly InspectorViewModel _inspector;
         private readonly SelectionService _selection = new();
 
-        // target は、A の切り替えを頼むエンティティが指すシーン。windowed なら、描くランタイムで、B が壊れた Profile を使う。
+        // target は、A の切り替えを頼むエンティティが指すシーン。windowed なら、描くランタイムで、B が壊れた Profile と、GUID の表に無い動きを使う。
         public Rig(string target, bool windowed)
         {
             Schema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(
@@ -100,7 +101,9 @@ public sealed class PlaySceneSwitchIntegrationTests
                 {
                     var volume = ComponentData.CreateDefault(Schema, "Volume");
                     volume.Set("profile", JsonValue.Create(BrokenProfileGuid));
-                    extra = [volume];
+                    var animator = ComponentData.CreateDefault(Schema, "Animator");
+                    animator.Set("clips", new JsonArray(new JsonObject { ["guid"] = UnknownGuid, ["fileID"] = 0 }));
+                    extra = [volume, animator];
                 }
                 AddEntity(sceneB, Schema, s_sceneBGuids[index], "B" + index, index, extra);
             }
@@ -184,14 +187,13 @@ public sealed class PlaySceneSwitchIntegrationTests
             }
         }
 
-        public int BrokenProfileWarnings
+        public int BrokenProfileWarnings => CountLogLines(BrokenProfileWarning);
+
+        public int CountLogLines(string text)
         {
-            get
+            lock (_gate)
             {
-                lock (_gate)
-                {
-                    return _logLines.Count(line => line.Contains(BrokenProfileWarning, StringComparison.Ordinal));
-                }
+                return _logLines.Count(line => line.Contains(text, StringComparison.Ordinal));
             }
         }
 
@@ -399,5 +401,20 @@ public sealed class PlaySceneSwitchIntegrationTests
         Assert.Equal(1, rig.BrokenProfileWarnings);
         await PlayAsync(rig);
         await WaitUntilAsync(() => rig.BrokenProfileWarnings == 2, "壊れた Profile の警告（2 回目の再生）");
+    }
+
+    // エディタにつないだランタイムでも、Animator の動きをプロジェクトから引く。
+    [GpuDesktopFact]
+    public async Task PlayAnimator_WindowedRuntime_UsesTheAnimationLibrary()
+    {
+        using var rig = new Rig("B", windowed: true);
+        await rig.ConnectAsync();
+
+        await PlayAsync(rig);
+        await rig.WaitForSceneBAsync();
+
+        await WaitUntilAsync(() => rig.CountLogLines(UnknownClipWarning) > 0, "GUID の表に無い動きの警告");
+        await Task.Delay(500);
+        Assert.Equal(1, rig.CountLogLines(UnknownClipWarning));
     }
 }

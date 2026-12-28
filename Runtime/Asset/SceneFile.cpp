@@ -7,6 +7,7 @@
 
 #include "Asset/ComponentYaml.h"
 #include "Asset/PrefabExpander.h"
+#include "Asset/YamlDocuments.h"
 #include "Core/Hash64.h"
 
 namespace SDEngine::Asset
@@ -14,7 +15,6 @@ namespace SDEngine::Asset
     namespace
     {
         constexpr std::string_view FILE_HEADER = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
-        constexpr std::string_view DOCUMENT_PREFIX = "--- !u!";
         constexpr std::string_view STRIPPED_SUFFIX = " stripped";
         // m_Script が指す先の fileID（Unity の MonoScript と同じ値）。
         constexpr int64_t SCRIPT_FILE_ID = 11500000;
@@ -38,41 +38,6 @@ namespace SDEngine::Asset
         std::unexpected<SceneFileError> Fail(uint32_t line, std::string message)
         {
             return std::unexpected(SceneFileError{.line = line, .message = std::move(message)});
-        }
-
-        struct DocumentHeader
-        {
-            int32_t class_id = 0;
-            int64_t file_id = 0;
-            bool stripped = false;
-        };
-
-        // `--- !u!<クラス ID> &<fileID>` と、その後ろに ` stripped` が付いた形だけを受ける。
-        std::optional<DocumentHeader> ParseHeader(std::string_view line)
-        {
-            if (!line.starts_with(DOCUMENT_PREFIX))
-            {
-                return std::nullopt;
-            }
-            line.remove_prefix(DOCUMENT_PREFIX.size());
-            const auto separator = line.find(" &");
-            if (separator == std::string_view::npos)
-            {
-                return std::nullopt;
-            }
-            const auto class_id = ParseInteger<int32_t>(line.substr(0, separator));
-            std::string_view id_text = line.substr(separator + 2);
-            const bool stripped = id_text.ends_with(STRIPPED_SUFFIX);
-            if (stripped)
-            {
-                id_text.remove_suffix(STRIPPED_SUFFIX.size());
-            }
-            const auto file_id = ParseInteger<int64_t>(id_text);
-            if (!class_id || !file_id)
-            {
-                return std::nullopt;
-            }
-            return DocumentHeader{.class_id = *class_id, .file_id = *file_id, .stripped = stripped};
         }
 
         // `{fileID: <整数>}` の形。
@@ -149,7 +114,7 @@ namespace SDEngine::Asset
             return text;
         }
 
-        Result<SceneDocumentData, SceneFileError> ParseDocument(uint32_t line, const DocumentHeader& header,
+        Result<SceneDocumentData, SceneFileError> ParseDocument(uint32_t line, const YamlDocumentHeader& header,
                                                                 std::string_view body)
         {
             SceneDocumentData document;
@@ -258,37 +223,6 @@ namespace SDEngine::Asset
             return document;
         }
 
-        struct PendingDocument
-        {
-            uint32_t line = 0;
-            DocumentHeader header;
-            std::string body;
-        };
-
-        Result<void, SceneFileError> Flush(std::optional<PendingDocument>& pending, SceneFileData& data)
-        {
-            if (!pending)
-            {
-                return {};
-            }
-            // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える。
-            try
-            {
-                auto document = ParseDocument(pending->line, pending->header, pending->body);
-                if (!document)
-                {
-                    return std::unexpected(document.error());
-                }
-                data.documents.push_back(std::move(*document));
-            }
-            catch (const c4::yml::ExceptionBasic&)
-            {
-                return Fail(pending->line, "ドキュメントが YAML として読めない");
-            }
-            pending.reset();
-            return {};
-        }
-
         void AppendChildren(std::string& text, const std::vector<int64_t>& ids)
         {
             if (ids.empty())
@@ -306,49 +240,28 @@ namespace SDEngine::Asset
 
     Result<SceneFileData, SceneFileError> ParseSceneYaml(std::string_view text)
     {
-        SceneFileData data;
-        std::optional<PendingDocument> pending;
-        uint32_t line_number = 0;
-        while (!text.empty())
+        const auto documents = SplitYamlDocuments(text);
+        if (!documents)
         {
-            const auto end = text.find('\n');
-            std::string_view line = text.substr(0, end);
-            text = end == std::string_view::npos ? std::string_view() : text.substr(end + 1);
-            ++line_number;
-            if (line.ends_with('\r'))
-            {
-                line.remove_suffix(1);
-            }
-
-            if (line.starts_with("---"))
-            {
-                if (const auto flushed = Flush(pending, data); !flushed)
-                {
-                    return std::unexpected(flushed.error());
-                }
-                const auto header = ParseHeader(line);
-                if (!header)
-                {
-                    return Fail(line_number, "ドキュメントの区切りの形が違う（--- !u!<クラス ID> &<fileID>）");
-                }
-                pending = PendingDocument{.line = line_number, .header = *header, .body = {}};
-            }
-            else if (!pending)
-            {
-                if (!line.empty() && !line.starts_with('%') && !line.starts_with('#'))
-                {
-                    return Fail(line_number, "最初のドキュメントの前に、読めない行がある");
-                }
-            }
-            else
-            {
-                pending->body += line;
-                pending->body += '\n';
-            }
+            return Fail(documents.error().line, documents.error().message);
         }
-        if (const auto flushed = Flush(pending, data); !flushed)
+        SceneFileData data;
+        for (const YamlDocument& source : *documents)
         {
-            return std::unexpected(flushed.error());
+            // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える。
+            try
+            {
+                auto document = ParseDocument(source.line, source.header, source.body);
+                if (!document)
+                {
+                    return std::unexpected(document.error());
+                }
+                data.documents.push_back(std::move(*document));
+            }
+            catch (const c4::yml::ExceptionBasic&)
+            {
+                return Fail(source.line, "ドキュメントが YAML として読めない");
+            }
         }
         return data;
     }

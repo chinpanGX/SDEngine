@@ -18,6 +18,7 @@ public static class NewAssetTemplates
     public const string InputManagerName = "InputManager";
     public const string PhysicsManagerName = "PhysicsManager";
     public const string PhysicsMaterialName = "New Physics Material";
+    public const string AnimatorControllerName = "New Animator Controller";
     public const string EditorBuildSettingsName = "EditorBuildSettings";
     public const string ScriptHeaderExtension = ".h";
     public const string ScriptSourceExtension = ".cpp";
@@ -51,6 +52,7 @@ public static class NewAssetTemplates
             AssetKind.InputManager => (InputManagerName, ".asset"),
             AssetKind.PhysicsManager => (PhysicsManagerName, ".asset"),
             AssetKind.PhysicsMaterial => (PhysicsMaterialName, ".physicMaterial"),
+            AssetKind.AnimatorController => (AnimatorControllerName, ".controller"),
             AssetKind.EditorBuildSettings => (EditorBuildSettingsName, ".asset"),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
@@ -96,6 +98,12 @@ public static class NewAssetTemplates
     public static PhysicsMaterialDocument PhysicsMaterial(string fullPath)
     {
         return new PhysicsMaterialDocument(fullPath);
+    }
+
+    /// <summary>Base Layer が 1 つで、状態の無い Animator Controller。</summary>
+    public static AnimatorControllerDocument AnimatorController(string fullPath)
+    {
+        return new AnimatorControllerDocument(fullPath);
     }
 
     /// <summary>

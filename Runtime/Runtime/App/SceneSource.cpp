@@ -25,6 +25,11 @@
 
 namespace SDEngine::App
 {
+    AnimationProviderReset::~AnimationProviderReset()
+    {
+        Scene::SetAnimationProvider(nullptr);
+    }
+
     MaterialLightingPanelReset::~MaterialLightingPanelReset()
     {
         RenderPipeline::SetMaterialDebugPanelSource(nullptr, 0);
@@ -112,6 +117,8 @@ namespace SDEngine::App
             }
             scene.asset_registry.Scan(*scene.project_directory, asset_folders);
             scene.font_library.emplace(scene.asset_registry, *scene.project_directory);
+            scene.animation_library.emplace(scene.asset_registry, *scene.project_directory);
+            Scene::SetAnimationProvider(&*scene.animation_library);
             LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
                                 scene.project_directory->generic_string()));
             scene.physics_materials =

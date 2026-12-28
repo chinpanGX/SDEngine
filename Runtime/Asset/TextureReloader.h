@@ -60,6 +60,13 @@ namespace SDEngine::Asset
             return this->changed_fonts;
         }
 
+        // 直近の Update で変わった Animator Controller（.controller）の GUID。入る条件と有効な期間は GetChangedFonts
+        // と同じ。 ファイルは開かない。読み直しは AnimationLibrary::Update が行う。
+        [[nodiscard]] std::span<const AssetGuid> GetChangedAnimatorControllers() const noexcept
+        {
+            return this->changed_animator_controllers;
+        }
+
         // 指紋が前回と同じで飛ばした回数（テスト用）。
         [[nodiscard]] uint32_t GetSkippedCount() const noexcept
         {
@@ -85,6 +92,7 @@ namespace SDEngine::Asset
         std::vector<ReloadedTexture> reloaded;
         std::vector<Retry> retries;
         std::vector<AssetGuid> changed_fonts;
+        std::vector<AssetGuid> changed_animator_controllers;
         uint32_t skipped_count = 0;
     };
 }

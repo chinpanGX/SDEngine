@@ -64,6 +64,7 @@ public sealed class MetaFile
             // .asset は入力と物理の設定だけで、主のオブジェクトは Unity の InputManager、PhysicsManager と同じ &1。
             [".asset"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(1))]),
             [".physicMaterial"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(PhysicsMaterialSerializer.MainFileId))]),
+            [".controller"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(AnimatorControllerSerializer.ControllerFileId))]),
             [".png"] = (TextureImporter, TextureDefaults),
             [".dds"] = (TextureImporter, TextureDefaults),
             [".gltf"] = (ModelImporter, ModelDefaults),

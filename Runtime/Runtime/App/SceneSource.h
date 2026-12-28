@@ -10,6 +10,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "Runtime/AnimationLibrary.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/PhysicsMaterialLibrary.h"
 #include "Runtime/VolumeProfileFiles.h"
@@ -36,6 +37,12 @@ namespace SDEngine::App
     struct GraphicsContext;
     struct SceneViewTools;
 
+    // Animator が .vrm、.vrma、.controller を引く入口を外す。
+    struct AnimationProviderReset
+    {
+        ~AnimationProviderReset();
+    };
+
     // シーンの元になるもの（GUID の表、Scene、システムの順番、Render Pipeline Asset）。GPU のものは持たない。
     struct SceneSource
     {
@@ -56,6 +63,10 @@ namespace SDEngine::App
         // Text のフォントを引く。asset_registry を参照するので、それより後に宣言して先に壊す。
         // プロジェクトが無いときは空（文字を描かない）。
         std::optional<Asset::FontLibrary> font_library;
+        // Animator の動きを引く。asset_registry を参照する。プロジェクトが無いときは空（Animator は何もしない）。
+        // 次の animation_provider_reset は、これより後に宣言して、入口を外してから壊す。
+        std::optional<AnimationLibrary> animation_library;
+        AnimationProviderReset animation_provider_reset;
         // Prefab の GUID から YAML を引く。プロジェクトが無いときは空（どの Prefab も引けない）。
         Asset::PrefabTextSource prefab_source;
         // スクリプトの .h の GUID から型名を引く。プロジェクトが無いときは空（m_Script のコンポーネントは読まない）。
