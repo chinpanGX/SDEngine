@@ -5,6 +5,7 @@
 #include "Runtime/CommandLine.h"
 #include "Core/Math.h"
 #include "Core/Result.h"
+#include "EditorLink/AudioPreviewService.h"
 #include "EditorLink/ChildWindowSurface.h"
 #include "EditorLink/FrameCaptureService.h"
 #include "EditorLink/GizmoController.h"
@@ -43,6 +44,7 @@ namespace SDEngine::App
 
         std::optional<EditorLink::Picking> picking;
         std::optional<EditorLink::NodeTreeService> node_tree_service;
+        std::optional<EditorLink::AudioPreviewService> audio_preview;
         ModelLibrary* gizmo_models = nullptr;
         std::optional<EditorLink::GizmoController> gizmo;
         std::optional<EditorLink::ViewCameraService> camera_service;

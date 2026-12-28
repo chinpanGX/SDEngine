@@ -77,7 +77,7 @@ namespace SDEngine
     {
         if (reference == AssetRef{})
         {
-            return Scene::AudioClipLookup{};
+            return Scene::AudioClipLookup{.error = Scene::AUDIO_CLIP_NOT_FOUND};
         }
         const Asset::AssetGuid guid(reference.guid);
         if (reference.file_id != 0)
@@ -88,7 +88,7 @@ namespace SDEngine
                 LogWarning(LOG_CATEGORY, std::format("音の参照が見つからない: GUID {}、fileID {}", guid.ToString(),
                                                      reference.file_id));
             }
-            return Scene::AudioClipLookup{};
+            return Scene::AudioClipLookup{.error = Scene::AUDIO_CLIP_NOT_FOUND};
         }
 
         auto found = this->entries.find(guid);
@@ -103,6 +103,7 @@ namespace SDEngine
             }
             else if (!Audio::FindAudioFileFormat(*path))
             {
+                entry.error = "音のファイルでない";
                 LogWarning(LOG_CATEGORY, std::format("{}（GUID {}）は音のファイルでない", *path, guid.ToString()));
             }
             else
@@ -114,7 +115,9 @@ namespace SDEngine
         }
         const Entry& entry = found->second;
         return Scene::AudioClipLookup{.state = entry.state,
-                                      .clip = entry.state == Scene::AudioClipState::Ready ? entry.clip : nullptr};
+                                      .clip = entry.state == Scene::AudioClipState::Ready ? entry.clip : nullptr,
+                                      .error = entry.state == Scene::AudioClipState::Failed ? entry.error
+                                                                                            : std::string_view{}};
     }
 
     void AudioClipLibrary::Update(std::span<const Asset::AssetGuid> changed)
@@ -199,6 +202,7 @@ namespace SDEngine
         {
             // 初めて引いた音は、自分からは試し直さない。次に変わった知らせで読む。
             entry.state = Scene::AudioClipState::Failed;
+            entry.error = reason;
             --this->active_count;
             LogError(LOG_CATEGORY, std::format("音を読めない: {}（{}）", entry.path, reason));
             return;

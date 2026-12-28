@@ -343,6 +343,13 @@
       "license": "BSD-3-Clause",
       "checkedOn": "2026-11-29",
       "checkedBy": "実装者"
+    },
+    {
+      "path": "Samples/Demo/Assets/Audio/",
+      "source": "自作（Tools/New-DemoAudio.ps1 が計算で作った波形）",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
     }
   ]
 }

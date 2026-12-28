@@ -76,6 +76,24 @@ public class ProjectViewModelTests
     }
 
     [Fact]
+    public void Selecting_an_audio_clip_puts_it_in_the_asset_selection_but_other_kinds_wait_for_the_double_click()
+    {
+        var selection = new SDEngine.Editor.Core.Selection.AssetSelectionService();
+        var project = new ProjectViewModel(new InMemoryAssetFileSystem("Assets/Audio/chime.wav", "Assets/Audio/Floor.mat"))
+        {
+            AssetSelection = selection,
+        };
+        project.NavigateCommand.Execute("Assets/Audio");
+
+        project.SelectItem(project.Items.Single(item => item.Name == "Floor"));
+        Assert.Null(selection.Path);
+        project.SelectItem(null);
+        Assert.Null(selection.Path);
+        project.SelectItem(project.Items.Single(item => item.Name == "chime"));
+        Assert.Equal("Assets/Audio/chime.wav", selection.Path);
+    }
+
+    [Fact]
     public void The_root_is_selected_first_and_folders_are_listed_before_assets()
     {
         var project = new ProjectViewModel(SampleAssets());

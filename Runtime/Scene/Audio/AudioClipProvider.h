@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string_view>
 
 #include "Audio/AudioClipData.h"
 #include "Core/Reflection/ValueTypes.h"
@@ -15,11 +16,16 @@ namespace SDEngine::Scene
         Failed,
     };
 
+    // 参照の先に音が無いときの、失敗の理由。
+    inline constexpr std::string_view AUDIO_CLIP_NOT_FOUND = "音が見つからない";
+
     struct AudioClipLookup
     {
         AudioClipState state = AudioClipState::Failed;
         // Ready のときだけ入る。
         std::shared_ptr<const Audio::AudioClipData> clip;
+        // Failed の理由。文字列リテラルだけを指すので、寿命は切れない。Ready と Loading では空。
+        std::string_view error;
     };
 
     // Scene の層のシステムとスクリプトが、音のアセットを引く入口。Scene はファイルの読み込みを持つ層に

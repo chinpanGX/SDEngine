@@ -28,6 +28,15 @@ public partial class ProjectPanel : UserControl
         }
     }
 
+    // 複数を選んでいるあいだは、Inspector を変えない。
+    private void OnItemSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is ProjectViewModel project && ItemList.SelectedItems.Count == 1)
+        {
+            project.SelectItem(ItemList.SelectedItem as AssetItemViewModel);
+        }
+    }
+
     private void OnItemDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (sender is ListBox { SelectedItem: AssetItemViewModel item })

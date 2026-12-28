@@ -312,6 +312,7 @@
     <ClCompile Include="EditorLink\SelectionBoundsTests.cpp" />
     <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />
     <ClCompile Include="EditorLink\NodeTreeServiceTests.cpp" />
+    <ClCompile Include="EditorLink\AudioPreviewServiceTests.cpp" />
     <ClCompile Include="EditorLink\ViewOptionsTests.cpp" />
     <ClCompile Include="EditorLink\PickingTests.cpp" />
     <ClCompile Include="EditorLink\GizmoControllerTests.cpp" />
@@ -433,6 +434,7 @@
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\AudioSystemTests.cpp" />
+    <ClCompile Include="Scene\AudioPauseTests.cpp" />
     <ClCompile Include="Scene\AudioPlaybackTests.cpp" />
     <ClCompile Include="Scene\AudioSceneSwitchTests.cpp" />
     <ClCompile Include="Runtime\AudioDeviceOptionTests.cpp" />

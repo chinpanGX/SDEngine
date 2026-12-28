@@ -112,6 +112,61 @@ namespace SDEngine::Audio
         }
     }
 
+    namespace
+    {
+        // 少しずつ読む音の点を作るための、1 つの値にまとめるフレーム数。
+        constexpr uint32_t PEAK_BLOCK_FRAMES = 64;
+
+        // 1 フレームの、全チャンネルの絶対値の最大。数でない値は、比べると偽になるので飛ばされる。
+        float FramePeak(const float* frame, uint32_t channel_count)
+        {
+            float peak = 0.0f;
+            for (uint32_t channel = 0; channel < channel_count; ++channel)
+            {
+                const float value = std::abs(frame[channel]);
+                if (value > peak)
+                {
+                    peak = value;
+                }
+            }
+            return peak;
+        }
+
+        // count 個の並びを AUDIO_PEAK_COUNT の区間に分け、区間ごとの最大を取る。count が区間の数より
+        // 少なくても、どの区間も 1 個は見る。
+        template <typename ValueAt> std::array<float, AUDIO_PEAK_COUNT> BuildPeaks(uint64_t count, ValueAt&& value_at)
+        {
+            std::array<float, AUDIO_PEAK_COUNT> peaks{};
+            if (count == 0)
+            {
+                return peaks;
+            }
+            for (uint64_t index = 0; index < AUDIO_PEAK_COUNT; ++index)
+            {
+                const uint64_t begin = index * count / AUDIO_PEAK_COUNT;
+                const uint64_t end = std::max(begin + 1, (index + 1) * count / AUDIO_PEAK_COUNT);
+                float peak = 0.0f;
+                for (uint64_t position = begin; position < end; ++position)
+                {
+                    const float value = value_at(position);
+                    if (value > peak)
+                    {
+                        peak = value;
+                    }
+                }
+                peaks[index] = std::min(peak, 1.0f);
+            }
+            return peaks;
+        }
+
+        std::array<float, AUDIO_PEAK_COUNT> BuildSamplePeaks(std::span<const float> samples, uint32_t channel_count)
+        {
+            return BuildPeaks(samples.size() / channel_count, [&](uint64_t frame) {
+                return FramePeak(samples.data() + frame * channel_count, channel_count);
+            });
+        }
+    }
+
     std::string_view DescribeAudioClipError(AudioClipError error)
     {
         switch (error)
@@ -143,6 +198,7 @@ namespace SDEngine::Audio
         clip->samples = std::move(samples);
         clip->channel_count = channel_count;
         clip->sample_rate = sample_rate;
+        clip->peaks = BuildSamplePeaks(clip->samples, channel_count);
         return clip;
     }
 
@@ -171,6 +227,10 @@ namespace SDEngine::Audio
         uint32_t channel_count = 0;
         uint32_t sample_rate = 0;
         bool is_streaming = false;
+        // 長い音かどうかは読み終わるまで分からないので、初めからためる。もう 1 回は読まない。
+        std::vector<float> block_peaks;
+        float block_peak = 0.0f;
+        uint32_t block_fill = 0;
         {
             auto decoder = AudioDecoder::Open(bytes, desc.format);
             if (!decoder)
@@ -186,6 +246,16 @@ namespace SDEngine::Audio
             {
                 const uint64_t frames_read = (*decoder)->Read(chunk);
                 frame_count += frames_read;
+                for (uint64_t frame = 0; frame < frames_read; ++frame)
+                {
+                    block_peak = std::max(block_peak, FramePeak(chunk.data() + frame * channel_count, channel_count));
+                    if (++block_fill == PEAK_BLOCK_FRAMES)
+                    {
+                        block_peaks.push_back(block_peak);
+                        block_peak = 0.0f;
+                        block_fill = 0;
+                    }
+                }
                 // 長い音は、数えるだけにする。波形は、鳴らすときに少しずつ作る。
                 if (static_cast<double>(frame_count) >= threshold_frames)
                 {
@@ -219,12 +289,18 @@ namespace SDEngine::Audio
         clip->file_format = desc.format;
         if (is_streaming)
         {
+            if (block_fill > 0)
+            {
+                block_peaks.push_back(block_peak);
+            }
             clip->encoded_bytes = std::move(bytes);
+            clip->peaks = BuildPeaks(block_peaks.size(), [&](uint64_t block) { return block_peaks[block]; });
         }
         else
         {
             samples.shrink_to_fit();
             clip->samples = std::move(samples);
+            clip->peaks = BuildSamplePeaks(clip->samples, channel_count);
         }
         return clip;
     }
@@ -267,5 +343,10 @@ namespace SDEngine::Audio
     AudioFileFormat AudioClipData::GetFileFormat() const noexcept
     {
         return this->file_format;
+    }
+
+    std::span<const float> AudioClipData::GetPeaks() const noexcept
+    {
+        return this->peaks;
     }
 }

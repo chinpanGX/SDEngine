@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -31,6 +32,9 @@ namespace SDEngine::Audio
         double streaming_threshold_seconds = 10.0;
     };
 
+    // 波形の点の数。音の長さに関わらない。
+    inline constexpr size_t AUDIO_PEAK_COUNT = 256;
+
     // 波形。作ったあとは変わらないので、どのスレッドからも読める。
     class AudioClipData
     {
@@ -57,12 +61,16 @@ namespace SDEngine::Audio
         // 少しずつ読む音の、ファイルのバイト列と形式。波形で持つ音では、バイト列は空。
         [[nodiscard]] std::span<const std::byte> GetEncodedBytes() const noexcept;
         [[nodiscard]] AudioFileFormat GetFileFormat() const noexcept;
+        // 波形を描くための点。いつも AUDIO_PEAK_COUNT 個。音を同じ長さの区間に分けた、区間ごとの、
+        // 全チャンネルの絶対値の最大（0〜1）。少しずつ読む音では、区間の境が 64 フレームまでずれる。
+        [[nodiscard]] std::span<const float> GetPeaks() const noexcept;
 
       private:
         AudioClipData() noexcept = default;
 
         std::vector<float> samples;
         std::vector<std::byte> encoded_bytes;
+        std::array<float, AUDIO_PEAK_COUNT> peaks{};
         uint64_t frame_count = 0;
         uint32_t channel_count = 0;
         uint32_t sample_rate = 0;

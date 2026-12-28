@@ -455,6 +455,10 @@ rem The physics sample scene passes validate and plays 300 frames without any wa
 >> "%LOG%" echo ===== L2 physics demo =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-PhysicsDemo.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L2 physics sample scene validates and plays 300 frames without warnings"
+rem The audio sample scene passes validate and plays 300 frames without any warning, error or opened audio device.
+>> "%LOG%" echo ===== L2 audio demo =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-AudioDemo.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L2 audio sample scene validates and plays 300 frames without warnings"
 rem Script DLLs built in a temporary project are loaded by a headless Runtime.exe from a per-process copy (FR-SCR-07).
 >> "%LOG%" echo ===== L2 script load =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-ScriptLoad.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1

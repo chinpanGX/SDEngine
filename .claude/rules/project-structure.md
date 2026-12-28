@@ -129,6 +129,7 @@ flowchart TD
     DLL --> PH
     EL --> RP
     EL --> SC
+    EL --> AU
     RP --> RG
     RP --> AS
     RG --> RenderHardwareInterface
@@ -158,7 +159,7 @@ flowchart TD
 | Physics | 物理の世界。Jolt Physics を包む。形（箱、球、カプセル）を作る、体を足す、消す、1 刻み進める、体の位置と速度を読み書きする。Jolt のヘッダを読むのは、この層の `.cpp` だけ（`Tests/Check-JoltInclude.ps1` が検査する）。計算は、呼んだスレッドだけで行う | Core |
 | Scene | 1 つのシーンの実行時の中身。ECS の world（EnTT）とコンポーネント（`Volume` を含む）。Asset が返したシーンの CPU のデータから world を作る。音のアセットを引く入口（`Scene/Audio/AudioClipProvider.h`）を持つ。物理の部品（Rigidbody、Collider）を Physics の体に写し、再生中に 1 刻みずつ進める | Asset、Physics、Audio、Core |
 | RenderPipeline | 何を描くか。パスの並び、Volume（`VolumeParameter`、`VolumeProfile`、`VolumeManager` など）、Renderer Feature、Surface Cache GI、ポストプロセス、ImGui と ImGuizmo のビルド。アセットの GPU への転送 | RenderGraph、RenderHardwareInterface、Asset |
-| EditorLink | エディタとつなぐランタイム側。通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作 | Scene、RenderPipeline、RenderGraph、Asset、Core |
+| EditorLink | エディタとつなぐランタイム側。通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作 | Scene、RenderPipeline、RenderGraph、Asset、Audio、Core |
 | SDEngine.dll | エンジンの DLL。中身は上のすべての層 | 上のすべての層 |
 | Runtime.exe | `main` と組み立て。Scene から RenderPipeline への受け渡し | SDEngine.dll |
 | Editor.Core | ViewModel、コマンド、Undo、メッセージ | なし（画面に依存しない） |

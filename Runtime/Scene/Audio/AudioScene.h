@@ -182,6 +182,8 @@ namespace SDEngine::Scene
         bool has_warned_no_listener = false;
         bool has_warned_many_listeners = false;
         float global_volume = 1.0f;
+        // 直前の Synchronize のときの、出力の Mute。
+        bool is_output_muted = false;
         bool is_globally_paused = false;
         // 容量を残して使い回す。
         std::vector<PendingClip> pending_clips;

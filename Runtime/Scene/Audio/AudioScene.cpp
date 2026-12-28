@@ -68,8 +68,9 @@ namespace SDEngine::Scene
         const double volume = static_cast<double>(ClampOrDefault(source.volume, MIN_VOLUME, MAX_VOLUME, 1.0f)) *
                               ToGain(this->global_volume) * (shot != nullptr ? ToGain(shot->volume) : 1.0);
         Audio::VoiceParameters parameters;
-        parameters.volume =
-            source.mute || !has_listener ? 0.0f : static_cast<float>(std::min(volume, MAX_VOICE_VOLUME));
+        parameters.volume = source.mute || !has_listener || this->is_output_muted
+                                ? 0.0f
+                                : static_cast<float>(std::min(volume, MAX_VOICE_VOLUME));
         parameters.pitch = ClampOrDefault(source.pitch, MIN_PITCH, MAX_PITCH, 1.0f);
         parameters.left_gain = gains.left;
         parameters.right_gain = gains.right;
@@ -82,6 +83,7 @@ namespace SDEngine::Scene
     {
         const AudioListenerSearch listeners = SearchAudioListeners(target, this->walk_stack);
         const bool has_listener = listeners.count > 0;
+        this->is_output_muted = output.IsMuted();
 
         uint32_t count = 0;
         bool has_enabled_source = false;

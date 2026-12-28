@@ -208,4 +208,61 @@ namespace
             CHECK(LoadError(std::move(bytes), AudioFileFormat::Wav) == AudioClipError::Truncated);
         }
     }
+
+    TEST_CASE("audio clip: peaks cover every part of the clip")
+    {
+        SUBCASE("(a) 512 フレームのステレオ")
+        {
+            std::vector<float> samples(512 * 2, 0.0f);
+            samples[6 * 2 + 1] = -0.7f;
+            samples[511 * 2] = 0.3f;
+            const auto clip = AudioClipData::CreateFromSamples(std::move(samples), 2, SAMPLE_RATE);
+            const std::span<const float> peaks = clip->GetPeaks();
+            REQUIRE(peaks.size() == 256);
+            for (size_t index = 0; index < peaks.size(); ++index)
+            {
+                CAPTURE(index);
+                const float expected = index == 3 ? 0.7f : index == 255 ? 0.3f : 0.0f;
+                CHECK(peaks[index] == doctest::Approx(expected));
+            }
+        }
+        SUBCASE("(b) 4 フレームのモノラル")
+        {
+            const auto clip = AudioClipData::CreateFromSamples({0.1f, -0.2f, 0.3f, 0.4f}, 1, SAMPLE_RATE);
+            const std::span<const float> peaks = clip->GetPeaks();
+            REQUIRE(peaks.size() == 256);
+            const float expected[] = {0.1f, 0.2f, 0.3f, 0.4f};
+            for (size_t index = 0; index < peaks.size(); ++index)
+            {
+                CAPTURE(index);
+                CHECK(peaks[index] == doctest::Approx(expected[index / 64]));
+            }
+        }
+        SUBCASE("(c) 1 を超える値")
+        {
+            const auto clip = AudioClipData::CreateFromSamples(std::vector<float>(256, -1.5f), 1, SAMPLE_RATE);
+            const std::span<const float> peaks = clip->GetPeaks();
+            REQUIRE(peaks.size() == 256);
+            CHECK(std::ranges::all_of(peaks, [](float value) { return value == 1.0f; }));
+        }
+    }
+
+    TEST_CASE("audio clip: peaks do not need a written length")
+    {
+        std::vector<std::byte> bytes = ReadAudioSample("sine440_mono.flac");
+        // STREAMINFO の総サンプル数を 0（不明）にする。
+        bytes[21] &= std::byte{0xF0};
+        for (size_t index = 22; index < 26; ++index)
+        {
+            bytes[index] = std::byte{0};
+        }
+        for (const double threshold : {10.0, 0.0})
+        {
+            CAPTURE(threshold);
+            const auto clip = LoadClip(bytes, AudioFileFormat::Flac, threshold);
+            const std::span<const float> peaks = clip->GetPeaks();
+            REQUIRE(peaks.size() == 256);
+            CHECK(std::ranges::all_of(peaks, [](float value) { return std::abs(value - 0.5f) <= 0.02f; }));
+        }
+    }
 }

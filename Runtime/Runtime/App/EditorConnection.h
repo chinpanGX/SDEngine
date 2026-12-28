@@ -16,6 +16,11 @@
 #include "Scene/SceneHolder.h"
 #include "Scene/SystemRunner.h"
 
+namespace SDEngine
+{
+    class AudioClipLibrary;
+}
+
 namespace SDEngine::App
 {
     struct SceneSource;
@@ -50,10 +55,12 @@ namespace SDEngine::App
     void NoteEditorMessage(const EditorLink::Envelope& envelope, EditorLink::EditorLifetime& editor_lifetime);
 
     // D3D12 もウィンドウも作らず、エディタとのやり取りだけを続ける（--null-render。統合テスト用）。
+    // audio_clip_library は、プロジェクトが無ければ nullptr。描画が無いので、読み終えた音はここで受け取る。
     int32_t RunNullRender(const CommandLineOptions& options, EditorLink::EditorSession& editor,
                           EditorLink::EditorLifetime& editor_lifetime, Scene::SystemRunner& system_runner,
                           Scene::SceneHolder& scene_holder, EditorLink::SyncReceiver& sync_receiver,
                           std::optional<EditorLink::FaultInjector>& fault_injector,
                           Scene::PlayController& play_controller, const Asset::AssetRegistry& asset_registry,
-                          const std::optional<std::filesystem::path>& project_directory);
+                          const std::optional<std::filesystem::path>& project_directory,
+                          AudioClipLibrary* audio_clip_library);
 } // namespace SDEngine::App

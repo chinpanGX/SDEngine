@@ -152,7 +152,8 @@ namespace SDEngine::App
                           std::optional<SDEngine::EditorLink::FaultInjector>& fault_injector,
                           SDEngine::Scene::PlayController& play_controller,
                           const SDEngine::Asset::AssetRegistry& asset_registry,
-                          const std::optional<std::filesystem::path>& project_directory)
+                          const std::optional<std::filesystem::path>& project_directory,
+                          SDEngine::AudioClipLibrary* audio_clip_library)
     {
         ReportProgress(&editor, "Null", 100);
         if (options.init_delay_ms > 0)
@@ -187,6 +188,9 @@ namespace SDEngine::App
             {.test_mode = options.test_mode},
             [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
             [&] { return ComputeEditorSelectionBounds(scene_holder, models ? &*models : nullptr); });
+        SDEngine::EditorLink::AudioPreviewService audio_preview(
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
+            system_runner.GetAudioOutput());
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
         Clock::time_point previous_frame = Clock::now();
@@ -200,6 +204,7 @@ namespace SDEngine::App
                                        NoteEditorMessage(envelope, editor_lifetime);
                                        debug_service.HandleMessage(envelope);
                                        camera_service.HandleMessage(envelope);
+                                       audio_preview.HandleMessage(envelope);
                                    });
             if (fault_injector)
             {
@@ -225,7 +230,13 @@ namespace SDEngine::App
             play_input.collector.Collect(camera_service.DrainGameInput());
             gamepad_poller.Poll(play_input.gamepads);
             play_input.play_state = play_controller.GetState();
+            if (audio_clip_library != nullptr)
+            {
+                // ファイルの見張りが無いので、変わった GUID は渡さない。
+                audio_clip_library->Update({});
+            }
             system_runner.Run(scene_holder.Get(), play_controller.BeginFrame(), &play_input);
+            audio_preview.Update();
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
             ++frame;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -262,10 +273,10 @@ namespace SDEngine::App
         }
         if (options.null_render)
         {
-            return std::unexpected(RunNullRender(options, *connection.editor, connection.editor_lifetime,
-                                                 *scene.system_runner, scene.scene_holder, scene.sync_receiver,
-                                                 scene.fault_injector, scene.play_controller, scene.asset_registry,
-                                                 scene.project_directory));
+            return std::unexpected(RunNullRender(
+                options, *connection.editor, connection.editor_lifetime, *scene.system_runner, scene.scene_holder,
+                scene.sync_receiver, scene.fault_injector, scene.play_controller, scene.asset_registry,
+                scene.project_directory, scene.audio_clip_library ? &*scene.audio_clip_library : nullptr));
         }
         ReportProgress(connection.editor.get(), "Window", 10);
         return created;

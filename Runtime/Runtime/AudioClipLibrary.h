@@ -58,6 +58,8 @@ namespace SDEngine
         {
             Scene::AudioClipState state = Scene::AudioClipState::Failed;
             std::shared_ptr<const Audio::AudioClipData> clip;
+            // Failed の理由。文字列リテラルだけを指す。
+            std::string_view error = Scene::AUDIO_CLIP_NOT_FOUND;
             // ログに書く、プロジェクトからの相対のパス。
             std::string path;
             // 読んでいる途中の結果。入れ替えると、前の結果は捨てられる。

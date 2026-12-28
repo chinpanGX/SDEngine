@@ -2,6 +2,8 @@
                     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
+                    xmlns:audio="clr-namespace:SDEngine.Editor.Inspector.Audio"
+                    xmlns:audiovm="clr-namespace:SDEngine.Editor.Core.Inspector.Audio;assembly=Editor.Core"
                     xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector;assembly=Editor.Core">
     <!-- Scene と Volume Profile のアセットを Project で選んだときの Inspector（FR-PRJ-04）。ヘッダは「名前 (種類)」とパス。
          Scene はそれだけ（編集するプロパティを持たない。D-EDT-18）。Volume Profile は、そのあとにオーバーライドの一覧と Add Override
@@ -35,6 +37,43 @@
                        AutomationProperties.AutomationId="Inspector.Asset.Path" />
             <Button Content="Open Prefab" Command="{Binding OpenPrefabCommand}" HorizontalAlignment="Left" Padding="8,1" Margin="0,6,0,0"
                     AutomationProperties.AutomationId="Inspector.Asset.OpenPrefab" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- 音のアセット。値と波形は、ランタイムに問い合わせた答え。答えが無いあいだは、波形の所に背景だけが出る -->
+    <DataTemplate DataType="{x:Type audiovm:AudioClipInspectorViewModel}">
+        <StackPanel Margin="8">
+            <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextColorBrush}"
+                       Text="{Binding Name, StringFormat={}{0} (Audio Clip)}" AutomationProperties.Name="{Binding Name}"
+                       AutomationProperties.AutomationId="Inspector.Asset.Header" />
+            <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource SubTextColorBrush}" TextWrapping="Wrap" Text="{Binding Path}"
+                       AutomationProperties.AutomationId="Inspector.Asset.Path" />
+            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                <TextBlock Foreground="{DynamicResource TextColorBrush}" Text="{Binding LengthText}"
+                           AutomationProperties.AutomationId="Inspector.AudioClip.Length" />
+                <TextBlock Margin="12,0,0,0" Foreground="{DynamicResource TextColorBrush}" Text="{Binding FrequencyText}"
+                           AutomationProperties.AutomationId="Inspector.AudioClip.Frequency" />
+                <TextBlock Margin="12,0,0,0" Foreground="{DynamicResource TextColorBrush}" Text="{Binding ChannelText}"
+                           AutomationProperties.AutomationId="Inspector.AudioClip.Channels" />
+            </StackPanel>
+            <audio:WaveformView Height="64" Margin="0,6,0,0" Peaks="{Binding Peaks}"
+                                Background="{DynamicResource InputBackgroundBrush}" Stroke="{DynamicResource TextColorBrush}"
+                                AutomationProperties.AutomationId="Inspector.AudioClip.Waveform" />
+            <Button Content="{Binding PreviewText}" Command="{Binding TogglePreviewCommand}" HorizontalAlignment="Left" Padding="8,1"
+                    Margin="0,6,0,0" AutomationProperties.Name="{Binding PreviewText}"
+                    AutomationProperties.AutomationId="Inspector.AudioClip.Preview" />
+            <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource TextColorBrush}" TextWrapping="Wrap" Text="{Binding ErrorText}"
+                       AutomationProperties.AutomationId="Inspector.AudioClip.Error">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ErrorText}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
         </StackPanel>
     </DataTemplate>
 

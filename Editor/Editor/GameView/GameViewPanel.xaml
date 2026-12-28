@@ -27,6 +27,9 @@
             <ToggleButton Content="Stats" IsChecked="{Binding ShowStats}"
                           Style="{DynamicResource ThemedToggleButton}" Padding="4,0" VerticalAlignment="Center"
                           AutomationProperties.AutomationId="GameView.Toolbar.Stats" />
+            <ToggleButton Content="Mute Audio" IsChecked="{Binding MuteAudio}"
+                          Style="{DynamicResource ThemedToggleButton}" Padding="4,0" Margin="4,0,0,0" VerticalAlignment="Center"
+                          AutomationProperties.AutomationId="GameView.Toolbar.MuteAudio" />
         </StackPanel>
         <!-- 余白はテーマでいちばん暗い色（D-EDT-08 の表に真っ黒が無いため） -->
         <Border x:Name="PlayFrame" Grid.Row="1" Style="{DynamicResource PlayFrame}">

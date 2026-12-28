@@ -155,7 +155,7 @@
             </Grid>
 
             <ListBox Grid.Row="1" x:Name="ItemList" ItemsSource="{Binding Items}"
-                     MouseDoubleClick="OnItemDoubleClick" SelectionMode="Extended"
+                     MouseDoubleClick="OnItemDoubleClick" SelectionMode="Extended" SelectionChanged="OnItemSelectionChanged"
                      KeyDown="OnItemListKeyDown" ContextMenuOpening="OnListContextMenuOpening" AllowDrop="True" DragOver="OnDragOver" Drop="OnListDrop"
                      PreviewMouseLeftButtonDown="OnListMouseDown" PreviewMouseMove="OnListMouseMove"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"

@@ -410,4 +410,34 @@ namespace
         CHECK(max_difference <= 0.001f);
         CHECK(log.errors.empty());
     }
+
+    TEST_CASE("audio clip library: failures carry a reason")
+    {
+        StreamRig rig;
+        AudioProject project;
+        const std::vector<std::byte> wav = ReadAudioSample("sine440_mono.wav");
+        project.WriteAsset("Assets/Audio/good.wav", wav, MakeGuidText(0));
+        project.WriteAsset("Assets/Audio/half.wav", TakeHead(wav, 50), MakeGuidText(1));
+        project.WriteAsset("Assets/Audio/image.png", ToBytes("png"), MakeGuidText(2));
+        project.Scan();
+        AudioClipLibrary library(project.registry, project.directory.GetPath());
+
+        const auto check_failure = [&](const AssetRef& reference, std::string_view expected) {
+            for (uint32_t attempt = 0; attempt < 2; ++attempt)
+            {
+                CAPTURE(attempt);
+                const AudioClipLookup lookup = WaitForLoaded(rig, library, reference);
+                CHECK(lookup.state == AudioClipState::Failed);
+                CHECK(lookup.error == expected);
+            }
+        };
+        check_failure(ToReference(MakeGuidText(9)), "音が見つからない");
+        check_failure(AssetRef{.guid = ToGuid(MakeGuidText(0)).GetGuid(), .file_id = 1}, "音が見つからない");
+        check_failure(ToReference(MakeGuidText(2)), "音のファイルでない");
+        check_failure(ToReference(MakeGuidText(1)), "ファイルが途中で切れているか、壊れている");
+
+        const AudioClipLookup good = WaitForLoaded(rig, library, ToReference(MakeGuidText(0)));
+        CHECK(good.state == AudioClipState::Ready);
+        CHECK(good.error.empty());
+    }
 }

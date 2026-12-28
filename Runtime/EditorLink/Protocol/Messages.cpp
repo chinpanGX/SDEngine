@@ -97,6 +97,14 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(QueryNodeTree, MessageKind::Query, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(QueryNodeTreeResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(error),
                      SDENGINE_FIELD(nodes), SDENGINE_FIELD(meshes), SDENGINE_FIELD(materials), SDENGINE_FIELD(skins))
+    SDENGINE_MESSAGE(SetAudioMute, MessageKind::Command, SDENGINE_FIELD(muted))
+    SDENGINE_MESSAGE(QueryAudioClip, MessageKind::Query, SDENGINE_FIELD(guid))
+    SDENGINE_MESSAGE(QueryAudioClipResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(error),
+                     SDENGINE_FIELD(length_seconds), SDENGINE_FIELD(frequency), SDENGINE_FIELD(channel_count),
+                     SDENGINE_FIELD(peaks))
+    SDENGINE_MESSAGE(PlayAudioPreview, MessageKind::Command, SDENGINE_FIELD(guid), SDENGINE_FIELD(preview_id))
+    SDENGINE_MESSAGE(StopAudioPreview, MessageKind::Command)
+    SDENGINE_MESSAGE(AudioPreviewEnded, MessageKind::Event, SDENGINE_FIELD(preview_id), SDENGINE_FIELD(error))
     SDENGINE_MESSAGE(DumpWorld, MessageKind::Query, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(DumpWorldResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(entity_count),
                      SDENGINE_FIELD(components))

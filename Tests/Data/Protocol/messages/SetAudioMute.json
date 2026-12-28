@@ -1,0 +1,7 @@
+{
+  "kind": "cmd",
+  "type": "SetAudioMute",
+  "body": {
+    "muted": true
+  }
+}

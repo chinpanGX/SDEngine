@@ -76,6 +76,16 @@ namespace SDEngine::Scene
         this->engine->Update(0.0);
     }
 
+    void AudioOutput::SetMuted(bool muted) noexcept
+    {
+        this->is_muted = muted;
+    }
+
+    bool AudioOutput::IsMuted() const noexcept
+    {
+        return this->is_muted;
+    }
+
     void AudioOutput::SetCaptureEnabled(bool enabled)
     {
         Check(!enabled || !this->has_device, "音の装置があるときは、波形を残せない");

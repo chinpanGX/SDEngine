@@ -29,6 +29,10 @@ namespace SDEngine::Scene
         std::shared_ptr<Audio::AudioEngine> GetOrCreateEngine();
         // AudioEngine があれば、フレームに 1 回進める。
         void Advance(float unscaled_delta_seconds);
+        // エディタの Mute Audio。オンのあいだ、シーンの音の大きさを 0 にする。位置は進む。
+        // Scene が替わっても残る。この出力に直に作った声（試し聞き）には効かない。
+        void SetMuted(bool muted) noexcept;
+        [[nodiscard]] bool IsMuted() const noexcept;
         // テスト用。オンのあいだ、Advance が波形を混ぜて残す。装置があるときは使えない。
         void SetCaptureEnabled(bool enabled);
         // 直前の Advance が混ぜた波形。左右の順。
@@ -42,5 +46,6 @@ namespace SDEngine::Scene
         double capture_remainder_frames = 0.0;
         bool has_device = false;
         bool is_capturing = false;
+        bool is_muted = false;
     };
 }
