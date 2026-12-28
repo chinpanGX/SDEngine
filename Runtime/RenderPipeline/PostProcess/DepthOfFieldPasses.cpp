@@ -26,7 +26,8 @@ namespace SDEngine::RenderPipeline
     namespace
     {
         constexpr Rhi::Format DOF_FORMAT = Rhi::Format::Rgba16Float;
-        // ボケの CoC の上限（URP の GetMaxBokehRadiusInPixels と同じ。px と、UV の高さの単位の上限）。
+        // ボケの半径の上限。半分の解像度で 14 px、かつ画面の高さの 5% まで。
+        // Unity の Bokeh と同じ項目の値で、同じ大きさのぼけにするための値。
         constexpr float BOKEH_RADIUS_IN_PIXELS = 14.0f;
         constexpr float BOKEH_MAX_RADIUS = 0.05f;
 
@@ -139,12 +140,15 @@ namespace SDEngine::RenderPipeline
         std::array<const char*, 4> names{};
         if (bokeh)
         {
-            // URP と同じ CoC の係数: F は焦点距離（m）、A は有効口径、P はフォーカス距離。
-            const float f = dof.focal_length.value / 1000.0f;
-            const float a = dof.focal_length.value / dof.aperture.value;
-            const float p = dof.focus_distance.value;
-            put(7, p);
-            put(8, (a * f) / std::max(p - f, 1e-6f));
+            // 薄レンズの式: 焦点距離 F、有効口径 A = F / F 値、ピントの距離 P のとき、距離 z の点のぼけの直径は
+            // A * F / (P - F) * (z - P) / z。z によらない前の部分を、ここで求める。
+            // 口径は mm のまま使い、ぼけが 1 mm のときに上限の半径になるようにする。
+            // Unity の Bokeh と同じ項目の値で、同じ大きさのぼけにするための単位。
+            const float focal_length_m = dof.focal_length.value / 1000.0f;
+            const float aperture_mm = dof.focal_length.value / dof.aperture.value;
+            const float focus = dof.focus_distance.value;
+            put(7, focus);
+            put(8, aperture_mm * focal_length_m / std::max(focus - focal_length_m, 1e-6f));
             put(9, std::min(BOKEH_MAX_RADIUS, BOKEH_RADIUS_IN_PIXELS / static_cast<float>(half_height)));
             put(10, static_cast<float>(state.height) / static_cast<float>(state.width));
             put(11, std::round(dof.blade_count.value));

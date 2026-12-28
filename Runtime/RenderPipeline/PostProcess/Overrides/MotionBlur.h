@@ -22,10 +22,7 @@ namespace SDEngine::RenderPipeline
         High = 2,
     };
 
-    // URP の Motion Blur。URP 17.7.0（Unity 6.7）のソースで確かめた（2026-11-29）。
-    // Unity-Technologies/Graphics の com.unity.render-pipelines.universal:
-    //   Runtime/Overrides/MotionBlur.cs（項目、既定値、範囲）
-    //   Shaders/PostProcessing/CameraMotionBlur.shader（速度の求め方、集め方）
+    // Motion Blur。項目、既定値、範囲は、Unity の URP 17.7.0（Unity 6.7）の Motion Blur に合わせた。
     struct MotionBlur : VolumeComponent
     {
         EnumParameter<MotionBlurMode> mode{MotionBlurMode::CameraOnly};

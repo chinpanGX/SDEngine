@@ -1,5 +1,7 @@
-// Screen Space Lens Flare のパス（FR-PP-06）。URP 17.7.0 の Screen Space Lens Flare に沿った自前の解釈
-// （出典は RenderPipeline/PostProcess/Overrides/ScreenSpaceLensFlare.h。値の換算は PostProcessEffects.cpp の MakeLensFlarePlan）。
+// Screen Space Lens Flare のパス。値の換算は PostProcessEffects.cpp の MakeLensFlarePlan。
+// ストリークの段の組み方（しきい値で明るい所を取り出し、向きへ 6 点で伸ばし、3 点でならす）の出典:
+// keijiro/KinoStreak（commit d14c7fc、MIT License）の Streak.cginc。重みと、同じ大きさのままくり返す所は自前の設計。
+// ゴースト（First、Secondary）と Warped、色収差、ビネットは、自前の設計（出典のコードは無い）。
 //   PSStreakPrefilter: Bloom の段から、しきい値より明るい所を取り出す
 //   PSStreakDownsample: ストリークの向きへ 6 タップで伸ばす（同じ大きさのまま、くり返す）
 //   PSStreakUpsample: ストリークの向きへ 3 タップでならす
@@ -46,31 +48,36 @@ float4 VSMain(uint id : SV_VertexID, out float2 uv : TEXCOORD0) : SV_Position
     return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
 }
 
-// uv の位置の、倍率 flare_scale のフレアの色。負の倍率は反転、polar は極座標に巻く。
-// 色収差は、画面の中心から外へ向けて、色ごとにずらして読む。
-float3 SampleFlare(Texture2D<float4> tex, float2 uv, float flare_scale, float flare_intensity, bool polar)
+// source_uv の位置の色を、色収差を付けて読む。
+// 赤はそのまま、緑と青は、画面の中心へ向けて 1 段と 2 段ずらす。ずれは、中心からの距離の 3 乗で増える。
+// 青のずれは、画面の端（横か縦）で、chromatic_aberration の 2/3（UV）になる。
+float3 ReadWithFringe(Texture2D<float4> tex, float2 screen_uv, float2 source_uv)
 {
-    const float2 coords = 2.0 * uv - 1.0;
-    const float2 diff = -coords * dot(coords, coords) * chromatic_aberration / 3.0;
-    float2 source = LensFlareSourceUv(uv, flare_scale);
-    if (polar)
-    {
-        source = LensFlareWarpedUv(uv, abs(flare_scale), flare_scale < 0.0, float2(warped_scale_x, warped_scale_y));
-    }
-    float3 color = float3(0.0, 0.0, 0.0);
-    color.r = SampleBilinear(tex, source).r;
-    color.g = SampleBilinear(tex, source + diff).g;
-    color.b = SampleBilinear(tex, source + 2.0 * diff).b;
-    return color * float3(tint_r, tint_g, tint_b) * flare_intensity;
+    const float2 from_center = 2.0 * screen_uv - 1.0;
+    const float2 channel_step = from_center * (-dot(from_center, from_center) * chromatic_aberration / 3.0);
+    return float3(SampleBilinear(tex, source_uv).r, SampleBilinear(tex, source_uv + channel_step).g,
+                  SampleBilinear(tex, source_uv + 2.0 * channel_step).b);
 }
 
-// ストリークの向きへの、1 タップ分のずれ（uv）。
-float2 StreakStep(Texture2D<float4> tex, float stretch)
+// 倍率 ghost_scale のゴーストの色（負の倍率は反転）。
+float3 Ghost(Texture2D<float4> tex, float2 uv, float ghost_scale)
+{
+    return ReadWithFringe(tex, uv, LensFlareSourceUv(uv, ghost_scale));
+}
+
+// 画面を極座標に巻いた、倍率 ghost_scale の反転したゴーストの色。
+float3 WarpedGhost(Texture2D<float4> tex, float2 uv, float ghost_scale)
+{
+    return ReadWithFringe(tex, uv, LensFlareWarpedUv(uv, ghost_scale, true, float2(warped_scale_x, warped_scale_y)));
+}
+
+// ストリークの向きの、1 タップ分のずれ（uv）。くり返しの番号が進むほど、広く取る。
+float2 StreakTapStep(Texture2D<float4> tex, float spread)
 {
     uint width, height;
     tex.GetDimensions(width, height);
-    const float amount = streaks_length * (mip_level + 1.0) / ratio * stretch;
-    return float2(anamorphism_x, anamorphism_y) / float2(width, height) * amount;
+    const float texels = streaks_length * (mip_level + 1.0) / ratio * spread;
+    return float2(anamorphism_x, anamorphism_y) * texels / float2(width, height);
 }
 
 float4 PSStreakPrefilter(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
@@ -78,72 +85,78 @@ float4 PSStreakPrefilter(float4 position : SV_Position, float2 uv : TEXCOORD0) :
     Texture2D<float4> bloom = ResourceDescriptorHeap[source_index];
     uint width, height;
     bloom.GetDimensions(width, height);
-    // ここだけ、向きの x と y を入れ替えて掛ける（URP と同じ）。
-    const float2 d = float2(anamorphism_y, anamorphism_x) / float2(width, height);
-    float3 color = 0.5 * (SampleBilinear(bloom, uv - d).rgb + SampleBilinear(bloom, uv + d).rgb);
-    const float brightness = max(color.r, max(color.g, color.b));
-    color *= max(brightness - streaks_threshold, 0.0) / max(brightness, 1e-4);
+    // 向きの x と y を入れ替えた先の 2 点を平均する。横と縦のストリークでは、ストリークに直交する向きになる。
+    // 斜めでは直交しない。今の見た目を保つため、入れ替えのままにする。
+    const float2 swapped_step = float2(anamorphism_y, anamorphism_x) / float2(width, height);
+    float3 color = 0.5 * (SampleBilinear(bloom, uv - swapped_step).rgb + SampleBilinear(bloom, uv + swapped_step).rgb);
+    // いちばん明るい成分からしきい値を引き、色合いを変えずに暗くする。
+    const float brightest = max(color.r, max(color.g, color.b));
+    color *= max(brightest - streaks_threshold, 0.0) / max(brightest, 1e-4);
     return float4(color, 1.0);
 }
 
 float4 PSStreakDownsample(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 {
     Texture2D<float4> input = ResourceDescriptorHeap[source_index];
-    const float2 d = StreakStep(input, 1.0);
-    float3 color = float3(0.0, 0.0, 0.0);
-    color += SampleBilinear(input, uv - 5.0 * d).rgb * 1.0;
-    color += SampleBilinear(input, uv - 3.0 * d).rgb * 2.0;
-    color += SampleBilinear(input, uv - 1.0 * d).rgb * 3.0;
-    color += SampleBilinear(input, uv + 1.0 * d).rgb * 3.0;
-    color += SampleBilinear(input, uv + 3.0 * d).rgb * 2.0;
-    color += SampleBilinear(input, uv + 5.0 * d).rgb * 1.0;
-    return float4(color / 12.0, 1.0);
+    const float2 tap_step = StreakTapStep(input, 1.0);
+    // 奇数の位置の 6 点。中心に近いほど重い三角の重み（3、2、1）にして、先を細くする。
+    float3 sum = float3(0.0, 0.0, 0.0);
+    [unroll] for (int i = 0; i < 3; ++i)
+    {
+        const float offset = 2.0 * i + 1.0;
+        const float weight = 3.0 - i;
+        sum += weight * (SampleBilinear(input, uv - offset * tap_step).rgb +
+                         SampleBilinear(input, uv + offset * tap_step).rgb);
+    }
+    return float4(sum / 12.0, 1.0);
 }
 
 float4 PSStreakUpsample(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 {
     Texture2D<float4> input = ResourceDescriptorHeap[source_index];
-    const float2 d = StreakStep(input, 1.5);
-    float3 color = SampleBilinear(input, uv - d).rgb;
-    color += SampleBilinear(input, uv).rgb * 2.0;
-    color += SampleBilinear(input, uv + d).rgb;
-    return float4(color / 4.0, 1.0);
+    const float2 tap_step = StreakTapStep(input, 1.5);
+    // 1、2、1 の重みの 3 点で、伸ばしたあとの段をならす。
+    const float3 sides = SampleBilinear(input, uv - tap_step).rgb + SampleBilinear(input, uv + tap_step).rgb;
+    return float4(0.25 * sides + 0.5 * SampleBilinear(input, uv).rgb, 1.0);
 }
 
 float4 PSComposition(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 {
     Texture2D<float4> bloom = ResourceDescriptorHeap[source_index];
-    // 画面の端ほど強くするビネット。First と Secondary は丸い形、Warped は横の端。
-    const float2 edge = 2.0 * uv - 1.0;
-    const float vignette_x = saturate(edge.x * edge.x);
-    const float vignette_y = saturate(edge.y * edge.y);
-    const float vignette_sum = vignette_x + vignette_y;
-    const float vignette_round = lerp(1.0, saturate(vignette_sum * vignette_sum), vignette);
+    const float3 tint = float3(tint_r, tint_g, tint_b);
+    // 画面の端で 1 になる、中心からの距離の 2 乗（横と縦）。
+    const float2 from_center = 2.0 * uv - 1.0;
+    const float2 edge = saturate(from_center * from_center);
 
-    float3 regular = float3(0.0, 0.0, 0.0);
+    float3 ghosts = float3(0.0, 0.0, 0.0);
     float3 warped = float3(0.0, 0.0, 0.0);
     for (uint i = 0; i < samples; ++i)
     {
-        const float flare_scale = LensFlareSampleScale(float(i), starting_position, scale);
-        const float dimmer = 0.1 * pow(abs(sample_dimmer), float(i));
-        if (secondary_intensity > 0.0)
-        {
-            regular += SampleFlare(bloom, uv, -flare_scale, secondary_intensity * dimmer, false);
-        }
+        const float ghost_scale = LensFlareSampleScale(float(i), starting_position, scale);
+        // 1 つ目を 0.1 倍にし、あとは Sample Dimmer 倍ずつ暗くする。
+        // Unity の Screen Space Lens Flare と同じ Intensity で、同じ明るさにするための値。
+        const float dim = 0.1 * pow(abs(sample_dimmer), float(i));
         if (first_intensity > 0.0)
         {
-            regular += SampleFlare(bloom, uv, flare_scale, first_intensity * dimmer, false);
+            ghosts += Ghost(bloom, uv, ghost_scale) * (first_intensity * dim);
+        }
+        if (secondary_intensity > 0.0)
+        {
+            ghosts += Ghost(bloom, uv, -ghost_scale) * (secondary_intensity * dim);
         }
         if (warped_intensity > 0.0)
         {
-            warped += SampleFlare(bloom, uv, -flare_scale, warped_intensity * dimmer, true);
+            warped += WarpedGhost(bloom, uv, ghost_scale) * (warped_intensity * dim);
         }
     }
-    float3 color = regular * vignette_round + warped * vignette_x;
+    // Vignette Effect で、ゴーストを画面の中ほどで消す。ゴーストは丸く、Warped は横の端だけを残す。
+    const float round_edge = edge.x + edge.y;
+    const float ghost_mask = lerp(1.0, saturate(round_edge * round_edge), vignette);
+    float3 color = (ghosts * ghost_mask + warped * edge.x) * tint;
     if (streaks_intensity > 0.0 && second_index != 0)
     {
         Texture2D<float4> streak = ResourceDescriptorHeap[second_index];
-        color += SampleFlare(streak, uv, 1.0, streaks_intensity, false);
+        color += ReadWithFringe(streak, uv, uv) * tint * streaks_intensity;
     }
     return float4(color * intensity, 1.0);
 }
