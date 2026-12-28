@@ -1,7 +1,7 @@
 // クラスタのライトリストを読んで Point と Spot の直接光を足す（FR-RND-03）。Deferred Lighting と Transparent が共有する
 // （トゥーン FR-TOON-03 も使う）。式は RenderPipeline/PunctualLights.h と同じ。
-// 強さは、Directional と同じ扱い（URP と同じく π を掛けた放射照度）。光度（cd）の Point が、距離 1 m で、同じ数の lux の
-// Directional と同じ明るさになる。
+// 強さは、Directional と同じ扱い（BRDF に π を掛ける。強さの値を、Unity の Light と同じ明るさにするため）。
+// 光度（cd）の Point が、距離 1 m で、同じ数の lux の Directional と同じ明るさになる。
 #ifndef CLUSTERED_LIGHTING_HLSLI
 #define CLUSTERED_LIGHTING_HLSLI
 
@@ -9,7 +9,8 @@
 #include "ClusterGrid.hlsli"
 #include "Shadows.hlsli"
 
-// 距離による減衰。逆 2 乗に、range で 0 へ落とす窓関数 saturate(1 - (d / range)^4)^2 を掛ける。
+// 距離による減衰。逆 2 乗に、range で 0 へ落とす窓関数 saturate(1 - (d / range)^4)^2 を掛ける
+// （窓関数は、Karis の Real Shading in Unreal Engine 4（2013）の式）。
 float DistanceAttenuation(float distance, float range)
 {
     const float squared = max(distance * distance, 1e-4);
@@ -19,7 +20,8 @@ float DistanceAttenuation(float distance, float range)
     return window * window / squared;
 }
 
-// Spot の円錐の縁の減衰（URP と同じ式）。
+// Spot の円錐の縁の減衰。内側と外側の角度の cos のあいだを 0〜1 にして、2 乗する
+// （Lagarde と de Rousiers の Moving Frostbite to PBR（2014）の式。glTF の KHR_lights_punctual の仕様も同じ式）。
 float SpotAttenuation(float cos_angle, float spot_angle_scale, float spot_angle_offset)
 {
     const float fade = saturate(cos_angle * spot_angle_scale + spot_angle_offset);

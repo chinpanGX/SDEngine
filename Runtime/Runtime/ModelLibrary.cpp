@@ -205,13 +205,15 @@ namespace SDEngine
         // CreateModelData は、表の順に、種類ごとに並べる。
         for (const Asset::BuiltinAssetInfo& asset : Asset::BuiltinAssets::GetAssets())
         {
-            if (asset.kind == Asset::BuiltinAssetKind::Shader || asset.kind == Asset::BuiltinAssetKind::Font ||
-                asset.kind == Asset::BuiltinAssetKind::Texture)
+            // メッシュと Lit の材質のほか（シェーダ、フォント、画像、粒の材質）は、モデルの中身ではない。
+            if (asset.kind == Asset::BuiltinAssetKind::Mesh)
             {
-                continue;
+                model.mesh_file_ids.push_back(asset.file_id);
             }
-            (asset.kind == Asset::BuiltinAssetKind::Mesh ? model.mesh_file_ids : model.material_file_ids)
-                .push_back(asset.file_id);
+            else if (asset.kind == Asset::BuiltinAssetKind::Material)
+            {
+                model.material_file_ids.push_back(asset.file_id);
+            }
         }
         const uint32_t index = static_cast<uint32_t>(this->models.size());
         this->models.push_back(std::move(model));
@@ -311,9 +313,15 @@ namespace SDEngine
 
     bool ModelLibrary::IsLitMaterialFile(const AssetRef& reference)
     {
-        if (reference == AssetRef{} || Asset::AssetGuid(reference.guid) == Asset::BuiltinAssets::GetGuid())
+        if (reference == AssetRef{})
         {
             return false;
+        }
+        // 既定の粒の材質は、MaterialCache で引く形にする。空の材質にすると、メッシュが持つ白の材質で描かれるため
+        // （MaterialCache が、描かずに警告を 1 回書く）。
+        if (Asset::AssetGuid(reference.guid) == Asset::BuiltinAssets::GetGuid())
+        {
+            return reference == Asset::BuiltinAssets::GetDefaultParticleMaterial();
         }
         const Key key{.guid = reference.guid, .file_id = reference.file_id};
         if (const auto known = this->material_files.find(key); known != this->material_files.end())

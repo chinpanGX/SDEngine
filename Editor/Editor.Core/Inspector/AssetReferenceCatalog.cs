@@ -26,6 +26,8 @@ public sealed class AssetReferenceCatalog
         ("Default Material", AssetTypeResolver.Material, BuiltinAssets.DefaultMaterial),
         ("Noto Sans JP", AssetTypeResolver.Font, BuiltinAssets.DefaultFont),
         ("Rounded Rect", AssetTypeResolver.Texture2D, BuiltinAssets.RoundedRect),
+        ("Default Particle Material", AssetTypeResolver.Material, BuiltinAssets.DefaultParticleMaterial),
+        ("Default Particle", AssetTypeResolver.Texture2D, BuiltinAssets.DefaultParticle),
     ];
 
     private readonly AssetDatabase _database;

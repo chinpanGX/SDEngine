@@ -68,6 +68,8 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] BarrierMode GetBarrierMode() const noexcept;
         // Begin から今までに、実際に出したバリアの本数（遷移、エイリアス、Enhanced で最初に出す従来の遷移の合計）。
         [[nodiscard]] uint32_t GetEmittedBarrierCount() const noexcept;
+        // Begin から今までに Draw を呼んだ回数（テストと計測用）。Restart では 0 に戻さない。
+        [[nodiscard]] uint32_t GetDrawCount() const noexcept;
 
         // 従来の API で作ったままのテクスチャを、Enhanced のバリアを使える形へ、今の状態のまま移す。
         // Enhanced のとき、最初の遷移の前に 1 回だけ要る従来の遷移（COMMON を経由する）を、フレームのバリアとは別に先に
@@ -205,6 +207,7 @@ namespace SDEngine::RenderHardwareInterface
         Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList4> list4;
         BarrierMode barrier_mode = BarrierMode::Legacy;
         uint32_t emitted_barriers = 0;
+        uint32_t draw_count = 0;
         const DescriptorHeap* bound_heap = nullptr;
     };
 }

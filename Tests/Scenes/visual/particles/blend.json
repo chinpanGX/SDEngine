@@ -1,0 +1,19 @@
+{
+  "regions": "Tests/Scenes/visual/particles/particles.regions.json",
+  "width": 640,
+  "height": 360,
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/particles/blend.off.scene", "play_frames": 30},
+    {"name": "on", "scene": "Assets/VisualTests/particles/blend.on.scene", "play_frames": 30}
+  ],
+  "responses": [
+    {"region": "blend_alpha", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "blend_premultiply", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "blend_additive", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "blend_multiply", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "blend_additive", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "blend_multiply", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"regions": ["blend_alpha", "blend_premultiply"], "metric": "luminance_mean", "order": ["on", "on"]}
+  ]
+}

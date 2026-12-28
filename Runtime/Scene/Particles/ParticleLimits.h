@@ -1,0 +1,51 @@
+#pragma once
+
+#include <cstdint>
+#include <limits>
+
+namespace SDEngine::Scene
+{
+    // 項目 1 つの、有限でないときに替える値と、下限と上限。
+    struct ParticleLimit
+    {
+        float default_value = 0.0f;
+        float min = std::numeric_limits<float>::lowest();
+        float max = std::numeric_limits<float>::max();
+    };
+
+    // MinMaxCurve の項目は、求めた後の値を止める。scalar や曲線の点を先に止めると、2 つの値の間の結果が変わるため。
+    // 範囲の無い項目も定数を持つ。有限でない値が、粒の位置や大きさに入らないようにするため。
+    inline constexpr ParticleLimit PARTICLE_DURATION{.default_value = 5.0f, .min = 0.05f, .max = 100000.0f};
+    inline constexpr ParticleLimit PARTICLE_START_LIFETIME{.default_value = 5.0f, .min = 0.0001f};
+    inline constexpr ParticleLimit PARTICLE_SIMULATION_SPEED{.default_value = 1.0f, .min = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_RATE_OVER_TIME{.default_value = 10.0f, .min = 0.0f, .max = 10000000.0f};
+    inline constexpr ParticleLimit PARTICLE_SHAPE_RADIUS{.default_value = 1.0f, .min = 0.0001f};
+    inline constexpr ParticleLimit PARTICLE_SHAPE_RADIUS_THICKNESS{.default_value = 1.0f, .min = 0.0f, .max = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_SHAPE_ANGLE{.default_value = 25.0f, .min = 0.0f, .max = 90.0f};
+    inline constexpr ParticleLimit PARTICLE_SHAPE_ARC{.default_value = 360.0f, .min = 0.0f, .max = 360.0f};
+    inline constexpr ParticleLimit PARTICLE_BURST_TIME{.default_value = 0.0f, .min = 0.0f};
+    // 四捨五入の前の数。
+    inline constexpr ParticleLimit PARTICLE_BURST_COUNT{.default_value = 30.0f, .min = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_BURST_INTERVAL{.default_value = 0.01f, .min = 0.01f};
+    inline constexpr ParticleLimit PARTICLE_BURST_PROBABILITY{.default_value = 1.0f, .min = 0.0f, .max = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_START_DELAY{.default_value = 0.0f, .min = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_START_SPEED{.default_value = 5.0f};
+    inline constexpr ParticleLimit PARTICLE_START_SIZE{.default_value = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_START_ROTATION{.default_value = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_GRAVITY_MODIFIER{.default_value = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_RATE_OVER_DISTANCE{.default_value = 0.0f};
+    // Vector3 の項目は、要素ごとに止める。
+    inline constexpr ParticleLimit PARTICLE_SHAPE_POSITION{.default_value = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_SHAPE_ROTATION{.default_value = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_SHAPE_SCALE{.default_value = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_SIZE_OVER_LIFETIME{.default_value = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_ROTATION_OVER_LIFETIME{.default_value = 45.0f};
+    inline constexpr ParticleLimit PARTICLE_MIN_SIZE{.default_value = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_MAX_SIZE{.default_value = 0.5f};
+
+    // value が有限でなければ default_value。有限なら min〜max に収める。
+    // 無限大を端に止めないのは、壊れた値を、端の値として使い続けないため。
+    [[nodiscard]] float LimitParticleValue(float value, const ParticleLimit& limit) noexcept;
+    // Max Particles と Burst の回数。負の値は 0。
+    [[nodiscard]] int32_t LimitParticleCount(int32_t value) noexcept;
+}

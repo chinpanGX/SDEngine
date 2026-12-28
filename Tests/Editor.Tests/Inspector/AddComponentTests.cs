@@ -62,6 +62,57 @@ public class AddComponentTests
     }
 
     [Fact]
+    public void Particle_components_are_listed()
+    {
+        var vm = AddComponentFixture.Open(SampleScenes.LoadSchema(), entityWith: []);
+        Assert.Equal(["Particle System", "Particle System Renderer"],
+                     vm.Categories.Single(category => category.Name == "Effects").Items.Select(item => item.DisplayName));
+    }
+
+    [Fact]
+    public void The_renderer_comes_with_the_particle_system()
+    {
+        var (scene, entity, undo, vm) = AddComponentFixture.OpenWithScene(SampleScenes.LoadSchema());
+        vm.AddCommand.Execute(vm.AllItems.Single(item => item.TypeName == "ParticleSystem"));
+        Assert.True(scene.HasComponent(entity, "ParticleSystem"));
+        Assert.True(scene.HasComponent(entity, "ParticleSystemRenderer"));
+        Assert.Equal(0.5, scene.GetField<double>(entity, "ParticleSystemRenderer", "maxParticleSize"));   // 型情報の既定値
+        undo.Undo();   // 1 回で両方が消える
+        Assert.False(scene.HasComponent(entity, "ParticleSystem"));
+        Assert.False(scene.HasComponent(entity, "ParticleSystemRenderer"));
+        undo.Redo();
+        Assert.True(scene.HasComponent(entity, "ParticleSystem"));
+        Assert.True(scene.HasComponent(entity, "ParticleSystemRenderer"));
+    }
+
+    [Fact]
+    public void A_renderer_that_was_already_there_is_kept()
+    {
+        var (scene, entity, undo, vm) = AddComponentFixture.OpenWithScene(SampleScenes.LoadSchema(), ["ParticleSystemRenderer"]);
+        var renderer = scene.Find(entity.Id)!.FindComponent("ParticleSystemRenderer")!;
+        renderer.Set("maxParticleSize", 0.75);
+        vm.AddCommand.Execute(vm.AllItems.Single(item => item.TypeName == "ParticleSystem"));
+        Assert.True(scene.HasComponent(entity, "ParticleSystem"));
+        Assert.Same(renderer, scene.Find(entity.Id)!.FindComponent("ParticleSystemRenderer"));
+        undo.Undo();
+        Assert.False(scene.HasComponent(entity, "ParticleSystem"));
+        Assert.Same(renderer, scene.Find(entity.Id)!.FindComponent("ParticleSystemRenderer"));
+        Assert.Equal(0.75, renderer.Get("maxParticleSize")!.GetValue<double>());
+        undo.Redo();
+        Assert.True(scene.HasComponent(entity, "ParticleSystem"));
+        Assert.Same(renderer, scene.Find(entity.Id)!.FindComponent("ParticleSystemRenderer"));
+    }
+
+    [Fact]
+    public void The_renderer_alone_does_not_bring_the_particle_system()
+    {
+        var (scene, entity, _, vm) = AddComponentFixture.OpenWithScene(SampleScenes.LoadSchema());
+        vm.AddCommand.Execute(vm.AllItems.Single(item => item.TypeName == "ParticleSystemRenderer"));
+        Assert.True(scene.HasComponent(entity, "ParticleSystemRenderer"));
+        Assert.False(scene.HasComponent(entity, "ParticleSystem"));
+    }
+
+    [Fact]
     public void The_added_flag_follows_the_scene_through_undo_and_redo()
     {
         var (_, _, undo, vm) = AddComponentFixture.OpenWithScene(Schema);

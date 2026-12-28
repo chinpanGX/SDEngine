@@ -261,6 +261,62 @@ public class SceneDigestTests
         Assert.NotEqual(VolumeProfileDigest.Compute(a, schema), VolumeProfileDigest.Compute(b, schema));
     }
 
+    // C++ の ComponentYamlValuesTests と SceneDigestTests も同じファイルを読む。再作りは SD_REGENERATE_SYNC_DATA=1 で、このテストを 1 回走らせる。
+    [Fact]
+    public void GradientAndStruct_MatchTheSharedFile()
+    {
+        var schema = SampleScenes.LoadSchema();
+        var scene = SampleScenes.ParticleValues(schema);
+        var sceneYaml = SceneYaml.Write(scene, schema);
+        var digest = SceneDigest.Compute(scene, schema);
+        var expected = new JsonObject
+        {
+            ["entityCount"] = (int)digest.EntityCount,
+            ["sceneDigest"] = Hex(digest.Value),
+        };
+
+        if (Environment.GetEnvironmentVariable("SD_REGENERATE_SYNC_DATA") == "1")
+        {
+            File.WriteAllText(SampleScenes.ParticleDataPath("minmax_component.scene"), sceneYaml);
+            File.WriteAllText(SampleScenes.ParticleDataPath("minmax_expected.json"), expected.ToJsonString(new() { WriteIndented = true }) + "\n");
+        }
+
+        Assert.Equal(File.ReadAllText(SampleScenes.ParticleDataPath("minmax_component.scene")), sceneYaml);
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse(File.ReadAllText(SampleScenes.ParticleDataPath("minmax_expected.json"))), expected));
+
+        // ファイルから読み直しても、同じ digest になる（C++ はこの読み直しの結果と比べる）。
+        var reloaded = new SceneDocument();
+        reloaded.ReplaceAll(SceneYaml.Read(sceneYaml, schema));
+        Assert.Equal(digest, SceneDigest.Compute(reloaded, schema));
+        Assert.Equal(sceneYaml, SceneYaml.Write(reloaded, schema));
+    }
+
+    [Fact]
+    public void EveryGradientField_ChangesTheDigest()
+    {
+        var schema = SampleScenes.LoadSchema();
+        var original = SceneDigest.Compute(SampleScenes.ParticleValues(schema), schema);
+        (string Name, Action<JsonObject> Edit)[] edits =
+        [
+            ("mode", ramp => ramp["mode"] = "Blend"),
+            ("色の点の時間", ramp => ramp["colorKeys"]![1]!["time"] = 0.5),
+            ("青", ramp => ramp["colorKeys"]![1]!["color"]![2] = 0.125),
+            ("不透明度の点の時間", ramp => ramp["alphaKeys"]![0]!["time"] = 0.5),
+            ("不透明度", ramp => ramp["alphaKeys"]![0]!["alpha"] = 0.75),
+        ];
+        foreach (var (name, edit) in edits)
+        {
+            var scene = SampleScenes.ParticleValues(schema, values =>
+            {
+                var ramp = values.Get("ramp")!.DeepClone().AsObject();
+                edit(ramp);
+                values.Set("ramp", ramp);
+            });
+            Assert.True(original != SceneDigest.Compute(scene, schema), name);
+        }
+    }
+
     // 共有のテスト用データ。再作りは SD_REGENERATE_SYNC_DATA=1 で、このテストを 1 回走らせる（新しいデータを作るときだけ）。
     [Fact]
     public void SharedDigestCases_MatchTheFileThatTheCppTestsAlsoRead()

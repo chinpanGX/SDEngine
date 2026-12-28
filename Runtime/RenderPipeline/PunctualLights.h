@@ -19,7 +19,7 @@ namespace SDEngine::RenderPipeline
         float range = 0.0f;
         // 色 x 光度（cd）。Point と Spot は lm で持つ強さを cd に変えて詰める（LumensToCandela）。
         Float3 radiance;
-        // Spot の滑らかな縁（URP と同じ）。saturate(cos * spot_angle_scale + spot_angle_offset) の 2 乗。
+        // Spot の滑らかな縁。saturate(cos * spot_angle_scale + spot_angle_offset) の 2 乗（SpotAttenuation）。
         float spot_angle_scale = 0.0f;
         // Spot の向き（光源から外へ向かう単位ベクトル）。Point は 0。
         Float3 spot_direction;
@@ -34,14 +34,16 @@ namespace SDEngine::RenderPipeline
     static_assert(sizeof(PunctualLightGpu) == 64);
 
     // 光束（lm）から光度（cd）へ。点光源は全方向に同じなので 4π で割る。Spot も、円錐の角度を変えても明るさが変わらない
-    // ように、HDRP の Reflector を切ったときと同じ 4π で割る。
+    // ように、円錐の立体角ではなく、点光源と同じ 4π で割る。
     [[nodiscard]] float LumensToCandela(float lumens) noexcept;
 
-    // 距離による減衰。逆 2 乗に、range で 0 へ落とす窓関数 saturate(1 - (d / range)^4)^2 を掛ける（URP、HDRP
-    // と同じ考え方）。
+    // 距離による減衰。逆 2 乗に、range で 0 へ落とす窓関数 saturate(1 - (d / range)^4)^2 を掛ける
+    // （窓関数は、Karis の Real Shading in Unreal Engine 4（2013）の式）。
     [[nodiscard]] float DistanceAttenuation(float distance, float range) noexcept;
 
-    // Spot の円錐の縁の減衰（URP と同じ式）。cos_angle は、光源から面へ向かう向きと Spot の向きの内積。
+    // Spot の円錐の縁の減衰。内側と外側の角度の cos のあいだを 0〜1 にして、2 乗する（Lagarde と de Rousiers の
+    // Moving Frostbite to PBR（2014）の式。glTF の KHR_lights_punctual の仕様も同じ式）。
+    // cos_angle は、光源から面へ向かう向きと Spot の向きの内積。
     [[nodiscard]] float SpotAttenuation(float cos_angle, float spot_angle_scale, float spot_angle_offset) noexcept;
 
     // scene の Point と Spot を out に詰めて、詰めた数を返す（out の大きさを超えた分は無視する）。

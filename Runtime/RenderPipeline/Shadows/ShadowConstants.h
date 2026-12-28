@@ -60,9 +60,8 @@ namespace SDEngine::RenderPipeline
     constexpr float SHADOW_DEPTH_BIAS_STEP = 0.5f;
     // Depth Bias 1 あたりの、DepthBias（整数。D32_FLOAT では 2^-24 前後の単位）と
     // SlopeScaledDepthBias（テクセルの傾きの倍数）。傾きに比例する側を主にする。
-    // 出典: Unity URP 17 の ShadowUtils.GetShadowBias と Shadows.hlsl の ApplyShadowBias。Unity は depth bias を
-    // ワールドで光の向きにずらす（影のテクセルの大きさに比例）。ここでは同じ性質を、ラスタライザの深度バイアス
-    // （傾きに比例）で近似する。掛ける定数は、test_shadows でアクネが出ない最小になるよう決めた値。
+    // 光の向きに要るずれは、影のテクセルの大きさと、面の傾きに比例する。その性質を、ラスタライザの傾きに比例する
+    // 深度バイアスで得る。掛ける定数は、test_shadows でアクネが出ない最小になるよう決めた値。
     constexpr int32_t SHADOW_DEPTH_BIAS_UNITS = 16384;
     constexpr float SHADOW_SLOPE_BIAS_PER_UNIT = 4.0f;
 

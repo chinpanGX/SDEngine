@@ -40,6 +40,8 @@ public class BuiltinAssetsGeneratorTests
             ["LitShader"] = BuiltinAssets.LitShader,
             ["DefaultFont"] = BuiltinAssets.DefaultFont,
             ["RoundedRect"] = BuiltinAssets.RoundedRect,
+            ["DefaultParticleMaterial"] = BuiltinAssets.DefaultParticleMaterial,
+            ["DefaultParticle"] = BuiltinAssets.DefaultParticle,
         };
         var assets = section["assets"]!.AsArray();
         Assert.Equal(references.Count, assets.Count);

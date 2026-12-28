@@ -229,34 +229,19 @@ namespace SDEngine::App
 
     bool SceneRender::ApplyMaterialEdit(const PendingMaterialEdit& edit)
     {
-        if (edit.is_set)
-        {
-            return scene_view->materials->SetDocument(edit.guid, edit.yaml);
-        }
-        return scene_view->materials->PatchDocument(edit.guid, edit.path, edit.value);
+        return App::ApplyMaterialEdit(*scene_view->materials, *scene_view->particle_materials, edit);
     }
 
     bool SceneRender::QueueMaterialEdit(PendingMaterialEdit edit)
     {
-        if (scene_view && scene_view->materials)
+        if (scene_view && scene_view->materials && scene_view->particle_materials)
         {
             return ApplyMaterialEdit(edit);
         }
-        // まだ MaterialCache が無いので、中身だけ確かめて、溜める。
-        if (edit.is_set)
+        // まだ材質の表が無いので、中身だけ確かめて、溜める。
+        if (!IsValidMaterialEdit(edit))
         {
-            if (!Asset::LoadMaterial(edit.yaml))
-            {
-                return false;
-            }
-        }
-        else
-        {
-            Asset::LitMaterialDesc scratch;
-            if (!Asset::ApplyMaterialPatch(scratch, edit.path, edit.value))
-            {
-                return false;
-            }
+            return false;
         }
         pending_material_edits.push_back(std::move(edit));
         return true;

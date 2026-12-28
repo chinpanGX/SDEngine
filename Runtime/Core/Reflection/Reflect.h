@@ -210,8 +210,12 @@ namespace SDEngine
 
 // 列挙型を型情報に登録する。列挙型のある名前空間に書き、.cpp に 1
 // 回だけ置く（ヘッダに置くと翻訳単位ごとに登録される）。 値は列挙子の値をそのまま使う。
-#define SDENGINE_ENUM(Type, ...)                                                                                       \
-    [[maybe_unused]] inline const ::SDEngine::EnumInfo& ReflectEnumInfo(Type)                                          \
+#define SDENGINE_ENUM(Type, ...) [[maybe_unused]] inline SDENGINE_SHARED_ENUM(Type, __VA_ARGS__)
+
+// SDENGINE_ENUM と同じ。違いは、関数が inline でないこと。ヘッダで ReflectEnumInfo を宣言した列挙型に使う。
+// ほかの .cpp からも、その列挙型をフィールドにできる。1 つの .cpp に 1 回だけ書く。
+#define SDENGINE_SHARED_ENUM(Type, ...)                                                                                \
+    const ::SDEngine::EnumInfo& ReflectEnumInfo(Type)                                                                  \
     {                                                                                                                  \
         static const ::SDEngine::EnumInfo info = []() {                                                                \
             using enum Type;                                                                                           \
@@ -229,8 +233,12 @@ namespace SDEngine
 // 構造体を型情報に登録する（メッセージの本文の入れ子。FieldType::Struct）。構造体を使う SDENGINE_MESSAGE より前に、
 // 構造体のある名前空間の .cpp に書く（SDENGINE_ENUM と同じ）。フィールドは SDENGINE_FIELD で並べる。
 // 構造体は、集成体で、既定の構築とコピーができること。
-#define SDENGINE_STRUCT(Type, ...)                                                                                     \
-    [[maybe_unused]] inline const ::SDEngine::StructInfo& ReflectStructInfo(const Type*)                               \
+#define SDENGINE_STRUCT(Type, ...) [[maybe_unused]] inline SDENGINE_SHARED_STRUCT(Type, __VA_ARGS__)
+
+// SDENGINE_STRUCT と同じ。違いは、関数が inline でないこと。ヘッダで ReflectStructInfo を宣言した構造体に使う。
+// ほかの .cpp からも、その構造体をフィールドにできる。1 つの .cpp に 1 回だけ書く。
+#define SDENGINE_SHARED_STRUCT(Type, ...)                                                                              \
+    const ::SDEngine::StructInfo& ReflectStructInfo(const Type*)                                                       \
     {                                                                                                                  \
         static const ::SDEngine::StructInfo info = []() {                                                              \
             using SdSelf = Type;                                                                                       \

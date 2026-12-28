@@ -1,0 +1,53 @@
+#include "pch.h"
+
+#include "RenderPipeline/Particles/ParticleSort.h"
+
+#include <algorithm>
+
+namespace SDEngine::RenderPipeline
+{
+    namespace
+    {
+        float DistanceSquared(const ParticleDrawData& particle, const Vector3& camera) noexcept
+        {
+            const float dx = particle.position.x - camera.x;
+            const float dy = particle.position.y - camera.y;
+            const float dz = particle.position.z - camera.z;
+            return dx * dx + dy * dy + dz * dz;
+        }
+    }
+
+    void SortParticles(std::span<const ParticleDrawData> particles, ParticleSortMode mode,
+                       const Vector3& camera_position, std::vector<uint32_t>& order)
+    {
+        order.clear();
+        for (uint32_t index = 0; index < particles.size(); ++index)
+        {
+            order.push_back(index);
+        }
+        // std::stable_sort は作業用のメモリを確保しうるので、番号を 2 番目の鍵にした std::sort で、同じ鍵の順を保つ。
+        switch (mode)
+        {
+        case ParticleSortMode::ByDistance:
+            std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+                const float distance_a = DistanceSquared(particles[a], camera_position);
+                const float distance_b = DistanceSquared(particles[b], camera_position);
+                return distance_a != distance_b ? distance_a > distance_b : a < b;
+            });
+            break;
+        case ParticleSortMode::OldestInFront:
+            std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+                return particles[a].age != particles[b].age ? particles[a].age < particles[b].age : a < b;
+            });
+            break;
+        case ParticleSortMode::YoungestInFront:
+            std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+                return particles[a].age != particles[b].age ? particles[a].age > particles[b].age : a < b;
+            });
+            break;
+        case ParticleSortMode::None:
+        default:
+            break;
+        }
+    }
+}

@@ -105,6 +105,7 @@
     <ClCompile Include="ModelLibrary.cpp" />
     <ClCompile Include="LatencyMeasurement.cpp" />
     <ClCompile Include="ColliderGizmoExtract.cpp" />
+    <ClCompile Include="ParticleExtract.cpp" />
     <ClCompile Include="RenderExtractSystem.cpp" />
     <ClCompile Include="UiExtractSystem.cpp" />
     <ClCompile Include="UiTextCache.cpp" />
@@ -130,6 +131,7 @@
     <ClCompile Include="App\SceneSwitchHistory.cpp" />
     <ClCompile Include="App\PlayerAssets.cpp" />
     <ClCompile Include="App\SceneDocumentPatch.cpp" />
+    <ClCompile Include="App\MaterialEdits.cpp" />
     <ClCompile Include="App\PlayerInput.cpp" />
     <ClCompile Include="App\FrameContent.cpp" />
     <ClCompile Include="App\UiRecord.cpp" />
@@ -162,6 +164,7 @@
     <ClInclude Include="App\SceneSwitchHistory.h" />
     <ClInclude Include="App\PlayerAssets.h" />
     <ClInclude Include="App\SceneDocumentPatch.h" />
+    <ClInclude Include="App\MaterialEdits.h" />
     <ClInclude Include="App\PlayerInput.h" />
     <ClInclude Include="App\FrameContent.h" />
     <ClInclude Include="App\UiRecord.h" />
@@ -193,6 +196,7 @@
     <ClInclude Include="ModelLibrary.h" />
     <ClInclude Include="LatencyMeasurement.h" />
     <ClInclude Include="ColliderGizmoExtract.h" />
+    <ClInclude Include="ParticleExtract.h" />
     <ClInclude Include="App\GameViewRecord.h" />
     <ClInclude Include="RenderExtractSystem.h" />
     <ClInclude Include="UiExtractSystem.h" />

@@ -310,6 +310,27 @@ TEST_CASE("an unresolved or empty material reference falls back to the material 
     CHECK(out.materials[first + 2].model == 0);
 }
 
+TEST_CASE("RenderExtract: the builtin particle material goes to the material cache")
+{
+    ExtractFixture fixture;
+    const SDEngine::Guid builtin = SDEngine::Asset::BuiltinAssets::GetGuid().GetGuid();
+    const SDEngine::AssetRef cube{.guid = builtin, .file_id = 10202};
+    const SDEngine::AssetRef particle = SDEngine::Asset::BuiltinAssets::GetDefaultParticleMaterial();
+    fixture.AddMesh(1, cube, {particle});
+
+    fixture.Run();
+
+    const auto& out = fixture.Output();
+    REQUIRE(out.meshes.size() == 1);
+    REQUIRE(out.meshes[0].material_count == 1);
+    // 空の指定にすると、メッシュが持つ白の材質で描かれる。MaterialCache に引かせて、描かない。
+    CHECK(out.materials[out.meshes[0].material_first].asset == particle);
+    CHECK_FALSE(fixture.models->FindMaterial(particle).has_value());
+    const auto mesh = fixture.models->FindMesh(cube);
+    REQUIRE(mesh.has_value());
+    CHECK(fixture.models->GetModel(mesh->model).materials.size() == 1);
+}
+
 TEST_CASE("RenderExtractSystem takes the first enabled Camera and the lights from the world matrix")
 {
     ExtractFixture fixture;

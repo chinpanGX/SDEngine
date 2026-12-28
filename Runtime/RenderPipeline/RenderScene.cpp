@@ -17,6 +17,8 @@ namespace SDEngine::RenderPipeline
         this->main_camera_name.clear();
         this->sun.reset();
         this->reflection_probes.clear();
+        this->particles.clear();
+        this->particle_batches.clear();
     }
 
     std::optional<Float3> ResolveBackgroundColor(const RenderScene& scene) noexcept

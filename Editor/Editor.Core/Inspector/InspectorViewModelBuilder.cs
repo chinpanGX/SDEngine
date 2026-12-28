@@ -349,17 +349,21 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
             // 直接書くと Undo にも Changed にも載らないので、編集を受け付けない（行は無効になる）。
             return;
         }
-        if (_sink is not null)
-        {
-            _sink.Undo.Execute(_sink.CreateSetValue(field, value));
-            return;
-        }
-        if (_context is null)
+        if (Undo is not { } undo)
         {
             field.SetValue(value);
             return;
         }
-        _context.Undo.Execute(CreateContextCommand(_context, field, value));
+        undo.Execute(CreateSetCommand(field, value));
+    }
+
+    /// <summary>編集を積む履歴。履歴につないでいないときは null。</summary>
+    internal UndoStack? Undo => _sink?.Undo ?? _context?.Undo;
+
+    /// <summary>フィールドの値を変えるコマンド。履歴（<see cref="Undo"/>）につないであるときだけ使える。</summary>
+    internal IUndoableCommand CreateSetCommand(FieldViewModel field, JsonNode? value)
+    {
+        return _sink?.CreateSetValue(field, value) ?? CreateContextCommand(_context!, field, value);
     }
 
     // 履歴の項目は、time と orbitTilt のときだけ Sun Source の回転も含む。
@@ -396,7 +400,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     internal bool CanEdit(FieldViewModel field)
     {
         // Volume のオーバーライドは、override のチェックが外れた行を編集できない。
-        return _sink is not null ? !field.HasOverride || field.IsOverridden : _context is null || field.IsStored;
+        return _sink is not null ? _sink.CanEdit && (!field.HasOverride || field.IsOverridden) : _context is null || field.IsStored;
     }
 
     internal FieldDragSession BeginFieldDrag(FieldViewModel field)

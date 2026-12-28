@@ -261,6 +261,9 @@
     <ClCompile Include="Core\GuidTests.cpp" />
     <ClCompile Include="Core\Hash64Tests.cpp" />
     <ClCompile Include="Core\DigestBytesTests.cpp" />
+    <ClCompile Include="Core\GradientTests.cpp" />
+    <ClCompile Include="Core\MinMaxCurveTests.cpp" />
+    <ClCompile Include="Core\SrgbConversionTests.cpp" />
     <ClCompile Include="Scene\WorldSwapTests.cpp" />
     <ClCompile Include="Scene\SceneDigestTests.cpp" />
     <ClCompile Include="Scene\FullVersusIncrementalTests.cpp" />
@@ -276,12 +279,15 @@
     <ClCompile Include="EditorLink\ChildWindowSurfaceTests.cpp" />
     <ClCompile Include="EditorLink\LogForwarderTests.cpp" />
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
+    <ClCompile Include="Asset\ComponentYamlValuesTests.cpp" />
+    <ClCompile Include="Asset\PrefabValueOverrideTests.cpp" />
     <ClCompile Include="Asset\PrefabExpanderTests.cpp" />
     <ClCompile Include="Asset\SceneFileTests.cpp" />
     <ClCompile Include="Asset\SceneGuidRemapTests.cpp" />
     <ClCompile Include="Asset\ScriptReferenceTests.cpp" />
     <ClCompile Include="Asset\MetaFileTests.cpp" />
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
+    <ClCompile Include="Asset\ParticleMaterialLoaderTests.cpp" />
     <ClCompile Include="Asset\BuildSceneListFileTests.cpp" />
     <ClCompile Include="Asset\InputManagerFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsManagerFileTests.cpp" />
@@ -455,6 +461,14 @@
     <ClCompile Include="RenderPipeline\UiClippingTests.cpp" />
     <ClCompile Include="RenderPipeline\UiGeometryTests.cpp" />
     <ClCompile Include="RenderPipeline\UiRendererTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleMaterialTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleRendererBlendTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleRendererTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleSortTests.cpp" />
+    <ClCompile Include="Runtime\MaterialEditsTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\App\MaterialEdits.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="RenderPipeline\UiTextRenderTests.cpp" />
     <ClCompile Include="Scene\UiImageTests.cpp" />
     <ClCompile Include="Scene\UiTextTests.cpp" />
@@ -536,9 +550,16 @@
     <ClCompile Include="Scene\TimeOfDaySystemTests.cpp" />
     <ClCompile Include="Scene\FixedTimeOfDayTests.cpp" />
     <ClCompile Include="Scene\NamedFieldAccessTests.cpp" />
+    <ClCompile Include="Scene\ParticleSystemComponentTests.cpp" />
+    <ClCompile Include="Scene\ParticleEmissionTests.cpp" />
+    <ClCompile Include="Scene\ParticleSimulationTests.cpp" />
+    <ClCompile Include="Scene\ParticleShapeTests.cpp" />
+    <ClCompile Include="Scene\ParticleSystemSystemTests.cpp" />
+    <ClCompile Include="Scene\ParticleControlTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\ColliderGizmoExtractTests.cpp" />
+    <ClCompile Include="Runtime\ParticleExtractTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
     <ClCompile Include="Runtime\UiExtractTests.cpp" />
     <ClCompile Include="Runtime\UiTextCacheTests.cpp" />
@@ -561,6 +582,9 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\ColliderGizmoExtract.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\ParticleExtract.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">
@@ -618,6 +642,8 @@
     <ClInclude Include="Scene\SceneManagerTestScene.h" />
     <ClInclude Include="Scene\SystemTestHelpers.h" />
     <ClInclude Include="Scene\AudioTestHelpers.h" />
+    <ClInclude Include="Scene\ParticleTestHelpers.h" />
+    <ClInclude Include="Scene\ParticleSceneTestHelpers.h" />
     <ClInclude Include="Common\GpuTestContext.h" />
     <ClInclude Include="Common\SurfaceCacheMeasurements.h" />
     <ClInclude Include="Common\Tolerances.h" />

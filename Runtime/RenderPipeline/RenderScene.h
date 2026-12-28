@@ -13,6 +13,7 @@
 #include "RenderPipeline/AntiAliasingMode.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/EditorOverlay/ColliderGizmoRenderer.h"
+#include "RenderPipeline/Particles/ParticleDraw.h"
 #include "RenderPipeline/ReflectionProbeData.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
 
@@ -152,6 +153,9 @@ namespace SDEngine::RenderPipeline
         std::optional<RenderSun> sun;
         // Reflection Probe（Hierarchy の順）。
         std::vector<ReflectionProbeData> reflection_probes;
+        // 粒（部品ごとに、出た順で続けて入れる）と、Particle System ごとの範囲。
+        std::vector<ParticleDrawData> particles;
+        std::vector<ParticleBatch> particle_batches;
         // 一様な環境（テスト用。ホワイトファーネス）。値があれば、空と環境光は全方向でこの放射輝度になり、太陽円盤は描かない。
         std::optional<Float3> uniform_environment;
         // 環境光（線形 RGB）。簡易ライティング（Deferred 描画の骨格まで）が使う仮のもの。

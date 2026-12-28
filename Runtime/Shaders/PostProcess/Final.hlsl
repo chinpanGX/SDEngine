@@ -44,9 +44,11 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
         const int2 size = int2(grain_width, grain_height);
         const int2 texel = (int2(position.xy) + int2(float2(grain_offset_x, grain_offset_y) * float2(size))) % size;
         const float grain = (grain_texture.Load(int3(texel, 0)).r - 0.5f) * 2.0f;
-        // 暗い所ほど強く、明るい所ほど弱く（URP と同じ形）。
+        // 輝度に応じた粒の強さ。Unity の Post-processing Stack v1（933df23、MIT）の Grain の式。1 - sqrt(輝度) を
+        // Response で混ぜて、色に比例する量を足す。輝度は Rec.709 の係数で求め、粒は 0 を中心にした値を使う。
         const float luminance = saturate(dot(color, float3(0.2126f, 0.7152f, 0.0722f)));
-        const float response = lerp(1.0f, 1.0f - sqrt(luminance), grain_response);
+        const float darkness = 1.0f - sqrt(luminance);
+        const float response = lerp(1.0f, darkness, grain_response);
         color += color * grain * grain_intensity * response;
     }
     if (fill_background != 0)

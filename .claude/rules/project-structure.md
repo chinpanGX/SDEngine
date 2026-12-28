@@ -44,8 +44,8 @@ Runtime/                      C++。層の役割は §3
   Asset/
   Audio/                      音の層。声を混ぜて、装置に出す。miniaudio と libvorbis を包む
   Physics/                   物理。Jolt Physics を包む。Jolt のヘッダを読むのは、ここの .cpp だけ
-  Scene/
-  RenderPipeline/
+  Scene/                      Particles/ に、Particle System の部品、粒の計算、再生、スクリプトの入り口
+  RenderPipeline/             Particles/ に、粒用の材質と粒の描画
   EditorLink/
   SDEngine/                   SDEngine.dll のプロジェクト。層の静的ライブラリをまとめる
   Runtime/                    Runtime.exe。main と組み立てだけ

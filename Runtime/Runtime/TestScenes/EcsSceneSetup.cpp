@@ -108,6 +108,8 @@ namespace SDEngine::TestScenes
             return std::unexpected(created_material_cache.error());
         }
         this->material_cache = std::move(*created_material_cache);
+        this->particle_materials = std::make_unique<RenderPipeline::ParticleMaterialCache>(
+            *this->material_cache, this->registry, this->project_root);
         // エディタ用の表示の選択マスクと ID バッファは、EditorMeshRenderer が描く（Editor Overlay のときだけ）。
         if (this->request.editor_overlay || this->options.always_editor_overlay)
         {

@@ -1,0 +1,14 @@
+{
+  "regions": "Tests/Scenes/visual/particles/particles.regions.json",
+  "width": 640,
+  "height": 360,
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "start", "scene": "Assets/VisualTests/particles/lifetime.scene", "play_frames": 6},
+    {"name": "end", "scene": "Assets/VisualTests/particles/lifetime.scene", "play_frames": 108}
+  ],
+  "responses": [
+    {"region": "lifetime_center", "metric": "red_blue_ratio", "order": ["end", "start"]},
+    {"region": "lifetime_tip", "metric": "red_blue_ratio", "order": ["end", "start"]}
+  ]
+}

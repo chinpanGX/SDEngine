@@ -202,15 +202,33 @@ internal static class YamlTree
     }
 
     /// <summary>VYaml でドキュメントの本文を木にする。誤りは YamlException。</summary>
-    /// <exception cref="YamlParserException">YAML として読めないとき。</exception>
-    public static YamlNode Parse(string body)
+    /// <param name="body">YAML の本文。</param>
+    /// <param name="rejectRemainder">真なら、最初の要素のあとに余りがあるときに断る。偽なら、余りを読まない。</param>
+    /// <exception cref="VYaml.YamlException">
+    /// YAML として読めないとき。字句の誤りは <see cref="YamlTokenizerException"/>、構文の誤りは <see cref="YamlParserException"/>。
+    /// </exception>
+    /// <exception cref="InvalidDataException">本文が空のとき。<paramref name="rejectRemainder"/> が真で、余りがあるとき。</exception>
+    public static YamlNode Parse(string body, bool rejectRemainder = false)
     {
         var parser = YamlParser.FromBytes(Encoding.UTF8.GetBytes(body));
         while (parser.Read())
         {
             if (parser.CurrentEventType is ParseEventType.MappingStart or ParseEventType.SequenceStart or ParseEventType.Scalar)
             {
-                return ReadNode(ref parser);
+                // ReadNode は、要素の次のイベントまで進めて返す。
+                var node = ReadNode(ref parser);
+                while (rejectRemainder && parser.CurrentEventType is not ParseEventType.StreamEnd)
+                {
+                    if (parser.CurrentEventType is not ParseEventType.DocumentEnd)
+                    {
+                        throw new InvalidDataException("要素のあとに余りがある");
+                    }
+                    if (!parser.Read())
+                    {
+                        break;
+                    }
+                }
+                return node;
             }
         }
         throw new InvalidDataException("ドキュメントの本文が空");

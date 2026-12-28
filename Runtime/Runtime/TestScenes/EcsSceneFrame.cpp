@@ -207,6 +207,7 @@ namespace SDEngine::TestScenes
         render_view.debug_view_mode = this->request.debug_view_mode;
         render_view.overlay_exposure_histogram = true; // ヘッドレスの最終出力にも重ねる
         render_view.ui = &this->extract.ui;
+        render_view.particle_materials = this->particle_materials.get();
         Matrix4x4 ui_board;
         if (this->options.ui_as_board && render_view.camera)
         {
@@ -226,8 +227,7 @@ namespace SDEngine::TestScenes
         }
         this->deferred->Render(this->graph, *scene_pointer, render_view, this->library->GetGpuModels(),
                                *this->material_cache, output, volume_pointer);
-        // アップスケール中は深度が内部解像度で出力と大きさが合わないため、Editor Overlay
-        // を描かない。
+        // アップスケール中は深度が内部解像度で出力と大きさが合わないため、Editor Overlay を描かない。
         // オーバーレイ付きのアップスケールの絵が要るようになったら、出力の大きさの深度を別に持つ。
         if (this->overlay && !this->upscaling)
         {

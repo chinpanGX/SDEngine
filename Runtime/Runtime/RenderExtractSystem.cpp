@@ -7,6 +7,7 @@
 
 #include "Core/FrameTiming.h"
 #include "Runtime/ColliderGizmoExtract.h"
+#include "Runtime/ParticleExtract.h"
 #include "Scene/Camera.h"
 #include "Scene/MainCamera.h"
 #include "Scene/EntityInfo.h"
@@ -345,6 +346,7 @@ namespace SDEngine
         }
         // 選択: 選んでいるエンティティの Collider の線。
         ExtractColliderGizmos(scene, extract.selection, out.colliders);
+        ExtractParticles(scene, out);
     }
 
     // Presentation は、Simulation（Transform の計算）のあと。停止中の編集も画面に出すので、Always。

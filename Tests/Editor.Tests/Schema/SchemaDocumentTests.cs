@@ -44,6 +44,39 @@ public class SchemaDocumentTests
     }
 
     [Fact]
+    public void Structs_are_read_and_merged()
+    {
+        static string Document(string structs) => $$"""
+            {
+              "schemaHash": "0000000000000000", "enums": [],
+              "components": [ { "category": "Test", "classId": 114, "type": "Holder", "fields": [
+                { "default": {}, "ftype": "struct", "meta": {}, "name": "inner", "struct": "A" },
+                { "default": 0, "ftype": "int", "meta": {}, "name": "plain" } ] } ],
+              "structs": [ {{structs}} ]
+            }
+            """;
+        const string X = """{ "default": 0, "ftype": "int", "meta": {}, "name": "x" }""";
+        const string Y = """{ "default": 0, "ftype": "int", "meta": {}, "name": "y" }""";
+        var builtin = SchemaDocument.Parse(Document($$"""{ "name": "A", "fields": [ {{X}} ] }"""));
+        var project = SchemaDocument.Parse(Document($$"""{ "name": "A", "fields": [ {{Y}} ] }, { "name": "B", "fields": [ {{Y}}, {{X}} ] }"""));
+
+        var fields = builtin.FindComponent("Holder")!.Fields;
+        Assert.Equal("A", fields[0].StructName);
+        Assert.Null(fields[1].StructName);
+
+        // 名前が重なったら、組み込みの定義を残す。無いものだけを足す。
+        var merged = builtin.MergedWith(project);
+        Assert.Equal(["A", "B"], merged.Structs.Select(info => info.Name));
+        Assert.Equal(["x"], merged.FindStruct("A")!.Fields.Select(field => field.Name));
+        Assert.Equal(["y", "x"], merged.FindStruct("B")!.Fields.Select(field => field.Name));
+        Assert.Null(merged.FindStruct("C"));
+
+        // structs の節が無い型情報は、空として読む。
+        var none = SchemaDocument.Parse("""{ "schemaHash": "0000000000000000", "enums": [], "components": [] }""");
+        Assert.Empty(none.Structs);
+    }
+
+    [Fact]
     public void Parse_ReadsTheSchemaHashThatIsWrittenInTheFile_WithoutComputingIt()
     {
         var json = RepoFile.ReadTestData("schema_inspector_sample.json").Replace("0000000000000000", "feedfacecafebeef");

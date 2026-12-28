@@ -5,6 +5,7 @@
 
 #include "Scene/Audio/AudioScene.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/Particles/ParticleScene.h"
 #include "Scene/Physics/PhysicsScene.h"
 #include "Scene/SceneMembership.h"
 
@@ -57,6 +58,20 @@ namespace SDEngine::Scene
             this->audio_scene = std::make_unique<AudioScene>(*this);
         }
         return *this->audio_scene;
+    }
+
+    ParticleScene* Scene::GetParticleScene() noexcept
+    {
+        return this->particle_scene.get();
+    }
+
+    ParticleScene& Scene::GetOrCreateParticleScene()
+    {
+        if (this->particle_scene == nullptr)
+        {
+            this->particle_scene = std::make_unique<ParticleScene>();
+        }
+        return *this->particle_scene;
     }
 
     uint64_t Scene::GetId() const noexcept
