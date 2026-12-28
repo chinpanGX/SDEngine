@@ -39,6 +39,8 @@ namespace SDEngine::Scene
             {
                 return;
             }
+            // 頼みが断られても（一覧に無い名前など）、次のフレームですぐ頼み直さないように、待ち時間を数え直す。
+            entity.Get<SceneSwitcher>().elapsed_seconds = 0.0f;
             const SceneSwitcher& switcher = entity.Read<SceneSwitcher>();
             LogInfo(std::format("SceneSwitcher: {} -> {}", context.scene_manager->GetActiveScene().name,
                                 switcher.next_scene));

@@ -475,3 +475,31 @@ TEST_CASE("fixed update: steady frames do not allocate")
     CHECK(allocations_after == allocations_before);
     CHECK(fixture.trace->update_count >= updates_before + 2); // FixedUpdate と Simulation が動いている
 }
+
+TEST_CASE("fixed update: the unscaled delta is the step divided by the time scale")
+{
+    for (const float time_scale : {0.5f, 1.0f, 2.0f})
+    {
+        CAPTURE(time_scale);
+        Fixture fixture;
+        fixture.runner->GetGameClock().SetTimeScale(time_scale);
+        std::vector<float> unscaled_deltas;
+        fixture.trace->hook = [&](FrameTiming, SystemContext& context) {
+            unscaled_deltas.push_back(context.time.unscaled_delta_seconds);
+        };
+        for (uint32_t frame = 0; frame < 10; ++frame)
+        {
+            fixture.RunFrame(0.1f);
+        }
+        REQUIRE_FALSE(unscaled_deltas.empty());
+        for (const float delta : unscaled_deltas)
+        {
+            CHECK(IsNear(delta, 0.02f / time_scale));
+        }
+    }
+}
+
+TEST_CASE("fixed update: a time scale of zero runs no step")
+{
+    CHECK(CountSteps(0.1f, 10, 0.0f) == 0);
+}
