@@ -62,9 +62,14 @@ namespace SDEngine::Scene
             uint32_t pick_id = 0;
             // 初めて見た行は、前が無効だったものとして扱う。再生の始めと、できたエンティティが、同じ道で鳴る。
             bool was_enabled = false;
+            // このフレームの有効。行を合わせるときに決め、値を声へ渡すときに使う。
+            bool is_enabled = false;
             RowState state = RowState::Stopped;
             // 鳴らし始めたときの音。部品の音がこれと違えば、止める。
             AssetRef clip;
+            // 鳴らし始めた音のチャンネルの数。ファイルを読み直して音が替わっても、鳴っている声は前の音を
+            // 使い続けるので、鳴らし始めたときの値を持つ。
+            uint32_t channel_count = 1;
             Audio::VoiceId voice;
         };
 

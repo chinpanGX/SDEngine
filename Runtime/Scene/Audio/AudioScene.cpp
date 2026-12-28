@@ -80,10 +80,13 @@ namespace SDEngine::Scene
             {
                 std::swap(this->rows[count], this->rows[index]);
             }
-            const AudioSource& source = entity.Read<AudioSource>();
-            const bool is_enabled = source.enabled && IsActiveInHierarchy(scene, entity);
-            has_enabled_source = has_enabled_source || is_enabled;
-            this->SynchronizeRow(this->rows[count], source, is_enabled, has_listener, output);
+            Row& row = this->rows[count];
+            row.is_enabled = entity.Read<AudioSource>().enabled && IsActiveInHierarchy(scene, entity);
+            has_enabled_source = has_enabled_source || row.is_enabled;
+            if (!row.is_enabled)
+            {
+                this->StopRow(row);
+            }
             ++count;
         });
         // 後ろに残った行は、部品かエンティティが無くなったもの。
@@ -92,6 +95,13 @@ namespace SDEngine::Scene
             this->StopRow(this->rows[index]);
         }
         this->rows.resize(count);
+        // 声を作るのは、止める声を全部消したあと。先に作ると、同じフレームで消える声も上限に数えられ、
+        // 空きがあるのに断られる。
+        uint32_t row_index = 0;
+        scene.ForEach<AudioSource>([&](Entity entity) {
+            Row& row = this->rows[row_index++];
+            this->SynchronizeRow(row, entity.Read<AudioSource>(), row.is_enabled, has_listener, output);
+        });
         this->is_holding = false;
 
         // 鳴らすものが無いシーンでは、Audio Listener の数を気にしなくてよい。
@@ -154,11 +164,7 @@ namespace SDEngine::Scene
         }
         if (row.state == RowState::Playing)
         {
-            // チャンネルの数は、鳴らし始めた音のもの。同じ参照には同じ音が返るので、引き直す。
-            IAudioClipProvider* provider = GetAudioClipProvider();
-            const AudioClipLookup lookup = provider != nullptr ? provider->Find(row.clip) : AudioClipLookup{};
-            const uint32_t channel_count = lookup.clip != nullptr ? lookup.clip->GetChannelCount() : 1;
-            this->engine->SetVoiceParameters(row.voice, MakeParameters(source, channel_count, has_listener));
+            this->engine->SetVoiceParameters(row.voice, MakeParameters(source, row.channel_count, has_listener));
             if (this->is_holding)
             {
                 this->engine->SetVoicePaused(row.voice, false);
@@ -170,6 +176,7 @@ namespace SDEngine::Scene
                                 bool has_listener)
     {
         row.state = RowState::Stopped;
+        row.channel_count = clip->GetChannelCount();
         Audio::VoiceDesc desc;
         desc.parameters = MakeParameters(source, clip->GetChannelCount(), has_listener);
         if (desc.parameters.pitch < 0.0f)

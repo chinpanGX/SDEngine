@@ -651,6 +651,56 @@ TEST_CASE("audio system: sources over the voice limit stay silent")
     CHECK(log.warnings.size() == 1);
 }
 
+TEST_CASE("audio system: replacing every source in one frame stays under the voice limit")
+{
+    constexpr uint32_t SOURCE_COUNT = 300;
+    AudioLogCapture log;
+    AudioFixture fixture;
+    fixture.AddListener();
+    const auto add_sources = [&fixture] {
+        std::vector<Scene::Entity> entities;
+        for (uint32_t i = 0; i < SOURCE_COUNT; ++i)
+        {
+            Scene::AudioSource source = DefaultSource();
+            source.loop = true;
+            entities.push_back(fixture.AddSource(source));
+        }
+        return entities;
+    };
+    const std::vector<Scene::Entity> old_entities = add_sources();
+    fixture.Run(10);
+    REQUIRE(fixture.VoiceCount() == SOURCE_COUNT);
+
+    // 古い声を先に消さないと、古い 300 と新しい 300 が重なり、上限の 512 を超える。
+    for (const Scene::Entity entity : old_entities)
+    {
+        fixture.GetScene().DestroyEntity(entity);
+    }
+    const std::vector<Scene::Entity> new_entities = add_sources();
+    fixture.Run(1);
+    CHECK(fixture.VoiceCount() == SOURCE_COUNT);
+    CHECK(log.warnings.empty());
+}
+
+TEST_CASE("audio system: reloading the clip with other channels keeps the playing gains")
+{
+    AudioFixture fixture;
+    fixture.AddListener();
+    Scene::AudioSource source = DefaultSource();
+    source.loop = true;
+    fixture.AddSource(source);
+    fixture.Run(10);
+    CheckPair(fixture.LastPair(), CENTER_LEVEL, CENTER_LEVEL);
+
+    // 鳴っている声は、前のモノラルの音を使い続ける。ステレオの式に替わると、中央の大きさが 0.25 に跳ねる。
+    std::vector<float> samples(static_cast<size_t>(SAMPLE_RATE) * 2, 0.25f);
+    fixture.provider.Set(DEFAULT_AUDIO_CLIP,
+                         SDEngine::Audio::AudioClipData::CreateFromSamples(std::move(samples), 2, SAMPLE_RATE));
+    fixture.Run(10);
+    CHECK(fixture.VoiceCount() == 1);
+    CheckPair(fixture.LastPair(), CENTER_LEVEL, CENTER_LEVEL);
+}
+
 TEST_CASE("audio system: 1000 entities leave no voice")
 {
     AudioLogCapture log;
