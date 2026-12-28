@@ -14,6 +14,14 @@ namespace SDEngine::Audio
         constexpr size_t OGG_PAGE_HEADER_SIZE = 27;
         constexpr size_t OGG_CRC_OFFSET = 22;
         constexpr std::byte OGG_END_OF_STREAM{0x04};
+        constexpr std::byte OGG_CONTINUED_PACKET{0x01};
+        constexpr size_t OGG_FULL_SEGMENT_SIZE = 255;
+        // 識別のヘッダだけを持つ、初めのページの大きさ。ページの頭 27、区切りの表 1、中身 30。
+        constexpr size_t OGG_FIRST_PAGE_SIZE = 58;
+        // コメントのパケットの頭。種類の 1 バイトと "vorbis"。
+        constexpr uint64_t VORBIS_COMMENT_PREFIX_SIZE = 7;
+        // 外部のライブラリは、確保する大きさを int で持ち、8 の倍数に切り上げる。
+        constexpr uint64_t VORBIS_ALLOCATION_LIMIT = static_cast<uint64_t>(INT32_MAX) - 8;
 
         [[nodiscard]] bool StartsWith(std::span<const std::byte> bytes, std::string_view tag) noexcept
         {
@@ -109,6 +117,99 @@ namespace SDEngine::Audio
             }
             // ページの境目でちょうど切れたファイルは、終わりの印が無い。
             return has_end_of_stream ? std::nullopt : std::optional(AudioClipError::Truncated);
+        }
+
+        // コメントのパケット（2 つ目のパケット）の、数と長さを確かめる。
+        // 外部のライブラリは、この数と長さを確かめずにメモリを確保して書く。パケットより大きい値は、
+        // 確保した範囲の外への書き込みになる。CRC は、細工したファイルでも正しく作れるので、守りにならない。
+        // CheckOggPages を通ったバイト列だけを渡すこと。ページの長さは、ここでは確かめ直さない。
+        [[nodiscard]] std::optional<AudioClipError> CheckVorbisCommentHeader(std::span<const std::byte> bytes) noexcept
+        {
+            // 外部のライブラリは、初めのページをこの形と決めて読み、その次からコメントのパケットを読む。
+            if (bytes.size() <= OGG_FIRST_PAGE_SIZE || bytes[OGG_PAGE_HEADER_SIZE - 1] != std::byte{1} ||
+                bytes[OGG_PAGE_HEADER_SIZE] != std::byte{30})
+            {
+                return AudioClipError::InvalidFormat;
+            }
+
+            uint64_t packet_size = 0;
+            std::span<const std::byte> first_part;
+            size_t offset = OGG_FIRST_PAGE_SIZE;
+            bool is_first_page = true;
+            bool has_packet_end = false;
+            while (!has_packet_end)
+            {
+                if (offset >= bytes.size())
+                {
+                    return AudioClipError::Truncated;
+                }
+                const std::span<const std::byte> page = bytes.subspan(offset);
+                const size_t segment_count = static_cast<size_t>(page[OGG_PAGE_HEADER_SIZE - 1]);
+                const bool is_continued = (page[5] & OGG_CONTINUED_PACKET) != std::byte{0};
+                // 版が 0 でないページ、区切りの無いページ、続きの印の無いページでは、外部のライブラリが
+                // パケットをここより短く読む。同じ長さに読めるファイルだけを通す。
+                if (page[4] != std::byte{0} || segment_count == 0 || (!is_first_page && !is_continued))
+                {
+                    return AudioClipError::InvalidFormat;
+                }
+                size_t page_packet_size = 0;
+                for (size_t segment = 0; segment < segment_count && !has_packet_end; ++segment)
+                {
+                    const size_t segment_size = static_cast<size_t>(page[OGG_PAGE_HEADER_SIZE + segment]);
+                    page_packet_size += segment_size;
+                    has_packet_end = segment_size < OGG_FULL_SEGMENT_SIZE;
+                }
+                if (is_first_page)
+                {
+                    first_part = page.subspan(OGG_PAGE_HEADER_SIZE + segment_count, page_packet_size);
+                }
+                packet_size += page_packet_size;
+                offset += OGG_PAGE_HEADER_SIZE + segment_count + page_packet_size;
+                is_first_page = false;
+            }
+
+            uint64_t position = VORBIS_COMMENT_PREFIX_SIZE;
+            // 長さの欄は、パケットの初めのページに全部あるものだけを通す。コメントの中身は、次のページに続いてよい。
+            // 外部のライブラリは、ファイルを少しずつ受け取り、そのたびに頭から読み直す。次のページがまだ
+            // 届いていないときに欄を読むと、負の長さになって確保に失敗し、値を入れていないポインタを解放する。
+            const auto read_length = [&]() noexcept -> std::optional<uint32_t> {
+                if (position + 4 > first_part.size())
+                {
+                    return std::nullopt;
+                }
+                const uint32_t value = ReadUint32LittleEndian(first_part, static_cast<size_t>(position));
+                position += 4;
+                return value;
+            };
+            // 長さは、パケットの残りと、外部のライブラリが確保できる大きさの、小さいほうまで。
+            const auto fits = [&](uint64_t size) noexcept {
+                return size <= std::min(packet_size - position, VORBIS_ALLOCATION_LIMIT);
+            };
+
+            const std::optional<uint32_t> vendor_size = read_length();
+            if (!vendor_size || !fits(*vendor_size))
+            {
+                return AudioClipError::InvalidFormat;
+            }
+            position += *vendor_size;
+
+            const std::optional<uint32_t> comment_count = read_length();
+            // どのコメントにも、長さの欄の 4 バイトが要る。外部のライブラリは、数だけポインタの配列を確保する。
+            if (!comment_count || !fits(uint64_t{*comment_count} * 4) ||
+                uint64_t{*comment_count} * sizeof(void*) > VORBIS_ALLOCATION_LIMIT)
+            {
+                return AudioClipError::InvalidFormat;
+            }
+            for (uint32_t index = 0; index < *comment_count; ++index)
+            {
+                const std::optional<uint32_t> comment_size = read_length();
+                if (!comment_size || !fits(*comment_size))
+                {
+                    return AudioClipError::InvalidFormat;
+                }
+                position += *comment_size;
+            }
+            return std::nullopt;
         }
     }
 
@@ -217,6 +318,10 @@ namespace SDEngine::Audio
         if (desc.format == AudioFileFormat::Vorbis)
         {
             if (const std::optional<AudioClipError> error = CheckOggPages(bytes))
+            {
+                return std::unexpected(*error);
+            }
+            if (const std::optional<AudioClipError> error = CheckVorbisCommentHeader(bytes))
             {
                 return std::unexpected(*error);
             }

@@ -27,6 +27,118 @@ namespace
                                       bytes.begin() + static_cast<std::ptrdiff_t>(bytes.size() * percent / 100));
     }
 
+    // Ogg のページの CRC。多項式 0x04C11DB7、ビットを逆順にしない、初めの値 0。
+    [[nodiscard]] uint32_t OggCrc(std::span<const std::byte> bytes)
+    {
+        uint32_t crc = 0;
+        for (const std::byte value : bytes)
+        {
+            crc ^= static_cast<uint32_t>(value) << 24;
+            for (uint32_t bit = 0; bit < 8; ++bit)
+            {
+                crc = (crc & 0x80000000u) != 0 ? (crc << 1) ^ 0x04C11DB7u : crc << 1;
+            }
+        }
+        return crc;
+    }
+
+    constexpr size_t OGG_HEADER_SIZE = 27;
+    constexpr size_t OGG_FLAGS_OFFSET = 5;
+    constexpr size_t OGG_CRC_OFFSET = 22;
+    constexpr size_t OGG_SEGMENT_COUNT_OFFSET = 26;
+    constexpr size_t OGG_MAX_SEGMENTS = 255;
+    constexpr size_t OGG_FULL_SEGMENT = 255;
+    // 見本の初めのページ（識別のヘッダ）の大きさ。
+    constexpr size_t OGG_FIRST_PAGE_SIZE = 58;
+    constexpr std::byte OGG_CONTINUED{0x01};
+
+    // header の 27 バイトを写して、1 ページを足す。CRC は、足したページに合わせて計算する。
+    void AppendOggPage(std::vector<std::byte>& file, std::span<const std::byte> header, std::byte flags,
+                       std::span<const std::byte> segments, std::span<const std::byte> body)
+    {
+        const size_t start = file.size();
+        file.insert(file.end(), header.begin(), header.begin() + OGG_HEADER_SIZE);
+        file[start + OGG_FLAGS_OFFSET] = flags;
+        file[start + OGG_SEGMENT_COUNT_OFFSET] = static_cast<std::byte>(segments.size());
+        WriteUint32(file, start + OGG_CRC_OFFSET, 0);
+        file.insert(file.end(), segments.begin(), segments.end());
+        file.insert(file.end(), body.begin(), body.end());
+        WriteUint32(file, start + OGG_CRC_OFFSET, OggCrc(std::span(file).subspan(start)));
+    }
+
+    // 見本の OGG の、コメントのパケットだけを入れ替える。どのページの CRC も正しい。
+    // 見本は、2 つ目のページに、コメントのパケットと設定のパケットが並ぶ。設定のパケットは、新しいページに分ける。
+    [[nodiscard]] std::vector<std::byte> ReplaceCommentPacket(std::span<const std::byte> sample,
+                                                              std::span<const std::byte> packet)
+    {
+        const std::span<const std::byte> page = sample.subspan(OGG_FIRST_PAGE_SIZE);
+        const size_t segment_count = static_cast<size_t>(page[OGG_SEGMENT_COUNT_OFFSET]);
+        const std::span<const std::byte> segments = page.subspan(OGG_HEADER_SIZE, segment_count);
+        size_t body_size = 0;
+        for (const std::byte segment : segments)
+        {
+            body_size += static_cast<size_t>(segment);
+        }
+        size_t old_segment_count = 0;
+        size_t old_packet_size = 0;
+        for (bool ended = false; !ended; ++old_segment_count)
+        {
+            const size_t segment_size = static_cast<size_t>(segments[old_segment_count]);
+            old_packet_size += segment_size;
+            ended = segment_size < OGG_FULL_SEGMENT;
+        }
+        const std::span<const std::byte> body = page.subspan(OGG_HEADER_SIZE + segment_count, body_size);
+
+        std::vector<std::byte> lacing(packet.size() / OGG_FULL_SEGMENT, std::byte{0xFF});
+        lacing.push_back(static_cast<std::byte>(packet.size() % OGG_FULL_SEGMENT));
+
+        std::vector<std::byte> file(sample.begin(), sample.begin() + OGG_FIRST_PAGE_SIZE);
+        size_t packet_offset = 0;
+        for (size_t first = 0; first < lacing.size(); first += OGG_MAX_SEGMENTS)
+        {
+            const std::span<const std::byte> page_segments =
+                std::span(lacing).subspan(first, std::min(OGG_MAX_SEGMENTS, lacing.size() - first));
+            size_t page_size = 0;
+            for (const std::byte segment : page_segments)
+            {
+                page_size += static_cast<size_t>(segment);
+            }
+            AppendOggPage(file, page, first == 0 ? std::byte{0} : OGG_CONTINUED, page_segments,
+                          packet.subspan(packet_offset, page_size));
+            packet_offset += page_size;
+        }
+        AppendOggPage(file, page, std::byte{0}, segments.subspan(old_segment_count), body.subspan(old_packet_size));
+        const std::span<const std::byte> rest = page.subspan(OGG_HEADER_SIZE + segment_count + body_size);
+        file.insert(file.end(), rest.begin(), rest.end());
+        return file;
+    }
+
+    void AppendUint32(std::vector<std::byte>& bytes, uint32_t value)
+    {
+        bytes.resize(bytes.size() + 4);
+        WriteUint32(bytes, bytes.size() - 4, value);
+    }
+
+    void AppendFill(std::vector<std::byte>& bytes, size_t count)
+    {
+        bytes.insert(bytes.end(), count, std::byte{'a'});
+    }
+
+    // コメントのパケットの頭。種類の 1 バイトと "vorbis"。
+    [[nodiscard]] std::vector<std::byte> MakeCommentPacketHead()
+    {
+        std::vector<std::byte> packet{std::byte{0x03}};
+        for (const char value : std::string_view("vorbis"))
+        {
+            packet.push_back(static_cast<std::byte>(value));
+        }
+        return packet;
+    }
+
+    // 1 ページに入らない長さ。
+    constexpr uint32_t LONG_COMMENT_SIZE = 70000;
+    constexpr std::byte VORBIS_FRAMING{0x01};
+
     // 0.2〜0.8 秒の、1 つのチャンネルの最大値。
     [[nodiscard]] float PeakInMiddle(const AudioClipData& clip, uint32_t channel)
     {
@@ -148,6 +260,88 @@ namespace
         {
             CHECK(LoadError(MakeWavBytes(std::vector<float>(SAMPLE_RATE * 3, 0.25f), 3, SAMPLE_RATE),
                             AudioFileFormat::Wav) == AudioClipError::TooManyChannels);
+        }
+    }
+
+    TEST_CASE("audio clip: an OGG comment header is checked before decoding")
+    {
+        const std::vector<std::byte> sample = ReadAudioSample("sine440_mono.ogg");
+        const auto expected = LoadClip(sample, AudioFileFormat::Vorbis);
+        std::vector<std::byte> packet = MakeCommentPacketHead();
+
+        SUBCASE("a well-formed header in one page is read")
+        {
+            AppendUint32(packet, 4);
+            AppendFill(packet, 4);
+            AppendUint32(packet, 2);
+            AppendUint32(packet, 5);
+            AppendFill(packet, 5);
+            AppendUint32(packet, 0);
+            packet.push_back(VORBIS_FRAMING);
+            const auto clip = LoadClip(ReplaceCommentPacket(sample, packet), AudioFileFormat::Vorbis);
+            REQUIRE(clip->GetFrameCount() == expected->GetFrameCount());
+            CHECK(MaxDifference(clip->GetSamples(), expected->GetSamples()) == 0.0f);
+        }
+
+        SUBCASE("a well-formed header over several pages is read")
+        {
+            AppendUint32(packet, 4);
+            AppendFill(packet, 4);
+            AppendUint32(packet, 1);
+            AppendUint32(packet, LONG_COMMENT_SIZE);
+            AppendFill(packet, LONG_COMMENT_SIZE);
+            packet.push_back(VORBIS_FRAMING);
+            const auto clip = LoadClip(ReplaceCommentPacket(sample, packet), AudioFileFormat::Vorbis);
+            REQUIRE(clip->GetFrameCount() == expected->GetFrameCount());
+            CHECK(MaxDifference(clip->GetSamples(), expected->GetSamples()) == 0.0f);
+        }
+
+        SUBCASE("a comment count of 0x20000001")
+        {
+            AppendUint32(packet, 4);
+            AppendFill(packet, 4);
+            AppendUint32(packet, 0x20000001u);
+            AppendUint32(packet, 0xFFFFFFFFu);
+            packet.push_back(VORBIS_FRAMING);
+            CHECK(LoadError(ReplaceCommentPacket(sample, packet), AudioFileFormat::Vorbis) ==
+                  AudioClipError::InvalidFormat);
+        }
+
+        SUBCASE("a comment length of -1")
+        {
+            AppendUint32(packet, 4);
+            AppendFill(packet, 4);
+            AppendUint32(packet, 2);
+            AppendUint32(packet, 5);
+            AppendFill(packet, 5);
+            AppendUint32(packet, 0xFFFFFFFFu);
+            packet.push_back(VORBIS_FRAMING);
+            CHECK(LoadError(ReplaceCommentPacket(sample, packet), AudioFileFormat::Vorbis) ==
+                  AudioClipError::InvalidFormat);
+        }
+
+        SUBCASE("a vendor length longer than the packet")
+        {
+            AppendUint32(packet, 64);
+            AppendFill(packet, 4);
+            AppendUint32(packet, 0);
+            packet.push_back(VORBIS_FRAMING);
+            CHECK(LoadError(ReplaceCommentPacket(sample, packet), AudioFileFormat::Vorbis) ==
+                  AudioClipError::InvalidFormat);
+        }
+
+        SUBCASE("a comment length written after the first page of the packet")
+        {
+            AppendUint32(packet, 4);
+            AppendFill(packet, 4);
+            AppendUint32(packet, 2);
+            AppendUint32(packet, LONG_COMMENT_SIZE);
+            AppendFill(packet, LONG_COMMENT_SIZE);
+            AppendUint32(packet, 5);
+            AppendFill(packet, 5);
+            packet.push_back(VORBIS_FRAMING);
+            CHECK(LoadError(ReplaceCommentPacket(sample, packet), AudioFileFormat::Vorbis) ==
+                  AudioClipError::InvalidFormat);
         }
     }
 
