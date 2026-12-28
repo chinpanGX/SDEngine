@@ -69,6 +69,10 @@ internal static class GpuCheck
             startInfo.ArgumentList.Add("--frames");
             startInfo.ArgumentList.Add("1");
             startInfo.ArgumentList.Add("--debug-layer");
+            foreach (var argument in RuntimeExe.DataArguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
             using var process = System.Diagnostics.Process.Start(startInfo);
             if (process is null)
             {

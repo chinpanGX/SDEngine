@@ -14,6 +14,7 @@
 #include "Runtime/App/EditorConnection.h"
 #include "Runtime/App/FrameLoop.h"
 #include "Runtime/App/GraphicsContext.h"
+#include "Runtime/App/PersistentData.h"
 #include "Runtime/App/PlayerAssets.h"
 #include "Runtime/App/PlayerConfig.h"
 #include "Runtime/App/PlayerInput.h"
@@ -22,6 +23,7 @@
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
 #include "Scene/Audio/AudioOutput.h"
+#include "Scene/ProjectSettings.h"
 #include "Scene/WorldSwap.h"
 
 namespace SDEngine::App
@@ -101,10 +103,11 @@ namespace SDEngine::App
             }
             if (player != nullptr)
             {
-                // 一式の中の一覧のアセットではなく、player.json の一覧を使う。
+                // 一式の中のアセットではなく、player.json の一覧、会社名、製品名を使う。
                 // 監視も外し、あとから上書きされないようにする。
                 (*scene)->build_scenes = ToBuildSceneList(*player);
                 (*scene)->build_scenes_reloader.reset();
+                (*scene)->persistent_data_reloader.reset();
                 // 読めないシーンで窓を出さないよう、窓を作る前に読む。
                 if (const auto code = LoadStartScene(**scene, player->start_scene))
                 {
@@ -172,6 +175,11 @@ namespace SDEngine::App
 
     int32_t RunApp(const CommandLineOptions& options)
     {
+        // システムのコンストラクタが保存のフォルダを読むことがあるので、シーンの元を作る前に決める。
+        if (const auto project_directory = FindProjectDirectory(options))
+        {
+            ApplyPersistentDataPath(options, Scene::LoadProjectSettings(*project_directory), FindPersistentDataRoot());
+        }
         return Run(options, nullptr);
     }
 
@@ -183,6 +191,7 @@ namespace SDEngine::App
             LogError(config.error());
             return ExitCode::BAD_ARGUMENTS;
         }
+        ApplyPersistentDataPath(options, config->settings, FindPersistentDataRoot());
         return Run(options, &*config);
     }
 } // namespace SDEngine::App

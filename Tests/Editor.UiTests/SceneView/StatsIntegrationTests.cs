@@ -17,7 +17,7 @@ public sealed class StatsIntegrationTests
     public async Task DisplayStats_FpsCpuAndGpu_AreFiniteAndPositiveAfterSomeFrames()
     {
         using var parent = TestParentWindow.Create();
-        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
+        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", .. RuntimeExe.DataArguments]);
         using var client = new RuntimeQueryClient(manager.Channel);
         manager.Start();
         await manager.WaitForStateAsync(ConnectionState.Connected, TimeSpan.FromSeconds(60));

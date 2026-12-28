@@ -22,6 +22,7 @@
 #include "EditorLink/Sync/SyncReceiver.h"
 #include "RenderPipeline/RenderPipelineAsset.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
+#include "Runtime/App/PersistentData.h"
 #include "Runtime/App/SceneView.h"
 #include "Scene/GamepadPoller.h"
 #include "Scene/PlayController.h"
@@ -92,6 +93,8 @@ namespace SDEngine::App
         std::unique_ptr<Scene::PhysicsSettingsReloader> physics_reloader;
         // 空になるときは、input_axes_reloader と同じ。
         std::unique_ptr<Scene::BuildSceneListReloader> build_scenes_reloader;
+        // 会社名と製品名の変更で、保存のフォルダを決め直す。フォルダが固定の起動では空。
+        std::optional<PersistentDataReloader> persistent_data_reloader;
         // Collider の Material の値を引く。asset_registry を参照するので、あとに置く。プロジェクトが無いときは空。
         std::unique_ptr<PhysicsMaterialLibrary> physics_materials;
     };

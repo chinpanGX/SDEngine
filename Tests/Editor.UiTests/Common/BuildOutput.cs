@@ -51,6 +51,27 @@ internal static class RuntimeExe
             return File.Exists(path) ? path : throw new FileNotFoundException($"Runtime.exe がまだビルドされていない: {path}", path);
         }
     }
+
+    private static readonly string s_dataDirectory = System.IO.Path.Combine(
+        System.IO.Path.GetTempPath(), "SDEngine.UiTests", $"data-{Environment.ProcessId}");
+
+    /// <summary>利用者の本物のセーブデータに触らないための引数。自動テストだと見分けられない起動（窓を出す起動）に付ける。</summary>
+    public static string[] DataArguments { get; } = ["--persistent-data-dir", s_dataDirectory];
+
+    static RuntimeExe()
+    {
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try
+            {
+                Directory.Delete(s_dataDirectory, recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // 保存のフォルダを使わないテストでは、初めから無い。消せない残りで、テストの結果を変えない。
+            }
+        };
+    }
 }
 
 /// <summary>

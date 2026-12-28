@@ -1,13 +1,12 @@
 #include "Runtime/ScriptAssemblyLoader.h"
 
 #include <algorithm>
-#include <charconv>
-#include <cstdint>
 #include <format>
 #include <system_error>
 
 #include <Windows.h>
 
+#include "Core/ExitedProcessFolders.h"
 #include "Core/Log.h"
 
 namespace
@@ -17,39 +16,6 @@ namespace
     {
         std::error_code error;
         return std::filesystem::temp_directory_path(error) / "SDEngine" / "ScriptAssemblies";
-    }
-
-    // 読んでいる DLL は消せないので、自分の写しは終わるときに消せない。代わりに、次に起動したプロセスが、
-    // 終わったプロセスの写しを消す。
-    void RemoveCopiesOfExitedProcesses(const std::filesystem::path& copy_root)
-    {
-        std::vector<std::filesystem::path> exited;
-        std::error_code error;
-        for (std::filesystem::directory_iterator entry(copy_root, error), end; !error && entry != end;
-             entry.increment(error))
-        {
-            const std::string name = entry->path().filename().string();
-            uint32_t process_id = 0;
-            const auto [parsed_end, parse_error] = std::from_chars(name.data(), name.data() + name.size(), process_id);
-            if (parse_error != std::errc{} || parsed_end != name.data() + name.size())
-            {
-                continue;
-            }
-            if (const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id))
-            {
-                CloseHandle(process);
-                continue;
-            }
-            // 開けない理由が「その ID のプロセスが無い」のときだけ消す。権限が無くて開けないプロセスは、動いている。
-            if (GetLastError() == ERROR_INVALID_PARAMETER)
-            {
-                exited.push_back(entry->path());
-            }
-        }
-        for (const std::filesystem::path& directory : exited)
-        {
-            std::filesystem::remove_all(directory, error);
-        }
     }
 
     void LogLoadFailure(const std::filesystem::path& assembly, std::string_view reason)
@@ -83,7 +49,9 @@ namespace SDEngine
         std::ranges::sort(assemblies);
 
         const std::filesystem::path copy_root = GetCopyRoot();
-        RemoveCopiesOfExitedProcesses(copy_root);
+        // 読んでいる DLL は消せないので、自分の写しは終わるときに消せない。代わりに、次に起動したプロセスが、
+        // 終わったプロセスの写しを消す。
+        RemoveFoldersOfExitedProcesses(copy_root);
         // 写しは、読むフォルダごとに分ける。あとの呼び出しが、前の呼び出しで読んだ DLL の写しを消さないようにするため。
         const std::filesystem::path copy_directory = copy_root / std::to_string(GetCurrentProcessId()) / folder_name;
         // 同じ ID の前のプロセスの写しが残っていると、今のプロジェクトに無い DLL が参照の解決に使われる。

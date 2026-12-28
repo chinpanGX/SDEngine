@@ -57,7 +57,7 @@ public sealed class SceneViewLatencyTests : IDisposable
 
         using var parent = TestParentWindow.Create();
         using var manager = RuntimeConnectionManager.CreateForRealRuntime(
-            RuntimeExe.Path, "--debug-layer", "--measure-latency", output);
+            RuntimeExe.Path, ["--debug-layer", "--measure-latency", output, .. RuntimeExe.DataArguments]);
         using var session = new SyncSession(manager.Channel, scene, schema, null, TimeProvider.System);
         manager.AttachSync(session);
         // エディタと同じ道（SceneDocument の変更 → EditCommandBuilder → SyncSession が epoch と seq を付けて送る）。

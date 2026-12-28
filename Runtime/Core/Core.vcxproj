@@ -72,6 +72,7 @@
     <ClCompile Include="Math.cpp" />
     <ClCompile Include="ProcessMemory.cpp" />
     <ClCompile Include="StringConversion.cpp" />
+    <ClCompile Include="ExitedProcessFolders.cpp" />
     <ClCompile Include="SyncWait.cpp" />
     <ClCompile Include="TaskScheduler.cpp" />
     <ClCompile Include="TerminateHandler.cpp" />
@@ -112,6 +113,7 @@
     <ClInclude Include="Result.h" />
     <ClInclude Include="StandardHeaders.h" />
     <ClInclude Include="StringConversion.h" />
+    <ClInclude Include="ExitedProcessFolders.h" />
     <ClInclude Include="StringHash.h" />
     <ClInclude Include="OperationCanceledException.h" />
     <ClInclude Include="SyncWait.h" />

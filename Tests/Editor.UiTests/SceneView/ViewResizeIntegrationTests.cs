@@ -18,7 +18,7 @@ public sealed class ViewResizeIntegrationTests
     public async Task QueryView_MatchesThePanelSizeTimesTheDpiScale_AndTheDebugLayerStaysQuiet()
     {
         using var parent = TestParentWindow.Create();
-        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
+        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", .. RuntimeExe.DataArguments]);
         using var client = new RuntimeQueryClient(manager.Channel);
         manager.Start();
         await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
@@ -62,7 +62,7 @@ public sealed class ViewResizeIntegrationTests
     public async Task ViewDetach_AnswersAttachedFalse_AndTheRuntimeKeepsRunning()
     {
         using var parent = TestParentWindow.Create();
-        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
+        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", .. RuntimeExe.DataArguments]);
         using var client = new RuntimeQueryClient(manager.Channel);
         manager.Start();
         await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
@@ -83,7 +83,7 @@ public sealed class ViewResizeIntegrationTests
     [GpuDesktopFact]
     public async Task ViewLost_IsSentWhenTheParentDisappearsFirst()
     {
-        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
+        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", .. RuntimeExe.DataArguments]);
         using var client = new RuntimeQueryClient(manager.Channel);
         manager.Start();
         await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
@@ -107,7 +107,7 @@ public sealed class ViewResizeIntegrationTests
         // 別プロセスの子ウィンドウに OLE のドロップ先が登録されていることを確かめる。DropOnView がエディタの受け手に届くことは、
         // 下の TheDropOnTheChildWindow_ReachesTheEditorSideAsDropOnView で確かめる。実際のドラッグは最後の人の確認（L3）。
         using var parent = TestParentWindow.Create();
-        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
+        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", .. RuntimeExe.DataArguments]);
         using var client = new RuntimeQueryClient(manager.Channel);
         manager.Start();
         await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
@@ -130,7 +130,7 @@ public sealed class ViewResizeIntegrationTests
         try
         {
             using var parent = TestParentWindow.Create();
-            using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
+            using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", .. RuntimeExe.DataArguments]);
             using var client = new RuntimeQueryClient(manager.Channel);
             manager.Start();
             await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
@@ -164,7 +164,7 @@ public sealed class ViewResizeIntegrationTests
         try
         {
             using var parent = TestParentWindow.Create();
-            using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
+            using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", .. RuntimeExe.DataArguments]);
             using var client = new RuntimeQueryClient(manager.Channel);
             manager.Start();
             await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
@@ -201,7 +201,7 @@ public sealed class ViewResizeIntegrationTests
         try
         {
             using var parent = TestParentWindow.Create();
-            using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
+            using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", .. RuntimeExe.DataArguments]);
             using var client = new RuntimeQueryClient(manager.Channel);
             manager.Start();
             await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);

@@ -128,6 +128,7 @@ namespace SDEngine
             {"--run-tests", ApplyRunTests},
             {"--test-results", StorePath<&CommandLineOptions::test_results_path>},
             {"--test-filter", ApplyTestFilter},
+            {"--persistent-data-dir", StorePath<&CommandLineOptions::persistent_data_dir>},
         };
     }
 

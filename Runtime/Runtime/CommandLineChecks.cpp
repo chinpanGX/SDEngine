@@ -209,6 +209,12 @@ namespace SDEngine
         return !options.null_render && !options.capture_lockstep && !options.test_mode;
     }
 
+    bool ShouldUsePersistentData(const CommandLineOptions& options)
+    {
+        return !options.null_render && !options.capture_lockstep && !options.test_mode && !options.scene &&
+               !options.run_tests && !options.visual_item;
+    }
+
     Result<void, std::string> CheckCombinations(ParseState& state)
     {
         // 誤りが 2 つ以上あるときは最初の文だけが出るので、順番を変えない。

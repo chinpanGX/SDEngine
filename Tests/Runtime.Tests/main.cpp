@@ -4,6 +4,7 @@
 #include <objbase.h>
 
 #include "Core/TerminateHandler.h"
+#include "Scene/Application.h"
 
 int main(int argc, char** argv)
 {
@@ -23,6 +24,8 @@ int main(int argc, char** argv)
 
     doctest::Context context(argc, argv);
     const int result = context.run();
+    // 保存のフォルダを決めずに呼んだテストは、一時のフォルダを残す。
+    SDEngine::Scene::RemoveTemporaryDataPath();
 
     if (SUCCEEDED(com_result))
     {

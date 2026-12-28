@@ -93,7 +93,7 @@ public sealed class SceneFileIntegrationTests : IDisposable
         File.Copy(Path.Combine(BuildOutput.RepositoryRoot, "Tests", "tolerances.json"), Path.Combine(_folder, "tolerances.json"));
         var captured = Path.Combine(images, "captured.png");
 
-        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path);
+        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, RuntimeExe.DataArguments);
         using var session = new SyncSession(manager.Channel, scene, schema, null, TimeProvider.System);
         manager.AttachSync(session);
         var answer = new TaskCompletionSource<CaptureFrameResult>(TaskCreationOptions.RunContinuationsAsynchronously);
