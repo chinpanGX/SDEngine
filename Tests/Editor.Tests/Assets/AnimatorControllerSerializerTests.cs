@@ -316,6 +316,8 @@ public sealed class AnimatorControllerSerializerTests
     [InlineData("--- !u!1102 &101", "  m_Loop: 1\n", "  m_Loop: true\n")]
     [InlineData("--- !u!1102 &101", "guid: 68bb6de3db5149dc809d45131de36360", "guid: xyz")]
     [InlineData("--- !u!1102 &101", "  m_Motion: {fileID: 0, ", "  m_Motion: {")]
+    [InlineData("--- !u!1107 &401", "  m_ChildStateMachines: []\n", "  m_ChildStateMachines: {a: 1}\n")]
+    [InlineData("--- !u!1107 &401", "  m_ChildStateMachines: []\n", "  m_ChildStateMachines: x\n")]
     public void BrokenFile_ThrowsWithLine(string separator, string? from, string to)
     {
         var sample = EditorSample();

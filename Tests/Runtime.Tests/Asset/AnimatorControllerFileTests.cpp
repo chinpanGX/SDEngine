@@ -268,6 +268,16 @@ TEST_CASE("animator controller: errors carry the line")
     {
         CheckError(Replace(sample, IDLE, "m_Motion: {fileID: 0, ", "m_Motion: {"), IDLE);
     }
+    SUBCASE("child state machines that are a map")
+    {
+        CheckError(Replace(sample, STATE_MACHINE, "m_ChildStateMachines: []", "m_ChildStateMachines: {a: 1}"),
+                   STATE_MACHINE);
+    }
+    SUBCASE("child state machines that are a word")
+    {
+        CheckError(Replace(sample, STATE_MACHINE, "m_ChildStateMachines: []", "m_ChildStateMachines: x"),
+                   STATE_MACHINE);
+    }
 }
 
 TEST_CASE("animator controller: a nonzero bool is true")

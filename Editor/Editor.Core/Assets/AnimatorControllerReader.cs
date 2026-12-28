@@ -84,6 +84,8 @@ internal sealed class AnimatorControllerReader
                 AddDangling(document, "m_ChildStates", element);
             }
         }
+        // 値は使わずに書き戻すが、形だけは確かめる。Runtime が読めないファイルを、開いて保存できてしまうため。
+        ReadItems(body, "m_ChildStateMachines", line);
         return data with
         {
             States = states,
