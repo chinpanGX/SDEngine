@@ -17,7 +17,7 @@ DirectX 12 と C++23 のレンダラーと、Unity 風の WPF のシーンエデ
 | `Samples/Demo/Assets/` | 資材 | 下の「資材のクレジットとライセンス」の表 |
 | `External/` | ライブラリ（submodule） | それぞれのライブラリのライセンス |
 | `Runtime/Shaders/` のうち、第三者の資料から作ったシェーダー | `PbrNeutral.hlsli`（Khronos PBR Neutral）など | シェーダーごとに違う（Apache-2.0、BSD 3-Clause、MIT）。一覧は [Tools/ThirdPartyNotices.json](Tools/ThirdPartyNotices.json) の `assets` |
-| `Runtime/Shaders/PostProcess/Bloom.hlsl`。`Runtime/RenderPipeline/PostProcess/` の `PostProcessEffects.h`、`PostProcessEffects.cpp`、`BloomPass.cpp` | URP を出典にした実装と、出典を確かめている実装。書き直し中 | MIT の対象外として扱う（URP は Unity Companion License） |
+| `Runtime/Shaders/PostProcess/Bloom.hlsl`。`Runtime/Shaders/` の `GBufferEncoding.hlsli`、`BoxProjection.hlsli`、`EnvironmentIbl.hlsli`、`Sky.hlsl`。`Runtime/RenderPipeline/GBufferEncoding.h`。`Runtime/RenderPipeline/PostProcess/` の `PostProcessEffects.h`、`PostProcessEffects.cpp`、`BloomPass.cpp` | URP か HDRP を出典にした実装と、出典を確かめている実装。書き直し中 | MIT の対象外として扱う（URP と HDRP は Unity Companion License） |
 | `Runtime/Resources/Fonts/NotoSansJP-Regular.ttf`、`Editor/Editor/Fonts/NotoSansJP-*.ttf` | フォント Noto Sans JP | [SIL Open Font License 1.1](Runtime/Resources/Fonts/NotoSansJP-OFL.txt) |
 | `Editor/Editor/Fonts/MaterialSymbolsOutlined.ttf` | フォント Material Symbols Outlined | [Apache-2.0](Editor/Editor/Fonts/MaterialSymbols-LICENSE.txt) |
 | `Tools/MarkdownViewer/assets/vendor/` | highlight.js、Mermaid、KaTeX（配布されたままのファイル） | highlight.js は [BSD 3-Clause](Tools/MarkdownViewer/assets/vendor/highlight/LICENSE)、Mermaid は [MIT](Tools/MarkdownViewer/assets/vendor/mermaid/LICENSE)（[含まれるもの](Tools/MarkdownViewer/assets/vendor/mermaid/THIRD_PARTY_NOTICES)）、KaTeX は [MIT](Tools/MarkdownViewer/assets/vendor/katex/LICENSE) |

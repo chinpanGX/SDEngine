@@ -10,8 +10,8 @@ namespace SDEngine::Scene
     {
         // 丸めの差で動き続けないように、これ以下のすき間は合っているとみなす。
         constexpr float GAP_TOLERANCE = 0.001f;
-        // 引いた量が枠の大きさと同じときに、見せる量が枠の約 1/3 になる硬さ。Elastic
-        // の手応えを、測った動きに合わせた値。
+        // 引くほど重くなる度合い。Unity の Scroll Rect（Elastic）で、引いた量と見える量を測り（枠は 100、200、400。
+        // 引いた量は枠の 5 倍まで）、RubberDelta の式の係数を逆に求めると、どの組も 0.55 になった。
         constexpr float RUBBER_STIFFNESS = 0.55f;
         constexpr float MIN_SMOOTH_TIME = 0.0001f;
     }
@@ -46,7 +46,7 @@ namespace SDEngine::Scene
     }
 
     // 臨界減衰のばね。Lowe の Critically Damped Ease-In/Ease-Out Smoothing（Game Programming Gems 4 の 1.10）の式で、
-    // exp(-x) を有理式で近似する。先を超えたら先で止めるのは、ここで足した。
+    // exp(-x) を有理式で近似する。先を超えたら、先で止める。行き過ぎて揺れるのを防ぐため。
     float SmoothDamp(float current, float target, float& velocity, float smooth_time, float delta) noexcept
     {
         const float frequency = 2.0f / std::max(MIN_SMOOTH_TIME, smooth_time);

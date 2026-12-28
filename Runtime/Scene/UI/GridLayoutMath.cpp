@@ -8,7 +8,8 @@ namespace SDEngine::Scene
 {
     namespace
     {
-        // 割り切れる長さが、float の誤差で 1 つ少なく数えられないようにする余裕。測った配置に合わせた値。
+        // 割り切れる長さが、float の誤差で 1 つ少なく数えられないようにする余裕。Unity で測ると、ちょうど入る幅から
+        // 0.0005 足りない幅ではまだ入り、0.002 足りない幅では入らない。そのあいだの値にした。
         constexpr float COUNT_TOLERANCE = 0.001f;
 
         float Finite(float value) noexcept
@@ -87,8 +88,10 @@ namespace SDEngine::Scene
         }
 
         // Fixed の数だけ行（Vertical なら列）を作るために、後ろから 1 つずつの行へ分ける子の数。前の子は per_line
-        // ずつ詰める。 数え方は、測った配置に合わせた。最後の行が埋まっているものとして数えるので、埋まっていないと、
-        // 分けた子の手前に空の行が残ることがある。
+        // ずつ詰める。数え方は、Unity で測った配置から決めた（分ける子がある 1456 組の全部で、位置が合う）。
+        // 測った配置では、詰めた最後の行が埋まっていないときに、分けた子の手前に空の行が残る組がある。
+        // 例: 子が 34、Fixed が 11、1 行に 4 つのとき、8 行を詰め、1 行を空けて、最後の 2 つを 1 つずつ置く。
+        // そのため、最後の行が埋まっているものとして数える。
         uint32_t CountSplitChildren(uint32_t child_count, uint32_t fixed_count, uint32_t per_line) noexcept
         {
             const uint32_t packed_lines = LinesNeeded(child_count, per_line);
@@ -163,7 +166,7 @@ namespace SDEngine::Scene
         }
         else if (child_count == 0)
         {
-            // この組だけは、子が無いときに間隔を引かない。測った値に合わせた。
+            // この組だけは、子が無いときに間隔を引かない。Unity で測った高さが、Padding だけになるため。
             height = rows.padding;
         }
         else

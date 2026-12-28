@@ -85,7 +85,8 @@ float4 EncodeFinalOutput(float3 color, float2 position)
     }
     if (dither != 0)
     {
-        // ノイズは、8 ビットに丸める符号（sRGB）の値に、1 段の幅で足す。線形の値に足すと、暗い側に段が残るため。
+        // ノイズは、8 ビットに丸める符号（sRGB）の値に、1 段の幅で足す。線形の値に足すと、
+        // 暗い側ではノイズが何段分にもなって目立ち、明るい側では 1 段に足りず段が残るため。
         // 出力が _SRGB の形式（符号化が 0）のときは、書き込みで GPU が符号化するので、いったん sRGB にして足し、線形へ戻す。
         const float noise = (InterleavedGradientNoise(position) - 0.5f) / 255.0f;
         if (output_encoding != OUTPUT_ENCODING_SRGB)
