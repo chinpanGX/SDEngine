@@ -81,6 +81,7 @@
     <ClCompile Include="VrmNodeReference.cpp" />
     <ClCompile Include="SkinningPoseSystem.cpp" />
     <ClCompile Include="Vrm\VrmSkinBinder.cpp" />
+    <ClCompile Include="Animation\AnimatorStateMachine.cpp" />
     <ClCompile Include="Animation\ClipSampler.cpp" />
     <ClCompile Include="Animator.cpp" />
     <ClCompile Include="AnimatorSystem.cpp" />
@@ -178,6 +179,7 @@
     <ClInclude Include="SkinBinding.h" />
     <ClInclude Include="SkinningPoseSystem.h" />
     <ClInclude Include="Vrm\VrmSkinBinder.h" />
+    <ClInclude Include="Animation\AnimatorStateMachine.h" />
     <ClInclude Include="Animation\ClipSampler.h" />
     <ClInclude Include="Animation\AnimationProvider.h" />
     <ClInclude Include="Animator.h" />

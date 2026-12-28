@@ -119,6 +119,7 @@
     <ClCompile Include="Scene\DebugOverlayAllocationTests.cpp" />
     <ClCompile Include="Scene\SkinningPoseSystemTests.cpp" />
     <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />
+    <ClCompile Include="Scene\AnimatorStateMachineTests.cpp" />
     <ClCompile Include="Scene\ClipSamplerTests.cpp" />
     <ClCompile Include="Scene\AnimatorSystemTests.cpp" />
     <ClCompile Include="Scene\AnimatorClipSwitchTests.cpp" />
