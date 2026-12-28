@@ -13,6 +13,7 @@ namespace SDEngine::Asset
     {
         constexpr std::string_view VRM_EXTENSION = "VRMC_vrm";
         constexpr std::string_view MTOON_EXTENSION = "VRMC_materials_mtoon";
+        constexpr std::string_view CONSTRAINT_EXTENSION = "VRMC_node_constraint";
 
         std::unexpected<VrmImportError> Fail(HRESULT code, std::string reason)
         {
@@ -25,7 +26,7 @@ namespace SDEngine::Asset
             return Fail(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT), std::move(reason));
         }
 
-        // 読み飛ばす拡張（spring bone、constraint、表情）の名前を、1 つずつログに書く。
+        // 読み飛ばす拡張（spring bone、表情）の名前を、1 つずつログに書く。
         void LogSkippedExtensions(const nlohmann::json& root, const nlohmann::json& vrm)
         {
             const auto used = root.find("extensionsUsed");
@@ -36,7 +37,8 @@ namespace SDEngine::Asset
                     if (name.is_string())
                     {
                         const std::string text = name.get<std::string>();
-                        if (text.starts_with("VRMC_") && text != VRM_EXTENSION && text != MTOON_EXTENSION)
+                        if (text.starts_with("VRMC_") && text != VRM_EXTENSION && text != MTOON_EXTENSION &&
+                            text != CONSTRAINT_EXTENSION)
                         {
                             LogInfo(std::format("VRM の拡張 {} は読み飛ばす", text));
                         }
@@ -153,6 +155,13 @@ namespace SDEngine::Asset
 
             LogSkippedExtensions(root, vrm);
             result.model = BuildModelData(data, directory);
+            std::vector<int32_t> parents;
+            parents.reserve(result.model.nodes.size());
+            for (const NodeData& node : result.model.nodes)
+            {
+                parents.push_back(node.parent);
+            }
+            result.node_constraints = ReadNodeConstraints(root, parents);
             return result;
         }
 

@@ -9,6 +9,7 @@
 #include "Core/Reflection/ValueTypes.h"
 #include "Scene/Animation/ClipSampler.h"
 #include "Scene/Animation/HumanoidRetarget.h"
+#include "Scene/Animation/VrmConstraint.h"
 
 namespace SDEngine::Scene
 {
@@ -47,6 +48,7 @@ namespace SDEngine::Scene
         const Asset::AnimationClip* clip = nullptr;
         float hips_scale = 1.0f;
         std::vector<Target> targets;
+        std::vector<VrmConstraintTarget> constraint_targets;
         // clip->tracks と同じ並び。毎フレーム使い回す（確保しない）。
         std::vector<SampledTrackPose> poses;
     };

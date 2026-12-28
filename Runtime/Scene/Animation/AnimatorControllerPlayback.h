@@ -12,6 +12,7 @@
 #include "Scene/Animation/ClipSampler.h"
 #include "Scene/Animation/HumanoidRetarget.h"
 #include "Scene/Animation/PoseBlend.h"
+#include "Scene/Animation/VrmConstraint.h"
 #include "Scene/Animator.h"
 #include "Scene/Scene.h"
 
@@ -51,6 +52,7 @@ namespace SDEngine::Scene
         AnimatorStateMachine machine;
         const HumanoidRestPose* rest_pose = nullptr;
         std::vector<Target> targets;
+        std::vector<VrmConstraintTarget> constraint_targets;
         std::vector<Motion> motions;
         // 次の 5 つは targets と同じ並び。毎フレーム使い回す（確保しない）。
         // start_pose は、ボーンが初めて targets に入ったときの Transform の値。Controller を替えても取り直さない。

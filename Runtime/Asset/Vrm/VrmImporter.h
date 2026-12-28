@@ -17,8 +17,8 @@ namespace SDEngine::Asset
         std::string reason;
     };
 
-    // VRM 1.0（glTF 2.0 のバイナリ ＋ VRMC_vrm ＋ VRMC_materials_mtoon）を読み、CPU のデータだけを返す。パスは UTF-8。
-    // VRM 0.x は読まない。spring bone、constraint、表情は読み飛ばし、名前をログに書く。
+    // VRM 1.0（glTF 2.0 のバイナリ ＋ VRMC_vrm ＋ VRMC_materials_mtoon ＋ VRMC_node_constraint）を読み、CPU
+    // のデータだけを返す。 パスは UTF-8。 VRM 0.x は読まない。spring bone、表情は読み飛ばし、名前をログに書く。
     // nlohmann/json の例外は、この関数の中で捕まえて失敗にする。
     [[nodiscard]] Result<VrmModel, VrmImportError> ImportVrm(std::string_view path);
 

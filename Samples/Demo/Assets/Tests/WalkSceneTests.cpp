@@ -77,8 +77,8 @@ SDENGINE_PLAY_TEST(WalkSceneMovesFromIdleToWalk, "Assets/Scenes/Walk.scene")
         return;
     }
     // 状態だけが歩きに変わり、姿勢が待機のままなら、違いは 0 個になる。
-    // 2 つの .vrma をこの時刻で比べると、両方が持つ 21 個のうち 19 個以上が 5 度以上違う。待機どうしでは 0
-    // 個なので、間の 10 個で分ける。
+    // 2 つの .vrma をこの時刻で比べると、両方が持つ 21 個のうち 19 個以上が 5 度以上違う。VRM の制約で動く骨も
+    // 数えるので、測った値は 33 個。待機どうしでは、制約の骨を入れても 0 個なので、間の 10 個で分ける。
     int32_t changed = 0;
     for (size_t i = 0; i < walk_pose.size(); ++i)
     {
