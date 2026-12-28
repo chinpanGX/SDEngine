@@ -1,5 +1,6 @@
 // TAAU（Temporal Anti-Aliasing Upscale）。内部解像度の Scene Color を、出力の大きさの履歴に混ぜて
-// 出力の大きさにする。手順は PostProcess/TemporalAA.hlsl と同じ（3x3 で最も手前の深度の MV で履歴の位置を求め、
+// 出力の大きさにする。手順は PostProcess/TemporalAA.hlsl と同じで、Playdead の temporal（commit 4795aa0、MIT License）の
+// TemporalReprojection.shader から組み立てた（3x3 で最も手前の深度の MV で履歴の位置を求め、
 // 履歴を双三次で引き、YCoCg で現在の 3x3 の箱にクリップしてから混ぜる）。違いは次の 3 つ。
 // - 現在の色と深度と MV を、出力の画素に対応する内部解像度の画素から読む。描いた点はジッタだけずれているので、
 //   読む位置にもジッタを足す。
@@ -61,29 +62,13 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
         return float4(color, used_exposure);
     }
 
-    // 3x3 の現在の色の箱（YCoCg）と、最も手前の深度（Reverse-Z なので最大）の画素。どちらも内部解像度。
+    // 3x3 の現在の色の箱（YCoCg）と、最も手前の画素。どちらも内部解像度。
     Texture2D<float> depth_texture = ResourceDescriptorHeap[depth_index];
-    float3 center = RgbToYCoCg(color);
-    float3 box_min = center;
-    float3 box_max = center;
-    int2 closest = pixel;
-    float closest_depth = depth_texture.Load(int3(pixel, 0));
-    for (int y = -1; y <= 1; ++y)
-    {
-        for (int x = -1; x <= 1; ++x)
-        {
-            int2 neighbor = clamp(pixel + int2(x, y), int2(0, 0), last);
-            float3 sample_color = RgbToYCoCg(color_texture.Load(int3(neighbor, 0)).rgb);
-            box_min = min(box_min, sample_color);
-            box_max = max(box_max, sample_color);
-            float sample_depth = depth_texture.Load(int3(neighbor, 0));
-            if (sample_depth > closest_depth)
-            {
-                closest_depth = sample_depth;
-                closest = neighbor;
-            }
-        }
-    }
+    const float3 center = RgbToYCoCg(color);
+    float3 box_min;
+    float3 box_max;
+    ComputeNeighborhoodBox3x3(color_texture, pixel, last, box_min, box_max);
+    const int2 closest = FindClosestPixel3x3(depth_texture, pixel, last);
 
     // MV は UV の単位なので、出力の UV にそのまま使える。
     Texture2D<float2> motion_texture = ResourceDescriptorHeap[motion_index];

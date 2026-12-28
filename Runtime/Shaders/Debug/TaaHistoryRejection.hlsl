@@ -40,27 +40,10 @@ float ComputeRejection(int2 pixel)
     ByteAddressBuffer exposure = ResourceDescriptorHeap[exposure_index];
     int2 last = int2(width, height) - 1;
 
-    float3 center = RgbToYCoCg(color_texture.Load(int3(pixel, 0)).rgb);
-    float3 box_min = center;
-    float3 box_max = center;
-    int2 closest = pixel;
-    float closest_depth = depth_texture.Load(int3(pixel, 0));
-    for (int y = -1; y <= 1; ++y)
-    {
-        for (int x = -1; x <= 1; ++x)
-        {
-            int2 neighbor = clamp(pixel + int2(x, y), int2(0, 0), last);
-            float3 sample_color = RgbToYCoCg(color_texture.Load(int3(neighbor, 0)).rgb);
-            box_min = min(box_min, sample_color);
-            box_max = max(box_max, sample_color);
-            float sample_depth = depth_texture.Load(int3(neighbor, 0));
-            if (sample_depth > closest_depth)
-            {
-                closest_depth = sample_depth;
-                closest = neighbor;
-            }
-        }
-    }
+    float3 box_min;
+    float3 box_max;
+    ComputeNeighborhoodBox3x3(color_texture, pixel, last, box_min, box_max);
+    const int2 closest = FindClosestPixel3x3(depth_texture, pixel, last);
 
     // TAA のピクセルシェーダの uv（画素の中心）と同じ値。
     float2 uv = (float2(pixel) + 0.5f) / float2(width, height);
