@@ -3,6 +3,7 @@
 # アセットは含めない（配るのはエディタだけで、プロジェクトは使う人が持つため）。ProtocolGen（リポジトリの中で使う道具）と .exp も含めない。
 # Editor.Cli と Editor.Mcp（AI のエージェントがエディタを操作する道具）は入れる。Editor.exe はこの 2 つを参照しないので、別にビルドする。
 # Hub（プロジェクトを作り、選んで開くアプリ）も入れる。Editor.exe は Hub を参照しないので、別にビルドする。
+# 外部のライブラリのライセンスのまとめを入れる。ThirdPartyNotices.Editor.txt は一式の全部、ThirdPartyNotices.txt は書き出したゲームに入る分（Tools/New-ThirdPartyNotices.ps1）。
 # .lib は、スクリプトのリンクに使う SDEngine.lib だけを入れる。スクリプトが include するエンジンのヘッダ（Runtime の下の .h）は、構成のまま include/ に入れる。
 # x64 の dll が混ざると Arm64 の PC で起動に失敗するので、ネイティブの exe と dll がすべて ARM64 であることを確かめ、違えば一式を作らずに失敗する。
 # -Platform x64 なら、Build/x64/bin/Release から SDEngine-Editor-<コミットの短いハッシュ>-x64/ を作り、すべて x64 であることを確かめる（Arm64 の一式の名前は変えない）。
@@ -98,6 +99,18 @@ foreach ($h in $headers) {
     $to = Join-Path $dest (Join-Path 'include' ([System.IO.Path]::GetRelativePath($runtimeDir, $h.FullName)))
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to)
     Copy-Item -LiteralPath $h.FullName -Destination $to
+}
+
+# 外部のライブラリのライセンスは、配るときに表示を求める。ゲーム用（ThirdPartyNotices.txt）は、一式のエディタの build player が写す。
+# bin にある分は古いことがあるので、どちらもここで作り直す
+$notices = Join-Path $WorkTree 'Tools\New-ThirdPartyNotices.ps1'
+$noticesRoot = $WorkTree
+# 一覧を持たないリポジトリ（検査用の一時のリポジトリ）でも、このスクリプトのリポジトリの一覧で作る
+if (-not (Test-Path -LiteralPath $notices)) { $notices = Join-Path $PSScriptRoot 'New-ThirdPartyNotices.ps1'; $noticesRoot = Split-Path -Parent $PSScriptRoot }
+foreach ($n in @{ Target = 'Game'; Out = 'ThirdPartyNotices.txt' }, @{ Target = 'Editor'; Out = 'ThirdPartyNotices.Editor.txt' }) {
+    $out = & pwsh -NoProfile -File $notices -Root $noticesRoot -Target $n.Target -Bin $bin -Out (Join-Path $dest $n.Out) 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -ne 0) { Stop-Package "外部のライブラリのライセンスのまとめ（$($n.Out)）を作れない: $($out -join ' / ')" }
+    $out | Where-Object { $_ -notmatch '^OK' } | ForEach-Object { Write-Output "  $($n.Out): $_" }
 }
 
 # 起動の確認でエディタがフォルダに書くファイルを zip に混ぜないため、起動の前に zip にする

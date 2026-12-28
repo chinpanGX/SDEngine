@@ -293,6 +293,13 @@ call :record "L1 license ledger (Samples/Demo/Assets/LICENSES.json)"
 type "%BUILD%\license-check.txt" >> "%LOG%"
 %SystemRoot%\System32\findstr.exe /b /l /c:"[INFO]" "%BUILD%\license-check.txt" >> "%OUT%"
 
+rem Tests/Check-ThirdPartyNotices.ps1: every External\ folder, packages.config id and Directory.Packages.props id is in
+rem Tools/ThirdPartyNotices.json, so that no shipped library is left out of ThirdPartyNotices.txt.
+>> "%LOG%" echo ===== L1 third party notices =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-ThirdPartyNotices.ps1" > "%BUILD%\third-party-notices-check.txt" 2>&1
+call :record "L1 third party notices (Check-ThirdPartyNotices.ps1)"
+type "%BUILD%\third-party-notices-check.txt" >> "%LOG%"
+
 rem No tracked file is left under Assets\ at the root. The demo project is in Samples\Demo.
 >> "%LOG%" echo ===== L1 demo project =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-DemoProject.ps1" > "%BUILD%\demo-project.txt" 2>&1

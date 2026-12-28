@@ -237,4 +237,8 @@
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(BundledResource)" DestinationFiles="@(BundledResource->'$(OutDir)Resources\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
+  <!-- 書き出したゲームに入れる、外部のライブラリのライセンスのまとめ。build player が exe の隣から写すので、ビルドのたびに一覧から作り直す -->
+  <Target Name="WriteThirdPartyNotices" AfterTargets="Build" Inputs="$(SDRoot)Tools\ThirdPartyNotices.json;$(SDRoot)Tools\New-ThirdPartyNotices.ps1;$(MSBuildProjectDirectory)\packages.config" Outputs="$(OutDir)ThirdPartyNotices.txt">
+    <Exec Command="pwsh -NoProfile -File &quot;$(SDRoot)Tools\New-ThirdPartyNotices.ps1&quot; -Target Game -Out &quot;$(OutDir)ThirdPartyNotices.txt&quot;" />
+  </Target>
 </Project>
