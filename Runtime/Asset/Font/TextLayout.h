@@ -58,6 +58,9 @@ namespace SDEngine::Asset
         uint32_t glyph_index = 0;
         // 字の基準点（ベースラインの左端）。枠の左下が原点で、Y が上。単位は UI の単位。
         Float2 position;
+        // 字の形を囲む四角の左下と右上。座標は position と同じ。形の無い字（空白）は、2 つとも position。
+        Float2 ink_min;
+        Float2 ink_max;
     };
 
     struct TextLayoutResult

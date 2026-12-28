@@ -83,6 +83,8 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(debug_layer_enabled), SDENGINE_FIELD(debug_layer_error_count),
                      SDENGINE_FIELD(debug_layer_warning_count))
     SDENGINE_MESSAGE(PlayValues, MessageKind::Event, SDENGINE_FIELD(values))
+    SDENGINE_MESSAGE(UiDrivenRect, MessageKind::Event, SDENGINE_FIELD(entity), SDENGINE_FIELD(anchored_position),
+                     SDENGINE_FIELD(size_delta), SDENGINE_FIELD(parent_size))
     SDENGINE_MESSAGE(GizmoBegin, MessageKind::Event, SDENGINE_FIELD(session), SDENGINE_FIELD(tool),
                      SDENGINE_FIELD(space), SDENGINE_FIELD(entities), SDENGINE_FIELD(rects))
     SDENGINE_MESSAGE(GizmoUpdate, MessageKind::Event, SDENGINE_FIELD(session), SDENGINE_FIELD(entities),

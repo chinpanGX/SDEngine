@@ -16,7 +16,8 @@
 
     <DataTemplate x:Key="TransformAxisTemplate" DataType="{x:Type fields:VectorComponentViewModel}">
         <local:InspectorRow>
-            <Grid Margin="0,0,4,0">
+            <!-- 並べる部品が決める Rect Transform の欄は、欄ごとに編集できないようにする。 -->
+            <Grid Margin="0,0,4,0" IsEnabled="{Binding IsEnabled}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />

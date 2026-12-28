@@ -1,0 +1,19 @@
+{
+  "kind": "evt",
+  "type": "UiDrivenRect",
+  "body": {
+    "entity": "000000000000000000000000000000b2",
+    "anchoredPosition": [
+      35,
+      -40
+    ],
+    "sizeDelta": [
+      50,
+      20
+    ],
+    "parentSize": [
+      400,
+      200
+    ]
+  }
+}

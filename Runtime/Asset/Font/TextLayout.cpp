@@ -375,6 +375,46 @@ namespace SDEngine::Asset
             return ellipsis;
         }
 
+        // 全部の字に、形を囲む四角を入れる。並べ直すときだけ呼ぶので、描くたびには計算しない。
+        void FillInkBoxes(TextLayoutResult& result)
+        {
+            for (PositionedGlyph& glyph : result.glyphs)
+            {
+                glyph.ink_min = glyph.position;
+                glyph.ink_max = glyph.position;
+                if (glyph.font_index >= result.fonts.size())
+                {
+                    continue;
+                }
+                IDWriteFontFace& face = *result.fonts[glyph.font_index]->GetNative().face.Get();
+                DWRITE_FONT_METRICS font_metrics = {};
+                face.GetMetrics(&font_metrics);
+                const UINT16 glyph_index = static_cast<UINT16>(glyph.glyph_index);
+                DWRITE_GLYPH_METRICS metrics = {};
+                if (FAILED(face.GetDesignGlyphMetrics(&glyph_index, 1, &metrics)) || font_metrics.designUnitsPerEm == 0)
+                {
+                    continue;
+                }
+                // 値はフォントの設計の単位。ベアリングは、送りの四角から形までのすき間。
+                const float left = static_cast<float>(metrics.leftSideBearing);
+                const float right =
+                    static_cast<float>(metrics.advanceWidth) - static_cast<float>(metrics.rightSideBearing);
+                const float top =
+                    static_cast<float>(metrics.verticalOriginY) - static_cast<float>(metrics.topSideBearing);
+                const float bottom = static_cast<float>(metrics.verticalOriginY) -
+                                     static_cast<float>(metrics.advanceHeight) +
+                                     static_cast<float>(metrics.bottomSideBearing);
+                // 形の無い字（空白）は、大きさ 0 のまま残す。
+                if (!(right > left) || !(top > bottom))
+                {
+                    continue;
+                }
+                const float scale = result.font_size / static_cast<float>(font_metrics.designUnitsPerEm);
+                glyph.ink_min = {glyph.position.x + left * scale, glyph.position.y + bottom * scale};
+                glyph.ink_max = {glyph.position.x + right * scale, glyph.position.y + top * scale};
+            }
+        }
+
         // 揃えのずれ。枠より長いときは負になる。
         float AlignOffset(uint32_t alignment, float box, float content)
         {
@@ -509,6 +549,7 @@ namespace SDEngine::Asset
                                      .position = {.x = origin.x + glyph.x, .y = origin.y + glyph.y}});
         }
         result.glyphs.insert(result.glyphs.end(), placement.ellipsis_glyphs.begin(), placement.ellipsis_glyphs.end());
+        FillInkBoxes(result);
         return result;
     }
 }

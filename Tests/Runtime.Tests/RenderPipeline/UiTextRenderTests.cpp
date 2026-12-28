@@ -455,3 +455,93 @@ TEST_CASE("ui text: no debug message")
     (void)fixture.Render(ui);
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
+
+TEST_CASE("ui text: outside pixels are untouched")
+{
+    TextFixture fixture;
+    UiDrawList background;
+    UiImageItem back;
+    back.rect_size = {256.0f, 256.0f};
+    back.to_pixel = {.x_axis = {1.0f, 0.0f}, .y_axis = {0.0f, -1.0f}, .origin = {0.0f, 256.0f}};
+    back.color = {0.2f, 0.2f, 0.2f, 1.0f};
+    background.order.push_back({.kind = UiDrawKind::Image, .index = 0});
+    background.images.push_back(back);
+    const Image base = fixture.Render(background);
+
+    // 「■」の形は、px で x も y も 40〜160。切り取る四角は、その中にある。
+    UiDrawList ui = background;
+    UiTextItem text = MakeText(fixture.Layout("■", fixture.shapes, 200.0f, {256.0f, 256.0f}), 0.0f, 256.0f, UI_COLOR);
+    text.clip = {.enabled = true, .min = {80.0f, 80.0f}, .max = {120.0f, 120.0f}};
+    AddText(ui, std::move(text));
+    const Image image = fixture.Render(ui);
+
+    constexpr float EXPECTED[3] = {128.0f, 64.0f, 191.0f};
+    uint32_t changed_outside = 0;
+    uint32_t wrong_inside = 0;
+    for (uint32_t y = 0; y < OUTPUT_SIZE; ++y)
+    {
+        for (uint32_t x = 0; x < OUTPUT_SIZE; ++x)
+        {
+            const bool is_inside = x >= 80 && x < 120 && y >= 80 && y < 120;
+            for (uint32_t channel = 0; channel < 3; ++channel)
+            {
+                if (is_inside)
+                {
+                    wrong_inside += std::abs(image.At(x, y, channel) - EXPECTED[channel]) <= 1.0f ? 0 : 1;
+                }
+                else
+                {
+                    changed_outside += image.At(x, y, channel) == base.At(x, y, channel) ? 0 : 1;
+                }
+            }
+        }
+    }
+    CHECK(changed_outside == 0);
+    CHECK(wrong_inside == 0);
+    CHECK(fixture.GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("ui text: clipped glyphs stay within the vertex limit")
+{
+    TextFixture fixture;
+    const uint32_t square = fixture.shapes->GetGlyphIndex(U'■');
+    // 切れる字は、四角の中央の X 128 で切れて、9 頂点になる。切れない 2 字は 6 頂点ずつ。
+    // clipped_count が 29,125 なら 12 + 29,125 x 9 = 262,137 頂点で、上限の 262,144 に収まる。
+    // 29,126 なら 262,146 で超える。最後の字を足す前は 262,137 で、6 を足しても 262,143 なので、
+    // 足す前に比べる実装では止まらない。
+    const auto make_list = [&](uint32_t clipped_count) {
+        auto layout = std::make_shared<Asset::TextLayoutResult>();
+        layout->fonts = {fixture.shapes, fixture.builtin};
+        layout->font_size = 20.0f;
+        const auto add = [&](float x, float y) {
+            layout->glyphs.push_back({.font_index = 0, .glyph_index = square, .position = {x, y}});
+        };
+        add(40.0f, 40.0f);
+        add(70.0f, 40.0f);
+        for (uint32_t index = 0; index + 1 < clipped_count; ++index)
+        {
+            add(118.0f, 40.0f);
+        }
+        // 最後の字だけ、別の高さに置く。形は px で X 122〜128、Y 44〜56。
+        add(118.0f, 200.0f);
+        UiDrawList ui;
+        UiTextItem text = MakeText(layout, 0.0f, 256.0f);
+        text.clip = {.enabled = true, .min = {0.0f, 0.0f}, .max = {128.0f, 256.0f}};
+        AddText(ui, std::move(text));
+        return ui;
+    };
+
+    const UiWarningCounter warnings;
+    const UiDrawList fits = make_list(29125);
+    Image image = fixture.Render(fits);
+    CHECK(warnings.count == 0);
+    CHECK(image.At(125, 50, 0) == 255.0f);
+
+    const UiDrawList overflows = make_list(29126);
+    image = fixture.Render(overflows);
+    CHECK(warnings.count == 1);
+    // 上限を超える最後の字は出ない。先の字は残る。
+    CHECK(image.At(125, 50, 0) == 0.0f);
+    CHECK(image.At(125, 210, 0) == 255.0f);
+    CHECK(fixture.GetDebugMessageCount() == 0);
+}

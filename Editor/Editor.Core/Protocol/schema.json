@@ -1,5 +1,5 @@
 {
-  "schemaHash": "1a34202181b011cf",
+  "schemaHash": "d74c2ffe9abaaaf9",
   "builtinAssets": {
     "assets": [
       {
@@ -631,6 +631,35 @@
       "type": "CapsuleCollider"
     },
     {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": "Unconstrained",
+          "enum": "ContentFitMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "horizontalFit"
+        },
+        {
+          "default": "Unconstrained",
+          "enum": "ContentFitMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "verticalFit"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ContentSizeFitter"
+    },
+    {
       "category": "Core",
       "classId": 1,
       "fields": [
@@ -668,6 +697,178 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "EntityInfo"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingLeft"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingRight"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingTop"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingBottom"
+        },
+        {
+          "default": [
+            100.0,
+            100.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "cellSize"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "spacing"
+        },
+        {
+          "default": "UpperLeft",
+          "enum": "GridCorner",
+          "ftype": "enum",
+          "meta": {},
+          "name": "startCorner"
+        },
+        {
+          "default": "Horizontal",
+          "enum": "GridAxis",
+          "ftype": "enum",
+          "meta": {},
+          "name": "startAxis"
+        },
+        {
+          "default": "UpperLeft",
+          "enum": "LayoutChildAlignment",
+          "ftype": "enum",
+          "meta": {},
+          "name": "childAlignment"
+        },
+        {
+          "default": "Flexible",
+          "enum": "GridConstraint",
+          "ftype": "enum",
+          "meta": {},
+          "name": "constraint"
+        },
+        {
+          "default": 2,
+          "ftype": "int",
+          "meta": {},
+          "name": "constraintCount",
+          "visibleIf": {
+            "field": "constraint",
+            "op": "!=",
+            "value": "Flexible"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "GridLayoutGroup"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingLeft"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingRight"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingTop"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingBottom"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "spacing"
+        },
+        {
+          "default": "UpperLeft",
+          "enum": "LayoutChildAlignment",
+          "ftype": "enum",
+          "meta": {},
+          "name": "childAlignment"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childControlWidth"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childControlHeight"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childForceExpandWidth"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childForceExpandHeight"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "HorizontalLayoutGroup"
     },
     {
       "category": "UI",
@@ -852,6 +1053,63 @@
       "type": "Image"
     },
     {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "ignoreLayout"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "minWidth"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "minHeight"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "preferredWidth"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "preferredHeight"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "flexibleWidth"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "flexibleHeight"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "LayoutElement"
+    },
+    {
       "category": "Rendering",
       "classId": 108,
       "fields": [
@@ -1025,6 +1283,21 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "MeshRenderer"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "RectMask2D"
     },
     {
       "category": "UI",
@@ -1209,6 +1482,260 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Rigidbody"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "content",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "RectTransform"
+            ]
+          }
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "viewport",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "RectTransform"
+            ]
+          }
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "horizontal"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "vertical"
+        },
+        {
+          "default": "Elastic",
+          "enum": "ScrollMovementType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "movementType"
+        },
+        {
+          "default": 0.100000001,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "elasticity",
+          "visibleIf": {
+            "field": "movementType",
+            "op": "==",
+            "value": "Elastic"
+          }
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "inertia"
+        },
+        {
+          "default": 0.135000005,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "decelerationRate",
+          "visibleIf": {
+            "field": "inertia",
+            "op": "==",
+            "value": true
+          }
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "scrollSensitivity"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "horizontalScrollbar",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "Scrollbar"
+            ]
+          }
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "verticalScrollbar",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "Scrollbar"
+            ]
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ScrollRect"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "interactable"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "targetGraphic",
+          "ref": {
+            "kind": "entity"
+          }
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "normalColor"
+        },
+        {
+          "default": [
+            0.913098991,
+            0.913098991,
+            0.913098991,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "highlightedColor"
+        },
+        {
+          "default": [
+            0.577579975,
+            0.577579975,
+            0.577579975,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "pressedColor"
+        },
+        {
+          "default": [
+            0.577579975,
+            0.577579975,
+            0.577579975,
+            0.501960993
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "disabledColor"
+        },
+        {
+          "default": 0.100000001,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "fadeDuration"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "handleRect",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "RectTransform"
+            ]
+          }
+        },
+        {
+          "default": "LeftToRight",
+          "enum": "SliderDirection",
+          "ftype": "enum",
+          "meta": {},
+          "name": "direction"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "value"
+        },
+        {
+          "default": 0.200000003,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "size"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Scrollbar"
     },
     {
       "category": "Rendering",
@@ -1743,6 +2270,82 @@
       "type": "Transform"
     },
     {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingLeft"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingRight"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingTop"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingBottom"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "spacing"
+        },
+        {
+          "default": "UpperLeft",
+          "enum": "LayoutChildAlignment",
+          "ftype": "enum",
+          "meta": {},
+          "name": "childAlignment"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childControlWidth"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childControlHeight"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childForceExpandWidth"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "childForceExpandHeight"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "VerticalLayoutGroup"
+    },
+    {
       "category": "Camera",
       "classId": 114,
       "fields": [
@@ -2241,6 +2844,23 @@
       ]
     },
     {
+      "name": "ContentFitMode",
+      "values": [
+        {
+          "name": "Unconstrained",
+          "value": 0
+        },
+        {
+          "name": "MinSize",
+          "value": 1
+        },
+        {
+          "name": "PreferredSize",
+          "value": 2
+        }
+      ]
+    },
+    {
       "name": "DebugViewMode",
       "values": [
         {
@@ -2493,6 +3113,57 @@
       ]
     },
     {
+      "name": "GridAxis",
+      "values": [
+        {
+          "name": "Horizontal",
+          "value": 0
+        },
+        {
+          "name": "Vertical",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "GridConstraint",
+      "values": [
+        {
+          "name": "Flexible",
+          "value": 0
+        },
+        {
+          "name": "FixedColumnCount",
+          "value": 1
+        },
+        {
+          "name": "FixedRowCount",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "GridCorner",
+      "values": [
+        {
+          "name": "UpperLeft",
+          "value": 0
+        },
+        {
+          "name": "UpperRight",
+          "value": 1
+        },
+        {
+          "name": "LowerLeft",
+          "value": 2
+        },
+        {
+          "name": "LowerRight",
+          "value": 3
+        }
+      ]
+    },
+    {
       "name": "HDRACESPreset",
       "values": [
         {
@@ -2632,6 +3303,47 @@
         {
           "name": "Middle",
           "value": 2
+        }
+      ]
+    },
+    {
+      "name": "LayoutChildAlignment",
+      "values": [
+        {
+          "name": "UpperLeft",
+          "value": 0
+        },
+        {
+          "name": "UpperCenter",
+          "value": 1
+        },
+        {
+          "name": "UpperRight",
+          "value": 2
+        },
+        {
+          "name": "MiddleLeft",
+          "value": 3
+        },
+        {
+          "name": "MiddleCenter",
+          "value": 4
+        },
+        {
+          "name": "MiddleRight",
+          "value": 5
+        },
+        {
+          "name": "LowerLeft",
+          "value": 6
+        },
+        {
+          "name": "LowerCenter",
+          "value": 7
+        },
+        {
+          "name": "LowerRight",
+          "value": 8
         }
       ]
     },
@@ -2817,6 +3529,23 @@
         },
         {
           "name": "OpaquesAndTransparents",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "ScrollMovementType",
+      "values": [
+        {
+          "name": "Unrestricted",
+          "value": 0
+        },
+        {
+          "name": "Elastic",
+          "value": 1
+        },
+        {
+          "name": "Clamped",
           "value": 2
         }
       ]

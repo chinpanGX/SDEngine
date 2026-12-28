@@ -1,0 +1,21 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/layout_group.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/layout_group.on.scene"}
+  ],
+  "responses": [
+    {"region": "h_left", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "h_right", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "h_middle", "metric": "green_mean", "order": ["off", "on"]},
+    {"region": "h_gap", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "v_top", "metric": "red_mean", "order": ["off", "on"]},
+    {"region": "v_bottom", "metric": "blue_mean", "order": ["off", "on"]},
+    {"region": "v_gap", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "nested_top_left", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "nested_bottom_right", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "nested_gap", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "content_image", "metric": "luminance_mean", "order": ["off", "on"]}
+  ]
+}

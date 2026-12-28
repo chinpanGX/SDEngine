@@ -41,6 +41,15 @@ namespace SDEngine::RenderPipeline
         Float2 origin;
     };
 
+    // 項目を切り取る、軸に平行な四角。描く大きさの px（左上が原点、Y が下）。to_pixel は掛けない。
+    // max が min 以下なら、全部が切り取られる。
+    struct UiClip
+    {
+        bool enabled = false;
+        Float2 min;
+        Float2 max;
+    };
+
     // Image 1 つの描画の入力。
     struct UiImageItem
     {
@@ -61,6 +70,7 @@ namespace SDEngine::RenderPipeline
         UiFillOrigin fill_origin = UiFillOrigin::Bottom;
         float fill_amount = 1.0f;
         bool fill_clockwise = true;
+        UiClip clip;
     };
 
     // Text 1 つの描画の入力。
@@ -73,6 +83,7 @@ namespace SDEngine::RenderPipeline
         Float4 color{1.0f, 1.0f, 1.0f, 1.0f};
         // 字の並び。値が変わらないあいだは、同じものを指す。
         std::shared_ptr<const Asset::TextLayoutResult> layout;
+        UiClip clip;
     };
 
     enum class UiDrawKind : uint32_t

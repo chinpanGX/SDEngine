@@ -7,6 +7,7 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/UI/UiDrawList.h"
 #include "Runtime/ModelLibrary.h"
+#include "Runtime/UiTextCache.h"
 #include "Runtime/VolumeInputBuilder.h"
 #include "Scene/System.h"
 
@@ -36,6 +37,9 @@ namespace SDEngine
         std::vector<Guid> selection;
         // 入力。Text のフォントを引く。null のときは、文字を描かない。
         Asset::FontLibrary* fonts = nullptr;
+        // Text の並びと大きさの控え。配置（UiContentLibrary）と抽出（UiExtractSystem）が、同じものを使う。
+        // 入力を外すときに、呼び出し側が空にする（控えを、次のシーンやテストに残さないため）。
+        UiTextCache text_cache;
         // 出力。UiExtractSystem が毎フレーム作り直す。描く側は、グラフの実行の終わりまで読む。
         RenderPipeline::UiDrawList ui;
     };

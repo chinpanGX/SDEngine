@@ -307,6 +307,18 @@ namespace SDEngine::EditorLink
         std::vector<PlayValueEntry> values;
     };
 
+    // 1 つだけ選んだ UI の Rect Transform の、並べる部品が決めた値と親の大きさ。停止中も送る。
+    // エディタは、Inspector の表示と、四角を保つ編集の計算だけに使う。
+    struct UiDrivenRect
+    {
+        static constexpr std::string_view TYPE_NAME = "UiDrivenRect";
+
+        std::string entity;
+        Vector2 anchored_position;
+        Vector2 size_delta;
+        Vector2 parent_size;
+    };
+
     // ギズモのドラッグ中のエンティティの、その時点のローカル Transform（絶対値。差分にしない）。
     struct GizmoEntityState
     {

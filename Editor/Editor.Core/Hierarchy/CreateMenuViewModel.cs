@@ -42,7 +42,7 @@ public sealed class CreateMenuViewModel
             Group("Light", "DirectionalLight", "PointLight", "SpotLight"),
             Leaf("Camera", "Camera"),
             Group("Volume", "GlobalVolume", "BoxVolume", "SphereVolume"),
-            Group("UI", "Canvas", "Image", "Text", "Button", "Toggle", "Slider"),
+            Group("UI", "Canvas", "Image", "Text", "Button", "Toggle", "Slider", "Scrollbar", "ScrollView"),
             Group("Audio", "AudioSource"),
         ];
     }

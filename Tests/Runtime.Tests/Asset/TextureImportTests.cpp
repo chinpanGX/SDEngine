@@ -1,9 +1,12 @@
 #include <cstdint>
+#include <filesystem>
 #include <vector>
 
 #include <doctest/doctest.h>
 
+#include "Asset/ImageFile.h"
 #include "Asset/TextureImporter.h"
+#include "Common/TemporaryDirectory.h"
 #include "Common/TestData.h"
 
 namespace
@@ -79,4 +82,28 @@ TEST_CASE("loading a missing file returns an error instead of throwing")
 {
     CHECK_FALSE(ImportTexture("does_not_exist.png", ColorSpace::Srgb).has_value());
     CHECK_FALSE(ImportTexture("does_not_exist.dds", ColorSpace::Srgb).has_value());
+}
+
+TEST_CASE("texture import: size is read without pixels")
+{
+    const SDEngine::Tests::TemporaryDirectory directory;
+    const std::filesystem::path png = directory.GetPath() / "size_64x32.png";
+    const std::vector<uint8_t> pixels(64 * 32 * 4, 255);
+    REQUIRE(SDEngine::Asset::SaveImagePng(png, pixels, 64, 32).has_value());
+    const std::filesystem::path broken = directory.GetPath() / "broken.png";
+    SDEngine::Tests::WriteTextFile(broken, "not a png");
+
+    const auto png_size = SDEngine::Asset::ReadTextureSize(png.string());
+    REQUIRE(png_size.has_value());
+    CHECK(png_size->width == 64);
+    CHECK(png_size->height == 32);
+
+    const auto dds_size = SDEngine::Asset::ReadTextureSize(TestDataPath("Textures/known_4x4_mips.dds"));
+    REQUIRE(dds_size.has_value());
+    CHECK(dds_size->width == 4);
+    CHECK(dds_size->height == 4);
+
+    CHECK_FALSE(SDEngine::Asset::ReadTextureSize(broken.string()).has_value());
+    CHECK_FALSE(SDEngine::Asset::ReadTextureSize("does_not_exist.png").has_value());
+    CHECK_FALSE(SDEngine::Asset::ReadTextureSize("does_not_exist.dds").has_value());
 }

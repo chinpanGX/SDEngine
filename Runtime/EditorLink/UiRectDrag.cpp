@@ -108,9 +108,68 @@ namespace SDEngine::EditorLink
             anchor_min = new_min;
             anchor_max = new_max;
         }
+
+        // 部品が決める値を、開始の値に戻す。
+        [[nodiscard]] Scene::RectTransform KeepDrivenValues(const Scene::RectTransform& start,
+                                                            Scene::RectTransform result, Scene::UiDrivenFlags driven)
+        {
+            using Scene::UiDrivenFlags;
+            if (Scene::HasAny(driven, UiDrivenFlags::Width))
+            {
+                result.size_delta.x = start.size_delta.x;
+            }
+            if (Scene::HasAny(driven, UiDrivenFlags::Height))
+            {
+                result.size_delta.y = start.size_delta.y;
+            }
+            if (Scene::HasAny(driven, UiDrivenFlags::PositionX))
+            {
+                result.anchored_position.x = start.anchored_position.x;
+                result.anchor_min.x = start.anchor_min.x;
+                result.anchor_max.x = start.anchor_max.x;
+            }
+            if (Scene::HasAny(driven, UiDrivenFlags::PositionY))
+            {
+                result.anchored_position.y = start.anchored_position.y;
+                result.anchor_min.y = start.anchor_min.y;
+                result.anchor_max.y = start.anchor_max.y;
+            }
+            return result;
+        }
     }
 
-    Scene::RectTransform ApplyUiDrag(const UiDragStart& start, UiHandle handle, const Float2& delta)
+    bool IsUiHandleShown(UiHandle handle, Scene::UiDrivenFlags driven) noexcept
+    {
+        using Scene::UiDrivenFlags;
+        const bool is_width_driven = Scene::HasAny(driven, UiDrivenFlags::Width);
+        const bool is_height_driven = Scene::HasAny(driven, UiDrivenFlags::Height);
+        const bool is_x_driven = Scene::HasAny(driven, UiDrivenFlags::PositionX);
+        const bool is_y_driven = Scene::HasAny(driven, UiDrivenFlags::PositionY);
+        switch (handle)
+        {
+        case UiHandle::None:
+            return false;
+        case UiHandle::Left:
+        case UiHandle::Right:
+            return !is_width_driven;
+        case UiHandle::Top:
+        case UiHandle::Bottom:
+            return !is_height_driven;
+        case UiHandle::Inside:
+            return !(is_x_driven && is_y_driven);
+        case UiHandle::AnchorMinMin:
+        case UiHandle::AnchorMaxMin:
+        case UiHandle::AnchorMinMax:
+        case UiHandle::AnchorMaxMax:
+        case UiHandle::AnchorAll:
+            return !(is_x_driven || is_y_driven);
+        default:
+            return !(is_width_driven && is_height_driven);
+        }
+    }
+
+    Scene::RectTransform ApplyUiDrag(const UiDragStart& start, UiHandle handle, const Float2& delta,
+                                     Scene::UiDrivenFlags driven)
     {
         Scene::RectTransform result = start.value;
         if (handle == UiHandle::None)
@@ -131,7 +190,7 @@ namespace SDEngine::EditorLink
                        result.anchor_max.x, result.anchored_position.x, result.size_delta.x);
             MoveAnchor(y, start.size.y, start.parent_size.y, result.pivot.y, delta.y, result.anchor_min.y,
                        result.anchor_max.y, result.anchored_position.y, result.size_delta.y);
-            return result;
+            return KeepDrivenValues(start.value, result, driven);
         }
 
         // Pivot が動く量（要素の局所座標）。
@@ -139,14 +198,17 @@ namespace SDEngine::EditorLink
         if (handle != UiHandle::Inside)
         {
             const HandleAxes edges = GetEdges(handle);
-            pivot_move.x = MoveEdge(edges.x, start.size.x, result.pivot.x, delta.x, result.size_delta.x);
-            pivot_move.y = MoveEdge(edges.y, start.size.y, result.pivot.y, delta.y, result.size_delta.y);
+            // 大きさを部品が決める軸は、辺を引いても大きさが変わらない。位置だけが動かないように、動きを 0 にする。
+            const float delta_x = Scene::HasAny(driven, Scene::UiDrivenFlags::Width) ? 0.0f : delta.x;
+            const float delta_y = Scene::HasAny(driven, Scene::UiDrivenFlags::Height) ? 0.0f : delta.y;
+            pivot_move.x = MoveEdge(edges.x, start.size.x, result.pivot.x, delta_x, result.size_delta.x);
+            pivot_move.y = MoveEdge(edges.y, start.size.y, result.pivot.y, delta_y, result.size_delta.y);
         }
         // anchored_position は親の空間の値なので、要素の拡大と回転を掛けて親の空間に直す。
         const Float3 scaled{pivot_move.x * start.scale.x, pivot_move.y * start.scale.y, 0.0f};
         const Float3 moved = TransformPoint(scaled, MakeRotation(start.rotation));
         result.anchored_position.x += moved.x;
         result.anchored_position.y += moved.y;
-        return result;
+        return KeepDrivenValues(start.value, result, driven);
     }
 }

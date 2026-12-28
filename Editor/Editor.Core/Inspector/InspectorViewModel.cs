@@ -59,6 +59,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly LayerNames? _layerNames;
     private EntityHeaderViewModel? _header;
     private readonly Func<Vector2>? _uiScreenSize;
+    private readonly UiDrivenRectStore? _uiDrivenRects;
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
     private readonly Func<string, AudioClipInspectorViewModel?>? _audioClipOpener;
 
@@ -70,6 +71,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     /// <param name="prefabPathOfGuid">Prefab の GUID（32 桁）からプロジェクトのパスを引く。null のときは、Prefab の行の Select を押せない。</param>
     /// <param name="audioClipOpener">音のアセットのパスから、その Inspector を作る。null か、null を返したときは、音の Inspector を出さない。</param>
     /// <param name="layerNames">Layer の一覧。null のときは、組み込みの 5 つだけになる。</param>
+    /// <param name="uiDrivenRects">並べる部品が決めた Rect Transform の値。null のときは、止めた欄に保存した値を出す。</param>
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
@@ -81,9 +83,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         Func<string, PhysicsManagerAssetDocument?>? physicsManagerOpener = null,
         Func<string, PhysicsMaterialDocument?>? physicsMaterialOpener = null, LayerNames? layerNames = null,
         Func<string, EditorBuildSettingsDocument?>? editorBuildSettingsOpener = null,
-        Func<string, AudioClipInspectorViewModel?>? audioClipOpener = null)
+        Func<string, AudioClipInspectorViewModel?>? audioClipOpener = null, UiDrivenRectStore? uiDrivenRects = null)
     {
         _audioClipOpener = audioClipOpener;
+        _uiDrivenRects = uiDrivenRects;
         _uiScreenSize = uiScreenSize;
         _inputManagerOpener = inputManagerOpener;
         _physicsManagerOpener = physicsManagerOpener;
@@ -530,7 +533,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         var context = new ComponentEditContext(
             _scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues, _prefabs,
-            _uiScreenSize, _layerNames);
+            _uiScreenSize, _layerNames, _uiDrivenRects);
         return
         [
             .. entity.Components
