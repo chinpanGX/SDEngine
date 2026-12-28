@@ -167,7 +167,7 @@ public partial class MainWindow : Window
             && Directory.Exists(Path.Combine(projectRoot, watched.AssetsFolder)))
         {
             _watch = new ProjectWatch(
-                this, projectRoot, editorProject.EngineSourceRoot, watched, assets, project, saveService, prefabStage, _hierarchy, _sync.Session, playback,
+                this, projectRoot, editorProject.EngineSourceRoot, watched, assets, project, saveService, Scene, prefabStage, _hierarchy, _sync.Session, playback,
                 connection, console, UndoStack, logs, uiContext);
         }
         // Rendering Debugger:ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。

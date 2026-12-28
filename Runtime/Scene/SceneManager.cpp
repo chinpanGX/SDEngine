@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Scene/SceneManager.h"
 
+#include <cctype>
 #include <exception>
 #include <format>
 #include <fstream>
@@ -23,6 +24,7 @@
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SceneMembership.h"
+#include "Scene/SceneWriter.h"
 #include "Scene/TransformSystem.h"
 
 namespace SDEngine::Scene
@@ -38,6 +40,14 @@ namespace SDEngine::Scene
             std::string_view name = slash == std::string_view::npos ? path : path.substr(slash + 1);
             const size_t dot = name.find_last_of('.');
             return std::string(dot == std::string_view::npos ? name : name.substr(0, dot));
+        }
+
+        // シーンのパスは ASCII の大文字と小文字を区別しない（一覧から引くときと同じ）。
+        [[nodiscard]] bool EqualsIgnoreCase(std::string_view left, std::string_view right)
+        {
+            return std::ranges::equal(left, right, [](char a, char b) {
+                return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
+            });
         }
 
         [[nodiscard]] SceneInfo MakeSceneInfo(std::string path, int32_t build_index)
@@ -264,8 +274,9 @@ namespace SDEngine::Scene
         this->sources = std::move(new_sources);
     }
 
-    void SceneManager::SetStartScene(std::string path)
+    void SceneManager::SetStartScene(std::string path, StartSceneContents contents)
     {
+        this->start_contents = contents;
         int32_t build_index = -1;
         if (this->sources.build_scenes != nullptr && !path.empty())
         {
@@ -287,17 +298,28 @@ namespace SDEngine::Scene
             this->pending_persistent.clear();
             this->load_count = 0;
             this->active_scene = this->start_scene;
+            // 前の再生の中身を、次の再生で使わない。
+            this->start_text.clear();
+            this->needs_capture = true;
         }
         if (scene.GetId() != this->scene_id)
         {
             // 全体送りで Scene が替わった。中身は、再生を始めたときのシーンに戻っている。
             this->scene_id = scene.GetId();
+            this->has_switched = false;
             this->pending_persistent.clear();
             this->active_scene = this->start_scene;
         }
         // 待っている切り替えより前に付ける。同じフレームに切り替えも頼まれたエンティティを残すため。
         this->MarkPendingPersistent(scene);
         this->is_playing = advance.run_play_only;
+        // 再生の始まりの知らせは、停止したフレームに届く。停止中の編集を入れるために、進み始めたフレームで取る。
+        // 入れ替えを待つあいだの scene は、前の再生の Scene。入れ替わってから取る。
+        if (this->needs_capture && this->is_playing && !this->is_scene_pending)
+        {
+            this->needs_capture = false;
+            this->CaptureStartScene(scene);
+        }
         if (!this->is_playing || this->pending.empty())
         {
             return;
@@ -310,6 +332,35 @@ namespace SDEngine::Scene
         }
     }
 
+    bool SceneManager::HasSwitched(const Scene& scene) const noexcept
+    {
+        return this->has_switched && scene.GetId() == this->scene_id;
+    }
+
+    void SceneManager::SetScenePending(bool is_pending) noexcept
+    {
+        this->is_scene_pending = is_pending;
+    }
+
+    void SceneManager::CaptureStartScene(Scene& scene)
+    {
+        this->start_text.clear();
+        // 一覧に無いシーンは LoadScene で読めないので、取っても使わない。
+        if (this->start_contents != StartSceneContents::Captured || this->start_scene.build_index < 0)
+        {
+            return;
+        }
+        auto text = WriteSceneYaml(scene);
+        if (!text)
+        {
+            LogError(LOG_CATEGORY,
+                     std::format("再生を始めたときのシーンを書き出せない。読み直しは、ファイルを使う: {}: {}",
+                                 this->start_scene.path, text.error().message));
+            return;
+        }
+        this->start_text = std::move(*text);
+    }
+
     uint32_t SceneManager::GetSwitchCount() const noexcept
     {
         return this->switch_count;
@@ -320,14 +371,17 @@ namespace SDEngine::Scene
         // ファイルを読む関数の境目。想定外の例外（ryml、nlohmann、標準ライブラリ、読む元の関数）は、ここで捕まえる。
         try
         {
-            const std::optional<std::string> text =
-                this->sources.scenes ? this->sources.scenes(path) : std::optional<std::string>();
-            if (!text.has_value())
+            // 最初のシーンは、保存していない変更を失わないように、再生を始めたときの中身から作る。
+            const bool uses_start_text = !this->start_text.empty() && EqualsIgnoreCase(path, this->start_scene.path);
+            const std::optional<std::string> file_text =
+                uses_start_text || !this->sources.scenes ? std::optional<std::string>() : this->sources.scenes(path);
+            if (!uses_start_text && !file_text.has_value())
             {
                 LogError(LOG_CATEGORY, std::format("シーンのファイルを読めない: {}", path));
                 return std::nullopt;
             }
-            auto file = Asset::ParseSceneYaml(*text, this->sources.prefabs, this->sources.scripts);
+            auto file = Asset::ParseSceneYaml(uses_start_text ? this->start_text : *file_text, this->sources.prefabs,
+                                              this->sources.scripts);
             if (!file)
             {
                 LogError(LOG_CATEGORY, std::format("シーンを読めない: {}（{} 行目）: {}", path, file.error().line,
@@ -471,5 +525,6 @@ namespace SDEngine::Scene
         this->active_scene = MakeSceneInfo(request.path, request.build_index);
         this->events.push_back(SceneEvent{SceneEventType::Loaded, this->active_scene});
         ++this->switch_count;
+        this->has_switched = true;
     }
 }

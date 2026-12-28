@@ -1,0 +1,7 @@
+{
+  "kind": "cmd",
+  "type": "SetPlayScene",
+  "body": {
+    "path": "Assets/Scenes/A.scene"
+  }
+}

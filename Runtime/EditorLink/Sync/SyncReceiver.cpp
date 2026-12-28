@@ -10,6 +10,7 @@
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "Scene/DocumentDigest.h"
 #include "Scene/SceneDigest.h"
+#include "Scene/SceneManager.h"
 #include "Scene/WorldSwap.h"
 
 namespace SDEngine::EditorLink
@@ -143,6 +144,29 @@ namespace SDEngine::EditorLink
             this->rejected.clear();
             this->ack_pending = false;
         }
+        if (this->scene_manager != nullptr)
+        {
+            // SyncEnd と再生の命令を同じフレームに受けると、再生の始まりの Scene は、まだ前の Scene になる。
+            this->scene_manager->SetScenePending(this->staged_scene != nullptr);
+        }
+    }
+
+    void SyncReceiver::LogDiscarded(std::string_view type, Scene::SceneError error)
+    {
+        const uint32_t bit = 1u << static_cast<uint32_t>(error);
+        if ((this->discarded_kinds & bit) != 0)
+        {
+            return;
+        }
+        this->discarded_kinds |= bit;
+        LogInfo(CATEGORY,
+                std::format("切り替えたあとのシーンに当てられない命令を捨てた: {}（{}）。同じ種類は、次から出さない",
+                            type, SceneCommandApplier::DescribeError(error)));
+    }
+
+    void SyncReceiver::SetSceneManager(Scene::SceneManager* manager)
+    {
+        this->scene_manager = manager;
     }
 
     void SyncReceiver::SetCommandAppliedObserver(CommandAppliedObserver observer)
@@ -297,8 +321,17 @@ namespace SDEngine::EditorLink
             }
             return;
         }
-        const auto result = this->applier.Apply(this->holder.Get(), envelope);
-        if (!result)
+        Scene::Scene& scene = this->holder.Get();
+        // 切り替えたあとは、編集中のシーンと実行中のシーンの中身が違う。当てられない命令は、断らずに捨てる。
+        // 断ると、エディタが全体を送り直して、再生中のシーンを編集中のシーンで置き換えてしまう。
+        const bool discards_failures = this->scene_manager != nullptr && this->scene_manager->HasSwitched(scene);
+        const auto result = discards_failures ? this->applier.Apply(scene, envelope, ApplyFailureLog::None)
+                                              : this->applier.Apply(scene, envelope);
+        if (!result && discards_failures)
+        {
+            this->LogDiscarded(envelope.type, result.error());
+        }
+        else if (!result)
         {
             this->rejected.push_back({.seq = this->last_seq, .code = ToRejectCode(result.error())});
         }
@@ -489,6 +522,7 @@ namespace SDEngine::EditorLink
         this->epoch_dead = false;
         this->rejected.clear();
         this->ack_pending = false;
+        this->discarded_kinds = 0;
         this->cache.Collect();
         this->outgoing.push_back(MakeEnvelope(SyncApplied{.epoch = this->epoch}));
     }

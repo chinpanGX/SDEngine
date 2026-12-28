@@ -517,7 +517,13 @@ namespace SDEngine::EditorLink
         return std::ranges::contains(DOCUMENT_COMMANDS, type);
     }
 
-    Result<void, SceneError> SceneCommandApplier::Apply(Scene::Scene& scene, const Envelope& envelope) const
+    std::string_view SceneCommandApplier::DescribeError(Scene::SceneError error)
+    {
+        return Describe(error);
+    }
+
+    Result<void, SceneError> SceneCommandApplier::Apply(Scene::Scene& scene, const Envelope& envelope,
+                                                        ApplyFailureLog failure_log) const
     {
         if (envelope.kind != MessageKind::Command)
         {
@@ -538,7 +544,7 @@ namespace SDEngine::EditorLink
                                  DescribeException(std::current_exception())));
             return std::unexpected(SceneError::Internal);
         }
-        if (!result)
+        if (!result && failure_log == ApplyFailureLog::Warning)
         {
             LogWarning(std::format("[EditorLink] 命令 {} を反映できない: {}", envelope.type, Describe(result.error())));
         }

@@ -20,21 +20,27 @@ internal sealed class MainWindowTestHost : IDisposable
 {
     private readonly TempFolder _settings;
 
-    private MainWindowTestHost(TempFolder settings, MainWindow window)
+    private MainWindowTestHost(TempFolder settings, MainWindow window, PanelCatalog panels)
     {
         _settings = settings;
         Window = window;
+        Panels = panels;
     }
 
     public MainWindow Window { get; }
 
+    /// <summary>窓に渡したパネルの一覧。パネルの ViewModel を、窓と同じ道で引くために出す。</summary>
+    public PanelCatalog Panels { get; }
+
     /// <param name="projectRoot">開くプロジェクトの根。null なら既定のプロジェクト。</param>
-    public static MainWindowTestHost Show(double width = 1280, string? projectRoot = null, TestSceneOptions? testScene = null)
+    /// <param name="connection">ランタイムとの接続。null なら、どこにもつながない接続を作る。</param>
+    public static MainWindowTestHost Show(
+        double width = 1280, string? projectRoot = null, TestSceneOptions? testScene = null, RuntimeConnectionManager? connection = null)
     {
         ThemeInputPartsTests.EnsureThemedApplication();
         var settings = TempFolder.Create();
         var paths = EditorSettingsPaths.FromArgs(["--settings-dir", settings.Path]);
-        var connection = RuntimeConnectionManager.Create(new RuntimeStartupOptions());
+        connection ??= RuntimeConnectionManager.Create(new RuntimeStartupOptions());
         var panels = PanelCatalog.Scan([typeof(App).Assembly, typeof(EditorRegistry).Assembly]);
         var project = EditorProject.FromArgs(projectRoot is null ? [] : [EditorProject.ProjectArgument, projectRoot], AppContext.BaseDirectory);
         var window = new MainWindow(paths, project, connection, panels, new LogStore(), testScene)
@@ -48,7 +54,7 @@ internal sealed class MainWindowTestHost : IDisposable
         };
         window.Show();
         window.UpdateLayout();
-        return new MainWindowTestHost(settings, window);
+        return new MainWindowTestHost(settings, window, panels);
     }
 
     /// <summary>窓の見た目の木から、AutomationId が合う最初の部品を探す。無ければ失敗にする。</summary>

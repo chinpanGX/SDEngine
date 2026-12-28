@@ -253,6 +253,8 @@ namespace SDEngine::App
         connection.editor->SetExitOnReject(!options.no_exit_on_disconnect);
         scene.play_controller.SetState(Scene::PlayState::Stopped);
         connection.editor->SetPlayController(&scene.play_controller);
+        connection.editor->SetSceneManager(&scene.scene_manager);
+        scene.sync_receiver.SetSceneManager(&scene.scene_manager);
         connection.editor->SetGameClock(&scene.system_runner->GetGameClock());
         LogInfo(std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host, options.editor_endpoint->port));
         if (!connection.editor->SendHello(EditorLink::BuildHello(options.session, GetCurrentProcessId())))

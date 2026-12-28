@@ -287,15 +287,16 @@ namespace SDEngine::App
         scene.play_input.play_state = scene.play_controller.GetState();
         scene.UpdateSettings();
         UpdateUiScreenSize(context);
+        const Scene::FrameAdvance advance = scene.play_controller.BeginFrame();
+        context.render.volume_profile_files.BeginFrame(advance);
         if (IsCaptureLockstep(context))
         {
             // 実時間の経過時間は撮るたびに違うので、露出の適応などが毎回同じになるように固定する。
-            scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame(),
-                                     Scene::STEP_DELTA_SECONDS, &scene.play_input);
+            scene.system_runner->Run(scene.scene_holder.Get(), advance, Scene::STEP_DELTA_SECONDS, &scene.play_input);
         }
         else
         {
-            scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame(), &scene.play_input);
+            scene.system_runner->Run(scene.scene_holder.Get(), advance, &scene.play_input);
         }
         // システムが頼んだ生成と削除は、すべての Update が終わったここで行う。描画の抽出とエディタへの値の送りが、
         // 同じフレームで新しいエンティティを見られるように、その前に置く。
