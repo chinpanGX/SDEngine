@@ -54,7 +54,14 @@ function Guid-Of($i) { 'c2000000000000000000000000' + ('{0:x6}' -f $i) }
 
 $text = Get-Content (Join-Path $root 'Tests/Scenes/test_toon_full_body.scene') -Raw
 $head = $text.Substring(0, $text.IndexOf("--- !u!1 &30`n"))
-$tailStart = $text.IndexOf("--- !u!1 &7`n")
+if ($Controller) {
+    # 元のシーンのカメラは Untagged で、メインカメラにならない。Controller で動くシーンは、単体で開いて描くので、メインカメラにする。
+    # 引数なしで作るシーンは、今の中身を変えないために、タグをそのままにする。
+    $tagged = ([regex]'(m_Name: "Main Camera"\n(?:.*\n)*?\s*m_TagString: )"Untagged"').Replace($head, '$1"MainCamera"', 1)
+    if ($tagged -eq $head) { throw 'Main Camera の m_TagString が見つからない' }
+    $head = $tagged
+}
+$tailStart =$text.IndexOf("--- !u!1 &7`n")
 $tail = $text.Substring($tailStart, $text.IndexOf("--- !u!1 &100003`n") - $tailStart)
 $sb = New-Object System.Text.StringBuilder
 [void]$sb.Append($head)
