@@ -76,12 +76,18 @@ public abstract class SettingsAssetDocument<T> : ISavableAsset
         var temporary = path + ".tmp";
         File.WriteAllText(temporary, text, new UTF8Encoding(false));
         File.Move(temporary, path, overwrite: true);
+        MarkSaved();
+        Saved?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>今の値を、ファイルと同じ（未保存でない）とみなす。</summary>
+    internal void MarkSaved()
+    {
         var wasDirty = IsDirty;
         _savedRevision = _revision;
         if (wasDirty)
         {
             DirtyChanged?.Invoke(this, EventArgs.Empty);
         }
-        Saved?.Invoke(this, EventArgs.Empty);
     }
 }

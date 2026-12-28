@@ -98,6 +98,7 @@
     <ClCompile Include="TestScenes\SceneReadback.cpp" />
     <ClCompile Include="TestScenes\TestSceneCommon.cpp" />
     <ClCompile Include="VolumeInputBuilder.cpp" />
+    <ClCompile Include="VolumeProfileFiles.cpp" />
     <ClCompile Include="AnimationLibrary.cpp" />
     <ClCompile Include="PhysicsMaterialLibrary.cpp" />
     <ClCompile Include="ModelLibrary.cpp" />
@@ -123,7 +124,9 @@
     <ClCompile Include="App\ScenePicking.cpp" />
     <ClCompile Include="App\RuntimeApp.cpp" />
     <ClCompile Include="App\PlayerConfig.cpp" />
+    <ClCompile Include="App\SceneSwitchHistory.cpp" />
     <ClCompile Include="App\PlayerAssets.cpp" />
+    <ClCompile Include="App\SceneDocumentPatch.cpp" />
     <ClCompile Include="App\PlayerInput.cpp" />
     <ClCompile Include="App\FrameContent.cpp" />
     <ClCompile Include="App\UiRecord.cpp" />
@@ -152,7 +155,9 @@
     <ClInclude Include="App\ProtocolEmitter.h" />
     <ClInclude Include="App\RuntimeApp.h" />
     <ClInclude Include="App\PlayerConfig.h" />
+    <ClInclude Include="App\SceneSwitchHistory.h" />
     <ClInclude Include="App\PlayerAssets.h" />
+    <ClInclude Include="App\SceneDocumentPatch.h" />
     <ClInclude Include="App\PlayerInput.h" />
     <ClInclude Include="App\FrameContent.h" />
     <ClInclude Include="App\UiRecord.h" />
@@ -177,6 +182,7 @@
     <ClInclude Include="TestScenes\SceneReadback.h" />
     <ClInclude Include="TestScenes\TestSceneCommon.h" />
     <ClInclude Include="VolumeInputBuilder.h" />
+    <ClInclude Include="VolumeProfileFiles.h" />
     <ClInclude Include="AnimationLibrary.h" />
     <ClInclude Include="PhysicsMaterialLibrary.h" />
     <ClInclude Include="ModelLibrary.h" />

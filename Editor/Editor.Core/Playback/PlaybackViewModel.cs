@@ -40,6 +40,7 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
     private double _timeScale = 1.0;
     private Func<bool>? _isPlayBlocked;
     private Action<string>? _reportError;
+    private Func<string>? _playScenePath;
 
     /// <param name="send">メッセージを送る関数。つながっていないときに送るかどうかは、呼ぶ側が決める。</param>
     public PlaybackViewModel(Action<Envelope> send)
@@ -81,6 +82,16 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
     {
         _isPlayBlocked = isBlocked;
         _reportError = reportError;
+    }
+
+    /// <summary>
+    /// 編集中のシーンのパスを返す関数を結ぶ。結んだときだけ、停止から再生にする前に <c>SetPlayScene</c> を送る。
+    /// 一時停止からの再開では送らない（再生を始めたときのシーンは変わらないため）。
+    /// パスを持つもの（プロジェクト）は、この ViewModel より後に作られることがあるので、後から結ぶ。
+    /// </summary>
+    public void SendPlaySceneFrom(Func<string> scenePath)
+    {
+        _playScenePath = scenePath;
     }
 
     /// <summary>再生する。再生中に押すと停止（<see cref="StopCommand"/>）になる。</summary>
@@ -177,6 +188,11 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
         }
         else
         {
+            if (_state == Stopped && _playScenePath is not null)
+            {
+                var message = new SetPlayScene { Path = _playScenePath() };
+                _send(Envelope.Create(EnvelopeKind.Command, SetPlayScene.MessageType, message));
+            }
             Send(Playing, false);
         }
     }

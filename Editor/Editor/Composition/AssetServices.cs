@@ -53,7 +53,7 @@ internal sealed class AssetServices
             : guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null;
         // Prefab の上書きの Apply と Revert（プロジェクトを開いていないときは、Prefab のファイルを引けないので無い）。
         PrefabOverrides = database is null ? null : new PrefabApplyRevert(scene, undo, database, schema, warn);
-        Documents = new OpenAssetDocuments(dirtyAssets, channel, PipelineDocument);
+        Documents = new OpenAssetDocuments(dirtyAssets, channel, PipelineDocument, database);
         LayerNames = new LayerNames(OpenPhysicsManager);
         LayerNames.Refresh();
     }

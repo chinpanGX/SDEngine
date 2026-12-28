@@ -64,6 +64,8 @@ namespace SDEngine::RenderPipeline
         // GI パネルの確認表示（Cell Index などと、レイの表示）のパスを足す。キャッシュを作っていないときは足さない。
         void AddDebugPasses(RenderGraph::RenderGraph& graph, RenderGraph::TextureHandle output,
                             PostProcessViewState& post);
+        // キャッシュと Resolve の履歴を捨てる。シーンを切り替えたときに呼ぶ。まだ作っていなければ何もしない。
+        void DiscardHistory() noexcept;
 
       private:
         RenderHardwareInterface::Device& device;

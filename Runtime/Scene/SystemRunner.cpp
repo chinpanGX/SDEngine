@@ -5,6 +5,7 @@
 #include "Core/TaskScheduler.h"
 #include "Scene/Physics/PhysicsScene.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneManager.h"
 
 namespace SDEngine::Scene
 {
@@ -69,6 +70,11 @@ namespace SDEngine::Scene
     void SystemRunner::Run(Scene& scene, FrameAdvance advance, float raw_delta_seconds, PlayInput* play_input)
     {
         // コマ送りの 1 フレームは、実際の経過時間ではなく固定の時間を渡す（止めていた時間で結果が変わらないように）。
+        // 時計を進める前に切り替える。待っているタスクの再開と Initialization が、新しいシーンで動くようにするため。
+        if (this->scene_manager != nullptr)
+        {
+            this->scene_manager->BeginFrame(scene, advance);
+        }
         const float delta_seconds = advance.is_step ? STEP_DELTA_SECONDS : raw_delta_seconds;
 
         const FrameTime time = this->game_clock.Advance(delta_seconds);
@@ -91,6 +97,9 @@ namespace SDEngine::Scene
                                     &this->fixed_step_clock,
                                     &this->physics_settings};
 
+        context.scene_manager = this->scene_manager;
+        fixed_context.scene_manager = this->scene_manager;
+
         this->RunStage(FrameTiming::Initialization, context, advance.run_play_only);
         // 刻まないフレームでは、待っているタスクも再開しない（再生していないときに、物理の続きを動かさない）。
         for (uint32_t step = 0; step < step_count; ++step)
@@ -104,6 +113,11 @@ namespace SDEngine::Scene
         }
         this->RunStage(FrameTiming::Simulation, context, advance.run_play_only);
         this->RunStage(FrameTiming::Presentation, context, advance.run_play_only);
+    }
+
+    void SystemRunner::SetSceneManager(SceneManager* manager) noexcept
+    {
+        this->scene_manager = manager;
     }
 
     std::array<std::vector<std::string>, FRAME_TIMING_COUNT> SystemRunner::GetExecutionOrder() const

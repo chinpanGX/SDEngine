@@ -1,5 +1,6 @@
 #include "Runtime/App/PlayerConfig.h"
 
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <system_error>
@@ -17,6 +18,17 @@ namespace SDEngine::App
             const std::u8string utf8 = path.generic_u8string();
             return std::string(utf8.begin(), utf8.end());
         }
+
+        // 絶対パスを通すと、配ったフォルダの外のファイルを読む。
+        bool IsRelativePath(const nlohmann::json& value)
+        {
+            if (!value.is_string())
+            {
+                return false;
+            }
+            const auto& text = value.get_ref<const std::string&>();
+            return !text.empty() && !std::filesystem::path(std::u8string(text.begin(), text.end())).has_root_path();
+        }
     } // namespace
 
     Result<PlayerConfig, std::string> LoadPlayerConfig(const std::filesystem::path& file)
@@ -33,17 +45,31 @@ namespace SDEngine::App
             return std::unexpected(std::format("player.json を JSON として読めない: {}", ToUtf8(file)));
         }
         const auto start_scene = document.is_object() ? document.find("startScene") : document.end();
-        if (start_scene == document.end() || !start_scene->is_string())
+        if (start_scene == document.end() || !IsRelativePath(*start_scene))
         {
             return std::unexpected(std::format("player.json の startScene が相対パスの文字列でない: {}", ToUtf8(file)));
         }
-        const std::string& value = start_scene->get_ref<const std::string&>();
-        // 絶対パスを通すと、配ったフォルダの外のファイルを読む。
-        if (value.empty() || std::filesystem::path(std::u8string(value.begin(), value.end())).has_root_path())
+        PlayerConfig config{.start_scene = start_scene->get<std::string>()};
+        if (const auto scenes = document.find("scenes"); scenes != document.end())
         {
-            return std::unexpected(std::format("player.json の startScene が相対パスの文字列でない: {}", ToUtf8(file)));
+            if (!scenes->is_array() || !std::ranges::all_of(*scenes, IsRelativePath))
+            {
+                return std::unexpected(
+                    std::format("player.json の scenes が相対パスの文字列の配列でない: {}", ToUtf8(file)));
+            }
+            config.scenes = scenes->get<std::vector<std::string>>();
         }
-        return PlayerConfig{.start_scene = value};
+        return config;
+    }
+
+    Asset::BuildSceneList ToBuildSceneList(const PlayerConfig& config)
+    {
+        Asset::BuildSceneList list;
+        for (const std::string& path : config.scenes)
+        {
+            list.scenes.push_back({.path = path});
+        }
+        return list;
     }
 
     bool AllowsPlayer(const CommandLineOptions& options)

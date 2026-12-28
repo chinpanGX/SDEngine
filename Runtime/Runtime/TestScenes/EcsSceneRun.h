@@ -46,6 +46,7 @@
 #include "Runtime/TestScenes/TestSceneCommon.h"
 #include "Scene/PlayInput.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneManager.h"
 #include "Scene/SystemRunner.h"
 
 namespace SDEngine::TestScenes
@@ -135,6 +136,11 @@ namespace SDEngine::TestScenes
       private:
         // graph に 1 フレームのパスを足す。RecordFrame が呼ぶ。
         [[nodiscard]] Result<void> BuildFrameGraph(uint32_t frame);
+        // スクリプトの依頼でシーンを切り替えられるように、SceneManager を system_runner につなぐ。
+        // root は、書き出すシーンの一覧とシーンのファイルを引く根。start_scene は、root からの / 区切りのパス。
+        void ConnectSceneManager(const std::filesystem::path& root, std::string start_scene);
+        // 前のシーンのエンティティに結びつく値を、切り替えたあとのシーンに合わせる。
+        void ResetSwitchedState();
         // --indirect-diffuse-frames で、線形の色を集めるフレームか。
         [[nodiscard]] bool KeepsLinearFrame(uint32_t frame) const;
 
@@ -154,8 +160,19 @@ namespace SDEngine::TestScenes
         Asset::AssetRegistry registry;
         // Text のフォントを引く。registry を参照するので、それより後に宣言して先に壊す。
         std::optional<Asset::FontLibrary> font_library;
+        // スクリプトの .h の GUID を、シーンごとの表に無いときに引く表。script_source が参照する。
+        Asset::AssetRegistry script_registry;
+        // シーンの切り替えでも使うので、Load のあとも残す。
+        Asset::PrefabTextSource prefab_source;
+        Asset::ScriptTypeSource script_source;
+        // Load で 1 回だけ読む。ファイルの変更は見ない。
+        Asset::BuildSceneList build_scenes;
+        // system_runner が指すので、それより先に宣言して後に壊す。
+        Scene::SceneManager scene_manager;
         Scene::Scene scene;
         std::optional<Scene::SystemRunner> system_runner;
+        // このフレームの先頭で、シーンを切り替えたか。RecordFrame が、描画の履歴を捨てるために見る。
+        bool switched_this_frame = false;
         // options.play_events があるときだけ、システムに渡す。
         Scene::PlayInput play_input;
         RenderExtractContext& extract;

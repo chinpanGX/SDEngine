@@ -20,6 +20,7 @@
 #include "Scene/Entity.h"
 #include "Scene/GameClock.h"
 #include "Scene/PlayController.h"
+#include "Scene/SceneManager.h"
 #include "Scene/Scene.h"
 
 namespace SDEngine::EditorLink
@@ -393,6 +394,11 @@ namespace SDEngine::EditorLink
                 {
                     this->HandleSetTimeScale(envelope);
                 }
+                else if (this->scene_manager && envelope.kind == MessageKind::Command &&
+                         envelope.type == SetPlayScene::TYPE_NAME)
+                {
+                    this->HandleSetPlayScene(envelope);
+                }
                 else if (envelope.kind == MessageKind::Query && envelope.type == DumpWorld::TYPE_NAME)
                 {
                     dump_worlds.push_back(envelope);
@@ -433,6 +439,23 @@ namespace SDEngine::EditorLink
     void EditorSession::SetGameClock(Scene::GameClock* clock)
     {
         this->game_clock = clock;
+    }
+
+    void EditorSession::SetSceneManager(Scene::SceneManager* manager)
+    {
+        this->scene_manager = manager;
+    }
+
+    void EditorSession::HandleSetPlayScene(const Envelope& envelope)
+    {
+        const auto message = ReadMessage<SetPlayScene>(envelope);
+        if (!message)
+        {
+            LogWarning("[EditorLink] SetPlayScene を読めない。無視する");
+            return;
+        }
+        // 空のパス（保存していないシーン）でも渡す。前の再生のパスを残さないため。
+        this->scene_manager->SetStartScene(message->path, Scene::StartSceneContents::Captured);
     }
 
     void EditorSession::HandleSetTimeScale(const Envelope& envelope)

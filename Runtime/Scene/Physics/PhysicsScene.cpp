@@ -354,6 +354,28 @@ namespace SDEngine::Scene
         }
     }
 
+    void PhysicsScene::RemoveDestroyedBodies(Scene& scene)
+    {
+        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
+        // スロットは記録を指すので、記録を消す前に外す。外したスロットは、補間と書き戻しが飛ばす。
+        for (BodySlot& slot : this->slots)
+        {
+            if (slot.record != nullptr && !scene.FindEntity(nodes[slot.node].guid).has_value())
+            {
+                slot.record = nullptr;
+            }
+        }
+        std::erase_if(this->records, [this, &scene](const auto& item) {
+            if (scene.FindEntity(item.first).has_value())
+            {
+                return false;
+            }
+            this->world.RemoveBody(item.second.id);
+            return true;
+        });
+        std::erase_if(this->reports, [&scene](const auto& item) { return !scene.FindEntity(item.first).has_value(); });
+    }
+
     void PhysicsScene::ApplySettings(const Asset::PhysicsManagerSettings& settings)
     {
         if (!this->has_applied_settings || this->applied_gravity != settings.gravity)

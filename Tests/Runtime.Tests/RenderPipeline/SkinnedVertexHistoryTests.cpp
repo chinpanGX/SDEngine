@@ -88,7 +88,8 @@ namespace
     };
 
     // 角度の並びを 1 フレームずつ流し、最後のフレームで今と前のバッファを読み戻す。
-    RunResult Run(const std::vector<float>& angles)
+    // discard_frame があれば、その番号（0 始まり）のフレームの Prepare の前に、履歴を捨てる。
+    RunResult Run(const std::vector<float>& angles, std::optional<size_t> discard_frame = std::nullopt)
     {
         RunResult result;
         SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
@@ -125,6 +126,10 @@ namespace
                 auto uploaded = uploader.Upload(MakeModel());
                 REQUIRE(uploaded.has_value());
                 model = std::move(*uploaded);
+            }
+            if (discard_frame == frame)
+            {
+                (*pass)->DiscardHistory();
             }
             (*pass)->Prepare(scene, std::span<const GpuModel>(&*model, 1));
             result.dispatch_counts.push_back((*pass)->GetDispatchCount());
@@ -206,5 +211,44 @@ TEST_CASE("SkinnedVertexHistory makes previous equal current on a frame without 
     CHECK(result.dispatch_counts == std::vector<uint32_t>{1, 1, 0});
     CHECK(MaxError(result.current, pose_b) <= SDEngine::Tests::GetTolerance("skinning_position"));
     CHECK(MaxError(result.previous, pose_b) <= SDEngine::Tests::GetTolerance("skinning_position"));
+    CHECK(result.debug_messages == 0);
+}
+
+TEST_CASE("SkinnedVertexHistory: a discard makes previous equal current on the next deform")
+{
+    const Asset::ModelData source = MakeModel();
+    const Asset::MeshPrimitive& primitive = source.meshes[0].primitives[0];
+    const double tolerance = SDEngine::Tests::GetTolerance("skinning_position");
+    SUBCASE("the pose changes on the discarded frame")
+    {
+        const RunResult result = Run({0.3f, 0.9f, 1.5f}, 2);
+        const auto pose_c = SkinVerticesOnCpu(primitive.vertices, primitive.skin_vertices, MakeBones(1.5f));
+        CHECK(result.dispatch_counts == std::vector<uint32_t>{1, 1, 1});
+        CHECK(MaxError(result.current, pose_c) <= tolerance);
+        // 捨てる前のポーズ（0.9）が、前に残っていない。
+        CHECK(MaxError(result.previous, pose_c) <= tolerance);
+        CHECK(result.debug_messages == 0);
+    }
+    SUBCASE("the pose is the same on the discarded frame")
+    {
+        // 骨が同じでも、捨てたあとは変形し直す。
+        const RunResult result = Run({0.3f, 0.3f}, 1);
+        const auto pose_a = SkinVerticesOnCpu(primitive.vertices, primitive.skin_vertices, MakeBones(0.3f));
+        CHECK(result.dispatch_counts == std::vector<uint32_t>{1, 1});
+        CHECK(MaxError(result.current, pose_a) <= tolerance);
+        CHECK(MaxError(result.previous, pose_a) <= tolerance);
+        CHECK(result.debug_messages == 0);
+    }
+}
+
+TEST_CASE("SkinnedVertexHistory: history works again after a discard")
+{
+    const RunResult result = Run({0.3f, 0.9f, 1.5f}, 1);
+    const Asset::ModelData source = MakeModel();
+    const Asset::MeshPrimitive& primitive = source.meshes[0].primitives[0];
+    const auto pose_b = SkinVerticesOnCpu(primitive.vertices, primitive.skin_vertices, MakeBones(0.9f));
+    const auto pose_c = SkinVerticesOnCpu(primitive.vertices, primitive.skin_vertices, MakeBones(1.5f));
+    CHECK(MaxError(result.previous, pose_b) <= SDEngine::Tests::GetTolerance("skinning_position"));
+    CHECK(MaxError(result.current, pose_c) <= SDEngine::Tests::GetTolerance("skinning_position"));
     CHECK(result.debug_messages == 0);
 }

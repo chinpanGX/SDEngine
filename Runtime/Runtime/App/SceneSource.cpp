@@ -15,6 +15,7 @@
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/GraphicsContext.h"
+#include "Runtime/App/SceneDocumentPatch.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Scene/RenderSettings.h"
@@ -61,6 +62,10 @@ namespace SDEngine::App
             {
                 this->system_runner->SetPhysicsSettings(*settings);
             }
+        }
+        if (this->build_scenes_reloader)
+        {
+            static_cast<void>(this->build_scenes_reloader->Update(this->build_scenes));
         }
     }
 
@@ -165,7 +170,31 @@ namespace SDEngine::App
                 LogWarning(std::format("物理の設定の監視を始められない（変更を読み直さない）: {}",
                                        DescribeHresult(reloader.error())));
             }
+
+            std::string list_error = Scene::BuildSceneListReloader::Load(*scene.project_directory, scene.build_scenes);
+            if (auto reloader = Scene::BuildSceneListReloader::Create(*scene.project_directory, std::move(list_error));
+                reloader)
+            {
+                scene.build_scenes_reloader = std::move(*reloader);
+            }
+            else
+            {
+                LogWarning(std::format("書き出すシーンの一覧の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(reloader.error())));
+            }
         }
+        // プロジェクトが無いときは、読む元が空のままなので、どのシーンも引けない。
+        Scene::SceneManagerSources sources;
+        if (scene.project_directory)
+        {
+            sources.scenes = Scene::MakeSceneTextSource(*scene.project_directory);
+        }
+        sources.prefabs = scene.prefab_source;
+        sources.scripts = scene.script_source;
+        sources.build_scenes = &scene.build_scenes;
+        scene.scene_manager.SetSources(std::move(sources));
+        scene.system_runner->SetSceneManager(&scene.scene_manager);
+
         ReloadDefaultVolumeProfile(scene);
         scene.applied_pipeline_revision = scene.render_pipeline_asset.GetRevision();
 
@@ -224,40 +253,10 @@ namespace SDEngine::App
                         return false;
                     }
                     const auto file = scene.asset_registry.FindPath(*guid);
-                    if (file && file->ends_with(".scene"))
+                    // 起動後に保存したシーンは、.meta が表に載るまで GUID からパスを引けない。
+                    if (file ? file->ends_with(".scene") : patch.path.starts_with("RenderSettings."))
                     {
-                        // RenderSettings。m_Sun は fileID の整数（{fileID: N} の形も受ける）、強さは数。
-                        Scene::Scene& target = scene.scene_holder.Get();
-                        Scene::RenderSettings settings = target.GetRenderSettings();
-                        nlohmann::json value = patch.value;
-                        if (value.is_object() && value.contains("fileID"))
-                        {
-                            value = value["fileID"];
-                        }
-                        if (!value.is_number())
-                        {
-                            return false;
-                        }
-                        if (patch.path == "RenderSettings.m_Sun")
-                        {
-                            settings.sun_file_id = value.get<int64_t>();
-                        }
-                        else if (patch.path == "RenderSettings.m_AmbientIntensity")
-                        {
-                            settings.ambient_intensity =
-                                std::clamp(value.get<float>(), 0.0f, Scene::MAX_AMBIENT_INTENSITY);
-                        }
-                        else if (patch.path == "RenderSettings.m_ReflectionIntensity")
-                        {
-                            settings.reflection_intensity =
-                                std::clamp(value.get<float>(), 0.0f, Scene::MAX_REFLECTION_INTENSITY);
-                        }
-                        else
-                        {
-                            return false;
-                        }
-                        target.SetRenderSettings(settings);
-                        return true;
+                        return ApplySceneDocumentPatch(scene.scene_holder.Get(), scene.scene_manager, file, patch);
                     }
                     // .vrm の MToon マテリアルの上書き。ModelLibrary の値と GPU 側を書き換える。
                     if (file && file->ends_with(".vrm"))
@@ -307,7 +306,8 @@ namespace SDEngine::App
                                                                       SceneSource& scene, SceneViewTools& view_tools,
                                                                       GraphicsContext& graphics)
     {
-        auto created = std::make_unique<SceneRender>(scene.sync_receiver);
+        auto created = std::make_unique<SceneRender>(scene.sync_receiver, scene.asset_registry,
+                                                     scene.project_directory.value_or(std::filesystem::path{}));
         SceneRender& render = *created;
         if (options.gltf_path)
         {
@@ -336,10 +336,7 @@ namespace SDEngine::App
         }
         InstallDocumentEditHandlers(scene, render);
         GetRenderExtractContext().volume_profiles =
-            [&scene](std::string_view reference) -> const RenderPipeline::VolumeProfile* {
-            return static_cast<const RenderPipeline::VolumeProfile*>(
-                scene.sync_receiver.FindDocument(RenderPipeline::VOLUME_PROFILE_KIND, reference).get());
-        };
+            MakeEditorProfileResolver(scene.asset_registry, scene.sync_receiver, render.volume_profile_files);
 
         if (!render.gltf_mode && scene.project_directory)
         {

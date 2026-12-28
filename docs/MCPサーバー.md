@@ -67,10 +67,19 @@ claude mcp add sdengine -- "<一式>\Editor.Mcp.exe" --project "$PWD"
 | `asset rename` | `asset_rename` |
 | `editor open` | `editor_open` |
 | `build player` | `build_player` |
+| `buildscene list` | `buildscene_list` |
+| `buildscene add` | `buildscene_add` |
+| `buildscene remove` | `buildscene_remove` |
+| `buildscene move` | `buildscene_move` |
+| `buildscene enable` | `buildscene_enable` |
 | `test edit` | `test_edit` |
 | `test play` | `test_play` |
 
 ツールの引数は、命令の引数とオプションと同じです。すべてのツールに `out` があります。`out` を指定すると、元のファイルを変えずに、結果をそのファイルに書きます。`build_player` の `out` は、ゲームの一式を作る先のフォルダーで、必須です。命令の一覧と説明は、`Editor.Cli.exe help` で確かめられます。
+
+## 書き出すシーンの一覧を編集する
+
+`buildscene_*` は、`Assets/Settings/EditorBuildSettings.asset` を編集します。引数の `row` は、オフの行も数えた 0 からの行の番号です。結果の `buildIndex` は、オンの行だけに付く 0 からの番号で、ゲームがシーンを番号で開くときに使います。オフの行の `buildIndex` は `null` です。
 
 ## スクリプトの雛形を作る
 
@@ -96,18 +105,26 @@ claude mcp add sdengine -- "<一式>\Editor.Mcp.exe" --project "$PWD"
 
 ## ゲームをビルドする
 
-`build_player` は、配るゲームの一式をフォルダーに作ります。引数は次の 2 つで、どちらも必須です。
+`build_player` は、配るゲームの一式をフォルダーに作ります。引数は次の 2 つです。`out` は必須で、`scene` は省けます。
 
 | 引数 | 内容 |
 |---|---|
-| `scene` | 最初に開くシーン。`Assets/` の中のファイルを指定します |
+| `scene` | 最初に開くシーン。`Assets/` の中のファイルを指定します。省くと、書き出すシーンの一覧の、オンの行の一番上のシーンから始まります |
 | `out` | 一式を作る先のフォルダー。無いフォルダーか、空のフォルダーを指定します |
+
+書き出すシーンの一覧は、`Assets/Settings/EditorBuildSettings.asset` です。`buildscene_add` などで変えられます。一覧があるときは、次の場合に失敗し、フォルダーを作りません。
+
+- `scene` のシーンが、一覧にオンで入っていない。
+- オンの行が 1 つも無い。
+- オンの行のシーンのファイルが無い。`Assets/` の外か、`Assets/VisualTests/` の中にある場合も同じです。
+
+一覧が無いプロジェクトで `scene` を省いても、失敗します。
 
 初めに、`script_build` と同じビルドをします。ビルドエラーがあると、`ok` が偽になり、フォルダーを作りません。エラーは、結果の `build` に入ります。
 
 空でないフォルダーには作りません。プロジェクトの `Assets/` の中にも作りません。どちらも失敗になり、フォルダーの中身は変わりません。
 
-できた一式の `Runtime.exe` を引数なしで起動すると、`scene` のシーンからゲームが始まります。
+できた一式の `Runtime.exe` を引数なしで起動すると、最初のシーンからゲームが始まります。スクリプトの `LoadScene` で切り替えられるのは、一式を作ったときに一覧でオンだったシーンです。
 
 ## render の画像
 

@@ -18,6 +18,7 @@ public static class NewAssetTemplates
     public const string InputManagerName = "InputManager";
     public const string PhysicsManagerName = "PhysicsManager";
     public const string PhysicsMaterialName = "New Physics Material";
+    public const string EditorBuildSettingsName = "EditorBuildSettings";
     public const string ScriptHeaderExtension = ".h";
     public const string ScriptSourceExtension = ".cpp";
 
@@ -50,6 +51,7 @@ public static class NewAssetTemplates
             AssetKind.InputManager => (InputManagerName, ".asset"),
             AssetKind.PhysicsManager => (PhysicsManagerName, ".asset"),
             AssetKind.PhysicsMaterial => (PhysicsMaterialName, ".physicMaterial"),
+            AssetKind.EditorBuildSettings => (EditorBuildSettingsName, ".asset"),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
     }

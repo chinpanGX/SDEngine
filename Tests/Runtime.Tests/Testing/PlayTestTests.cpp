@@ -39,6 +39,7 @@
 #include "Scene/Physics/PhysicsScene.h"
 #include "Scene/Physics/Rigidbody.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneManager.h"
 #include "Scene/SceneWriter.h"
 #include "Scene/System.h"
 #include "Scene/SystemRegistry.h"
@@ -130,6 +131,42 @@ namespace
 SDENGINE_SYSTEM(PlayTestCounterSystem, SDEngine::FrameTiming::Simulation)
 SDENGINE_SYSTEM(PlayTestSpawnSystem, SDEngine::FrameTiming::Simulation)
 SDENGINE_SYSTEM(PlayTestThrowSystem, SDEngine::FrameTiming::Simulation)
+
+namespace
+{
+    constexpr std::string_view SWITCHER_NAME = "PlayTestSwitcher";
+    // PlayTestSwitchSystem が、切り替えを頼む前に控えた、今のシーン。
+    std::string switch_from_path;
+    int32_t switch_from_index = -1;
+
+    // 名前が SWITCHER_NAME のエンティティがあるシーンで、最初の Update に Counter のシーンへの切り替えを頼む。
+    struct PlayTestSwitchSystem final : SDEngine::Scene::ISystem
+    {
+        bool is_done = false;
+
+        void Update(SDEngine::Scene::SystemContext& context) override
+        {
+            if (this->is_done || context.scene_manager == nullptr)
+            {
+                return;
+            }
+            bool has_switcher = false;
+            context.scene.ForEach<SDEngine::Scene::EntityInfo>([&](SDEngine::Scene::Entity entity) {
+                has_switcher = has_switcher || entity.Read<SDEngine::Scene::EntityInfo>().name == SWITCHER_NAME;
+            });
+            if (!has_switcher)
+            {
+                return;
+            }
+            this->is_done = true;
+            switch_from_path = context.scene_manager->GetActiveScene().path;
+            switch_from_index = context.scene_manager->GetActiveScene().build_index;
+            context.scene_manager->LoadScene("Counter");
+        }
+    };
+}
+
+SDENGINE_SYSTEM(PlayTestSwitchSystem, SDEngine::FrameTiming::Simulation)
 
 // テストの登録表はプロセスに 1 つなので、わざと失敗させるテストも表に残る。
 // どのケースも絞り込みを付けて、自分のテストだけを実行する。
@@ -246,6 +283,19 @@ namespace
         SDENGINE_CHECK(!pending_resumed);
     }
 
+    SDENGINE_PLAY_TEST(PlayTestSwitchScene, "Assets/Switcher.scene")
+    {
+        ctx.Step(1);
+        // 頼んだフレームは、前のシーンのまま。
+        SDENGINE_CHECK_EQ(CountByName(ctx.GetScene(), SWITCHER_NAME), 1);
+        SDENGINE_CHECK_EQ(ReadCounter(ctx).count, -1);
+        SDENGINE_CHECK(switch_from_path == "Assets/Switcher.scene");
+        SDENGINE_CHECK_EQ(switch_from_index, 0);
+        ctx.Step(1);
+        SDENGINE_CHECK_EQ(CountByName(ctx.GetScene(), SWITCHER_NAME), 0);
+        SDENGINE_CHECK_EQ(ReadCounter(ctx).count, 1);
+    }
+
     SDENGINE_PLAY_TEST(PlayTestSpawn, "Assets/Spawner.scene")
     {
         SDENGINE_CHECK_EQ(CountByName(ctx.GetScene(), "PlayTestSpawned"), 0);
@@ -352,6 +402,19 @@ namespace
         return *text;
     }
 
+    // Counter のシーンと GUID が重ならないエンティティが 1 つのシーン。
+    std::string SwitcherSceneText()
+    {
+        SDEngine::Scene::Scene scene;
+        const auto entity = scene.CreateEntity(TestGuid(2));
+        REQUIRE(entity.has_value());
+        entity->Add(SDEngine::Scene::EntityInfo{.name = std::string(SWITCHER_NAME)});
+        entity->Add(SDEngine::Scene::Transform{});
+        const auto text = SDEngine::Scene::WriteSceneYaml(scene);
+        REQUIRE(text.has_value());
+        return *text;
+    }
+
     // 一時フォルダに作る、テスト用のプロジェクト。終わるときに消す。
     struct TemporaryProject
     {
@@ -374,6 +437,11 @@ namespace
             this->WriteMeta("Assets/Spawned.prefab.meta", SPAWNED_PREFAB_GUID);
             this->Write("Assets/Thrower.scene", SceneText<PlayTestThrower>());
             this->Write("Assets/Broken.scene", "%YAML 1.1\n[broken\n");
+            this->Write("Assets/Switcher.scene", SwitcherSceneText());
+            this->Write("Assets/Settings/EditorBuildSettings.asset",
+                        "%YAML 1.1\n--- !u!1045 &1\nEditorBuildSettings:\n  m_Scenes:\n"
+                        "  - enabled: 1\n    path: Assets/Switcher.scene\n    guid: a1000000000000000000000000000001\n"
+                        "  - enabled: 1\n    path: Assets/Counter.scene\n    guid: a1000000000000000000000000000002\n");
             this->Write("Assets/PhysicsMaterial.scene", PhysicsMaterialSceneText());
             this->Write("Assets/Slippery.physicMaterial",
                         "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!134 &13400000\nPhysicsMaterial:\n"
@@ -707,4 +775,17 @@ TEST_CASE("play tests: physics materials reach the scene")
     CHECK(run.results["tests"][0]["passed"] == true);
     // ランナーが作った入口は、終わったら残さない。
     CHECK(SDEngine::Scene::GetPhysicsMaterialProvider() == nullptr);
+}
+
+TEST_CASE("PlayTest: スクリプトがシーンを切り替えられる")
+{
+    const TemporaryProject project;
+
+    const TestRun run = RunTests(project.root, SDEngine::ScriptTestMode::Play, "PlayTestSwitchScene");
+
+    INFO(Dump(run));
+    CHECK(run.exit_code == SDEngine::ExitCode::PASS);
+    REQUIRE(run.results["tests"].size() == 1);
+    CHECK(run.results["tests"][0]["passed"] == true);
+    CHECK(run.results["tests"][0]["frames"] == 2);
 }

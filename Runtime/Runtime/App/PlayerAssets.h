@@ -1,16 +1,10 @@
 #pragma once
 
 #include <filesystem>
-#include <functional>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <unordered_map>
 
 #include "Asset/AssetRegistry.h"
-#include "Core/StringHash.h"
-#include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "Runtime/AnimationLibrary.h"
+#include "Runtime/VolumeProfileFiles.h"
 
 namespace SDEngine::App
 {
@@ -27,14 +21,9 @@ namespace SDEngine::App
         PlayerAssets& operator=(const PlayerAssets&) = delete;
 
       private:
-        // path は、プロジェクトの根からの / 区切り。読めないものは null。
-        [[nodiscard]] const RenderPipeline::VolumeProfile* FindProfile(std::string_view path);
-
         const Asset::AssetRegistry& registry;
         std::filesystem::path project_root;
         AnimationLibrary animations;
-        // 毎フレーム引かれるので、読めなかったものも空で覚えて、読み直さない。
-        std::unordered_map<std::string, std::optional<RenderPipeline::VolumeProfile>, StringHash, std::equal_to<>>
-            profiles;
+        VolumeProfileFiles profile_files;
     };
 } // namespace SDEngine::App

@@ -5,6 +5,7 @@
 
 #include "Scene/Hierarchy.h"
 #include "Scene/Physics/PhysicsScene.h"
+#include "Scene/SceneMembership.h"
 
 namespace SDEngine::Scene
 {
@@ -14,6 +15,12 @@ namespace SDEngine::Scene
         {
             static std::atomic<uint64_t> next{1};
             return next.fetch_add(1);
+        }
+
+        std::optional<uint32_t> ReadMembership(Entity entity)
+        {
+            return entity.Has<SceneMembership>() ? std::optional(entity.Read<SceneMembership>().load_index)
+                                                 : std::nullopt;
         }
     }
 
@@ -119,7 +126,50 @@ namespace SDEngine::Scene
         }
         std::vector<Guid>& siblings = parent.Get<Children>().children;
         siblings.insert(siblings.begin() + std::min(index, static_cast<uint32_t>(siblings.size())), child.GetGuid());
+
+        // 子と子孫は、親のシーンの物になる。印は根と子孫で同じなので、child だけを比べる。
+        if (const std::optional<uint32_t> load_index = ReadMembership(parent); ReadMembership(child) != load_index)
+        {
+            this->WriteMembership(child, load_index);
+        }
         return {};
+    }
+
+    void Scene::MarkPersistent(Entity root)
+    {
+        Check(root.IsValid(), "無効な Entity に、切り替えで消さない印を付けた");
+        Check(!root.Has<Parent>(), "根でない Entity に、切り替えで消さない印を付けた");
+        root.scene->WriteMembership(root, PERSISTENT_LOAD_INDEX);
+    }
+
+    void Scene::WriteMembership(Entity top, std::optional<uint32_t> load_index)
+    {
+        std::vector<Guid> targets{top.GetGuid()};
+        for (uint32_t index = 0; index < targets.size(); ++index)
+        {
+            const Entity current = *this->FindEntity(targets[index]);
+            if (current.Has<Children>())
+            {
+                const std::vector<Guid>& children = current.Read<Children>().children;
+                targets.insert(targets.end(), children.begin(), children.end());
+            }
+            if (ReadMembership(current) == load_index)
+            {
+                continue;
+            }
+            if (!load_index.has_value())
+            {
+                current.Remove<SceneMembership>();
+            }
+            else if (current.Has<SceneMembership>())
+            {
+                current.Get<SceneMembership>().load_index = *load_index;
+            }
+            else
+            {
+                current.Add(SceneMembership{.load_index = *load_index});
+            }
+        }
     }
 
     void Scene::MoveToRoot(Entity child, uint32_t index)

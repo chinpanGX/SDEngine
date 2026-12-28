@@ -23,6 +23,7 @@
 namespace SDEngine::Scene
 {
     class Scene;
+    class SceneManager;
     class GameClock;
     class PlayController;
     enum class PlayState : uint8_t;
@@ -102,6 +103,10 @@ namespace SDEngine::EditorLink
         // PlayStateChanged を返す。渡さないあいだは、SetPlayState も other に回る。呼ぶ側が持ち続ける。
         void SetPlayController(Scene::PlayController* controller);
 
+        // シーンの切り替えの持ち主を渡す。渡した後は、SyncReceiver を使う ProcessCommands が、SetPlayScene のパスを
+        // 再生を始めるシーンとして渡す。渡さないあいだは、SetPlayScene も other に回る。呼ぶ側が持ち続ける。
+        void SetSceneManager(Scene::SceneManager* manager);
+
         // Time Scale の持ち主を渡す。渡した後は、ProcessCommands が SetTimeScale を GameClock に反映する
         // （ProcessCommands はフレームの先頭で呼ぶので、そのフレームから効く）。渡さないあいだは、
         // SetTimeScale も other に回る。呼ぶ側が持ち続ける。
@@ -180,6 +185,7 @@ namespace SDEngine::EditorLink
         void AnswerDumpWorld(Scene::Scene& scene, const Envelope& envelope);
         void HandleSetPlayState(const Envelope& envelope);
         void HandleSetTimeScale(const Envelope& envelope);
+        void HandleSetPlayScene(const Envelope& envelope);
 
         std::unique_ptr<TcpConnection> connection;
         LogForwarder log_forwarder;
@@ -189,6 +195,7 @@ namespace SDEngine::EditorLink
         bool exit_on_reject = true;
         Scene::PlayController* play_controller = nullptr;
         Scene::GameClock* game_clock = nullptr;
+        Scene::SceneManager* scene_manager = nullptr;
         std::atomic<int32_t> heartbeat_frame_index{0};
         std::atomic<int32_t> heartbeat_busy{0};
         // 一番最後に置く（先に止めてから、connection などを壊す）。

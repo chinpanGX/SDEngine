@@ -11,4 +11,5 @@ public enum AssetKind
     InputManager,
     PhysicsManager,
     PhysicsMaterial,
+    EditorBuildSettings,
 }

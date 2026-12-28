@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Console;
+using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Playback;
@@ -28,7 +30,7 @@ internal sealed class ProjectWatch
     /// <param name="uiContext">ファイルの変更の知らせを UI のスレッドへ戻すための文脈。</param>
     public ProjectWatch(
         Window window, string projectRoot, string? engineSourceRoot, AssetDatabase database, AssetServices assets, ProjectServices project,
-        SaveService saveService, PrefabStage? prefabStage, HierarchyViewModel hierarchy, SyncSession sync, PlaybackViewModel playback,
+        SaveService saveService, SceneDocument scene, PrefabStage? prefabStage, HierarchyViewModel hierarchy, SyncSession sync, PlaybackViewModel playback,
         RuntimeConnectionManager connection, ConsoleViewModel console, UndoStack undo, LogStore logs, SynchronizationContext uiContext)
     {
         // ファイル監視とホットリロード:Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
@@ -36,6 +38,8 @@ internal sealed class ProjectWatch
         var source = new FileSystemChangeSource(Path.Combine(projectRoot, database.AssetsFolder), uiContext);
         Source = source;
         AssetWatcher = new AssetWatcher(database, source);
+        // シーンの移動と名前の変更を、書き出すシーンの一覧に反映する。起動の前に動いたファイルも、このときに直る。
+        EditorBuildSettingsPaths.Attach(database, AssetWatcher.Ledger, message => Trace.TraceError(message));
         assets.Profiles.FileWritten += AssetWatcher.Ledger.Record;
         assets.Materials.FileWritten += AssetWatcher.Ledger.Record;
         saveService.FileWritten += AssetWatcher.Ledger.Record;
@@ -61,8 +65,10 @@ internal sealed class ProjectWatch
             hierarchy.RefreshPrefabStates();
             assets.LayerNames.Refresh();
         };
+        var reloadPrompt = new MessageBoxReloadPrompt(window);
         DocumentReloader = new DocumentReloader(
-            assets.Profiles, AssetWatcher, new MessageBoxReloadPrompt(window), _ => sync.RequestFullResync(SyncReason.DocumentReload), undo, logs);
+            assets.Profiles, AssetWatcher, reloadPrompt, _ => sync.RequestFullResync(SyncReason.DocumentReload), undo, logs);
+        EditorBuildSettingsReloader = new EditorBuildSettingsReloader(assets.Documents, database, AssetWatcher, reloadPrompt, undo, logs);
         // スクリプト:保存のたびではなく、エディタにフォーカスが戻ったときにまとめてビルドし、結果を Console に出す。
         ScriptChanges = new ScriptChangeRecorder(source);
         // エンジンのヘッダの場所はビルドのたびに決める。決まらないことを、窓を出せない誤りではなく、ビルドの失敗として Console に出すため。
@@ -70,6 +76,8 @@ internal sealed class ProjectWatch
             new VswhereBuildToolsLocator(), CreateScriptBuildEnvironment(engineSourceRoot),
             new ScriptSchemaGenerator(Path.Combine(AppContext.BaseDirectory, "Runtime.exe"))).Build(projectDir));
         ScriptBuild.BuildCompleted += result => console.ApplyBuildResult(result, projectRoot);
+        // Prefab を開いているあいだは、ドキュメントのパスが Prefab のファイルになるので、送らない。
+        playback.SendPlaySceneFrom(() => PlayScenePath.Resolve(projectRoot, scene.FilePath, prefabStage?.IsOpen == true));
         playback.BlockPlayWhile(() => ScriptBuild.HasBuildFailed, message => logs.AddEditorEntry(LogLevel.Error, message));
         // ランタイムは起動のときにだけスクリプトの DLL を読むので、ビルドが通ったら起動し直す。一時停止も再生中として待つ。
         var scriptRestart = new ScriptRestartPolicy(
@@ -89,6 +97,8 @@ internal sealed class ProjectWatch
     public AssetWatcher AssetWatcher { get; }
 
     public DocumentReloader DocumentReloader { get; }
+
+    public EditorBuildSettingsReloader EditorBuildSettingsReloader { get; }
 
     public ScriptChangeRecorder ScriptChanges { get; }
 

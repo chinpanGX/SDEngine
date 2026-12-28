@@ -29,7 +29,7 @@ public sealed class LayerNamesTests : IDisposable
     private readonly SceneDocument _scene = new();
     private readonly SelectionService _selection = new();
     private readonly AssetSelectionService _assetSelection = new();
-    private readonly OpenAssetDocuments _documents = new(new DirtyAssetTracker(), new FakeRuntimeChannel(), null);
+    private readonly OpenAssetDocuments _documents = new(new DirtyAssetTracker(), new FakeRuntimeChannel(), null, null);
     private readonly LayerNames _names;
     private readonly EntityData _entity;
     private InspectorViewModel? _inspector;

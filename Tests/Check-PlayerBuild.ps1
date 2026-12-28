@@ -12,6 +12,7 @@ $NO_CAMERA = 'プレイヤー: 描くカメラが無い'
 $GOT_KEY = 'PlayerCheckSystem got key'
 $KNOWN_PHYSICS = 'PlayerCheckFixedSystem step 0.01 gravity -20'
 $BROKEN_PROFILE_GUID = '5d0e1f2a3b4c4d5e8f9a0b1c2d3e4f70'
+$SWITCHED = 'シーンを切り替えたので、描画の履歴を捨てた: Assets/Scenes/switch_to.scene'
 
 $BinDir = (Resolve-Path $BinDir).Path
 $cli = Join-Path $BinDir 'Editor.Cli.exe'
@@ -84,9 +85,9 @@ function Set-StartScene([string]$Scene) {
     Set-PlayerJson (@{ startScene = $Scene } | ConvertTo-Json -Compress)
 }
 
-function Start-Player([string]$Name, [string[]]$Arguments) {
+function Start-Player([string]$Name, [string[]]$Arguments, [string]$Exe = $runtime) {
     $parameters = @{
-        FilePath               = $runtime
+        FilePath               = $Exe
         PassThru               = $true
         NoNewWindow            = $true
         WorkingDirectory       = $package
@@ -122,8 +123,8 @@ function Assert-HasLine([string]$Name, [string[]]$Lines, [string]$Text) {
 }
 
 # Runtime.exe を終わりまで動かし、終了コードを確かめて、ログの行を返す。
-function Invoke-Player([string]$Name, [int]$ExpectedExitCode, [string[]]$Arguments = @('--frames', '30')) {
-    Start-Player $Name $Arguments
+function Invoke-Player([string]$Name, [int]$ExpectedExitCode, [string[]]$Arguments = @('--frames', '30'), [string]$Exe = $runtime) {
+    Start-Player $Name $Arguments $Exe
     if (-not $script:process.WaitForExit($TIMEOUT_SECONDS * 1000)) {
         throw "${Name}: Runtime.exe が $TIMEOUT_SECONDS 秒で終わらない"
     }
@@ -183,6 +184,17 @@ try {
     if ($camera.Count -ne 1) { throw "新しいシーンの Main Camera が $($camera.Count) 個ある" }
     Invoke-Cli delete Assets/Scenes/nocamera.scene $camera[0].id | Out-Null
     Set-Content -Path (Join-Path $project 'Assets\Scenes\broken.scene') -Encoding utf8NoBOM -NoNewline -Value '[broken'
+
+    # シーンの切り替えを確かめる 2 つのシーン。切り替える先は、エンティティの名前で渡す。
+    Invoke-Cli asset create scene Assets/Scenes --name switch_from | Out-Null
+    Invoke-Cli create Assets/Scenes/switch_from.scene Cube | Out-Null
+    $switcher = ((Invoke-Cli create Assets/Scenes/switch_from.scene CreateEmpty) -join "`n" | ConvertFrom-Json).id
+    Invoke-Cli rename Assets/Scenes/switch_from.scene $switcher 'SwitchTo:switch_to' | Out-Null
+    Invoke-Cli asset create scene Assets/Scenes --name switch_to | Out-Null
+    Invoke-Cli create Assets/Scenes/switch_to.scene Sphere | Out-Null
+    # 書き出すシーンの一覧。build player が player.json に写す。最初のシーンの main を最後に置き、並びが保たれることも分かる。
+    $listed = 'switch_from', 'switch_to', 'main' | ForEach-Object { "Assets/Scenes/$_.scene" }
+    foreach ($scene in $listed) { Invoke-Cli buildscene add $scene | Out-Null }
 
     # 再生中だけ動くシステム。シーンを読んだこと、アニメーションの提供者があること、キーが届いたことをログに書く。
     Set-Content -Path (Join-Path $project 'Assets\Scripts\PlayerCheckSystem.cpp') -Encoding utf8NoBOM -Value @'
@@ -262,6 +274,41 @@ namespace PlayerCheck
     SDENGINE_SYSTEM(PlayerCheckFixedSystem, SDEngine::FrameTiming::FixedUpdate)
 }
 '@
+    # 名前が SwitchTo:<シーン> のエンティティがあれば、そのシーンへ切り替える。このエンティティの無いシーンでは何もしない。
+    Set-Content -Path (Join-Path $project 'Assets\Scripts\SceneSwitchCheckSystem.cpp') -Encoding utf8NoBOM -Value @'
+#include <string_view>
+
+#include "Core/FrameTiming.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Scene.h"
+#include "Scene/SceneManager.h"
+#include "Scene/System.h"
+#include "Scene/SystemRegistry.h"
+
+namespace PlayerCheck
+{
+    struct SceneSwitchCheckSystem final : SDEngine::Scene::ISystem
+    {
+        void Update(SDEngine::Scene::SystemContext& context) override
+        {
+            constexpr std::string_view PREFIX = "SwitchTo:";
+            if (context.scene_manager == nullptr)
+            {
+                return;
+            }
+            context.scene.ForEach<SDEngine::Scene::EntityInfo>([&context, PREFIX](SDEngine::Scene::Entity entity) {
+                const std::string_view name = entity.Read<SDEngine::Scene::EntityInfo>().name;
+                if (name.starts_with(PREFIX))
+                {
+                    context.scene_manager->LoadScene(name.substr(PREFIX.size()));
+                }
+            });
+        }
+    };
+
+    SDENGINE_SYSTEM(SceneSwitchCheckSystem, SDEngine::FrameTiming::Simulation, .after = {"TransformSystem"})
+}
+'@
     # テスト用のアセンブリ。一式に DLL を置いても、プレイヤーが読まないことを確かめる。
     Set-Content -Path (Join-Path $project 'Assets\Tests\PlayerCheckTests.asmdef') -Encoding utf8NoBOM `
         -Value '{"testAssembly": true}'
@@ -300,6 +347,11 @@ namespace PlayerCheckTests
 
     New-PlayerPackage
     Assert-PackageContents
+    # あとの確かめが player.json を書き換えるので、build player が書いた中身を控える。
+    $playerConfig = Get-Content (Join-Path $package 'player.json') -Raw | ConvertFrom-Json
+    if ($playerConfig.startScene -cne 'Assets/Scenes/main.scene' -or ($playerConfig.scenes -join ', ') -cne ($listed -join ', ')) {
+        throw "player.json の中身が違う: $($playerConfig | ConvertTo-Json -Compress)"
+    }
     # 開発機では、元のフォルダの Resources/ を読むので、写し漏れは起動だけでは見つからない。
     if (-not (Test-Path (Join-Path $package 'Resources\PostProcess\FilmGrain\Thin1.png'))) {
         throw '一式に Resources\PostProcess\FilmGrain\Thin1.png が無い'
@@ -389,6 +441,50 @@ namespace PlayerCheckTests
         throw "input: 終了コードが $($process.ExitCode)（最後の行: $(($lines | Select-Object -Last 5) -join ' / ')）"
     }
     Assert-LineCount 'input' $lines $GOT_KEY 1
+
+    # シーンの切り替え。build player が書いた scenes だけで引けるように、一覧のアセットを消す。
+    Remove-Item (Join-Path $package 'Assets\Settings\EditorBuildSettings.asset')
+    $playerConfig.startScene = 'Assets/Scenes/switch_from.scene'
+    Set-PlayerJson ($playerConfig | ConvertTo-Json -Compress)
+    $lines = Invoke-Player 'switch' 0
+    Assert-LineCount 'switch' $lines $SWITCHED 1
+    Assert-LineCount 'switch' $lines '[ERROR]' 0
+
+    # 切り替えた直後の絵が、切り替える先のシーンから始めた絵と同じか。開発用の Runtime.exe を、窓なしで動かす。
+    $devRuntime = Join-Path $BinDir 'Runtime.exe'
+    # --compare は、比べる画像の 1 つ上のフォルダから、許容値を読む。
+    $images = Join-Path $root 'compare\images'
+    New-Item -ItemType Directory -Force $images | Out-Null
+    Copy-Item (Join-Path $PSScriptRoot 'tolerances.json') (Join-Path $root 'compare')
+    $fresh = Join-Path $images 'fresh.png'
+    $headless = @('--project-dir', "`"$project`"", '--fixed-delta', '0.02', '--resolution', '128x128', '--debug-layer')
+    $switchFrom = "`"$(Join-Path $project 'Assets\Scenes\switch_from.scene')`""
+    $switchTo = "`"$(Join-Path $project 'Assets\Scenes\switch_to.scene')`""
+    Invoke-Player 'switch-fresh' 0 (@('--scene', $switchTo, '--frames', '1', '--capture', "`"$fresh`"") + $headless) $devRuntime | Out-Null
+    $lines = Invoke-Player 'switch-headless' 0 (@('--scene', $switchFrom, '--frames', '2', '--compare', "`"$fresh`"") + $headless) $devRuntime
+    Assert-LineCount 'switch-headless' $lines $SWITCHED 1
+    # 2 つのシーンの絵が同じなら、上の比べは何も確かめていない。切り替える前の絵は、合わないこと。
+    Invoke-Player 'switch-differs' 1 (@('--scene', $switchFrom, '--frames', '1', '--compare', "`"$fresh`"") + $headless) $devRuntime | Out-Null
+
+    # 書き出すシーンの一覧。player.json の無い、開発用の Runtime.exe で見る。一式を作ったあとに置くのは、build player の結果を変えないため。
+    $list = Join-Path $project 'Assets\Settings\EditorBuildSettings.asset'
+    Copy-Item (Join-Path $PSScriptRoot 'Data\EditorBuildSettings\known.asset') $list
+    Start-Player 'build-scenes' @('--project-dir', "`"$project`"") (Join-Path $BinDir 'Runtime.exe')
+    # GraphicsContext::Create が出す行。このときには、一覧の監視が始まっている。
+    Wait-PlayerLog 'build-scenes' 'シェーダのフォルダ: '
+    Assert-LineCount 'build-scenes' (Get-PlayerLog 'build-scenes') '（全 5 行、オン 4 行）' 1
+    $rows = (Get-Content $list -Raw) -replace '(?m)^  - enabled: 1\n    path: "Assets/Scenes/last scene\.scene"\n    guid: \w+\n', ''
+    Set-Content -Path "$list.tmp" -Encoding utf8NoBOM -NoNewline -Value $rows
+    Move-Item -Force "$list.tmp" $list
+    Wait-PlayerLog 'build-scenes' '（全 4 行、オン 3 行）'
+    $process.Refresh()
+    $window = $process.MainWindowHandle
+    if ($window -eq [IntPtr]::Zero) { throw 'build-scenes: Runtime.exe の窓が見つからない' }
+    [SDEngineCheck.PlayerWindow]::PostMessageW($window, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    if (-not $process.WaitForExit($TIMEOUT_SECONDS * 1000)) { throw "build-scenes: 窓を閉じても、$TIMEOUT_SECONDS 秒で終わらない" }
+    if ($process.ExitCode -ne 0) {
+        throw "build-scenes: 終了コードが $($process.ExitCode)（最後の行: $((Get-PlayerLog 'build-scenes' | Select-Object -Last 5) -join ' / ')）"
+    }
     Write-Output 'Player build OK'
 }
 catch {

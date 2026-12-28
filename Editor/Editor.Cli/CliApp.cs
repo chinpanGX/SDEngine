@@ -100,11 +100,19 @@ public static partial class CliApp
         ["build"] = new(StringComparer.Ordinal)
         {
             ["player"] = new("Build the game into a folder: Runtime.exe, script DLLs, Assets and player.json (--out is required)",
-                "<scene> --out <folder>", 1, s_noOptions, BuildVerbs.Player),
+                "[<scene>] --out <folder>", 0, s_noOptions, BuildVerbs.Player),
         },
         ["editor"] = new(StringComparer.Ordinal)
         {
             ["open"] = new("Start the editor without waiting for it to exit, unless it is already running", "", 0, s_noOptions, EditorVerbs.Open),
+        },
+        ["buildscene"] = new(StringComparer.Ordinal)
+        {
+            ["list"] = new("List the scenes in build (row counts disabled scenes too; buildIndex is null for them)", "", 0, s_noOptions, BuildSceneVerbs.List),
+            ["add"] = new("Add a scene to the end, enabled. Creates Assets/Settings/EditorBuildSettings.asset if missing", "<scene>", 1, s_noOptions, BuildSceneVerbs.Add),
+            ["remove"] = new("Remove a row from the scenes in build", "<row>", 1, s_noOptions, BuildSceneVerbs.Remove),
+            ["move"] = new("Take a row out and insert it at the new row", "<row> <new-row>", 2, s_noOptions, BuildSceneVerbs.Move),
+            ["enable"] = new("Enable or disable a row (true or false)", "<row> <enabled>", 2, s_noOptions, BuildSceneVerbs.Enable),
         },
         ["input"] = new(StringComparer.Ordinal)
         {
@@ -145,7 +153,7 @@ public static partial class CliApp
             or SceneYamlException or SceneMigrationException or JsonException or MaterialException
             // 次の 3 つは Volume Profile の文書が投げる（読めない、型情報と合わない値、無いオーバーライドかパラメータ）。
             or VolumeProfileException or ArgumentException or KeyNotFoundException
-            or RenderPipelineAssetException or InputManagerAssetException)
+            or RenderPipelineAssetException or InputManagerAssetException or EditorBuildSettingsException)
         {
             error.Write(OneLine(e.Message) + "\n");
             return 1;

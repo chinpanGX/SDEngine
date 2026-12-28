@@ -32,6 +32,9 @@ namespace SDEngine::RenderPipeline
         void BeginDeform() noexcept;
         // 変形しないフレームに呼ぶ。前を今と同じバッファにする。
         void HoldCurrent() noexcept;
+        // 1 度も変形していない状態に戻す。次の BeginDeform は入れ替えず、前 = 今になる。HoldCurrent だけでは、
+        // 次の BeginDeform が入れ替えて、捨てたはずの頂点が前に戻る。
+        void Discard() noexcept;
 
         [[nodiscard]] RenderHardwareInterface::Buffer& GetCurrent() const noexcept;
         [[nodiscard]] RenderHardwareInterface::Buffer& GetPrevious() const noexcept;

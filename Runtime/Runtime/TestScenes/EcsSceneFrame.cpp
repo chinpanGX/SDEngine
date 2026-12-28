@@ -90,6 +90,7 @@ namespace SDEngine::TestScenes
                 this->play_input.collector.Collect(this->options.play_events);
             }
         }
+        const uint32_t switches_before = this->scene_manager.GetSwitchCount();
         if (this->request.fixed_delta)
         {
             float delta = static_cast<float>(*this->request.fixed_delta);
@@ -114,6 +115,11 @@ namespace SDEngine::TestScenes
         else
         {
             this->system_runner->Run(this->scene, Scene::FrameAdvance{.run_play_only = playing}, input);
+        }
+        this->switched_this_frame = this->scene_manager.GetSwitchCount() != switches_before;
+        if (this->switched_this_frame)
+        {
+            this->ResetSwitchedState();
         }
         const bool has_camera = static_cast<bool>(this->extract.scene.camera);
         if (this->extract.ui.IsEmpty())
@@ -301,6 +307,14 @@ namespace SDEngine::TestScenes
             // （ログは、描画の側が出す）。
             (void)this->deferred->PrepareUiGlyphs(this->extract.ui, RenderPipeline::GlyphWait::All);
             Rhi::CommandList& commands = this->frames->GetCommandList();
+            // 前のシーンの履歴を、このフレームのどの描画にも使わせない。
+            if (this->switched_this_frame)
+            {
+                this->deferred->DiscardHistory(nullptr);
+                this->view_history.Discard();
+                LogInfo(std::format("シーンを切り替えたので、描画の履歴を捨てた: {}",
+                                    this->scene_manager.GetActiveScene().path));
+            }
             // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る。
             if (const auto captured = this->deferred->CaptureReflectionProbes(
                     commands, this->extract.scene, this->library->GetGpuModels(), *this->material_cache);

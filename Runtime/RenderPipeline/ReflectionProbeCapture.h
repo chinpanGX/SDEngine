@@ -52,6 +52,14 @@ namespace SDEngine::RenderPipeline
                                         std::span<const ReflectionProbeData> probes,
                                         const std::array<float, 32>& atmosphere_params);
 
+        // 次の BeginCapture で、必ず撮り直させる。シーンを切り替えたときに呼ぶ（同じ位置のプローブに、前のシーンの
+        // 映り込みを残さないため）。
+        void Invalidate() noexcept
+        {
+            this->captured_valid = false;
+            this->clear_requested = true;
+        }
+
         // 6 面のカメラで描いた Scene Color（ENV_CUBE_SIZE 四方）の SRV を、プローブ probe のキューブの face 面へ写す。
         void CopyFace(RenderHardwareInterface::CommandList& commands,
                       const RenderHardwareInterface::RootSignature& root, uint32_t probe, uint32_t face,
@@ -82,7 +90,12 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> prefilter_pipeline;
         std::vector<Float3> captured_positions;
         std::array<float, 32> captured_atmosphere = {};
+        // プリフィルタと同じ大きさの、0 のバッファ。撮り直す前に、前のシーンのプリフィルタを消すのに使う。
+        std::unique_ptr<RenderHardwareInterface::Buffer> zero_upload;
         bool captured_valid = false;
+        // 真なら、次の撮影の前にプリフィルタを 0 に戻す。6 面を描くときも、物はプローブのプリフィルタを読む。
+        // 前のシーンの映り込みが残っていると、それが新しいキューブに写る。
+        bool clear_requested = false;
         bool transitioned = false;
         bool warned_overflow = false;
     };

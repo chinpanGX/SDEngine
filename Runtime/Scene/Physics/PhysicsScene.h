@@ -40,6 +40,10 @@ namespace SDEngine::Scene
         // システムより先に呼ぶ。補間のずれを読んで書き戻す処理が、物理の結果を変えないようにするため。
         void RestoreStepPoses();
 
+        // scene から GUID で引けなくなったエンティティの体と記録を消す。シーンを切り替えるときに、消してから作る
+        // あいだに呼ぶ。次の刻みを待たずに消すので、同じ GUID で作り直したエンティティは、新しい体から始まる。
+        void RemoveDestroyedBodies(Scene& scene);
+
         [[nodiscard]] Physics::PhysicsWorld& GetWorld();
 
         // Rigidbody のエンティティか、Rigidbody の無い Collider のエンティティの体。無ければ nullopt。

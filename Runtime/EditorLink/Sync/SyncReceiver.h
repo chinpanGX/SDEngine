@@ -20,6 +20,11 @@
 #include "Scene/SceneDigest.h"
 #include "Scene/SceneHolder.h"
 
+namespace SDEngine::Scene
+{
+    class SceneManager;
+}
+
 namespace SDEngine::EditorLink
 {
     // SyncDoc で届くドキュメント 1 種類の読み方（VolumeProfile、Material）。
@@ -79,6 +84,10 @@ namespace SDEngine::EditorLink
         using DocSetHandler = std::function<bool(const DocSet& set)>;
         void SetDocumentEditHandlers(DocPatchHandler on_patch, DocSetHandler on_set);
 
+        // 渡すと、スクリプトがシーンを切り替えたあとは、実行中のシーンに当てられない命令を断らずに捨てる。
+        // 編集中のシーンと実行中のシーンの中身が違うため。呼ぶ側が持ち続ける。渡さなければ、いつも断る。
+        void SetSceneManager(Scene::SceneManager* manager);
+
         // 今のシーン。ApplyFrame で替わることがあるので、毎回呼ぶ。
         [[nodiscard]] Scene::Scene& GetScene();
 
@@ -123,6 +132,8 @@ namespace SDEngine::EditorLink
         bool HandleSyncEnd(const Envelope& envelope);
         void HandleDigestCheck(const Envelope& envelope);
         void CompleteSwap();
+        // 切り替えたあとに捨てた命令を、断りの種類ごとに 1 回だけログに出す。
+        void LogDiscarded(std::string_view type, Scene::SceneError error);
         void FailStaging(SyncFailCode code, std::string detail);
         void RequestResync(ResyncReason reason);
         // used_cache は、同じ Scene を何度も計算するとき（今のシーン）に渡す。作りかけのシーンは null。
@@ -142,6 +153,9 @@ namespace SDEngine::EditorLink
         Asset::ScriptTypeSource script_source;
         DocPatchHandler patch_handler;
         DocSetHandler set_handler;
+        Scene::SceneManager* scene_manager = nullptr;
+        // 切り替えたあとに捨てた命令の、断りの種類ごとの印。同じ種類のログを 1 回だけ出すために持つ。
+        uint32_t discarded_kinds = 0;
         // ApplyFrame に渡された frame_index（ApplyFrame の間だけ使う）。
         int32_t current_frame = 0;
 

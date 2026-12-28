@@ -38,7 +38,7 @@ public sealed class FakeShellCommands : IShellCommands
     /// <summary>メニューの順に、つながるはずのコマンド。</summary>
     public IReadOnlyList<string> ExpectedCalls { get; } =
         ["NewScene", "OpenScene", "Save", "SaveAs", "Exit", "Undo", "Redo", "Duplicate", "Delete", "Rename",
-         "CreateAsset:Scene", "CreateAsset:VolumeProfile", "CreateAsset:Material", "CreateAsset:ScriptComponent", "CreateAsset:ScriptSystem", "CreateAsset:InputManager", "CreateAsset:PhysicsManager", "CreateAsset:PhysicsMaterial",
+         "CreateAsset:Scene", "CreateAsset:VolumeProfile", "CreateAsset:Material", "CreateAsset:ScriptComponent", "CreateAsset:ScriptSystem", "CreateAsset:InputManager", "CreateAsset:PhysicsManager", "CreateAsset:PhysicsMaterial", "CreateAsset:EditorBuildSettings",
          "OpenPanel:PanelA", "OpenPanel:PanelB", "OpenRenderingDebugger", "About"];
 
     public ICommand NewScene { get; }

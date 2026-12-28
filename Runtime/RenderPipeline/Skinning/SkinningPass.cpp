@@ -91,6 +91,21 @@ namespace SDEngine::RenderPipeline
         return pass;
     }
 
+    void SkinningPass::DiscardHistory() noexcept
+    {
+        for (Instance& instance : this->instances)
+        {
+            instance.has_last = false;
+            for (Deformed& deformed : instance.primitives)
+            {
+                if (deformed.history != nullptr)
+                {
+                    deformed.history->Discard();
+                }
+            }
+        }
+    }
+
     uint32_t SkinningPass::GetDispatchCount() const noexcept
     {
         return static_cast<uint32_t>(this->dispatches.size());

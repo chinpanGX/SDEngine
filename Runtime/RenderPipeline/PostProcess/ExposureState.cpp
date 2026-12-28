@@ -129,6 +129,13 @@ namespace SDEngine::RenderPipeline
             }
             readback = std::move(*created);
         }
+        auto zero = Rhi::Buffer::Create(device, {.size_bytes = EXPOSURE_BUFFER_SIZE, .heap = Rhi::BufferHeap::Upload});
+        if (!zero)
+        {
+            return std::unexpected(zero.error());
+        }
+        result->zero_upload = std::move(*zero);
+        std::ranges::fill(result->zero_upload->Map(), std::byte{0});
         return result;
     }
 
@@ -156,6 +163,26 @@ namespace SDEngine::RenderPipeline
             commands.TransitionBuffer(*this->buffer, this->state, after);
             this->state = after;
         }
+    }
+
+    void ExposureState::RequestReset() noexcept
+    {
+        this->reset_requested = true;
+        // 輪に残る読み戻しは、前のシーンの EV。1 周するまで読まない。
+        this->ev_readback_count = 0;
+    }
+
+    void ExposureState::RecordReset(Rhi::CommandList& commands)
+    {
+        if (!this->reset_requested)
+        {
+            return;
+        }
+        // CopyBufferToDefaultBuffer は、Common からの遷移を出し、写したあとを読む状態にする。
+        this->Transition(commands, Rhi::ResourceState::Common);
+        commands.CopyBufferToDefaultBuffer(*this->zero_upload, 0, *this->buffer, EXPOSURE_BUFFER_SIZE);
+        this->state = Rhi::ResourceState::AllShaderResource;
+        this->reset_requested = false;
     }
 
     void ExposureState::RecordPrepare(Rhi::CommandList& commands)
@@ -271,6 +298,7 @@ namespace SDEngine::RenderPipeline
             },
             [state, heap_pointer, root_pointer](RenderGraph::RenderGraphContext& context) {
                 context.GetCommandList().SetDescriptorHeaps(*heap_pointer);
+                state->RecordReset(context.GetCommandList());
                 // Fixed と Physical Camera の露出は、シーンの色を見ずに決まる。照明の前に書かないと、露出を変えた
                 // フレーム（最初のフレームを含む）で、露出を掛けずに書く項（MToon の GI、Emission、MatCap、Rim）だけが
                 // Uber の倍率を受けて、明るさが変わる。設定は、このグラフに適応のパスを足したときの値。

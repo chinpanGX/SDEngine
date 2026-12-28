@@ -282,6 +282,28 @@ namespace SDEngine::RenderPipeline
         return this->post_state != nullptr ? this->post_state->exposure_state.get() : nullptr;
     }
 
+    void DeferredRenderer::DiscardHistory(ViewRenderState* view_state)
+    {
+        if (this->post_state != nullptr)
+        {
+            this->post_state->exposure_state->RequestReset();
+        }
+        if (view_state != nullptr && view_state->post_state != nullptr)
+        {
+            view_state->post_state->exposure_state->RequestReset();
+        }
+        this->surface_cache->DiscardHistory();
+        if (this->data.reflection_probes != nullptr)
+        {
+            this->data.reflection_probes->Invalidate();
+        }
+        // 次のフレームで、大気の LUT と環境キューブの全面を作り直す。
+        this->data.sun_state = {};
+        this->data.atmosphere_valid = false;
+        this->data.cube_built = false;
+        this->skinning->DiscardHistory();
+    }
+
     RenderGraph::TextureHandle DeferredRenderer::GetDebugView() const noexcept
     {
         return this->data.debug_view;

@@ -75,6 +75,10 @@ namespace SDEngine::RenderPipeline
         // （最初の変形を含む）。まだ変形していなければ 0。スキニングした BLAS が、前に refit したときの番号と比べる。
         [[nodiscard]] uint64_t GetPoseVersion(uint32_t item_index) const noexcept;
 
+        // 前のフレームの頂点と骨の行列を使わないようにする。シーンを切り替えたときに、Prepare の前に呼ぶ。次の
+        // Prepare は全部の項目を変形し直し、前の頂点は今と同じになる（モーションベクトルが 0）。
+        void DiscardHistory() noexcept;
+
         // 今のフレームの変形のパスを登録する（GetDispatchCount が 0 のときは何もしない）。
         void AddPass(RenderGraph::RenderGraph& graph);
 
