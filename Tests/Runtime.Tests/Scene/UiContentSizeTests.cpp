@@ -417,6 +417,43 @@ TEST_CASE("ui content size: grid child is fitted after the group")
     }
 }
 
+TEST_CASE("ui content size: grid child lays out its content at the cell width")
+{
+    FitterFixture fixture;
+    const Entity parent = fixture.MakeRect(fixture.canvas, {210.0f, 300.0f});
+    GridLayoutGroup grid;
+    grid.cell_size = {100.0f, 100.0f};
+    parent.Add(grid);
+    const Entity child = fixture.MakeRect(parent, {70.0f, 20.0f}, {0.25f, 0.75f});
+    child.Add(LayoutElement{.preferred_width = 80.0f, .preferred_height = 40.0f});
+    child.Add(FIT_BOTH);
+    const Entity inner = fixture.MakeRect(child, {0.0f, 0.0f});
+    inner.Get<RectTransform>().anchor_min = {0.0f, 0.0f};
+    inner.Get<RectTransform>().anchor_max = {1.0f, 1.0f};
+    fixture.Update();
+    // Pivot は動かないので、高さ 40 の上の端は、セルの上から 25 - 10 の所になる。
+    CheckBox(child, parent, {0.0f, 15.0f, 100.0f, 40.0f});
+    CheckBox(inner, child, {0.0f, 0.0f, 100.0f, 40.0f});
+}
+
+TEST_CASE("ui content size: grid child text wraps at the cell width")
+{
+    for (const ContentFitMode horizontal : {ContentFitMode::MinSize, ContentFitMode::PreferredSize})
+    {
+        CAPTURE(static_cast<uint32_t>(horizontal));
+        FitterFixture fixture;
+        const Entity parent = fixture.MakeRect(fixture.canvas, {210.0f, 300.0f});
+        GridLayoutGroup grid;
+        grid.cell_size = {100.0f, 100.0f};
+        parent.Add(grid);
+        const Entity text = fixture.MakeText(
+            parent, {70.0f, 20.0f}, 30,
+            ContentSizeFitter{.horizontal_fit = horizontal, .vertical_fit = ContentFitMode::PreferredSize});
+        fixture.Update();
+        CheckSize(text, {100.0f, 60.0f});
+    }
+}
+
 TEST_CASE("ui content size: fitter without a rect transform is ignored")
 {
     FitterFixture fixture;

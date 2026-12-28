@@ -271,6 +271,11 @@ namespace SDEngine::Scene
             const bool is_ignored = node.has_element && node.element.enabled && node.element.ignore_layout;
             node.is_layout_child =
                 this->nodes[pending.parent].has_group && node.has_rect && node.is_self_active && !is_ignored;
+            if (node.is_layout_child && this->nodes[pending.parent].is_group_grid)
+            {
+                // Grid の子の幅は Cell Size になる。幅を合わせると、孫の配置と折り返しの高さが、別の幅で計算される。
+                node.fit[0] = ContentFitMode::Unconstrained;
+            }
 
             const uint32_t index = static_cast<uint32_t>(this->nodes.size());
             this->nodes.push_back(node);
