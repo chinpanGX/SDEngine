@@ -20,7 +20,8 @@ float4 SampleBilinear(Texture2D<float4> tex, float2 uv)
     return lerp(lerp(c00, c10, f.x), lerp(c01, c11, f.x), f.y);
 }
 
-// 3 次 B スプラインのバイキュービック。双線形 4 回で 4x4 を取る（URP の SampleTexture2DBicubic と同じ考え方）。
+// 3 次 B スプラインのバイキュービック。重みは、B スプラインの基底の一般の式。隣り合う 2 つの重みを 1 回の双線形に
+// まとめて、双線形 4 回で 4x4 を取る（Sigg と Hadwiger の Fast Third-Order Texture Filtering の手法。GPU Gems 2 の 20 章）。
 float4 SampleBicubic(Texture2D<float4> tex, float2 uv)
 {
     uint width, height;

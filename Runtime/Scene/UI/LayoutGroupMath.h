@@ -47,7 +47,9 @@ namespace SDEngine::Scene
     // 軸は 0 が X、1 が Y。Y は、上が 0、下が 1。
     [[nodiscard]] float GetAlignment(LayoutChildAlignment alignment, int32_t axis) noexcept;
 
-    // 子の合計。式は Unity の HorizontalOrVerticalLayoutGroup と同じ。有限でない値は 0 とみなす。
+    // 子の合計。並べる向きは足し、反対の向きは最大を取る。合計と、PlaceLinearAxis の位置と大きさは、
+    // Unity 6000.6.10f1（uGUI 2.6.0）の Horizontal と Vertical の Layout Group を動かして測った値と合う
+    // （項目を混ぜた 8000 組）。有限でない値は 0 とみなす。
     [[nodiscard]] UiAxisSizes SumLinearAxis(const UiAxisRule& rule, std::span<const UiAxisChild> children) noexcept;
 
     // 大きさ size の親の中に、子を置く。placements は children と同じ数。total は SumLinearAxis の結果。

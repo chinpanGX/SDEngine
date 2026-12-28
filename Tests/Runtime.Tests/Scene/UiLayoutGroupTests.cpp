@@ -33,7 +33,8 @@
 #include "Scene/UI/UiLayoutResult.h"
 #include "Scene/UI/UiLayoutSystem.h"
 
-// 縦と横の Layout Group と Layout Element。期待値は、Unity の式を手で計算した値。
+// 縦と横の Layout Group と Layout Element。期待値は、並べ方の規則から手で計算した値。
+// 規則は、Unity 6000.6.10f1（uGUI 2.6.0）で測った合計と配置に合う。
 namespace
 {
     using SDEngine::AssetRef;

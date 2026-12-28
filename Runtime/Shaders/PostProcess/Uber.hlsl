@@ -103,11 +103,13 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
     float3 hdr;
     if ((flags & UBER_FLAG_CHROMATIC_ABERRATION) != 0)
     {
-        // 中心から離れるほど、R、G、B の位置をずらす（URP と同じ形。G は 1/3、B は 2/3 の位置）。
-        const float2 coords = 2.0 * uv - 1.0;
-        const float2 delta = -coords * dot(coords, coords) * chromatic_aberration_intensity / 3.0;
-        hdr = float3(SampleBilinear(scene_color, uv).r, SampleBilinear(scene_color, uv + delta).g,
-                     SampleBilinear(scene_color, uv + 2.0 * delta).b);
+        // 中心から離れるほど大きく、色ごとに取る位置を中心の側へずらす。Unity の Post-processing Stack v1（933df23、MIT）の Uber の
+        // 色収差を、3 タップに固定した形。スペクトルの表は持たず、3 つのタップを順に R、G、B に割り当てる。
+        const float2 centered = 2.0 * uv - 1.0;
+        // ずれの終わりまでを 3 つに分けた、1 タップ分の移動。
+        const float2 tap_step = -centered * dot(centered, centered) * chromatic_aberration_intensity / 3.0;
+        hdr = float3(SampleBilinear(scene_color, uv).r, SampleBilinear(scene_color, uv + tap_step).g,
+                     SampleBilinear(scene_color, uv + 2.0 * tap_step).b);
     }
     else if ((flags & UBER_FLAG_LENS_DISTORTION) != 0)
     {
@@ -133,6 +135,9 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
 
     if ((flags & UBER_FLAG_VIGNETTE) != 0)
     {
+        // 中心からの距離で縁を落とす。距離と落ち方は、Unity の Post-processing Stack v1（933df23、MIT）の Uber の
+        // Vignette の式。v1 は Color を掛けるが、ここでは Color へ補間する（黒でない Color が、縁にそのまま出る）。
+        // v1 の Roundness は持たない（Roundness が 1 のときと同じ形）。
         float2 distance = abs(original_uv - float2(vignette_center_x, vignette_center_y)) * vignette_intensity;
         if ((flags & UBER_FLAG_VIGNETTE_ROUNDED) != 0)
         {
