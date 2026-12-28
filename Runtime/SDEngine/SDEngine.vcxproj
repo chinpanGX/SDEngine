@@ -55,6 +55,7 @@
   <PropertyGroup>
     <EngineExportsFile>$(IntDir)SDEngine.def</EngineExportsFile>
     <EngineExportsScript>$(MSBuildThisFileDirectory)New-EngineExports.ps1</EngineExportsScript>
+    <EngineAbiResponseFile>$(SDBuildDir)lib\$(Configuration)\SDEngine.abi.rsp</EngineAbiResponseFile>
   </PropertyGroup>
   <ItemGroup>
     <!-- エンジンの DLL に入れる層。Runtime.exe が使う層の全部 -->
@@ -67,6 +68,10 @@
     <EngineLayer Include="RenderPipeline" />
     <EngineLayer Include="EditorLink" />
     <EngineLayer Include="Audio" />
+    <!-- 版の印の元になるヘッダ。スクリプトが include できるもの全部 -->
+    <EngineHeader Include="$(MSBuildThisFileDirectory)..\**\*.h;$(MSBuildThisFileDirectory)..\**\*.hpp" />
+    <EngineHeader Include="$(MSBuildThisFileDirectory)..\..\External\entt\src\**\*.h;$(MSBuildThisFileDirectory)..\..\External\entt\src\**\*.hpp" />
+    <EngineHeader Include="$(MSBuildThisFileDirectory)..\..\External\json\single_include\**\*.h;$(MSBuildThisFileDirectory)..\..\External\json\single_include\**\*.hpp" />
   </ItemGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -83,6 +88,7 @@
   <ItemGroup>
     <!-- DLL の中の確保も、毎フレームのヒープ確保の数に入れる。operator new の置き換えは、モジュールごとに要る -->
     <ClCompile Include="..\Runtime\AllocationOperators.cpp" />
+    <ClCompile Include="AbiStamp.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="New-EngineExports.ps1" />
@@ -100,10 +106,11 @@
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\..\Cpp.Packages.targets" />
-  <!-- export する関数の一覧を、層の静的ライブラリから作る。静的ライブラリが変わったときだけ作り直す -->
-  <Target Name="GenerateEngineExports" BeforeTargets="Link" Inputs="@(EngineLayer->'$(SDBuildDir)lib\$(Configuration)\%(Identity).lib');$(EngineExportsScript)" Outputs="$(EngineExportsFile)">
-    <Exec Command="pwsh -NoProfile -File &quot;$(EngineExportsScript)&quot; -Libraries &quot;@(EngineLayer->'$(SDBuildDir)lib\$(Configuration)\%(Identity).lib')&quot; -Output &quot;$(EngineExportsFile)&quot;" />
+  <!-- export する関数の一覧を、層の静的ライブラリから作る。静的ライブラリが変わったときだけ作り直す。
+       版の印はヘッダからも作るので、どの .cpp も読まないヘッダだけが変わったときも作り直す -->
+  <Target Name="GenerateEngineExports" BeforeTargets="Link" Inputs="@(EngineLayer->'$(SDBuildDir)lib\$(Configuration)\%(Identity).lib');$(EngineExportsScript);@(EngineHeader)" Outputs="$(EngineExportsFile);$(EngineAbiResponseFile)">
+    <Exec Command="pwsh -NoProfile -File &quot;$(EngineExportsScript)&quot; -Libraries &quot;@(EngineLayer->'$(SDBuildDir)lib\$(Configuration)\%(Identity).lib')&quot; -Output &quot;$(EngineExportsFile)&quot; -Configuration $(Configuration) -AbiResponseFile &quot;$(EngineAbiResponseFile)&quot;" />
     <!-- 中身が変わらないと、スクリプトは書かない。次のビルドでこのターゲットを飛ばすために、時刻だけを進める -->
-    <Touch Files="$(EngineExportsFile)" />
+    <Touch Files="$(EngineExportsFile);$(EngineAbiResponseFile)" />
   </Target>
 </Project>

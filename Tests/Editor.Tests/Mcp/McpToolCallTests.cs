@@ -11,6 +11,7 @@ public sealed class McpToolCallTests
     private static string Source => Path.Combine(RepoFile.Root, "Tests", "Scenes", "ecs06_three_levels.scene");
 
     private const string ChildId = "11111111111111112222222222222222";
+    private const string GrandchildId = "aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbb";
     private const string MissingId = "ffffffffffffffffffffffffffffffff";
 
     // 元のシーンをプロジェクトに写す。ツールにはプロジェクトからの相対パスを渡す
@@ -49,6 +50,83 @@ public sealed class McpToolCallTests
         Assert.NotEqual(true, result.IsError);
         Assert.Equal(CliTestHost.NormalizeIds(expected.Output), CliTestHost.NormalizeIds(Text(result)));
         Assert.Equal(Normalized(expectedPath), Normalized(path));
+    }
+
+    [Fact]
+    public async Task RenamedSceneArgumentsReachCli()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        var path = CopySource(host.Root);
+        using var cli = new CliTestHost();
+        var expectedPath = CopySource(cli.Root);
+        var reparented = cli.Run("reparent", "a.scene", GrandchildId, "root", "--index", "0");
+        var edited = cli.Run("set-field", "a.scene", ChildId, "Transform.localEulerAngles", "[10,90,0]");
+        Assert.Equal(0, reparented.ExitCode);
+        Assert.Equal(0, edited.ExitCode);
+
+        var reparentResult = await host.Client.CallToolAsync("scene_reparent", new Dictionary<string, object?>
+        {
+            ["scene"] = "a.scene",
+            ["id"] = GrandchildId,
+            ["parent"] = "root",
+            ["index"] = "0",
+        });
+        var editResult = await host.Client.CallToolAsync("scene_set_field", new Dictionary<string, object?>
+        {
+            ["scene"] = "a.scene",
+            ["id"] = ChildId,
+            ["field"] = "Transform.localEulerAngles",
+            ["json"] = "[10,90,0]",
+        });
+
+        Assert.NotEqual(true, reparentResult.IsError);
+        Assert.NotEqual(true, editResult.IsError);
+        Assert.Equal(reparented.Output, Text(reparentResult));
+        Assert.Equal(edited.Output, Text(editResult));
+        Assert.Equal(Normalized(expectedPath), Normalized(path));
+    }
+
+    [Fact]
+    public async Task RenamedAssetAndVolumeArgumentsReachCli()
+    {
+        const string Profile = "Assets/P.volumeprofile";
+        await using var host = await McpTestHost.StartAsync();
+        using var cli = new CliTestHost();
+        string[][] steps =
+        [
+            ["asset", "create", "volume", "Assets", "--name", "P"],
+            ["volume", "add", Profile, "Bloom"],
+            ["volume", "override", Profile, "Bloom.intensity", "true"],
+            ["volume", "active", Profile, "Bloom", "false"],
+        ];
+        var expected = steps.Select(step => cli.Run(step)).ToList();
+        Assert.All(expected, e => Assert.Equal(0, e.ExitCode));
+
+        var results = new[]
+        {
+            await host.Client.CallToolAsync("asset_create", new Dictionary<string, object?>
+            {
+                ["kind"] = "volume", ["folder"] = "Assets", ["name"] = "P",
+            }),
+            await host.Client.CallToolAsync("volume_add", new Dictionary<string, object?>
+            {
+                ["profile"] = Profile, ["type"] = "Bloom",
+            }),
+            await host.Client.CallToolAsync("volume_override", new Dictionary<string, object?>
+            {
+                ["profile"] = Profile, ["type.parameter"] = "Bloom.intensity", ["value"] = "true",
+            }),
+            await host.Client.CallToolAsync("volume_active", new Dictionary<string, object?>
+            {
+                ["profile"] = Profile, ["type"] = "Bloom", ["value"] = "false",
+            }),
+        };
+
+        Assert.All(results, r => Assert.NotEqual(true, r.IsError));
+        // 作成の結果は GUID が毎回変わるので、番号に置き換えて比べる。
+        Assert.Equal(
+            expected.Select(e => CliTestHost.NormalizeIds(e.Output)), results.Select(r => CliTestHost.NormalizeIds(Text(r))));
+        Assert.Equal(File.ReadAllText(cli.PathOf(Profile)), File.ReadAllText(Path.Combine(host.Root, Profile)));
     }
 
     [Fact]

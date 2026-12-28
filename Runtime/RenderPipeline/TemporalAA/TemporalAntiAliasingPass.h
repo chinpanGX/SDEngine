@@ -20,7 +20,7 @@ namespace SDEngine::RenderPipeline
     struct PostProcessViewState;
     struct TemporalHistory;
 
-    // 現在のフレームを混ぜる割合の既定（URP 17.7.0 の TemporalAA.cs の m_FrameInfluence）。
+    // 現在のフレームを混ぜる割合の既定。大きいと残像が減り、ちらつきが増える。
     inline constexpr float TAA_FRAME_INFLUENCE = 0.1f;
 
     // TAA のパスの入力。history が nullptr なら TAA を掛けない。

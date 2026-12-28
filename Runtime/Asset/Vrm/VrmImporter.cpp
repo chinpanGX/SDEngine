@@ -95,7 +95,8 @@ namespace SDEngine::Asset
             return bones;
         }
 
-        Result<VrmModel, VrmImportError> ReadVrm(const cgltf_data& data, const std::filesystem::path& directory)
+        Result<VrmModel, VrmImportError> ReadVrm(const cgltf_data& data, const std::filesystem::path& directory,
+                                                 std::string_view source_name)
         {
             if (data.json == nullptr)
             {
@@ -157,7 +158,7 @@ namespace SDEngine::Asset
             }
 
             LogSkippedExtensions(root, vrm);
-            result.model = BuildModelData(data, directory);
+            result.model = BuildModelData(data, directory, source_name);
             std::vector<int32_t> parents;
             parents.reserve(result.model.nodes.size());
             for (const NodeData& node : result.model.nodes)
@@ -182,11 +183,12 @@ namespace SDEngine::Asset
         }
 
         // 例外は、ここで失敗に変える（bad_alloc は捕まえず、プロセスを終える）。
-        Result<VrmModel, VrmImportError> ReadVrmCatching(const cgltf_data& data, const std::filesystem::path& directory)
+        Result<VrmModel, VrmImportError> ReadVrmCatching(const cgltf_data& data, const std::filesystem::path& directory,
+                                                         std::string_view source_name)
         {
             try
             {
-                return ReadVrm(data, directory);
+                return ReadVrm(data, directory, source_name);
             }
             catch (const nlohmann::json::exception& exception)
             {
@@ -215,7 +217,7 @@ namespace SDEngine::Asset
         {
             return std::unexpected(VrmImportError{parsed.error(), std::format("glTF として読めない: {}", path)});
         }
-        return ReadVrmCatching(parsed->Get(), file.parent_path());
+        return ReadVrmCatching(parsed->Get(), file.parent_path(), path);
     }
 
     Result<VrmModel, VrmImportError> ImportVrmFromMemory(std::span<const std::byte> bytes)
@@ -227,6 +229,6 @@ namespace SDEngine::Asset
         {
             return std::unexpected(VrmImportError{parsed.error(), "glTF として読めない"});
         }
-        return ReadVrmCatching(parsed->Get(), std::filesystem::path());
+        return ReadVrmCatching(parsed->Get(), std::filesystem::path(), "（メモリ上）");
     }
 }

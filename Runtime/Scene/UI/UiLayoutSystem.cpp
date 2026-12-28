@@ -347,6 +347,7 @@ namespace SDEngine::Scene
                 {
                     node.value.anchor_min = entity.Read<UiDrivenAnchors>().anchor_min;
                     node.value.anchor_max = entity.Read<UiDrivenAnchors>().anchor_max;
+                    node.driven |= UiDrivenFlags::Anchors;
                 }
             }
             read_parts(node);

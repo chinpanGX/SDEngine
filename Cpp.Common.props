@@ -56,6 +56,20 @@
     </ClCompile>
   </ItemDefinitionGroup>
 
+  <!-- スクリプトの DLL に、今のエンジンの版の印（エンジンの DLL が export する名前の import）を付ける。
+       エンジンは、この印が無いか合わない DLL を読まない。印は、エンジンの DLL のリンクのときに決まるので、リンクの直前に読む -->
+  <Target Name="AddEngineAbiStamp" BeforeTargets="Link" Condition="'$(SDScriptModule)' == 'true'">
+    <ReadLinesFromFile File="$(SDBuildDir)lib\$(Configuration)\SDEngine.abi.rsp">
+      <Output TaskParameter="Lines" PropertyName="EngineAbiLinkOption" />
+    </ReadLinesFromFile>
+    <Error Condition="'$(EngineAbiLinkOption)' == ''" Text="SDEngine.abi.rsp が無い。先に SDEngine をビルドする。" />
+    <ItemGroup>
+      <Link>
+        <AdditionalOptions>$(EngineAbiLinkOption) %(Link.AdditionalOptions)</AdditionalOptions>
+      </Link>
+    </ItemGroup>
+  </Target>
+
   <ItemDefinitionGroup Condition="'$(Configuration)' == 'Debug'">
     <ClCompile>
       <Optimization>Disabled</Optimization>

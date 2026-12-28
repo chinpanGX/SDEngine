@@ -6,6 +6,7 @@ using System.Windows.Input;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Registration;
+using SDEngine.Editor.Shell;
 
 namespace SDEngine.Editor.Project;
 
@@ -16,6 +17,7 @@ public partial class ProjectPanel : UserControl
     public ProjectPanel()
     {
         InitializeComponent();
+        AddHandler(FocusedTextCommitter.CommitRequestedEvent, new RoutedEventHandler(OnRenameCommitRequested));
     }
 
     // ツリーで選んだフォルダへ移る。TreeView の選択は結び付けで書けないので、ここで NavigateCommand を呼ぶ。
@@ -226,6 +228,30 @@ public partial class ProjectPanel : UserControl
         {
             project.CancelRename();
             e.Handled = true;
+        }
+        else if (e.Key is Key.Z or Key.Y && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            // 欄の中の Ctrl+Z と Ctrl+Y は、名前の入力をやめるだけにする。窓まで届くと、関係の無いシーンの編集が戻る。
+            project.CancelRename();
+            e.Handled = true;
+        }
+    }
+
+    // 保存の前などの確定。フォーカスは外れないので、ここで Enter と同じに確定する。
+    private void OnRenameCommitRequested(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ProjectViewModel project || e.OriginalSource is not TextBox { DataContext: AssetItemViewModel { IsRenaming: true } })
+        {
+            return;
+        }
+        // リネームは Undo の履歴に入らない。Undo の前に確定すると、打ちかけの名前のリネームが戻せなくなるので、取りやめる。
+        if (e is CommitRequestedEventArgs { BeforeUndo: true })
+        {
+            project.CancelRename();
+        }
+        else
+        {
+            project.CommitRename();
         }
     }
 

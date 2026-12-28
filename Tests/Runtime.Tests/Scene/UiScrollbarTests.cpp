@@ -14,6 +14,7 @@
 #include "Common/TestGuid.h"
 #include "Core/Log.h"
 #include "Core/TaskScheduler.h"
+#include "EditorLink/UiRectDrag.h"
 #include "EditorLink/UiSceneFixture.h"
 #include "Scene/PlayController.h"
 #include "Scene/PlayInput.h"
@@ -459,6 +460,30 @@ TEST_CASE("ui scrollbar: handle children follow")
     CheckNear(actual.rect.size.y, expected.rect.size.y);
     CheckNear(actual.world._41 + actual.rect.min.x, expected.world._41 + expected.rect.min.x);
     CheckNear(actual.world._42 + actual.rect.min.y, expected.world._42 + expected.rect.min.y);
+}
+
+TEST_CASE("ui scrollbar: handle has no anchor handles in the Scene View")
+{
+    using SDEngine::EditorLink::IsUiHandleShown;
+    using SDEngine::EditorLink::UiHandle;
+    using SDEngine::Scene::UiDrivenFlags;
+    ScrollbarFixture fixture;
+    fixture.RunFrameWithPosition(0.5f);
+    const UiDrivenFlags handle = fixture.GetHandle(*fixture.bar).Read<UiLayoutResult>().driven;
+    CHECK(handle == UiDrivenFlags::Anchors);
+    for (const UiHandle anchor : {UiHandle::AnchorMinMin, UiHandle::AnchorMaxMin, UiHandle::AnchorMinMax,
+                                  UiHandle::AnchorMaxMax, UiHandle::AnchorAll})
+    {
+        CHECK_FALSE(IsUiHandleShown(anchor, handle));
+    }
+    for (const UiHandle shown : {UiHandle::TopRight, UiHandle::Top, UiHandle::Left, UiHandle::Inside})
+    {
+        CHECK(IsUiHandleShown(shown, handle));
+    }
+    // 棒は、どの部品も決めていない。
+    const UiDrivenFlags bar = fixture.bar->Read<UiLayoutResult>().driven;
+    CHECK(bar == UiDrivenFlags::None);
+    CHECK(IsUiHandleShown(UiHandle::AnchorAll, bar));
 }
 
 TEST_CASE("ui scrollbar: dragging the handle moves the content")

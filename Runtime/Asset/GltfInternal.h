@@ -68,5 +68,7 @@ namespace SDEngine::Asset
 
     // 読んだ glTF から ModelData を作る（Z の反転と巻き順の反転を含む）。
     // directory は、外部の画像のパスをたどる起点（モデルのあるフォルダ）。
-    [[nodiscard]] ModelData BuildModelData(const cgltf_data& data, const std::filesystem::path& directory);
+    // source_name は、読めない値のエラーに書く、元のファイルの名前。
+    [[nodiscard]] ModelData BuildModelData(const cgltf_data& data, const std::filesystem::path& directory,
+                                           std::string_view source_name);
 }

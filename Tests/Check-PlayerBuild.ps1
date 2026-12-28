@@ -77,13 +77,19 @@ function Assert-SameNames([string]$What, [string[]]$Expected, [string[]]$Actual)
 function Assert-PackageContents {
     Assert-SameNames '直下' @(
         'Assets', 'D3D12', 'Fonts', 'Library', 'Resources', 'Shaders', 'Runtime.exe', 'SDEngine.dll',
-        'dxcompiler.dll', 'dxil.dll', 'WinPixEventRuntime.dll', 'player.json'
+        'dxcompiler.dll', 'dxil.dll', 'WinPixEventRuntime.dll', 'player.json', 'ThirdPartyNotices.txt'
     ) (Get-ChildItem $package -Force).Name
     foreach ($folder in 'Shaders', 'Resources', 'Fonts') {
         Assert-SameNames $folder (Get-RelativeFiles (Join-Path $BinDir $folder)) (Get-RelativeFiles (Join-Path $package $folder))
     }
     Assert-SameNames 'D3D12' (Get-RelativeFiles (Join-Path $BinDir 'D3D12') '*.dll') (Get-RelativeFiles (Join-Path $package 'D3D12'))
     Assert-SameNames 'Library' @('ScriptAssemblies\Assembly-Cpp.dll') (Get-RelativeFiles (Join-Path $package 'Library'))
+    # 表示の無いゲームを配ると、外部のライブラリのライセンスに反する。エディタだけが使うものは、ゲームに入っていないので載せない
+    $notices = Get-Content -LiteralPath (Join-Path $package 'ThirdPartyNotices.txt') -Raw
+    foreach ($text in 'Dear ImGui', 'Jolt Physics', 'Permission is hereby granted') {
+        if (-not $notices.Contains($text)) { throw "ThirdPartyNotices.txt に $text が無い" }
+    }
+    if ($notices.Contains('AvalonDock')) { throw 'ThirdPartyNotices.txt に、エディタだけが使う AvalonDock がある' }
 }
 
 function Set-PlayerJson([string]$Content) {

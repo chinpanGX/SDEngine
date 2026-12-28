@@ -29,19 +29,29 @@ cbuffer LutConstants : register(b0)
     uint effects_index;
 };
 
-static const float3 LUMA = float3(0.2126729f, 0.7151522f, 0.0721750f);
+// コントラストは、log の符号の上で、18% の灰色の ACEScc の値を軸にして掛ける。
+static const float CONTRAST_PIVOT = (log2(0.18f) + 9.72f) / 17.52f;
+
+float3 ContrastLog(float3 log_color)
+{
+    return (log_color - CONTRAST_PIVOT) * contrast + CONTRAST_PIVOT;
+}
 
 float3 GradeColor(float3 log_color)
 {
-    const bool aces = tonemapping_mode == 2;
     float3 c = LogCToLinear(log_color);
     c = LmsToLinear(LinearToLms(c) * float3(lms_r, lms_g, lms_b));
-    // URP の LutBuilderHdr と同じく、ACES はコントラストを ACEScc で行い、ACEScg に変えて続ける。
-    const float3 log_c = aces ? LinearToAcescc(mul(SRGB_TO_AP0, c)) : LinearToLogC(c);
-    const float3 log_graded = (log_c - LOGC_MID_GRAY) * contrast + LOGC_MID_GRAY;
-    c = aces ? mul(AP0_TO_AP1, AcesccToLinear(log_graded)) : LogCToLinear(log_graded);
-    c *= float3(filter_r, filter_g, filter_b);
-    c = max(c, 0.0f);
+    if (tonemapping_mode == 2)
+    {
+        // ACES は、ここから ACEScg（AP1）で作業する。log の符号は、PostProcessing v1 の LutGen.shader と同じく、
+        // ACES2065-1（AP0）の値に ACEScc の式を当てて作る。
+        c = mul(AP0_TO_AP1, AcesccToLin(ContrastLog(LinToAcescc(mul(REC709_TO_AP0, c)))));
+    }
+    else
+    {
+        c = LogCToLinear(ContrastLog(LinearToLogC(c)));
+    }
+    c = max(c * float3(filter_r, filter_g, filter_b), 0.0f);
     const ByteAddressBuffer effects = ResourceDescriptorHeap[effects_index];
     c = ApplyColorGradingTone(effects, c);
     if (hue_shift != 0.0f)
@@ -51,7 +61,7 @@ float3 GradeColor(float3 log_color)
         c = HsvToRgb(hsv);
     }
     c = ApplyColorGradingHsvCurves(effects, c);
-    const float luma = dot(c, LUMA);
+    const float luma = dot(c, REC709_LUMA);
     c = max(luma + (c - luma) * saturation, 0.0f);
     c = ApplyColorGradingYrgbCurves(effects, c);
     return ApplyTonemap(tonemapping_mode, c);

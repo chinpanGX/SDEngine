@@ -40,18 +40,27 @@ public sealed class ScriptTestProject : IDisposable
         return path;
     }
 
-    /// <summary>偽のエンジンを作り、それを使うビルドの環境を返す。</summary>
-    public ScriptBuildEnvironment CreateEngineStub()
+    /// <summary>
+    /// 偽のエンジンを作り、それを使うビルドの環境を返す。
+    /// <paramref name="abiStamp"/>（16 進の 16 桁）を渡すと、エンジンの版の印を export する。
+    /// もう一度呼ぶと、ヘッダはそのままで、インポートライブラリだけを作り直す。
+    /// </summary>
+    public ScriptBuildEnvironment CreateEngineStub(string? abiStamp = null)
     {
         var tools = s_locator.Locate()
             ?? throw new InvalidOperationException("このテストには、Visual Studio Build Tools（C++ の Arm64）が要ります。");
         var engineDir = Path.Combine(Root, "Engine");
         var includeDir = Path.Combine(engineDir, "include");
         Directory.CreateDirectory(includeDir);
-        File.WriteAllText(Path.Combine(includeDir, EngineHeaderName),
-            "#pragma once\nextern \"C\" __declspec(dllimport) int SdEngineStubVersion();\n");
+        var header = Path.Combine(includeDir, EngineHeaderName);
+        // 書き直すと時刻が進み、ヘッダを読む .cpp がコンパイルし直しになる。印だけを変えたいテストのために、残す。
+        if (!File.Exists(header))
+        {
+            File.WriteAllText(header, "#pragma once\nextern \"C\" __declspec(dllimport) int SdEngineStubVersion();\n");
+        }
         var source = Path.Combine(engineDir, "SDEngineStub.cpp");
-        File.WriteAllText(source, "extern \"C\" __declspec(dllexport) int SdEngineStubVersion() { return 1; }\n");
+        File.WriteAllText(source, "extern \"C\" __declspec(dllexport) int SdEngineStubVersion() { return 1; }\n"
+            + (abiStamp is null ? "" : $"extern \"C\" __declspec(dllexport) void SDEngineAbi_{abiStamp}() {{}}\n"));
 
         var obj = Path.Combine(engineDir, "SDEngineStub.obj");
         var lib = Path.Combine(engineDir, "SDEngine.lib");

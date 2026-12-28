@@ -19,6 +19,12 @@ public static class ToolSchema
             JsonObject property = argument.Variadic
                 ? new() { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } }
                 : new() { ["type"] = "string" };
+            // 名前を替えた引数は、選べる値が名前から消えるので、CLI での書き方を説明に残す。
+            if (argument.CliName is not null)
+            {
+                property["description"] = argument.CliName;
+            }
+
             Add(properties, command, argument.Name, property);
             if (argument.Required)
             {

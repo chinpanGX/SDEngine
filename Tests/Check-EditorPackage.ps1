@@ -3,6 +3,7 @@
 #   - ProtocolGen、.exp、bin の .lib は入らず、サブフォルダのファイルは入る
 #   - Editor.Cli.exe、Editor.Mcp.exe と、その 2 つが読む ModelContextProtocol の dll は入る
 #   - Hub.exe は入る。無ければ、終了コード 1 で、一式を作らない
+#   - 外部のライブラリのライセンス文（エディタ用の ThirdPartyNotices.Editor.txt と、ゲーム用の ThirdPartyNotices.txt）が入る
 #   - Build/lib/Release の SDEngine.lib と、Runtime の下の .h（include/ の下に構成のまま）が入る。.cpp は入らない
 #   - ARM64 でないネイティブの dll があれば、終了コード 1 で、一式を作らない（.NET の dll は CPU を問わないので通す）
 #   - -Platform x64 なら、偽の Build/x64/bin/Release から名前の終わりが -x64 の一式を作り、ARM64 の dll があれば終了コード 1 で作らない
@@ -32,6 +33,17 @@ function Write-Pe([string]$Rel, [uint16]$Machine, [switch]$Managed) {
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path)
     [System.IO.File]::WriteAllBytes($path, $b)
 }
+# 外部のライブラリのまとめは、出力の *.deps.json から C# のパッケージを取る。配る dll を持つパッケージを 1 つ書く
+function Write-Deps([string]$Rel) {
+    $path = Join-Path $bin $Rel
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path)
+    [System.IO.File]::WriteAllText($path, '{"targets":{"net":{"Fake.Package/1.2.3":{"runtime":{"lib/Fake.Package.dll":{}}}}},"libraries":{"Fake.Package/1.2.3":{"type":"package"}}}')
+}
+function Write-RepoText([string]$Rel, [string]$Text) {
+    $path = Join-Path $repo $Rel
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path)
+    [System.IO.File]::WriteAllText($path, $Text)
+}
 function Write-Text([string]$Rel) {
     $path = Join-Path $bin $Rel
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path)
@@ -55,6 +67,14 @@ try {
         [System.IO.File]::WriteAllText($path, 'x')
     }
 
+    # 外部のライブラリの一覧と原文。本物の External/ と NuGet の置き場には頼らない
+    Write-RepoText 'Tools/ThirdPartyNotices.json' '{"submodules":[{"folder":"External/imgui","in":"game","name":"Dear ImGui","version":"v1","commit":"0123456789","url":"https://example.invalid/imgui","files":["LICENSE.txt"]}],"cppPackages":[],"csPackages":[{"id":"Fake.Package","in":"editor"}],"assets":[],"csLicenses":[]}'
+    Write-RepoText 'External/imgui/LICENSE.txt' 'Permission is hereby granted (imgui)'
+    Write-RepoText 'Runtime/Runtime/packages.config' '<packages />'
+    $env:NUGET_PACKAGES = Join-Path $repo 'nuget'
+    Write-RepoText 'nuget/fake.package/1.2.3/fake.package.nuspec' '<package><metadata><projectUrl>https://example.invalid/fake</projectUrl></metadata></package>'
+    Write-RepoText 'nuget/fake.package/1.2.3/LICENSE' 'Fake.Package license text'
+
     Write-Pe 'Runtime.exe' 0xAA64
     Write-Pe 'D3D12/D3D12Core.dll' 0xAA64
     Write-Pe 'Editor.exe' 0xAA64
@@ -70,7 +90,7 @@ try {
     Write-Text 'ProtocolGen.dll'
     Write-Pe 'Editor.Cli.exe' 0xAA64
     Write-Pe 'Editor.Cli.dll' 0x014C -Managed
-    Write-Text 'Editor.Cli.deps.json'
+    Write-Deps 'Editor.Cli.deps.json'
     Write-Text 'Editor.Cli.runtimeconfig.json'
     Write-Pe 'Editor.Mcp.exe' 0xAA64
     Write-Pe 'Editor.Mcp.dll' 0x014C -Managed
@@ -88,8 +108,16 @@ try {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $z = [System.IO.Compression.ZipFile]::OpenRead($zip)
         try { $entries = @($z.Entries | ForEach-Object { $_.FullName -replace '\\', '/' } | Sort-Object) } finally { $z.Dispose() }
-        $want = @('D3D12/D3D12Core.dll', 'Editor.Cli.deps.json', 'Editor.Cli.dll', 'Editor.Cli.exe', 'Editor.Cli.runtimeconfig.json', 'Editor.dll', 'Editor.exe', 'Editor.Mcp.dll', 'Editor.Mcp.exe', 'Hub.dll', 'Hub.exe', 'ModelContextProtocol.dll', 'include/Core/Foo.h', 'Layout/Default.xml', 'Resources/UI/RoundedRect.png', 'Runtime.exe', 'Runtime.pdb', 'SDEngine.lib') | Sort-Object
+        $want = @('D3D12/D3D12Core.dll', 'Editor.Cli.deps.json', 'Editor.Cli.dll', 'Editor.Cli.exe', 'Editor.Cli.runtimeconfig.json', 'Editor.dll', 'Editor.exe', 'Editor.Mcp.dll', 'Editor.Mcp.exe', 'Hub.dll', 'Hub.exe', 'ModelContextProtocol.dll', 'include/Core/Foo.h', 'Layout/Default.xml', 'Resources/UI/RoundedRect.png', 'Runtime.exe', 'Runtime.pdb', 'SDEngine.lib', 'ThirdPartyNotices.Editor.txt', 'ThirdPartyNotices.txt') | Sort-Object
         Assert-True (($entries -join ',') -eq ($want -join ',')) "zip の中身が想定と違う: $($entries -join ', ')"
+    }
+    # 表示の無い一式を配ると、外部のライブラリのライセンスに反する。ゲーム用は、build player が写す元になる
+    foreach ($notice in 'ThirdPartyNotices.Editor.txt', 'ThirdPartyNotices.txt') {
+        $path = Join-Path $dest $notice
+        $text = (Test-Path -LiteralPath $path) ? [System.IO.File]::ReadAllText($path) : ''
+        Assert-True ($text.Contains('Dear ImGui') -and $text.Contains('Permission is hereby granted')) "$notice が無いか、Dear ImGui のライセンス文が無い"
+        # C# のパッケージはエディタだけが使うので、ゲーム用には載せない
+        Assert-True ($text.Contains('Fake.Package license text') -eq ($notice -eq 'ThirdPartyNotices.Editor.txt')) "$notice の C# のパッケージの分が違う（エディタ用にだけ入る）"
     }
 
     # x64 の dll が混ざったら、失敗して、古い一式も新しく作らない
@@ -108,6 +136,14 @@ try {
     Assert-True (-not (Test-Path -LiteralPath $dest) -and -not (Test-Path -LiteralPath $zip)) 'Hub.exe が無いのに一式を作った'
     Write-Pe 'Hub.exe' 0xAA64
 
+    # C# の分が抜けたまとめを配らない: *.deps.json が読めなければ、一式を作らない
+    Write-Text 'Editor.Cli.deps.json'
+    $out = & pwsh -NoProfile -File $script -WorkTree $repo -NoBuild -NoSmoke 2>&1
+    Assert-True ($LASTEXITCODE -eq 1) "読めない deps.json で終了コードが 1 でない（$LASTEXITCODE）"
+    Assert-True ((($out | ForEach-Object { "$_" }) -join "`n") -match 'JSON として読めない') "読めない deps.json の知らせが出ていない: $($out -join ' / ')"
+    Assert-True (-not (Test-Path -LiteralPath $dest) -and -not (Test-Path -LiteralPath $zip)) '読めない deps.json があるのに一式を作った'
+    Write-Deps 'Editor.Cli.deps.json'
+
     # SDEngine.lib が無ければ、スクリプトをリンクできない一式なので作らない
     Remove-Item -LiteralPath (Join-Path $bin $sdEngineLib) -Force
     $out = & pwsh -NoProfile -File $script -WorkTree $repo -NoBuild -NoSmoke 2>&1
@@ -123,6 +159,7 @@ try {
     Write-Pe 'Editor.exe' 0x8664
     Write-Pe 'Runtime.exe' 0x8664
     Write-Pe 'Editor.dll' 0xAA64 -Managed
+    Write-Deps 'Editor.deps.json'
     Write-Text $sdEngineLib
     $x64Dest = Join-Path $repo "Build/dist/SDEngine-Editor-$hash-x64"
     $out = & pwsh -NoProfile -File $script -WorkTree $repo -Platform x64 -NoBuild -NoSmoke 2>&1
@@ -141,6 +178,7 @@ catch {
     $errors.Add("例外: $($_.Exception.Message)")
 }
 finally {
+    $env:NUGET_PACKAGES = $null
     if (Test-Path -LiteralPath $repo) { Remove-Item -LiteralPath $repo -Recurse -Force }
 }
 

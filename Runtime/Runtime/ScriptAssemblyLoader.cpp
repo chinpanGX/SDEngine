@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <format>
+#include <fstream>
+#include <iterator>
 #include <system_error>
 
 #include <Windows.h>
@@ -23,6 +25,30 @@ namespace
         SDEngine::LogError(
             std::format("スクリプトの DLL を読めないので飛ばす: {}（{}）", assembly.filename().string(), reason));
     }
+
+    // DLL が、今のエンジンの版の印を持つか。
+    // 印は、エンジンの DLL が export する名前。スクリプトの DLL は、それを import する。
+    // DLL を読まずに、ファイルの中身から探す。
+    // エンジンのヘッダが変わる前に作った DLL は、読んだときの初期化の中で落ちる。
+    // そのため、OS に読ませる前に見分ける。
+    bool IsBuiltForThisEngine(const std::filesystem::path& assembly)
+    {
+        constexpr std::string_view STAMP_PREFIX = "SDEngineAbi_";
+        constexpr size_t STAMP_DIGIT_COUNT = 16;
+
+        std::ifstream file(assembly, std::ios::binary);
+        const std::string bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        const HMODULE engine = GetModuleHandleW(L"SDEngine.dll");
+        for (size_t at = bytes.find(STAMP_PREFIX); at != std::string::npos; at = bytes.find(STAMP_PREFIX, at + 1))
+        {
+            const std::string name = bytes.substr(at, STAMP_PREFIX.size() + STAMP_DIGIT_COUNT);
+            if (engine != nullptr && GetProcAddress(engine, name.c_str()) != nullptr)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 }
 
 namespace SDEngine
@@ -35,9 +61,17 @@ namespace SDEngine
         for (std::filesystem::directory_iterator entry(project_directory / "Library" / folder_name, error), end;
              !error && entry != end; entry.increment(error))
         {
-            if (entry->is_regular_file(error) && entry->path().extension() == ".dll")
+            if (!entry->is_regular_file(error) || entry->path().extension() != ".dll")
+            {
+                continue;
+            }
+            if (IsBuiltForThisEngine(entry->path()))
             {
                 assemblies.push_back(entry->path());
+            }
+            else
+            {
+                LogLoadFailure(entry->path(), "今のエンジンで作った DLL ではない。スクリプトを作り直してください");
             }
         }
         std::vector<std::string> loaded;

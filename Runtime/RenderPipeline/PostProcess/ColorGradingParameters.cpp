@@ -46,46 +46,57 @@ namespace SDEngine::RenderPipeline
             }
         }
 
-        // 出典: Lift、Gamma、Gain、Shadows、Midtones、Highlights の準備は URP と同じ式
-        // （Unity Graphics の ColorUtils.PrepareLiftGammaGain、ColorUtils.PrepareShadowsMidtonesHighlights）。
-        // 式を使う側は URP の LutBuilderHdr.shader（ColorGrade）と ColorGrading.hlsli。
+        // Lift Gamma Gain と Shadows Midtones Highlights の値の準備。トラックボールの値は、xyz が sRGB の色、
+        // w が明るさのずれ。
 
-        // Mathf.GammaToLinearSpace（sRGB の逆 EOTF）。
-        float GammaToLinear(float v)
+        // Lift、Gamma、Gain の、色の偏りの効きの強さ。
+        constexpr float LIFT_COLOR_STRENGTH = 0.15f;
+        constexpr float GAMMA_COLOR_STRENGTH = 0.8f;
+        constexpr float GAIN_COLOR_STRENGTH = 0.8f;
+        // Shadows、Midtones、Highlights の明るさのずれが正のときに、効きを強める倍率。
+        constexpr float REGION_BRIGHTEN_SCALE = 4.0f;
+        // Rec. 709 の原色と D65 の白から決まる、線形の色の輝度の重み。
+        constexpr float REC709_LUMINANCE[3] = {0.2126729f, 0.7151522f, 0.072175f};
+
+        // sRGB の符号の値を、線形の値にする（IEC 61966-2-1 の式）。
+        float SrgbToLinear(float encoded)
         {
-            if (v <= 0.04045f)
-            {
-                return v / 12.92f;
-            }
-            return std::pow((v + 0.055f) / 1.055f, 2.4f);
+            return encoded <= 0.04045f ? encoded / 12.92f : std::pow((encoded + 0.055f) / 1.055f, 2.4f);
         }
 
-        float Luma(const float c[3])
+        void WheelToLinear(const Vector4& wheel, float out_linear[3])
         {
-            return c[0] * 0.2126729f + c[1] * 0.7151522f + c[2] * 0.072175f;
+            out_linear[0] = SrgbToLinear(wheel.x);
+            out_linear[1] = SrgbToLinear(wheel.y);
+            out_linear[2] = SrgbToLinear(wheel.z);
         }
 
-        // URP の PrepareLiftGammaGain の 1 つ分。scale は lift が 0.15、gamma と gain が 0.8。
-        // 戻りは rgb（lift と gain は足す値と掛ける値、gamma は逆数にする前の値）。
-        void PrepareTrackball(const Vector4& in, float scale, float out[3])
+        // Lift、Gamma、Gain の 1 つ分。色から輝度を除いた偏りだけを strength で効かせ、明るさのずれ（w）を
+        // 3 つのチャンネルに同じだけ足す。neutral は、何もしないときの値（Lift は 0、Gamma と Gain は 1）。
+        // 白や灰色のトラックボールは偏りが 0 なので、w だけが効く。
+        void PrepareWheel(const Vector4& wheel, float strength, float neutral, float out[3])
         {
-            out[0] = GammaToLinear(in.x) * scale;
-            out[1] = GammaToLinear(in.y) * scale;
-            out[2] = GammaToLinear(in.z) * scale;
-            const float lum = Luma(out);
+            float linear[3];
+            WheelToLinear(wheel, linear);
+            const float luminance =
+                linear[0] * REC709_LUMINANCE[0] + linear[1] * REC709_LUMINANCE[1] + linear[2] * REC709_LUMINANCE[2];
             for (int i = 0; i < 3; ++i)
             {
-                out[i] -= lum;
+                out[i] = neutral + (linear[i] - luminance) * strength + wheel.w;
             }
         }
 
-        // URP の PrepareShadowsMidtonesHighlights の 1 つ分。w が負なら 1 倍、0 以上なら 4 倍で足す。
-        void PrepareSmh(const Vector4& in, float out[3])
+        // Shadows、Midtones、Highlights の 1 つ分。領域に掛ける色。線形の色に、明るさのずれ（w）を足す。
+        // 明るくする側は効きを強める。掛ける色なので、0 より小さくしない。
+        void PrepareRegionColor(const Vector4& wheel, float out[3])
         {
-            const float weight = in.w * (in.w < 0.0f ? 1.0f : 4.0f);
-            out[0] = std::max(GammaToLinear(in.x) + weight, 0.0f);
-            out[1] = std::max(GammaToLinear(in.y) + weight, 0.0f);
-            out[2] = std::max(GammaToLinear(in.z) + weight, 0.0f);
+            float linear[3];
+            WheelToLinear(wheel, linear);
+            const float brightness = wheel.w > 0.0f ? wheel.w * REGION_BRIGHTEN_SCALE : wheel.w;
+            for (int i = 0; i < 3; ++i)
+            {
+                out[i] = std::max(linear[i] + brightness, 0.0f);
+            }
         }
     }
 
@@ -116,20 +127,49 @@ namespace SDEngine::RenderPipeline
         std::memcpy(f + COLOR_GRADING_EFFECT_HEADER_WORDS, p.curves, sizeof(p.curves));
     }
 
+    namespace
+    {
+        // ホワイトバランス。出典: keijiro/ColorSuite（af3fccf6、MIT License）の ColorSuite.cs の
+        // CalculateColorBalance、StandardIlluminantY、CIExyToLMS。
+
+        // 設定の値（-100 から 100）を、ColorSuite の色温度と色かぶりの値に直す割る数。
+        // 設定の値の効き方を Unity に合わせるための値。
+        constexpr float WHITE_BALANCE_RANGE = 65.0f;
+
+        // D 系列の標準の光の色度の式（Judd ほか）を、D65 の白色点（x = 0.31271、y = 0.32902）に合わせたもの。
+        float StandardIlluminantY(float x) noexcept
+        {
+            return 2.87f * x - 3.0f * x * x - 0.27509507f;
+        }
+
+        // CIE xy の色度（Y は 1）を、CAT02 の LMS にする。
+        void CieXyToLms(float x, float y, float out_lms[3]) noexcept
+        {
+            const float big_x = x / y;
+            const float big_z = (1.0f - x - y) / y;
+            out_lms[0] = 0.7328f * big_x + 0.4296f - 0.1624f * big_z;
+            out_lms[1] = -0.7036f * big_x + 1.6975f + 0.0061f * big_z;
+            out_lms[2] = 0.0030f * big_x + 0.0136f + 0.9834f * big_z;
+        }
+    }
+
     void ComputeWhiteBalanceCoefficients(float temperature, float tint, float out_lms[3]) noexcept
     {
-        const float t1 = temperature / 65.0f;
-        const float t2 = tint / 65.0f;
-        const float x = 0.31271f - t1 * (t1 < 0.0f ? 0.1f : 0.05f);
-        const float y = (2.87f * x - 3.0f * x * x - 0.27509507f) + t2 * 0.05f;
-        const float big_x = x / y;
-        const float big_z = (1.0f - x - y) / y;
-        const float l = 0.7328f * big_x + 0.4296f - 0.1624f * big_z;
-        const float m = -0.7036f * big_x + 1.6975f + 0.0061f * big_z;
-        const float s = 0.0030f * big_x + 0.0136f + 0.9834f * big_z;
-        out_lms[0] = 0.949237f / l;
-        out_lms[1] = 1.03542f / m;
-        out_lms[2] = 1.08728f / s;
+        const float color_temperature = temperature / WHITE_BALANCE_RANGE;
+        const float color_tint = tint / WHITE_BALANCE_RANGE;
+
+        // 基準にする白色点の色度。色温度で x を動かし、色かぶりで y を動かす。
+        const float x = 0.31271f - color_temperature * (color_temperature < 0.0f ? 0.1f : 0.05f);
+        const float y = StandardIlluminantY(x) + color_tint * 0.05f;
+
+        // D65 の白の LMS を、基準の白色点の LMS で割る。
+        constexpr float D65_LMS[3] = {0.949237f, 1.03542f, 1.08728f};
+        float reference_lms[3];
+        CieXyToLms(x, y, reference_lms);
+        for (int i = 0; i < 3; ++i)
+        {
+            out_lms[i] = D65_LMS[i] / reference_lms[i];
+        }
     }
 
     ColorGradingParameters MakeColorGradingParameters(const VolumeStack& stack)
@@ -177,32 +217,24 @@ namespace SDEngine::RenderPipeline
         const LiftGammaGain& lgg = stack.Get<LiftGammaGain>();
         if (lgg.IsActive())
         {
-            // URP の PrepareLiftGammaGain と同じ式（出典は上のコメント）。
-            float t[3];
-            PrepareTrackball(lgg.lift.value, 0.15f, t);
+            PrepareWheel(lgg.lift.value, LIFT_COLOR_STRENGTH, 0.0f, result.lift);
+            // ガンマは、逆数をべき乗に使う。0 で割らないように、下限を置く。
+            float gamma[3];
+            PrepareWheel(lgg.gamma.value, GAMMA_COLOR_STRENGTH, 1.0f, gamma);
             for (int i = 0; i < 3; ++i)
             {
-                result.lift[i] = t[i] + lgg.lift.value.w;
+                result.inv_gamma[i] = 1.0f / std::max(gamma[i], 1e-3f);
             }
-            PrepareTrackball(lgg.gamma.value, 0.8f, t);
-            for (int i = 0; i < 3; ++i)
-            {
-                result.inv_gamma[i] = 1.0f / std::max(t[i] + lgg.gamma.value.w + 1.0f, 1e-3f);
-            }
-            PrepareTrackball(lgg.gain.value, 0.8f, t);
-            for (int i = 0; i < 3; ++i)
-            {
-                result.gain[i] = t[i] + lgg.gain.value.w + 1.0f;
-            }
+            PrepareWheel(lgg.gain.value, GAIN_COLOR_STRENGTH, 1.0f, result.gain);
             result.effect_flags |= ColorGradingEffect::LIFT_GAMMA_GAIN;
         }
 
         const ShadowsMidtonesHighlights& smh = stack.Get<ShadowsMidtonesHighlights>();
         if (smh.IsActive())
         {
-            PrepareSmh(smh.shadows.value, result.smh_shadows);
-            PrepareSmh(smh.midtones.value, result.smh_midtones);
-            PrepareSmh(smh.highlights.value, result.smh_highlights);
+            PrepareRegionColor(smh.shadows.value, result.smh_shadows);
+            PrepareRegionColor(smh.midtones.value, result.smh_midtones);
+            PrepareRegionColor(smh.highlights.value, result.smh_highlights);
             result.smh_limits[0] = smh.shadows_start.value;
             result.smh_limits[1] = smh.shadows_end.value;
             result.smh_limits[2] = smh.highlights_start.value;

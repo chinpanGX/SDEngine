@@ -2,9 +2,12 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Shell;
+using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Shell;
 using SDEngine.Editor.UiTests;
 using SDEngine.Editor.Windows.Tests.Theme;
@@ -118,6 +121,82 @@ public sealed class ShortcutTextInputTests
         Assert.True(Matches(gesture, host, new ListBox(), Key.W, ime: true));
         Assert.False(Matches(gesture, host, new TextBox(), Key.W, ime: true));
     });
+
+    // Project のリネームは Undo の履歴に入らない。打ちかけの名前で確定すると、戻せないリネームが起き、関係の無い編集まで戻る。
+    [Theory]
+    [InlineData(Key.Z)]
+    [InlineData(Key.Y)]
+    public void CtrlZOrYDuringAProjectRename_CancelsTheRename_AndLeavesTheSceneHistory(Key key) => StaTest.Run(() =>
+    {
+        using var folder = CreateProjectWithFolder();
+        using var host = MainWindowTestHost.Show(projectRoot: folder.Path);
+        var (project, box) = BeginRename(host);
+        var undo = host.Window.UndoStack;
+
+        // 本物のキーと同じ順（Preview が処理済みにしたら、KeyDown は届かない）。
+        var preview = CreateKeyDown(host, key);
+        preview.RoutedEvent = Keyboard.PreviewKeyDownEvent;
+        WithKeyboardState(VkLeftControl, () => box.RaiseEvent(preview));
+        if (!preview.Handled)
+        {
+            Send(host, box, key, VkLeftControl);
+        }
+
+        Assert.True(preview.Handled);
+        Assert.Null(project.RenamingItem);
+        Assert.True(Directory.Exists(Path.Combine(folder.Path, "Assets", "Look")));
+        Assert.Equal((1, 1), (undo.UndoCount, undo.RedoCount));
+    });
+
+    // Edit メニューから Undo を選んだときは、キーのハンドラを通らない。
+    [Fact]
+    public void UndoCommandDuringAProjectRename_DoesNotRenameTheFile() => StaTest.Run(() =>
+    {
+        using var folder = CreateProjectWithFolder();
+        using var host = MainWindowTestHost.Show(projectRoot: folder.Path);
+        var (project, _) = BeginRename(host);
+
+        host.Window.InputBindings.OfType<KeyBinding>().Single(b => b.Key == Key.Z && b.Modifiers == ModifierKeys.Control).Command.Execute(null);
+
+        Assert.Null(project.RenamingItem);
+        Assert.True(Directory.Exists(Path.Combine(folder.Path, "Assets", "Look")));
+    });
+
+    private static TempFolder CreateProjectWithFolder()
+    {
+        var folder = TempFolder.Create();
+        Directory.CreateDirectory(Path.Combine(folder.Path, "Assets", "Look"));
+        return folder;
+    }
+
+    // 名前を打っている途中にする。履歴には、戻せるものと、やり直せるものを 1 つずつ置く。
+    private static (ProjectViewModel Project, TextBox Box) BeginRename(MainWindowTestHost host)
+    {
+        var undo = host.Window.UndoStack;
+        undo.Execute(new NoOpCommand());
+        undo.Execute(new NoOpCommand());
+        undo.Undo();
+        var project = Assert.IsType<ProjectViewModel>(host.FindByAutomationId<ListBox>("Project_Items").DataContext);
+        project.BeginRename(project.Items.First(item => item.Name == "Look"));
+        host.Window.UpdateLayout();
+        var box = host.FindAll<TextBox>(b => b.IsVisible && AutomationProperties.GetAutomationId(b) == "Project_RenameBox").Single();
+        box.Focus();
+        box.Text = "Renamed";
+        return (project, box);
+    }
+
+    private sealed class NoOpCommand : IUndoableCommand
+    {
+        public string Name => "edit";
+
+        public void Do()
+        {
+        }
+
+        public void Undo()
+        {
+        }
+    }
 
     private static KeyEventArgs Send(MainWindowTestHost host, UIElement target, Key key, byte? modifier = null)
     {
