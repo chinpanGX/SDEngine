@@ -124,6 +124,17 @@ namespace SDEngine::Scene
             return sizes;
         }
 
+        bool IsFitted(const UiLayoutNode& node, int32_t axis) noexcept
+        {
+            return node.fit[static_cast<size_t>(axis)] != ContentFitMode::Unconstrained;
+        }
+
+        float GetFittedSize(const UiLayoutNode& node, int32_t axis) noexcept
+        {
+            const size_t slot = static_cast<size_t>(axis);
+            return node.fit[slot] == ContentFitMode::MinSize ? node.sizes[slot].min : node.sizes[slot].preferred;
+        }
+
         // 並べる子を scratch に集める。再帰を使わず、subtree_end で次の兄弟へ進む。
         void CollectLayoutChildren(std::span<const UiLayoutNode> nodes, uint32_t parent, int32_t axis,
                                    UiLayoutScratch& scratch)
@@ -138,8 +149,10 @@ namespace SDEngine::Scene
                     continue;
                 }
                 scratch.indices.push_back(child);
-                scratch.children.push_back(
-                    UiAxisChild{node.sizes[static_cast<size_t>(axis)], AxisOf(node.value.size_delta, axis)});
+                // 親が大きさを決めない子は、合わせたあとの大きさで並べる。1 回の計算で、入れ子の一覧まで決まる。
+                const float fixed_size =
+                    IsFitted(node, axis) ? GetFittedSize(node, axis) : AxisOf(node.value.size_delta, axis);
+                scratch.children.push_back(UiAxisChild{node.sizes[static_cast<size_t>(axis)], fixed_size});
             }
         }
 
@@ -214,8 +227,8 @@ namespace SDEngine::Scene
                                               ? SumGridAxis(node, static_cast<uint32_t>(scratch.indices.size()), axis)
                                               : SumLinearAxis(MakeRule(node, axis), scratch.children);
             }
-            // Text を測るのは重いので、親が Control Child Size で大きさを使う軸だけにする。
-            if (node.is_layout_child && MakeRule(nodes[node.parent], axis).control_size)
+            // Text を測るのは重いので、親の Control Child Size か、自分の Content Size Fitter が使う軸だけにする。
+            if (IsFitted(node, axis) || (node.is_layout_child && MakeRule(nodes[node.parent], axis).control_size))
             {
                 node.sizes[slot] = ComputeOwnSizes(node, axis);
             }
@@ -227,7 +240,14 @@ namespace SDEngine::Scene
         // 前から回ると、親の大きさが子より先に決まる。
         for (uint32_t index = range.begin; index < range.end; ++index)
         {
-            const UiLayoutNode& parent = nodes[index];
+            UiLayoutNode& parent = nodes[index];
+            if (IsFitted(parent, axis))
+            {
+                // 位置は、親が先に決めている。大きさだけを変えるので、Pivot は動かない。
+                const float size = GetFittedSize(parent, axis);
+                AxisOf(parent.rect.size, axis) = size;
+                AxisOf(parent.rect.min, axis) = -AxisOf(parent.value.pivot, axis) * size;
+            }
             for (uint32_t child = index + 1; child < parent.subtree_end; child = nodes[child].subtree_end)
             {
                 UiLayoutNode& node = nodes[child];

@@ -59,7 +59,8 @@ namespace SDEngine::Scene
 
         void CollectRootCanvases(Scene& scene);
         void LayoutCanvas(Scene& scene, const RootCanvas& root);
-        // 根の Canvas の下を前順で nodes に積む。Layout Group が 1 つでもあれば真。
+        // 根の Canvas の下を前順で nodes に積む。大きさを集める段が要れば（Layout Group か Content Size Fitter
+        // があれば）真。
         bool CollectNodes(Scene& scene, Entity canvas_entity);
         void WriteResult(Entity entity, const LayoutValues& values);
         void RemoveStaleResults(Scene& scene);

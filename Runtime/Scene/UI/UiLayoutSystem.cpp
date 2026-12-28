@@ -15,6 +15,7 @@
 #include "Scene/TransformMath.h"
 #include "Scene/UI/Canvas.h"
 #include "Scene/UI/CanvasScaler.h"
+#include "Scene/UI/ContentSizeFitter.h"
 #include "Scene/UI/LayoutElement.h"
 #include "Scene/UI/LayoutGroup.h"
 #include "Scene/UI/RectTransform.h"
@@ -163,13 +164,13 @@ namespace SDEngine::Scene
         root_node.rect = canvas_rect;
         root_node.world = canvas_world;
         this->nodes.push_back(root_node);
-        const bool has_group = this->CollectNodes(scene, canvas_entity);
+        const bool needs_aggregate = this->CollectNodes(scene, canvas_entity);
 
         const UiNodeRange range{0, static_cast<uint32_t>(this->nodes.size())};
         for (int32_t axis = 0; axis < 2; ++axis)
         {
             // アンカーだけの Canvas は、集める段を飛ばす。
-            if (has_group)
+            if (needs_aggregate)
             {
                 AggregateAxis(this->nodes, range, axis, this->scratch);
             }
@@ -229,7 +230,7 @@ namespace SDEngine::Scene
         };
 
         read_parts(this->nodes[0]);
-        bool has_group = this->nodes[0].has_group;
+        bool needs_aggregate = this->nodes[0].has_group;
         push_children(canvas_entity, 0);
         while (!this->layout_stack.empty())
         {
@@ -259,7 +260,13 @@ namespace SDEngine::Scene
                 }
             }
             read_parts(node);
-            has_group = has_group || node.has_group;
+            if (node.has_rect && entity.Has<ContentSizeFitter>() && entity.Read<ContentSizeFitter>().enabled)
+            {
+                const ContentSizeFitter& fitter = entity.Read<ContentSizeFitter>();
+                node.fit = {fitter.horizontal_fit, fitter.vertical_fit};
+                needs_aggregate = true;
+            }
+            needs_aggregate = needs_aggregate || node.has_group;
             // 親が非アクティブでも、自分がアクティブなら並べる（配置は、非アクティブな親の下でも計算するため）。
             const bool is_ignored = node.has_element && node.element.enabled && node.element.ignore_layout;
             node.is_layout_child =
@@ -281,7 +288,7 @@ namespace SDEngine::Scene
                 parent.subtree_end = std::max(parent.subtree_end, node.subtree_end);
             }
         }
-        return has_group;
+        return needs_aggregate;
     }
 
     void UiLayoutSystem::WriteResult(Entity entity, const LayoutValues& values)

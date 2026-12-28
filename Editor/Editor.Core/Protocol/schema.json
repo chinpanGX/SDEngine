@@ -1,5 +1,5 @@
 {
-  "schemaHash": "1be2ace040ae013d",
+  "schemaHash": "29741dc3561b4446",
   "builtinAssets": {
     "assets": [
       {
@@ -394,6 +394,35 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "CanvasScaler"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": "Unconstrained",
+          "enum": "ContentFitMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "horizontalFit"
+        },
+        {
+          "default": "Unconstrained",
+          "enum": "ContentFitMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "verticalFit"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ContentSizeFitter"
     },
     {
       "category": "Core",
@@ -2133,6 +2162,23 @@
         {
           "name": "ScaleWithScreenSize",
           "value": 1
+        }
+      ]
+    },
+    {
+      "name": "ContentFitMode",
+      "values": [
+        {
+          "name": "Unconstrained",
+          "value": 0
+        },
+        {
+          "name": "MinSize",
+          "value": 1
+        },
+        {
+          "name": "PreferredSize",
+          "value": 2
         }
       ]
     },

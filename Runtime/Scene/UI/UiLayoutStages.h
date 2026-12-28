@@ -10,6 +10,7 @@
 #include "Core/Reflection/ValueTypes.h"
 #include "Scene/Entity.h"
 #include "Scene/Transform.h"
+#include "Scene/UI/ContentSizeFitter.h"
 #include "Scene/UI/LayoutElement.h"
 #include "Scene/UI/LayoutGroup.h"
 #include "Scene/UI/LayoutGroupMath.h"
@@ -42,6 +43,8 @@ namespace SDEngine::Scene
         LinearLayoutGroupSettings group;
         GridLayoutGroup grid;
         LayoutElement element;
+        // 軸ごとの Content Size Fitter の値。効かないとき（無効、根の Canvas、Rect Transform 無し）は Unconstrained。
+        std::array<ContentFitMode, 2> fit{ContentFitMode::Unconstrained, ContentFitMode::Unconstrained};
         // UiDrivenAnchors を入れたあとの写し。
         RectTransform value;
         Transform transform;
@@ -51,7 +54,7 @@ namespace SDEngine::Scene
         Vector2 position;
         DirectX::XMFLOAT4X4 world{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
                                   0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
-        // 自分の Min、Preferred、Flexible。親が Control Child Size で使う軸だけに入る。
+        // 自分の Min、Preferred、Flexible。親の Control Child Size か、自分の Content Size Fitter が使う軸だけに入る。
         std::array<UiAxisSizes, 2> sizes;
         // 自分の Layout Group の合計。
         std::array<UiAxisSizes, 2> group_totals;
@@ -78,7 +81,8 @@ namespace SDEngine::Scene
     // 呼ぶ順は、AggregateAxis(0)、AssignAxis(0)、AggregateAxis(1)、AssignAxis(1)。
     // Text の高さは、割り当てた幅で折り返して決まるので、X を先に済ませる。
 
-    // 子から親へ、Min、Preferred、Flexible を集める。Layout Group の無い範囲では、呼ばなくてよい。
+    // 子から親へ、Min、Preferred、Flexible を集める。Layout Group も Content Size Fitter
+    // も無い範囲では、呼ばなくてよい。
     void AggregateAxis(std::span<UiLayoutNode> nodes, UiNodeRange range, int32_t axis, UiLayoutScratch& scratch);
     // 親から子へ、四角と位置を決める。range の先頭の四角は、呼ぶ側が先に入れる。
     void AssignAxis(std::span<UiLayoutNode> nodes, UiNodeRange range, int32_t axis, UiLayoutScratch& scratch);

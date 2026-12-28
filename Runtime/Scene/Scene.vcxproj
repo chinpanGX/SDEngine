@@ -109,6 +109,7 @@
     <ClCompile Include="TransformSystem.cpp" />
     <ClCompile Include="UI\Canvas.cpp" />
     <ClCompile Include="UI\CanvasScaler.cpp" />
+    <ClCompile Include="UI\ContentSizeFitter.cpp" />
     <ClCompile Include="UI\Image.cpp" />
     <ClCompile Include="UI\Text.cpp" />
     <ClCompile Include="UI\RectTransform.cpp" />
@@ -203,6 +204,7 @@
     <ClInclude Include="TransformSystem.h" />
     <ClInclude Include="UI\Canvas.h" />
     <ClInclude Include="UI\CanvasScaler.h" />
+    <ClInclude Include="UI\ContentSizeFitter.h" />
     <ClInclude Include="UI\Image.h" />
     <ClInclude Include="UI\Text.h" />
     <ClInclude Include="UI\RectTransform.h" />
