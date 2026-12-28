@@ -6,6 +6,7 @@ using System.Windows.Input;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Registration;
+using SDEngine.Editor.Shell;
 
 namespace SDEngine.Editor.Project;
 
@@ -16,6 +17,7 @@ public partial class ProjectPanel : UserControl
     public ProjectPanel()
     {
         InitializeComponent();
+        AddHandler(FocusedTextCommitter.CommitRequestedEvent, new RoutedEventHandler(OnRenameCommitRequested));
     }
 
     // ツリーで選んだフォルダへ移る。TreeView の選択は結び付けで書けないので、ここで NavigateCommand を呼ぶ。
@@ -226,6 +228,15 @@ public partial class ProjectPanel : UserControl
         {
             project.CancelRename();
             e.Handled = true;
+        }
+    }
+
+    // 保存の前などの確定。フォーカスは外れないので、ここで Enter と同じに確定する。
+    private void OnRenameCommitRequested(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ProjectViewModel project && e.OriginalSource is TextBox { DataContext: AssetItemViewModel { IsRenaming: true } })
+        {
+            project.CommitRename();
         }
     }
 

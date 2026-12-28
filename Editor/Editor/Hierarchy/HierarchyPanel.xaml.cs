@@ -10,6 +10,7 @@ using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Registration;
+using SDEngine.Editor.Shell;
 
 namespace SDEngine.Editor.Hierarchy;
 
@@ -50,6 +51,7 @@ public partial class HierarchyPanel : UserControl
     {
         InitializeComponent();
         RowList.ItemContainerStyle = CreateItemContainerStyle();
+        AddHandler(FocusedTextCommitter.CommitRequestedEvent, new RoutedEventHandler(OnRenameCommitRequested));
     }
 
     // 行の入れ物（ListBoxItem）。テーマの木の行のスタイル（ControlStyles.xaml の TreeRowItem。選択とホバーの塗りと左端の帯）を土台にして、選択と名前を ViewModel の行に結ぶ。
@@ -459,6 +461,16 @@ public partial class HierarchyPanel : UserControl
         }
         e.Handled = true;
         FocusRow(row);
+    }
+
+    // 保存の前などの確定。フォーカスは外れないので、ここで Enter と同じに確定する。
+    private void OnRenameCommitRequested(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is TextBox { DataContext: HierarchyRowViewModel { IsEditing: true } row })
+        {
+            row.CommitRename();
+            FocusRow(row);
+        }
     }
 
     // フォーカスが外れたら確定する。仮想化で入れ物が別の行に使い回されて DataContext が入れ替わったときも外れるので、

@@ -87,4 +87,23 @@ public sealed class SaveCommitsPendingInputTests : IDisposable
         Assert.Equal(1, _dialogs.Confirmations);
         Assert.Equal(["commit", "write Level.scene dirty=False"], _order);
     }
+
+    [Fact]
+    public void NewScene_CommitsThePendingInput_BeforeCheckingForUnsavedChanges()
+    {
+        Assert.True(_commands.NewScene());
+
+        Assert.Equal(1, _dialogs.Confirmations);
+        Assert.Equal(["commit", "write Level.scene dirty=False"], _order);
+    }
+
+    [Fact]
+    public void OpenScene_CommitsThePendingInput_BeforeCheckingForUnsavedChanges()
+    {
+        // 開くファイルは選ばない。確認と保存までを見る。
+        Assert.False(_commands.OpenScene());
+
+        Assert.Equal(1, _dialogs.Confirmations);
+        Assert.Equal(["commit", "write Level.scene dirty=False"], _order);
+    }
 }

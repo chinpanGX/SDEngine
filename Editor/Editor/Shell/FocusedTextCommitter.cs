@@ -17,19 +17,29 @@ namespace SDEngine.Editor.Shell;
 /// </summary>
 public sealed class FocusedTextCommitter : IPendingInputCommitter
 {
+    /// <summary>
+    /// 確定の前に、フォーカスのある <see cref="TextBox"/> から親へ上がる知らせ。結び付けの更新だけでは確定しない欄
+    /// （名前の変更のように、Enter で別の処理を呼ぶ欄）を持つ画面が、これを受けて Enter と同じ処理を呼ぶ。
+    /// </summary>
+    public static readonly RoutedEvent CommitRequestedEvent = EventManager.RegisterRoutedEvent(
+        "CommitRequested", RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(FocusedTextCommitter));
+
     public void Commit()
     {
         foreach (var textBox in FocusedTextBoxes())
         {
-            if (BindingOperations.GetBindingExpression(textBox, TextBox.TextProperty) is { } binding)
-            {
-                binding.UpdateSource();
-            }
-            else
+            var binding = BindingOperations.GetBindingExpression(textBox, TextBox.TextProperty);
+            if (binding is null)
             {
                 // 結び付けの無い欄は、LostFocus のハンドラで確定している。フォーカスは動かさずに、そのハンドラだけを呼ぶ。
                 textBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent, textBox));
             }
+            else if (binding.IsDirty)
+            {
+                // 打っていない欄は書き戻さない。欄の文字は丸めて出しているので、書き戻すと値が変わる。
+                binding.UpdateSource();
+            }
+            textBox.RaiseEvent(new RoutedEventArgs(CommitRequestedEvent, textBox));
         }
     }
 
