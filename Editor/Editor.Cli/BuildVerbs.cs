@@ -30,6 +30,7 @@ public static class BuildVerbs
         var target = Path.TrimEndingDirectorySeparator(context.Resolve(
             arguments.Get("out") ?? throw new CliUsageException("build player には --out <フォルダ> が要る")));
         var config = SelectScenes(context, arguments.Positionals.Count > 0 ? arguments.Positionals[0] : null);
+        AddProjectSettings(context, config);
         // Assets/ の中に作ると、次のビルドで一式がアセットとして読まれ、.meta の GUID とスクリプトが重なる。
         if (IsInAssets(context.Display(target) + "/"))
         {
@@ -98,6 +99,17 @@ public static class BuildVerbs
             ["startScene"] = start ?? throw new CliException($"シーンが、書き出すシーンの一覧のオンの行に無い: {scene}"),
             ["scenes"] = new JsonArray([.. scenes.Select(row => (JsonNode)row)]),
         };
+    }
+
+    /// <summary>会社名、製品名、版を <c>player.json</c> の中身に足す。アセットが無ければ既定の値。</summary>
+    private static void AddProjectSettings(CliContext context, JsonObject config)
+    {
+        // 読めないアセットは、既定の値で続けずに失敗にする。違う製品名のゲームを、気づかずに配らないため。
+        var path = context.Resolve(ProjectSettingsVerbs.DefaultAsset);
+        var settings = File.Exists(path) ? ProjectSettingsSerializer.ReadFile(path).Settings : ProjectSettings.Default;
+        config["companyName"] = settings.CompanyName;
+        config["productName"] = settings.ResolveProductName(context.ProjectRoot);
+        config["version"] = settings.Version;
     }
 
     /// <summary>一式に入るシーンかを調べ、<c>Assets/</c> から始まるパスを返す。<paramref name="label"/> は失敗の文に出す。</summary>

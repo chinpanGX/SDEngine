@@ -45,6 +45,11 @@ public sealed class AssetFactory(AssetDatabase database, SchemaDocument schema)
         {
             return CreateSettings(EditorBuildSettingsSerializer.FileName, full => new EditorBuildSettingsDocument(full).Save());
         }
+        if (kind == AssetKind.ProjectSettings)
+        {
+            var settings = ProjectSettings.Default with { ProductName = ProjectSettings.DefaultProductName(database.FullPath("")) };
+            return CreateSettings(ProjectSettingsSerializer.FileName, full => new ProjectSettingsDocument(full, settings).Save());
+        }
         var unique = AssetNaming.MakeUnique(directory, name ?? defaultName, extension);
         var path = folderPath + "/" + unique + extension;
         var full = database.FullPath(path);

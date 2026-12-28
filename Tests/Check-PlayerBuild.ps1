@@ -17,6 +17,7 @@ $FOUND_AUDIO = 'PlayerCheckSystem found audio clip'
 $AUDIO_GUID = '7a1c3e5f9b2d4f608a1c3e5f9b2d4f60'
 # 音を読めなかったときに、Runtime.exe が出すエラーの頭。
 $AUDIO_LOAD_ERROR = '音を読めない'
+$PRODUCT_NAME = 'プレイヤー確認'
 $SWITCHED = 'シーンを切り替えたので、描画の履歴を捨てた: Assets/Scenes/switch_to.scene'
 
 $BinDir = (Resolve-Path $BinDir).Path
@@ -174,6 +175,11 @@ try {
     $settings = Join-Path $project 'Assets\Settings'
     Copy-Item (Join-Path $PSScriptRoot '..\Samples\Demo\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
     Copy-Item (Join-Path $PSScriptRoot 'Data\PhysicsManager\known.asset') (Join-Path $settings 'PhysicsManager.asset')
+    # 会社名、製品名、版。build player が player.json に写し、窓の題名に製品名が出る。
+    Invoke-Cli projectsettings create Assets/Settings | Out-Null
+    Invoke-Cli projectsettings set companyName '確認会社' | Out-Null
+    Invoke-Cli projectsettings set productName $PRODUCT_NAME | Out-Null
+    Invoke-Cli projectsettings set bundleVersion '1.2.3' | Out-Null
 
     # 音のファイル。一式に入ることと、プレイヤーが GUID から読めることを確かめる。
     $audio = Join-Path $project 'Assets\Audio'
@@ -382,7 +388,8 @@ namespace PlayerCheckTests
     Assert-PackageContents
     # あとの確かめが player.json を書き換えるので、build player が書いた中身を控える。
     $playerConfig = Get-Content (Join-Path $package 'player.json') -Raw | ConvertFrom-Json
-    if ($playerConfig.startScene -cne 'Assets/Scenes/main.scene' -or ($playerConfig.scenes -join ', ') -cne ($listed -join ', ')) {
+    if ($playerConfig.startScene -cne 'Assets/Scenes/main.scene' -or ($playerConfig.scenes -join ', ') -cne ($listed -join ', ') -or
+        $playerConfig.companyName -cne '確認会社' -or $playerConfig.productName -cne $PRODUCT_NAME -or $playerConfig.version -cne '1.2.3') {
         throw "player.json の中身が違う: $($playerConfig | ConvertTo-Json -Compress)"
     }
     # 開発機では、元のフォルダの Resources/ を読むので、写し漏れは起動だけでは見つからない。
@@ -420,6 +427,20 @@ namespace PlayerCheckTests
     Assert-LineCount 'project-dir' $lines $LOADED 1
     Assert-LineCount 'project-dir' $lines 'プレイヤーでは --project-dir を使わない' 1
     Assert-PathInPackage 'project-dir' $lines 'GUID の表: '
+
+    # 窓の題名。player.json を書き換える前に、build player が書いた製品名で見る。
+    Start-Player 'title' @()
+    # 最初のシーンを読んだログは窓を作る前に出るので、システムのログを待つ。
+    Wait-PlayerLog 'title' 'PlayerCheckSystem found mesh'
+    $process.Refresh()
+    if ($process.MainWindowTitle -cne $PRODUCT_NAME) {
+        throw "title: 窓の題名が「$($process.MainWindowTitle)」（期待は「$PRODUCT_NAME」）"
+    }
+    [SDEngineCheck.PlayerWindow]::PostMessageW($process.MainWindowHandle, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    if (-not $process.WaitForExit($TIMEOUT_SECONDS * 1000)) { throw "title: 窓を閉じても、$TIMEOUT_SECONDS 秒で終わらない" }
+    if ($process.ExitCode -ne 0) {
+        throw "title: 終了コードが $($process.ExitCode)（最後の行: $((Get-PlayerLog 'title' | Select-Object -Last 5) -join ' / ')）"
+    }
 
     Set-StartScene 'Assets/Scenes/nocamera.scene'
     $lines = Invoke-Player 'nocamera' 0

@@ -53,6 +53,11 @@ public static class EditorStateDigest
         return Text("EditorBuildSettings", EditorBuildSettingsSerializer.Write(document));
     }
 
+    public static ulong ProjectSettings(ProjectSettingsDocument document)
+    {
+        return Text("ProjectSettings", ProjectSettingsSerializer.Write(document));
+    }
+
     /// <summary>Physics Material の照合値。保存する YAML と同じ中身から作る。</summary>
     public static ulong PhysicsMaterial(PhysicsMaterialDocument document)
     {

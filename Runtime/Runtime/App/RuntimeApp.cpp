@@ -120,7 +120,9 @@ namespace SDEngine::App
             {
                 (*scene)->system_runner->GetAudioOutput().UseDevice(Audio::CreateDefaultAudioDevice());
             }
-            auto graphics = GraphicsContext::Create(options, **scene, **connection);
+            auto graphics = GraphicsContext::Create(options, **scene, **connection,
+                                                    player != nullptr ? std::string_view(player->settings.product_name)
+                                                                      : std::string_view("SDEngine"));
             if (!graphics)
             {
                 return graphics.error();

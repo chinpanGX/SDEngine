@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Asset/BuildSceneListFile.h"
+#include "Asset/ProjectSettingsFile.h"
 #include "Core/Result.h"
 #include "Runtime/CommandLine.h"
 
@@ -19,6 +20,8 @@ namespace SDEngine::App
         // 書き出すシーンの一覧。並びが番号になる。player.json に scenes が無ければ空。
         // Runtime.exe のフォルダからの相対パス（UTF-8）。
         std::vector<std::string> scenes;
+        // 無い項目と空の項目は既定の値。製品名の既定の値は、player.json のあるフォルダの名前。
+        Asset::ProjectSettings settings;
     };
 
     // SceneManager に渡す一覧。どの行もオンで、guid は空。

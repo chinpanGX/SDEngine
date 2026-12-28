@@ -500,7 +500,38 @@ public sealed class BuildVerbsTests : IDisposable
 
         Assert.True(result.ExitCode == 0, result.Error);
         var player = JsonNode.Parse(File.ReadAllText(Path.Combine(Out, "player.json")))!.AsObject();
-        Assert.Equal("startScene", Assert.Single(player).Key);
+        Assert.Equal(["startScene", "companyName", "productName", "version"], player.Select(entry => entry.Key));
+    }
+
+    [Theory]
+    [InlineData("  companyName: 会社\n  productName: ゲーム\n  bundleVersion: 1.2.3\n", "会社", "ゲーム", "1.2.3")]
+    [InlineData("  companyName: 会社\n  productName: \"\"\n  bundleVersion: 1.2.3\n", "会社", null, "1.2.3")]
+    [InlineData(null, "DefaultCompany", null, "0.1.0")]
+    public void BuildPlayer_WritesTheProjectSettings(string? body, string company, string? product, string version)
+    {
+        UseEngineStub();
+        if (body is not null)
+        {
+            _project.Write("Settings/ProjectSettings.asset", "--- !u!129 &1\nPlayerSettings:\n" + body);
+        }
+
+        var result = BuildPlayer();
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        var player = JsonNode.Parse(File.ReadAllText(Path.Combine(Out, "player.json")))!;
+        Assert.Equal(company, (string?)player["companyName"]);
+        Assert.Equal(product ?? Path.GetFileName(_project.Root), (string?)player["productName"]);
+        Assert.Equal(version, (string?)player["version"]);
+    }
+
+    [Theory]
+    [InlineData("PhysicsManager:\n  companyName: A\n", "PlayerSettings")]
+    [InlineData("PlayerSettings:\n  companyName: {a: 1}\n", "companyName")]
+    public void BuildPlayer_BrokenProjectSettings_FailsBeforeBuild(string body, string expected)
+    {
+        _project.Write("Settings/ProjectSettings.asset", "--- !u!129 &1\n" + body);
+
+        AssertRejected(expected, Scene);
     }
 
     [Fact]

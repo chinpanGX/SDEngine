@@ -1,0 +1,9 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  companyName: " 確認: 会社 #1 "
+  defaultScreenWidth: 1920
+  productName: "プレイヤー確認"
+  bundleVersion: 1.2.3

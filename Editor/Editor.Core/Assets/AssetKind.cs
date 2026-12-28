@@ -13,4 +13,5 @@ public enum AssetKind
     PhysicsMaterial,
     AnimatorController,
     EditorBuildSettings,
+    ProjectSettings,
 }

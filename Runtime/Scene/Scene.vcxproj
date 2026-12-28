@@ -118,6 +118,7 @@
     <ClCompile Include="Physics\RigidbodyInterpolationSystem.cpp" />
     <ClCompile Include="Physics\SphereCollider.cpp" />
     <ClCompile Include="PhysicsSettings.cpp" />
+    <ClCompile Include="ProjectSettings.cpp" />
     <ClCompile Include="SettingsFileWatcher.cpp" />
     <ClCompile Include="GamepadPoller.cpp" />
     <ClCompile Include="InputAxisState.cpp" />
@@ -240,6 +241,7 @@
     <ClInclude Include="Physics\RigidbodyInterpolationSystem.h" />
     <ClInclude Include="Physics\SphereCollider.h" />
     <ClInclude Include="PhysicsSettings.h" />
+    <ClInclude Include="ProjectSettings.h" />
     <ClInclude Include="SettingsFileWatcher.h" />
     <ClInclude Include="GamepadPoller.h" />
     <ClInclude Include="InputAxisState.h" />

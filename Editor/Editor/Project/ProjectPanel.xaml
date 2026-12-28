@@ -147,6 +147,7 @@
                             <MenuItem Header="Physics Material" Tag="PhysicsMaterial" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_PhysicsMaterial" />
                             <MenuItem Header="Animator Controller" Tag="AnimatorController" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_AnimatorController" />
                             <MenuItem Header="Editor Build Settings" Tag="EditorBuildSettings" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_EditorBuildSettings" />
+                            <MenuItem Header="Project Settings" Tag="ProjectSettings" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_ProjectSettings" />
                             <MenuItem x:Name="CreateButtonVariantItem" Header="Prefab Variant" Click="OnCreateVariantClick"
                                       ToolTip="選んでいる Prefab を引き継ぐ Prefab を、同じフォルダに作る"
                                       AutomationProperties.AutomationId="Project_CreateButton_PrefabVariant" />
@@ -201,6 +202,7 @@
                             <MenuItem Header="Physics Material" Tag="PhysicsMaterial" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_PhysicsMaterial" />
                             <MenuItem Header="Animator Controller" Tag="AnimatorController" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_AnimatorController" />
                             <MenuItem Header="Editor Build Settings" Tag="EditorBuildSettings" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_EditorBuildSettings" />
+                            <MenuItem Header="Project Settings" Tag="ProjectSettings" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_ProjectSettings" />
                             <MenuItem x:Name="CreateVariantItem" Header="Prefab Variant" Click="OnCreateVariantClick"
                                       ToolTip="選んでいる Prefab を引き継ぐ Prefab を、同じフォルダに作る"
                                       AutomationProperties.AutomationId="Project_Create_PrefabVariant" />

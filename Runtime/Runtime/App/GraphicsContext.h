@@ -3,6 +3,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "Runtime/CommandLine.h"
 #include "Core/Result.h"
@@ -33,7 +34,8 @@ namespace SDEngine::App
         // 窓、Device、SwapChain、描画の土台を作る。失敗は終了コードで返す。
         static Result<std::unique_ptr<GraphicsContext>, int32_t> Create(const CommandLineOptions& options,
                                                                         SceneSource& scene,
-                                                                        EditorConnection& connection);
+                                                                        EditorConnection& connection,
+                                                                        std::string_view window_title);
 
         std::unique_ptr<Window> window;
         RenderHardwareInterface::PixCapture pix_capture;
