@@ -3,6 +3,7 @@
 #include "RenderPipeline/PostProcess/PostProcessEffects.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 #include "RenderPipeline/PostProcess/Overrides/Bloom.h"
@@ -18,8 +19,8 @@ namespace SDEngine::RenderPipeline
     BloomPlan MakeBloomPlan(const VolumeStack& stack, uint32_t width, uint32_t height)
     {
         BloomPlan plan;
-        // Bloom が効いていなくても、Screen Space Lens Flare が効くなら、その元として段を作る
-        // （URP 17.7.0 の Runtime/PostProcess.cs の bloomRequiredByFlares）。
+        // Screen Space Lens Flare は Bloom の段を読んで描く。そのため、Bloom が効いていなくても、
+        // フレアが効くなら段を作る。
         if (!stack.IsActive<Bloom>() && !stack.IsActive<ScreenSpaceLensFlare>())
         {
             return plan;
@@ -28,9 +29,11 @@ namespace SDEngine::RenderPipeline
         const uint32_t shift = bloom.downscale.value == BloomDownscaleMode::Quarter ? 2 : 1;
         plan.base_width = std::max(width >> shift, 1u);
         plan.base_height = std::max(height >> shift, 1u);
-        // URP と同じ: 長い辺の log2 から 1 を引いた段の数を、Max Iterations で止める。
-        const float longest = static_cast<float>(std::max(plan.base_width, plan.base_height));
-        const int iterations = static_cast<int>(std::floor(std::log2(longest) - 1.0f));
+        // 段は 1 つごとに半分になる。いちばん小さい段の長い辺が 4 から 7 画素になる数で止める。それより小さい段は、
+        // 画面の全体にほぼ一様に乗るだけで、ぼけの形に効かない。数は、長い辺の 2 進の桁数から 2 を引いたもの
+        // （log2 の切り捨てから 1 を引いた値と同じ）。段の数と寸法は、Unity の Bloom と同じになるように決めた。
+        const uint32_t longest = std::max(plan.base_width, plan.base_height);
+        const int iterations = static_cast<int>(std::bit_width(longest)) - 2;
         const int max_iterations = static_cast<int>(std::lround(bloom.max_iterations.value));
         plan.levels = static_cast<uint32_t>(std::clamp(iterations, 1, std::max(max_iterations, 1)));
         plan.threshold = bloom.threshold.value;
@@ -57,15 +60,15 @@ namespace SDEngine::RenderPipeline
         if (stack.IsActive<ChromaticAberration>())
         {
             constants.flags |= UBER_FLAG_CHROMATIC_ABERRATION;
-            // URP の PostProcessPass と同じく、Inspector の強さに 0.05 を掛けてシェーダへ渡す。
+            // 0.05 は、Unity の Chromatic Aberration と同じ項目の値で、同じずれの量にするための換算。
             constants.chromatic_aberration_intensity = stack.Get<ChromaticAberration>().intensity.value * 0.05f;
         }
         if (bloom_plan.levels > 0)
         {
             const Bloom& bloom = stack.Get<Bloom>();
             constants.flags |= UBER_FLAG_BLOOM;
-            // Bloom が Lens Flare のためだけに動くときは、Lens Flare の Intensity を強さにする
-            // （URP 17.7.0 の bloomIntensityOverride。Tint は Bloom のものを使う）。
+            // Bloom が Lens Flare のためだけに動くときは、Bloom の Intensity が 0 なので、そのままではフレアも
+            // 消える。Lens Flare の Intensity を強さにする（Tint は Bloom のものを使う）。
             const float intensity =
                 stack.IsActive<Bloom>() ? bloom.intensity.value : stack.Get<ScreenSpaceLensFlare>().intensity.value;
             constants.bloom_tint[0] = bloom.tint.value.r * intensity;
@@ -91,8 +94,7 @@ namespace SDEngine::RenderPipeline
             constants.vignette_color[2] = vignette.color.value.b;
             constants.vignette_center[0] = vignette.center.value.x;
             constants.vignette_center[1] = vignette.center.value.y;
-            // URP の PostProcessPass と同じく、Inspector の強さに 3 を掛けてシェーダへ渡す（smoothness の 5
-            // 倍はシェーダ側）。
+            // 3 は、Unity の Vignette と同じ項目の値で、同じ暗さにするための換算（smoothness の 5 倍はシェーダ側）。
             constants.vignette_intensity = vignette.intensity.value * 3.0f;
             constants.vignette_smoothness = vignette.smoothness.value;
         }
@@ -123,6 +125,28 @@ namespace SDEngine::RenderPipeline
         constants.grain_offset[1] = std::fmod(f * 0.75487767f, 1.0f);
     }
 
+    namespace
+    {
+        // ストリークの向き（度）から、1 タップの向き。成分の絶対値の和が 1 になる向きにする（長さ 1 ではない）。
+        // 0 度で横、90 度で縦。ストリークは両向きに伸ばすので、180 度でくり返す。
+        // 斜めのときに、横と縦のテクセルの数の和を変えないための形。
+        void SetStreakDirection(float degrees, float (&direction)[2])
+        {
+            const float quarter_turns = degrees / 90.0f;
+            const float m = quarter_turns - 2.0f * std::floor(quarter_turns / 2.0f); // 0 以上 2 未満
+            if (m < 1.0f)
+            {
+                direction[0] = m - 1.0f;
+                direction[1] = m;
+            }
+            else
+            {
+                direction[0] = 1.0f - m;
+                direction[1] = m - 2.0f;
+            }
+        }
+    }
+
     LensFlarePlan MakeLensFlarePlan(const VolumeStack& stack, const BloomPlan& bloom, uint32_t width, uint32_t height)
     {
         LensFlarePlan plan;
@@ -132,54 +156,58 @@ namespace SDEngine::RenderPipeline
         }
         const ScreenSpaceLensFlare& flare = stack.Get<ScreenSpaceLensFlare>();
         plan.active = true;
-        // 描く大きさは、画面を Resolution（Half 2、Quarter 4、Eighth 8）で割ったもの。
-        const uint32_t shift = static_cast<uint32_t>(flare.resolution.value) + 1;
-        plan.width = std::max(width >> shift, 1u);
-        plan.height = std::max(height >> shift, 1u);
-        // 読む Bloom の段は、段の数と、Bloom の Max Iterations の半分で止める（URP と同じ）。
-        const int max_iterations = static_cast<int>(std::lround(stack.Get<Bloom>().max_iterations.value));
-        const int mip_max = std::clamp(static_cast<int>(bloom.levels) - 1, 0, std::max(max_iterations / 2, 0));
-        plan.bloom_mip =
-            static_cast<uint32_t>(std::clamp(static_cast<int>(std::lround(flare.bloom_mip.value)), 0, mip_max));
 
-        // 以下の換算は、URP の LensFlareCommonSRP.cs と同じ（出典は Overrides/ScreenSpaceLensFlare.h）。
-        LensFlareConstants& constants = plan.constants;
+        // 描く大きさは、画面を Resolution（Half 2、Quarter 4、Eighth 8）で割ったもの。
+        const uint32_t resolution_shift = static_cast<uint32_t>(flare.resolution.value) + 1;
+        plan.width = std::max(width >> resolution_shift, 1u);
+        plan.height = std::max(height >> resolution_shift, 1u);
         const float flare_width = static_cast<float>(plan.width);
         const float flare_height = static_cast<float>(plan.height);
-        constexpr float MIN_WARPED_SCALE = 1e-4f; // 0 で割らない
+
+        // 読む Bloom の段。ある段の中で、Bloom の Max Iterations の半分までに切る。
+        // Bloom Mip の値の意味を、Unity の Screen Space Lens Flare に合わせるための上限。
+        const int bloom_iterations = static_cast<int>(std::lround(stack.Get<Bloom>().max_iterations.value));
+        const int last_mip = std::clamp(static_cast<int>(bloom.levels) - 1, 0, std::max(bloom_iterations / 2, 0));
+        const int wanted_mip = static_cast<int>(std::lround(flare.bloom_mip.value));
+        plan.bloom_mip = static_cast<uint32_t>(std::clamp(wanted_mip, 0, last_mip));
+
+        // 以下の倍率（0.25 乗、20、200）は、Unity の Screen Space Lens Flare と同じ項目の値で、
+        // 同じ強さと長さにするための換算。
+        LensFlareConstants& constants = plan.constants;
+        constants.intensity = flare.intensity.value;
         constants.tint[0] = flare.tint_color.value.r;
         constants.tint[1] = flare.tint_color.value.g;
         constants.tint[2] = flare.tint_color.value.b;
-        constants.first_intensity = flare.first_flare_intensity.value;
-        constants.secondary_intensity = flare.secondary_flare_intensity.value;
-        constants.warped_intensity = flare.warped_flare_intensity.value;
-        constants.warped_scale[0] =
-            flare_width / flare_height / std::max(flare.warped_flare_scale.value.x, MIN_WARPED_SCALE);
-        constants.warped_scale[1] = 1.0f / std::max(flare.warped_flare_scale.value.y, MIN_WARPED_SCALE);
+
         constants.samples = static_cast<uint32_t>(std::clamp(std::lround(flare.samples.value), 1L, 3L));
         constants.sample_dimmer = flare.sample_dimmer.value;
-        constants.vignette = std::pow(flare.vignette_effect.value, 0.25f);
         constants.starting_position = flare.starting_position.value;
         constants.scale = flare.scale.value;
-        constants.streaks_intensity = flare.streaks_intensity.value;
+        constants.first_intensity = flare.first_flare_intensity.value;
+        constants.secondary_intensity = flare.secondary_flare_intensity.value;
+        constants.vignette = std::pow(flare.vignette_effect.value, 0.25f);
         constants.chromatic_aberration = flare.chromatic_aberration_intensity.value / 20.0f;
+
+        // Warped は、シェーダで掛けるだけで済むように、値の逆数で渡す。x には縦横比を掛けて、輪を丸くする。
+        constexpr float SMALLEST_WARPED_SCALE = 1e-4f; // 0 で割らない
+        const Vector2 warped = flare.warped_flare_scale.value;
+        constants.warped_intensity = flare.warped_flare_intensity.value;
+        constants.warped_scale[0] = (flare_width / flare_height) / std::max(warped.x, SMALLEST_WARPED_SCALE);
+        constants.warped_scale[1] = 1.0f / std::max(warped.y, SMALLEST_WARPED_SCALE);
+
+        // ストリークの 1 タップの幅（テクセル）。Length が 1 のとき、描く幅の 200 分の 1。
+        constants.streaks_intensity = flare.streaks_intensity.value;
         constants.streaks_threshold = flare.streaks_threshold.value;
-        constants.streaks_length = flare.streaks_length.value * 10.0f * flare_width * 0.0005f;
-        // ストリークの向き（度）を 90 で割り、整数部の偶奇で象限を分ける。
-        const float orientation = flare.streaks_orientation.value / 90.0f;
-        const float whole = std::floor(orientation);
-        const float fraction = orientation - whole;
-        const bool even = std::fmod(whole, 2.0f) == 0.0f;
-        constants.anamorphism[0] = even ? -(1.0f - fraction) : -fraction;
-        constants.anamorphism[1] = even ? fraction : -(1.0f - fraction);
-        constants.ratio = static_cast<float>(1u << shift);
-        constants.intensity = flare.intensity.value;
+        constants.streaks_length = flare.streaks_length.value * flare_width / 200.0f;
+        SetStreakDirection(flare.streaks_orientation.value, constants.anamorphism);
+        constants.ratio = static_cast<float>(1u << resolution_shift);
         if (constants.streaks_intensity > 0.0f)
         {
-            // URP と同じ: 長い辺の log2 回（最低 1 回）、同じ大きさのまま伸ばす。
+            // 伸ばす回数は、長い辺が 1 になるまで半分にできる回数（最低 1 回）。回ごとにタップの幅が広がるので、
+            // この回数で、画面の幅に届く。
             const float longest = static_cast<float>(std::max(plan.width, plan.height));
-            const uint32_t iterations = static_cast<uint32_t>(std::max(1.0f, std::floor(std::log2(longest))));
-            plan.streak_iterations = std::min(iterations, LENS_FLARE_MAX_STREAK_DOWNSAMPLES);
+            const uint32_t stretches = static_cast<uint32_t>(std::max(1.0f, std::floor(std::log2(longest))));
+            plan.streak_iterations = std::min(stretches, LENS_FLARE_MAX_STREAK_DOWNSAMPLES);
         }
         return plan;
     }

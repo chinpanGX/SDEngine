@@ -1,7 +1,8 @@
 // Bokeh の被写界深度。手前と奥の両方を、絞りの羽根の形のカーネルでぼかす。
-// 手順は URP 17.7.0 の Shaders/PostProcessing/BokehDepthOfField.shader に合わせる: 半分の解像度で符号付きの
-// CoC（UV の高さの単位、負が手前）を作り、中心と 3 つの輪（7、14、21 点）のカーネルで奥と手前を分けて集め、
-// テントでならし、元の解像度で混ぜる。
+// 出典: Unity Post-processing Stack v1（v1 ブランチ 933df23、MIT License）の DepthOfField.cginc、DiskKernels.cginc、
+// Uber.shader の被写界深度の合成。絞りの羽根の形は、正多角形の式から組み立てた自前の設計。
+// 段: 半分の解像度で符号付きの CoC（UV の高さの単位、負が手前）と色を作る。円盤の点で奥と手前を分けて集める。
+// テントでならす。元の解像度で混ぜる。
 
 #include "Sampling.hlsli"
 
@@ -24,9 +25,10 @@ cbuffer DepthOfFieldBokehConstants : register(b0)
 };
 
 static const float DOF_PI = 3.14159265;
-static const int KERNEL_RINGS = 4;
-static const int KERNEL_POINTS_PER_RING = 7;
-static const float KERNEL_SAMPLE_COUNT = 43.0;
+// 円盤の点の並び。出典の DiskKernels.cginc の 43 点の表（中心と 3 つの輪。輪 r は 7r 点）と同じ点を、式で作る。
+static const int DISK_RING_COUNT = 3;
+static const int DISK_POINTS_ON_FIRST_RING = 7;
+static const float DISK_POINT_COUNT = 43.0;
 
 float4 VSMain(uint id : SV_VertexID, out float2 uv : TEXCOORD0) : SV_Position
 {
@@ -34,101 +36,123 @@ float4 VSMain(uint id : SV_VertexID, out float2 uv : TEXCOORD0) : SV_Position
     return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
 }
 
-float LinearEyeDepth(float depth)
+// Reverse-Z の深度から、カメラからの距離へ。
+float EyeDistance(float device_depth)
 {
-    return camera_near * camera_far / (camera_near + depth * (camera_far - camera_near));
+    return camera_near * camera_far / (camera_near + device_depth * (camera_far - camera_near));
 }
 
-float Coc(float depth)
+// 符号付きの CoC。薄レンズの式 (z - P) / z に、レンズの係数を掛ける。上限の半径で切る。
+float SignedCoc(float device_depth)
 {
-    float coc = (1.0 - focus_distance / LinearEyeDepth(depth)) * max_coc;
-    return clamp(coc, -1.0, 1.0) * max_radius;
+    float eye = EyeDistance(device_depth);
+    float lens_coc = (eye - focus_distance) / eye * max_coc;
+    return clamp(lens_coc, -1.0, 1.0) * max_radius;
 }
 
-// 羽根の数で多角形にした、角度 phi の向きの半径の倍率。
-float BladeShape(float phi)
+// 絞りの形の、角度 angle の向きの半径（円なら 1）。
+// 正多角形の辺までの距離は、辺の中点からの角度を a とすると cos(pi / n) / cos(a)。
+// Blade Curvature で、多角形（指数 1）から円（指数 0）へ、指数で寄せる。
+float ApertureRadius(float angle)
 {
-    float nt = cos(DOF_PI / blade_count);
-    float dt = cos(phi - (2.0 * DOF_PI / blade_count) * floor((blade_count * phi + DOF_PI) / (2.0 * DOF_PI)));
-    return pow(nt / dt, blade_curvature);
+    float sector = 2.0 * DOF_PI / blade_count;
+    float from_edge_center = angle - sector * floor(angle / sector + 0.5);
+    float polygon = cos(0.5 * sector) / cos(from_edge_center);
+    return pow(polygon, blade_curvature);
+}
+
+float MaxChannel(float3 c)
+{
+    return max(c.r, max(c.g, c.b));
 }
 
 float4 PrefilterPS(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 {
     Texture2D<float4> source = ResourceDescriptorHeap[source_index];
     Texture2D<float> depth_texture = ResourceDescriptorHeap[depth_index];
-    int2 base = int2(position.xy) * 2;
-    int2 last = int2(source_width, source_height) - 1;
-    float3 color = float3(0.0, 0.0, 0.0);
-    float weight_sum = 0.0;
-    float coc_min = 1e9;
-    float coc_max = -1e9;
+    int2 first = int2(position.xy) * 2;
+    int2 limit = int2(source_width, source_height) - 1;
+
+    float3 weighted_color = float3(0.0, 0.0, 0.0);
+    float weight_total = 0.0;
+    float nearest_coc = 1e9;
+    float farthest_coc = -1e9;
     [unroll] for (int i = 0; i < 4; ++i)
     {
-        int2 p = min(base + int2(i & 1, i >> 1), last);
+        int2 p = min(first + int2(i & 1, i >> 1), limit);
         float3 c = source.Load(int3(p, 0)).rgb;
-        float sample_coc = Coc(depth_texture.Load(int3(p, 0)));
-        float weight = 1.0 / (max(c.r, max(c.g, c.b)) + 1.0); // 明るい画素のちらつきを抑える
-        color += c * weight;
-        weight_sum += weight;
-        coc_min = min(coc_min, sample_coc);
-        coc_max = max(coc_max, sample_coc);
+        float coc = SignedCoc(depth_texture.Load(int3(p, 0)));
+        // 明るい画素ほど軽くして、ちらつきを抑える。出典と違い、CoC は重みに入れない（下で掛ける）。
+        float w = 1.0 / (MaxChannel(c) + 1.0);
+        weighted_color += c * w;
+        weight_total += w;
+        nearest_coc = min(nearest_coc, coc);
+        farthest_coc = max(farthest_coc, coc);
     }
-    color /= weight_sum;
-    float coc = (-coc_min > coc_max) ? coc_min : coc_max;
-    // ピントの合った所（CoC が半分の解像度で 2 texel 未満）の色が、ぼけに混ざらないように弱める。
-    float texel_y = 2.0 / source_height;
-    color *= smoothstep(0.0, texel_y * 2.0, abs(coc));
-    return float4(color, coc);
-}
-
-// 1 点を、奥（background）と手前（foreground）の重みで足す。
-void Accumulate(float4 s, float dist, float center_coc, float margin, float texel_y, inout float4 background,
-                inout float4 foreground)
-{
-    float background_coc = max(min(center_coc, s.a), 0.0);
-    background += float4(s.rgb, 1.0) * saturate((background_coc - dist + margin) / margin);
-    float foreground_weight = saturate((-s.a - dist + margin) / margin) * step(texel_y, -s.a);
-    foreground += float4(s.rgb, 1.0) * foreground_weight;
+    float3 average = weighted_color / weight_total;
+    // 4 つのうち、絶対値のいちばん大きい CoC を残す。
+    float coc = -nearest_coc > farthest_coc ? nearest_coc : farthest_coc;
+    // ピントの合った所（CoC が、この段の 2 texel 未満）の色が、ぼけに混ざらないように弱める。
+    float half_texel_y = 2.0 / source_height;
+    average *= smoothstep(0.0, half_texel_y * 2.0, abs(coc));
+    return float4(average, coc);
 }
 
 float4 BlurPS(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 {
     Texture2D<float4> source = ResourceDescriptorHeap[source_index];
     float texel_y = 1.0 / source_height;
-    float margin = texel_y * 2.0;
+    float margin = texel_y * 2.0; // 重みをなだらかに切る幅
     float4 center = source.Load(int3(int2(position.xy), 0));
-    float4 background = float4(0.0, 0.0, 0.0, 0.0);
-    float4 foreground = float4(0.0, 0.0, 0.0, 0.0);
-    Accumulate(center, 0.0, center.a, margin, texel_y, background, foreground);
-    for (int ring = 1; ring < KERNEL_RINGS; ++ring)
+
+    float4 far_sum = float4(0.0, 0.0, 0.0, 0.0);  // 奥のぼけ
+    float4 near_sum = float4(0.0, 0.0, 0.0, 0.0); // 手前のぼけ
+    for (int ring = 0; ring <= DISK_RING_COUNT; ++ring)
     {
-        float bias = 1.0 / KERNEL_POINTS_PER_RING;
-        float radius = (ring + bias) / (KERNEL_RINGS - 1.0 + bias);
-        int points = ring * KERNEL_POINTS_PER_RING;
-        for (int index = 0; index < points; ++index)
+        // 輪 0 は中心の 1 点。外の輪ほど点を増やして、点の密度をそろえる。
+        int point_count = max(ring * DISK_POINTS_ON_FIRST_RING, 1);
+        float bias = 1.0 / DISK_POINTS_ON_FIRST_RING;
+        float ring_radius = ring == 0 ? 0.0 : (ring + bias) / (DISK_RING_COUNT + bias);
+        for (int index = 0; index < point_count; ++index)
         {
-            float phi = 2.0 * DOF_PI * index / points;
-            float r = radius * BladeShape(phi);
-            float angle = phi - blade_rotation;
-            float2 displacement = float2(cos(angle), sin(angle)) * r * max_radius;
-            float4 s = SampleBilinear(source, uv + float2(displacement.x * rcp_aspect, displacement.y));
-            Accumulate(s, length(displacement), center.a, margin, texel_y, background, foreground);
+            float angle = 2.0 * DOF_PI * index / point_count;
+            float2 direction = float2(cos(angle - blade_rotation), sin(angle - blade_rotation));
+            float2 displacement = direction * (ring_radius * ApertureRadius(angle) * max_radius);
+            float reach = length(displacement);
+            float4 tap = center;
+            if (ring > 0)
+            {
+                tap = SampleBilinear(source, uv + float2(displacement.x * rcp_aspect, displacement.y));
+            }
+
+            // 奥: 中心と点の CoC の小さい方を使う。その CoC の円が、点までの距離に届くときだけ足す。
+            float far_coc = max(min(center.a, tap.a), 0.0);
+            float far_weight = saturate((far_coc - reach + margin) / margin);
+            // 手前: 点の CoC の円が中心に届くときだけ足す。ピントの合った所は、Prefilter で暗くしてあるので除く。
+            float near_weight = saturate((-tap.a - reach + margin) / margin) * step(texel_y, -tap.a);
+
+            far_sum += float4(tap.rgb, 1.0) * far_weight;
+            near_sum += float4(tap.rgb, 1.0) * near_weight;
         }
     }
-    background.rgb /= background.a + (background.a == 0.0 ? 1.0 : 0.0);
-    foreground.rgb /= foreground.a + (foreground.a == 0.0 ? 1.0 : 0.0);
-    float alpha = saturate(foreground.a * DOF_PI / KERNEL_SAMPLE_COUNT);
-    return float4(lerp(background.rgb, foreground.rgb, alpha), alpha);
+    far_sum.rgb /= far_sum.a + (far_sum.a == 0.0 ? 1.0 : 0.0);
+    near_sum.rgb /= near_sum.a + (near_sum.a == 0.0 ? 1.0 : 0.0);
+    // 手前のぼけが覆う割合。重みの合計を、円盤の面積の比で割合にする。
+    float near_alpha = saturate(near_sum.a * DOF_PI / DISK_POINT_COUNT);
+    return float4(lerp(far_sum.rgb, near_sum.rgb, near_alpha), near_alpha);
 }
 
+// 4 回の双線形で、9 点のテントをかける。
 float4 PostfilterPS(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 {
     Texture2D<float4> source = ResourceDescriptorHeap[source_index];
-    float2 texel = 1.0 / float2(source_width, source_height);
-    float4 duv = texel.xyxy * float4(0.5, 0.5, -0.5, 0.0);
-    float4 sum = SampleBilinear(source, uv - duv.xy) + SampleBilinear(source, uv - duv.zy) +
-                 SampleBilinear(source, uv + duv.zy) + SampleBilinear(source, uv + duv.xy);
+    float2 half_texel = 0.5 / float2(source_width, source_height);
+    float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+    [unroll] for (int i = 0; i < 4; ++i)
+    {
+        float2 corner = float2(i & 1, i >> 1) * 2.0 - 1.0;
+        sum += SampleBilinear(source, uv + corner * half_texel);
+    }
     return sum * 0.25;
 }
 
@@ -138,11 +162,13 @@ float4 CompositePS(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Ta
     Texture2D<float> depth_texture = ResourceDescriptorHeap[depth_index];
     Texture2D<float4> blur = ResourceDescriptorHeap[blur_index];
     int2 pixel = int2(position.xy);
-    float4 color = source.Load(int3(pixel, 0));
-    float4 dof = SampleBilinear(blur, uv);
-    float coc = Coc(depth_texture.Load(int3(pixel, 0)));
+    float4 sharp = source.Load(int3(pixel, 0));
+    float4 blurred = SampleBilinear(blur, uv);
+    float coc = SignedCoc(depth_texture.Load(int3(pixel, 0)));
+    // 奥のぼけの割合は、元の解像度の CoC が 2 texel から 4 texel になる間で上げる。
     float texel_y = 1.0 / source_height;
-    float far_alpha = smoothstep(texel_y * 2.0, texel_y * 4.0, coc); // 奥のぼけの割合
-    float alpha = far_alpha + dof.a - far_alpha * dof.a;
-    return float4(lerp(color.rgb, dof.rgb, alpha), color.a);
+    float far_alpha = smoothstep(texel_y * 2.0, texel_y * 4.0, coc);
+    // 奥と手前のどちらかが覆う割合。
+    float alpha = far_alpha + blurred.a - far_alpha * blurred.a;
+    return float4(lerp(sharp.rgb, blurred.rgb, alpha), sharp.a);
 }

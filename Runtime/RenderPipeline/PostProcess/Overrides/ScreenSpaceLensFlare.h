@@ -15,18 +15,10 @@ namespace SDEngine::RenderPipeline
         Eighth = 2,
     };
 
-    // URP の Screen Space Lens Flare。項目、既定値、範囲は URP 17.7.0（Unity 6.7）のソースで確かめた（2026-11-27）。
-    // Unity-Technologies/Graphics の com.unity.render-pipelines.universal:
-    //   Runtime/Overrides/ScreenSpaceLensFlare.cs（項目、既定値、範囲）
-    //   Runtime/Passes/PostProcess/LensFlareScreenSpacePostProcessPass.cs（描く大きさ、読む Bloom の段）
-    //   Shaders/PostProcessing/LensFlareScreenSpace.shader（重ね方、ストリーク）
-    // com.unity.render-pipelines.core:
-    //   Runtime/PostProcessing/LensFlareCommonSRP.cs（値の換算）
-    //   Runtime/PostProcessing/Shaders/LensFlareScreenSpaceCommon.hlsl（読む位置の式）
-    // 説明のページは Unity 6.7 のドキュメントの Screen Space Lens Flare の項（中身は取っていない）。
+    // Screen Space Lens Flare。項目、既定値、範囲は、Unity の URP 17.7.0（Unity 6.7）の
+    // Screen Space Lens Flare に合わせた。
     //
-    // Bloom が効いていないとき（同じ版の Runtime/PostProcess.cs、Runtime/Passes/PostProcess/BloomPostProcessPass.cs、
-    // Runtime/Passes/PostProcess/UberPostProcessPass.cs）: Lens Flare が効くなら Bloom の縮小と引き伸ばしは動き、
+    // Bloom が効いていないとき: Lens Flare が効くなら Bloom の縮小と引き伸ばしは動き、
     // Uber は Lens Flare の Intensity を Bloom の強さとして合成する。
     //
     // 整数の項目（Bloom Mip、Samples）は、整数のパラメータの型がまだ無いので、実数で持って丸める。
