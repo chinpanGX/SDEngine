@@ -69,7 +69,9 @@
     <EngineLayer Include="EditorLink" />
     <EngineLayer Include="Audio" />
     <!-- 版の印の元になるヘッダ。スクリプトが include できるもの全部 -->
-    <EngineHeader Include="$(MSBuildThisFileDirectory)..\**\*.h" />
+    <EngineHeader Include="$(MSBuildThisFileDirectory)..\**\*.h;$(MSBuildThisFileDirectory)..\**\*.hpp" />
+    <EngineHeader Include="$(MSBuildThisFileDirectory)..\..\External\entt\src\**\*.h;$(MSBuildThisFileDirectory)..\..\External\entt\src\**\*.hpp" />
+    <EngineHeader Include="$(MSBuildThisFileDirectory)..\..\External\json\single_include\**\*.h;$(MSBuildThisFileDirectory)..\..\External\json\single_include\**\*.hpp" />
   </ItemGroup>
   <ItemDefinitionGroup>
     <ClCompile>

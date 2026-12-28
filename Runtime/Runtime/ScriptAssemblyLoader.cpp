@@ -26,9 +26,11 @@ namespace
             std::format("スクリプトの DLL を読めないので飛ばす: {}（{}）", assembly.filename().string(), reason));
     }
 
-    // DLL が、今のエンジンの版の印を持つか。印は、エンジンの DLL が export する名前で、スクリプトの DLL はそれを import
-    // する。 DLL を読まずに、ファイルの中身から探す。エンジンのヘッダが変わる前に作った DLL
-    // は、読んだときの初期化の中で落ちる。 そのため、OS に読ませる前に見分ける。
+    // DLL が、今のエンジンの版の印を持つか。
+    // 印は、エンジンの DLL が export する名前。スクリプトの DLL は、それを import する。
+    // DLL を読まずに、ファイルの中身から探す。
+    // エンジンのヘッダが変わる前に作った DLL は、読んだときの初期化の中で落ちる。
+    // そのため、OS に読ませる前に見分ける。
     bool IsBuiltForThisEngine(const std::filesystem::path& assembly)
     {
         constexpr std::string_view STAMP_PREFIX = "SDEngineAbi_";

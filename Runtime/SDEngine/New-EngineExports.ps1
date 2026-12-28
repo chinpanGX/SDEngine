@@ -10,15 +10,17 @@
 #
 # 版の印も作る。スクリプトの DLL は、エンジンのヘッダの中身（型の並び、インラインの関数）を自分の中に持つ。
 # ヘッダが変わったあとに古い DLL を読むと、DLL の初期化の中で落ちる。読む前に見分けられるよう、
-# ヘッダと export の一覧と構成から作った印を名前に持つ関数（SDEngineAbi_<印>）を export する。
+# ヘッダ（エンジンと、エンジンのヘッダが読む外部ライブラリ）と export の一覧と構成から作った印を名前に持つ関数（SDEngineAbi_<印>）を export する。
 # スクリプトの DLL は、この名前を import する。エンジンを作り直しても、この 3 つが同じなら、印は変わらない。
 # -AbiResponseFile には、この名前を import させる link.exe の引数を書く。msbuild で作る DLL が使う。
 # 実行: pwsh -NoProfile -File New-EngineExports.ps1 -Libraries "<a.lib;b.lib>" -Output <SDEngine.def>
-#       [-Configuration <Debug|Release>] [-AbiResponseFile <SDEngine.abi.rsp>]
+#       [-Configuration <Debug|Release>] [-AbiResponseFile <SDEngine.abi.rsp>] [-HeaderRoots "<フォルダ;フォルダ>"]
 param(
     [Parameter(Mandatory)][string]$Libraries,
     [Parameter(Mandatory)][string]$Output,
-    [string]$HeaderRoot = (Join-Path $PSScriptRoot '..'),
+    # スクリプトのビルドで include に渡すフォルダ。順番も印に入るので、変えない。
+    [string]$HeaderRoots = (@('..', '..\..\External\entt\src', '..\..\External\json\single_include' |
+            ForEach-Object { Join-Path $PSScriptRoot $_ }) -join ';'),
     [string]$Configuration = '',
     [string]$AbiResponseFile = ''
 )
@@ -70,11 +72,16 @@ if ($names.Count -eq 0) { throw 'no symbol to export' }
 if ($names.Count + 1 -gt $maxExports) { throw "too many exports: $($names.Count) (limit $maxExports)" }
 
 $sha = [System.Security.Cryptography.SHA256]::Create()
-$headerRootPath = (Resolve-Path -LiteralPath $HeaderRoot).Path
 $headers = [System.Collections.Generic.List[string]]::new()
-foreach ($header in Get-ChildItem -LiteralPath $headerRootPath -Recurse -File -Filter *.h) {
-    $relative = [System.IO.Path]::GetRelativePath($headerRootPath, $header.FullName).Replace('\', '/')
-    $headers.Add($relative + ' ' + [Convert]::ToHexString($sha.ComputeHash([System.IO.File]::ReadAllBytes($header.FullName))))
+$rootIndex = 0
+foreach ($headerRoot in $HeaderRoots.Split(';', [System.StringSplitOptions]::RemoveEmptyEntries)) {
+    $headerRootPath = (Resolve-Path -LiteralPath $headerRoot).Path
+    foreach ($header in Get-ChildItem -LiteralPath $headerRootPath -Recurse -File | Where-Object { $_.Extension -in '.h', '.hpp' }) {
+        # フォルダの場所は PC ごとに違うので、何番目のフォルダかと、その中の相対パスで表す。
+        $relative = "$rootIndex/" + [System.IO.Path]::GetRelativePath($headerRootPath, $header.FullName).Replace('\', '/')
+        $headers.Add($relative + ' ' + [Convert]::ToHexString($sha.ComputeHash([System.IO.File]::ReadAllBytes($header.FullName))))
+    }
+    $rootIndex++
 }
 # 列挙の順は決まっていないので、どの PC でも同じ印になるよう、並べ替える。
 $headers.Sort([System.StringComparer]::Ordinal)
