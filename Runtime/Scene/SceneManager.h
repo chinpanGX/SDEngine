@@ -88,8 +88,8 @@ namespace SDEngine::Scene
         };
 
         void Switch(Scene& scene, const Request& request);
-        [[nodiscard]] std::optional<Asset::SceneFileData> ReadScene(const std::string& path) const;
-        [[nodiscard]] bool Build(Scene& scene, const Asset::SceneFileData& file, const std::string& path) const;
+        [[nodiscard]] std::optional<Asset::SceneFileData> ReadScene(std::string_view path) const;
+        [[nodiscard]] bool Build(Scene& scene, const Asset::SceneFileData& file, std::string_view path) const;
         void DestroyRoots(Scene& scene);
 
         SceneManagerSources sources;

@@ -167,7 +167,7 @@ namespace SDEngine::Scene
         return this->switch_count;
     }
 
-    std::optional<Asset::SceneFileData> SceneManager::ReadScene(const std::string& path) const
+    std::optional<Asset::SceneFileData> SceneManager::ReadScene(std::string_view path) const
     {
         // ファイルを読む関数の境目。想定外の例外（ryml、nlohmann、標準ライブラリ、読む元の関数）は、ここで捕まえる。
         try
@@ -208,7 +208,7 @@ namespace SDEngine::Scene
         }
     }
 
-    bool SceneManager::Build(Scene& scene, const Asset::SceneFileData& file, const std::string& path) const
+    bool SceneManager::Build(Scene& scene, const Asset::SceneFileData& file, std::string_view path) const
     {
         try
         {
