@@ -106,6 +106,12 @@ namespace SDEngine::Physics
         this->records.resize(desc.max_bodies);
         this->surfaces.resize(desc.max_bodies);
         this->contact_listener = std::make_unique<SurfaceContactListener>(this->surfaces);
+        // 広い範囲の木を作り直す刻みで、Jolt は体の数に比例する配列を 2 つ取る。大きいほうは、体 1 つにつき Vec3 が
+        // 1 つ。体の上限の分を先に取っておき、木を初めて作り直す刻みでも確保しないようにする。
+        this->step_cache.Reserve(uint64_t{desc.max_bodies} * sizeof(JPH::Vec3));
+        // ジョブの置き場は、初めてジョブを作るときに確保される。ここで 1
+        // つ作って放し、最初の刻みで確保しないようにする。
+        static_cast<void>(this->job_system->CreateJob("Warm", JPH::Color::sWhite, [] {}, 0));
         // 作ったスレッドだけで使うので、体のロックは既定の数にする。
         this->physics_system->Init(desc.max_bodies, 0, desc.max_body_pairs, desc.max_contacts, this->broad_phase_layers,
                                    this->object_versus_broad_phase_filter, this->object_pair_filter);

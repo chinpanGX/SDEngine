@@ -19,6 +19,10 @@ namespace SDEngine::Physics
         StepAllocationCache(const StepAllocationCache&) = delete;
         StepAllocationCache& operator=(const StepAllocationCache&) = delete;
 
+        // size バイトの塊を、先に 2 つ取っておく。刻みの中で同時に使う塊が 2 つまでで、どちらも size
+        // 以下なら、最初の刻みからヒープを確保しない。刻みの外で、使い始める前に呼ぶ。
+        void Reserve(uint64_t size);
+
         [[nodiscard]] void* Allocate(uint64_t size);
         // 枠の塊なら、空きに戻して真を返す。枠の塊でなければ、偽を返す。
         [[nodiscard]] bool Free(void* block);
@@ -34,6 +38,7 @@ namespace SDEngine::Physics
         };
 
         static constexpr uint32_t SLOT_COUNT = 8;
+        static constexpr uint32_t RESERVED_SLOT_COUNT = 2;
         std::array<Slot, SLOT_COUNT> slots;
     };
 
