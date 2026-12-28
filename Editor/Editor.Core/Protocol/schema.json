@@ -1,5 +1,5 @@
 {
-  "schemaHash": "a52149f32963205b",
+  "schemaHash": "4518e3c3b3e42df2",
   "builtinAssets": {
     "assets": [
       {
@@ -1462,11 +1462,166 @@
           "ftype": "float",
           "meta": {},
           "name": "scrollSensitivity"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "horizontalScrollbar",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "Scrollbar"
+            ]
+          }
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "verticalScrollbar",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "Scrollbar"
+            ]
+          }
         }
       ],
       "formerNames": [],
       "serializedVersion": 1,
       "type": "ScrollRect"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "interactable"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "targetGraphic",
+          "ref": {
+            "kind": "entity"
+          }
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "normalColor"
+        },
+        {
+          "default": [
+            0.913098991,
+            0.913098991,
+            0.913098991,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "highlightedColor"
+        },
+        {
+          "default": [
+            0.577579975,
+            0.577579975,
+            0.577579975,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "pressedColor"
+        },
+        {
+          "default": [
+            0.577579975,
+            0.577579975,
+            0.577579975,
+            0.501960993
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "disabledColor"
+        },
+        {
+          "default": 0.100000001,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "fadeDuration"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "handleRect",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "RectTransform"
+            ]
+          }
+        },
+        {
+          "default": "LeftToRight",
+          "enum": "SliderDirection",
+          "ftype": "enum",
+          "meta": {},
+          "name": "direction"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "value"
+        },
+        {
+          "default": 0.200000003,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "size"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Scrollbar"
     },
     {
       "category": "Rendering",

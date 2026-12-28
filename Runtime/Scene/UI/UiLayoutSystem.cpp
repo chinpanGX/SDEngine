@@ -216,7 +216,9 @@ namespace SDEngine::Scene
             AssignAxis(this->nodes, range, axis, this->scratch);
         }
         // 範囲は、このフレームの大きさで決める。中身の大きさは変わらないので、子の配置はやり直さない。
-        UpdateScrollRects(scene, this->nodes, frame, this->warned_scroll_rects);
+        UpdateScrollRects(scene, this->nodes, frame, this->warned_scroll_rects, this->scrollbar_warnings);
+        // つまみの長さは、中身の大きさと位置が決まったあとでないと求まらない。
+        LayoutScrollbars(scene, this->nodes, this->scratch, this->scrollbar_warnings);
 
         this->WriteResult(canvas_entity,
                           LayoutValues{canvas_rect, canvas_world, scale, is_canvas_active && is_canvas_enabled});

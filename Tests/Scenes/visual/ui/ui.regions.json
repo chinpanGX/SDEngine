@@ -101,5 +101,11 @@
   "text_outside": {"x": 565, "y": 60, "width": 60, "height": 60},
   "nested_inside": {"x": 450, "y": 260, "width": 60, "height": 40},
   "nested_left": {"x": 370, "y": 260, "width": 60, "height": 40},
-  "nested_right": {"x": 530, "y": 260, "width": 50, "height": 40}
+  "nested_right": {"x": 530, "y": 260, "width": 50, "height": 40},
+  "handle_top": {"x": 422, "y": 64, "width": 16, "height": 90},
+  "handle_bottom": {"x": 422, "y": 190, "width": 16, "height": 85},
+  "handle_horizontal": {"x": 205, "y": 282, "width": 210, "height": 16},
+  "view_top": {"x": 210, "y": 65, "width": 200, "height": 50},
+  "above": {"x": 205, "y": 10, "width": 200, "height": 40},
+  "below": {"x": 205, "y": 304, "width": 210, "height": 40}
 }

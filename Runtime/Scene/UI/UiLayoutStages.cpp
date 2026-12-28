@@ -156,6 +156,25 @@ namespace SDEngine::Scene
             return total;
         }
 
+        // 1 つの軸で、親の四角とアンカーから、自分の四角と位置を決める。
+        void PlaceByAnchors(UiLayoutNode& node, const UiRect& parent_rect, int32_t axis) noexcept
+        {
+            if (node.has_rect)
+            {
+                // X と Y は別々に決まるので、もう一方の軸がまだ決まっていなくても、この軸の値は正しい。
+                const UiRectPlacement placement = ComputeUiRect(parent_rect, node.value);
+                AxisOf(node.rect.min, axis) = AxisOf(placement.rect.min, axis);
+                AxisOf(node.rect.size, axis) = AxisOf(placement.rect.size, axis);
+                AxisOf(node.position, axis) = AxisOf(placement.position, axis);
+            }
+            else
+            {
+                // Rect Transform の無い途中のエンティティは、大きさ 0 の四角として、Transform をそのまま使う。
+                AxisOf(node.position, axis) =
+                    axis == 0 ? node.transform.local_position.x : node.transform.local_position.y;
+            }
+        }
+
         // 1 つの軸で、親の左上から数えた置き場所を、子の四角と位置に直す。
         void PlaceChild(UiLayoutNode& node, const UiRect& parent_rect, int32_t axis,
                         const UiAxisPlacement& placement) noexcept
@@ -227,6 +246,11 @@ namespace SDEngine::Scene
 
     void AssignAxis(std::span<UiLayoutNode> nodes, UiNodeRange range, int32_t axis, UiLayoutScratch& scratch)
     {
+        // 根の Canvas は、呼ぶ側が入れた四角を使う。
+        if (range.begin < range.end && nodes[range.begin].parent != range.begin)
+        {
+            PlaceByAnchors(nodes[range.begin], nodes[nodes[range.begin].parent].rect, axis);
+        }
         // 前から回ると、親の大きさが子より先に決まる。
         for (uint32_t index = range.begin; index < range.end; ++index)
         {
@@ -240,21 +264,7 @@ namespace SDEngine::Scene
             }
             for (uint32_t child = index + 1; child < parent.subtree_end; child = nodes[child].subtree_end)
             {
-                UiLayoutNode& node = nodes[child];
-                if (node.has_rect)
-                {
-                    // X と Y は別々に決まるので、もう一方の軸がまだ決まっていなくても、この軸の値は正しい。
-                    const UiRectPlacement placement = ComputeUiRect(parent.rect, node.value);
-                    AxisOf(node.rect.min, axis) = AxisOf(placement.rect.min, axis);
-                    AxisOf(node.rect.size, axis) = AxisOf(placement.rect.size, axis);
-                    AxisOf(node.position, axis) = AxisOf(placement.position, axis);
-                }
-                else
-                {
-                    // Rect Transform の無い途中のエンティティは、大きさ 0 の四角として、Transform をそのまま使う。
-                    AxisOf(node.position, axis) =
-                        axis == 0 ? node.transform.local_position.x : node.transform.local_position.y;
-                }
+                PlaceByAnchors(nodes[child], parent.rect, axis);
             }
             if (!parent.has_group)
             {

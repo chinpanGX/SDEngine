@@ -6,6 +6,7 @@
 #include <cmath>
 #include <format>
 #include <optional>
+#include <string_view>
 
 #include "Core/Log.h"
 #include "Scene/EntityInfo.h"
@@ -13,6 +14,8 @@
 #include "Scene/TransformMath.h"
 #include "Scene/UI/ScrollMath.h"
 #include "Scene/UI/ScrollRectState.h"
+#include "Scene/UI/Scrollbar.h"
+#include "Scene/UI/SliderMath.h"
 #include "Scene/UI/UiHitTest.h"
 #include "Scene/UI/UiLayoutMath.h"
 
@@ -122,6 +125,17 @@ namespace SDEngine::Scene
             UiLayoutResult view_space;
         };
 
+        // 1 つの要素につき 1 回だけ書く。
+        void WarnOnce(std::unordered_set<Guid, GuidHash>& warned, Entity entity, std::string_view message)
+        {
+            if (warned.insert(entity.GetGuid()).second)
+            {
+                LogWarning("UI", std::format("{}: {}", message,
+                                             entity.Has<EntityInfo>() ? std::string_view(entity.Read<EntityInfo>().name)
+                                                                      : ""));
+            }
+        }
+
         // 部分木の中の、guid の要素。自分は含めない。
         [[nodiscard]] std::optional<uint32_t> FindDescendant(std::span<const UiLayoutNode> nodes, uint32_t root,
                                                              const Guid& guid)
@@ -161,14 +175,22 @@ namespace SDEngine::Scene
             {
                 return found;
             }
-            const Entity owner = nodes[scroll].entity;
-            if (warned.insert(owner.GetGuid()).second)
-            {
-                LogWarning("UI",
-                           std::format("Scroll Rect の Content は、Scroll Rect の子孫で、枠を含まないものにする: {}",
-                                       owner.Has<EntityInfo>() ? std::string_view(owner.Read<EntityInfo>().name) : ""));
-            }
+            WarnOnce(warned, nodes[scroll].entity,
+                     "Scroll Rect の Content は、Scroll Rect の子孫で、枠を含まないものにする");
             return std::nullopt;
+        }
+
+        // 足した直後のフレームは、まだ状態が無いので飛ばす。
+        template <typename Callback> void ForEachScrollbar(std::span<const UiLayoutNode> nodes, Callback&& callback)
+        {
+            for (uint32_t index = 0; index < nodes.size(); ++index)
+            {
+                const Entity entity = nodes[index].entity;
+                if (entity.Has<Scrollbar>() && entity.Has<ScrollbarState>())
+                {
+                    callback(index, entity);
+                }
+            }
         }
 
         // 1 つの Scroll Rect の、位置の計算。
@@ -298,8 +320,85 @@ namespace SDEngine::Scene
             state.requested = {};
         }
 
+        // 参照が指す棒。この Canvas の下に無ければ空。
+        [[nodiscard]] std::optional<Entity> FindScrollbar(Scene& scene, std::span<const UiLayoutNode> nodes,
+                                                          const Guid& guid, UiScrollbarWarnings& warnings)
+        {
+            const std::optional<Entity> bar = scene.FindEntity(guid);
+            if (!bar || !bar->Has<Scrollbar>() || !bar->Has<ScrollbarState>())
+            {
+                return std::nullopt;
+            }
+            if (std::ranges::any_of(nodes, [&](const UiLayoutNode& node) { return node.entity.GetGuid() == guid; }))
+            {
+                return bar;
+            }
+            WarnOnce(warnings.other_canvas, *bar, "Scroll Rect の Scrollbar は、同じ Canvas の中のものにする");
+            return std::nullopt;
+        }
+
+        // 先につないだものがあれば偽。
+        [[nodiscard]] bool ConnectScrollbar(Entity bar, UiScrollbarWarnings& warnings)
+        {
+            ScrollbarState& state = bar.Get<ScrollbarState>();
+            if (state.is_connected)
+            {
+                WarnOnce(warnings.shared, bar,
+                         "Scrollbar は、1 つの Scroll Rect の 1 つの軸だけで使う。先のものだけにつなぐ");
+                return false;
+            }
+            state.is_connected = true;
+            return true;
+        }
+
+        // 操作かスクリプトが書いた value を、位置の指定にする。
+        void RequestScrollbarValue(Entity bar, const Guid& scroll, int32_t axis, ScrollRectState& state)
+        {
+            const ScrollbarState& bar_state = bar.Read<ScrollbarState>();
+            const float value = bar.Read<Scrollbar>().value;
+            std::optional<float>& request = state.requested[static_cast<size_t>(axis)];
+            // つないだ直後は、棒の古い値で中身を動かさない。位置を直に書いたときは、そちらを使う。
+            if (bar_state.applied_scroll_rect == scroll && bar_state.applied_axis == axis &&
+                value != bar_state.applied_value && !request)
+            {
+                request = ClampScrollRatio(value, 0.0f);
+            }
+        }
+
+        // 決まった位置と長さを、棒に返す。
+        void ShowOnScrollbar(Entity bar, const Guid& scroll, int32_t axis, const ScrollStep& step, UiPlayMode mode)
+        {
+            const float position = ClampScrollRatio(AxisOf(step.state.normalized_position, axis), 0.0f);
+            ScrollbarState& state = bar.Get<ScrollbarState>();
+            state.shown_value = position;
+            state.shown_size = ComputeScrollbarSize(AxisOf(step.state.content_bounds.size, axis),
+                                                    AxisOf(step.state.view_rect.size, axis), step.FindOverflow(axis));
+            if (mode == UiPlayMode::Stopped)
+            {
+                // 保存する値を変えない。
+                return;
+            }
+            if (bar.Read<Scrollbar>().size != state.shown_size)
+            {
+                bar.Get<Scrollbar>().size = state.shown_size;
+            }
+            const float hidden = step.FindHiddenSize(axis);
+            const float value = bar.Read<Scrollbar>().value;
+            // 丸めの差で、値を毎フレーム書き換えない。
+            const bool is_same =
+                value == position || (hidden > 0.0f && std::abs(position - value) * hidden <= REQUEST_EPSILON);
+            if (!is_same)
+            {
+                bar.Get<Scrollbar>().value = position;
+            }
+            state.applied_value = bar.Read<Scrollbar>().value;
+            state.applied_scroll_rect = scroll;
+            state.applied_axis = axis;
+            state.shown_value = ClampScrollRatio(state.applied_value, 0.0f);
+        }
+
         void UpdateScrollRect(Scene& scene, std::span<UiLayoutNode> nodes, uint32_t index, const UiScrollFrame& frame,
-                              std::unordered_set<Guid, GuidHash>& warned)
+                              std::unordered_set<Guid, GuidHash>& warned, UiScrollbarWarnings& scrollbar_warnings)
         {
             const Entity entity = nodes[index].entity;
             const ScrollRect& scroll = entity.Read<ScrollRect>();
@@ -308,6 +407,9 @@ namespace SDEngine::Scene
             {
                 state = ScrollRectState{};
             }
+            std::array<std::optional<Entity>, 2> bars = {
+                FindScrollbar(scene, nodes, scroll.horizontal_scrollbar.guid, scrollbar_warnings),
+                FindScrollbar(scene, nodes, scroll.vertical_scrollbar.guid, scrollbar_warnings)};
             const uint32_t view = FindView(nodes, index, scroll.viewport.guid);
             const std::optional<uint32_t> content =
                 nodes[view].has_rect ? FindContent(scene, nodes, index, view, scroll.content.guid, warned)
@@ -338,6 +440,16 @@ namespace SDEngine::Scene
             const bool advances = frame.mode == UiPlayMode::Playing && frame.delta_seconds > 0.0f && is_enabled;
             for (int32_t axis = 0; axis < 2; ++axis)
             {
+                std::optional<Entity>& bar = bars[static_cast<size_t>(axis)];
+                const bool can_connect = is_enabled && (axis == 0 ? scroll.horizontal : scroll.vertical);
+                if (bar && !(can_connect && ConnectScrollbar(*bar, scrollbar_warnings)))
+                {
+                    bar.reset();
+                }
+                if (bar)
+                {
+                    RequestScrollbarValue(*bar, entity.GetGuid(), axis, state);
+                }
                 step.ApplyRequest(axis);
                 if (advances && !state.is_dragging)
                 {
@@ -355,6 +467,10 @@ namespace SDEngine::Scene
                     hidden > 0.0f
                         ? (AxisOf(state.view_rect.min, axis) - AxisOf(state.content_bounds.min, axis)) / hidden
                         : 0.0f;
+                if (const std::optional<Entity>& bar = bars[static_cast<size_t>(axis)])
+                {
+                    ShowOnScrollbar(*bar, entity.GetGuid(), axis, step, frame.mode);
+                }
             }
             state.previous_offset = state.offset;
             nodes[*content].position.x += state.offset.x;
@@ -375,16 +491,74 @@ namespace SDEngine::Scene
     }
 
     void UpdateScrollRects(Scene& scene, std::span<UiLayoutNode> nodes, const UiScrollFrame& frame,
-                           std::unordered_set<Guid, GuidHash>& warned)
+                           std::unordered_set<Guid, GuidHash>& warned, UiScrollbarWarnings& scrollbar_warnings)
     {
+        ForEachScrollbar(nodes, [&frame](uint32_t, Entity bar) {
+            ScrollbarState& state = bar.Get<ScrollbarState>();
+            if (frame.mode == UiPlayMode::Stopped)
+            {
+                state = ScrollbarState{};
+            }
+            state.is_connected = false;
+        });
         for (uint32_t index = 0; index < nodes.size(); ++index)
         {
             const Entity entity = nodes[index].entity;
             // 足した直後のフレームは、まだ状態が無い。
             if (entity.Has<ScrollRect>() && entity.Has<ScrollRectState>())
             {
-                UpdateScrollRect(scene, nodes, index, frame, warned);
+                UpdateScrollRect(scene, nodes, index, frame, warned, scrollbar_warnings);
             }
         }
+        ForEachScrollbar(nodes, [](uint32_t, Entity bar) {
+            ScrollbarState& state = bar.Get<ScrollbarState>();
+            if (!state.is_connected)
+            {
+                state.shown_value = ClampScrollRatio(bar.Read<Scrollbar>().value, 0.0f);
+                state.shown_size = ClampScrollRatio(bar.Read<Scrollbar>().size, 1.0f);
+                // つなぎ直したときに、離れていたあいだの値で中身を動かさない。
+                state.applied_scroll_rect = Guid{};
+            }
+        });
+    }
+
+    void LayoutScrollbars(Scene& scene, std::span<UiLayoutNode> nodes, UiLayoutScratch& scratch,
+                          UiScrollbarWarnings& scrollbar_warnings)
+    {
+        ForEachScrollbar(nodes, [&](uint32_t index, Entity bar) {
+            const Scrollbar& scrollbar = bar.Read<Scrollbar>();
+            ScrollbarState& state = bar.Get<ScrollbarState>();
+            state.handle_entity = Guid{};
+            const std::optional<Entity> entity = scene.FindEntity(scrollbar.handle_rect.guid);
+            if (!entity || !entity->Has<RectTransform>())
+            {
+                return;
+            }
+            const std::optional<uint32_t> handle = FindDescendant(nodes, index, entity->GetGuid());
+            if (!handle)
+            {
+                WarnOnce(scrollbar_warnings.handle, bar, "Scrollbar の Handle Rect は、Scrollbar の子孫にする");
+                return;
+            }
+            state.handle_entity = entity->GetGuid();
+            UiLayoutNode& node = nodes[*handle];
+            // 位置は、親の Layout Group が決めている。
+            if (node.is_layout_child)
+            {
+                return;
+            }
+            const HandleAnchors anchors =
+                ComputeHandleAnchors(state.shown_value, state.shown_size, IsReversed(scrollbar.direction));
+            const int32_t axis = IsVertical(scrollbar.direction) ? 1 : 0;
+            AxisOf(node.value.anchor_min, axis) = anchors.min;
+            AxisOf(node.value.anchor_max, axis) = anchors.max;
+            AxisOf(node.value.anchor_min, 1 - axis) = 0.0f;
+            AxisOf(node.value.anchor_max, 1 - axis) = 1.0f;
+            // 幅の合計はアンカーで変わらない。高さは、文字の折り返しで幅から決まるので、集め直す。
+            const UiNodeRange range{*handle, node.subtree_end};
+            AssignAxis(nodes, range, 0, scratch);
+            AggregateAxis(nodes, range, 1, scratch);
+            AssignAxis(nodes, range, 1, scratch);
+        });
     }
 }

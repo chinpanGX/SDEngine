@@ -419,6 +419,7 @@
     <ClCompile Include="Scene\UiToggleTests.cpp" />
     <ClCompile Include="Scene\UiPointerTests.cpp" />
     <ClCompile Include="Scene\UiScrollTests.cpp" />
+    <ClCompile Include="Scene\UiScrollbarTests.cpp" />
     <ClCompile Include="Scene\ScrollMathTests.cpp" />
     <ClCompile Include="RenderPipeline\UiClippingTests.cpp" />
     <ClCompile Include="RenderPipeline\UiGeometryTests.cpp" />

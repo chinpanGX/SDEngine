@@ -18,5 +18,7 @@ namespace SDEngine::Scene
                        SDENGINE_FIELD(inertia),
                        SDENGINE_FIELD(deceleration_rate, .range = FieldRange{0.0f, 1.0f},
                                       .visible_if = FieldCondition::Equals("inertia", true)),
-                       SDENGINE_FIELD(scroll_sensitivity))
+                       SDENGINE_FIELD(scroll_sensitivity),
+                       SDENGINE_FIELD(horizontal_scrollbar, .required_components = {"Scrollbar"}),
+                       SDENGINE_FIELD(vertical_scrollbar, .required_components = {"Scrollbar"}))
 }

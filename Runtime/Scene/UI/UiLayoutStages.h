@@ -87,6 +87,7 @@ namespace SDEngine::Scene
     // 子から親へ、Min、Preferred、Flexible を集める。Layout Group も Content Size Fitter
     // も無い範囲では、呼ばなくてよい。
     void AggregateAxis(std::span<UiLayoutNode> nodes, UiNodeRange range, int32_t axis, UiLayoutScratch& scratch);
-    // 親から子へ、四角と位置を決める。range の先頭の四角は、呼ぶ側が先に入れる。
+    // 親から子へ、四角と位置を決める。range の先頭が根の Canvas なら、その四角は呼ぶ側が先に入れる。
+    // ほかの要素なら、範囲の外の親の四角とアンカーから決め直す。親の Layout Group が並べる子は、先頭にしない。
     void AssignAxis(std::span<UiLayoutNode> nodes, UiNodeRange range, int32_t axis, UiLayoutScratch& scratch);
 }

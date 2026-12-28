@@ -81,6 +81,7 @@ namespace SDEngine::Scene
         std::unordered_set<Guid, GuidHash> warned_canvases;
         // Scroll Rect の警告を、エンティティごとに 1 回にするため。
         std::unordered_set<Guid, GuidHash> warned_scroll_rects;
+        UiScrollbarWarnings scrollbar_warnings;
         Guid current_canvas;
         uint32_t next_draw_order = 0;
         uint64_t next_layout_id = 1;

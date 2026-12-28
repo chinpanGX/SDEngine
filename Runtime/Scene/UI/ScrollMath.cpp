@@ -54,4 +54,34 @@ namespace SDEngine::Scene
         }
         return result;
     }
+
+    float ClampScrollRatio(float value, float fallback) noexcept
+    {
+        return std::isfinite(value) ? std::clamp(value, 0.0f, 1.0f) : fallback;
+    }
+
+    HandleAnchors ComputeHandleAnchors(float value, float size, bool is_reversed) noexcept
+    {
+        const float length = ClampScrollRatio(size, 1.0f);
+        const float min = ClampScrollRatio(value, 0.0f) * (1.0f - length);
+        return is_reversed ? HandleAnchors{1.0f - min - length, 1.0f - min} : HandleAnchors{min, min + length};
+    }
+
+    float ComputeScrollbarSize(float content_size, float view_size, float overflow) noexcept
+    {
+        return content_size > 0.0f ? ClampScrollRatio((view_size - std::abs(overflow)) / content_size, 1.0f) : 1.0f;
+    }
+
+    std::optional<float> ComputeScrollbarDragValue(float cursor, float container_min, float container_size,
+                                                   float handle_size, float size, bool is_reversed) noexcept
+    {
+        const float movable = container_size * (1.0f - ClampScrollRatio(size, 1.0f));
+        const float ratio = (cursor - container_min - handle_size * 0.5f) / movable;
+        if (!(movable > 0.0f) || !std::isfinite(ratio))
+        {
+            return std::nullopt;
+        }
+        const float value = std::clamp(ratio, 0.0f, 1.0f);
+        return is_reversed ? 1.0f - value : value;
+    }
 }

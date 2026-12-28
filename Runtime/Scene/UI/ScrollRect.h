@@ -36,5 +36,8 @@ namespace SDEngine::Scene
         float deceleration_rate = 0.135f;
         // ホイール 1 目盛りの移動量（UI の単位）。負は逆向き。
         float scroll_sensitivity = 1.0f;
+        // 位置を示す棒。同じ Canvas にあれば、子孫でなくてもよい。
+        EntityRef horizontal_scrollbar;
+        EntityRef vertical_scrollbar;
     };
 }

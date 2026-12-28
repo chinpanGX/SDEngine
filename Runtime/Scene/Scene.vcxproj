@@ -151,6 +151,7 @@
     <ClCompile Include="UI\ToggleGroup.cpp" />
     <ClCompile Include="UI\UiPointerSystem.cpp" />
     <ClCompile Include="UI\UiScrollSystem.cpp" />
+    <ClCompile Include="UI\UiScrollbarSystem.cpp" />
     <ClCompile Include="UI\UiSelectableColorSystem.cpp" />
     <ClCompile Include="UI\UiSelectableSystem.cpp" />
     <ClCompile Include="UI\UiSliderSystem.cpp" />
@@ -266,6 +267,7 @@
     <ClInclude Include="UI\ScrollMath.h" />
     <ClInclude Include="UI\ScrollRect.h" />
     <ClInclude Include="UI\ScrollRectState.h" />
+    <ClInclude Include="UI\Scrollbar.h" />
     <ClInclude Include="UI\Slider.h" />
     <ClInclude Include="UI\SliderMath.h" />
     <ClInclude Include="UI\SliderState.h" />
@@ -277,6 +279,7 @@
     <ClInclude Include="UI\UiPointer.h" />
     <ClInclude Include="UI\UiPointerSystem.h" />
     <ClInclude Include="UI\UiScrollSystem.h" />
+    <ClInclude Include="UI\UiScrollbarSystem.h" />
     <ClInclude Include="UI\UiSelectableColorSystem.h" />
     <ClInclude Include="UI\UiSelectableSystem.h" />
     <ClInclude Include="UI\UiSliderSystem.h" />

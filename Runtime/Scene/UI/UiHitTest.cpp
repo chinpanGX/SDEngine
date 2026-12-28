@@ -41,17 +41,6 @@ namespace SDEngine::Scene
             }
             return false;
         }
-
-        // 画面の px では、上と左の辺を含み、下と右の辺を含まない（隣り合う四角の境で、どちらか 1 つだけに当てるため）。
-        [[nodiscard]] bool Contains(const UiRect& rect, Vector2 local) noexcept
-        {
-            if (!(rect.size.x > 0.0f) || !(rect.size.y > 0.0f))
-            {
-                return false;
-            }
-            return local.x >= rect.min.x && local.x < rect.min.x + rect.size.x && local.y > rect.min.y &&
-                   local.y <= rect.min.y + rect.size.y;
-        }
     }
 
     Vector2 InputToScreen(Float2 mouse, const UiInputRect& rect, UiScreenSize screen) noexcept
@@ -81,6 +70,26 @@ namespace SDEngine::Scene
         const float x = canvas_point.x - world._41;
         const float y = canvas_point.y - world._42;
         return Vector2{(x * world._22 - y * world._21) / determinant, (y * world._11 - x * world._12) / determinant};
+    }
+
+    std::optional<Vector2> ScreenToLocal(const UiLayoutResult& layout, Vector2 screen_point,
+                                         UiScreenSize screen) noexcept
+    {
+        if (!std::isfinite(layout.scale_factor) || !(layout.scale_factor > 0.0f))
+        {
+            return std::nullopt;
+        }
+        return CanvasToLocal(layout, ScreenToCanvas(screen_point, screen, layout.scale_factor));
+    }
+
+    bool Contains(const UiRect& rect, Vector2 local) noexcept
+    {
+        if (!(rect.size.x > 0.0f) || !(rect.size.y > 0.0f))
+        {
+            return false;
+        }
+        return local.x >= rect.min.x && local.x < rect.min.x + rect.size.x && local.y > rect.min.y &&
+               local.y <= rect.min.y + rect.size.y;
     }
 
     bool IsInsideClip(const UiLayoutResult& layout, Vector2 canvas_point) noexcept

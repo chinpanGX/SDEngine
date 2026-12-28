@@ -24,6 +24,14 @@ namespace SDEngine::Scene
     // 要素の局所座標（pivot が原点）。Canvas の点は UI の単位。行列がつぶれていれば空。
     [[nodiscard]] std::optional<Vector2> CanvasToLocal(const UiLayoutResult& layout, Vector2 canvas_point) noexcept;
 
+    // 画面の px を、要素の局所座標にする。倍率が 0 以下か有限でないときと、行列がつぶれているときは空。
+    [[nodiscard]] std::optional<Vector2> ScreenToLocal(const UiLayoutResult& layout, Vector2 screen_point,
+                                                       UiScreenSize screen) noexcept;
+
+    // 画面の px では、上と左の辺を含み、下と右の辺を含まない（隣り合う四角の境で、どちらか 1 つだけに当てるため）。
+    // 大きさが 0 以下の四角では偽。
+    [[nodiscard]] bool Contains(const UiRect& rect, Vector2 local) noexcept;
+
     // 点が、要素の切り取る四角の中にあるか。canvas_point は Canvas の点（左下が原点、UI の単位）。
     // has_clip が偽なら真。大きさ 0 の四角では、どの点も偽。
     [[nodiscard]] bool IsInsideClip(const UiLayoutResult& layout, Vector2 canvas_point) noexcept;

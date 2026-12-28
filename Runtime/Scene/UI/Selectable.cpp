@@ -6,6 +6,7 @@
 #include "Scene/PlayInput.h"
 #include "Scene/Scene.h"
 #include "Scene/UI/Button.h"
+#include "Scene/UI/Scrollbar.h"
 #include "Scene/UI/SelectableState.h"
 #include "Scene/UI/Slider.h"
 #include "Scene/UI/Toggle.h"
@@ -34,7 +35,11 @@ namespace SDEngine::Scene
         {
             return toggle;
         }
-        return FindEnabled<Slider>(entity);
+        if (const SelectableSettings* slider = FindEnabled<Slider>(entity))
+        {
+            return slider;
+        }
+        return FindEnabled<Scrollbar>(entity);
     }
 
     Guid FindSelectableAncestor(Scene& scene, const Guid& entity)

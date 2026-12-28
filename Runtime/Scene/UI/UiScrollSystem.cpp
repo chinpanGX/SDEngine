@@ -12,6 +12,7 @@
 #include "Scene/UI/ScrollMath.h"
 #include "Scene/UI/ScrollRect.h"
 #include "Scene/UI/ScrollRectState.h"
+#include "Scene/UI/Scrollbar.h"
 #include "Scene/UI/Selectable.h"
 #include "Scene/UI/Slider.h"
 #include "Scene/UI/UiHitTest.h"
@@ -37,15 +38,16 @@ namespace SDEngine::Scene
             scene.ForEach<ScrollRectState>([](Entity entity) { EndPress(entity.Get<ScrollRectState>()); });
         }
 
-        // hit から親へたどり、最初に見つかる有効な Scroll Rect。yields_to_slider が真なら、有効な Slider
-        // が先にあれば空。
-        [[nodiscard]] std::optional<Entity> FindScrollRect(Scene& scene, const Guid& hit, bool yields_to_slider)
+        // hit から親へたどり、最初に見つかる有効な Scroll Rect。yields_to_bars が真なら、有効な Slider か
+        // Scrollbar が先にあれば空。
+        [[nodiscard]] std::optional<Entity> FindScrollRect(Scene& scene, const Guid& hit, bool yields_to_bars)
         {
             std::optional<Entity> entity = scene.FindEntity(hit);
             while (entity)
             {
-                // 操作できない Slider にも譲る（Unity と同じ）。
-                if (yields_to_slider && entity->Has<Slider>() && entity->Read<Slider>().enabled)
+                // 操作できないものにも譲る（Unity と同じ）。
+                if (yields_to_bars && ((entity->Has<Slider>() && entity->Read<Slider>().enabled) ||
+                                       (entity->Has<Scrollbar>() && entity->Read<Scrollbar>().enabled)))
                 {
                     return std::nullopt;
                 }
@@ -96,12 +98,7 @@ namespace SDEngine::Scene
             {
                 return std::nullopt;
             }
-            const UiLayoutResult& layout = view->Read<UiLayoutResult>();
-            if (!std::isfinite(layout.scale_factor) || !(layout.scale_factor > 0.0f))
-            {
-                return std::nullopt;
-            }
-            return CanvasToLocal(layout, ScreenToCanvas(screen_position, scene.GetUiScreenSize(), layout.scale_factor));
+            return ScreenToLocal(view->Read<UiLayoutResult>(), screen_position, scene.GetUiScreenSize());
         }
 
         void Drag(const ScrollRect& scroll, ScrollRectState& state, Vector2 cursor)
