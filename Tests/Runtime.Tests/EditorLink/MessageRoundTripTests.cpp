@@ -82,6 +82,7 @@ TEST_CASE("the sample of each audio message round trips through its C++ struct")
     CheckSampleRoundTripsThroughStruct<QueryAudioClipResult>("QueryAudioClipResult");
     CheckSampleRoundTripsThroughStruct<PlayAudioPreview>("PlayAudioPreview");
     CheckSampleRoundTripsThroughStruct<StopAudioPreview>("StopAudioPreview");
+    CheckSampleRoundTripsThroughStruct<ClearPlayerPrefs>("ClearPlayerPrefs");
     CheckSampleRoundTripsThroughStruct<AudioPreviewEnded>("AudioPreviewEnded");
 }
 

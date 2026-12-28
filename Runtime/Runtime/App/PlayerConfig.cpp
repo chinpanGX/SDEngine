@@ -4,6 +4,7 @@
 #include <format>
 #include <fstream>
 #include <system_error>
+#include <utility>
 
 #include <nlohmann/json.hpp>
 
@@ -58,6 +59,32 @@ namespace SDEngine::App
                     std::format("player.json の scenes が相対パスの文字列の配列でない: {}", ToUtf8(file)));
             }
             config.scenes = scenes->get<std::vector<std::string>>();
+        }
+        const std::pair<const char*, std::string*> items[] = {
+            {"companyName", &config.settings.company_name},
+            {"productName", &config.settings.product_name},
+            {"version", &config.settings.version},
+        };
+        for (const auto& [key, value] : items)
+        {
+            const auto item = document.find(key);
+            if (item == document.end())
+            {
+                continue;
+            }
+            if (!item->is_string())
+            {
+                return std::unexpected(std::format("player.json の {} が文字列でない: {}", key, ToUtf8(file)));
+            }
+            if (auto text = item->get<std::string>(); !text.empty())
+            {
+                *value = std::move(text);
+            }
+        }
+        if (config.settings.product_name.empty())
+        {
+            std::error_code error;
+            config.settings.product_name = ToUtf8(std::filesystem::absolute(file, error).parent_path().filename());
         }
         return config;
     }

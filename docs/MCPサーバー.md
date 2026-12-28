@@ -72,6 +72,9 @@ claude mcp add sdengine -- "<一式>\Editor.Mcp.exe" --project "$PWD"
 | `buildscene remove` | `buildscene_remove` |
 | `buildscene move` | `buildscene_move` |
 | `buildscene enable` | `buildscene_enable` |
+| `projectsettings create` | `projectsettings_create` |
+| `projectsettings list` | `projectsettings_list` |
+| `projectsettings set` | `projectsettings_set` |
 | `test edit` | `test_edit` |
 | `test play` | `test_play` |
 

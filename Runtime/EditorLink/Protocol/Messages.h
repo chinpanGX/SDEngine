@@ -478,6 +478,12 @@ namespace SDEngine::EditorLink
         static constexpr std::string_view TYPE_NAME = "StopAudioPreview";
     };
 
+    // エディタの Clear All PlayerPrefs。値をメモリーとファイルから消す。
+    struct ClearPlayerPrefs
+    {
+        static constexpr std::string_view TYPE_NAME = "ClearPlayerPrefs";
+    };
+
     // 試し聞きが鳴り終わったか、始められなかった（error に理由）。StopAudioPreview と、次の PlayAudioPreview で
     // 止めたときは送らない。
     struct AudioPreviewEnded

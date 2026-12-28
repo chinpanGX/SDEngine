@@ -73,6 +73,29 @@ public sealed class OpenAssetDocumentsTests : IDisposable
     }
 
     [Fact]
+    public void ClosedProjectSettingsIsReadAgain()
+    {
+        var path = _files.Full("Assets/Settings/ProjectSettings.asset");
+        new ProjectSettingsDocument(path).Save();
+        var documents = new OpenAssetDocuments(_tracker, _channel, null, null);
+        var first = documents.OpenProjectSettings(path)!;
+        ProjectSettingsCommands.Set(first, "Change Version", settings => settings with { Version = "9.9.9" }).Do();
+        Assert.Single(_tracker.DirtyAssets);
+
+        documents.Close(_files.Full("Assets/Settings"));
+        Assert.Empty(_tracker.DirtyAssets);
+        var second = documents.OpenProjectSettings(path)!;
+
+        Assert.NotSame(first, second);
+        Assert.Equal("0.1.0", second.Settings.Version);
+        Assert.Same(second, documents.OpenProjectSettings(path));
+
+        documents.Close(path);
+        File.WriteAllText(path, "--- !u!129 &1\nPlayerSettings:\n  companyName: {a: 1}\n");
+        Assert.Null(documents.OpenProjectSettings(path));
+    }
+
+    [Fact]
     public void PhysicsMaterialIsDirtyUntilSavedAndIsReadAgainAfterClose()
     {
         var path = _files.Full("Assets/Ice.physicMaterial");

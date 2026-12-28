@@ -244,9 +244,11 @@
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />
+    <ClCompile Include="Core\ExitedProcessFoldersTests.cpp" />
     <ClCompile Include="Core\CoreStringTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreAllocationCountingTests.cpp" />
+    <ClCompile Include="Core\AtomicFileTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\InputCollectorTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />
@@ -283,6 +285,7 @@
     <ClCompile Include="Asset\BuildSceneListFileTests.cpp" />
     <ClCompile Include="Asset\InputManagerFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsManagerFileTests.cpp" />
+    <ClCompile Include="Asset\ProjectSettingsFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsMaterialFileTests.cpp" />
     <ClCompile Include="Asset\AnimatorControllerFileTests.cpp" />
     <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
@@ -323,6 +326,7 @@
     <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />
     <ClCompile Include="EditorLink\NodeTreeServiceTests.cpp" />
     <ClCompile Include="EditorLink\AudioPreviewServiceTests.cpp" />
+    <ClCompile Include="EditorLink\PlayerPrefsCommandsTests.cpp" />
     <ClCompile Include="EditorLink\ViewOptionsTests.cpp" />
     <ClCompile Include="EditorLink\PickingTests.cpp" />
     <ClCompile Include="EditorLink\GizmoControllerTests.cpp" />
@@ -358,6 +362,10 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Runtime\PlayerConfigTests.cpp" />
+    <ClCompile Include="Runtime\PersistentDataTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\App\PersistentData.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\App\PlayerConfig.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
@@ -420,6 +428,9 @@
     <ClCompile Include="Scene\FixedUpdateTests.cpp" />
     <ClCompile Include="Scene\BuildSceneSettingsTests.cpp" />
     <ClCompile Include="Scene\PhysicsSettingsTests.cpp" />
+    <ClCompile Include="Scene\ProjectSettingsTests.cpp" />
+    <ClCompile Include="Scene\ApplicationTests.cpp" />
+    <ClCompile Include="Scene\PlayerPrefsTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
     <ClCompile Include="Scene\InputTests.cpp" />
     <ClCompile Include="Scene\GamepadInputTests.cpp" />
@@ -594,6 +605,9 @@
     <ClInclude Include="Common\BurleyReference.h" />
     <ClInclude Include="Common\TexturedQuadRenderer.h" />
     <ClInclude Include="Common\TemporaryDirectory.h" />
+    <ClInclude Include="Common\PersistentDataGuard.h" />
+    <ClInclude Include="Common\PlayerPrefsGuard.h" />
+    <ClInclude Include="Common\HeldFile.h" />
     <ClInclude Include="Common\LoopbackServer.h" />
     <ClInclude Include="Common\ProtocolSamples.h" />
     <ClInclude Include="Common\TestFiles.h" />

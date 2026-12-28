@@ -110,7 +110,9 @@ public sealed class OpenProjectIntegrationTests : IDisposable
             SpinWait.SpinUntil(() => editor.MainWindow.Title.StartsWith("Marker", StringComparison.Ordinal), s_wait),
             $"シーンが開いていない: {editor.MainWindow.Title}");
         var runtime = ChildProcesses.WaitForSingle(editor.ProcessId, "Runtime.exe", s_wait);
-        Assert.Contains($"--project-dir \"{_project}\"", CommandLineOf(runtime));
+        var commandLine = CommandLineOf(runtime);
+        Assert.Contains($"--project-dir \"{_project}\"", commandLine);
+        Assert.Contains("--persistent-data-dir", commandLine);
         editor.CloseNormally();
     }
 

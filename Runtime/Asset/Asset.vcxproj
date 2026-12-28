@@ -182,6 +182,7 @@
     <ClCompile Include="BuildSceneListFile.cpp" />
     <ClCompile Include="InputManagerFile.cpp" />
     <ClCompile Include="PhysicsManagerFile.cpp" />
+    <ClCompile Include="ProjectSettingsFile.cpp" />
     <ClCompile Include="PhysicsMaterialFile.cpp" />
     <ClCompile Include="AnimatorControllerFile.cpp" />
     <ClCompile Include="YamlDocuments.cpp" />
@@ -217,6 +218,7 @@
     <ClInclude Include="BuildSceneListFile.h" />
     <ClInclude Include="InputManagerFile.h" />
     <ClInclude Include="PhysicsManagerFile.h" />
+    <ClInclude Include="ProjectSettingsFile.h" />
     <ClInclude Include="PhysicsMaterialFile.h" />
     <ClInclude Include="AnimatorControllerFile.h" />
     <ClInclude Include="YamlDocuments.h" />

@@ -26,7 +26,7 @@ public sealed class MainMenuViewModelTests
 
         var create = Assert.Single(assets.Children);
         Assert.Equal("Create", create.Header);
-        Assert.Equal(["Scene", "Volume Profile", "Material", "Script", "Input Manager", "Physics Manager", "Physics Material", "Animator Controller", "Editor Build Settings"], create.Children.Select(item => item.Header));
+        Assert.Equal(["Scene", "Volume Profile", "Material", "Script", "Input Manager", "Physics Manager", "Physics Material", "Animator Controller", "Project Settings", "Editor Build Settings"], create.Children.Select(item => item.Header));
         Assert.Equal(["Component", "System"], create.Children.Single(item => item.Header == "Script").Children.Select(item => item.Header));
     }
 
@@ -37,7 +37,7 @@ public sealed class MainMenuViewModelTests
 
         var create = Assert.Single(assets.Children);
         var leaves = create.Children.SelectMany(item => item.Children.Count == 0 ? [item] : item.Children).ToList();
-        Assert.Equal(10, leaves.Count);
+        Assert.Equal(11, leaves.Count);
         Assert.All(leaves, leaf =>
         {
             Assert.NotNull(leaf.Command);
@@ -72,6 +72,18 @@ public sealed class MainMenuViewModelTests
 
         Assert.Equal(["New Scene", "Open Scene", "Save", "Save As", "Exit"], file.Children.Select(item => item.Header));
         Assert.Equal(["Ctrl+N", "Ctrl+O", "Ctrl+S", "Ctrl+Shift+S", ""], file.Children.Select(item => item.InputGestureText));
+    }
+
+    [Fact]
+    public void EditMenu_EndsWithClearAllPlayerPrefs()
+    {
+        var commands = new FakeShellCommands();
+        var edit = MainMenuViewModel.Create(commands, FakeShellCommands.SamplePanels).Items.Single(item => item.Header == "Edit");
+
+        var last = edit.Children[^1];
+        Assert.Equal("Clear All PlayerPrefs", last.Header);
+        last.Command!.Execute(null);
+        Assert.Equal(["ClearAllPlayerPrefs"], commands.Calls);
     }
 
     [Fact]

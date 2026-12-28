@@ -75,6 +75,10 @@ namespace SDEngine::App
         {
             static_cast<void>(this->build_scenes_reloader->Update(this->build_scenes));
         }
+        if (this->persistent_data_reloader)
+        {
+            this->persistent_data_reloader->Update();
+        }
     }
 
     void ReloadDefaultVolumeProfile(SceneSource& scene)
@@ -196,6 +200,9 @@ namespace SDEngine::App
                 LogWarning(std::format("書き出すシーンの一覧の監視を始められない（変更を読み直さない）: {}",
                                        DescribeHresult(reloader.error())));
             }
+
+            scene.persistent_data_reloader =
+                CreatePersistentDataReloader(options, *scene.project_directory, FindPersistentDataRoot());
         }
         // プロジェクトが無いときは、読む元が空のままなので、どのシーンも引けない。
         Scene::SceneManagerSources sources;

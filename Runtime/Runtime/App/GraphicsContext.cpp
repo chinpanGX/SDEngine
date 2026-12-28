@@ -20,14 +20,15 @@ namespace SDEngine::App
 
     Result<std::unique_ptr<GraphicsContext>, int32_t> GraphicsContext::Create(const CommandLineOptions& options,
                                                                               SceneSource& scene,
-                                                                              EditorConnection& connection)
+                                                                              EditorConnection& connection,
+                                                                              std::string_view window_title)
     {
         auto created = std::make_unique<GraphicsContext>();
         GraphicsContext& graphics = *created;
 
         // 窓、Device、SwapChain。
         connection.embedded = connection.editor != nullptr && !options.no_embed;
-        auto created_window = Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT, !connection.embedded);
+        auto created_window = Window::Create(window_title, WINDOW_WIDTH, WINDOW_HEIGHT, !connection.embedded);
         if (!created_window)
         {
             LogError(std::format("ウィンドウを作れない: {}", DescribeHresult(created_window.error())));

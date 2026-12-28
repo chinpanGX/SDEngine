@@ -7,12 +7,14 @@
 #include <nlohmann/json.hpp>
 
 #include "AnimatorControllerTestHelpers.h"
+#include "Common/PlayerPrefsGuard.h"
 #include "Core/Guid.h"
 #include "Core/Reflection/TypeRegistry.h"
 #include "Scene/Animation/AnimatorControl.h"
 #include "Scene/AudioTestHelpers.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/EntityInfo.h"
+#include "Scene/PlayerPrefs.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SceneWriter.h"
@@ -169,4 +171,22 @@ TEST_CASE("ScriptRegistration: the fixture plays a one shot from the DLL")
     fixture.Run(3);
     CHECK(SDEngine::Tests::Near(fixture.LastPair().left, expected));
     CHECK(SDEngine::Tests::Near(fixture.LastPair().right, expected));
+}
+
+TEST_CASE("ScriptRegistration: the fixture writes PlayerPrefs from the DLL")
+{
+    const SDEngine::Tests::PlayerPrefsGuard guard;
+    REQUIRE(LoadScriptFixture());
+    SDEngine::Scene::Scene scene;
+    const auto entity = scene.CreateEntity(*SDEngine::Guid::Parse("00000000000000000000000000000001"));
+    REQUIRE(entity.has_value());
+    entity->Add(SDEngine::Scene::EntityInfo{.name = "FixturePlayerPrefs"});
+    const auto fixture_desc = SDEngine::Scene::SystemRegistry::Get().Find("FixtureSystem");
+    REQUIRE(fixture_desc.has_value());
+    const auto fixture = fixture_desc->get().factory();
+    SDEngine::Scene::SystemContext context{scene, SDEngine::Scene::FrameTime{0.1f, 0}};
+
+    fixture->Update(context);
+
+    CHECK(SDEngine::Scene::PlayerPrefs::GetInt("Fixture") == 7);
 }

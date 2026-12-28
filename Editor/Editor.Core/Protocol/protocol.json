@@ -1,5 +1,5 @@
 {
-  "protocolHash": "bede94f1a2c4d360",
+  "protocolHash": "edb00458b59f027f",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -515,6 +515,11 @@
       "fields": [],
       "kind": "cmd",
       "type": "CapturePix"
+    },
+    {
+      "fields": [],
+      "kind": "cmd",
+      "type": "ClearPlayerPrefs"
     },
     {
       "fields": [

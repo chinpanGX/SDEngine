@@ -62,7 +62,7 @@ public sealed class MetaFile
             [".volumeprofile"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(11400000))]),
             [".mat"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(2100000))]),
             [".renderpipeline"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(11400000))]),
-            // .asset は入力と物理の設定だけで、主のオブジェクトは Unity の InputManager、PhysicsManager と同じ &1。
+            // .asset はプロジェクトの設定（入力、物理、書き出すシーンの一覧、会社名と製品名）だけで、主のオブジェクトは Unity の InputManager などと同じ &1。
             [".asset"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(1))]),
             [".physicMaterial"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(PhysicsMaterialSerializer.MainFileId))]),
             [".controller"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(AnimatorControllerSerializer.ControllerFileId))]),

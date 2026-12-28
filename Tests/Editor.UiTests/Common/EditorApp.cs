@@ -270,7 +270,8 @@ public sealed class EditorApp : IDisposable
 
     private static EditorApp LaunchWithArguments(string[] arguments, TimeSpan? windowTimeout = null)
     {
-        return Attach(StartProcess(arguments), windowTimeout ?? LaunchTimeout);
+        string[] dataArguments = [.. RuntimeExe.DataArguments.SelectMany(argument => new[] { "--runtime-arg", argument })];
+        return Attach(StartProcess([.. arguments, .. dataArguments]), windowTimeout ?? LaunchTimeout);
     }
 
     /// <summary>

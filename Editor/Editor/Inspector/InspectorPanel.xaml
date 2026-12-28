@@ -10,6 +10,7 @@
              xmlns:physics="clr-namespace:SDEngine.Editor.Inspector.PhysicsManager"
              xmlns:physicsMaterial="clr-namespace:SDEngine.Editor.Inspector.PhysicsMaterial"
              xmlns:buildSettings="clr-namespace:SDEngine.Editor.Inspector.EditorBuildSettings"
+             xmlns:projectSettings="clr-namespace:SDEngine.Editor.Inspector.ProjectSettings"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:InspectorPanelViewModel}"
@@ -29,6 +30,7 @@
                 <physics:PhysicsManagerInspectorView />
                 <physicsMaterial:PhysicsMaterialInspectorView />
                 <buildSettings:EditorBuildSettingsInspectorView />
+                <projectSettings:ProjectSettingsInspectorView />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         </ResourceDictionary>

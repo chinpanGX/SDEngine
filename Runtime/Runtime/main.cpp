@@ -13,6 +13,7 @@
 #include "Core/TerminateHandler.h"
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/HeadlessRun.h"
+#include "Runtime/App/PersistentData.h"
 #include "Runtime/App/PlayerConfig.h"
 #include "Runtime/App/PrintEnvironment.h"
 #include "Runtime/App/ProtocolEmitter.h"
@@ -58,6 +59,8 @@ int main(int argc, char** argv)
         // リポジトリの Assets/ やシェーダを読まないようにするため。
         const auto player_directory =
             SDEngine::App::ApplyPlayerDirectory(*options, SDEngine::App::GetExecutableDirectory());
+        // スクリプトは、DLL を読んだときから保存のフォルダを使える。
+        const SDEngine::App::PersistentDataScope persistent_data(*options);
         // スクリプトの DLL は、読んだときにコンポーネントとシステムを登録する。どの実行の種類でも
         // システムの順番を作る前に済むよう、振り分けの前に読む。シーンを動かさない種類では読まない。
         // スクリプトの型の書き出しは、シーンを動かさないが、DLL の登録を書くので読む。

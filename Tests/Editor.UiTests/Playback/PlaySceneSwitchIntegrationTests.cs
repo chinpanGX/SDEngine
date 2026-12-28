@@ -142,7 +142,7 @@ public sealed class PlaySceneSwitchIntegrationTests
             Scene.SetFilePath(Path.Combine(scenes, "A.scene"));
 
             string[] arguments = windowed
-                ? ["--project-dir", _project.Path, "--debug-layer"]
+                ? ["--project-dir", _project.Path, "--debug-layer", .. RuntimeExe.DataArguments]
                 : ["--null-render", "--project-dir", _project.Path];
             _manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, arguments);
             Session = new SyncSession(

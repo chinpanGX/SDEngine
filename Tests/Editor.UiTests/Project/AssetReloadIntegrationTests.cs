@@ -168,7 +168,7 @@ public sealed class AssetReloadIntegrationTests
 
         var schema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(
             BuildOutput.RepositoryRoot, "Editor", "Editor.Core", "Protocol", "schema.json")));
-        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--project-dir", project.Root);
+        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--project-dir", project.Root, .. RuntimeExe.DataArguments]);
         using var session = new SyncSession(manager.Channel, new SceneDocument(), schema, null, TimeProvider.System);
         manager.AttachSync(session);
         using var router = new RuntimeEventRouter(session);
@@ -224,7 +224,7 @@ public sealed class AssetReloadIntegrationTests
         var schema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(
             BuildOutput.RepositoryRoot, "Editor", "Editor.Core", "Protocol", "schema.json")));
         using var manager = RuntimeConnectionManager.CreateForRealRuntime(
-            RuntimeExe.Path, "--project-dir", project.Root, "--shader-dir", shaderDirectory);
+            RuntimeExe.Path, ["--project-dir", project.Root, "--shader-dir", shaderDirectory, .. RuntimeExe.DataArguments]);
         using var session = new SyncSession(manager.Channel, new SceneDocument(), schema, null, TimeProvider.System);
         manager.AttachSync(session);
         var recompiled = new System.Collections.Concurrent.ConcurrentQueue<DateTime>();

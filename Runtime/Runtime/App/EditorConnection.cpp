@@ -45,6 +45,7 @@
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/FrameCaptureService.h"
 #include "EditorLink/PixCaptureService.h"
+#include "EditorLink/PlayerPrefsCommands.h"
 #include "EditorLink/NodeTreeService.h"
 #include "EditorLink/GizmoController.h"
 #include "EditorLink/Picking.h"
@@ -121,6 +122,7 @@ namespace SDEngine::App
     {
         editor_lifetime.NoteMessage(envelope);
         SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
+        SDEngine::EditorLink::HandlePlayerPrefsMessage(envelope);
         // 選択（SetSelection）は、選択アウトラインの対象として、描画データの取り出しに渡す。
         if (envelope.kind == SDEngine::EditorLink::MessageKind::Command &&
             envelope.type == SDEngine::EditorLink::SetSelection::TYPE_NAME)

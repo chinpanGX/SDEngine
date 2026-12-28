@@ -428,8 +428,9 @@ rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stop
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime
 >> "%LOG%" echo ===== L1 Runtime.exe startup =====
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --frames 3 --debug-layer >> "%LOG%" 2>&1
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --frames 3 --debug-layer --persistent-data-dir "%BUILD%\persistent-data" >> "%LOG%" 2>&1
 call :record "L1 Runtime.exe draws 3 frames with no Debug Layer errors or warnings"
+if exist "%BUILD%\persistent-data" rmdir /s /q "%BUILD%\persistent-data"
 rem Demo v1 run through one day (FR-DEMO-01): no NaN/Inf, 0 < mean luminance < 1, flicker within tolerance, bones move.
 >> "%LOG%" echo ===== L2 demo run =====
 call :stamp

@@ -189,6 +189,7 @@ TEST_CASE("CommandLine table: every process argument stores its value")
              return o.run_tests == SDEngine::ScriptTestMode::Play && o.test_results_path == "r" &&
                     o.test_filter == "Foo";
          }},
+        {{"--persistent-data-dir", "a"}, [](const Options& o) { return o.persistent_data_dir == "a"; }},
     });
 }
 
@@ -247,6 +248,7 @@ TEST_CASE("CommandLine table: a missing value names the argument")
         "--run-tests",
         "--test-results",
         "--test-filter",
+        "--persistent-data-dir",
     };
     for (const std::string_view name : names)
     {

@@ -4,6 +4,7 @@
 #include "Core/Assert.h"
 #include "Core/TaskScheduler.h"
 #include "Scene/Physics/PhysicsScene.h"
+#include "Scene/PlayerPrefs.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneManager.h"
 
@@ -69,6 +70,11 @@ namespace SDEngine::Scene
 
     void SystemRunner::Run(Scene& scene, FrameAdvance advance, float raw_delta_seconds, PlayInput* play_input)
     {
+        // シーンの切り替えと新しい再生が値を使うより前に、前の再生の値を書く。
+        if (advance.restarts_play)
+        {
+            ReleasePlayerPrefs();
+        }
         // コマ送りの 1 フレームは、実際の経過時間ではなく固定の時間を渡す（止めていた時間で結果が変わらないように）。
         // 時計を進める前に切り替える。待っているタスクの再開と Initialization が、新しいシーンで動くようにするため。
         if (this->scene_manager != nullptr)

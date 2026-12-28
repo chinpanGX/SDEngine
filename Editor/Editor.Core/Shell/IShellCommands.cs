@@ -39,6 +39,9 @@ public interface IShellCommands
     /// <summary>選択中のエンティティの名前を変える。</summary>
     ICommand Rename { get; }
 
+    /// <summary>PlayerPrefs の値を、確認のあとですべて消す。</summary>
+    ICommand ClearAllPlayerPrefs { get; }
+
     /// <summary>Rendering Debugger を別ウィンドウで開く。</summary>
     ICommand OpenRenderingDebugger { get; }
 
@@ -73,6 +76,8 @@ public class UnavailableShellCommands : IShellCommands
     public virtual ICommand Delete { get; } = Unavailable();
 
     public virtual ICommand Rename { get; } = Unavailable();
+
+    public virtual ICommand ClearAllPlayerPrefs { get; } = Unavailable();
 
     public virtual ICommand OpenRenderingDebugger { get; } = Unavailable();
 

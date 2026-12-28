@@ -125,6 +125,14 @@ public static partial class CliApp
             ["add"] = new("Add an empty axis at the end", "[<asset>]", 0, new Dictionary<string, bool> { ["name"] = true }, InputVerbs.Add),
             ["remove"] = new("Remove an axis", "[<asset>] <axis-index>", 1, s_noOptions, InputVerbs.Remove),
         },
+        ["projectsettings"] = new(StringComparer.Ordinal)
+        {
+            ["create"] = new("Create the project settings asset (company name, product name, version) with its .meta (always Assets/Settings/ProjectSettings.asset)",
+                "<folder>", 1, s_noOptions, ProjectSettingsVerbs.Create),
+            ["list"] = new("List the company name, the product name and the version", "[<asset>]", 0, s_noOptions, ProjectSettingsVerbs.List),
+            ["set"] = new("Set a project setting. field: companyName, productName or bundleVersion. An empty value writes the default",
+                "[<asset>] <field> <value>", 2, s_noOptions, ProjectSettingsVerbs.Set),
+        },
         ["animator"] = new(StringComparer.Ordinal)
         {
             ["create"] = new("Create an empty Animator Controller (.controller) with its .meta in a folder",
@@ -188,6 +196,7 @@ public static partial class CliApp
             // 次の 3 つは Volume Profile の文書が投げる（読めない、型情報と合わない値、無いオーバーライドかパラメータ）。
             or VolumeProfileException or ArgumentException or KeyNotFoundException
             or RenderPipelineAssetException or InputManagerAssetException or EditorBuildSettingsException
+            or ProjectSettingsException
             or AnimatorControllerException or AnimatorControllerEditException)
         {
             error.Write(OneLine(e.Message) + "\n");

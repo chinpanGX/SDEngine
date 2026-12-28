@@ -31,7 +31,7 @@ public sealed class PlayFrameCaptureUiTests
         new SceneSerializer(schema).Load(Path.Combine(BuildOutput.DemoProject, "Assets", "VisualTests", "sample", "no_effect.off.scene"), scene);
 
         using var parent = TestParentWindow.Create();
-        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
+        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", .. RuntimeExe.DataArguments]);
         using var session = new SyncSession(manager.Channel, scene, schema, null, TimeProvider.System);
         manager.AttachSync(session);
         using var router = new RuntimeEventRouter(session);

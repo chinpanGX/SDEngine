@@ -12,6 +12,7 @@ using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Inspector.Material;
+using SDEngine.Editor.Core.Inspector.ProjectSettings;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Console;
@@ -122,7 +123,10 @@ public partial class MainWindow : Window
             path => assets.Documents.OpenEditorBuildSettings(assets.FullPath(path)),
             path => assets.Database is { } audioDatabase && audioDatabase.TryGetGuid(path, out var audioGuid)
                 ? new AudioClipInspectorViewModel(path, audioGuid.ToString(), connection.Channel, queries)
-                : null, _runtime.UiDrivenRects);
+                : null, _runtime.UiDrivenRects,
+            path => projectRoot is not null && assets.Documents.OpenProjectSettings(assets.FullPath(path)) is { } projectSettings
+                ? new ProjectSettingsInspectorViewModel(projectSettings, UndoStack, projectRoot)
+                : null);
         // モデルと Prefab のドロップは、Inspector のあとにつなぐ。問い合わせの答えを待つ側は、あとから UI スレッドに
         // 戻って続くので、問い合わせの窓口を Inspector より先に作っても、動きは変わらない。
         var modelDrop = assets.Database is { } database && assets.PathOfGuid is { } pathOfGuid
@@ -164,6 +168,8 @@ public partial class MainWindow : Window
         _hierarchy.ModelDrop = modelDrop?.CreateHierarchyDrop();
         // Edit メニューの Duplicate、Delete、Rename は、Hierarchy のコマンドにつなぐ。
         shellCommands.AttachHierarchy(_hierarchy.Commands!);
+        shellCommands.AttachPlayerPrefs(new ClearPlayerPrefsCommand(
+            connection, projectRoot, PersistentDataPath.FindLocalLow(), new MessageBoxClearPlayerPrefsPrompt(this), logs).Command);
         // Unity 互換のショートカット 11 個:ランタイムの子ウィンドウが受けた Shortcut と、WPF のキー入力（Hierarchy などにフォーカスがあるとき）が、同じ表を通る。
         // 行き先（Undo、Save、Duplicate など）は、メニューと同じコマンド。表は、行き先がそろったここで作る。
         _shortcuts = ShortcutMap.Create(viewModel.Tools, shellCommands, new FocusSelectionCommand(Selection, connection.Channel));

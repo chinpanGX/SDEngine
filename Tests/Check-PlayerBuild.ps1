@@ -17,6 +17,10 @@ $FOUND_AUDIO = 'PlayerCheckSystem found audio clip'
 $AUDIO_GUID = '7a1c3e5f9b2d4f608a1c3e5f9b2d4f60'
 # 音を読めなかったときに、Runtime.exe が出すエラーの頭。
 $AUDIO_LOAD_ERROR = '音を読めない'
+$PRODUCT_NAME = 'プレイヤー確認'
+# PlayerCheckSystem が GetPersistentDataPath の値を書く行と、Runtime.exe が保存のフォルダを決めたときに書く行。
+$DATA_PATH = 'PlayerCheckSystem data path '
+$CHOSEN_DATA_PATH = '保存のフォルダ: '
 $SWITCHED = 'シーンを切り替えたので、描画の履歴を捨てた: Assets/Scenes/switch_to.scene'
 
 $BinDir = (Resolve-Path $BinDir).Path
@@ -90,7 +94,8 @@ function Set-StartScene([string]$Scene) {
     Set-PlayerJson (@{ startScene = $Scene } | ConvertTo-Json -Compress)
 }
 
-function Start-Player([string]$Name, [string[]]$Arguments, [string]$Exe = $runtime) {
+# Data は保存のフォルダ。利用者の本物のセーブデータに触らないよう、一時フォルダを既定にする。空なら渡さない。
+function Start-Player([string]$Name, [string[]]$Arguments, [string]$Exe = $runtime, [string]$Data = (Join-Path $root "data\$Name")) {
     $parameters = @{
         FilePath               = $Exe
         PassThru               = $true
@@ -99,7 +104,9 @@ function Start-Player([string]$Name, [string[]]$Arguments, [string]$Exe = $runti
         RedirectStandardOutput = (Join-Path $logs "$Name.out")
         RedirectStandardError  = (Join-Path $logs "$Name.err")
     }
-    if ($Arguments) { $parameters.ArgumentList = $Arguments }
+    $all = @($Arguments | Where-Object { $_ })
+    if ($Data) { $all += '--persistent-data-dir', "`"$Data`"" }
+    if ($all.Count -gt 0) { $parameters.ArgumentList = $all }
     $script:process = Start-Process @parameters
 }
 
@@ -128,8 +135,9 @@ function Assert-HasLine([string]$Name, [string[]]$Lines, [string]$Text) {
 }
 
 # Runtime.exe を終わりまで動かし、終了コードを確かめて、ログの行を返す。
-function Invoke-Player([string]$Name, [int]$ExpectedExitCode, [string[]]$Arguments = @('--frames', '30'), [string]$Exe = $runtime) {
-    Start-Player $Name $Arguments $Exe
+function Invoke-Player([string]$Name, [int]$ExpectedExitCode, [string[]]$Arguments = @('--frames', '30'), [string]$Exe = $runtime,
+    [string]$Data = (Join-Path $root "data\$Name")) {
+    Start-Player $Name $Arguments $Exe $Data
     if (-not $script:process.WaitForExit($TIMEOUT_SECONDS * 1000)) {
         throw "${Name}: Runtime.exe が $TIMEOUT_SECONDS 秒で終わらない"
     }
@@ -166,6 +174,17 @@ function Assert-PathInPackage([string]$Name, [string[]]$Lines, [string]$Prefix) 
     }
 }
 
+# Prefix のあとに書かれたパス。行は 1 つだけのはず。区切りは / にそろえる。
+function Get-LoggedPath([string]$Name, [string[]]$Lines, [string]$Prefix) {
+    Assert-LineCount $Name $Lines $Prefix 1
+    $line = @($Lines | Where-Object { $_.Contains($Prefix) })[0]
+    $line.Substring($line.IndexOf($Prefix) + $Prefix.Length).Replace('\', '/')
+}
+
+# この確かめが、利用者の本物の保存のフォルダを作らないかを見る場所。
+$realDataFolders = '確認会社', 'DefaultCompany\package' | ForEach-Object { Join-Path $env:USERPROFILE "AppData\LocalLow\$_" }
+$existingDataFolders = @($realDataFolders | Where-Object { Test-Path -LiteralPath $_ })
+
 try {
     New-Item -ItemType Directory -Force (Join-Path $project 'Assets\Scenes'), (Join-Path $project 'Assets\Scripts'),
         (Join-Path $project 'Assets\Tests'), (Join-Path $project 'Assets\Settings'), $logs, $other | Out-Null
@@ -174,6 +193,11 @@ try {
     $settings = Join-Path $project 'Assets\Settings'
     Copy-Item (Join-Path $PSScriptRoot '..\Samples\Demo\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
     Copy-Item (Join-Path $PSScriptRoot 'Data\PhysicsManager\known.asset') (Join-Path $settings 'PhysicsManager.asset')
+    # 会社名、製品名、版。build player が player.json に写し、窓の題名に製品名が出る。
+    Invoke-Cli projectsettings create Assets/Settings | Out-Null
+    Invoke-Cli projectsettings set companyName '確認会社' | Out-Null
+    Invoke-Cli projectsettings set productName $PRODUCT_NAME | Out-Null
+    Invoke-Cli projectsettings set bundleVersion '1.2.3' | Out-Null
 
     # 音のファイル。一式に入ることと、プレイヤーが GUID から読めることを確かめる。
     $audio = Join-Path $project 'Assets\Audio'
@@ -218,11 +242,14 @@ try {
 #include "Core/Guid.h"
 #include "Core/Log.h"
 #include "Core/Reflection/ValueTypes.h"
+#include "Core/StringConversion.h"
 #include "Scene/Animation/AnimationProvider.h"
+#include "Scene/Application.h"
 #include "Scene/Audio/AudioClipProvider.h"
 #include "Scene/Input.h"
 #include "Scene/KeyCode.h"
 #include "Scene/NamedFieldAccess.h"
+#include "Scene/PlayerPrefs.h"
 #include "Scene/System.h"
 #include "Scene/UI/ScrollRectState.h"
 #include "Scene/UI/UiContentProvider.h"
@@ -246,6 +273,12 @@ namespace PlayerCheck
                         SDEngine::Scene::FindFirstWithComponent(context.scene, "MeshRenderer", this->stack))
                 {
                     SDEngine::LogInfo("PlayerCheckSystem found mesh");
+                    SDEngine::LogInfo(std::format(
+                        "PlayerCheckSystem data path {}",
+                        SDEngine::ToUtf8(SDEngine::Scene::Application::GetPersistentDataPath().generic_wstring())));
+                    const int32_t launches = SDEngine::Scene::PlayerPrefs::GetInt("Launches") + 1;
+                    SDEngine::Scene::PlayerPrefs::SetInt("Launches", launches);
+                    SDEngine::LogInfo(std::format("PlayerCheckSystem launches {}", launches));
                     this->found_mesh = true;
                     // Scroll Rect が無いので、書けずに (0, 0) が返る。DLL からリンクできることを見る。
                     if (!SDEngine::Scene::SetScrollPosition(*mesh, {1.0f, 1.0f}) &&
@@ -399,7 +432,8 @@ namespace PlayerCheckTests
     Assert-PackageContents
     # あとの確かめが player.json を書き換えるので、build player が書いた中身を控える。
     $playerConfig = Get-Content (Join-Path $package 'player.json') -Raw | ConvertFrom-Json
-    if ($playerConfig.startScene -cne 'Assets/Scenes/main.scene' -or ($playerConfig.scenes -join ', ') -cne ($listed -join ', ')) {
+    if ($playerConfig.startScene -cne 'Assets/Scenes/main.scene' -or ($playerConfig.scenes -join ', ') -cne ($listed -join ', ') -or
+        $playerConfig.companyName -cne '確認会社' -or $playerConfig.productName -cne $PRODUCT_NAME -or $playerConfig.version -cne '1.2.3') {
         throw "player.json の中身が違う: $($playerConfig | ConvertTo-Json -Compress)"
     }
     # 開発機では、元のフォルダの Resources/ を読むので、写し漏れは起動だけでは見つからない。
@@ -434,11 +468,44 @@ namespace PlayerCheckTests
     Assert-PathInPackage 'main' $lines 'シェーダのフォルダ: '
     Assert-LineCount 'main' $lines $KNOWN_PHYSICS 1
     Assert-PathInPackage 'main' $lines '物理の設定: '
+    $mainData = Join-Path $root 'data\main'
+    $dataPath = Get-LoggedPath 'main' $lines $DATA_PATH
+    if ($dataPath -ine $mainData.Replace('\', '/')) { throw "main: 保存のフォルダが $dataPath（期待は $mainData）" }
+    if (-not (Test-Path -LiteralPath $mainData -PathType Container)) { throw "main: 保存のフォルダができていない: $mainData" }
 
     $lines = Invoke-Player 'project-dir' 0 @('--frames', '30', '--project-dir', $other)
     Assert-LineCount 'project-dir' $lines $LOADED 1
     Assert-LineCount 'project-dir' $lines 'プレイヤーでは --project-dir を使わない' 1
     Assert-PathInPackage 'project-dir' $lines 'GUID の表: '
+
+    # 窓の題名。player.json を書き換える前に、build player が書いた製品名で見る。
+    Start-Player 'title' @()
+    # 最初のシーンを読んだログは窓を作る前に出るので、システムのログを待つ。
+    Wait-PlayerLog 'title' 'PlayerCheckSystem found mesh'
+    $process.Refresh()
+    if ($process.MainWindowTitle -cne $PRODUCT_NAME) {
+        throw "title: 窓の題名が「$($process.MainWindowTitle)」（期待は「$PRODUCT_NAME」）"
+    }
+    [SDEngineCheck.PlayerWindow]::PostMessageW($process.MainWindowHandle, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    if (-not $process.WaitForExit($TIMEOUT_SECONDS * 1000)) { throw "title: 窓を閉じても、$TIMEOUT_SECONDS 秒で終わらない" }
+    if ($process.ExitCode -ne 0) {
+        throw "title: 終了コードが $($process.ExitCode)（最後の行: $((Get-PlayerLog 'title' | Select-Object -Last 5) -join ' / ')）"
+    }
+
+    # 同じ保存のフォルダで 2 回起動する。Save を呼ばずに閉じても、値が残る。
+    $prefsData = Join-Path $root 'data\prefs'
+    $lines = Invoke-Player 'prefs-first' 0 -Data $prefsData
+    Assert-LineCount 'prefs-first' $lines 'PlayerCheckSystem launches 1' 1
+    $lines = Invoke-Player 'prefs-second' 0 -Data $prefsData
+    Assert-LineCount 'prefs-second' $lines 'PlayerCheckSystem launches 2' 1
+
+    # 引数の無いゲームの保存のフォルダ。シーンを読めずに終わるので、スクリプトは動かず、本物のフォルダはできない。
+    $playerConfig.startScene = 'Assets/Scenes/none.scene'
+    Set-PlayerJson ($playerConfig | ConvertTo-Json -Compress)
+    $playerDataPath = Get-LoggedPath 'data-path' (Invoke-Player 'data-path' 2 -Data '') $CHOSEN_DATA_PATH
+    if (-not $playerDataPath.EndsWith("/AppData/LocalLow/確認会社/$PRODUCT_NAME")) {
+        throw "data-path: 保存のフォルダが違う: $playerDataPath"
+    }
 
     Set-StartScene 'Assets/Scenes/nocamera.scene'
     $lines = Invoke-Player 'nocamera' 0
@@ -519,7 +586,11 @@ namespace PlayerCheckTests
     $headless = @('--project-dir', "`"$project`"", '--fixed-delta', '0.02', '--resolution', '128x128', '--debug-layer')
     $switchFrom = "`"$(Join-Path $project 'Assets\Scenes\switch_from.scene')`""
     $switchTo = "`"$(Join-Path $project 'Assets\Scenes\switch_to.scene')`""
-    Invoke-Player 'switch-fresh' 0 (@('--scene', $switchTo, '--frames', '1', '--capture', "`"$fresh`"") + $headless) $devRuntime | Out-Null
+    $lines = Invoke-Player 'switch-fresh' 0 (@('--scene', $switchTo, '--frames', '1', '--capture', "`"$fresh`"") + $headless) $devRuntime -Data ''
+    # --scene の起動は一時のフォルダを使い、終わると消す。
+    $dataPath = Get-LoggedPath 'switch-fresh' $lines $DATA_PATH
+    if (-not $dataPath.EndsWith("/SDEngine/PersistentData/$($process.Id)")) { throw "switch-fresh: 一時の保存のフォルダでない: $dataPath" }
+    if (Test-Path -LiteralPath $dataPath) { throw "switch-fresh: 一時の保存のフォルダが残っている: $dataPath" }
     $lines = Invoke-Player 'switch-headless' 0 (@('--scene', $switchFrom, '--frames', '2', '--compare', "`"$fresh`"") + $headless) $devRuntime
     Assert-LineCount 'switch-headless' $lines $SWITCHED 1
     # 2 つのシーンの絵が同じなら、上の比べは何も確かめていない。切り替える前の絵は、合わないこと。
@@ -528,14 +599,19 @@ namespace PlayerCheckTests
     # 書き出すシーンの一覧。player.json の無い、開発用の Runtime.exe で見る。一式を作ったあとに置くのは、build player の結果を変えないため。
     $list = Join-Path $project 'Assets\Settings\EditorBuildSettings.asset'
     Copy-Item (Join-Path $PSScriptRoot 'Data\EditorBuildSettings\known.asset') $list
-    Start-Player 'build-scenes' @('--project-dir', "`"$project`"") (Join-Path $BinDir 'Runtime.exe')
+    Start-Player 'build-scenes' @('--project-dir', "`"$project`"") (Join-Path $BinDir 'Runtime.exe') -Data ''
     # GraphicsContext::Create が出す行。このときには、一覧の監視が始まっている。
     Wait-PlayerLog 'build-scenes' 'シェーダのフォルダ: '
     Assert-LineCount 'build-scenes' (Get-PlayerLog 'build-scenes') '（全 5 行、オン 4 行）' 1
+    # エディタの起動は、プロジェクトの設定から、配ったゲームと同じフォルダを決める。
+    $dataPath = Get-LoggedPath 'build-scenes' (Get-PlayerLog 'build-scenes') $CHOSEN_DATA_PATH
+    if ($dataPath -cne $playerDataPath) { throw "build-scenes: 保存のフォルダが配ったゲームと違う: $dataPath と $playerDataPath" }
     $rows = (Get-Content $list -Raw) -replace '(?m)^  - enabled: 1\n    path: "Assets/Scenes/last scene\.scene"\n    guid: \w+\n', ''
     Set-Content -Path "$list.tmp" -Encoding utf8NoBOM -NoNewline -Value $rows
     Move-Item -Force "$list.tmp" $list
     Wait-PlayerLog 'build-scenes' '（全 4 行、オン 3 行）'
+    Invoke-Cli projectsettings set productName '変更後' | Out-Null
+    Wait-PlayerLog 'build-scenes' '/AppData/LocalLow/確認会社/変更後'
     $process.Refresh()
     $window = $process.MainWindowHandle
     if ($window -eq [IntPtr]::Zero) { throw 'build-scenes: Runtime.exe の窓が見つからない' }
@@ -544,6 +620,8 @@ namespace PlayerCheckTests
     if ($process.ExitCode -ne 0) {
         throw "build-scenes: 終了コードが $($process.ExitCode)（最後の行: $((Get-PlayerLog 'build-scenes' | Select-Object -Last 5) -join ' / ')）"
     }
+    $createdDataFolders = @($realDataFolders | Where-Object { $_ -notin $existingDataFolders -and (Test-Path -LiteralPath $_) })
+    if ($createdDataFolders.Count -gt 0) { throw "利用者の本物の保存のフォルダを作った: $($createdDataFolders -join ', ')" }
     Write-Output 'Player build OK'
 }
 catch {

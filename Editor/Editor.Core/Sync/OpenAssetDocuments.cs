@@ -5,7 +5,7 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// 開いている、入力と物理の設定、書き出すシーンの一覧、VRM のマテリアル、Render Pipeline Asset の文書の置き場。ファイルごとに 1 つの文書を持ち、未保存の一覧に載せる。
+/// 開いている、入力と物理の設定、書き出すシーンの一覧、会社名と製品名の設定、VRM のマテリアル、Render Pipeline Asset の文書の置き場。ファイルごとに 1 つの文書を持ち、未保存の一覧に載せる。
 /// パスは、どれも絶対パス。
 /// </summary>
 /// <param name="pipeline">使っている Render Pipeline Asset。最初の登録は、呼ぶ側が済ませておく。</param>
@@ -16,6 +16,7 @@ public sealed class OpenAssetDocuments(
     private readonly Dictionary<string, InputManagerAssetDocument> _inputManagers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PhysicsManagerAssetDocument> _physicsManagers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, EditorBuildSettingsDocument> _editorBuildSettings = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ProjectSettingsDocument> _projectSettings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PhysicsMaterialDocument> _physicsMaterials = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (VrmMaterialOverrides Document, VrmMaterialSyncBridge Bridge)> _vrms = new(StringComparer.OrdinalIgnoreCase);
     private bool _pipelineClosed;
@@ -46,6 +47,12 @@ public sealed class OpenAssetDocuments(
     public EditorBuildSettingsDocument? FindEditorBuildSettings(string fullPath)
     {
         return _editorBuildSettings.GetValueOrDefault(Path.GetFullPath(fullPath));
+    }
+
+    /// <summary>会社名、製品名、版の <c>.asset</c> を開く。決まりは <see cref="OpenInputManager"/> と同じ。</summary>
+    public ProjectSettingsDocument? OpenProjectSettings(string fullPath)
+    {
+        return OpenSettings(_projectSettings, fullPath, ProjectSettingsSerializer.TryReadFile, "プロジェクトの設定");
     }
 
     /// <summary>
@@ -117,6 +124,7 @@ public sealed class OpenAssetDocuments(
         CloseSettings(_inputManagers, root);
         CloseSettings(_physicsManagers, root);
         CloseSettings(_editorBuildSettings, root);
+        CloseSettings(_projectSettings, root);
         CloseSettings(_physicsMaterials, root);
         foreach (var key in _vrms.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
         {
@@ -151,7 +159,7 @@ public sealed class OpenAssetDocuments(
             return document;
         }
         catch (Exception exception) when (exception is InputManagerAssetException or PhysicsManagerAssetException
-            or PhysicsMaterialException or EditorBuildSettingsException or IOException or UnauthorizedAccessException)
+            or PhysicsMaterialException or EditorBuildSettingsException or ProjectSettingsException or IOException or UnauthorizedAccessException)
         {
             Trace.TraceError($"{label}を読めない: {key}: {exception.Message}");
             return null;

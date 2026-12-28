@@ -40,6 +40,7 @@ public sealed class MainMenuViewModel
                 new MenuItemViewModel("Duplicate", commands.Duplicate, "Ctrl+D"),
                 new MenuItemViewModel("Delete", commands.Delete, "Delete"),
                 new MenuItemViewModel("Rename", commands.Rename, "F2"),
+                new MenuItemViewModel("Clear All PlayerPrefs", commands.ClearAllPlayerPrefs),
             ]),
             new MenuItemViewModel("Assets", children:
             [

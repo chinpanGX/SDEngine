@@ -213,6 +213,8 @@ namespace SDEngine
         std::optional<std::filesystem::path> test_results_path;
         // --test-filter <正規表現>。--run-tests と一緒に使う。無ければ、すべてのテスト。
         std::optional<std::string> test_filter;
+        // --persistent-data-dir <フォルダ>。値があれば、どの種類の起動でも保存のフォルダに使い、終わっても消さない。
+        std::optional<std::filesystem::path> persistent_data_dir;
     };
 
     // 設定の名前（起動の引数の名前から "--" を除いたもの。今は
@@ -223,6 +225,10 @@ namespace SDEngine
 
     // 音の装置を使う実行か。自動の検査（--null-render、--capture-lockstep、--test-mode）では、音を出さない。
     [[nodiscard]] bool ShouldOpenAudioDevice(const CommandLineOptions& options);
+
+    // 本物の保存のフォルダを使う起動か。自動テストとヘッドレスの起動では偽。
+    // --persistent-data-dir は見ない。
+    [[nodiscard]] bool ShouldUsePersistentData(const CommandLineOptions& options);
 
     // arguments は、プログラム名を除いた引数。失敗の理由（日本語）を返す。
     [[nodiscard]] Result<CommandLineOptions, std::string> ParseCommandLine(std::span<const std::string_view> arguments);

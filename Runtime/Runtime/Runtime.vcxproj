@@ -126,6 +126,7 @@
     <ClCompile Include="App\ScenePicking.cpp" />
     <ClCompile Include="App\RuntimeApp.cpp" />
     <ClCompile Include="App\PlayerConfig.cpp" />
+    <ClCompile Include="App\PersistentData.cpp" />
     <ClCompile Include="App\SceneSwitchHistory.cpp" />
     <ClCompile Include="App\PlayerAssets.cpp" />
     <ClCompile Include="App\SceneDocumentPatch.cpp" />
@@ -157,6 +158,7 @@
     <ClInclude Include="App\ProtocolEmitter.h" />
     <ClInclude Include="App\RuntimeApp.h" />
     <ClInclude Include="App\PlayerConfig.h" />
+    <ClInclude Include="App\PersistentData.h" />
     <ClInclude Include="App\SceneSwitchHistory.h" />
     <ClInclude Include="App\PlayerAssets.h" />
     <ClInclude Include="App\SceneDocumentPatch.h" />

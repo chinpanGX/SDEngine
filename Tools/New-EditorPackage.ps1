@@ -159,7 +159,10 @@ if (-not $NoSmoke) {
     # 一式の Editor.exe は、プロジェクトの指定が無いと Hub を起動しようとする。メインウィンドウを確かめるため、空のプロジェクトを渡す
     $editorProject = Join-Path ([System.IO.Path]::GetTempPath()) ('editor-package-editor-' + [guid]::NewGuid().ToString('N'))
     $null = New-Item -ItemType Directory -Force -Path (Join-Path $editorProject 'Assets')
-    $proc = Start-Process -FilePath (Join-Path $dest 'Editor.exe') -ArgumentList @('--project', "`"$editorProject`"") -WorkingDirectory $dest -PassThru
+    # エディタが起こす Runtime.exe が、利用者の本物のセーブデータに触らないようにする
+    $editorArguments = @('--project', "`"$editorProject`"", '--runtime-arg', '--persistent-data-dir',
+        '--runtime-arg', "`"$(Join-Path $editorProject 'data')`"")
+    $proc = Start-Process -FilePath (Join-Path $dest 'Editor.exe') -ArgumentList $editorArguments -WorkingDirectory $dest -PassThru
     try {
         $deadline = (Get-Date).AddSeconds(60)
         while ($proc.MainWindowHandle -eq 0 -and -not $proc.HasExited -and (Get-Date) -lt $deadline) {

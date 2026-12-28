@@ -160,3 +160,34 @@ TEST_CASE("player.json のあるフォルダだけをプレイヤーの根にす
     // 読めない player.json を「無い」と同じに扱うと、今までの起動に進んで、失敗に気づけない。
     CHECK(FindPlayerDirectory(Parse({}), with_broken_config.GetPath()) == with_broken_config.GetPath());
 }
+
+TEST_CASE("player.json の会社名、製品名、版を返す")
+{
+    const SDEngine::Tests::TemporaryDirectory directory;
+    const std::filesystem::path game = directory.GetPath() / "MyGame";
+    std::filesystem::create_directories(game);
+    const SDEngine::Asset::ProjectSettings defaults{.product_name = "MyGame"};
+
+    const auto written = LoadPlayerConfig(WritePlayerJson(
+        game,
+        R"({"startScene": "Assets/a.scene", "companyName": "会社", "productName": "ゲーム", "version": "1.2.3"})"));
+    REQUIRE(written.has_value());
+    CHECK(written->settings.company_name == "会社");
+    CHECK(written->settings.product_name == "ゲーム");
+    CHECK(written->settings.version == "1.2.3");
+
+    const auto missing = LoadPlayerConfig(WritePlayerJson(game, R"({"startScene": "Assets/a.scene"})"));
+    REQUIRE(missing.has_value());
+    CHECK(missing->settings == defaults);
+
+    const auto empty = LoadPlayerConfig(WritePlayerJson(
+        game, R"({"startScene": "Assets/a.scene", "companyName": "", "productName": "", "version": ""})"));
+    REQUIRE(empty.has_value());
+    CHECK(empty->settings == defaults);
+
+    for (const std::string key : {"companyName", "productName", "version"})
+    {
+        CAPTURE(key);
+        CHECK(FailsWith(WritePlayerJson(game, R"({"startScene": "Assets/a.scene", ")" + key + R"(": 1})"), key));
+    }
+}

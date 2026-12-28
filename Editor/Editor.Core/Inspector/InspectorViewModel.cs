@@ -9,6 +9,7 @@ using SDEngine.Editor.Core.Inspector.Material;
 using SDEngine.Editor.Core.Inspector.InputManager;
 using SDEngine.Editor.Core.Inspector.PhysicsManager;
 using SDEngine.Editor.Core.Inspector.PhysicsMaterial;
+using SDEngine.Editor.Core.Inspector.ProjectSettings;
 using SDEngine.Editor.Core.Inspector.RenderPipeline;
 using SDEngine.Editor.Core.Inspector.Volume;
 using SDEngine.Editor.Core.Platform;
@@ -62,6 +63,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly UiDrivenRectStore? _uiDrivenRects;
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
     private readonly Func<string, AudioClipInspectorViewModel?>? _audioClipOpener;
+    private readonly Func<string, ProjectSettingsInspectorViewModel?>? _projectSettingsOpener;
 
     /// <param name="schema">コンポーネントの一覧を <see cref="InspectorViewModelBuilder"/> で作るための型情報。</param>
     /// <param name="browser">コンポーネントのヘルプ（?）を開くブラウザ。null のときはヘルプを無効にする。</param>
@@ -70,6 +72,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     /// <param name="uiScreenSize">UI を置く画面の大きさ（px）を答える。Rect Transform の編集が使う。null のときは、既定の大きさ。</param>
     /// <param name="prefabPathOfGuid">Prefab の GUID（32 桁）からプロジェクトのパスを引く。null のときは、Prefab の行の Select を押せない。</param>
     /// <param name="audioClipOpener">音のアセットのパスから、その Inspector を作る。null か、null を返したときは、音の Inspector を出さない。</param>
+    /// <param name="projectSettingsOpener">会社名と製品名の設定のパスから、その Inspector を作る。null か、null を返したときは、出さない。</param>
     /// <param name="layerNames">Layer の一覧。null のときは、組み込みの 5 つだけになる。</param>
     /// <param name="uiDrivenRects">並べる部品が決めた Rect Transform の値。null のときは、止めた欄に保存した値を出す。</param>
     public InspectorViewModel(
@@ -83,10 +86,12 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         Func<string, PhysicsManagerAssetDocument?>? physicsManagerOpener = null,
         Func<string, PhysicsMaterialDocument?>? physicsMaterialOpener = null, LayerNames? layerNames = null,
         Func<string, EditorBuildSettingsDocument?>? editorBuildSettingsOpener = null,
-        Func<string, AudioClipInspectorViewModel?>? audioClipOpener = null, UiDrivenRectStore? uiDrivenRects = null)
+        Func<string, AudioClipInspectorViewModel?>? audioClipOpener = null, UiDrivenRectStore? uiDrivenRects = null,
+        Func<string, ProjectSettingsInspectorViewModel?>? projectSettingsOpener = null)
     {
         _audioClipOpener = audioClipOpener;
         _uiDrivenRects = uiDrivenRects;
+        _projectSettingsOpener = projectSettingsOpener;
         _uiScreenSize = uiScreenSize;
         _inputManagerOpener = inputManagerOpener;
         _physicsManagerOpener = physicsManagerOpener;
@@ -129,6 +134,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildInputManager();
         RebuildPhysicsManager();
         RebuildEditorBuildSettings();
+        RebuildProjectSettings();
         RebuildPhysicsMaterial();
     }
 
@@ -300,6 +306,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildInputManager();
         RebuildPhysicsManager();
         RebuildEditorBuildSettings();
+        RebuildProjectSettings();
         RebuildPhysicsMaterial();
         RebuildMToon();
     }
@@ -316,6 +323,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildInputManager();
         RebuildPhysicsManager();
         RebuildEditorBuildSettings();
+        RebuildProjectSettings();
         RebuildPhysicsMaterial();
         RebuildMToon();
     }
@@ -346,7 +354,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
     }
 
-    // 入力と物理の設定と、書き出すシーンの一覧は .asset なので、拡張子では決めず、開く側（ファイルの中身を見る）に任せる。
+    // 入力と物理の設定、書き出すシーンの一覧、会社名と製品名の設定は .asset なので、拡張子では決めず、開く側（ファイルの中身を見る）に任せる。
     private void RebuildInputManager()
     {
         if (_assetSelection?.Path is { } path && _inputManagerOpener is not null
@@ -381,6 +389,19 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             ShowAsset(new EditorBuildSettingsInspectorViewModel(document, _undo, _assets));
         }
         else if (_assetView is EditorBuildSettingsInspectorViewModel)
+        {
+            ShowAsset(null);
+        }
+    }
+
+    private void RebuildProjectSettings()
+    {
+        if (_assetSelection?.Path is { } path && path.EndsWith(".asset", StringComparison.OrdinalIgnoreCase)
+            && _projectSettingsOpener?.Invoke(path) is { } view)
+        {
+            ShowAsset(view);
+        }
+        else if (_assetView is ProjectSettingsInspectorViewModel)
         {
             ShowAsset(null);
         }

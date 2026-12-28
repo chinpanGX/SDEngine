@@ -5,6 +5,7 @@
 #include "Scene/Audio/AudioScene.h"
 #include "Scene/Audio/AudioSource.h"
 #include "Scene/EntityInfo.h"
+#include "Scene/PlayerPrefs.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneManager.h"
 #include "Scene/System.h"
@@ -27,6 +28,11 @@ namespace ScriptFixture
                     SDEngine::Scene::AnimatorControl control(context.scene, entity);
                     control.SetBool("Go", true);
                     control.Play("Walk");
+                }
+                // スクリプトの DLL から入れた値が、エンジンと同じ表に入ることを、テストが確かめるため。
+                if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixturePlayerPrefs")
+                {
+                    SDEngine::Scene::PlayerPrefs::SetInt("Fixture", 7);
                 }
             });
             // 当てはまるものが無いシーンに、AudioScene を作らない。
