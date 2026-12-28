@@ -12,7 +12,7 @@ float3 BoxProjectDirection(float3 position, float3 direction, float3 box_center,
     // 0 割りを避ける。成分が 0 のレイは、その軸では箱から出ない（距離が非常に大きい）。
     const float3 safe_direction = select(abs(direction) < 1e-12, float3(1e-12, 1e-12, 1e-12), direction);
     // 箱の中から出るときに通るのは、軸ごとに、レイの進む側の面だけ。進む側の面までの距離は、反対の面までの
-    // 距離より必ず大きいので、position が箱の外にあるときも、2 つの面の距離の大きいほうと同じ値になる。
+    // 距離より小さくならないので、position が箱の外にあるときも、2 つの面の距離の大きいほうと同じ値になる。
     const float3 half_size = 0.5 * box_size;
     const float3 exit_plane = box_center + select(safe_direction > 0.0, half_size, -half_size);
     const float3 exit_distance = (exit_plane - position) / safe_direction;

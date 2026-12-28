@@ -2,8 +2,8 @@
 // そこから作った SH9、GGX のプリフィルタ、DFG の LUT を、UAV の番号から引く。
 // 鏡面をプリフィルタと DFG の 2 つの表に分ける考え方の出典: Karis 2013 "Real Shading in Unreal Engine 4" の
 // split sum approximation。DFG の (A, B) の使い方（マルチスキャッタリング補償）は Brdf.hlsli にある。
-// このファイルの中身（half の詰め方、キューブの画素の番号、mip の並び、プローブの選び方、表の引き方）は、
-// バッファの並びに合わせた自前の設計（出典のコードは無い）。
+// half の詰め方、mip の並び、プローブの選び方は、バッファの並びに合わせて決めた。
+// キューブの面の番号と向きは、D3D のキューブマップの規約に従う。
 #ifndef ENVIRONMENT_IBL_HLSLI
 #define ENVIRONMENT_IBL_HLSLI
 
