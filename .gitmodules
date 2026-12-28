@@ -37,3 +37,9 @@
 [submodule "External/JoltPhysics"]
 	path = External/JoltPhysics
 	url = https://github.com/jrouwe/JoltPhysics
+[submodule "External/ogg"]
+	path = External/ogg
+	url = https://github.com/xiph/ogg
+[submodule "External/vorbis"]
+	path = External/vorbis
+	url = https://github.com/xiph/vorbis
