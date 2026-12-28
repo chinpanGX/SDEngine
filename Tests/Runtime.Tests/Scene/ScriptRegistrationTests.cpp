@@ -8,6 +8,7 @@
 
 #include "Core/Guid.h"
 #include "Core/Reflection/TypeRegistry.h"
+#include "Scene/AudioTestHelpers.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Scene.h"
@@ -98,4 +99,28 @@ TEST_CASE("ScriptRegistration: RoundTrip of an entity with a script component th
     REQUIRE(operations.Has(*loaded_entity));
     CHECK(operations.ToJson(*loaded_entity) == value);
     CHECK(*SDEngine::Scene::WriteSceneYaml(loaded) == *text);
+}
+
+TEST_CASE("ScriptRegistration: the fixture plays a one shot from the DLL")
+{
+    REQUIRE(LoadScriptFixture());
+    const char* name = "FixturePlayOneShot";
+    float expected = 3.0f * SDEngine::Tests::CENTER_LEVEL;
+    SUBCASE("名前が合う")
+    {
+    }
+    SUBCASE("ほかの名前")
+    {
+        name = "Other";
+        expected = 0.0f;
+    }
+    // DLL を読んだあとに作るので、登録済みの全部のシステムに DLL のシステムが入る。
+    SDEngine::Tests::AudioFixture fixture;
+    fixture.AddListener();
+    const SDEngine::Scene::Entity source = fixture.AddSource(
+        SDEngine::Scene::AudioSource{.audio_clip = SDEngine::Tests::DEFAULT_AUDIO_CLIP, .play_on_awake = false});
+    source.Get<SDEngine::Scene::EntityInfo>().name = name;
+    fixture.Run(3);
+    CHECK(SDEngine::Tests::Near(fixture.LastPair().left, expected));
+    CHECK(SDEngine::Tests::Near(fixture.LastPair().right, expected));
 }

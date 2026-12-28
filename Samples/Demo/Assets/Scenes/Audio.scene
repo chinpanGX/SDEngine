@@ -1,0 +1,183 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &-8937702645302269074
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c52dcc43639c4c4c83f6e6cc4eb06b6e
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -515373889663928591}
+  - component: {fileID: 3457250815072317840}
+  - component: {fileID: -3524530357002924132}
+--- !u!4 &-515373889663928591
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -8937702645302269074}
+  m_LocalPosition: {x: 0, y: 1, z: -10}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!81 &3457250815072317840
+AudioListener:
+  serializedVersion: 1
+  m_GameObject: {fileID: -8937702645302269074}
+  m_Enabled: 1
+--- !u!20 &-3524530357002924132
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: -8937702645302269074}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.3
+  m_FarClipPlane: 1000
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 0
+  m_Antialiasing: 1
+--- !u!1 &-8439178158857966745
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a5ac1b518ff74a1d8ae2042d5d092b67
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 9201500137266143441}
+  - component: {fileID: 5040418377698294586}
+--- !u!4 &9201500137266143441
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -8439178158857966745}
+  m_LocalPosition: {x: 0, y: 3, z: 0}
+  m_LocalRotation: {x: 0.4082179, y: -0.23456971, z: 0.10938165, w: 0.87542605}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &5040418377698294586
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: -8439178158857966745}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 0.95686275, b: 0.8392157, a: 1}
+  m_Intensity: 1e+05
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &-6831181174951680594
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 88eec8bd260d4269a132c4ea1eab65ae
+  m_Name: "BGM"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2142713342804717919}
+  - component: {fileID: -2707180773237960186}
+--- !u!4 &2142713342804717919
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6831181174951680594}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!82 &-2707180773237960186
+AudioSource:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6831181174951680594}
+  m_Enabled: 1
+  m_AudioClip: {fileID: 0, guid: de0000000000000000000000000000a1, type: 3}
+  m_Mute: 0
+  m_PlayOnAwake: 1
+  m_Loop: 1
+  m_Priority: 128
+  m_Volume: 0.5
+  m_Pitch: 1
+  m_StereoPan: 0
+--- !u!1 &-6409682786572020163
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 2975787efd424d4ba70c3b772f70563d
+  m_Name: "Chime"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6416534626178423172}
+  - component: {fileID: -254556480411526910}
+--- !u!4 &6416534626178423172
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6409682786572020163}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!82 &-254556480411526910
+AudioSource:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6409682786572020163}
+  m_Enabled: 1
+  m_AudioClip: {fileID: 0, guid: de0000000000000000000000000000a2, type: 3}
+  m_Mute: 0
+  m_PlayOnAwake: 1
+  m_Loop: 0
+  m_Priority: 128
+  m_Volume: 1
+  m_Pitch: 1
+  m_StereoPan: 0.5
+--- !u!1 &-7763684670090366225
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 4bf714c5218e4b289441d9ed231e32ef
+  m_Name: "Floor"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -622945373033193935}
+  - component: {fileID: 1867083870386364399}
+  - component: {fileID: -7016280864601174086}
+--- !u!4 &-622945373033193935
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7763684670090366225}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &1867083870386364399
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7763684670090366225}
+  m_Mesh: {fileID: 10209, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-7016280864601174086
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: -7763684670090366225}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 10303, guid: 5d3e0000000000000000000000000001, type: 2}

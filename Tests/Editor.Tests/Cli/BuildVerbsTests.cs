@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Cli;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Scripts;
 using SDEngine.Editor.Tests.Scripts;
 using Xunit;
@@ -97,6 +98,40 @@ public sealed class BuildVerbsTests : IDisposable
     {
         var player = JsonNode.Parse(File.ReadAllText(Path.Combine(Out, "player.json")))!;
         Assert.Equal(Scene, (string?)player["startScene"]);
+    }
+
+    private void WriteList(params (bool Enabled, string Path)[] rows)
+    {
+        var document = new EditorBuildSettingsDocument(
+            scenes: [.. rows.Select(row => new EditorBuildSettingsScene(row.Enabled, row.Path, AssetGuid.NewId()))]);
+        _project.Write("Settings/EditorBuildSettings.asset", EditorBuildSettingsSerializer.Write(document));
+    }
+
+    /// <summary>オフの off、オンの second と main の一覧と、そのシーンのファイル。</summary>
+    private void WriteThreeSceneList()
+    {
+        _project.Write("Scenes/off.scene", "scene\n");
+        _project.Write("Scenes/second.scene", "scene\n");
+        WriteList((false, "Assets/Scenes/off.scene"), (true, "Assets/Scenes/second.scene"), (true, Scene));
+    }
+
+    private void AssertPlayerJson(string startScene, params string[] scenes)
+    {
+        var player = JsonNode.Parse(File.ReadAllText(Path.Combine(Out, "player.json")))!;
+        Assert.Equal(startScene, (string?)player["startScene"]);
+        Assert.Equal(scenes, player["scenes"]!.AsArray().Select(s => (string?)s));
+    }
+
+    /// <summary>ビルドせずに終了コード 1 で終わり、<c>--out</c> を作らず、文に <paramref name="expected"/> を含むか。</summary>
+    private void AssertRejected(string expected, params string[] scene)
+    {
+        ScriptVerbs.BuilderFactory = () => throw new InvalidOperationException("入力の誤りでは、ビルドしない");
+
+        var result = Run(["build", "player", .. scene, "--out", "Game"]);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains(expected, result.Error);
+        Assert.False(Directory.Exists(Out));
     }
 
     private void WriteKeepFile()
@@ -369,6 +404,106 @@ public sealed class BuildVerbsTests : IDisposable
     }
 
     [Fact]
+    public void Player_without_a_scene_starts_from_the_first_enabled_row()
+    {
+        UseEngineStub();
+        WriteThreeSceneList();
+
+        var result = Run("build", "player", "--out", "Game");
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        AssertPlayerJson("Assets/Scenes/second.scene", "Assets/Scenes/second.scene", Scene);
+    }
+
+    [Fact]
+    public void Player_with_a_listed_scene_keeps_the_list_order()
+    {
+        UseEngineStub();
+        WriteThreeSceneList();
+
+        var result = Run("build", "player", "assets/scenes/MAIN.scene", "--out", "Game");
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        AssertPlayerJson(Scene, "Assets/Scenes/second.scene", Scene);
+    }
+
+    [Theory]
+    [InlineData("Assets/Scenes/off.scene")]
+    [InlineData("Assets/Scenes/other.scene")]
+    public void Player_rejects_a_scene_that_is_not_enabled(string scene)
+    {
+        WriteThreeSceneList();
+        _project.Write("Scenes/other.scene", "scene\n");
+
+        AssertRejected(scene, scene);
+    }
+
+    [Fact]
+    public void Player_without_a_scene_and_a_list_fails()
+    {
+        AssertRejected("EditorBuildSettings.asset");
+    }
+
+    [Fact]
+    public void Player_rejects_an_enabled_row_without_a_file()
+    {
+        WriteList((true, Scene), (true, "Assets/Scenes/gone.scene"));
+
+        AssertRejected("Assets/Scenes/gone.scene", Scene);
+    }
+
+    [Fact]
+    public void Player_rejects_an_enabled_row_in_visual_tests()
+    {
+        _project.Write("VisualTests/pbr/a.scene", "scene\n");
+        WriteList((true, Scene), (true, "Assets/VisualTests/pbr/a.scene"));
+
+        AssertRejected("Assets/VisualTests/pbr/a.scene", Scene);
+    }
+
+    [Fact]
+    public void Player_ignores_disabled_rows_when_checking_files()
+    {
+        UseEngineStub();
+        _project.Write("VisualTests/pbr/a.scene", "scene\n");
+        WriteList((true, Scene), (false, "Assets/Scenes/gone.scene"), (false, "Assets/VisualTests/pbr/a.scene"));
+
+        var result = BuildPlayer();
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        AssertPlayerJson(Scene, Scene);
+    }
+
+    [Theory]
+    [InlineData(true, "行目")]
+    [InlineData(false, "オンのシーンが無い")]
+    public void Player_rejects_a_broken_or_empty_list(bool broken, string expected)
+    {
+        if (broken)
+        {
+            _project.Write("Settings/EditorBuildSettings.asset", "[broken");
+        }
+        else
+        {
+            WriteList((false, Scene));
+        }
+
+        AssertRejected(expected);
+    }
+
+    [Fact]
+    public void Player_without_a_list_writes_only_the_start_scene()
+    {
+        UseEngineStub();
+
+        var result = BuildPlayer();
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        var player = JsonNode.Parse(File.ReadAllText(Path.Combine(Out, "player.json")))!.AsObject();
+        Assert.Equal("startScene", Assert.Single(player).Key);
+    }
+
+    [Fact]
     public void Help_json_lists_build_player_and_editor_open()
     {
         var commands = JsonNode.Parse(Run("help", "--json").Output)!["commands"]!.AsArray();
@@ -377,7 +512,7 @@ public sealed class BuildVerbsTests : IDisposable
         var player = Assert.Single(commands, c => (string?)c!["group"] == "build" && (string?)c["verb"] == "player")!;
         var argument = Assert.Single(player["arguments"]!.AsArray())!;
         Assert.Equal("scene", (string?)argument["name"]);
-        Assert.True((bool)argument["required"]!);
+        Assert.False((bool)argument["required"]!);
         Assert.Empty(player["options"]!.AsArray());
     }
 }

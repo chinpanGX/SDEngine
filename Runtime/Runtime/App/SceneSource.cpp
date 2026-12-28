@@ -15,6 +15,7 @@
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/GraphicsContext.h"
+#include "Runtime/App/SceneDocumentPatch.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Scene/RenderSettings.h"
@@ -116,6 +117,8 @@ namespace SDEngine::App
             scene.font_library.emplace(scene.asset_registry, *scene.project_directory);
             scene.ui_content.emplace(scene.asset_registry, *scene.project_directory, *scene.font_library,
                                      GetRenderExtractContext().text_cache);
+            scene.audio_clip_library.emplace(scene.asset_registry, *scene.project_directory);
+            Scene::SetAudioClipProvider(&*scene.audio_clip_library);
             LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
                                 scene.project_directory->generic_string()));
             scene.physics_materials =
@@ -257,40 +260,10 @@ namespace SDEngine::App
                         return false;
                     }
                     const auto file = scene.asset_registry.FindPath(*guid);
-                    if (file && file->ends_with(".scene"))
+                    // 起動後に保存したシーンは、.meta が表に載るまで GUID からパスを引けない。
+                    if (file ? file->ends_with(".scene") : patch.path.starts_with("RenderSettings."))
                     {
-                        // RenderSettings。m_Sun は fileID の整数（{fileID: N} の形も受ける）、強さは数。
-                        Scene::Scene& target = scene.scene_holder.Get();
-                        Scene::RenderSettings settings = target.GetRenderSettings();
-                        nlohmann::json value = patch.value;
-                        if (value.is_object() && value.contains("fileID"))
-                        {
-                            value = value["fileID"];
-                        }
-                        if (!value.is_number())
-                        {
-                            return false;
-                        }
-                        if (patch.path == "RenderSettings.m_Sun")
-                        {
-                            settings.sun_file_id = value.get<int64_t>();
-                        }
-                        else if (patch.path == "RenderSettings.m_AmbientIntensity")
-                        {
-                            settings.ambient_intensity =
-                                std::clamp(value.get<float>(), 0.0f, Scene::MAX_AMBIENT_INTENSITY);
-                        }
-                        else if (patch.path == "RenderSettings.m_ReflectionIntensity")
-                        {
-                            settings.reflection_intensity =
-                                std::clamp(value.get<float>(), 0.0f, Scene::MAX_REFLECTION_INTENSITY);
-                        }
-                        else
-                        {
-                            return false;
-                        }
-                        target.SetRenderSettings(settings);
-                        return true;
+                        return ApplySceneDocumentPatch(scene.scene_holder.Get(), scene.scene_manager, file, patch);
                     }
                     // .vrm の MToon マテリアルの上書き。ModelLibrary の値と GPU 側を書き換える。
                     if (file && file->ends_with(".vrm"))
@@ -340,7 +313,8 @@ namespace SDEngine::App
                                                                       SceneSource& scene, SceneViewTools& view_tools,
                                                                       GraphicsContext& graphics)
     {
-        auto created = std::make_unique<SceneRender>(scene.sync_receiver);
+        auto created = std::make_unique<SceneRender>(scene.sync_receiver, scene.asset_registry,
+                                                     scene.project_directory.value_or(std::filesystem::path{}));
         SceneRender& render = *created;
         if (options.gltf_path)
         {
@@ -369,10 +343,7 @@ namespace SDEngine::App
         }
         InstallDocumentEditHandlers(scene, render);
         GetRenderExtractContext().volume_profiles =
-            [&scene](std::string_view reference) -> const RenderPipeline::VolumeProfile* {
-            return static_cast<const RenderPipeline::VolumeProfile*>(
-                scene.sync_receiver.FindDocument(RenderPipeline::VOLUME_PROFILE_KIND, reference).get());
-        };
+            MakeEditorProfileResolver(scene.asset_registry, scene.sync_receiver, render.volume_profile_files);
 
         if (!render.gltf_mode && scene.project_directory)
         {

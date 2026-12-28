@@ -5,16 +5,19 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
 
 #include "Runtime/CommandLine.h"
 #include "Runtime/PhysicsMaterialLibrary.h"
+#include "Runtime/VolumeProfileFiles.h"
 #include "Core/Result.h"
 #include "Asset/AssetRegistry.h"
 #include "Asset/Font/FontLibrary.h"
 #include "Runtime/UiContentLibrary.h"
+#include "Runtime/AudioClipLibrary.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/Sync/SyncReceiver.h"
 #include "RenderPipeline/RenderPipelineAsset.h"
@@ -58,6 +61,9 @@ namespace SDEngine::App
         // Layout Group に、Text と Image の望ましい大きさを返す。font_library を参照するので、それより後に宣言する。
         // プロジェクトが無いときは空。
         std::optional<UiContentLibrary> ui_content;
+        // 音を引く。asset_registry を参照するので、それより後に宣言して先に壊す。
+        // プロジェクトが無いときは空（どの音も引けない）。壊すときに、Scene の入口から自分で外れる。
+        std::optional<AudioClipLibrary> audio_clip_library;
         // Prefab の GUID から YAML を引く。プロジェクトが無いときは空（どの Prefab も引けない）。
         Asset::PrefabTextSource prefab_source;
         // スクリプトの .h の GUID から型名を引く。プロジェクトが無いときは空（m_Script のコンポーネントは読まない）。
@@ -117,7 +123,11 @@ namespace SDEngine::App
     // GraphicsContext より後ろに置く。
     struct SceneRender
     {
-        explicit SceneRender(EditorLink::SyncReceiver& receiver) : document_edit_handler_reset{receiver}
+        // project_root は、プロジェクトが無ければ空のパス。registry は、このオブジェクトより長く残す。
+        SceneRender(EditorLink::SyncReceiver& receiver, const Asset::AssetRegistry& registry,
+                    std::filesystem::path project_root)
+            : volume_profile_files(registry, std::move(project_root), "エディタの再生: "),
+              document_edit_handler_reset{receiver}
         {
         }
 
@@ -133,6 +143,8 @@ namespace SDEngine::App
         std::optional<SceneView> scene_view;
         MaterialLightingPanelReset material_lighting_panel_reset;
         std::vector<PendingMaterialEdit> pending_material_edits;
+        // 描画データの取り出しが引くので、extract_reset より前に宣言して、引く関数を外したあとに壊す。
+        VolumeProfileFiles volume_profile_files;
         DocumentEditHandlerReset document_edit_handler_reset;
         ExtractContextReset extract_reset;
     };

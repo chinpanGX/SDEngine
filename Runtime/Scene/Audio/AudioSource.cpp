@@ -1,0 +1,16 @@
+#include "pch.h"
+#include "Scene/Audio/AudioSource.h"
+
+#include "Core/Reflection/Reflect.h"
+#include "Scene/ComponentRegistration.h"
+
+namespace SDEngine::Scene
+{
+    SDENGINE_COMPONENT(AudioSource, "Audio", ClassId::AudioSource, SDENGINE_FIELD(enabled),
+                       SDENGINE_FIELD(audio_clip, .asset_type = "AudioClip"), SDENGINE_FIELD(mute),
+                       SDENGINE_FIELD(play_on_awake), SDENGINE_FIELD(loop),
+                       SDENGINE_FIELD(priority, .range = FieldRange{0.0f, 256.0f}),
+                       SDENGINE_FIELD(volume, .range = FieldRange{0.0f, 1.0f}),
+                       SDENGINE_FIELD(pitch, .range = FieldRange{-3.0f, 3.0f}),
+                       SDENGINE_FIELD(stereo_pan, .range = FieldRange{-1.0f, 1.0f}))
+}

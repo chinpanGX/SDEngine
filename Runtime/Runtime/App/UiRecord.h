@@ -10,6 +10,9 @@ namespace SDEngine::App
     // UI を置く画面の大きさを選び、context と今の Scene に入れる。システムの実行の前に、毎フレーム呼ぶ。
     void UpdateUiScreenSize(FrameContext& context);
 
+    // 並べる部品が決めた値を、エディタに送る。同じフレームの値になるように、配置を計算したあとに呼ぶ。停止中も送る。
+    void SendUiDrivenRects(FrameContext& context);
+
     // このフレームに描く Image か Text が 1 つ以上ある。
     [[nodiscard]] bool HasUi();
 

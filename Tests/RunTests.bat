@@ -454,10 +454,14 @@ rem A Debug Layer message makes the Debug Runtime.exe exit with non-zero, which 
 >> "%LOG%" echo ===== L2 Editor.Cli render =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-CliRender.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L2 Editor.Cli render writes a PNG of the requested size"
-rem The physics sample scene passes validate and plays 300 frames without any warning or error in the log.
+rem The physics sample scene passes validate and plays 300 frames without any warning, error or opened audio device.
 >> "%LOG%" echo ===== L2 physics demo =====
-pwsh -NoProfile -File "%ROOT%\Tests\Check-PhysicsDemo.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+pwsh -NoProfile -File "%ROOT%\Tests\Check-DemoScene.ps1" -Scene Assets/Scenes/Physics.scene -Name Physics -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L2 physics sample scene validates and plays 300 frames without warnings"
+rem The audio sample scene passes validate and plays 300 frames without any warning, error or opened audio device.
+>> "%LOG%" echo ===== L2 audio demo =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-DemoScene.ps1" -Scene Assets/Scenes/Audio.scene -Name Audio -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L2 audio sample scene validates and plays 300 frames without warnings"
 rem Script DLLs built in a temporary project are loaded by a headless Runtime.exe from a per-process copy (FR-SCR-07).
 >> "%LOG%" echo ===== L2 script load =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-ScriptLoad.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
@@ -470,6 +474,10 @@ rem A packaged game folder starts as a player and plays its first scene (FR-AID-
 >> "%LOG%" echo ===== L1 player build =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-PlayerBuild.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L1 packaged Runtime.exe plays the first scene as a player"
+rem The title and stage sample scenes pass validate and switch in order for 300 frames without any warning or error.
+>> "%LOG%" echo ===== L2 demo scenes =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-DemoScenes.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L2 title and stage sample scenes switch in order without warnings"
 goto :runtimedone
 :skipruntime
 >> "%OUT%" echo [SKIP] L1 Runtime.exe startup - Runtime.exe build failed

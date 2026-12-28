@@ -91,6 +91,7 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
     }
 
     private IPlaybackControls? _playback;
+    private bool _muteAudio;
 
     /// <summary>再生の状態。パネルが枠の色に使う。浮かせたパネルはメインウィンドウの DataContext を引けないため、ここに持つ。</summary>
     public IPlaybackControls? Playback
@@ -161,6 +162,26 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
             if (SetProperty(ref _showStats, value))
             {
                 OnSelectionChanged();
+            }
+        }
+    }
+
+    /// <summary>
+    /// シーンの音を消すか。ランタイムに 1 つ命令を送り、設定のファイルに残す。再生を止めても変わらない。
+    /// 試し聞きには効かない。
+    /// </summary>
+    public bool MuteAudio
+    {
+        get => _muteAudio;
+        set
+        {
+            if (SetProperty(ref _muteAudio, value))
+            {
+                if (_runtimeReady)
+                {
+                    SendMuteAudio();
+                }
+                Save();
             }
         }
     }
@@ -333,6 +354,11 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
             _runtimeReady = true;
             _attached = false;
             TryAttach();
+            // ランタイムの既定はオフなので、オンのときだけ送る。
+            if (_muteAudio)
+            {
+                SendMuteAudio();
+            }
         }
         else if (envelope.Type == GameViewState.MessageType)
         {
@@ -344,6 +370,14 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
                 UiScreenSize = new Vector2(state.ScreenWidth, state.ScreenHeight);
             }
             OnPropertyChanged(nameof(CameraText));
+        }
+    }
+
+    private void SendMuteAudio()
+    {
+        if (_channel is { IsConnected: true })
+        {
+            _channel.Send(Envelope.Create(EnvelopeKind.Command, SetAudioMute.MessageType, new SetAudioMute { Muted = _muteAudio }));
         }
     }
 
@@ -378,6 +412,7 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
                 _selectedResolution = saved.Resolution;
             }
             _showStats = saved.ShowStats;
+            _muteAudio = saved.MuteAudio;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -398,7 +433,7 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
                 Directory.CreateDirectory(directory);
             }
             File.WriteAllText(
-                _settingsFile, JsonSerializer.Serialize(new SavedSelection(_selectedAspect, _selectedResolution, _showStats)));
+                _settingsFile, JsonSerializer.Serialize(new SavedSelection(_selectedAspect, _selectedResolution, _showStats, _muteAudio)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -406,5 +441,5 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
         }
     }
 
-    private sealed record SavedSelection(string Aspect, string Resolution, bool ShowStats);
+    private sealed record SavedSelection(string Aspect, string Resolution, bool ShowStats, bool MuteAudio = false);
 }

@@ -66,6 +66,7 @@
     <EngineLayer Include="RenderGraph" />
     <EngineLayer Include="RenderPipeline" />
     <EngineLayer Include="EditorLink" />
+    <EngineLayer Include="Audio" />
   </ItemGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -95,6 +96,7 @@
     <ProjectReference Include="..\RenderGraph\RenderGraph.vcxproj" />
     <ProjectReference Include="..\RenderPipeline\RenderPipeline.vcxproj" />
     <ProjectReference Include="..\EditorLink\EditorLink.vcxproj" />
+    <ProjectReference Include="..\Audio\Audio.vcxproj" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\..\Cpp.Packages.targets" />

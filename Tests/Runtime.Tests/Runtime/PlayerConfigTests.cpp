@@ -81,6 +81,39 @@ TEST_CASE("startScene が相対パスの文字列でなければ失敗")
     }
 }
 
+TEST_CASE("player.json の scenes を、書いた順に返す")
+{
+    const SDEngine::Tests::TemporaryDirectory directory;
+    const auto config = LoadPlayerConfig(WritePlayerJson(
+        directory.GetPath(),
+        R"({"startScene": "Assets/b.scene", "scenes": ["Assets/c.scene", "Assets/b.scene", "Assets/シーン/最初.scene"]})"));
+    REQUIRE(config.has_value());
+    CHECK(config->scenes == std::vector<std::string>{"Assets/c.scene", "Assets/b.scene", "Assets/シーン/最初.scene"});
+    const auto third = SDEngine::App::ToBuildSceneList(*config).FindByIndex(2);
+    REQUIRE(third.has_value());
+    CHECK(third->path == "Assets/シーン/最初.scene");
+}
+
+TEST_CASE("scenes の無い player.json は、空の一覧")
+{
+    const SDEngine::Tests::TemporaryDirectory directory;
+    const auto config = LoadPlayerConfig(WritePlayerJson(directory.GetPath(), R"({"startScene": "Assets/a.scene"})"));
+    REQUIRE(config.has_value());
+    CHECK(config->scenes.empty());
+}
+
+TEST_CASE("scenes が相対パスの文字列の配列でなければ失敗")
+{
+    const SDEngine::Tests::TemporaryDirectory directory;
+    for (const std::string_view scenes :
+         {R"("a.scene")", "1", "null", "{}", "[1]", R"([""])", R"(["C:/a.scene"])", R"(["Assets/a.scene", 1])"})
+    {
+        CAPTURE(scenes);
+        const std::string content = std::string(R"({"startScene": "Assets/a.scene", "scenes": )") + std::string(scenes);
+        CHECK(FailsWith(WritePlayerJson(directory.GetPath(), content + "}"), "scenes"));
+    }
+}
+
 TEST_CASE("player.json が無ければ、読み取りは失敗")
 {
     const SDEngine::Tests::TemporaryDirectory directory;

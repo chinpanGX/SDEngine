@@ -77,6 +77,7 @@ namespace SDEngine::TestScenes
         // 控えを、次のシーンに残さない。
         this->extract.text_cache = {};
         Scene::SetAnimationProvider(nullptr);
+        Scene::SetAudioClipProvider(nullptr);
         this->extract.selection.clear();
         this->extract.scene = {};
     }

@@ -232,6 +232,7 @@ namespace SDEngine::App
             view_tools.node_tree_service.emplace(MakeSendFn(connection), scene.asset_registry,
                                                  *scene.project_directory);
         }
+        view_tools.audio_preview.emplace(MakeSendFn(connection), scene.system_runner->GetAudioOutput());
         view_tools.gizmo.emplace(
             MakeSendFn(connection), [&scene]() -> Scene::Scene& { return scene.scene_holder.Get(); },
             [&view_tools](const auto& ref) { return FindMeshLocalBounds(view_tools.gizmo_models, ref); });

@@ -74,6 +74,7 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(Batch, MessageKind::Command, SDENGINE_FIELD(commands))
     SDENGINE_MESSAGE(SetSelection, MessageKind::Command, SDENGINE_FIELD(ids), SDENGINE_FIELD(primary))
     SDENGINE_MESSAGE(SetPlayState, MessageKind::Command, SDENGINE_FIELD(state), SDENGINE_FIELD(step_frame))
+    SDENGINE_MESSAGE(SetPlayScene, MessageKind::Command, SDENGINE_FIELD(path))
     SDENGINE_MESSAGE(SetTimeScale, MessageKind::Command, SDENGINE_FIELD(time_scale))
 
     SDENGINE_MESSAGE(PlayStateChanged, MessageKind::Event, SDENGINE_FIELD(state), SDENGINE_FIELD(frame_index))
@@ -99,6 +100,14 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(QueryNodeTree, MessageKind::Query, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(QueryNodeTreeResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(error),
                      SDENGINE_FIELD(nodes), SDENGINE_FIELD(meshes), SDENGINE_FIELD(materials), SDENGINE_FIELD(skins))
+    SDENGINE_MESSAGE(SetAudioMute, MessageKind::Command, SDENGINE_FIELD(muted))
+    SDENGINE_MESSAGE(QueryAudioClip, MessageKind::Query, SDENGINE_FIELD(guid))
+    SDENGINE_MESSAGE(QueryAudioClipResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(error),
+                     SDENGINE_FIELD(length_seconds), SDENGINE_FIELD(frequency), SDENGINE_FIELD(channel_count),
+                     SDENGINE_FIELD(peaks))
+    SDENGINE_MESSAGE(PlayAudioPreview, MessageKind::Command, SDENGINE_FIELD(guid), SDENGINE_FIELD(preview_id))
+    SDENGINE_MESSAGE(StopAudioPreview, MessageKind::Command)
+    SDENGINE_MESSAGE(AudioPreviewEnded, MessageKind::Event, SDENGINE_FIELD(preview_id), SDENGINE_FIELD(error))
     SDENGINE_MESSAGE(DumpWorld, MessageKind::Query, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(DumpWorldResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(entity_count),
                      SDENGINE_FIELD(components))

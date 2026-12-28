@@ -1,3 +1,5 @@
+using SDEngine.Editor.Core.Inspector.Audio;
+using SDEngine.Editor.Core.Sync;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -106,6 +108,9 @@ public partial class MainWindow : Window
         var assets = new AssetServices(projectRoot, schema, testScene, logs, DirtyAssets, Scene, UndoStack, connection.Channel, WriteWarning);
         // Inspector:シーンと選択と Undo の履歴につなぐ。型情報は、ビルドで出力にコピーした schema.json から読む。
         // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。型情報は、メニュー（GameObject の作成の項目）より前に読む。
+        // ランタイムへの問い合わせの窓口は、窓に 1 つだけ作って共有する。応答は corr だけで結び付くので、
+        // 2 つ作ると、互いの応答を受け取る。
+        var queries = new RuntimeQueryService(connection.Channel);
         _inspector = new InspectorViewModel(
             Scene, Selection, UndoStack, schema, new ShellBrowser(), assets.Profiles, assets.Catalog, assets.Materials, assets.Selection,
             path => assets.Documents.OpenPipeline(assets.FullPath(path)),
@@ -114,10 +119,14 @@ public partial class MainWindow : Window
             path => assets.Documents.OpenInputManager(assets.FullPath(path)), () => gameView.UiScreenSize,
             path => assets.Documents.OpenPhysicsManager(assets.FullPath(path)),
             path => assets.Documents.OpenPhysicsMaterial(assets.FullPath(path)), assets.LayerNames,
-            path => assets.Documents.OpenEditorBuildSettings(assets.FullPath(path)), _runtime.UiDrivenRects);
-        // モデルと Prefab のドロップは、Inspector のあとにつなぐ（ランタイムへの問い合わせの購読の順番を保つ）。
+            path => assets.Documents.OpenEditorBuildSettings(assets.FullPath(path)),
+            path => assets.Database is { } audioDatabase && audioDatabase.TryGetGuid(path, out var audioGuid)
+                ? new AudioClipInspectorViewModel(path, audioGuid.ToString(), connection.Channel, queries)
+                : null, _runtime.UiDrivenRects);
+        // モデルと Prefab のドロップは、Inspector のあとにつなぐ。問い合わせの答えを待つ側は、あとから UI スレッドに
+        // 戻って続くので、問い合わせの窓口を Inspector より先に作っても、動きは変わらない。
         var modelDrop = assets.Database is { } database && assets.PathOfGuid is { } pathOfGuid
-            ? new ModelDropServices(database, pathOfGuid, Scene, Selection, UndoStack, schema, connection, _runtime.Events, WriteWarning)
+            ? new ModelDropServices(database, pathOfGuid, Scene, Selection, UndoStack, schema, connection, queries, _runtime.Events, WriteWarning)
             : null;
         _sync = new SyncServices(connection, Scene, schema, UndoStack, assets, _runtime.Events, playback, logs, uiContext);
         // UI テストのシーンと選択。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
@@ -167,7 +176,7 @@ public partial class MainWindow : Window
             && Directory.Exists(Path.Combine(projectRoot, watched.AssetsFolder)))
         {
             _watch = new ProjectWatch(
-                this, projectRoot, editorProject.EngineSourceRoot, watched, assets, project, saveService, prefabStage, _hierarchy, _sync.Session, playback,
+                this, projectRoot, editorProject.EngineSourceRoot, watched, assets, project, saveService, Scene, prefabStage, _hierarchy, _sync.Session, playback,
                 connection, console, UndoStack, logs, uiContext);
         }
         // Rendering Debugger:ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。

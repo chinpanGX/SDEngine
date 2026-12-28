@@ -78,6 +78,7 @@
     <ClCompile Include="StatsSender.cpp" />
     <ClCompile Include="InputInjector.cpp" />
     <ClCompile Include="NodeTreeService.cpp" />
+    <ClCompile Include="AudioPreviewService.cpp" />
     <ClCompile Include="Picking.cpp" />
     <ClCompile Include="SceneCameraController.cpp" />
     <ClCompile Include="SelectionBounds.cpp" />
@@ -120,6 +121,7 @@
     <ClInclude Include="StatsSender.h" />
     <ClInclude Include="InputInjector.h" />
     <ClInclude Include="NodeTreeService.h" />
+    <ClInclude Include="AudioPreviewService.h" />
     <ClInclude Include="Picking.h" />
     <ClInclude Include="SceneCameraController.h" />
     <ClInclude Include="SelectionBounds.h" />
@@ -145,6 +147,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\Audio\Audio.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderGraph\RenderGraph.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderPipeline\RenderPipeline.vcxproj" />

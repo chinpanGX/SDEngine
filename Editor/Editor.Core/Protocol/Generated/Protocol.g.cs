@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "dfbdf92f22b50da4";
+    public const string ProtocolHash = "bede94f1a2c4d360";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -361,6 +361,18 @@ public sealed record AssetReloaded
 
     [JsonPropertyName("kind")]
     public string Kind { get; init; } = "";
+}
+
+public sealed record AudioPreviewEnded
+{
+    public const string MessageType = "AudioPreviewEnded";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("previewId")]
+    public int PreviewId { get; init; } = 0;
+
+    [JsonPropertyName("error")]
+    public string Error { get; init; } = "";
 }
 
 public sealed record Batch
@@ -951,6 +963,18 @@ public sealed record PixStatus
     public bool Available { get; init; } = false;
 }
 
+public sealed record PlayAudioPreview
+{
+    public const string MessageType = "PlayAudioPreview";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("previewId")]
+    public int PreviewId { get; init; } = 0;
+}
+
 public sealed record PlayStateChanged
 {
     public const string MessageType = "PlayStateChanged";
@@ -970,6 +994,39 @@ public sealed record PlayValues
 
     [JsonPropertyName("values")]
     public IReadOnlyList<PlayValueEntry> Values { get; init; } = [];
+}
+
+public sealed record QueryAudioClip
+{
+    public const string MessageType = "QueryAudioClip";
+    public const string MessageKind = "qry";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+}
+
+public sealed record QueryAudioClipResult
+{
+    public const string MessageType = "QueryAudioClipResult";
+    public const string MessageKind = "rsp";
+
+    [JsonPropertyName("found")]
+    public bool Found { get; init; } = false;
+
+    [JsonPropertyName("error")]
+    public string Error { get; init; } = "";
+
+    [JsonPropertyName("lengthSeconds")]
+    public float LengthSeconds { get; init; } = 0f;
+
+    [JsonPropertyName("frequency")]
+    public int Frequency { get; init; } = 0;
+
+    [JsonPropertyName("channelCount")]
+    public int ChannelCount { get; init; } = 0;
+
+    [JsonPropertyName("peaks")]
+    public IReadOnlyList<float> Peaks { get; init; } = [];
 }
 
 public sealed record QueryGizmo
@@ -1176,6 +1233,15 @@ public sealed record RuntimeReady
     public string AgilitySdk { get; init; } = "";
 }
 
+public sealed record SetAudioMute
+{
+    public const string MessageType = "SetAudioMute";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("muted")]
+    public bool Muted { get; init; } = false;
+}
+
 public sealed record SetFields
 {
     public const string MessageType = "SetFields";
@@ -1189,6 +1255,15 @@ public sealed record SetFields
 
     [JsonPropertyName("fields")]
     public JsonNode? Fields { get; init; }
+}
+
+public sealed record SetPlayScene
+{
+    public const string MessageType = "SetPlayScene";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("path")]
+    public string Path { get; init; } = "";
 }
 
 public sealed record SetPlayState
@@ -1351,6 +1426,12 @@ public sealed record Stats
 
     [JsonPropertyName("debugLayerWarningCount")]
     public int DebugLayerWarningCount { get; init; } = 0;
+}
+
+public sealed record StopAudioPreview
+{
+    public const string MessageType = "StopAudioPreview";
+    public const string MessageKind = "cmd";
 }
 
 public sealed record SyncApplied

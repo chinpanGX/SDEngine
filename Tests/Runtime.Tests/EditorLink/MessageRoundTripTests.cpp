@@ -62,6 +62,7 @@ TEST_CASE("the sample of each connection message round trips through its C++ str
     CheckSampleRoundTripsThroughStruct<Shutdown>("Shutdown");
     CheckSampleRoundTripsThroughStruct<SetTool>("SetTool");
     CheckSampleRoundTripsThroughStruct<SetPlayState>("SetPlayState");
+    CheckSampleRoundTripsThroughStruct<SetPlayScene>("SetPlayScene");
     CheckSampleRoundTripsThroughStruct<SetTimeScale>("SetTimeScale");
     CheckSampleRoundTripsThroughStruct<PlayStateChanged>("PlayStateChanged");
     CheckSampleRoundTripsThroughStruct<CaptureFrame>("CaptureFrame");
@@ -71,6 +72,17 @@ TEST_CASE("the sample of each connection message round trips through its C++ str
     CheckSampleRoundTripsThroughStruct<PixCaptured>("PixCaptured");
     CheckSampleRoundTripsThroughStruct<GameViewState>("GameViewState");
     CheckSampleRoundTripsThroughStruct<UiDrivenRect>("UiDrivenRect");
+}
+
+TEST_CASE("the sample of each audio message round trips through its C++ struct")
+{
+    using namespace SDEngine::EditorLink;
+    CheckSampleRoundTripsThroughStruct<SetAudioMute>("SetAudioMute");
+    CheckSampleRoundTripsThroughStruct<QueryAudioClip>("QueryAudioClip");
+    CheckSampleRoundTripsThroughStruct<QueryAudioClipResult>("QueryAudioClipResult");
+    CheckSampleRoundTripsThroughStruct<PlayAudioPreview>("PlayAudioPreview");
+    CheckSampleRoundTripsThroughStruct<StopAudioPreview>("StopAudioPreview");
+    CheckSampleRoundTripsThroughStruct<AudioPreviewEnded>("AudioPreviewEnded");
 }
 
 // 「実装で確かめること」: C# が "G9" で書いた float の文字列を C++ が読み、ビット列まで一致する。

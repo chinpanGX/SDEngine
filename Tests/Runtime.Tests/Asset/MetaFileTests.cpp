@@ -110,6 +110,12 @@ TEST_CASE("HasMeta uses the same table of extensions as the editor")
         INFO(path);
         CHECK(HasMeta(path));
     }
+    for (const std::string_view path : {"Assets/A.wav", "Assets/A.ogg", "Assets/A.mp3", "Assets/A.flac", "Assets/A.WAV",
+                                        "Assets/A.OGG", "Assets/A.MP3", "Assets/A.FLAC"})
+    {
+        INFO(path);
+        CHECK(HasMeta(path));
+    }
     for (const std::string_view path : {"Assets/Shaders/Common.hlsl", "Assets/LICENSE.md", "Assets/base.bin",
                                         "Assets/noextension", "Assets/dir.png/noextension", "Assets/A.ttc"})
     {

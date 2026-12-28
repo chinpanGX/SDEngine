@@ -73,6 +73,10 @@ namespace SDEngine::App
             {
                 view_tools.node_tree_service->HandleMessage(envelope);
             }
+            if (view_tools.audio_preview)
+            {
+                view_tools.audio_preview->HandleMessage(envelope);
+            }
             if (view_tools.gizmo)
             {
                 const auto& back = context.ActiveSwapChain().GetCurrentBackBuffer();
@@ -287,25 +291,26 @@ namespace SDEngine::App
         scene.play_input.play_state = scene.play_controller.GetState();
         scene.UpdateSettings();
         UpdateUiScreenSize(context);
+        const Scene::FrameAdvance advance = scene.play_controller.BeginFrame();
+        context.render.volume_profile_files.BeginFrame(advance);
         if (IsCaptureLockstep(context))
         {
             // 実時間の経過時間は撮るたびに違うので、露出の適応などが毎回同じになるように固定する。
-            scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame(),
-                                     Scene::STEP_DELTA_SECONDS, &scene.play_input);
+            scene.system_runner->Run(scene.scene_holder.Get(), advance, Scene::STEP_DELTA_SECONDS, &scene.play_input);
         }
         else
         {
-            scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame(), &scene.play_input);
+            scene.system_runner->Run(scene.scene_holder.Get(), advance, &scene.play_input);
+        }
+        if (context.view_tools.audio_preview)
+        {
+            context.view_tools.audio_preview->Update();
         }
         // システムが頼んだ生成と削除は、すべての Update が終わったここで行う。描画の抽出とエディタへの値の送りが、
         // 同じフレームで新しいエンティティを見られるように、その前に置く。
         scene.scene_holder.Get().FlushEntityCommands(scene.prefab_source, scene.script_source);
         SendPlayValues(context);
-        // 配置を計算したあとなので、同じフレームの値になる。停止中も送る。
-        if (auto& sender = context.debug.ui_driven_rect_sender)
-        {
-            sender->Update(FrameClock::now(), scene.scene_holder.Get(), GetRenderExtractContext().selection);
-        }
+        SendUiDrivenRects(context);
         // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く。
         // Game View は、上書きする前に抽出したメインカメラで描く。
         SceneViewTools& tools = context.view_tools;

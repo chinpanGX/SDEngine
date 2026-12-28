@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/title.scene
+    guid: 518faefc4eb94b5a9cd042328cf4c696
+  - enabled: 1
+    path: Assets/Scenes/stage1.scene
+    guid: 6a3ec7316e2d4075b292567764b81118
+  - enabled: 1
+    path: Assets/Scenes/stage2.scene
+    guid: 43e6620812b949fcaf4247d5199d07d7
+  - enabled: 1
+    path: Assets/Scenes/demo_outdoor.scene
+    guid: de000000000000000000000000000001
+  - enabled: 1
+    path: Assets/Scenes/demo_ui.scene
+    guid: de000000000000000000000000000004
+  - enabled: 1
+    path: Assets/Scenes/demo_ui_controls.scene
+    guid: 5be1187bfe91407e8eff5a9e7ec184a5
+  - enabled: 1
+    path: Assets/Scenes/Physics.scene
+    guid: de000000000000000000000000000005

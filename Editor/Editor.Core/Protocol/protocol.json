@@ -1,5 +1,5 @@
 {
-  "protocolHash": "dfbdf92f22b50da4",
+  "protocolHash": "bede94f1a2c4d360",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -405,6 +405,24 @@
       ],
       "kind": "evt",
       "type": "AssetReloaded"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "previewId"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "error"
+        }
+      ],
+      "kind": "evt",
+      "type": "AudioPreviewEnded"
     },
     {
       "fields": [
@@ -1541,6 +1559,24 @@
     {
       "fields": [
         {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "previewId"
+        }
+      ],
+      "kind": "cmd",
+      "type": "PlayAudioPreview"
+    },
+    {
+      "fields": [
+        {
           "default": "stopped",
           "ftype": "string",
           "meta": {},
@@ -1579,6 +1615,66 @@
       ],
       "kind": "evt",
       "type": "PlayValues"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        }
+      ],
+      "kind": "qry",
+      "type": "QueryAudioClip"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "found"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "error"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "lengthSeconds"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "frequency"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "channelCount"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": 0.0,
+            "ftype": "float",
+            "meta": {},
+            "name": ""
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "peaks"
+        }
+      ],
+      "kind": "rsp",
+      "type": "QueryAudioClipResult"
     },
     {
       "fields": [
@@ -1942,6 +2038,18 @@
     {
       "fields": [
         {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "muted"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetAudioMute"
+    },
+    {
+      "fields": [
+        {
           "default": "",
           "ftype": "string",
           "meta": {},
@@ -1962,6 +2070,18 @@
       ],
       "kind": "cmd",
       "type": "SetFields"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "path"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetPlayScene"
     },
     {
       "fields": [
@@ -2256,6 +2376,11 @@
       ],
       "kind": "evt",
       "type": "Stats"
+    },
+    {
+      "fields": [],
+      "kind": "cmd",
+      "type": "StopAudioPreview"
     },
     {
       "fields": [

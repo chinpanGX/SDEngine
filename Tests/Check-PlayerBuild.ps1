@@ -12,6 +12,11 @@ $NO_CAMERA = 'プレイヤー: 描くカメラが無い'
 $GOT_KEY = 'PlayerCheckSystem got key'
 $KNOWN_PHYSICS = 'PlayerCheckFixedSystem step 0.01 gravity -20'
 $BROKEN_PROFILE_GUID = '5d0e1f2a3b4c4d5e8f9a0b1c2d3e4f70'
+$FOUND_AUDIO = 'PlayerCheckSystem found audio clip'
+# 一時のプロジェクトに置く音の GUID。PlayerCheckSystem が、この値で引く。
+$AUDIO_GUID = '7a1c3e5f9b2d4f608a1c3e5f9b2d4f60'
+# 音を読めなかったときに、Runtime.exe が出すエラーの頭。
+$AUDIO_LOAD_ERROR = '音を読めない'
 $SWITCHED = 'シーンを切り替えたので、描画の履歴を捨てた: Assets/Scenes/switch_to.scene'
 
 $BinDir = (Resolve-Path $BinDir).Path
@@ -170,6 +175,13 @@ try {
     Copy-Item (Join-Path $PSScriptRoot '..\Samples\Demo\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
     Copy-Item (Join-Path $PSScriptRoot 'Data\PhysicsManager\known.asset') (Join-Path $settings 'PhysicsManager.asset')
 
+    # 音のファイル。一式に入ることと、プレイヤーが GUID から読めることを確かめる。
+    $audio = Join-Path $project 'Assets\Audio'
+    New-Item -ItemType Directory -Force $audio | Out-Null
+    Copy-Item (Join-Path $PSScriptRoot 'Data\Audio\sine440_mono.ogg') $audio
+    Set-Content -Path (Join-Path $audio 'sine440_mono.ogg.meta') -Encoding utf8NoBOM -NoNewline `
+        -Value "fileFormatVersion: 2`nguid: $AUDIO_GUID`nAudioImporter:`n  userData: `"`"`n"
+
     # 壊れた Volume Profile を引く Volume。Profile をファイルから引いたことが、警告のログで分かる。
     Set-Content -Path (Join-Path $settings 'broken.volumeprofile') -Encoding utf8NoBOM -NoNewline -Value '[broken'
     Copy-Item (Join-Path $PSScriptRoot 'Data\VolumeProfile\player_bloom.volumeprofile.meta') `
@@ -192,15 +204,22 @@ try {
     Invoke-Cli rename Assets/Scenes/switch_from.scene $switcher 'SwitchTo:switch_to' | Out-Null
     Invoke-Cli asset create scene Assets/Scenes --name switch_to | Out-Null
     Invoke-Cli create Assets/Scenes/switch_to.scene Sphere | Out-Null
+    # 書き出すシーンの一覧。build player が player.json に写す。最初のシーンの main を最後に置き、並びが保たれることも分かる。
+    $listed = 'switch_from', 'switch_to', 'main' | ForEach-Object { "Assets/Scenes/$_.scene" }
+    foreach ($scene in $listed) { Invoke-Cli buildscene add $scene | Out-Null }
 
-    # 再生中だけ動くシステム。シーンを読んだこと、アニメーションの提供者があること、キーが届いたことをログに書く。
-    Set-Content -Path (Join-Path $project 'Assets\Scripts\PlayerCheckSystem.cpp') -Encoding utf8NoBOM -Value @'
+    # 再生中だけ動くシステム。シーンを読んだこと、アニメーションの提供者があること、音を読めたこと、
+    # キーが届いたことをログに書く。
+    $playerCheckSystem = @'
+#include <format>
 #include <vector>
 
 #include "Core/FrameTiming.h"
 #include "Core/Guid.h"
 #include "Core/Log.h"
+#include "Core/Reflection/ValueTypes.h"
 #include "Scene/Animation/AnimationProvider.h"
+#include "Scene/Audio/AudioClipProvider.h"
 #include "Scene/Input.h"
 #include "Scene/KeyCode.h"
 #include "Scene/NamedFieldAccess.h"
@@ -216,6 +235,7 @@ namespace PlayerCheck
         bool found_mesh = false;
         bool found_animation_provider = false;
         bool found_ui_content_provider = false;
+        bool found_audio_clip = false;
         std::vector<SDEngine::Guid> stack;
 
         void Update(SDEngine::Scene::SystemContext& context) override
@@ -245,6 +265,20 @@ namespace PlayerCheck
                 SDEngine::LogInfo("PlayerCheckSystem found ui content provider");
                 this->found_ui_content_provider = true;
             }
+            SDEngine::Scene::IAudioClipProvider* const audio_clips = SDEngine::Scene::GetAudioClipProvider();
+            const auto audio_guid = SDEngine::Guid::Parse("AUDIO_GUID_PLACEHOLDER");
+            if (!this->found_audio_clip && audio_clips != nullptr && audio_guid.has_value())
+            {
+                // 読み終わるまでは Loading が返るので、フレームごとに引き直す。
+                const SDEngine::Scene::AudioClipLookup lookup =
+                    audio_clips->Find(SDEngine::AssetRef{.guid = *audio_guid, .file_id = 0});
+                if (lookup.state == SDEngine::Scene::AudioClipState::Ready)
+                {
+                    SDEngine::LogInfo(std::format("PlayerCheckSystem found audio clip ({:.3f} s)",
+                                                  lookup.clip->GetLengthSeconds()));
+                    this->found_audio_clip = true;
+                }
+            }
             if (SDEngine::Scene::Input(context.play_input).GetKeyDown(SDEngine::Scene::KeyCode::A))
             {
                 SDEngine::LogInfo("PlayerCheckSystem got key");
@@ -255,6 +289,8 @@ namespace PlayerCheck
     SDENGINE_SYSTEM(PlayerCheckSystem, SDEngine::FrameTiming::Simulation, .after = {"TransformSystem"})
 }
 '@
+    Set-Content -Path (Join-Path $project 'Assets\Scripts\PlayerCheckSystem.cpp') -Encoding utf8NoBOM `
+        -Value $playerCheckSystem.Replace('AUDIO_GUID_PLACEHOLDER', $AUDIO_GUID)
     # 物理の設定が届いたことをログに書くシステム。既定の値と違うので、写し漏れも分かる。
     Set-Content -Path (Join-Path $project 'Assets\Scripts\PlayerCheckFixedSystem.cpp') -Encoding utf8NoBOM -Value @'
 #include <format>
@@ -361,7 +397,15 @@ namespace PlayerCheckTests
 
     New-PlayerPackage
     Assert-PackageContents
+    # あとの確かめが player.json を書き換えるので、build player が書いた中身を控える。
+    $playerConfig = Get-Content (Join-Path $package 'player.json') -Raw | ConvertFrom-Json
+    if ($playerConfig.startScene -cne 'Assets/Scenes/main.scene' -or ($playerConfig.scenes -join ', ') -cne ($listed -join ', ')) {
+        throw "player.json の中身が違う: $($playerConfig | ConvertTo-Json -Compress)"
+    }
     # 開発機では、元のフォルダの Resources/ を読むので、写し漏れは起動だけでは見つからない。
+    if (-not (Test-Path (Join-Path $package 'Assets\Audio\sine440_mono.ogg'))) {
+        throw '一式に Assets\Audio\sine440_mono.ogg が無い'
+    }
     if (-not (Test-Path (Join-Path $package 'Resources\PostProcess\FilmGrain\Thin1.png'))) {
         throw '一式に Resources\PostProcess\FilmGrain\Thin1.png が無い'
     }
@@ -417,6 +461,8 @@ namespace PlayerCheckTests
     Set-StartScene 'Assets/Scenes/main.scene'
     Start-Player 'input' @()
     Wait-PlayerLog 'input' 'PlayerCheckSystem found mesh'
+    # 音はワーカーで読むので、決まったフレーム数では待たない。
+    Wait-PlayerLog 'input' $FOUND_AUDIO
     $process.Refresh()
     $window = $process.MainWindowHandle
     if ($window -eq [IntPtr]::Zero) { throw 'input: Runtime.exe の窓が見つからない' }
@@ -452,17 +498,16 @@ namespace PlayerCheckTests
         throw "input: 終了コードが $($process.ExitCode)（最後の行: $(($lines | Select-Object -Last 5) -join ' / ')）"
     }
     Assert-LineCount 'input' $lines $GOT_KEY 1
+    Assert-LineCount 'input' $lines $FOUND_AUDIO 1
+    Assert-LineCount 'input' $lines $AUDIO_LOAD_ERROR 0
 
-    # シーンの切り替え。一覧を一式を作ったあとに足すのは、build player の結果を変えないため。
-    Invoke-Cli buildscene add Assets/Scenes/switch_from.scene | Out-Null
-    Invoke-Cli buildscene add Assets/Scenes/switch_to.scene | Out-Null
-    Copy-Item (Join-Path $project 'Assets\Settings\EditorBuildSettings.asset*') (Join-Path $package 'Assets\Settings')
-    Set-PlayerJson (@{
-            startScene = 'Assets/Scenes/switch_from.scene'
-            scenes     = @('Assets/Scenes/switch_from.scene', 'Assets/Scenes/switch_to.scene')
-        } | ConvertTo-Json -Compress)
+    # シーンの切り替え。build player が書いた scenes だけで引けるように、一覧のアセットを消す。
+    Remove-Item (Join-Path $package 'Assets\Settings\EditorBuildSettings.asset')
+    $playerConfig.startScene = 'Assets/Scenes/switch_from.scene'
+    Set-PlayerJson ($playerConfig | ConvertTo-Json -Compress)
     $lines = Invoke-Player 'switch' 0
     Assert-LineCount 'switch' $lines $SWITCHED 1
+    Assert-LineCount 'switch' $lines '[ERROR]' 0
 
     # 切り替えた直後の絵が、切り替える先のシーンから始めた絵と同じか。開発用の Runtime.exe を、窓なしで動かす。
     $devRuntime = Join-Path $BinDir 'Runtime.exe'

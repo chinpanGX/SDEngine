@@ -263,3 +263,47 @@ TEST_CASE("a removed font is not reported")
 
     CHECK(CountChangedFontsAfterQuiet(*project.reloader) == 0);
 }
+
+TEST_CASE("a changed audio clip is reported by its guid")
+{
+    // TextureReloader は音を開かないので、中身は短い文字列でよい。
+    for (const std::string_view path : {"Assets/Audio/A.wav", "Assets/Audio/A.ogg", "Assets/Audio/A.mp3",
+                                        "Assets/Audio/A.flac", "Assets/Audio/A.WAV"})
+    {
+        CAPTURE(path);
+        SDEngine::Tests::TemporaryDirectory directory;
+        std::filesystem::create_directories(Full(directory.GetPath(), "Assets/Audio"));
+        SDEngine::Tests::WriteTextFile(Full(directory.GetPath(), path), "audio 1");
+        WriteMeta(directory.GetPath(), path, GUID_A);
+        AssetRegistry registry;
+        registry.Scan(directory.GetPath());
+        auto reloader = TextureReloader::Create(directory.GetPath(), registry);
+        REQUIRE(reloader.has_value());
+
+        SDEngine::Tests::WriteTextFile(Full(directory.GetPath(), path), "audio 2");
+
+        std::vector<AssetGuid> clips;
+        bool has_changed_font = false;
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (clips.empty() && std::chrono::steady_clock::now() < deadline)
+        {
+            (void)(*reloader)->Update();
+            const auto changed = (*reloader)->GetChangedAudioClips();
+            clips.assign(changed.begin(), changed.end());
+            has_changed_font = has_changed_font || !(*reloader)->GetChangedFonts().empty();
+            if (clips.empty())
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        }
+        REQUIRE(clips.size() == 1);
+        CHECK(clips[0] == *AssetGuid::Parse(GUID_A));
+        CHECK_FALSE(has_changed_font);
+
+        // 同じ書き込みの知らせが遅れて届くことがあるので、届き終えてから、変更の無い Update を確かめる。
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        (void)(*reloader)->Update();
+        (void)(*reloader)->Update();
+        CHECK((*reloader)->GetChangedAudioClips().empty());
+    }
+}
