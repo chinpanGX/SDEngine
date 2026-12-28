@@ -27,7 +27,7 @@ public sealed class WindowShellCommandsTests
         using var folder = TempFolder.Create();
         var host = new Host(folder.Path);
         var commands = Enum.GetValues<AssetKind>().Select(host.Commands.CreateAsset).ToList();
-        Assert.Equal(9, commands.Count);
+        Assert.Equal(10, commands.Count);
         Assert.All(commands, command => Assert.False(command.CanExecute(null)));
 
         host.Commands.AttachCreateAsset(host.Create);
@@ -44,6 +44,7 @@ public sealed class WindowShellCommandsTests
     [InlineData(AssetKind.InputManager, "Assets/Settings/InputManager.asset")]
     [InlineData(AssetKind.PhysicsManager, "Assets/Settings/PhysicsManager.asset")]
     [InlineData(AssetKind.PhysicsMaterial, "Assets/Look/New Physics Material.physicMaterial")]
+    [InlineData(AssetKind.AnimatorController, "Assets/Look/New Animator Controller.controller")]
     [InlineData(AssetKind.EditorBuildSettings, "Assets/Settings/EditorBuildSettings.asset")]
     public void CreateAssetCreatesItsOwnKind(AssetKind kind, string expectedPath) => StaTest.Run(() =>
     {

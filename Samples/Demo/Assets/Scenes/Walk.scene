@@ -1,0 +1,5482 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &256
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c1000000000000000000000000000100
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4196149741978247847}
+  - component: {fileID: -2836486629315700942}
+--- !u!4 &4196149741978247847
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 256}
+  m_LocalPosition: {x: 0, y: 1, z: -4}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &-2836486629315700942
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: 256}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 40
+  m_NearClipPlane: 0.1
+  m_FarClipPlane: 50
+  m_VolumeMask: 4294967295
+  m_Aperture: 2
+  m_ShutterSpeed: 0.0666667
+  m_Iso: 100
+  m_Dithering: 0
+  m_Antialiasing: 0
+--- !u!1 &258
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c1000000000000000000000000000102
+  m_Name: "Sun"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8867717172226908129}
+  - component: {fileID: -8462695790783619082}
+--- !u!4 &-8867717172226908129
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 258}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0.408218, y: 0.23457, z: 0.109381, w: -0.875426}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-8462695790783619082
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 258}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 0.95, b: 0.85, a: 1}
+  m_Intensity: 72
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &0
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000000
+  m_Name: "Body"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8015989349153659809}
+  - component: {fileID: -7761245288478270603}
+  - component: {fileID: -1164246782018802077}
+--- !u!4 &8015989349153659809
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!137 &-7761245288478270603
+SkinnedMeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_Mesh: {fileID: 4300000, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_Materials:
+  - {fileID: 2100000, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  - {fileID: 2100002, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  - {fileID: 2100004, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  - {fileID: 2100006, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  - {fileID: 2100008, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  m_Bones:
+  - {fileID: 19}
+  - {fileID: 17}
+  - {fileID: 15}
+  - {fileID: 14}
+  - {fileID: 13}
+  - {fileID: 168}
+  - {fileID: 167}
+  - {fileID: 166}
+  - {fileID: 165}
+  - {fileID: 11}
+  - {fileID: 9}
+  - {fileID: 7}
+  - {fileID: 6}
+  - {fileID: 5}
+  - {fileID: 164}
+  - {fileID: 163}
+  - {fileID: 162}
+  - {fileID: 161}
+  - {fileID: 160}
+  - {fileID: 126}
+  - {fileID: 128}
+  - {fileID: 123}
+  - {fileID: 125}
+  - {fileID: 153}
+  - {fileID: 154}
+  - {fileID: 151}
+  - {fileID: 150}
+  - {fileID: 149}
+  - {fileID: 147}
+  - {fileID: 146}
+  - {fileID: 145}
+  - {fileID: 143}
+  - {fileID: 142}
+  - {fileID: 141}
+  - {fileID: 139}
+  - {fileID: 138}
+  - {fileID: 137}
+  - {fileID: 135}
+  - {fileID: 134}
+  - {fileID: 133}
+  - {fileID: 132}
+  - {fileID: 131}
+  - {fileID: 130}
+  - {fileID: 122}
+  - {fileID: 92}
+  - {fileID: 89}
+  - {fileID: 91}
+  - {fileID: 119}
+  - {fileID: 120}
+  - {fileID: 117}
+  - {fileID: 116}
+  - {fileID: 115}
+  - {fileID: 113}
+  - {fileID: 112}
+  - {fileID: 111}
+  - {fileID: 109}
+  - {fileID: 108}
+  - {fileID: 107}
+  - {fileID: 105}
+  - {fileID: 104}
+  - {fileID: 101}
+  - {fileID: 100}
+  - {fileID: 99}
+  - {fileID: 98}
+  - {fileID: 97}
+  - {fileID: 96}
+  - {fileID: 88}
+  - {fileID: 159}
+  - {fileID: 158}
+  - {fileID: 157}
+  - {fileID: 156}
+  - {fileID: 103}
+  - {fileID: 94}
+  - {fileID: 23}
+  - {fileID: 22}
+  - {fileID: 21}
+  - {fileID: 4}
+  - {fileID: 24}
+  - {fileID: 25}
+  - {fileID: 90}
+  - {fileID: 124}
+  - {fileID: 121}
+  - {fileID: 155}
+  m_RootBone: {fileID: 0}
+--- !u!114 &-1164246782018802077
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 0}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 0
+--- !u!1 &1
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000001
+  m_Name: "Face"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1326646857113557515}
+  - component: {fileID: -7981542891764591115}
+  - component: {fileID: 6629732582912688284}
+--- !u!4 &1326646857113557515
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!137 &-7981542891764591115
+SkinnedMeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_Enabled: 1
+  m_Mesh: {fileID: 4300002, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_Materials:
+  - {fileID: 2100010, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  - {fileID: 2100012, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  - {fileID: 2100014, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  - {fileID: 2100016, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  - {fileID: 2100018, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  - {fileID: 2100020, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  - {fileID: 2100022, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  m_Bones:
+  - {fileID: 4}
+  - {fileID: 21}
+  - {fileID: 22}
+  - {fileID: 23}
+  - {fileID: 156}
+  - {fileID: 157}
+  - {fileID: 158}
+  - {fileID: 159}
+  - {fileID: 24}
+  - {fileID: 25}
+  - {fileID: 26}
+  - {fileID: 27}
+  - {fileID: 29}
+  - {fileID: 30}
+  - {fileID: 31}
+  - {fileID: 32}
+  - {fileID: 33}
+  - {fileID: 34}
+  - {fileID: 35}
+  - {fileID: 36}
+  - {fileID: 37}
+  - {fileID: 38}
+  - {fileID: 39}
+  - {fileID: 40}
+  - {fileID: 41}
+  - {fileID: 42}
+  - {fileID: 43}
+  - {fileID: 44}
+  - {fileID: 45}
+  - {fileID: 46}
+  - {fileID: 47}
+  - {fileID: 48}
+  - {fileID: 49}
+  - {fileID: 50}
+  - {fileID: 51}
+  - {fileID: 52}
+  - {fileID: 53}
+  - {fileID: 54}
+  - {fileID: 55}
+  - {fileID: 56}
+  - {fileID: 57}
+  - {fileID: 58}
+  - {fileID: 59}
+  - {fileID: 60}
+  - {fileID: 61}
+  - {fileID: 62}
+  - {fileID: 63}
+  - {fileID: 64}
+  - {fileID: 65}
+  - {fileID: 66}
+  - {fileID: 67}
+  - {fileID: 68}
+  - {fileID: 69}
+  - {fileID: 70}
+  - {fileID: 71}
+  - {fileID: 72}
+  - {fileID: 73}
+  - {fileID: 74}
+  - {fileID: 75}
+  - {fileID: 76}
+  - {fileID: 77}
+  - {fileID: 78}
+  - {fileID: 79}
+  - {fileID: 80}
+  - {fileID: 81}
+  - {fileID: 82}
+  - {fileID: 83}
+  - {fileID: 84}
+  - {fileID: 85}
+  - {fileID: 86}
+  - {fileID: 87}
+  - {fileID: 88}
+  - {fileID: 96}
+  - {fileID: 92}
+  - {fileID: 93}
+  - {fileID: 94}
+  - {fileID: 95}
+  - {fileID: 97}
+  - {fileID: 98}
+  - {fileID: 99}
+  - {fileID: 100}
+  - {fileID: 101}
+  - {fileID: 103}
+  - {fileID: 104}
+  - {fileID: 105}
+  - {fileID: 107}
+  - {fileID: 108}
+  - {fileID: 109}
+  - {fileID: 111}
+  - {fileID: 112}
+  - {fileID: 113}
+  - {fileID: 115}
+  - {fileID: 116}
+  - {fileID: 117}
+  - {fileID: 122}
+  - {fileID: 130}
+  - {fileID: 126}
+  - {fileID: 127}
+  - {fileID: 128}
+  - {fileID: 129}
+  - {fileID: 131}
+  - {fileID: 132}
+  - {fileID: 133}
+  - {fileID: 134}
+  - {fileID: 135}
+  - {fileID: 137}
+  - {fileID: 138}
+  - {fileID: 139}
+  - {fileID: 141}
+  - {fileID: 142}
+  - {fileID: 143}
+  - {fileID: 145}
+  - {fileID: 146}
+  - {fileID: 147}
+  - {fileID: 149}
+  - {fileID: 150}
+  - {fileID: 151}
+  - {fileID: 160}
+  - {fileID: 7}
+  - {fileID: 8}
+  - {fileID: 9}
+  - {fileID: 10}
+  - {fileID: 11}
+  - {fileID: 12}
+  - {fileID: 161}
+  - {fileID: 162}
+  - {fileID: 163}
+  - {fileID: 165}
+  - {fileID: 15}
+  - {fileID: 16}
+  - {fileID: 17}
+  - {fileID: 18}
+  - {fileID: 19}
+  - {fileID: 20}
+  - {fileID: 166}
+  - {fileID: 167}
+  - {fileID: 168}
+  m_RootBone: {fileID: 0}
+--- !u!114 &6629732582912688284
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 1
+--- !u!1 &2
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000002
+  m_Name: "Hair"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1112780083896893054}
+  - component: {fileID: 1132021484918616219}
+  - component: {fileID: 1383606561071724832}
+--- !u!4 &1112780083896893054
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!137 &1132021484918616219
+SkinnedMeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Enabled: 1
+  m_Mesh: {fileID: 4300004, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_Materials:
+  - {fileID: 2100024, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 2}
+  m_Bones:
+  - {fileID: 4}
+  - {fileID: 21}
+  - {fileID: 22}
+  - {fileID: 23}
+  - {fileID: 156}
+  - {fileID: 157}
+  - {fileID: 158}
+  - {fileID: 159}
+  - {fileID: 24}
+  - {fileID: 25}
+  - {fileID: 26}
+  - {fileID: 27}
+  - {fileID: 29}
+  - {fileID: 30}
+  - {fileID: 31}
+  - {fileID: 32}
+  - {fileID: 33}
+  - {fileID: 34}
+  - {fileID: 35}
+  - {fileID: 36}
+  - {fileID: 37}
+  - {fileID: 38}
+  - {fileID: 39}
+  - {fileID: 40}
+  - {fileID: 41}
+  - {fileID: 42}
+  - {fileID: 43}
+  - {fileID: 44}
+  - {fileID: 45}
+  - {fileID: 46}
+  - {fileID: 47}
+  - {fileID: 48}
+  - {fileID: 49}
+  - {fileID: 50}
+  - {fileID: 51}
+  - {fileID: 52}
+  - {fileID: 53}
+  - {fileID: 54}
+  - {fileID: 55}
+  - {fileID: 56}
+  - {fileID: 57}
+  - {fileID: 58}
+  - {fileID: 59}
+  - {fileID: 60}
+  - {fileID: 61}
+  - {fileID: 62}
+  - {fileID: 63}
+  - {fileID: 64}
+  - {fileID: 65}
+  - {fileID: 66}
+  - {fileID: 67}
+  - {fileID: 68}
+  - {fileID: 69}
+  - {fileID: 70}
+  - {fileID: 71}
+  - {fileID: 72}
+  - {fileID: 73}
+  - {fileID: 74}
+  - {fileID: 75}
+  - {fileID: 76}
+  - {fileID: 77}
+  - {fileID: 78}
+  - {fileID: 79}
+  - {fileID: 80}
+  - {fileID: 81}
+  - {fileID: 82}
+  - {fileID: 83}
+  - {fileID: 84}
+  - {fileID: 85}
+  - {fileID: 86}
+  - {fileID: 87}
+  - {fileID: 88}
+  - {fileID: 96}
+  - {fileID: 92}
+  - {fileID: 93}
+  - {fileID: 94}
+  - {fileID: 95}
+  - {fileID: 97}
+  - {fileID: 98}
+  - {fileID: 99}
+  - {fileID: 100}
+  - {fileID: 101}
+  - {fileID: 103}
+  - {fileID: 104}
+  - {fileID: 105}
+  - {fileID: 107}
+  - {fileID: 108}
+  - {fileID: 109}
+  - {fileID: 111}
+  - {fileID: 112}
+  - {fileID: 113}
+  - {fileID: 115}
+  - {fileID: 116}
+  - {fileID: 117}
+  - {fileID: 122}
+  - {fileID: 130}
+  - {fileID: 126}
+  - {fileID: 127}
+  - {fileID: 128}
+  - {fileID: 129}
+  - {fileID: 131}
+  - {fileID: 132}
+  - {fileID: 133}
+  - {fileID: 134}
+  - {fileID: 135}
+  - {fileID: 137}
+  - {fileID: 138}
+  - {fileID: 139}
+  - {fileID: 141}
+  - {fileID: 142}
+  - {fileID: 143}
+  - {fileID: 145}
+  - {fileID: 146}
+  - {fileID: 147}
+  - {fileID: 149}
+  - {fileID: 150}
+  - {fileID: 151}
+  - {fileID: 160}
+  - {fileID: 7}
+  - {fileID: 8}
+  - {fileID: 9}
+  - {fileID: 10}
+  - {fileID: 11}
+  - {fileID: 12}
+  - {fileID: 161}
+  - {fileID: 162}
+  - {fileID: 163}
+  - {fileID: 165}
+  - {fileID: 15}
+  - {fileID: 16}
+  - {fileID: 17}
+  - {fileID: 18}
+  - {fileID: 19}
+  - {fileID: 20}
+  - {fileID: 166}
+  - {fileID: 167}
+  - {fileID: 168}
+  m_RootBone: {fileID: 0}
+--- !u!114 &1383606561071724832
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 2
+--- !u!1 &3
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000003
+  m_Name: "Root"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3759477163631077922}
+  - component: {fileID: -8533027334495458246}
+  - component: {fileID: 3114193427901123203}
+  - component: {fileID: 183688768112546737}
+--- !u!4 &3759477163631077922
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -1479432736506221922}
+  m_Father: {fileID: 0}
+--- !u!114 &-8533027334495458246
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_TypeName: "Animator"
+  m_Enabled: 1
+  m_Controller: {fileID: 9100000, guid: b86c005495cc4c338da9700ce831f61e, type: 2}
+  m_Clips: []
+  m_CurrentClip: 0
+  m_Speed: 1
+  m_Loop: 1
+--- !u!114 &3114193427901123203
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 3
+--- !u!114 &183688768112546737
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Script: {fileID: 11500000, guid: 5e5c940d42344a16ab43fa042e6832a1, type: 3}
+--- !u!1 &4
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000004
+  m_Name: "J_Bip_C_Hips"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1479432736506221922}
+  - component: {fileID: 5824361680090091116}
+--- !u!4 &-1479432736506221922
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_LocalPosition: {x: 0, y: 0.908076, z: -0.003576}
+  m_LocalRotation: {x: -0.117684, y: 0, z: 0, w: 0.993051}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 559490398952419056}
+  - {fileID: 8810304948821867171}
+  - {fileID: 5254451978124726218}
+  - {fileID: -7833805102462745896}
+  - {fileID: -2313829900003606304}
+  m_Father: {fileID: 3759477163631077922}
+--- !u!114 &5824361680090091116
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 4
+--- !u!1 &5
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000005
+  m_Name: "J_Aim_L_UpperLeg"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 559490398952419056}
+  - component: {fileID: 8851859557736624900}
+--- !u!4 &559490398952419056
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_LocalPosition: {x: 0.077156, y: -0.03954, z: -0.005742}
+  m_LocalRotation: {x: 0.10729, y: 0, z: -0, w: 0.994228}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -7177910932161872828}
+  m_Father: {fileID: -1479432736506221922}
+--- !u!114 &8851859557736624900
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 5
+--- !u!1 &6
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000006
+  m_Name: "J_Roll_L_UpperLeg"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7177910932161872828}
+  - component: {fileID: 4158257035645820946}
+--- !u!4 &-7177910932161872828
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_LocalPosition: {x: -0, y: -0, z: 0}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -8343369188154453898}
+  - {fileID: -8456024990676465578}
+  - {fileID: -2817457289468839751}
+  m_Father: {fileID: 559490398952419056}
+--- !u!114 &4158257035645820946
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 6
+--- !u!1 &7
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000007
+  m_Name: "J_Sec_L_TopsUpperLegBack"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8343369188154453898}
+  - component: {fileID: -4881449655366864974}
+--- !u!4 &-8343369188154453898
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 7}
+  m_LocalPosition: {x: 0.00022, y: 0.001394, z: 0.118437}
+  m_LocalRotation: {x: 0.054634, y: -0.99506, z: 0.082764, w: 0.004544}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -472441686578384813}
+  m_Father: {fileID: -7177910932161872828}
+--- !u!114 &-4881449655366864974
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 7}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 7
+--- !u!1 &8
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000008
+  m_Name: "J_Sec_L_TopsUpperLegBack_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -472441686578384813}
+  - component: {fileID: -936932034501154780}
+--- !u!4 &-472441686578384813
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 8}
+  m_LocalPosition: {x: 1.2e-05, y: -0.12309, z: -1e-05}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -8343369188154453898}
+--- !u!114 &-936932034501154780
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 8}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 8
+--- !u!1 &9
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000009
+  m_Name: "J_Sec_L_TopsUpperLegFront"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8456024990676465578}
+  - component: {fileID: -8311786578989163011}
+--- !u!4 &-8456024990676465578
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_LocalPosition: {x: 0.000466, y: -0.010048, z: -0.132428}
+  m_LocalRotation: {x: 0.018359, y: -0.001872, z: 0.051082, w: 0.998524}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 4838199955997415677}
+  m_Father: {fileID: -7177910932161872828}
+--- !u!114 &-8311786578989163011
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 9
+--- !u!1 &10
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000000a
+  m_Name: "J_Sec_L_TopsUpperLegFront_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4838199955997415677}
+  - component: {fileID: -7012418364105504406}
+--- !u!4 &4838199955997415677
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10}
+  m_LocalPosition: {x: 0, y: -0.112512, z: -0}
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -8456024990676465578}
+--- !u!114 &-7012418364105504406
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 10
+--- !u!1 &11
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000000b
+  m_Name: "J_Sec_L_TopsUpperLegSide"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2817457289468839751}
+  - component: {fileID: -8836046353060670789}
+--- !u!4 &-2817457289468839751
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 11}
+  m_LocalPosition: {x: 0.10602, y: -0.00804, z: -0.000233}
+  m_LocalRotation: {x: 0.089725, y: -0.703043, z: 0.089346, w: 0.699784}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -7852074945861895913}
+  m_Father: {fileID: -7177910932161872828}
+--- !u!114 &-8836046353060670789
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 11}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 11
+--- !u!1 &12
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000000c
+  m_Name: "J_Sec_L_TopsUpperLegSide_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7852074945861895913}
+  - component: {fileID: 4597028485700651821}
+--- !u!4 &-7852074945861895913
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 12}
+  m_LocalPosition: {x: -0, y: -0.112132, z: -0}
+  m_LocalRotation: {x: 0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -2817457289468839751}
+--- !u!114 &4597028485700651821
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 12}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 12
+--- !u!1 &13
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000000d
+  m_Name: "J_Aim_R_UpperLeg"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8810304948821867171}
+  - component: {fileID: 8550516205339092392}
+--- !u!4 &8810304948821867171
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 13}
+  m_LocalPosition: {x: -0.077156, y: -0.03954, z: -0.005742}
+  m_LocalRotation: {x: 0.10729, y: -0, z: 0, w: 0.994228}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -2661929585152753489}
+  m_Father: {fileID: -1479432736506221922}
+--- !u!114 &8550516205339092392
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 13}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 13
+--- !u!1 &14
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000000e
+  m_Name: "J_Roll_R_UpperLeg"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2661929585152753489}
+  - component: {fileID: -3253159177306493707}
+--- !u!4 &-2661929585152753489
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 14}
+  m_LocalPosition: {x: 0, y: -0, z: 0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -4119620859347597444}
+  - {fileID: -8497440280204079897}
+  - {fileID: -6043507782908661066}
+  m_Father: {fileID: 8810304948821867171}
+--- !u!114 &-3253159177306493707
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 14}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 14
+--- !u!1 &15
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000000f
+  m_Name: "J_Sec_R_TopsUpperLegBack"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4119620859347597444}
+  - component: {fileID: -6180813290739669199}
+--- !u!4 &-4119620859347597444
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 15}
+  m_LocalPosition: {x: -0.00022, y: 0.001394, z: 0.118437}
+  m_LocalRotation: {x: -0.054634, y: -0.99506, z: 0.082764, w: -0.004544}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -8397675510698082434}
+  m_Father: {fileID: -2661929585152753489}
+--- !u!114 &-6180813290739669199
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 15}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 15
+--- !u!1 &16
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000010
+  m_Name: "J_Sec_R_TopsUpperLegBack_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8397675510698082434}
+  - component: {fileID: 2191746995392911908}
+--- !u!4 &-8397675510698082434
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 16}
+  m_LocalPosition: {x: -1.2e-05, y: -0.12309, z: -1e-05}
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -4119620859347597444}
+--- !u!114 &2191746995392911908
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 16}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 16
+--- !u!1 &17
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000011
+  m_Name: "J_Sec_R_TopsUpperLegFront"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8497440280204079897}
+  - component: {fileID: -9168965598811980734}
+--- !u!4 &-8497440280204079897
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 17}
+  m_LocalPosition: {x: -0.000466, y: -0.010048, z: -0.132428}
+  m_LocalRotation: {x: 0.018359, y: 0.001872, z: -0.051082, w: 0.998524}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 2634218408635974454}
+  m_Father: {fileID: -2661929585152753489}
+--- !u!114 &-9168965598811980734
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 17}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 17
+--- !u!1 &18
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000012
+  m_Name: "J_Sec_R_TopsUpperLegFront_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2634218408635974454}
+  - component: {fileID: -6764204824194489449}
+--- !u!4 &2634218408635974454
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 18}
+  m_LocalPosition: {x: -0, y: -0.112512, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -8497440280204079897}
+--- !u!114 &-6764204824194489449
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 18}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 18
+--- !u!1 &19
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000013
+  m_Name: "J_Sec_R_TopsUpperLegSide"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -6043507782908661066}
+  - component: {fileID: 6641308350724681689}
+--- !u!4 &-6043507782908661066
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 19}
+  m_LocalPosition: {x: -0.10602, y: -0.00804, z: -0.000233}
+  m_LocalRotation: {x: 0.089725, y: 0.703043, z: -0.089346, w: 0.699784}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 8376937724237826671}
+  m_Father: {fileID: -2661929585152753489}
+--- !u!114 &6641308350724681689
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 19}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 19
+--- !u!1 &20
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000014
+  m_Name: "J_Sec_R_TopsUpperLegSide_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8376937724237826671}
+  - component: {fileID: 8336315657845014445}
+--- !u!4 &8376937724237826671
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 20}
+  m_LocalPosition: {x: 0, y: -0.112132, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -6043507782908661066}
+--- !u!114 &8336315657845014445
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 20}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 20
+--- !u!1 &21
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000015
+  m_Name: "J_Bip_C_Spine"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5254451978124726218}
+  - component: {fileID: 4545241860309467803}
+--- !u!4 &5254451978124726218
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 21}
+  m_LocalPosition: {x: -0, y: 0.053555, z: 0}
+  m_LocalRotation: {x: 0.10428, y: -0, z: 0, w: 0.994548}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -8282423798892900880}
+  m_Father: {fileID: -1479432736506221922}
+--- !u!114 &4545241860309467803
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 21}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 21
+--- !u!1 &22
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000016
+  m_Name: "J_Bip_C_Chest"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8282423798892900880}
+  - component: {fileID: 8514712099496294415}
+--- !u!4 &-8282423798892900880
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 22}
+  m_LocalPosition: {x: -0, y: 0.113054, z: -1e-06}
+  m_LocalRotation: {x: 0.081016, y: 0, z: 0, w: 0.996713}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -1131896339001559814}
+  m_Father: {fileID: 5254451978124726218}
+--- !u!114 &8514712099496294415
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 22}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 22
+--- !u!1 &23
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000017
+  m_Name: "J_Bip_C_UpperChest"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1131896339001559814}
+  - component: {fileID: 1602905719516595898}
+--- !u!4 &-1131896339001559814
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 23}
+  m_LocalPosition: {x: -0, y: 0.108635, z: 0}
+  m_LocalRotation: {x: 0.07342, y: -0, z: 0, w: 0.997301}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 863593761514863770}
+  - {fileID: 5940533179646899800}
+  - {fileID: 4695734332370177127}
+  - {fileID: 7263569670272683037}
+  - {fileID: -8978462598113124833}
+  m_Father: {fileID: -8282423798892900880}
+--- !u!114 &1602905719516595898
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 23}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 23
+--- !u!1 &24
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000018
+  m_Name: "J_Bip_C_Neck"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 863593761514863770}
+  - component: {fileID: -1077170608608062029}
+--- !u!4 &863593761514863770
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 24}
+  m_LocalPosition: {x: -0, y: 0.137738, z: -0}
+  m_LocalRotation: {x: -0.201895, y: 0, z: 0, w: 0.979407}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 3346762130303105161}
+  m_Father: {fileID: -1131896339001559814}
+--- !u!114 &-1077170608608062029
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 24}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 24
+--- !u!1 &25
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000019
+  m_Name: "J_Bip_C_Head"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3346762130303105161}
+  - component: {fileID: -3936422033507309568}
+--- !u!4 &3346762130303105161
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 25}
+  m_LocalPosition: {x: 0, y: 0.073744, z: -0}
+  m_LocalRotation: {x: -0.467959, y: -0.530108, z: 0.467959, w: 0.530108}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -5767911430341295494}
+  - {fileID: -8495364384660180542}
+  - {fileID: 5834935482074526003}
+  - {fileID: -7376614893333230911}
+  - {fileID: 826693541520022500}
+  - {fileID: -8523678406174712698}
+  - {fileID: 4760070665346798968}
+  - {fileID: -7121453025369042288}
+  - {fileID: -3792003935776083516}
+  - {fileID: 7664874688934600679}
+  - {fileID: 6922360586748706488}
+  - {fileID: 4693758205819769778}
+  - {fileID: -7398122943956988598}
+  - {fileID: 414563686021828115}
+  - {fileID: 1281948309109864396}
+  m_Father: {fileID: 863593761514863770}
+--- !u!114 &-3936422033507309568
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 25}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 25
+--- !u!1 &26
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000001a
+  m_Name: "J_Adj_L_FaceEye"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5767911430341295494}
+  - component: {fileID: -6787357258986700600}
+--- !u!4 &-5767911430341295494
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 26}
+  m_LocalPosition: {x: 0.062643, y: 0.021436, z: -0.017322}
+  m_LocalRotation: {x: -0.5, y: -0.5, z: 0.5, w: -0.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &-6787357258986700600
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 26}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 26
+--- !u!1 &27
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000001b
+  m_Name: "J_Adj_R_FaceEye"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8495364384660180542}
+  - component: {fileID: 606533614192775920}
+--- !u!4 &-8495364384660180542
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 27}
+  m_LocalPosition: {x: 0.062643, y: 0.021436, z: 0.017322}
+  m_LocalRotation: {x: -0.5, y: -0.5, z: 0.5, w: -0.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &606533614192775920
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 27}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 27
+--- !u!1 &28
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000001c
+  m_Name: "J_Bip_C_Head_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5834935482074526003}
+  - component: {fileID: 2652807550209768641}
+--- !u!4 &5834935482074526003
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 28}
+  m_LocalPosition: {x: 0.212644, y: -0, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &2652807550209768641
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 28}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 28
+--- !u!1 &29
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000001d
+  m_Name: "J_Sec_Hair1_01"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7376614893333230911}
+  - component: {fileID: 2546469608830724579}
+--- !u!4 &-7376614893333230911
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 29}
+  m_LocalPosition: {x: 0.12923, y: 0.076431, z: 0.069256}
+  m_LocalRotation: {x: -0.56955, y: -0.708551, z: 0.305789, w: -0.282953}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -4171716850228680867}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &2546469608830724579
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 29}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 29
+--- !u!1 &30
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000001e
+  m_Name: "J_Sec_Hair2_01"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4171716850228680867}
+  - component: {fileID: -7227564678328521705}
+--- !u!4 &-4171716850228680867
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 30}
+  m_LocalPosition: {x: 0, y: -0.050898, z: 0}
+  m_LocalRotation: {x: -0.040276, y: -0.005326, z: 0.001423, w: 0.999173}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 8060928020542914861}
+  m_Father: {fileID: -7376614893333230911}
+--- !u!114 &-7227564678328521705
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 30}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 30
+--- !u!1 &31
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000001f
+  m_Name: "J_Sec_Hair2_01_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8060928020542914861}
+  - component: {fileID: 5326755041780537614}
+--- !u!4 &8060928020542914861
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 31}
+  m_LocalPosition: {x: -0, y: -0.051051, z: 0}
+  m_LocalRotation: {x: 0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -4171716850228680867}
+--- !u!114 &5326755041780537614
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 31}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 31
+--- !u!1 &32
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000020
+  m_Name: "J_Sec_Hair1_02"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 826693541520022500}
+  - component: {fileID: 4675514639756418149}
+--- !u!4 &826693541520022500
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 32}
+  m_LocalPosition: {x: 0.146304, y: 0.096258, z: 0.031075}
+  m_LocalRotation: {x: -0.613484, y: -0.501874, z: 0.476433, w: -0.380489}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -2707025221880804806}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &4675514639756418149
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 32}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 32
+--- !u!1 &33
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000021
+  m_Name: "J_Sec_Hair2_02"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2707025221880804806}
+  - component: {fileID: 8498970735676912347}
+--- !u!4 &-2707025221880804806
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 33}
+  m_LocalPosition: {x: 0, y: -0.03309, z: -0}
+  m_LocalRotation: {x: -0.094449, y: 0.011544, z: 0.063919, w: 0.993409}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 6634565674713890166}
+  m_Father: {fileID: 826693541520022500}
+--- !u!114 &8498970735676912347
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 33}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 33
+--- !u!1 &34
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000022
+  m_Name: "J_Sec_Hair2_02_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6634565674713890166}
+  - component: {fileID: 2968608401767045401}
+--- !u!4 &6634565674713890166
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 34}
+  m_LocalPosition: {x: 0, y: -0.033134, z: 0}
+  m_LocalRotation: {x: -0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -2707025221880804806}
+--- !u!114 &2968608401767045401
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 34}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 34
+--- !u!1 &35
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000023
+  m_Name: "J_Sec_Hair1_03"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8523678406174712698}
+  - component: {fileID: 1637783228320950900}
+--- !u!4 &-8523678406174712698
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 35}
+  m_LocalPosition: {x: 0.141394, y: 0.103558, z: 0.000153}
+  m_LocalRotation: {x: 0.632797, y: 0.307373, z: -0.302431, w: 0.643137}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 2232274681954602181}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &1637783228320950900
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 35}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 35
+--- !u!1 &36
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000024
+  m_Name: "J_Sec_Hair2_03"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2232274681954602181}
+  - component: {fileID: 2986621802639125971}
+--- !u!4 &2232274681954602181
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 36}
+  m_LocalPosition: {x: 0, y: -0.055644, z: -0}
+  m_LocalRotation: {x: -0.228635, y: -0.028824, z: 0.113588, w: 0.966433}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -8432087795899811960}
+  m_Father: {fileID: -8523678406174712698}
+--- !u!114 &2986621802639125971
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 36}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 36
+--- !u!1 &37
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000025
+  m_Name: "J_Sec_Hair2_03_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8432087795899811960}
+  - component: {fileID: -1856954909838567917}
+--- !u!4 &-8432087795899811960
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 37}
+  m_LocalPosition: {x: 0, y: -0.056762, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 2232274681954602181}
+--- !u!114 &-1856954909838567917
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 37}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 37
+--- !u!1 &38
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000026
+  m_Name: "J_Sec_Hair1_04"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4760070665346798968}
+  - component: {fileID: 4443204169086868825}
+--- !u!4 &4760070665346798968
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 38}
+  m_LocalPosition: {x: 0.135143, y: 0.078773, z: -0.063687}
+  m_LocalRotation: {x: 0.280147, y: 0.186898, z: -0.576898, w: 0.744161}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -5307921198796135690}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &4443204169086868825
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 38}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 38
+--- !u!1 &39
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000027
+  m_Name: "J_Sec_Hair2_04"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5307921198796135690}
+  - component: {fileID: -3376104946488248241}
+--- !u!4 &-5307921198796135690
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 39}
+  m_LocalPosition: {x: 0, y: -0.05032, z: 0}
+  m_LocalRotation: {x: -0.042661, y: 0.006886, z: -0.000593, w: 0.999066}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 9102460959227068697}
+  m_Father: {fileID: 4760070665346798968}
+--- !u!114 &-3376104946488248241
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 39}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 39
+--- !u!1 &40
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000028
+  m_Name: "J_Sec_Hair2_04_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 9102460959227068697}
+  - component: {fileID: -5600924598088985763}
+--- !u!4 &9102460959227068697
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 40}
+  m_LocalPosition: {x: 0, y: -0.050553, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -5307921198796135690}
+--- !u!114 &-5600924598088985763
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 40}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 40
+--- !u!1 &41
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000029
+  m_Name: "J_Sec_Hair1_05"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7121453025369042288}
+  - component: {fileID: 7889685732880563720}
+--- !u!4 &-7121453025369042288
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 41}
+  m_LocalPosition: {x: 0.06209, y: -0.026981, z: -0.107115}
+  m_LocalRotation: {x: -0.166558, y: -0.261818, z: -0.62756, w: 0.714058}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -403343013273152407}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &7889685732880563720
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 41}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 41
+--- !u!1 &42
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000002a
+  m_Name: "J_Sec_Hair2_05"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -403343013273152407}
+  - component: {fileID: -2077918697974725099}
+--- !u!4 &-403343013273152407
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 42}
+  m_LocalPosition: {x: 0, y: -0.075452, z: -0}
+  m_LocalRotation: {x: 0.056731, y: -0.005426, z: 0.039143, w: 0.997607}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 72181694851568838}
+  m_Father: {fileID: -7121453025369042288}
+--- !u!114 &-2077918697974725099
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 42}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 42
+--- !u!1 &43
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000002b
+  m_Name: "J_Sec_Hair3_05"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 72181694851568838}
+  - component: {fileID: -5871651590227440134}
+--- !u!4 &72181694851568838
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 43}
+  m_LocalPosition: {x: -0, y: -0.075563, z: -0}
+  m_LocalRotation: {x: 0.032332, y: -0.01051, z: -0.014436, w: 0.999318}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -1565244802201440516}
+  m_Father: {fileID: -403343013273152407}
+--- !u!114 &-5871651590227440134
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 43}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 43
+--- !u!1 &44
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000002c
+  m_Name: "J_Sec_Hair4_05"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1565244802201440516}
+  - component: {fileID: 6648570844150729335}
+--- !u!4 &-1565244802201440516
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 44}
+  m_LocalPosition: {x: 0, y: -0.075518, z: -0}
+  m_LocalRotation: {x: -0.064858, y: 0.000874, z: -0.084853, w: 0.99428}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -5452705161410755642}
+  m_Father: {fileID: 72181694851568838}
+--- !u!114 &6648570844150729335
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 44}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 44
+--- !u!1 &45
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000002d
+  m_Name: "J_Sec_Hair5_05"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5452705161410755642}
+  - component: {fileID: 7439744950494068827}
+--- !u!4 &-5452705161410755642
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 45}
+  m_LocalPosition: {x: 0, y: -0.075346, z: 0}
+  m_LocalRotation: {x: -0.185353, y: -0.007423, z: -0.04583, w: 0.981575}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 1626392071527278580}
+  m_Father: {fileID: -1565244802201440516}
+--- !u!114 &7439744950494068827
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 45}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 45
+--- !u!1 &46
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000002e
+  m_Name: "J_Sec_Hair6_05"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1626392071527278580}
+  - component: {fileID: -1374583595524204468}
+--- !u!4 &1626392071527278580
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 46}
+  m_LocalPosition: {x: 0, y: -0.074405, z: -0}
+  m_LocalRotation: {x: -0.31338, y: -0.104903, z: 0.041892, w: 0.942886}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -5498473129107692669}
+  m_Father: {fileID: -5452705161410755642}
+--- !u!114 &-1374583595524204468
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 46}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 46
+--- !u!1 &47
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000002f
+  m_Name: "J_Sec_Hair6_05_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5498473129107692669}
+  - component: {fileID: -1279826698241195778}
+--- !u!4 &-5498473129107692669
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 47}
+  m_LocalPosition: {x: -0, y: -0.073462, z: -0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 1626392071527278580}
+--- !u!114 &-1279826698241195778
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 47}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 47
+--- !u!1 &48
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000030
+  m_Name: "J_Sec_Hair1_06"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -3792003935776083516}
+  - component: {fileID: -906820793767091848}
+--- !u!4 &-3792003935776083516
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 48}
+  m_LocalPosition: {x: 0.072558, y: -0.099434, z: -0.061953}
+  m_LocalRotation: {x: -0.329985, y: -0.377406, z: -0.599151, w: 0.624253}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -6739362089174100787}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &-906820793767091848
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 48}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 48
+--- !u!1 &49
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000031
+  m_Name: "J_Sec_Hair2_06"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -6739362089174100787}
+  - component: {fileID: 6716673753251709882}
+--- !u!4 &-6739362089174100787
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 49}
+  m_LocalPosition: {x: 0, y: -0.089906, z: -0}
+  m_LocalRotation: {x: 0.040949, y: -0.003376, z: -0.01956, w: 0.998964}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 5106996895562382739}
+  m_Father: {fileID: -3792003935776083516}
+--- !u!114 &6716673753251709882
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 49}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 49
+--- !u!1 &50
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000032
+  m_Name: "J_Sec_Hair3_06"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5106996895562382739}
+  - component: {fileID: -5000638173262668531}
+--- !u!4 &5106996895562382739
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 50}
+  m_LocalPosition: {x: 0, y: -0.089914, z: 0}
+  m_LocalRotation: {x: 0.030826, y: -0.00431, z: -0.019493, w: 0.999325}
+  m_LocalScale: {x: 1.000001, y: 1, z: 1}
+  m_Children:
+  - {fileID: 8238158418144027083}
+  m_Father: {fileID: -6739362089174100787}
+--- !u!114 &-5000638173262668531
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 50}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 50
+--- !u!1 &51
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000033
+  m_Name: "J_Sec_Hair4_06"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8238158418144027083}
+  - component: {fileID: 1190534237518350389}
+--- !u!4 &8238158418144027083
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 51}
+  m_LocalPosition: {x: 0, y: -0.089915, z: 0}
+  m_LocalRotation: {x: -0.071962, y: 0.004967, z: 0.017915, w: 0.997234}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 3815528516255782544}
+  m_Father: {fileID: 5106996895562382739}
+--- !u!114 &1190534237518350389
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 51}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 51
+--- !u!1 &52
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000034
+  m_Name: "J_Sec_Hair5_06"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3815528516255782544}
+  - component: {fileID: 1710237203459429737}
+--- !u!4 &3815528516255782544
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 52}
+  m_LocalPosition: {x: -0, y: -0.089422, z: -0}
+  m_LocalRotation: {x: -0.323287, y: -0.051084, z: 0.146798, w: 0.933449}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 2865784780409698452}
+  m_Father: {fileID: 8238158418144027083}
+--- !u!114 &1710237203459429737
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 52}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 52
+--- !u!1 &53
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000035
+  m_Name: "J_Sec_Hair5_06_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2865784780409698452}
+  - component: {fileID: -5819204533926829247}
+--- !u!4 &2865784780409698452
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 53}
+  m_LocalPosition: {x: -0, y: -0.086552, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 3815528516255782544}
+--- !u!114 &-5819204533926829247
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 53}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 53
+--- !u!1 &54
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000036
+  m_Name: "J_Sec_Hair1_07"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 7664874688934600679}
+  - component: {fileID: 4624141798281492115}
+--- !u!4 &7664874688934600679
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 54}
+  m_LocalPosition: {x: 0.05974, y: -0.118483, z: -0.021599}
+  m_LocalRotation: {x: -0.459899, y: -0.495377, z: -0.510661, w: 0.531339}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -3836394631700764246}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &4624141798281492115
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 54}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 54
+--- !u!1 &55
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000037
+  m_Name: "J_Sec_Hair2_07"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -3836394631700764246}
+  - component: {fileID: -6751322376600704126}
+--- !u!4 &-3836394631700764246
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 55}
+  m_LocalPosition: {x: -0, y: -0.086592, z: -0}
+  m_LocalRotation: {x: 0.028693, y: -0.001388, z: -0.014273, w: 0.999485}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -7870489919120383499}
+  m_Father: {fileID: 7664874688934600679}
+--- !u!114 &-6751322376600704126
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 55}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 55
+--- !u!1 &56
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000038
+  m_Name: "J_Sec_Hair3_07"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7870489919120383499}
+  - component: {fileID: 8401335376673445366}
+--- !u!4 &-7870489919120383499
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 56}
+  m_LocalPosition: {x: 0, y: -0.086593, z: 0}
+  m_LocalRotation: {x: 0.02617, y: -0.002738, z: -0.017991, w: 0.999492}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -5402150643679779889}
+  m_Father: {fileID: -3836394631700764246}
+--- !u!114 &8401335376673445366
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 56}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 56
+--- !u!1 &57
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000039
+  m_Name: "J_Sec_Hair4_07"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5402150643679779889}
+  - component: {fileID: -1751038775859143185}
+--- !u!4 &-5402150643679779889
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 57}
+  m_LocalPosition: {x: 0, y: -0.086599, z: 0}
+  m_LocalRotation: {x: -0.0373, y: 0.004681, z: 0.034139, w: 0.99871}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -2826768198961165342}
+  m_Father: {fileID: -7870489919120383499}
+--- !u!114 &-1751038775859143185
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 57}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 57
+--- !u!1 &58
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000003a
+  m_Name: "J_Sec_Hair5_07"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2826768198961165342}
+  - component: {fileID: -1727195917782551476}
+--- !u!4 &-2826768198961165342
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 58}
+  m_LocalPosition: {x: -0, y: -0.086244, z: -0}
+  m_LocalRotation: {x: -0.311103, y: -0.033893, z: 0.127344, w: 0.941196}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 2641946998024896367}
+  m_Father: {fileID: -5402150643679779889}
+--- !u!114 &-1727195917782551476
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 58}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 58
+--- !u!1 &59
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000003b
+  m_Name: "J_Sec_Hair5_07_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2641946998024896367}
+  - component: {fileID: -4884238410109737695}
+--- !u!4 &2641946998024896367
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 59}
+  m_LocalPosition: {x: 0, y: -0.082676, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -2826768198961165342}
+--- !u!114 &-4884238410109737695
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 59}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 59
+--- !u!1 &60
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000003c
+  m_Name: "J_Sec_Hair1_08"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6922360586748706488}
+  - component: {fileID: 8654392457925280547}
+--- !u!4 &6922360586748706488
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 60}
+  m_LocalPosition: {x: 0.059987, y: -0.098501, z: 0.062062}
+  m_LocalRotation: {x: -0.600031, y: -0.623002, z: -0.326113, w: 0.38142}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 8140565989189740007}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &8654392457925280547
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 60}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 60
+--- !u!1 &61
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000003d
+  m_Name: "J_Sec_Hair2_08"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8140565989189740007}
+  - component: {fileID: 6987858958705627287}
+--- !u!4 &8140565989189740007
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 61}
+  m_LocalPosition: {x: 0, y: -0.087581, z: -0}
+  m_LocalRotation: {x: 0.041979, y: 0.003112, z: 0.012551, w: 0.999035}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 4242974749143951618}
+  m_Father: {fileID: 6922360586748706488}
+--- !u!114 &6987858958705627287
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 61}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 61
+--- !u!1 &62
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000003e
+  m_Name: "J_Sec_Hair3_08"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4242974749143951618}
+  - component: {fileID: -2115200943181392196}
+--- !u!4 &4242974749143951618
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 62}
+  m_LocalPosition: {x: 0, y: -0.08754, z: 0}
+  m_LocalRotation: {x: 0.023613, y: 0.002803, z: 0.00876, w: 0.999679}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 2079569454547773507}
+  m_Father: {fileID: 8140565989189740007}
+--- !u!114 &-2115200943181392196
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 62}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 62
+--- !u!1 &63
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000003f
+  m_Name: "J_Sec_Hair4_08"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2079569454547773507}
+  - component: {fileID: 2190934241067822846}
+--- !u!4 &2079569454547773507
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 63}
+  m_LocalPosition: {x: -0, y: -0.087611, z: -0}
+  m_LocalRotation: {x: -0.080388, y: -0.00845, z: -0.041471, w: 0.995865}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 5738979817376775118}
+  m_Father: {fileID: 4242974749143951618}
+--- !u!114 &2190934241067822846
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 63}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 63
+--- !u!1 &64
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000040
+  m_Name: "J_Sec_Hair5_08"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5738979817376775118}
+  - component: {fileID: -2476508097394859053}
+--- !u!4 &5738979817376775118
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 64}
+  m_LocalPosition: {x: 0, y: -0.086978, z: 0}
+  m_LocalRotation: {x: -0.330753, y: 0.046973, z: -0.09202, w: 0.938045}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 547636017368819462}
+  m_Father: {fileID: 2079569454547773507}
+--- !u!114 &-2476508097394859053
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 64}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 64
+--- !u!1 &65
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000041
+  m_Name: "J_Sec_Hair5_08_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 547636017368819462}
+  - component: {fileID: 5763719783454974640}
+--- !u!4 &547636017368819462
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 65}
+  m_LocalPosition: {x: 0, y: -0.084033, z: 0}
+  m_LocalRotation: {x: -0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 5738979817376775118}
+--- !u!114 &5763719783454974640
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 65}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 65
+--- !u!1 &66
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000042
+  m_Name: "J_Sec_Hair1_09"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4693758205819769778}
+  - component: {fileID: -7753264672462920974}
+--- !u!4 &4693758205819769778
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 66}
+  m_LocalPosition: {x: 0.065938, y: -0.066909, z: 0.0894}
+  m_LocalRotation: {x: -0.633199, y: -0.692494, z: -0.210787, w: 0.274007}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -7278801667739975906}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &-7753264672462920974
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 66}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 66
+--- !u!1 &67
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000043
+  m_Name: "J_Sec_Hair2_09"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7278801667739975906}
+  - component: {fileID: 2829666670995997282}
+--- !u!4 &-7278801667739975906
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 67}
+  m_LocalPosition: {x: -0, y: -0.089232, z: -0}
+  m_LocalRotation: {x: 0.055933, y: 0.007579, z: 0.027848, w: 0.998017}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -4865690040811204299}
+  m_Father: {fileID: 4693758205819769778}
+--- !u!114 &2829666670995997282
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 67}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 67
+--- !u!1 &68
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000044
+  m_Name: "J_Sec_Hair3_09"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4865690040811204299}
+  - component: {fileID: 4707267786424923014}
+--- !u!4 &-4865690040811204299
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 68}
+  m_LocalPosition: {x: -0, y: -0.089236, z: 0}
+  m_LocalRotation: {x: 0.020852, y: 0.000429, z: -0.020921, w: 0.999564}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -6442479094023106370}
+  m_Father: {fileID: -7278801667739975906}
+--- !u!114 &4707267786424923014
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 68}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 68
+--- !u!1 &69
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000045
+  m_Name: "J_Sec_Hair4_09"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -6442479094023106370}
+  - component: {fileID: -8187838970569412407}
+--- !u!4 &-6442479094023106370
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 69}
+  m_LocalPosition: {x: 0, y: -0.089238, z: -0}
+  m_LocalRotation: {x: -0.122403, y: -0.013223, z: -0.01317, w: 0.992305}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 8598389599715787918}
+  m_Father: {fileID: -4865690040811204299}
+--- !u!114 &-8187838970569412407
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 69}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 69
+--- !u!1 &70
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000046
+  m_Name: "J_Sec_Hair5_09"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8598389599715787918}
+  - component: {fileID: 2926565824840757713}
+--- !u!4 &8598389599715787918
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 70}
+  m_LocalPosition: {x: -0, y: -0.088603, z: 0}
+  m_LocalRotation: {x: -0.334497, y: 0.042621, z: -0.000273, w: 0.941433}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 2667819931353574817}
+  m_Father: {fileID: -6442479094023106370}
+--- !u!114 &2926565824840757713
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 70}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 70
+--- !u!1 &71
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000047
+  m_Name: "J_Sec_Hair5_09_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2667819931353574817}
+  - component: {fileID: -6096459945290632653}
+--- !u!4 &2667819931353574817
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 71}
+  m_LocalPosition: {x: -0, y: -0.086155, z: -0}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 8598389599715787918}
+--- !u!114 &-6096459945290632653
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 71}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 71
+--- !u!1 &72
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000048
+  m_Name: "J_Sec_Hair1_10"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7398122943956988598}
+  - component: {fileID: 6871745787378681682}
+--- !u!4 &-7398122943956988598
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 72}
+  m_LocalPosition: {x: 0.061193, y: -0.026432, z: 0.104769}
+  m_LocalRotation: {x: -0.631869, y: -0.740461, z: -0.108877, w: 0.201505}
+  m_LocalScale: {x: 1.000001, y: 1, z: 1}
+  m_Children:
+  - {fileID: -7985519250640525604}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &6871745787378681682
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 72}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 72
+--- !u!1 &73
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000049
+  m_Name: "J_Sec_Hair2_10"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7985519250640525604}
+  - component: {fileID: -3720330905682186676}
+--- !u!4 &-7985519250640525604
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 73}
+  m_LocalPosition: {x: -0, y: -0.090476, z: 0}
+  m_LocalRotation: {x: 0.053695, y: 0.007136, z: -0.04747, w: 0.997403}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 3036306717919043239}
+  m_Father: {fileID: -7398122943956988598}
+--- !u!114 &-3720330905682186676
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 73}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 73
+--- !u!1 &74
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000004a
+  m_Name: "J_Sec_Hair3_10"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3036306717919043239}
+  - component: {fileID: 9119993277712046842}
+--- !u!4 &3036306717919043239
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 74}
+  m_LocalPosition: {x: 0, y: -0.090595, z: 0}
+  m_LocalRotation: {x: 0.009288, y: 0.009077, z: 0.061263, w: 0.998037}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 2788686114164509761}
+  m_Father: {fileID: -7985519250640525604}
+--- !u!114 &9119993277712046842
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 74}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 74
+--- !u!1 &75
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000004b
+  m_Name: "J_Sec_Hair4_10"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2788686114164509761}
+  - component: {fileID: 9072637093435034700}
+--- !u!4 &2788686114164509761
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 75}
+  m_LocalPosition: {x: -0, y: -0.090333, z: -0}
+  m_LocalRotation: {x: -0.144783, y: -0.004273, z: 0.105214, w: 0.983844}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 3103099509447531359}
+  m_Father: {fileID: 3036306717919043239}
+--- !u!114 &9072637093435034700
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 75}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 75
+--- !u!1 &76
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000004c
+  m_Name: "J_Sec_Hair5_10"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3103099509447531359}
+  - component: {fileID: 7540655235839732092}
+--- !u!4 &3103099509447531359
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 76}
+  m_LocalPosition: {x: -0, y: -0.089402, z: 0}
+  m_LocalRotation: {x: -0.348015, y: 0.092411, z: 0.035307, w: 0.932255}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -4480539196864334881}
+  m_Father: {fileID: 2788686114164509761}
+--- !u!114 &7540655235839732092
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 76}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 76
+--- !u!1 &77
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000004d
+  m_Name: "J_Sec_Hair5_10_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4480539196864334881}
+  - component: {fileID: -7775598591386444005}
+--- !u!4 &-4480539196864334881
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 77}
+  m_LocalPosition: {x: -0, y: -0.087511, z: -1e-06}
+  m_LocalRotation: {x: 0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 3103099509447531359}
+--- !u!114 &-7775598591386444005
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 77}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 77
+--- !u!1 &78
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000004e
+  m_Name: "J_Sec_Hair1_11"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 414563686021828115}
+  - component: {fileID: -4818165033143921118}
+--- !u!4 &414563686021828115
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 78}
+  m_LocalPosition: {x: 0.046946, y: 0.042483, z: 0.100438}
+  m_LocalRotation: {x: -0.703892, y: -0.56829, z: 0.342279, w: -0.253827}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -842034221865532275}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &-4818165033143921118
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 78}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 78
+--- !u!1 &79
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000004f
+  m_Name: "J_Sec_Hair2_11"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -842034221865532275}
+  - component: {fileID: -9000936618716813994}
+--- !u!4 &-842034221865532275
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 79}
+  m_LocalPosition: {x: 0, y: -0.098284, z: -0}
+  m_LocalRotation: {x: 0.079834, y: -0.003861, z: 0.051873, w: 0.99545}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 8226785522625496609}
+  m_Father: {fileID: 414563686021828115}
+--- !u!114 &-9000936618716813994
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 79}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 79
+--- !u!1 &80
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000050
+  m_Name: "J_Sec_Hair3_11"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8226785522625496609}
+  - component: {fileID: -670351588526137064}
+--- !u!4 &8226785522625496609
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 80}
+  m_LocalPosition: {x: -0, y: -0.098278, z: 0}
+  m_LocalRotation: {x: 0.004165, y: -0.013247, z: -0.037953, w: 0.999183}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 3976427576476912865}
+  m_Father: {fileID: -842034221865532275}
+--- !u!114 &-670351588526137064
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 80}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 80
+--- !u!1 &81
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000051
+  m_Name: "J_Sec_Hair4_11"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3976427576476912865}
+  - component: {fileID: -8860721806744150342}
+--- !u!4 &3976427576476912865
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 81}
+  m_LocalPosition: {x: -0, y: -0.097998, z: 0}
+  m_LocalRotation: {x: -0.233067, y: 0.042229, z: 0.047721, w: 0.970371}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -7571979050947676859}
+  m_Father: {fileID: 8226785522625496609}
+--- !u!114 &-8860721806744150342
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 81}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 81
+--- !u!1 &82
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000052
+  m_Name: "J_Sec_Hair4_11_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7571979050947676859}
+  - component: {fileID: 4995903855010814502}
+--- !u!4 &-7571979050947676859
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 82}
+  m_LocalPosition: {x: 0, y: -0.095453, z: -0}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 3976427576476912865}
+--- !u!114 &4995903855010814502
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 82}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 82
+--- !u!1 &83
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000053
+  m_Name: "J_Sec_Hair1_12"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1281948309109864396}
+  - component: {fileID: 4767961312768130258}
+--- !u!4 &1281948309109864396
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 83}
+  m_LocalPosition: {x: 0.058335, y: 0.040871, z: -0.099667}
+  m_LocalRotation: {x: 0.342198, y: 0.254682, z: -0.698027, w: 0.575149}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -1513651384380530742}
+  m_Father: {fileID: 3346762130303105161}
+--- !u!114 &4767961312768130258
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 83}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 83
+--- !u!1 &84
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000054
+  m_Name: "J_Sec_Hair2_12"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1513651384380530742}
+  - component: {fileID: -9139592118876391919}
+--- !u!4 &-1513651384380530742
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 84}
+  m_LocalPosition: {x: 0, y: -0.101162, z: -0}
+  m_LocalRotation: {x: 0.078116, y: 0.001676, z: -0.05867, w: 0.995215}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -1625203069112328895}
+  m_Father: {fileID: 1281948309109864396}
+--- !u!114 &-9139592118876391919
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 84}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 84
+--- !u!1 &85
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000055
+  m_Name: "J_Sec_Hair3_12"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1625203069112328895}
+  - component: {fileID: -9047848691031619317}
+--- !u!4 &-1625203069112328895
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 85}
+  m_LocalPosition: {x: 0, y: -0.101118, z: 0}
+  m_LocalRotation: {x: 0.013426, y: 0.014367, z: 0.033824, w: 0.999234}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 6809539817242558450}
+  m_Father: {fileID: -1513651384380530742}
+--- !u!114 &-9047848691031619317
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 85}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 85
+--- !u!1 &86
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000056
+  m_Name: "J_Sec_Hair4_12"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6809539817242558450}
+  - component: {fileID: -4135460450848689299}
+--- !u!4 &6809539817242558450
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 86}
+  m_LocalPosition: {x: 0, y: -0.100903, z: 0}
+  m_LocalRotation: {x: -0.231213, y: -0.042211, z: -0.042021, w: 0.971078}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -1584358557205827074}
+  m_Father: {fileID: -1625203069112328895}
+--- !u!114 &-4135460450848689299
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 86}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 86
+--- !u!1 &87
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000057
+  m_Name: "J_Sec_Hair4_12_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1584358557205827074}
+  - component: {fileID: -6063972163334882919}
+--- !u!4 &-1584358557205827074
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 87}
+  m_LocalPosition: {x: -0, y: -0.09813, z: -0}
+  m_LocalRotation: {x: 0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 6809539817242558450}
+--- !u!114 &-6063972163334882919
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 87}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 87
+--- !u!1 &88
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000058
+  m_Name: "J_Bip_L_Shoulder"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5940533179646899800}
+  - component: {fileID: 199628317745309049}
+--- !u!4 &5940533179646899800
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 88}
+  m_LocalPosition: {x: 0.022395, y: 0.109852, z: -0.000648}
+  m_LocalRotation: {x: -0.140284, y: -0.009931, z: -0.069913, w: 0.98759}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 349795008742249845}
+  - {fileID: 460405924686397557}
+  - {fileID: 1844767863082270464}
+  m_Father: {fileID: -1131896339001559814}
+--- !u!114 &199628317745309049
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 88}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 88
+--- !u!1 &89
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000059
+  m_Name: "J_Aim_L_Shoulder"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 349795008742249845}
+  - component: {fileID: 1751287185131106245}
+--- !u!4 &349795008742249845
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 89}
+  m_LocalPosition: {x: 0.08705, y: -0, z: -0}
+  m_LocalRotation: {x: 0, y: -0, z: 0.070615, w: 0.997504}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -6222173925588379866}
+  m_Father: {fileID: 5940533179646899800}
+--- !u!114 &1751287185131106245
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 89}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 89
+--- !u!1 &90
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000005a
+  m_Name: "J_Roll_L_UpperArm"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -6222173925588379866}
+  - component: {fileID: 1651027459883483352}
+--- !u!4 &-6222173925588379866
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 90}
+  m_LocalPosition: {x: 0.119899, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 349795008742249845}
+--- !u!114 &1651027459883483352
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 90}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 90
+--- !u!1 &91
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000005b
+  m_Name: "J_Aim_L_TopsUpperArm"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 460405924686397557}
+  - component: {fileID: -3787416639318206320}
+--- !u!4 &460405924686397557
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 91}
+  m_LocalPosition: {x: 0.08704, y: -0, z: -0}
+  m_LocalRotation: {x: -0.002066, y: -0.000146, z: 0.070618, w: 0.997501}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 1191226396441750815}
+  - {fileID: 5196190326088353797}
+  m_Father: {fileID: 5940533179646899800}
+--- !u!114 &-3787416639318206320
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 91}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 91
+--- !u!1 &92
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000005c
+  m_Name: "J_Sec_L_TopsUpperArmInside"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1191226396441750815}
+  - component: {fileID: 8018179266198819920}
+--- !u!4 &1191226396441750815
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 92}
+  m_LocalPosition: {x: 0.123975, y: -0.082274, z: 0.004561}
+  m_LocalRotation: {x: -0.000312, y: 0.0035, z: 0.084153, w: 0.996447}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -2119427453908059828}
+  m_Father: {fileID: 460405924686397557}
+--- !u!114 &8018179266198819920
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 92}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 92
+--- !u!1 &93
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000005d
+  m_Name: "J_Sec_L_TopsUpperArmInside_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2119427453908059828}
+  - component: {fileID: 5293499439812156600}
+--- !u!4 &-2119427453908059828
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 93}
+  m_LocalPosition: {x: 0.116081, y: -0, z: -0}
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 1191226396441750815}
+--- !u!114 &5293499439812156600
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 93}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 93
+--- !u!1 &94
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000005e
+  m_Name: "J_Sec_L_TopsUpperArmOutside"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5196190326088353797}
+  - component: {fileID: 8945882616034798855}
+--- !u!4 &5196190326088353797
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 94}
+  m_LocalPosition: {x: 0.019903, y: 0.045225, z: 0.010608}
+  m_LocalRotation: {x: -0.001106, y: 0.011888, z: 0.091232, w: 0.995758}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -8142250372293514649}
+  m_Father: {fileID: 460405924686397557}
+--- !u!114 &8945882616034798855
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 94}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 94
+--- !u!1 &95
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000005f
+  m_Name: "J_Sec_L_TopsUpperArmOutside_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8142250372293514649}
+  - component: {fileID: 6420827165320342692}
+--- !u!4 &-8142250372293514649
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 95}
+  m_LocalPosition: {x: 0.185596, y: -1e-06, z: -0}
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 5196190326088353797}
+--- !u!114 &6420827165320342692
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 95}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 95
+--- !u!1 &96
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000060
+  m_Name: "J_Bip_L_UpperArm"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1844767863082270464}
+  - component: {fileID: 4025046623733186011}
+--- !u!4 &1844767863082270464
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 96}
+  m_LocalPosition: {x: 0.087028, y: -0, z: -0}
+  m_LocalRotation: {x: 0, y: -0, z: 0.070615, w: 0.997504}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -2018729802014692432}
+  - {fileID: -1909863141915915362}
+  m_Father: {fileID: 5940533179646899800}
+--- !u!114 &4025046623733186011
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 96}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 96
+--- !u!1 &97
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000061
+  m_Name: "J_Bip_L_LowerArm"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2018729802014692432}
+  - component: {fileID: 2544778689180004257}
+--- !u!4 &-2018729802014692432
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 97}
+  m_LocalPosition: {x: 0.219853, y: 2e-06, z: 0}
+  m_LocalRotation: {x: -0.012171, y: -0.000872, z: -7e-06, w: 0.999926}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 3848355072586206583}
+  - {fileID: -8800664454800356334}
+  - {fileID: -8936732050618655817}
+  m_Father: {fileID: 1844767863082270464}
+--- !u!114 &2544778689180004257
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 97}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 97
+--- !u!1 &98
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000062
+  m_Name: "J_Bip_L_Hand"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3848355072586206583}
+  - component: {fileID: 4157838440707005741}
+--- !u!4 &3848355072586206583
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 98}
+  m_LocalPosition: {x: 0.214686, y: 1e-06, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -5763899358528629981}
+  - {fileID: 3508691771465369226}
+  - {fileID: 7094883344264131948}
+  - {fileID: -6591219480294068541}
+  - {fileID: 3916687855494812931}
+  m_Father: {fileID: -2018729802014692432}
+--- !u!114 &4157838440707005741
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 98}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 98
+--- !u!1 &99
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000063
+  m_Name: "J_Bip_L_Index1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5763899358528629981}
+  - component: {fileID: 4639532039589400482}
+--- !u!4 &-5763899358528629981
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 99}
+  m_LocalPosition: {x: 0.065517, y: 0.007379, z: -0.019542}
+  m_LocalRotation: {x: -5e-06, y: -0.010586, z: -5e-06, w: 0.999944}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 7674060959889769765}
+  m_Father: {fileID: 3848355072586206583}
+--- !u!114 &4639532039589400482
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 99}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 99
+--- !u!1 &100
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000064
+  m_Name: "J_Bip_L_Index2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 7674060959889769765}
+  - component: {fileID: -5595826065268510411}
+--- !u!4 &7674060959889769765
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 100}
+  m_LocalPosition: {x: 0.033268, y: -1e-06, z: 0}
+  m_LocalRotation: {x: -0.00042, y: -0.009552, z: -0.014442, w: 0.99985}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 4425292006894365023}
+  m_Father: {fileID: -5763899358528629981}
+--- !u!114 &-5595826065268510411
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 100}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 100
+--- !u!1 &101
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000065
+  m_Name: "J_Bip_L_Index3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4425292006894365023}
+  - component: {fileID: -2535257351108066979}
+--- !u!4 &4425292006894365023
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_LocalPosition: {x: 0.020483, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 6049603771989931369}
+  m_Father: {fileID: 7674060959889769765}
+--- !u!114 &-2535257351108066979
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 101
+--- !u!1 &102
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000066
+  m_Name: "J_Bip_L_Index3_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6049603771989931369}
+  - component: {fileID: 6272092233971265388}
+--- !u!4 &6049603771989931369
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 102}
+  m_LocalPosition: {x: 0.023368, y: -0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 4425292006894365023}
+--- !u!114 &6272092233971265388
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 102}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 102
+--- !u!1 &103
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000067
+  m_Name: "J_Bip_L_Little1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3508691771465369226}
+  - component: {fileID: 2511678172974629663}
+--- !u!4 &3508691771465369226
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_LocalPosition: {x: 0.06105, y: 0.00738, z: 0.029282}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -7365895066889347942}
+  m_Father: {fileID: 3848355072586206583}
+--- !u!114 &2511678172974629663
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 103
+--- !u!1 &104
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000068
+  m_Name: "J_Bip_L_Little2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7365895066889347942}
+  - component: {fileID: -5611319575676711004}
+--- !u!4 &-7365895066889347942
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 104}
+  m_LocalPosition: {x: 0.031443, y: -1e-06, z: 0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -8543741185897198740}
+  m_Father: {fileID: 3508691771465369226}
+--- !u!114 &-5611319575676711004
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 104}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 104
+--- !u!1 &105
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000069
+  m_Name: "J_Bip_L_Little3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8543741185897198740}
+  - component: {fileID: 6276406798994629272}
+--- !u!4 &-8543741185897198740
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_LocalPosition: {x: 0.018122, y: 1e-06, z: -0}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -7877338654748662697}
+  m_Father: {fileID: -7365895066889347942}
+--- !u!114 &6276406798994629272
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 105
+--- !u!1 &106
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000006a
+  m_Name: "J_Bip_L_Little3_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7877338654748662697}
+  - component: {fileID: 8947461590053180845}
+--- !u!4 &-7877338654748662697
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 106}
+  m_LocalPosition: {x: 0.019241, y: -0, z: 0}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -8543741185897198740}
+--- !u!114 &8947461590053180845
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 106}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 106
+--- !u!1 &107
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000006b
+  m_Name: "J_Bip_L_Middle1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 7094883344264131948}
+  - component: {fileID: 2646448396181487392}
+--- !u!4 &7094883344264131948
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_LocalPosition: {x: 0.066379, y: 0.007379, z: -0.001931}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -3835137330330625092}
+  m_Father: {fileID: 3848355072586206583}
+--- !u!114 &2646448396181487392
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 107
+--- !u!1 &108
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000006c
+  m_Name: "J_Bip_L_Middle2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -3835137330330625092}
+  - component: {fileID: -3039979575089467002}
+--- !u!4 &-3835137330330625092
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 108}
+  m_LocalPosition: {x: 0.037057, y: -1e-06, z: -0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -4233378405444061000}
+  m_Father: {fileID: 7094883344264131948}
+--- !u!114 &-3039979575089467002
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 108}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 108
+--- !u!1 &109
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000006d
+  m_Name: "J_Bip_L_Middle3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4233378405444061000}
+  - component: {fileID: -481492474241571435}
+--- !u!4 &-4233378405444061000
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_LocalPosition: {x: 0.022861, y: -0, z: -0}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -1832471207883103346}
+  m_Father: {fileID: -3835137330330625092}
+--- !u!114 &-481492474241571435
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 109
+--- !u!1 &110
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000006e
+  m_Name: "J_Bip_L_Middle3_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1832471207883103346}
+  - component: {fileID: 7912073684794989467}
+--- !u!4 &-1832471207883103346
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 110}
+  m_LocalPosition: {x: 0.024743, y: 0, z: -0}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -4233378405444061000}
+--- !u!114 &7912073684794989467
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 110}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 110
+--- !u!1 &111
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000006f
+  m_Name: "J_Bip_L_Ring1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -6591219480294068541}
+  - component: {fileID: -2732571508897849927}
+--- !u!4 &-6591219480294068541
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 111}
+  m_LocalPosition: {x: 0.065595, y: 0.00738, z: 0.013703}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -1048479159829673172}
+  m_Father: {fileID: 3848355072586206583}
+--- !u!114 &-2732571508897849927
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 111}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 111
+--- !u!1 &112
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000070
+  m_Name: "J_Bip_L_Ring2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1048479159829673172}
+  - component: {fileID: -4206351569799602418}
+--- !u!4 &-1048479159829673172
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 112}
+  m_LocalPosition: {x: 0.034375, y: -1e-06, z: -0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 4059998664237458642}
+  m_Father: {fileID: -6591219480294068541}
+--- !u!114 &-4206351569799602418
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 112}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 112
+--- !u!1 &113
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000071
+  m_Name: "J_Bip_L_Ring3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4059998664237458642}
+  - component: {fileID: 5136325559779504946}
+--- !u!4 &4059998664237458642
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 113}
+  m_LocalPosition: {x: 0.019838, y: -0, z: 0}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 4135302143242112416}
+  m_Father: {fileID: -1048479159829673172}
+--- !u!114 &5136325559779504946
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 113}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 113
+--- !u!1 &114
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000072
+  m_Name: "J_Bip_L_Ring3_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4135302143242112416}
+  - component: {fileID: -8776097861247824310}
+--- !u!4 &4135302143242112416
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 114}
+  m_LocalPosition: {x: 0.020898, y: 0, z: -0}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 4059998664237458642}
+--- !u!114 &-8776097861247824310
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 114}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 114
+--- !u!1 &115
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000073
+  m_Name: "J_Bip_L_Thumb1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3916687855494812931}
+  - component: {fileID: 4227020240590187978}
+--- !u!4 &3916687855494812931
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 115}
+  m_LocalPosition: {x: 0.003552, y: -0.010009, z: -0.015957}
+  m_LocalRotation: {x: -0.668767, y: 0.259068, z: 0.22968, w: 0.657937}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 614303128129692071}
+  m_Father: {fileID: 3848355072586206583}
+--- !u!114 &4227020240590187978
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 115}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 115
+--- !u!1 &116
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000074
+  m_Name: "J_Bip_L_Thumb2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 614303128129692071}
+  - component: {fileID: -924033528778534777}
+--- !u!4 &614303128129692071
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 116}
+  m_LocalPosition: {x: 0.046598, y: 0, z: -1e-06}
+  m_LocalRotation: {x: 0.000857, y: -0.005212, z: -0.021918, w: 0.999746}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -6372901733472867478}
+  m_Father: {fileID: 3916687855494812931}
+--- !u!114 &-924033528778534777
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 116}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 116
+--- !u!1 &117
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000075
+  m_Name: "J_Bip_L_Thumb3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -6372901733472867478}
+  - component: {fileID: -6528173049664420314}
+--- !u!4 &-6372901733472867478
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 117}
+  m_LocalPosition: {x: 0.028663, y: -0, z: 0}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -1668570706374053850}
+  m_Father: {fileID: 614303128129692071}
+--- !u!114 &-6528173049664420314
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 117}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 117
+--- !u!1 &118
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000076
+  m_Name: "J_Bip_L_Thumb3_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1668570706374053850}
+  - component: {fileID: 4438285417868192962}
+--- !u!4 &-1668570706374053850
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 118}
+  m_LocalPosition: {x: 0.022039, y: -0, z: -0}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -6372901733472867478}
+--- !u!114 &4438285417868192962
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 118}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 118
+--- !u!1 &119
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000077
+  m_Name: "J_Roll_L_Hand"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8800664454800356334}
+  - component: {fileID: -7837408922134307010}
+--- !u!4 &-8800664454800356334
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 119}
+  m_LocalPosition: {x: 0.2147, y: 1e-06, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -2018729802014692432}
+--- !u!114 &-7837408922134307010
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 119}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 119
+--- !u!1 &120
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000078
+  m_Name: "J_Roll_L_LowerArm"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8936732050618655817}
+  - component: {fileID: -3029344234469470702}
+--- !u!4 &-8936732050618655817
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 120}
+  m_LocalPosition: {x: 0.11004, y: 1e-06, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -2018729802014692432}
+--- !u!114 &-3029344234469470702
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 120}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 120
+--- !u!1 &121
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000079
+  m_Name: "J_Roll_L_Elbow"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1909863141915915362}
+  - component: {fileID: 6548165402726565579}
+--- !u!4 &-1909863141915915362
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 121}
+  m_LocalPosition: {x: 0.21986, y: 2e-06, z: 0}
+  m_LocalRotation: {x: 0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 1844767863082270464}
+--- !u!114 &6548165402726565579
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 121}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 121
+--- !u!1 &122
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000007a
+  m_Name: "J_Bip_R_Shoulder"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4695734332370177127}
+  - component: {fileID: -2458219370974063795}
+--- !u!4 &4695734332370177127
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 122}
+  m_LocalPosition: {x: -0.022395, y: 0.109852, z: -0.000648}
+  m_LocalRotation: {x: -0.140284, y: 0.009931, z: 0.069913, w: 0.98759}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -5451048078321637593}
+  - {fileID: 3111804148261829608}
+  - {fileID: -6331108250547844898}
+  m_Father: {fileID: -1131896339001559814}
+--- !u!114 &-2458219370974063795
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 122}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 122
+--- !u!1 &123
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000007b
+  m_Name: "J_Aim_R_Shoulder"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5451048078321637593}
+  - component: {fileID: 6477897871867543625}
+--- !u!4 &-5451048078321637593
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 123}
+  m_LocalPosition: {x: -0.08705, y: -0, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: -0.070615, w: 0.997504}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 3321664715670548539}
+  m_Father: {fileID: 4695734332370177127}
+--- !u!114 &6477897871867543625
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 123}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 123
+--- !u!1 &124
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000007c
+  m_Name: "J_Roll_R_UpperArm"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3321664715670548539}
+  - component: {fileID: 8489248748488892636}
+--- !u!4 &3321664715670548539
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 124}
+  m_LocalPosition: {x: -0.119899, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -5451048078321637593}
+--- !u!114 &8489248748488892636
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 124}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 124
+--- !u!1 &125
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000007d
+  m_Name: "J_Aim_R_TopsUpperArm"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3111804148261829608}
+  - component: {fileID: 8623903636813827430}
+--- !u!4 &3111804148261829608
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 125}
+  m_LocalPosition: {x: -0.08704, y: -0, z: -0}
+  m_LocalRotation: {x: -0.002066, y: 0.000146, z: -0.070618, w: 0.997501}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -4229080844950489676}
+  - {fileID: 2088717902606937520}
+  m_Father: {fileID: 4695734332370177127}
+--- !u!114 &8623903636813827430
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 125}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 125
+--- !u!1 &126
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000007e
+  m_Name: "J_Sec_R_TopsUpperArmInside"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4229080844950489676}
+  - component: {fileID: -3356399814698739960}
+--- !u!4 &-4229080844950489676
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 126}
+  m_LocalPosition: {x: -0.123975, y: -0.082274, z: 0.004561}
+  m_LocalRotation: {x: -0.000312, y: -0.0035, z: -0.084153, w: 0.996447}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -8773374967658132639}
+  m_Father: {fileID: 3111804148261829608}
+--- !u!114 &-3356399814698739960
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 126}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 126
+--- !u!1 &127
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000007f
+  m_Name: "J_Sec_R_TopsUpperArmInside_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8773374967658132639}
+  - component: {fileID: 2336213792056831365}
+--- !u!4 &-8773374967658132639
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 127}
+  m_LocalPosition: {x: -0.116081, y: -0, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -4229080844950489676}
+--- !u!114 &2336213792056831365
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 127}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 127
+--- !u!1 &128
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000080
+  m_Name: "J_Sec_R_TopsUpperArmOutside"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2088717902606937520}
+  - component: {fileID: 4724372217384226506}
+--- !u!4 &2088717902606937520
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 128}
+  m_LocalPosition: {x: -0.019903, y: 0.045225, z: 0.010608}
+  m_LocalRotation: {x: -0.001106, y: -0.011888, z: -0.091232, w: 0.995758}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 6090605331586013543}
+  m_Father: {fileID: 3111804148261829608}
+--- !u!114 &4724372217384226506
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 128}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 128
+--- !u!1 &129
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000081
+  m_Name: "J_Sec_R_TopsUpperArmOutside_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6090605331586013543}
+  - component: {fileID: 8266642313063075767}
+--- !u!4 &6090605331586013543
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 129}
+  m_LocalPosition: {x: -0.185596, y: -1e-06, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 2088717902606937520}
+--- !u!114 &8266642313063075767
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 129}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 129
+--- !u!1 &130
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000082
+  m_Name: "J_Bip_R_UpperArm"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -6331108250547844898}
+  - component: {fileID: -6179923360032076661}
+--- !u!4 &-6331108250547844898
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 130}
+  m_LocalPosition: {x: -0.087028, y: -0, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: -0.070615, w: 0.997504}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 5973636018011843349}
+  - {fileID: 6494048473550590544}
+  m_Father: {fileID: 4695734332370177127}
+--- !u!114 &-6179923360032076661
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 130}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 130
+--- !u!1 &131
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000083
+  m_Name: "J_Bip_R_LowerArm"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5973636018011843349}
+  - component: {fileID: -6256930940105383383}
+--- !u!4 &5973636018011843349
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 131}
+  m_LocalPosition: {x: -0.219853, y: 0, z: -0}
+  m_LocalRotation: {x: -0.01218, y: -0.000872, z: -1.1e-05, w: 0.999925}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -8856612107073359380}
+  - {fileID: -5944174510653740137}
+  - {fileID: 7582844997695423115}
+  m_Father: {fileID: -6331108250547844898}
+--- !u!114 &-6256930940105383383
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 131}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 131
+--- !u!1 &132
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000084
+  m_Name: "J_Bip_R_Hand"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8856612107073359380}
+  - component: {fileID: -6934454193726067980}
+--- !u!4 &-8856612107073359380
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 132}
+  m_LocalPosition: {x: -0.214686, y: 0, z: -0}
+  m_LocalRotation: {x: 0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 5347424773214974622}
+  - {fileID: -5811183645711700112}
+  - {fileID: -4714776139228066513}
+  - {fileID: 722539809110536409}
+  - {fileID: 2882870162045608824}
+  m_Father: {fileID: 5973636018011843349}
+--- !u!114 &-6934454193726067980
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 132}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 132
+--- !u!1 &133
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000085
+  m_Name: "J_Bip_R_Index1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5347424773214974622}
+  - component: {fileID: 47539648785106241}
+--- !u!4 &5347424773214974622
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 133}
+  m_LocalPosition: {x: -0.065517, y: 0.007379, z: -0.019542}
+  m_LocalRotation: {x: -3e-06, y: 0.010588, z: 5e-06, w: 0.999944}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -7087487019897773582}
+  m_Father: {fileID: -8856612107073359380}
+--- !u!114 &47539648785106241
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 133}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 133
+--- !u!1 &134
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000086
+  m_Name: "J_Bip_R_Index2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7087487019897773582}
+  - component: {fileID: -4895192343189026121}
+--- !u!4 &-7087487019897773582
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 134}
+  m_LocalPosition: {x: -0.033269, y: 0, z: -0}
+  m_LocalRotation: {x: -0.000417, y: 0.009549, z: 0.014442, w: 0.99985}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 8692165286532455130}
+  m_Father: {fileID: 5347424773214974622}
+--- !u!114 &-4895192343189026121
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 134}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 134
+--- !u!1 &135
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000087
+  m_Name: "J_Bip_R_Index3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8692165286532455130}
+  - component: {fileID: -5689362976443616995}
+--- !u!4 &8692165286532455130
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 135}
+  m_LocalPosition: {x: -0.020483, y: -1e-06, z: 0}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 6033225185694713889}
+  m_Father: {fileID: -7087487019897773582}
+--- !u!114 &-5689362976443616995
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 135}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 135
+--- !u!1 &136
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000088
+  m_Name: "J_Bip_R_Index3_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6033225185694713889}
+  - component: {fileID: 616757387340471709}
+--- !u!4 &6033225185694713889
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 136}
+  m_LocalPosition: {x: -0.023369, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 8692165286532455130}
+--- !u!114 &616757387340471709
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 136}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 136
+--- !u!1 &137
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000089
+  m_Name: "J_Bip_R_Little1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5811183645711700112}
+  - component: {fileID: -6728593817002048112}
+--- !u!4 &-5811183645711700112
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 137}
+  m_LocalPosition: {x: -0.06105, y: 0.00738, z: 0.029283}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 2377827740800265014}
+  m_Father: {fileID: -8856612107073359380}
+--- !u!114 &-6728593817002048112
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 137}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 137
+--- !u!1 &138
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000008a
+  m_Name: "J_Bip_R_Little2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2377827740800265014}
+  - component: {fileID: 6396199759534364409}
+--- !u!4 &2377827740800265014
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 138}
+  m_LocalPosition: {x: -0.031443, y: 0, z: 0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 1067263315351549496}
+  m_Father: {fileID: -5811183645711700112}
+--- !u!114 &6396199759534364409
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 138}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 138
+--- !u!1 &139
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000008b
+  m_Name: "J_Bip_R_Little3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1067263315351549496}
+  - component: {fileID: -6138031922065844644}
+--- !u!4 &1067263315351549496
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 139}
+  m_LocalPosition: {x: -0.018121, y: 0, z: 0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 3205445426518714178}
+  m_Father: {fileID: 2377827740800265014}
+--- !u!114 &-6138031922065844644
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 139}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 139
+--- !u!1 &140
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000008c
+  m_Name: "J_Bip_R_Little3_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3205445426518714178}
+  - component: {fileID: 303289588474194496}
+--- !u!4 &3205445426518714178
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 140}
+  m_LocalPosition: {x: -0.019242, y: 0, z: -0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 1067263315351549496}
+--- !u!114 &303289588474194496
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 140}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 140
+--- !u!1 &141
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000008d
+  m_Name: "J_Bip_R_Middle1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4714776139228066513}
+  - component: {fileID: -5777441065146159097}
+--- !u!4 &-4714776139228066513
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 141}
+  m_LocalPosition: {x: -0.066379, y: 0.00738, z: -0.001931}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 178968317679281405}
+  m_Father: {fileID: -8856612107073359380}
+--- !u!114 &-5777441065146159097
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 141}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 141
+--- !u!1 &142
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000008e
+  m_Name: "J_Bip_R_Middle2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 178968317679281405}
+  - component: {fileID: 2435492155572311403}
+--- !u!4 &178968317679281405
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 142}
+  m_LocalPosition: {x: -0.037057, y: -1e-06, z: -0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 1028548742071801982}
+  m_Father: {fileID: -4714776139228066513}
+--- !u!114 &2435492155572311403
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 142}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 142
+--- !u!1 &143
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000008f
+  m_Name: "J_Bip_R_Middle3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1028548742071801982}
+  - component: {fileID: -8212971751714184281}
+--- !u!4 &1028548742071801982
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 143}
+  m_LocalPosition: {x: -0.022861, y: 0, z: 0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 306664182592075743}
+  m_Father: {fileID: 178968317679281405}
+--- !u!114 &-8212971751714184281
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 143}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 143
+--- !u!1 &144
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000090
+  m_Name: "J_Bip_R_Middle3_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 306664182592075743}
+  - component: {fileID: -7967080178510200554}
+--- !u!4 &306664182592075743
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 144}
+  m_LocalPosition: {x: -0.024743, y: 0, z: -0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 1028548742071801982}
+--- !u!114 &-7967080178510200554
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 144}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 144
+--- !u!1 &145
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000091
+  m_Name: "J_Bip_R_Ring1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 722539809110536409}
+  - component: {fileID: 3200378460848701068}
+--- !u!4 &722539809110536409
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 145}
+  m_LocalPosition: {x: -0.065595, y: 0.00738, z: 0.013703}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -2747416762248090604}
+  m_Father: {fileID: -8856612107073359380}
+--- !u!114 &3200378460848701068
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 145}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 145
+--- !u!1 &146
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000092
+  m_Name: "J_Bip_R_Ring2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2747416762248090604}
+  - component: {fileID: -8872637536941702168}
+--- !u!4 &-2747416762248090604
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 146}
+  m_LocalPosition: {x: -0.034375, y: -0, z: -0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 3051680034179433097}
+  m_Father: {fileID: 722539809110536409}
+--- !u!114 &-8872637536941702168
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 146}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 146
+--- !u!1 &147
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000093
+  m_Name: "J_Bip_R_Ring3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3051680034179433097}
+  - component: {fileID: 8669788063389604797}
+--- !u!4 &3051680034179433097
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 147}
+  m_LocalPosition: {x: -0.019837, y: -0, z: 0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 1864322994411003273}
+  m_Father: {fileID: -2747416762248090604}
+--- !u!114 &8669788063389604797
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 147}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 147
+--- !u!1 &148
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000094
+  m_Name: "J_Bip_R_Ring3_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1864322994411003273}
+  - component: {fileID: -559768756662862025}
+--- !u!4 &1864322994411003273
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 148}
+  m_LocalPosition: {x: -0.020898, y: -0, z: -0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 3051680034179433097}
+--- !u!114 &-559768756662862025
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 148}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 148
+--- !u!1 &149
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000095
+  m_Name: "J_Bip_R_Thumb1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2882870162045608824}
+  - component: {fileID: 6196879270966421017}
+--- !u!4 &2882870162045608824
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 149}
+  m_LocalPosition: {x: -0.003552, y: -0.010008, z: -0.015957}
+  m_LocalRotation: {x: -0.668765, y: -0.259067, z: -0.229681, w: 0.657939}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 4427645010231800497}
+  m_Father: {fileID: -8856612107073359380}
+--- !u!114 &6196879270966421017
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 149}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 149
+--- !u!1 &150
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000096
+  m_Name: "J_Bip_R_Thumb2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4427645010231800497}
+  - component: {fileID: 5297625746081552705}
+--- !u!4 &4427645010231800497
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 150}
+  m_LocalPosition: {x: -0.046598, y: 0, z: 0}
+  m_LocalRotation: {x: 0.000858, y: 0.005213, z: 0.021919, w: 0.999746}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -1545394489576125829}
+  m_Father: {fileID: 2882870162045608824}
+--- !u!114 &5297625746081552705
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 150}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 150
+--- !u!1 &151
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000097
+  m_Name: "J_Bip_R_Thumb3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1545394489576125829}
+  - component: {fileID: -1163104397527159392}
+--- !u!4 &-1545394489576125829
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 151}
+  m_LocalPosition: {x: -0.028663, y: -0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -3824863206567856834}
+  m_Father: {fileID: 4427645010231800497}
+--- !u!114 &-1163104397527159392
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 151}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 151
+--- !u!1 &152
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000098
+  m_Name: "J_Bip_R_Thumb3_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -3824863206567856834}
+  - component: {fileID: -5991552465317950388}
+--- !u!4 &-3824863206567856834
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 152}
+  m_LocalPosition: {x: -0.022039, y: -0, z: -0}
+  m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -1545394489576125829}
+--- !u!114 &-5991552465317950388
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 152}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 152
+--- !u!1 &153
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000099
+  m_Name: "J_Roll_R_Hand"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5944174510653740137}
+  - component: {fileID: 2412676561339860042}
+--- !u!4 &-5944174510653740137
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 153}
+  m_LocalPosition: {x: -0.214701, y: 0, z: -0}
+  m_LocalRotation: {x: 0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 5973636018011843349}
+--- !u!114 &2412676561339860042
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 153}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 153
+--- !u!1 &154
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000009a
+  m_Name: "J_Roll_R_LowerArm"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 7582844997695423115}
+  - component: {fileID: -4093746742070002267}
+--- !u!4 &7582844997695423115
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 154}
+  m_LocalPosition: {x: -0.11004, y: 0, z: -0}
+  m_LocalRotation: {x: 0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 5973636018011843349}
+--- !u!114 &-4093746742070002267
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 154}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 154
+--- !u!1 &155
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000009b
+  m_Name: "J_Roll_R_Elbow"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6494048473550590544}
+  - component: {fileID: -2059279584809509282}
+--- !u!4 &6494048473550590544
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 155}
+  m_LocalPosition: {x: -0.21986, y: 0, z: -0}
+  m_LocalRotation: {x: 0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -6331108250547844898}
+--- !u!114 &-2059279584809509282
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 155}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 155
+--- !u!1 &156
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000009c
+  m_Name: "J_Sec_L_Bust1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 7263569670272683037}
+  - component: {fileID: -4566304909053696213}
+--- !u!4 &7263569670272683037
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 156}
+  m_LocalPosition: {x: 0.053768, y: -0.026178, z: -0.064231}
+  m_LocalRotation: {x: -0.084075, y: -0.230835, z: 0.045735, w: 0.968274}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 7819633255055475301}
+  m_Father: {fileID: -1131896339001559814}
+--- !u!114 &-4566304909053696213
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 156}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 156
+--- !u!1 &157
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000009d
+  m_Name: "J_Sec_L_Bust2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 7819633255055475301}
+  - component: {fileID: 5945473334322983709}
+--- !u!4 &7819633255055475301
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 157}
+  m_LocalPosition: {x: -0, y: -0, z: -0.057418}
+  m_LocalRotation: {x: -0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 7263569670272683037}
+--- !u!114 &5945473334322983709
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 157}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 157
+--- !u!1 &158
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000009e
+  m_Name: "J_Sec_R_Bust1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8978462598113124833}
+  - component: {fileID: 3424843542287686420}
+--- !u!4 &-8978462598113124833
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 158}
+  m_LocalPosition: {x: -0.053768, y: -0.026178, z: -0.064231}
+  m_LocalRotation: {x: -0.084075, y: 0.230835, z: -0.045735, w: 0.968274}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 125119687424801288}
+  m_Father: {fileID: -1131896339001559814}
+--- !u!114 &3424843542287686420
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 158}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 158
+--- !u!1 &159
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c200000000000000000000000000009f
+  m_Name: "J_Sec_R_Bust2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 125119687424801288}
+  - component: {fileID: 6909134699374373504}
+--- !u!4 &125119687424801288
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 159}
+  m_LocalPosition: {x: 0, y: -0, z: -0.057418}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -8978462598113124833}
+--- !u!114 &6909134699374373504
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 159}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 159
+--- !u!1 &160
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c20000000000000000000000000000a0
+  m_Name: "J_Bip_L_UpperLeg"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7833805102462745896}
+  - component: {fileID: 9105167811277086488}
+--- !u!4 &-7833805102462745896
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 160}
+  m_LocalPosition: {x: 0.077156, y: -0.039527, z: -0.005742}
+  m_LocalRotation: {x: 0.10729, y: 0, z: -0, w: 0.994228}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -2551113652981255060}
+  m_Father: {fileID: -1479432736506221922}
+--- !u!114 &9105167811277086488
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 160}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 160
+--- !u!1 &161
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c20000000000000000000000000000a1
+  m_Name: "J_Bip_L_LowerLeg"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2551113652981255060}
+  - component: {fileID: -1125539399586953140}
+--- !u!4 &-2551113652981255060
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 161}
+  m_LocalPosition: {x: -0, y: -0.352984, z: 1e-06}
+  m_LocalRotation: {x: -0.019565, y: -0, z: 0, w: 0.999809}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 1525596943487719730}
+  m_Father: {fileID: -7833805102462745896}
+--- !u!114 &-1125539399586953140
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 161}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 161
+--- !u!1 &162
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c20000000000000000000000000000a2
+  m_Name: "J_Bip_L_Foot"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1525596943487719730}
+  - component: {fileID: 8085452032008339934}
+--- !u!4 &1525596943487719730
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 162}
+  m_LocalPosition: {x: -0, y: -0.415494, z: 0}
+  m_LocalRotation: {x: 0.030023, y: -0, z: 0, w: 0.999549}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 6608626597239906296}
+  m_Father: {fileID: -2551113652981255060}
+--- !u!114 &8085452032008339934
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 162}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 162
+--- !u!1 &163
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c20000000000000000000000000000a3
+  m_Name: "J_Bip_L_ToeBase"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6608626597239906296}
+  - component: {fileID: 3779144237782396045}
+--- !u!4 &6608626597239906296
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 163}
+  m_LocalPosition: {x: 0, y: -0.063055, z: -0.110689}
+  m_LocalRotation: {x: -0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -2324149109329540333}
+  m_Father: {fileID: 1525596943487719730}
+--- !u!114 &3779144237782396045
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 163}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 163
+--- !u!1 &164
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c20000000000000000000000000000a4
+  m_Name: "J_Bip_L_ToeBase_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2324149109329540333}
+  - component: {fileID: -3909359468268548917}
+--- !u!4 &-2324149109329540333
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 164}
+  m_LocalPosition: {x: 0, y: -0, z: -0.056278}
+  m_LocalRotation: {x: 0, y: 0, z: -0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 6608626597239906296}
+--- !u!114 &-3909359468268548917
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 164}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 164
+--- !u!1 &165
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c20000000000000000000000000000a5
+  m_Name: "J_Bip_R_UpperLeg"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2313829900003606304}
+  - component: {fileID: -8652718403728088580}
+--- !u!4 &-2313829900003606304
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 165}
+  m_LocalPosition: {x: -0.077156, y: -0.039527, z: -0.005742}
+  m_LocalRotation: {x: 0.10729, y: -0, z: 0, w: 0.994228}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 8411526561442298553}
+  m_Father: {fileID: -1479432736506221922}
+--- !u!114 &-8652718403728088580
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 165}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 165
+--- !u!1 &166
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c20000000000000000000000000000a6
+  m_Name: "J_Bip_R_LowerLeg"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8411526561442298553}
+  - component: {fileID: 770945150826139398}
+--- !u!4 &8411526561442298553
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 166}
+  m_LocalPosition: {x: 0, y: -0.352984, z: 1e-06}
+  m_LocalRotation: {x: -0.019565, y: 0, z: -0, w: 0.999809}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 5127723846582644764}
+  m_Father: {fileID: -2313829900003606304}
+--- !u!114 &770945150826139398
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 166}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 166
+--- !u!1 &167
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c20000000000000000000000000000a7
+  m_Name: "J_Bip_R_Foot"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5127723846582644764}
+  - component: {fileID: -69131857064567964}
+--- !u!4 &5127723846582644764
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 167}
+  m_LocalPosition: {x: 0, y: -0.415494, z: 0}
+  m_LocalRotation: {x: 0.030023, y: 0, z: -0, w: 0.999549}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -2464394476577353371}
+  m_Father: {fileID: 8411526561442298553}
+--- !u!114 &-69131857064567964
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 167}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 167
+--- !u!1 &168
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c20000000000000000000000000000a8
+  m_Name: "J_Bip_R_ToeBase"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2464394476577353371}
+  - component: {fileID: 841533566115981695}
+--- !u!4 &-2464394476577353371
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 168}
+  m_LocalPosition: {x: -0, y: -0.063055, z: -0.110689}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -8588809413214538184}
+  m_Father: {fileID: 5127723846582644764}
+--- !u!114 &841533566115981695
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 168}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 168
+--- !u!1 &169
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c20000000000000000000000000000a9
+  m_Name: "J_Bip_R_ToeBase_end"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8588809413214538184}
+  - component: {fileID: 8327731191711121320}
+--- !u!4 &-8588809413214538184
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 169}
+  m_LocalPosition: {x: -0, y: -0, z: -0.056278}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -2464394476577353371}
+--- !u!114 &8327731191711121320
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 169}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 169
+--- !u!1 &170
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c20000000000000000000000000000aa
+  m_Name: "secondary"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2236949370862850075}
+  - component: {fileID: 1025382688990676940}
+--- !u!4 &2236949370862850075
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 170}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &1025382688990676940
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 170}
+  m_TypeName: "VrmNodeReference"
+  m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
+  m_NodeIndex: 170
+--- !u!1 &262
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c1000000000000000000000000000106
+  m_Name: "Point Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4627678024467258086}
+  - component: {fileID: 4202231541416411356}
+--- !u!4 &-4627678024467258086
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 262}
+  m_LocalPosition: {x: -0.8, y: 1.4, z: -0.8}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &4202231541416411356
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 262}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 6
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 0.4, g: 0.6, b: 1, a: 1}
+  m_Intensity: 300
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1

@@ -87,4 +87,58 @@ namespace SDEngine
         this->clip_by_guid.emplace(key, result);
         return result;
     }
+
+    std::shared_ptr<const Asset::AnimatorControllerDesc> AnimationLibrary::LoadController(const Guid& guid) const
+    {
+        const auto relative = this->registry.FindPath(Asset::AssetGuid(guid));
+        if (!relative)
+        {
+            LogWarning(LOG_CATEGORY, std::format("GUID の表に無い .controller（再生しない）: {}", guid.ToString()));
+            return nullptr;
+        }
+        auto loaded = Asset::LoadAnimatorControllerFile(
+            this->project_root / std::filesystem::path(std::u8string(relative->begin(), relative->end())));
+        if (!loaded)
+        {
+            const Asset::AnimatorControllerError& error = loaded.error();
+            const std::string line = error.line > 0 ? std::format(":{}", error.line) : std::string();
+            LogError(LOG_CATEGORY, std::format("{}{}: {}", *relative, line, error.message));
+            return nullptr;
+        }
+        for (const std::string& warning : loaded->warnings)
+        {
+            LogWarning(LOG_CATEGORY, std::format("{}: {}", *relative, warning));
+        }
+        return std::make_shared<const Asset::AnimatorControllerDesc>(std::move(loaded->desc));
+    }
+
+    std::shared_ptr<const Asset::AnimatorControllerDesc> AnimationLibrary::FindController(const AssetRef& controller)
+    {
+        if (controller == AssetRef{})
+        {
+            return nullptr;
+        }
+        if (const auto known = this->controller_by_guid.find(controller.guid); known != this->controller_by_guid.end())
+        {
+            return known->second;
+        }
+        return this->controller_by_guid.emplace(controller.guid, this->LoadController(controller.guid)).first->second;
+    }
+
+    void AnimationLibrary::Update(std::span<const Asset::AssetGuid> changed_controllers)
+    {
+        for (const Asset::AssetGuid& guid : changed_controllers)
+        {
+            const auto known = this->controller_by_guid.find(guid.GetGuid());
+            if (known == this->controller_by_guid.end())
+            {
+                continue;
+            }
+            auto loaded = this->LoadController(guid.GetGuid());
+            if (loaded && (!known->second || *loaded != *known->second))
+            {
+                known->second = std::move(loaded);
+            }
+        }
+    }
 }

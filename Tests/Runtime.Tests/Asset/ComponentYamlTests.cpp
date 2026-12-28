@@ -8,6 +8,7 @@
 #include "Asset/ComponentYaml.h"
 #include "Common/TestGuid.h"
 #include "Core/Reflection/TypeRegistry.h"
+#include "Scene/Animator.h"
 #include "Scene/Component.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/Entity.h"
@@ -72,6 +73,34 @@ TEST_CASE("a component round-trips through YAML with m_ names and Unity's value 
     CHECK(entity->Get<TestLamp>().intensity == 0.1f);
     CHECK(entity->Get<TestLamp>().count == 7);
     CHECK(entity->Get<TestLamp>().spot_angle == 30.0f);
+}
+
+// あとから足した項目で、今あるシーンの保存を変えない
+TEST_CASE("a field marked omit_default is written only when it differs from the default")
+{
+    SDEngine::Scene::Scene scene;
+    auto entity = scene.CreateEntity(TestGuid(1));
+    REQUIRE(entity.has_value());
+    entity->Add(SDEngine::Scene::Animator{});
+    const auto& ops = Ops("Animator");
+
+    const auto without = WriteComponentYaml(Info("Animator"), ops.ToJson(*entity));
+    REQUIRE(without.has_value());
+    CHECK(*without == "m_Enabled: 1\nm_Clips: []\nm_CurrentClip: 0\nm_Speed: 1\nm_Loop: 1\n");
+    const auto read_without = ReadComponentYaml(Info("Animator"), *without);
+    REQUIRE(read_without.has_value());
+
+    entity->Get<SDEngine::Scene::Animator>().controller = {TestGuid(3), 9100000};
+    const auto with = WriteComponentYaml(Info("Animator"), ops.ToJson(*entity));
+    REQUIRE(with.has_value());
+    CHECK(with->starts_with("m_Enabled: 1\nm_Controller: {fileID: 9100000, guid: "));
+    CHECK(with->contains(", type: 2}\nm_Clips: []\n"));
+
+    ops.Remove(*entity);
+    const auto read = ReadComponentYaml(Info("Animator"), *with);
+    REQUIRE(read.has_value());
+    REQUIRE(ops.AddFromJson(*entity, *read).has_value());
+    CHECK(entity->Get<SDEngine::Scene::Animator>().controller == SDEngine::AssetRef{TestGuid(3), 9100000});
 }
 
 TEST_CASE("bool, vectors, color, string and references use Unity's YAML forms and round-trip")

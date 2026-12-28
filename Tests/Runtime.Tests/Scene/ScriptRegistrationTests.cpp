@@ -6,8 +6,10 @@
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
+#include "AnimatorControllerTestHelpers.h"
 #include "Core/Guid.h"
 #include "Core/Reflection/TypeRegistry.h"
+#include "Scene/Animation/AnimatorControl.h"
 #include "Scene/AudioTestHelpers.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/EntityInfo.h"
@@ -99,6 +101,50 @@ TEST_CASE("ScriptRegistration: RoundTrip of an entity with a script component th
     REQUIRE(operations.Has(*loaded_entity));
     CHECK(operations.ToJson(*loaded_entity) == value);
     CHECK(*SDEngine::Scene::WriteSceneYaml(loaded) == *text);
+}
+
+TEST_CASE("script assembly: animator functions work from a script")
+{
+    REQUIRE(LoadScriptFixture());
+    SDEngine::Asset::AnimatorControllerDesc desc;
+    desc.parameters = {{.name = "Go", .type = SDEngine::Asset::AnimatorParameterType::Bool}};
+    desc.states = {{.name = "Idle"}, {.name = "Walk"}}; // Motion は空。遷移は無い
+    desc.default_state = 0;
+    SDEngine::Tests::AnimatorTesting::ControllerProvider controllers;
+    controllers.Replace(SDEngine::Tests::AnimatorTesting::CONTROLLER_REF, desc);
+
+    SDEngine::Scene::Scene scene;
+    const auto entity = scene.CreateEntity(*SDEngine::Guid::Parse("00000000000000000000000000000001"));
+    REQUIRE(entity.has_value());
+    entity->Add(SDEngine::Scene::Transform{});
+    entity->Add(SDEngine::Scene::EntityInfo{.name = "FixtureAnimator"});
+    entity->Add(SDEngine::Scene::Animator{.controller = SDEngine::Tests::AnimatorTesting::CONTROLLER_REF});
+
+    const auto fixture_desc = SDEngine::Scene::SystemRegistry::Get().Find("FixtureSystem");
+    REQUIRE(fixture_desc.has_value());
+    const auto fixture = fixture_desc->get().factory();
+    SDEngine::Scene::AnimatorSystem animator;
+    // FixtureSystem は TransformSystem のあとなので、本番でも AnimatorSystem のあとに動く。
+    const auto run_frame = [&] {
+        SDEngine::Scene::SystemContext context{scene, SDEngine::Scene::FrameTime{0.1f, 0}};
+        animator.Update(context);
+        fixture->Update(context);
+    };
+    SDEngine::Scene::SetAnimationProvider(&controllers);
+    const SDEngine::Scene::AnimatorControl control(scene, *entity);
+    run_frame();
+    CHECK(control.GetBool("Go"));
+    const auto first = control.GetCurrentState();
+    run_frame();
+    const auto second = control.GetCurrentState();
+    SDEngine::Scene::SetAnimationProvider(nullptr);
+
+    REQUIRE(first.has_value());
+    CHECK(first->name == SDEngine::Scene::AnimatorId("Idle")); // Play は次のフレームまで効かない
+    CHECK(first->progress == doctest::Approx(0.1).epsilon(0.001));
+    REQUIRE(second.has_value());
+    CHECK(second->name == SDEngine::Scene::AnimatorId("Walk"));
+    CHECK(second->progress == 0.0);
 }
 
 TEST_CASE("ScriptRegistration: the fixture plays a one shot from the DLL")

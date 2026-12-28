@@ -41,6 +41,7 @@ public sealed class FieldMetaSchema
         Step = SchemaJson.OptionalFloat(meta, "step");
         EnumLabels = meta?["enumLabels"] is JsonArray labels ? [.. labels.Select(label => label!.GetValue<string>())] : [];
         DisplayName = SchemaJson.OptionalString(meta, "displayName");
+        OmitDefault = SchemaJson.OptionalBool(meta, "omitDefault");
     }
 
     public float? Min { get; }
@@ -49,6 +50,9 @@ public sealed class FieldMetaSchema
     public string Tooltip { get; }
     public string Header { get; }
     public bool HideInInspector { get; }
+
+    /// <summary>既定の値のときは、シーンのファイルに書かない。あとから足した項目で、今あるシーンの保存を変えないため。</summary>
+    public bool OmitDefault { get; }
     public bool Hdr { get; }
     public bool ShowAlpha { get; }
 

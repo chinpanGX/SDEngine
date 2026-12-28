@@ -18,11 +18,13 @@
 #include "Core/Log.h"
 #include "Core/TaskScheduler.h"
 #include "Core/TerminateHandler.h"
+#include "Runtime/AnimationLibrary.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/PhysicsMaterialLibrary.h"
 #include "Runtime/ScriptAssemblyLoader.h"
 #include "Runtime/ScriptTestPlayContext.h"
+#include "Scene/Animation/AnimationProvider.h"
 #include "Scene/SystemSchedule.h"
 
 namespace SDEngine
@@ -157,6 +159,9 @@ namespace SDEngine
         const Asset::ScriptTypeSource scripts = Asset::MakeScriptTypeSource(registry);
         // Play mode のテストの Collider が、Material の値を引けるようにする。ファイルの変更は見ない。
         const PhysicsMaterialLibrary physics_materials(registry, request.project_directory);
+        // Animator Controller とクリップも同じ。
+        AnimationLibrary animations(registry, request.project_directory);
+        Scene::SetAnimationProvider(&animations);
 
         std::vector<ScriptTestResult> results;
         results.reserve(edit_tests->size() + play_tests->size());
@@ -176,6 +181,7 @@ namespace SDEngine
         {
             results.push_back(RunPlayTest(test, request, *schedule, prefabs, scripts));
         }
+        Scene::SetAnimationProvider(nullptr);
         return results;
     }
 

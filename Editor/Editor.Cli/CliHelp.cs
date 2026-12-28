@@ -24,6 +24,16 @@ public static partial class CliApp
         ["to"] = ("<prefab>", "Prefab to apply to (a variant or its base)"),
         ["completely"] = (null, "Also unpack the nested prefab instances"),
         ["kind"] = ("<kind>", "Only the assets of this kind"),
+        ["default"] = ("<value>", "Default value of the new parameter: a number for Float and Int, true or false for Bool and Trigger. Default: 0 or false"),
+        ["motion"] = ("<path>", "Motion of the new state (path of a .vrma asset)"),
+        ["x"] = ("<number>", "X position of the new state in the graph. Default: 300"),
+        ["y"] = ("<number>", "Y position of the new state in the graph. Default: 100 times the number of states"),
+        ["from"] = ("<state>", "Name of the state that owns the transition"),
+        ["any"] = (null, "Any State owns the transition"),
+        ["entry"] = (null, "Entry owns the transition"),
+        ["destination"] = ("<state>", "Name of the state the transition goes to"),
+        ["exit"] = (null, "The transition goes to Exit"),
+        ["threshold"] = ("<number>", "Threshold of the condition. Default: 0"),
     };
 
     private static string HelpJson()

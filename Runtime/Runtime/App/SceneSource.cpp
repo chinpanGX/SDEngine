@@ -25,6 +25,11 @@
 
 namespace SDEngine::App
 {
+    AnimationProviderReset::~AnimationProviderReset()
+    {
+        Scene::SetAnimationProvider(nullptr);
+    }
+
     MaterialLightingPanelReset::~MaterialLightingPanelReset()
     {
         RenderPipeline::SetMaterialDebugPanelSource(nullptr, 0);
@@ -117,6 +122,8 @@ namespace SDEngine::App
             scene.font_library.emplace(scene.asset_registry, *scene.project_directory);
             scene.ui_content.emplace(scene.asset_registry, *scene.project_directory, *scene.font_library,
                                      GetRenderExtractContext().text_cache);
+            scene.animation_library.emplace(scene.asset_registry, *scene.project_directory);
+            Scene::SetAnimationProvider(&*scene.animation_library);
             scene.audio_clip_library.emplace(scene.asset_registry, *scene.project_directory);
             Scene::SetAudioClipProvider(&*scene.audio_clip_library);
             LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),

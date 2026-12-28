@@ -264,6 +264,10 @@ namespace SDEngine::App
             {
                 context.scene.font_library->Update(graphics.texture_reloader->GetChangedFonts());
             }
+            if (context.scene.animation_library)
+            {
+                context.scene.animation_library->Update(graphics.texture_reloader->GetChangedAnimatorControllers());
+            }
             // 差し替わった音は、次に鳴らす声から使う。
             if (context.scene.audio_clip_library)
             {

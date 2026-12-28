@@ -102,6 +102,7 @@
     <ClCompile Include="Physics\PhysicsWorldTests.cpp" />
     <ClCompile Include="Physics\SurfaceMaterialTests.cpp" />
     <ClCompile Include="Runtime\PhysicsMaterialLibraryTests.cpp" />
+    <ClCompile Include="Runtime\AnimationLibraryTests.cpp" />
     <ClCompile Include="Core\AutoRegistryTests.cpp" />
     <ClCompile Include="Core\DummyAutoRegistration.cpp" />
     <ClCompile Include="Core\DebugPanelRegistryTests.cpp" />
@@ -118,9 +119,13 @@
     <ClCompile Include="Scene\DebugOverlayAllocationTests.cpp" />
     <ClCompile Include="Scene\SkinningPoseSystemTests.cpp" />
     <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />
+    <ClCompile Include="Scene\AnimatorStateMachineTests.cpp" />
     <ClCompile Include="Scene\ClipSamplerTests.cpp" />
     <ClCompile Include="Scene\AnimatorSystemTests.cpp" />
     <ClCompile Include="Scene\AnimatorClipSwitchTests.cpp" />
+    <ClCompile Include="Scene\PoseBlendTests.cpp" />
+    <ClCompile Include="Scene\AnimatorControllerTests.cpp" />
+    <ClCompile Include="Scene\AnimatorControlTests.cpp" />
     <ClCompile Include="Asset\VrmaImporterTests.cpp" />
     <ClCompile Include="Asset\VrmTestHelpers.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />
@@ -277,6 +282,7 @@
     <ClCompile Include="Asset\InputManagerFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsManagerFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsMaterialFileTests.cpp" />
+    <ClCompile Include="Asset\AnimatorControllerFileTests.cpp" />
     <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
     <ClCompile Include="Asset\AssetRegistryTests.cpp" />
     <ClCompile Include="Scene\EntityCommandBufferTests.cpp" />

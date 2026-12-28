@@ -43,7 +43,7 @@ public static partial class SceneYaml
     private const string Header = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
 
     /// <summary>本体が YAML のアセットの種類。ほかは、インポートしたアセット。</summary>
-    internal static readonly string[] YamlAssetTypes = ["Material", "VolumeProfile", "RenderPipelineAsset"];
+    internal static readonly string[] YamlAssetTypes = ["Material", "VolumeProfile", "RenderPipelineAsset", "AnimatorController"];
 
     [GeneratedRegex(@"^--- !u!(\d+) &(-?\d+)( stripped)?$")]
     private static partial Regex DocumentHeader();
@@ -207,6 +207,10 @@ public static partial class SceneYaml
                 continue;
             }
             var value = data.Values.TryGetValue(field.Name, out var current) ? current : field.DefaultValue;
+            if (field.Meta.OmitDefault && JsonNode.DeepEquals(value, field.DefaultValue))
+            {
+                continue;
+            }
             if (field.FieldType == "list")
             {
                 AppendList(builder, schema, component.TypeName, field, value);
@@ -518,7 +522,9 @@ public static partial class SceneYaml
             {
                 Flush();
                 header = DocumentHeader().Match(line);
-                if (!header.Success)
+                if (!header.Success
+                    || !int.TryParse(header.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out _)
+                    || !long.TryParse(header.Groups[2].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _))
                 {
                     throw new SceneYamlException($"ドキュメントの区切りの形が違う（--- !u!<クラス ID> &<fileID>）: {line}", index + 1);
                 }
