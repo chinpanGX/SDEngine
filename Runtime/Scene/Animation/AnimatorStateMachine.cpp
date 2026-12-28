@@ -94,8 +94,23 @@ namespace SDEngine::Scene
     {
         std::ranges::copy(this->initial_parameters, this->parameters.begin());
         this->output = {};
-        this->active_transition = nullptr;
+        this->active_transition.reset();
         this->transition_elapsed = 0.0;
+        this->request = {};
+    }
+
+    void AnimatorStateMachine::RequestPlay(int32_t state, std::optional<double> progress)
+    {
+        if (progress && !std::isfinite(*progress))
+            progress = 0.0;
+        this->request = PlayRequest{.state = state, .progress = progress};
+    }
+
+    void AnimatorStateMachine::RequestCrossFade(int32_t state, float duration, bool is_fixed_duration)
+    {
+        this->request = CrossFadeRequest{.state = state,
+                                         .duration = std::isfinite(duration) ? duration : 0.0f,
+                                         .is_fixed_duration = is_fixed_duration};
     }
 
     const AnimatorStateMachineOutput& AnimatorStateMachine::Update(double delta_seconds, float playback_speed)
@@ -111,6 +126,20 @@ namespace SDEngine::Scene
         {
             const Asset::AnimatorEntryTransitionDesc* entry = this->FindEntry(this->initial_parameters);
             current.state = entry ? entry->destination : this->controller->default_state;
+        }
+
+        const auto taken = std::exchange(this->request, {});
+        if (const auto* play = std::get_if<PlayRequest>(&taken))
+        {
+            this->ApplyPlay(*play);
+            return this->output;
+        }
+        // 遷移の途中でないとき、今と同じ状態への CrossFade は、何もしない。
+        if (const auto* cross_fade = std::get_if<CrossFadeRequest>(&taken);
+            cross_fade && (this->active_transition || cross_fade->state != current.state))
+        {
+            this->ApplyCrossFade(*cross_fade, seconds);
+            return this->output;
         }
 
         ProgressRange current_range{.from = current.progress, .to = current.progress};
@@ -222,7 +251,8 @@ namespace SDEngine::Scene
     {
         for (const Asset::AnimatorTransitionDesc& transition : transitions)
         {
-            if (&transition == this->active_transition && transition.ordered_interruption)
+            if (this->active_transition && &transition == this->active_transition->source &&
+                transition.ordered_interruption)
                 return TransitionCandidate{};
             if (transition.conditions.empty() && !transition.has_exit_time)
                 continue;
@@ -272,7 +302,7 @@ namespace SDEngine::Scene
     void AnimatorStateMachine::StartTransition(const TransitionCandidate& candidate)
     {
         const Asset::AnimatorTransitionDesc& transition = *candidate.transition;
-        const bool interrupts = this->active_transition != nullptr;
+        const bool interrupts = this->active_transition.has_value();
 
         int32_t destination = transition.destination;
         // Exit への遷移と Entry が同じ Trigger を使えるように、下げる前に行き先を決める。
@@ -294,7 +324,10 @@ namespace SDEngine::Scene
             .state = destination, .progress = transition.offset + this->GetProgressDelta(destination, seconds)};
         this->output.blends_from_held_pose = interrupts;
         this->output.should_hold_pose = interrupts;
-        this->active_transition = &transition;
+        this->active_transition = ActiveTransition{.source = &transition,
+                                                   .duration = transition.duration,
+                                                   .has_fixed_duration = transition.has_fixed_duration,
+                                                   .interruption_source = transition.interruption_source};
         // 割り込みの始まりの経過は、Fixed Duration がオフでも秒の値になる。
         if (!interrupts && !transition.has_fixed_duration)
             this->transition_elapsed = candidate.overshoot;
@@ -324,8 +357,46 @@ namespace SDEngine::Scene
             this->output.weight = static_cast<float>(this->transition_elapsed / duration);
             return;
         }
-        this->output = {.current = *this->output.next, .has_finished_transition = true};
-        this->active_transition = nullptr;
+        this->FinishTransition(*this->output.next);
+    }
+
+    void AnimatorStateMachine::FinishTransition(const AnimatorStatePlayback& destination)
+    {
+        this->output = {.current = destination, .has_finished_transition = true};
+        this->active_transition.reset();
         this->transition_elapsed = 0.0;
+    }
+
+    // 時間は進めない。
+    void AnimatorStateMachine::ApplyPlay(const PlayRequest& play)
+    {
+        const AnimatorStatePlayback& current = this->output.current;
+        const double continued = play.state == current.state ? current.progress : 0.0;
+        this->output = {.current = {.state = play.state, .progress = play.progress.value_or(continued)}};
+        this->active_transition.reset();
+        this->transition_elapsed = 0.0;
+    }
+
+    // 次の状態の進みは、次の更新から増やす。割合は、この更新の時間だけ増やす。
+    void AnimatorStateMachine::ApplyCrossFade(const CrossFadeRequest& cross_fade, double seconds)
+    {
+        const AnimatorStatePlayback destination{.state = cross_fade.state};
+        if (cross_fade.duration <= 0.0f)
+        {
+            this->FinishTransition(destination);
+            return;
+        }
+        const bool interrupts = this->active_transition.has_value();
+        AnimatorStatePlayback& current = this->output.current;
+        const double current_delta = this->GetProgressDelta(current.state, seconds);
+        if (!this->output.blends_from_held_pose)
+            current.progress += current_delta;
+        this->output.next = destination;
+        this->output.blends_from_held_pose = interrupts;
+        this->output.should_hold_pose = interrupts;
+        this->active_transition =
+            ActiveTransition{.duration = cross_fade.duration, .has_fixed_duration = cross_fade.is_fixed_duration};
+        this->transition_elapsed = cross_fade.is_fixed_duration ? seconds : std::abs(current_delta);
+        this->UpdateTransitionWeight();
     }
 }

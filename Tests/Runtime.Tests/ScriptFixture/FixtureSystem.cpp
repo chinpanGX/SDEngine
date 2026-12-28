@@ -1,6 +1,7 @@
 #include <string_view>
 
 #include "Core/FrameTiming.h"
+#include "Scene/Animation/AnimatorControl.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneManager.h"
@@ -15,6 +16,15 @@ namespace ScriptFixture
         // シーンの切り替えを呼べることを、テストが確かめるため。
         void Update(SDEngine::Scene::SystemContext& context) override
         {
+            // スクリプトの DLL から Animator の関数を呼べることを、テストが確かめるため。
+            context.scene.ForEach<SDEngine::Scene::EntityInfo>([&context](SDEngine::Scene::Entity entity) {
+                if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureAnimator")
+                {
+                    SDEngine::Scene::AnimatorControl control(context.scene, entity);
+                    control.SetBool("Go", true);
+                    control.Play("Walk");
+                }
+            });
             constexpr std::string_view PREFIX = "FixtureLoadScene:";
             if (context.scene_manager == nullptr)
             {

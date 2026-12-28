@@ -125,6 +125,7 @@
     <ClCompile Include="Scene\AnimatorClipSwitchTests.cpp" />
     <ClCompile Include="Scene\PoseBlendTests.cpp" />
     <ClCompile Include="Scene\AnimatorControllerTests.cpp" />
+    <ClCompile Include="Scene\AnimatorControlTests.cpp" />
     <ClCompile Include="Asset\VrmaImporterTests.cpp" />
     <ClCompile Include="Asset\VrmTestHelpers.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />

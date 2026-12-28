@@ -7,6 +7,7 @@
 #include <span>
 #include <utility>
 
+#include "Core/Hash64.h"
 #include "Core/Log.h"
 #include "Scene/Animation/AnimationProvider.h"
 #include "Scene/Animation/AnimatorBones.h"
@@ -20,27 +21,26 @@ namespace SDEngine::Scene
     // 保存と digest の対象外。
     SDENGINE_RUNTIME_ONLY_COMPONENT(AnimatorControllerPlayback, ClassId::Script)
 
+    bool IsActiveInHierarchy(Scene& scene, Entity entity)
+    {
+        std::optional<Entity> current = entity;
+        while (current)
+        {
+            if (current->Has<EntityInfo>() && !current->Read<EntityInfo>().is_active)
+            {
+                return false;
+            }
+            if (!current->Has<Parent>())
+            {
+                break;
+            }
+            current = scene.FindEntity(current->Read<Parent>().parent);
+        }
+        return true;
+    }
+
     namespace
     {
-        // 自分と、親のどれもがアクティブか。
-        bool IsActiveInHierarchy(Scene& scene, Entity entity)
-        {
-            std::optional<Entity> current = entity;
-            while (current)
-            {
-                if (current->Has<EntityInfo>() && !current->Read<EntityInfo>().is_active)
-                {
-                    return false;
-                }
-                if (!current->Has<Parent>())
-                {
-                    break;
-                }
-                current = scene.FindEntity(current->Read<Parent>().parent);
-            }
-            return true;
-        }
-
         constexpr int32_t NO_TRACK = -1;
 
         int32_t FindTrack(const Asset::AnimationClip& clip, const Asset::HumanoidBoneName& bone)
@@ -128,6 +128,12 @@ namespace SDEngine::Scene
         {
             std::vector<float> lengths;
             playback.motions.clear();
+            playback.state_ids.clear();
+            playback.parameter_ids.clear();
+            for (const Asset::AnimatorParameterDesc& parameter : controller->parameters)
+            {
+                playback.parameter_ids.push_back(Hash64(parameter.name));
+            }
             for (const Asset::AnimatorStateDesc& state : controller->states)
             {
                 AnimatorControllerPlayback::Motion motion;
@@ -137,6 +143,7 @@ namespace SDEngine::Scene
                 }
                 lengths.push_back(motion.clip == nullptr ? 0.0f : motion.clip->GetLength());
                 playback.motions.push_back(std::move(motion));
+                playback.state_ids.push_back(Hash64(state.name));
             }
             playback.machine.Reset(controller, lengths);
             AddTargets(scene, entity, provider, playback);
@@ -281,6 +288,28 @@ namespace SDEngine::Scene
         }
     }
 
+    bool BindControllerPlayback(Scene& scene, Entity entity, const Animator& animator,
+                                AnimatorControllerPlayback& playback)
+    {
+        IAnimationProvider* provider = GetAnimationProvider();
+        std::shared_ptr<const Asset::AnimatorControllerDesc> controller =
+            provider == nullptr ? nullptr : provider->FindController(animator.controller);
+        if (controller == nullptr || controller->states.empty())
+        {
+            // 姿勢にも状態にも触らない。覚えている値だけを替え、読める Controller に戻ったら初めから動かす。
+            playback.controller_ref = animator.controller;
+            playback.controller = std::move(controller);
+            playback.provider = provider;
+            return false;
+        }
+        if (!(playback.controller_ref == animator.controller) || playback.controller != controller ||
+            playback.provider != provider)
+        {
+            Bind(scene, entity, *provider, animator.controller, std::move(controller), playback);
+        }
+        return true;
+    }
+
     void UpdateControllerPlayback(Scene& scene, Entity entity, const Animator& animator,
                                   AnimatorControllerPlayback& playback, double delta_seconds)
     {
@@ -291,25 +320,14 @@ namespace SDEngine::Scene
             playback.machine.Restart();
             return;
         }
+        playback.has_been_active = true;
         if (!animator.enabled)
         {
             return;
         }
-        IAnimationProvider* provider = GetAnimationProvider();
-        std::shared_ptr<const Asset::AnimatorControllerDesc> controller =
-            provider == nullptr ? nullptr : provider->FindController(animator.controller);
-        if (controller == nullptr || controller->states.empty())
+        if (!BindControllerPlayback(scene, entity, animator, playback))
         {
-            // 姿勢にも状態にも触らない。覚えている値だけを替え、読める Controller に戻ったら初めから動かす。
-            playback.controller_ref = animator.controller;
-            playback.controller = std::move(controller);
-            playback.provider = provider;
             return;
-        }
-        if (!(playback.controller_ref == animator.controller) || playback.controller != controller ||
-            playback.provider != provider)
-        {
-            Bind(scene, entity, *provider, animator.controller, std::move(controller), playback);
         }
         float speed = animator.speed;
         if (speed < 0.0f)

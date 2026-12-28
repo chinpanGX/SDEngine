@@ -11,6 +11,7 @@ public sealed class AnimatorControllerFieldTests
 {
     private const string DemoScene = "Samples/Demo/Assets/Scenes/demo_outdoor.scene";
     private const string BlendController = "Samples/Demo/Assets/VisualTests/animation/blend.controller";
+    private const string WalkController = "Samples/Demo/Assets/Scenes/Walk.controller";
     private const string ControllerGuid = "b26579e10ff948e49c17adc322c50990";
     private static readonly EntityId s_id = EntityId.Parse("aa" + new string('b', 28) + "07");
 
@@ -88,6 +89,19 @@ public sealed class AnimatorControllerFieldTests
         Assert.Equal([0.0f, 0.0f], read.States.Select(state => state.Speed));
     }
 
+    // スクリプトの見本の Controller も、手で書かずに、エディタの書き出しと同じ形で置く。
+    [Fact]
+    public void WalkController_MatchesTheSharedFile()
+    {
+        var written = AnimatorControllerSerializer.Write(Walk());
+
+        Assert.Equal(RepoFile.Read(WalkController), written);
+        var read = AnimatorControllerSerializer.Read(written, "Walk.controller").Data;
+        Assert.False(read.Parameters.Single().DefaultBool);
+        Assert.Equal(101, read.DefaultState);
+        Assert.Equal([false, false], read.States.SelectMany(state => state.Transitions).Select(transition => transition.HasExitTime));
+    }
+
     // 2 つの状態の Speed を 0 にして、撮る 3 枚の違いを、混ぜる割合だけにする。
     private static AnimatorControllerDocument Blend()
     {
@@ -121,6 +135,54 @@ public sealed class AnimatorControllerFieldTests
                     Name = "Walk",
                     Motion = new AnimatorMotionReference(0, AnimatorControllerSamples.WalkGuid, 3),
                     Speed = 0,
+                    Position = new GraphPosition(300, 100),
+                    Transitions =
+                    [
+                        new AnimatorTransitionData
+                        {
+                            FileId = 202,
+                            Destination = 101,
+                            Conditions = [new AnimatorConditionData("Walk", AnimatorConditionMode.IfNot, 0)],
+                            HasExitTime = false,
+                            Duration = 0.25f,
+                        },
+                    ],
+                },
+            ],
+            DefaultState = 101,
+        }, 401);
+    }
+
+    private static AnimatorControllerDocument Walk()
+    {
+        return new AnimatorControllerDocument("Walk.controller", new AnimatorControllerData
+        {
+            Parameters = [new AnimatorParameterData { Name = "Walk", Type = AnimatorParameterType.Bool }],
+            States =
+            [
+                new AnimatorStateData
+                {
+                    FileId = 101,
+                    Name = "Idle",
+                    Motion = new AnimatorMotionReference(0, AnimatorControllerSamples.IdleGuid, 3),
+                    Position = new GraphPosition(300, 0),
+                    Transitions =
+                    [
+                        new AnimatorTransitionData
+                        {
+                            FileId = 201,
+                            Destination = 102,
+                            Conditions = [new AnimatorConditionData("Walk", AnimatorConditionMode.If, 0)],
+                            HasExitTime = false,
+                            Duration = 0.25f,
+                        },
+                    ],
+                },
+                new AnimatorStateData
+                {
+                    FileId = 102,
+                    Name = "Walk",
+                    Motion = new AnimatorMotionReference(0, AnimatorControllerSamples.WalkGuid, 3),
                     Position = new GraphPosition(300, 100),
                     Transitions =
                     [

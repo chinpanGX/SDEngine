@@ -44,6 +44,9 @@ namespace SDEngine::Scene
         AssetRef controller_ref;
         std::shared_ptr<const Asset::AnimatorControllerDesc> controller;
         const void* provider = nullptr;
+        // 名前の Hash64 の値。並びは、controller の parameters と states と同じ。
+        std::vector<uint64_t> parameter_ids;
+        std::vector<uint64_t> state_ids;
 
         AnimatorStateMachine machine;
         const HumanoidRestPose* rest_pose = nullptr;
@@ -59,10 +62,20 @@ namespace SDEngine::Scene
         // いちばん多いクリップのトラックの数。
         std::vector<SampledTrackPose> samples;
         bool has_warned_negative_speed = false;
+        // エンティティが有効なときに、更新かスクリプトの呼び出しを 1 回でも受けた。Controller を替えても戻さない。
+        bool has_been_active = false;
     };
+
+    // 自分と、親のどれもがアクティブか。
+    [[nodiscard]] bool IsActiveInHierarchy(Scene& scene, Entity entity);
 
     // Controller のある Animator に、AnimatorControllerPlayback を足す。ForEach の外で呼ぶ。
     void EnsureControllerPlayback(Scene& scene);
+
+    // animator.controller を引き、playback が覚えているものと違えば結び付ける。同じなら何もしない。
+    // 真なら、machine を使ってよい。偽は、Controller を読めないか、状態が 0 個。警告は出さない。
+    [[nodiscard]] bool BindControllerPlayback(Scene& scene, Entity entity, const Animator& animator,
+                                              AnimatorControllerPlayback& playback);
 
     // Controller のある Animator を 1 体進めて、姿勢をボーンに書く。animator.controller は空でないこと。
     // ヒープを確保するのは、Controller の参照、中身、提供の実装のどれかが変わった更新だけ。

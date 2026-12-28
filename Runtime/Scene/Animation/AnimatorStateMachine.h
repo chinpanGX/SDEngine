@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <variant>
 #include <vector>
 
 #include "Asset/AnimatorControllerFile.h"
@@ -57,10 +58,16 @@ namespace SDEngine::Scene
         // 既定の状態と遷移の行き先は、states の添字であること（読み込んだ Animator Controller は満たす）。
         void Reset(std::shared_ptr<const Asset::AnimatorControllerDesc> new_controller,
                    std::span<const float> motion_lengths);
-        // 状態、進み、パラメータを初めに戻す。確保しない。
+        // 状態、進み、パラメータを初めに戻し、残った頼みを捨てる。確保しない。
         void Restart();
         // delta_seconds に playback_speed を掛けて進める。どちらも、負の値と有限でない値は 0 として扱う。
         const AnimatorStateMachineOutput& Update(double delta_seconds, float playback_speed = 1.0f);
+
+        // 次の 2 つは、次の Update で効く。あとに呼んだ 1 つだけが残る。state は、states の添字であること。
+        // progress が空なら、今と同じ状態では続きから、違う状態では 0 から動く。
+        void RequestPlay(int32_t state, std::optional<double> progress);
+        // duration は、is_fixed_duration が真なら秒、偽なら元の状態の 1 周を 1 とした量。
+        void RequestCrossFade(int32_t state, float duration, bool is_fixed_duration);
 
         [[nodiscard]] const AnimatorStateMachineOutput& GetOutput() const noexcept;
         // 並びは AnimatorControllerDesc::parameters と同じ。
@@ -85,6 +92,29 @@ namespace SDEngine::Scene
             double overshoot = 0.0;
         };
 
+        struct PlayRequest
+        {
+            int32_t state = -1;
+            std::optional<double> progress;
+        };
+
+        struct CrossFadeRequest
+        {
+            int32_t state = -1;
+            float duration = 0.0f;
+            bool is_fixed_duration = false;
+        };
+
+        // 途中の遷移の設定。
+        struct ActiveTransition
+        {
+            // controller の中の遷移。CrossFade で始めたものは、controller に無いので nullptr。
+            const Asset::AnimatorTransitionDesc* source = nullptr;
+            float duration = 0.0f;
+            bool has_fixed_duration = false;
+            Asset::TransitionInterruptionSource interruption_source = Asset::TransitionInterruptionSource::None;
+        };
+
         [[nodiscard]] double GetCycleLength(int32_t state) const;
         [[nodiscard]] double GetProgressSpeed(int32_t state) const;
         [[nodiscard]] double GetProgressDelta(int32_t state, double seconds) const;
@@ -98,6 +128,9 @@ namespace SDEngine::Scene
         [[nodiscard]] std::optional<TransitionCandidate> FindInterruption(const ProgressRange& current_range,
                                                                           const ProgressRange& next_range) const;
         void StartTransition(const TransitionCandidate& candidate);
+        void ApplyPlay(const PlayRequest& play);
+        void ApplyCrossFade(const CrossFadeRequest& cross_fade, double seconds);
+        void FinishTransition(const AnimatorStatePlayback& destination);
         void ConsumeTriggers(std::span<const Asset::AnimatorConditionDesc> conditions);
         void UpdateTransitionWeight();
 
@@ -106,10 +139,12 @@ namespace SDEngine::Scene
         std::vector<AnimatorParameterValue> initial_parameters;
         std::vector<AnimatorParameterValue> parameters;
         AnimatorStateMachineOutput output;
-        // controller の中の遷移を指す。遷移の途中だけ nullptr でない。
-        const Asset::AnimatorTransitionDesc* active_transition = nullptr;
+        // 遷移の途中だけ値がある。
+        std::optional<ActiveTransition> active_transition;
         // Fixed Duration がオンなら秒、オフなら元の状態の 1 周を 1 とした量。
         double transition_elapsed = 0.0;
+        // 次の Update で取り出す。
+        std::variant<std::monostate, PlayRequest, CrossFadeRequest> request;
     };
 
     // parameter が範囲の外の条件は、満たさない。
