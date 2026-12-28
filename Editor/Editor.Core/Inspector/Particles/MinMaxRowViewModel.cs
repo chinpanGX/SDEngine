@@ -86,15 +86,10 @@ public abstract class MinMaxRowViewModel : FieldRowViewModel, IDisposable
         {
             whole[name] = (curve with { Keys = [new CurveKey(0, 1, 0, 0), new CurveKey(1, 1, 0, 0)] }).ToJson();
         }
-        else if (fieldType == "gradient")
+        // 色と不透明度の片方だけに点があるときは、利用者が作った形なので変えない。無い方は、欄の帯で足せる。
+        else if (fieldType == "gradient" && GradientData.FromJson(whole[name]) is { ColorKeys.Count: 0, AlphaKeys.Count: 0 } gradient)
         {
-            var gradient = GradientData.FromJson(whole[name]);
-            // 色と不透明度の片方だけに点があるときも、もう片方は欄で動かせるようにする。
-            whole[name] = (gradient with
-            {
-                ColorKeys = gradient.ColorKeys.Count > 0 ? gradient.ColorKeys : [new(0, 1, 1, 1), new(1, 1, 1, 1)],
-                AlphaKeys = gradient.AlphaKeys.Count > 0 ? gradient.AlphaKeys : [new(0, 1), new(1, 1)],
-            }).ToJson();
+            whole[name] = (gradient with { ColorKeys = [new(0, 1, 1, 1), new(1, 1, 1, 1)], AlphaKeys = [new(0, 1), new(1, 1)] }).ToJson();
         }
     }
 

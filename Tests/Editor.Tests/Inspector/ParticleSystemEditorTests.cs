@@ -169,6 +169,24 @@ public sealed class ParticleSystemEditorTests
         Assert.False(rig.Undo.CanUndo);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AGradientWithKeysOnOneSideOnly_IsNotChangedByTheMode(bool hasColorKeys)
+    {
+        var oneSide = hasColorKeys
+            ? new GradientData([new(0.25f, 1, 0, 0)], [])
+            : new GradientData([], [new(0.25f, 0.5f)]);
+        using var rig = new ParticleFixture(data => ParticleFixture.Set(data, "startColor", ("maxGradient", oneSide.ToJson())));
+        var before = rig.Data.Get("startColor")!["maxGradient"]!.ToJsonString();
+
+        foreach (var mode in new[] { "Gradient", "TwoGradients", "RandomColor" })
+        {
+            rig.Color("startColor").Mode = mode;
+            Assert.Equal(before, rig.Data.Get("startColor")!["maxGradient"]!.ToJsonString());
+        }
+    }
+
     [Fact]
     public void ColorFields_EditTheAlpha()
     {
