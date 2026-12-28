@@ -71,6 +71,26 @@ namespace
         smh.smh_midtones[1] = 0.8f;
         smh.smh_highlights[2] = 1.2f;
 
+        // shadows と highlights の範囲が重なる。重なる所では、midtones の重みが負になる。
+        auto& smh_overlap =
+            add("Shadows Midtones Highlights with overlapping ranges", ColorGradingEffect::SHADOWS_MIDTONES_HIGHLIGHTS);
+        smh_overlap.smh_shadows[0] = 1.3f;
+        smh_overlap.smh_midtones[1] = 0.8f;
+        smh_overlap.smh_highlights[2] = 1.2f;
+        smh_overlap.smh_limits[1] = 0.6f;
+        smh_overlap.smh_limits[2] = 0.3f;
+
+        // 範囲の上限と下限が同じ。重みが、その輝度で 0 と 1 に切り替わる。
+        auto& smh_step =
+            add("Shadows Midtones Highlights with zero-width ranges", ColorGradingEffect::SHADOWS_MIDTONES_HIGHLIGHTS);
+        smh_step.smh_shadows[0] = 1.3f;
+        smh_step.smh_midtones[1] = 0.8f;
+        smh_step.smh_highlights[2] = 1.2f;
+        smh_step.smh_limits[0] = 0.3f;
+        smh_step.smh_limits[1] = 0.3f;
+        smh_step.smh_limits[2] = 0.55f;
+        smh_step.smh_limits[3] = 0.55f;
+
         auto& split = add("Split Toning", ColorGradingEffect::SPLIT_TONING);
         split.split_shadows[0] = 0.3f;
         split.split_shadows[2] = 0.7f;

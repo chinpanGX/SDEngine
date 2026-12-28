@@ -441,8 +441,8 @@ namespace SDEngine::Tests
             {
                 return cb - (1.0f - 2.0f * cs) * cb * (1.0f - cb);
             }
-            const float d = cb <= 0.25f ? ((16.0f * cb - 12.0f) * cb + 4.0f) * cb : std::sqrt(cb);
-            return cb + (2.0f * cs - 1.0f) * (d - cb);
+            // W3C の式は、cb が 0.25 以下のときに多項式を使う。ここでは、全部の範囲で平方根にして、式を簡単にした。
+            return cb + (2.0f * cs - 1.0f) * (std::sqrt(cb) - cb);
         }
 
         // 暗い側に shadows、明るい側に highlights の色を、ガンマ 2.2 の符号の上で Soft Light で重ねる。
@@ -463,7 +463,8 @@ namespace SDEngine::Tests
             return {encoded[0], encoded[1], encoded[2]};
         }
 
-        // 輝度で 3 つの領域の重みを作り、領域ごとの色を掛ける。重みは、合わせて 1 で、負にならない。
+        // 輝度で 3 つの領域の重みを作り、領域ごとの色を掛ける。shadows と highlights の重みは、それぞれの範囲の
+        // 滑らかな段で独立に求める。midtones は、1 から両方を引いた残り（範囲が重なると負になるが、そのまま使う）。
         Float3 ShadowsMidtonesHighlights(const ColorGradingParameters& p, Float3 c)
         {
             const float luma = Luma(c);
@@ -471,12 +472,11 @@ namespace SDEngine::Tests
                 1.0f - SmoothStepRange(p.smh_limits[0], std::max(p.smh_limits[1], p.smh_limits[0] + 1e-5f), luma);
             const float in_highlights =
                 SmoothStepRange(p.smh_limits[2], std::max(p.smh_limits[3], p.smh_limits[2] + 1e-5f), luma);
-            const float shadows_weight = in_shadows * (1.0f - in_highlights);
-            const float midtones_weight = (1.0f - in_shadows) * (1.0f - in_highlights);
+            const float in_midtones = 1.0f - in_shadows - in_highlights;
             float v[3] = {c.x, c.y, c.z};
             for (int i = 0; i < 3; ++i)
             {
-                v[i] *= p.smh_shadows[i] * shadows_weight + p.smh_midtones[i] * midtones_weight +
+                v[i] *= p.smh_shadows[i] * in_shadows + p.smh_midtones[i] * in_midtones +
                         p.smh_highlights[i] * in_highlights;
             }
             return {v[0], v[1], v[2]};
@@ -552,8 +552,8 @@ namespace SDEngine::Tests
 
     namespace
     {
-        // AgX。出典: Benjamin Wrensch「Minimal AgX Implementation」（iolite のブログ、
-        // 2023 年 1 月）。Tonemapping.hlsli の AgxTonemap と同じ式。
+        // AgX。出典: Benjamin Wrensch「Minimal AgX Implementation」（iolite のブログ、2023-03-25、
+        // MIT License）。Tonemapping.hlsli の AgxTonemap と同じ式。
         constexpr Mat3 AGX_INSET = {0.842479062253094f,  0.0784335999999992f, 0.0792237451477643f,
                                     0.0423282422610123f, 0.878468636469772f,  0.0791661274605434f,
                                     0.0423756549057051f, 0.0784336f,          0.879142973793104f};

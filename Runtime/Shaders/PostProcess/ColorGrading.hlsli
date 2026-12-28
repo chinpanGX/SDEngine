@@ -46,10 +46,11 @@ float FxSampleCurve(ByteAddressBuffer effects, uint row, float x)
 }
 
 // backdrop が下の色、source が重ねる色。source が 0.5 なら、何も変わらない。
+// W3C の式は、backdrop が 0.25 以下のときに多項式で明るくする。ここでは、全部の範囲で平方根にして、式を簡単にした。
+// 多項式の側は平方根より暗く、暗い色に明るい色を重ねたときの効きが弱くなるため。
 float3 SoftLightBlend(float3 backdrop, float3 source)
 {
-    const float3 lightened =
-        select(backdrop <= 0.25f, ((16.0f * backdrop - 12.0f) * backdrop + 4.0f) * backdrop, sqrt(backdrop));
+    const float3 lightened = sqrt(backdrop);
     return select(source <= 0.5f, backdrop - (1.0f - 2.0f * source) * backdrop * (1.0f - backdrop),
                   backdrop + (2.0f * source - 1.0f) * (lightened - backdrop));
 }
@@ -66,16 +67,17 @@ float3 FxSplitToning(ByteAddressBuffer effects, float3 c)
 }
 
 // 輝度で shadows、midtones、highlights の 3 つの領域の重みを作り、領域ごとの色を掛ける。
-// midtones の色から始めて、shadows、highlights の順に寄せる。領域の範囲が重なっても、重みが負にならない。
+// shadows と highlights の重みは、それぞれの範囲の滑らかな段で独立に求める。midtones は、1 から両方を引いた残り。
+// 範囲が重なると midtones が負になるが、重みの和がいつも 1 になるように、そのまま使う。
 float3 FxShadowsMidtonesHighlights(ByteAddressBuffer effects, float3 c)
 {
     const float luma = dot(c, REC709_LUMA);
     const float4 range = asfloat(effects.Load4(35 * 4));
     const float in_shadows = 1.0f - smoothstep(range.x, max(range.y, range.x + 1e-5f), luma);
     const float in_highlights = smoothstep(range.z, max(range.w, range.z + 1e-5f), luma);
-    float3 region_color = lerp(FxLoad3(effects, 29), FxLoad3(effects, 26), in_shadows);
-    region_color = lerp(region_color, FxLoad3(effects, 32), in_highlights);
-    return c * region_color;
+    const float in_midtones = 1.0f - in_shadows - in_highlights;
+    return c * (FxLoad3(effects, 26) * in_shadows + FxLoad3(effects, 29) * in_midtones +
+                FxLoad3(effects, 32) * in_highlights);
 }
 
 // ASC CDL の slope、offset、power。負の値は、べき乗せずにそのまま通す。

@@ -13,7 +13,6 @@ static const float LOGC_C = 0.244161f;
 static const float LOGC_D = 0.386036f;
 static const float LOGC_E = 5.301883f;
 static const float LOGC_F = 0.092814f;
-static const float LOGC_MID_GRAY = 0.4135884f;
 
 float LinearToLogC1(float x)
 {

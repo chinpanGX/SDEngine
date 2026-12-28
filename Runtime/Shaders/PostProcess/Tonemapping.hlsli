@@ -153,7 +153,7 @@ float3 TonemapAces(float3 acescg)
     return saturate(mul(AP1_TO_REC709, rgb));
 }
 
-// AgX（FR-PP-07、D-PP-08）。出典: Benjamin Wrensch「Minimal AgX Implementation」（iolite のブログ、2023 年 1 月）。
+// AgX。出典: Benjamin Wrensch「Minimal AgX Implementation」（iolite のブログ、2023-03-25、MIT License）。
 // Troy Sobotka の AgX（base の見た目）の曲線を、6 次の多項式で近似した式。OCIO も ACES 2.0 も使わない。
 // 入力は 0 以上の線形 Rec. 709、出力は線形 Rec. 709 の [0, 1]。
 static const float3x3 AGX_INSET = float3x3(0.842479062253094f, 0.0784335999999992f, 0.0792237451477643f,
