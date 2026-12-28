@@ -1,5 +1,6 @@
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -79,8 +80,8 @@ namespace
 
     void CheckVector(const Vector2& actual, const Vector2& expected)
     {
-        CHECK(actual.x == doctest::Approx(expected.x).epsilon(TOLERANCE));
-        CHECK(actual.y == doctest::Approx(expected.y).epsilon(TOLERANCE));
+        CHECK(std::abs(actual.x - expected.x) <= TOLERANCE);
+        CHECK(std::abs(actual.y - expected.y) <= TOLERANCE);
     }
 }
 

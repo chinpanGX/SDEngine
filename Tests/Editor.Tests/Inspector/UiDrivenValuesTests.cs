@@ -90,6 +90,55 @@ public sealed class UiDrivenValuesTests
     }
 
     [Fact]
+    public void GroupOnARootCanvasWithoutARectDrivesItsChildren()
+    {
+        var scene = new SceneDocument();
+        var canvas = scene.AddUi("Canvas", null, RectTransformFixture.Component("Canvas"), Group(Vertical, width: true));
+        var child = scene.AddUi("Child", canvas.Id, RectTransformFixture.Rect());
+
+        var (fields, sources) = UiDrivenValues.Compute(scene, child.Id);
+
+        Assert.Equal(Position | UiDrivenFields.Width, fields);
+        Assert.Equal([Vertical], sources);
+    }
+
+    [Fact]
+    public void ParentWithoutARectBelowTheRootCanvasDrivesNothing()
+    {
+        var (scene, canvas) = Canvas();
+        var parent = scene.AddUi("Parent", canvas.Id, Group(Vertical, width: true));
+        var child = scene.AddUi("Child", parent.Id, RectTransformFixture.Rect());
+
+        Assert.Equal(UiDrivenFields.None, UiDrivenValues.Compute(scene, child.Id).Fields);
+    }
+
+    [Fact]
+    public void FitterIsListedEvenWhenTheGroupControlsTheSameAxes()
+    {
+        var (scene, _, child) = Pair([Group(Vertical, width: true, height: true)], Fit("PreferredSize", "PreferredSize"));
+
+        var (fields, sources) = UiDrivenValues.Compute(scene, child.Id);
+
+        Assert.Equal(All, fields);
+        Assert.Equal([Vertical, Fitter], sources);
+    }
+
+    [Fact]
+    public void FitterUnderAGridIsListedOnlyForTheVerticalFit()
+    {
+        const string Grid = "GridLayoutGroup";
+        var vertical = Pair([RectTransformFixture.Component(Grid)], Fit("Unconstrained", "PreferredSize"));
+        var fitted = UiDrivenValues.Compute(vertical.Scene, vertical.Child.Id);
+        Assert.Equal(All, fitted.Fields);
+        Assert.Equal([Grid, Fitter], fitted.Sources);
+
+        var horizontal = Pair([RectTransformFixture.Component(Grid)], Fit("PreferredSize", "Unconstrained"));
+        var cellOnly = UiDrivenValues.Compute(horizontal.Scene, horizontal.Child.Id);
+        Assert.Equal(All, cellOnly.Fields);
+        Assert.Equal([Grid], cellOnly.Sources);
+    }
+
+    [Fact]
     public void LeftOutChildrenAreNotDriven()
     {
         var ignored = Pair([Group(Vertical)], RectTransformFixture.Component("LayoutElement", On("ignoreLayout")));

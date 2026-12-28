@@ -990,8 +990,8 @@ namespace
 
     void CheckVector(const Vector2& actual, const Vector2& expected)
     {
-        CHECK(actual.x == doctest::Approx(expected.x).epsilon(RECT_TOLERANCE));
-        CHECK(actual.y == doctest::Approx(expected.y).epsilon(RECT_TOLERANCE));
+        CHECK(std::abs(actual.x - expected.x) <= RECT_TOLERANCE);
+        CHECK(std::abs(actual.y - expected.y) <= RECT_TOLERANCE);
     }
 
     // 既定の親（400 × 200、Padding は左 10、右 20、上 30、下 40）の縦の Layout Group と、50 × 20 の子 A。

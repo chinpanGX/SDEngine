@@ -40,10 +40,11 @@ public static class UiDrivenValues
         }
         var fields = UiDrivenFields.None;
         var sources = new List<string>();
+        var isGrid = false;
         if (FindDrivingGroup(scene, data) is { } group)
         {
             fields |= UiDrivenFields.PositionX | UiDrivenFields.PositionY;
-            var isGrid = group.TypeName == GridType;
+            isGrid = group.TypeName == GridType;
             if (isGrid || ReadBool(group, "childControlWidth", false))
             {
                 fields |= UiDrivenFields.Width;
@@ -57,7 +58,8 @@ public static class UiDrivenValues
         if (data.FindComponent(FitterType) is { } fitter && ReadBool(fitter, "enabled", true))
         {
             var fitted = UiDrivenFields.None;
-            if (ReadString(fitter, "horizontalFit") != Unconstrained)
+            // Grid は、高さの段で幅も Cell Size に入れ直す。そのため、Grid の子の幅だけは、この部品が決めない。
+            if (!isGrid && ReadString(fitter, "horizontalFit") != Unconstrained)
             {
                 fitted |= UiDrivenFields.Width;
             }
@@ -65,8 +67,8 @@ public static class UiDrivenValues
             {
                 fitted |= UiDrivenFields.Height;
             }
-            // 親がもう決めている軸は、親の値が勝つ。部品の名前は、新しく決める軸があるときだけ出す。
-            if ((fitted & ~fields) != UiDrivenFields.None)
+            // 親の Layout Group が同じ軸を決めていても、ランタイムは親が置いたあとに、この部品の大きさで差し替える。
+            if (fitted != UiDrivenFields.None)
             {
                 fields |= fitted;
                 sources.Add(FitterType);
@@ -92,10 +94,11 @@ public static class UiDrivenValues
     }
 
     // 自分を並べる親の部品。並べない子（非アクティブ、Ignore Layout）と、有効な部品の無い親では null。
+    // 根の Canvas は画面を四角に使うので、Rect Transform が無くても子を並べる。
     private static ComponentData? FindDrivingGroup(SceneDocument scene, EntityData data)
     {
         if (data.Parent is not { } parentId || scene.Find(parentId) is not { } parent
-            || parent.FindComponent(RectTransformView.TypeName) is null)
+            || (parent.FindComponent(RectTransformView.TypeName) is null && !UiParentSize.IsRootCanvas(scene, parentId)))
         {
             return null;
         }
