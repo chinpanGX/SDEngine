@@ -95,7 +95,7 @@ public partial class MainWindow : Window
         var playback = new PlaybackViewModel(connection.Channel);
         sceneView.Playback = gameView.Playback = playback;
         var inputCommitter = new FocusedTextCommitter();
-        var undoCommands = new UndoCommands(UndoStack, inputCommitter);
+        var undoCommands = new UndoCommands(UndoStack, new FocusedTextCommitter(beforeUndo: true));
         var shellCommands = new WindowShellCommands(this, panels, () => DockManager, undoCommands);
         var viewModel = new MainWindowViewModel(connection.Channel, shellCommands, playback, panels.Panels, _createMenu.Items);
         DataContext = viewModel;
