@@ -14,6 +14,7 @@
 #include "Scene/Animation/AnimatorBones.h"
 #include "Scene/Animation/AnimatorControllerPlayback.h"
 #include "Scene/Animation/ClipSampler.h"
+#include "Scene/Animation/VrmConstraint.h"
 #include "Scene/Animator.h"
 #include "Scene/AnimatorPlaybackState.h"
 #include "Scene/ComponentRegistration.h"
@@ -47,6 +48,7 @@ namespace SDEngine::Scene
         {
             state.bound = false;
             state.targets.clear();
+            state.constraint_targets.clear();
             state.clip = nullptr;
             state.rest_pose = nullptr;
             if (provider == nullptr)
@@ -91,6 +93,7 @@ namespace SDEngine::Scene
                     break;
                 }
             }
+            BindVrmConstraints(bones, vrm, rest.constraints, state.constraint_targets);
             state.poses.assign(state.clip->tracks.size(), SampledTrackPose{});
             state.hips_scale = ComputeHipsScale(rest, *state.clip);
             state.bound_clip = clip_ref;
@@ -142,6 +145,7 @@ namespace SDEngine::Scene
                     transform.local_position = {p.x, p.y, p.z};
                 }
             }
+            ApplyVrmConstraints(scene, entity, state.rest_pose->constraints, state.constraint_targets);
         }
 
         // 切り替え（情報）か、無効な番号（警告）を、カテゴリ Animation に 1 行出す。

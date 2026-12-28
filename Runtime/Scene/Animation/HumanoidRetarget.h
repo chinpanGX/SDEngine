@@ -7,6 +7,7 @@
 #include "Asset/Vrm/AnimationClip.h"
 #include "Asset/Vrm/VrmModel.h"
 #include "Core/Math.h"
+#include "Scene/Animation/VrmConstraint.h"
 
 namespace SDEngine::Scene
 {
@@ -26,6 +27,8 @@ namespace SDEngine::Scene
     struct HumanoidRestPose
     {
         std::vector<HumanoidBoneRest> bones;
+        // VrmModel::node_constraints と同じ順。先に計算するものから並ぶ。
+        std::vector<VrmConstraintRest> constraints;
         // Hips のレストのワールドの高さ（y）。
         float hips_height = 0;
 

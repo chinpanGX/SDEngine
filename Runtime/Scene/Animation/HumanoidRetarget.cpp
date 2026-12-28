@@ -66,6 +66,16 @@ namespace SDEngine::Scene
                 rest.hips_height = world[bone.node].m[3][1];
             }
         }
+        const std::vector<Asset::NodeData>& nodes = model.model.nodes;
+        rest.constraints.reserve(model.node_constraints.size());
+        for (const Asset::VrmNodeConstraint& constraint : model.node_constraints)
+        {
+            if (constraint.node < nodes.size() && constraint.source < nodes.size())
+            {
+                rest.constraints.push_back(
+                    {constraint, nodes[constraint.node].rotation, nodes[constraint.source].rotation});
+            }
+        }
         return rest;
     }
 

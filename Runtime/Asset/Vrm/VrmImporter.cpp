@@ -2,6 +2,9 @@
 
 #include "Asset/Vrm/VrmImporter.h"
 
+#include <fstream>
+#include <optional>
+
 #include "Asset/GltfInternal.h"
 #include "Core/Log.h"
 #include "Core/StringConversion.h"
@@ -13,6 +16,7 @@ namespace SDEngine::Asset
     {
         constexpr std::string_view VRM_EXTENSION = "VRMC_vrm";
         constexpr std::string_view MTOON_EXTENSION = "VRMC_materials_mtoon";
+        constexpr std::string_view CONSTRAINT_EXTENSION = "VRMC_node_constraint";
 
         std::unexpected<VrmImportError> Fail(HRESULT code, std::string reason)
         {
@@ -25,7 +29,7 @@ namespace SDEngine::Asset
             return Fail(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT), std::move(reason));
         }
 
-        // 読み飛ばす拡張（spring bone、constraint、表情）の名前を、1 つずつログに書く。
+        // 読み飛ばす拡張（spring bone、表情）の名前を、1 つずつログに書く。
         void LogSkippedExtensions(const nlohmann::json& root, const nlohmann::json& vrm)
         {
             const auto used = root.find("extensionsUsed");
@@ -36,7 +40,8 @@ namespace SDEngine::Asset
                     if (name.is_string())
                     {
                         const std::string text = name.get<std::string>();
-                        if (text.starts_with("VRMC_") && text != VRM_EXTENSION && text != MTOON_EXTENSION)
+                        if (text.starts_with("VRMC_") && text != VRM_EXTENSION && text != MTOON_EXTENSION &&
+                            text != CONSTRAINT_EXTENSION)
                         {
                             LogInfo(std::format("VRM の拡張 {} は読み飛ばす", text));
                         }
@@ -153,7 +158,27 @@ namespace SDEngine::Asset
 
             LogSkippedExtensions(root, vrm);
             result.model = BuildModelData(data, directory);
+            std::vector<int32_t> parents;
+            parents.reserve(result.model.nodes.size());
+            for (const NodeData& node : result.model.nodes)
+            {
+                parents.push_back(node.parent);
+            }
+            result.node_constraints = ReadNodeConstraints(root, parents);
             return result;
+        }
+
+        // 読めないときは空を返す。失敗の理由は、あとで cgltf が同じファイルを読むときにログに書く。
+        std::vector<std::byte> ReadFileBytes(const std::filesystem::path& file)
+        {
+            std::ifstream stream(file, std::ios::binary | std::ios::ate);
+            const std::streamsize length = stream.good() ? static_cast<std::streamsize>(stream.tellg()) : 0;
+            std::vector<std::byte> bytes(length > 0 ? static_cast<size_t>(length) : 0);
+            if (!bytes.empty() && !stream.seekg(0).read(reinterpret_cast<char*>(bytes.data()), length))
+            {
+                bytes.clear();
+            }
+            return bytes;
         }
 
         // 例外は、ここで失敗に変える（bad_alloc は捕まえず、プロセスを終える）。
@@ -182,17 +207,22 @@ namespace SDEngine::Asset
 
     Result<VrmModel, VrmImportError> ImportVrm(std::string_view path)
     {
-        Result<ParsedGltf> parsed = ParseGltfFile(path);
+        const std::filesystem::path file(ToWide(path));
+        // cgltf は渡したバイト列を指し続けるので、cleaned は parsed より長く生かす。
+        const std::optional<std::vector<std::byte>> cleaned = RemoveNonObjectConstraintExtensions(ReadFileBytes(file));
+        Result<ParsedGltf> parsed = cleaned ? ParseGltfMemory(*cleaned) : ParseGltfFile(path);
         if (!parsed)
         {
             return std::unexpected(VrmImportError{parsed.error(), std::format("glTF として読めない: {}", path)});
         }
-        return ReadVrmCatching(parsed->Get(), std::filesystem::path(ToWide(path)).parent_path());
+        return ReadVrmCatching(parsed->Get(), file.parent_path());
     }
 
     Result<VrmModel, VrmImportError> ImportVrmFromMemory(std::span<const std::byte> bytes)
     {
-        Result<ParsedGltf> parsed = ParseGltfMemory(bytes);
+        // cgltf は渡したバイト列を指し続けるので、cleaned は parsed より長く生かす。
+        const std::optional<std::vector<std::byte>> cleaned = RemoveNonObjectConstraintExtensions(bytes);
+        Result<ParsedGltf> parsed = ParseGltfMemory(cleaned ? std::span<const std::byte>(*cleaned) : bytes);
         if (!parsed)
         {
             return std::unexpected(VrmImportError{parsed.error(), "glTF として読めない"});

@@ -90,6 +90,7 @@
     <ClCompile Include="Animator.cpp" />
     <ClCompile Include="AnimatorSystem.cpp" />
     <ClCompile Include="Animation\HumanoidRetarget.cpp" />
+    <ClCompile Include="Animation\VrmConstraint.cpp" />
     <ClCompile Include="Transform.cpp" />
     <ClCompile Include="TransformMath.cpp" />
     <ClCompile Include="GameClock.cpp" />
@@ -222,6 +223,7 @@
     <ClInclude Include="AnimatorPlaybackState.h" />
     <ClInclude Include="AnimatorSystem.h" />
     <ClInclude Include="Animation\HumanoidRetarget.h" />
+    <ClInclude Include="Animation\VrmConstraint.h" />
     <ClInclude Include="Transform.h" />
     <ClInclude Include="TransformMath.h" />
     <ClInclude Include="FrameTime.h" />
