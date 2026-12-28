@@ -296,9 +296,10 @@ type "%BUILD%\license-check.txt" >> "%LOG%"
 rem Tests/Check-ThirdPartyNotices.ps1: every External\ folder, packages.config id and Directory.Packages.props id is in
 rem Tools/ThirdPartyNotices.json, so that no shipped library is left out of ThirdPartyNotices.txt.
 >> "%LOG%" echo ===== L1 third party notices =====
-pwsh -NoProfile -File "%ROOT%\Tests\Check-ThirdPartyNotices.ps1" > "%BUILD%\third-party-notices-check.txt" 2>&1
+pwsh -NoProfile -File "%ROOT%\Tests\Check-ThirdPartyNotices.ps1" -BinDir "%BUILD%\bin\%CONFIG%" > "%BUILD%\third-party-notices-check.txt" 2>&1
 call :record "L1 third party notices (Check-ThirdPartyNotices.ps1)"
 type "%BUILD%\third-party-notices-check.txt" >> "%LOG%"
+%SystemRoot%\System32\findstr.exe /b /l /c:"[INFO]" "%BUILD%\third-party-notices-check.txt" >> "%OUT%"
 
 rem No tracked file is left under Assets\ at the root. The demo project is in Samples\Demo.
 >> "%LOG%" echo ===== L1 demo project =====

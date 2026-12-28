@@ -103,13 +103,13 @@ foreach ($h in $headers) {
 
 # 外部のライブラリのライセンスは、配るときに表示を求める。ゲーム用（ThirdPartyNotices.txt）は、一式のエディタの build player が写す。
 # bin にある分は古いことがあるので、どちらもここで作り直す
-$notices = Join-Path $WorkTree 'Tools\New-ThirdPartyNotices.ps1'
-$noticesRoot = $WorkTree
-# 一覧を持たないリポジトリ（検査用の一時のリポジトリ）でも、このスクリプトのリポジトリの一覧で作る
-if (-not (Test-Path -LiteralPath $notices)) { $notices = Join-Path $PSScriptRoot 'New-ThirdPartyNotices.ps1'; $noticesRoot = Split-Path -Parent $PSScriptRoot }
 foreach ($n in @{ Target = 'Game'; Out = 'ThirdPartyNotices.txt' }, @{ Target = 'Editor'; Out = 'ThirdPartyNotices.Editor.txt' }) {
-    $out = & pwsh -NoProfile -File $notices -Root $noticesRoot -Target $n.Target -Bin $bin -Out (Join-Path $dest $n.Out) 2>&1 | ForEach-Object { "$_" }
-    if ($LASTEXITCODE -ne 0) { Stop-Package "外部のライブラリのライセンスのまとめ（$($n.Out)）を作れない: $($out -join ' / ')" }
+    $out = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'New-ThirdPartyNotices.ps1') -Root $WorkTree -Target $n.Target -Bin $bin -Out (Join-Path $dest $n.Out) 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -ne 0) {
+        # ライセンスの表示の無い一式を、残さない
+        Remove-Item -LiteralPath $dest -Recurse -Force
+        Stop-Package "外部のライブラリのライセンスのまとめ（$($n.Out)）を作れない: $($out -join ' / ')"
+    }
     $out | Where-Object { $_ -notmatch '^OK' } | ForEach-Object { Write-Output "  $($n.Out): $_" }
 }
 

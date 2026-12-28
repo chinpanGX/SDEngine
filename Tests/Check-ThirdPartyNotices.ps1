@@ -1,5 +1,7 @@
 # 外部のライブラリの一覧（Tools/ThirdPartyNotices.json）に、漏れと古い行が無いことを確かめる。
 # 一覧に無いライブラリは、配布物のライセンスのまとめ（ThirdPartyNotices.txt）に載らず、表示の無いまま配ることになるため。
+# 見るのは External/、packages.config、Directory.Packages.props だけ。ソースに写した他人のコード（シェーダなど）と素材は
+# 見つけられないので、写したときに手で一覧（assets）に足す。
 #   - External/ のフォルダと submodule、packages.config、Directory.Packages.props のどれも、一覧にある。一覧だけにあるものは無い
 #   - submodule のコミットが、一覧のコミットと同じ（版を上げたら、一覧の版と、ライセンスのファイルを見直させる）
 #   - 配らないもの（in が none）には、理由がある
@@ -54,7 +56,9 @@ foreach ($item in @($list.submodules) + @($list.submodules.parts) + @($list.cppP
 if ($errors.Count -eq 0) {
     if (-not $BinDir) { $BinDir = Join-Path $Root 'Build/bin/Debug' }
     # C# の分は出力の *.deps.json から取るので、ビルドの前は確かめられない
-    $targets = @('Game') + @(if (Test-Path -LiteralPath (Join-Path $BinDir 'Editor.deps.json')) { 'Editor' } else { Write-Output "[INFO] $BinDir に Editor.deps.json が無いので、エディタ用のまとめは確かめない" })
+    $targets = @('Game')
+    if (Test-Path -LiteralPath (Join-Path $BinDir 'Editor.deps.json')) { $targets += 'Editor' }
+    else { Write-Output "[INFO] third party notices: $BinDir に Editor.deps.json が無いので、エディタ用のまとめは確かめない" }
     foreach ($target in $targets) {
         $out = Join-Path ([System.IO.Path]::GetTempPath()) ('third-party-notices-' + [guid]::NewGuid().ToString('N') + '.txt')
         try {

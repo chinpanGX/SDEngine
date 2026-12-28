@@ -4,7 +4,7 @@
 #   - Game: Runtime.exe と SDEngine.dll に入るものと、同梱する素材。書き出したゲームに入れる
 #   - Editor: Game の全部と、エディタの C# の NuGet。C# の分は、出力の *.deps.json から取る。間接の依存の dll も配るため
 # 実行: pwsh -NoProfile -File Tools/New-ThirdPartyNotices.ps1 -Out <ファイル> [-Target Game|Editor] [-Bin <出力のフォルダ>] [-Root <リポジトリ>]
-#   -Bin: Editor のときに *.deps.json を探すフォルダ。省くと、C# の分を入れない
+#   -Bin: Editor のときに *.deps.json を探すフォルダ。Editor では必ず渡す。読めないか、パッケージが 1 つも無ければ失敗する
 # 原文がパッケージに無いものは、公開元から取って Tools/ThirdPartyLicenses/ に置いたファイル（一覧の repoFiles）を使う。
 # それも無いものは、理由（noTextReason）が一覧にあるときだけ、名前と URL を書いて「原文なし: <名前>」を出す。無ければ失敗する。
 # 終了コード: 0 = 作った、1 = 作れなかった（一覧のファイルや目印が無い、一覧と出力が食い違う）
@@ -95,14 +95,16 @@ try {
         Add-Entry $e $version (Join-Path $Root "packages/$($e.id).$version")
     }
 
-    foreach ($e in $list.assets | Where-Object { $_.in -in $wanted }) { Add-Entry $e '' $Root }
+    foreach ($e in $list.assets | Where-Object { $_.in -in $wanted }) { Add-Entry $e "$($e.version)" $Root }
 
-    if ($Target -eq 'Editor' -and $Bin) {
+    if ($Target -eq 'Editor') {
+        # C# の分が抜けたまとめを、黙って作らない
+        if (-not $Bin) { throw 'Editor では、*.deps.json のある出力のフォルダを -Bin で渡す' }
         # 配る dll を持つパッケージだけを取る。ProtocolGen は一式に入れないので見ない
         $packages = @{}
         foreach ($deps in Get-ChildItem -LiteralPath $Bin -Filter '*.deps.json' | Where-Object Name -notmatch '^ProtocolGen\.') {
             try { $json = Get-Content -LiteralPath $deps.FullName -Raw | ConvertFrom-Json -AsHashtable }
-            catch { Write-Output "警告: JSON として読めないので、C# の分を取らない: $($deps.FullName)"; continue }
+            catch { throw "JSON として読めない: $($deps.FullName)" }
             foreach ($assets in $json.targets.Values) {
                 foreach ($key in $assets.Keys) {
                     $a = $assets[$key]
@@ -110,12 +112,11 @@ try {
                 }
             }
         }
-        if ($packages.Count -gt 0) {
-            $ids = @($packages.Keys | ForEach-Object { ($_ -split '/')[0] })
-            foreach ($e in $list.csPackages) {
-                if ($e.in -eq 'editor' -and $e.id -notin $ids) { throw "一覧では配るとしている $($e.id) が、$Bin の *.deps.json に無い" }
-                if ($e.in -eq 'none' -and $e.id -in $ids) { throw "一覧では配らないとしている $($e.id) が、$Bin の *.deps.json にある" }
-            }
+        if ($packages.Count -eq 0) { throw "$Bin の *.deps.json に、C# の NuGet のパッケージが 1 つも無い" }
+        $ids = @($packages.Keys | ForEach-Object { ($_ -split '/')[0] })
+        foreach ($e in $list.csPackages) {
+            if ($e.in -eq 'editor' -and $e.id -notin $ids) { throw "一覧では配るとしている $($e.id) が、$Bin の *.deps.json に無い" }
+            if ($e.in -eq 'none' -and $e.id -in $ids) { throw "一覧では配らないとしている $($e.id) が、$Bin の *.deps.json にある" }
         }
         $cache = $env:NUGET_PACKAGES ? $env:NUGET_PACKAGES : (Join-Path $HOME '.nuget/packages')
         foreach ($key in $packages.Keys | Sort-Object) {
