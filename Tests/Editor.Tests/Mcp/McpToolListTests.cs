@@ -36,6 +36,39 @@ public sealed class McpToolListTests
             property => Assert.Matches("^[a-zA-Z0-9_.-]{1,64}$", property.Name));
     }
 
+    // 1 つでも使えない名前があると、AI の側でそのツールが一覧から外れる。
+    [Fact]
+    public async Task AllToolsHaveValidUniquePropertyNames()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        var tools = await host.Client.ListToolsAsync();
+
+        Assert.NotEmpty(tools);
+        foreach (var tool in tools)
+        {
+            var names = tool.ProtocolTool.InputSchema.GetProperty("properties").EnumerateObject().Select(p => p.Name).ToList();
+            Assert.All(names, n => Assert.Matches("^[a-zA-Z0-9_.-]{1,64}$", n));
+            Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
+        }
+    }
+
+    // 名前を替えた引数は、CLI での書き方（選べる値）を説明に残す。
+    [Theory]
+    [InlineData("asset_create", "kind", "scene|volume|material|component|system")]
+    [InlineData("scene_reparent", "parent", "parent-id|root")]
+    [InlineData("scene_set_field", "field", "type.field[.index]")]
+    [InlineData("volume_active", "value", "true|false")]
+    [InlineData("volume_override", "value", "true|false")]
+    public async Task RenamedArgumentKeepsCliSpellingInDescription(string toolName, string property, string cliSpelling)
+    {
+        await using var host = await McpTestHost.StartAsync();
+        var tool = (await host.Client.ListToolsAsync()).Single(t => t.Name == toolName);
+        var schema = tool.ProtocolTool.InputSchema;
+
+        Assert.Contains(cliSpelling, schema.GetProperty("properties").GetProperty(property).GetProperty("description").GetString());
+        Assert.Contains(property, schema.GetProperty("required").EnumerateArray().Select(r => r.GetString()));
+    }
+
     [Fact]
     public async Task InputSchemaMatchesArgumentsAndOptions()
     {
