@@ -12,6 +12,9 @@ internal interface IFieldEditSink
 {
     UndoStack Undo { get; }
 
+    /// <summary>書き込み先が編集を受け付けるか。偽のとき、欄は使えず、確定もドラッグも書かない。</summary>
+    bool CanEdit => true;
+
     /// <summary>フィールドの値（Volume のフィールドは value）を変えるコマンド。override は変えない。</summary>
     IUndoableCommand CreateSetValue(FieldViewModel field, JsonNode? value);
 }

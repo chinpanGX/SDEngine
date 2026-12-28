@@ -224,6 +224,16 @@ public sealed class ComponentSchema
         _fieldsByName = Fields.ToDictionary(field => field.Name);
     }
 
+    /// <summary>構造体の中の値を、部品の項目と同じ欄で編集するための型情報。ファイルには書かない。</summary>
+    internal ComponentSchema(string typeName, StructSchema info)
+    {
+        TypeName = typeName;
+        Category = string.Empty;
+        FormerNames = [];
+        Fields = info.Fields;
+        _fieldsByName = Fields.ToDictionary(field => field.Name);
+    }
+
     public string TypeName { get; }
     public string Category { get; }
 

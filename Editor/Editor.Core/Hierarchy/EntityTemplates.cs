@@ -50,6 +50,7 @@ public static class EntityTemplates
         new("SpotLight", "Spot Light", schema => Light(schema, "Spot Light", "Spot")),
         new("Camera", "Camera", schema => [.. Basic(schema, "Camera"), ComponentData.CreateDefault(schema, "Camera"), ComponentData.CreateDefault(schema, "AudioListener")]),
         new("AudioSource", "Audio Source", schema => [.. Basic(schema, "Audio Source"), ComponentData.CreateDefault(schema, "AudioSource")]),
+        new("ParticleSystem", "Particle System", ParticleSystem),
         new("GlobalVolume", "Global Volume", schema => Volume(schema, "Global Volume", "Global", "Box")),
         new("BoxVolume", "Box Volume", schema => Volume(schema, "Box Volume", "Local", "Box")),
         new("SphereVolume", "Sphere Volume", schema => Volume(schema, "Sphere Volume", "Local", "Sphere")),
@@ -164,6 +165,18 @@ public static class EntityTemplates
         volume.Set("mode", JsonValue.Create(mode));
         volume.Set("shape", JsonValue.Create(shape));
         components.Add(volume);
+        return components;
+    }
+
+    // 粒は形のローカルの +Z へ出るので、X を -90 度回して上へ向ける。
+    private static List<ComponentData> ParticleSystem(SchemaDocument schema)
+    {
+        var components = Basic(schema, "Particle System");
+        new TransformView(components[^1]).LocalRotation = new Quaternion(-MathF.Sqrt(0.5f), 0, 0, MathF.Sqrt(0.5f));
+        var renderer = ComponentData.CreateDefault(schema, "ParticleSystemRenderer");
+        renderer.Set("material", BuiltinAssets.DefaultParticleMaterial.ToJson());
+        components.Add(ComponentData.CreateDefault(schema, "ParticleSystem"));
+        components.Add(renderer);
         return components;
     }
 

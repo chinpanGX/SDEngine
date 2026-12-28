@@ -14,8 +14,9 @@ namespace SDEngine
     SDENGINE_SHARED_ENUM(MinMaxGradientMode, Color, Gradient, TwoColors, TwoGradients, RandomColor)
     SDENGINE_SHARED_STRUCT(MinMaxCurve, SDENGINE_FIELD(min_max_state), SDENGINE_FIELD(scalar),
                            SDENGINE_FIELD(min_scalar), SDENGINE_FIELD(max_curve), SDENGINE_FIELD(min_curve))
-    SDENGINE_SHARED_STRUCT(MinMaxGradient, SDENGINE_FIELD(min_max_state), SDENGINE_FIELD(max_color),
-                           SDENGINE_FIELD(min_color), SDENGINE_FIELD(max_gradient), SDENGINE_FIELD(min_gradient))
+    SDENGINE_SHARED_STRUCT(MinMaxGradient, SDENGINE_FIELD(min_max_state), SDENGINE_FIELD(max_color, .show_alpha = true),
+                           SDENGINE_FIELD(min_color, .show_alpha = true), SDENGINE_FIELD(max_gradient),
+                           SDENGINE_FIELD(min_gradient))
 
     float EvaluateMinMaxCurve(const MinMaxCurve& value, float time, float ratio)
     {

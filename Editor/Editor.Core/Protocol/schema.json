@@ -1,5 +1,5 @@
 {
-  "schemaHash": "ec76a166e0ee71a2",
+  "schemaHash": "30b5d1a38446c3cc",
   "builtinAssets": {
     "assets": [
       {
@@ -4626,7 +4626,9 @@
             1.0
           ],
           "ftype": "color",
-          "meta": {},
+          "meta": {
+            "showAlpha": true
+          },
           "name": "maxColor"
         },
         {
@@ -4637,7 +4639,9 @@
             1.0
           ],
           "ftype": "color",
-          "meta": {},
+          "meta": {
+            "showAlpha": true
+          },
           "name": "minColor"
         },
         {
