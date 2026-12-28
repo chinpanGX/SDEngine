@@ -59,6 +59,8 @@ namespace SDEngine::Scene
         {
             float begin = 0.0f;
             float end = 0.0f;
+            // 更新の初めから、begin までの秒数。
+            float seconds_before = 0.0f;
             // end から、更新の終わりまでの秒数。
             float seconds_after = 0.0f;
             // 周の中の 1 秒が、更新の何秒に当たるか。

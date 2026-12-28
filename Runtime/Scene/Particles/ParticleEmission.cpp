@@ -92,28 +92,35 @@ namespace SDEngine::Scene
             }
             const float end = std::fmod(this->time + remaining - duration, duration);
             this->BeginCycle(this->time);
-            this->EmitSegment(update, {.end = end, .age_scale = end > 0.0f ? remaining / end : 0.0f});
+            // 余りが 0 だと、縮める幅が無い。その粒は年齢 0 なので、更新の終わりに出たことにする。
+            this->EmitSegment(update, {.end = end,
+                                       .seconds_before = end > 0.0f ? waited : delta_seconds,
+                                       .age_scale = end > 0.0f ? remaining / end : 0.0f});
             this->time = end;
             return;
         }
 
+        float seconds_before = waited;
         while (this->time + remaining >= duration)
         {
             const float seconds_after = this->time + remaining - duration;
-            this->EmitSegment(
-                update,
-                {.begin = this->time, .end = duration, .seconds_after = seconds_after, .is_final = !system.looping});
+            this->EmitSegment(update, {.begin = this->time,
+                                       .end = duration,
+                                       .seconds_before = seconds_before,
+                                       .seconds_after = seconds_after,
+                                       .is_final = !system.looping});
             if (!system.looping)
             {
                 this->time = duration;
                 this->is_emitting = false;
                 return;
             }
+            seconds_before += duration - this->time;
             this->BeginCycle(duration);
             remaining = seconds_after;
         }
         const float end = this->time + remaining;
-        this->EmitSegment(update, {.begin = this->time, .end = end});
+        this->EmitSegment(update, {.begin = this->time, .end = end, .seconds_before = seconds_before});
         this->time = end;
     }
 
@@ -140,10 +147,11 @@ namespace SDEngine::Scene
     ParticleSpawn ParticleEmission::MakeSpawn(const Update& update, const Segment& segment, float spawn_time)
     {
         const float age = segment.seconds_after + (segment.end - spawn_time) * segment.age_scale;
+        const float elapsed = segment.seconds_before + (spawn_time - segment.begin) * segment.age_scale;
         return {.age = age,
                 .cycle_progress = spawn_time / update.duration,
                 .update_ratio =
-                    update.delta_seconds > 0.0f ? std::clamp(1.0f - age / update.delta_seconds, 0.0f, 1.0f) : 1.0f};
+                    update.delta_seconds > 0.0f ? std::clamp(elapsed / update.delta_seconds, 0.0f, 1.0f) : 1.0f};
     }
 
     void ParticleEmission::EmitSegment(Update& update, const Segment& segment)

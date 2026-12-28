@@ -54,7 +54,7 @@ namespace SDEngine::Scene
 
       private:
         // 無ければ instances の数を返す。
-        [[nodiscard]] size_t FindIndex(entt::entity entity) const noexcept;
+        [[nodiscard]] uint32_t FindIndex(entt::entity entity) const noexcept;
 
         // ForEach で回る順に並ぶ。
         std::vector<ParticleInstance> instances;

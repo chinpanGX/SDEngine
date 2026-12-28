@@ -257,6 +257,20 @@ TEST_CASE("ParticleEmission: the duration becomes shorter while playing")
     }
 }
 
+TEST_CASE("ParticleEmission: a shorter duration that ends at the cycle start")
+{
+    EmissionRun run;
+    run.system.rate_over_time = MakeConstant(0.0f);
+    run.system.bursts = {MakeBurst(0.0f, 1.0f)};
+    run.Start();
+    REQUIRE(run.Advance(0.5f, 5) == 1);
+    run.system.duration = 1.0f;
+    // 時刻 2.5 から 0.5 秒進めると、余りの時刻がちょうど 0 になる。
+    REQUIRE(run.Advance(0.5f) == 2);
+    CHECK(run.spawns[1].age == 0.0f);
+    CHECK(run.spawns[1].update_ratio == 1.0f);
+}
+
 TEST_CASE("ParticleEmission: a negative start delay is zero")
 {
     EmissionRun run;

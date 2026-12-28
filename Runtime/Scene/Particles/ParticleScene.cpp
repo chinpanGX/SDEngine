@@ -6,12 +6,13 @@
 
 namespace SDEngine::Scene
 {
-    size_t ParticleScene::FindIndex(entt::entity entity) const noexcept
+    uint32_t ParticleScene::FindIndex(entt::entity entity) const noexcept
     {
-        const size_t count = this->instances.size();
-        for (size_t offset = 0; offset < count; ++offset)
+        const auto count = static_cast<uint32_t>(this->instances.size());
+        const auto first = static_cast<uint32_t>(this->next_index);
+        for (uint32_t offset = 0; offset < count; ++offset)
         {
-            const size_t index = (this->next_index + offset) % count;
+            const uint32_t index = (first + offset) % count;
             if (this->instances[index].entity == entity)
             {
                 return index;
@@ -22,7 +23,7 @@ namespace SDEngine::Scene
 
     ParticleInstance* ParticleScene::Find(entt::entity entity) noexcept
     {
-        const size_t index = this->FindIndex(entity);
+        const uint32_t index = this->FindIndex(entity);
         if (index == this->instances.size())
         {
             return nullptr;
@@ -33,7 +34,7 @@ namespace SDEngine::Scene
 
     const ParticleInstance* ParticleScene::Find(entt::entity entity) const noexcept
     {
-        const size_t index = this->FindIndex(entity);
+        const uint32_t index = this->FindIndex(entity);
         return index == this->instances.size() ? nullptr : &this->instances[index];
     }
 

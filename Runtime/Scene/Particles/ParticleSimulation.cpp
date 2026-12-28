@@ -81,7 +81,7 @@ namespace SDEngine::Scene
                                               to_rotation(previous), to_rotation(current), ratio)));
         Matrix4x4 result;
         std::memcpy(result.m, &stored, sizeof(stored));
-        for (int axis = 0; axis < 3; ++axis)
+        for (uint32_t axis = 0; axis < 3; ++axis)
         {
             result.m[3][axis] = previous.m[3][axis] + (current.m[3][axis] - previous.m[3][axis]) * ratio;
         }

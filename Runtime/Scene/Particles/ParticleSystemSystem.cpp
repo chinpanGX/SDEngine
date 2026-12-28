@@ -70,7 +70,7 @@ namespace SDEngine::Scene
                                       {matrix._21, matrix._22, matrix._23},
                                       {matrix._31, matrix._32, matrix._33}};
             float scale[3] = {};
-            for (int axis = 0; axis < 3; ++axis)
+            for (uint32_t axis = 0; axis < 3; ++axis)
             {
                 scale[axis] = rows[axis][0] * pose.world.m[axis][0] + rows[axis][1] * pose.world.m[axis][1] +
                               rows[axis][2] * pose.world.m[axis][2];
