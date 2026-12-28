@@ -69,6 +69,7 @@
   <ItemGroup>
     <!-- 参照する側。B のインポートライブラリをリンクする -->
     <ProjectReference Include="..\ScriptLoadOrderB\ScriptLoadOrderB.vcxproj" />
+    <ProjectReference Include="..\..\..\Runtime\SDEngine\SDEngine.vcxproj" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

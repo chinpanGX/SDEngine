@@ -169,3 +169,51 @@ TEST_CASE("ScriptAssemblyLoader: スクリプトの DLL のフォルダが無い
     CHECK(SDEngine::LoadScriptAssemblies(project.root).empty());
     CHECK(errors.messages.empty());
 }
+
+TEST_CASE("ScriptAssemblyLoader: 別の版のエンジンで作った DLL は、読まずに、作り直しを促すエラーを 1 行出す")
+{
+    const TemporaryProject project("stale");
+    const std::filesystem::path fixture =
+        GetModulePath(nullptr).parent_path() / "ScriptLoadOrder" / "ScriptLoadOrderB.dll";
+    std::ifstream source(fixture, std::ios::binary);
+    std::string bytes((std::istreambuf_iterator<char>(source)), std::istreambuf_iterator<char>());
+    // 今のエンジンの印を、別の印に書き換える。印の桁は 16 進なので、0 と 1 を入れ替えれば、必ず違う印になる。
+    const std::string_view prefix = "SDEngineAbi_";
+    const size_t stamp = bytes.find(prefix);
+    REQUIRE(stamp != std::string::npos);
+    char& digit = bytes[stamp + prefix.size()];
+    digit = digit == '0' ? '1' : '0';
+    {
+        std::ofstream stale(project.assemblies / "ScriptLoadStale.dll", std::ios::binary);
+        stale << bytes;
+    }
+
+    ErrorLogCapture errors;
+    const std::vector<std::string> loaded = SDEngine::LoadScriptAssemblies(project.root);
+
+    CHECK(loaded.empty());
+    REQUIRE(errors.messages.size() == 1);
+    CHECK(errors.messages[0].find("ScriptLoadStale.dll") != std::string::npos);
+    CHECK(errors.messages[0].find("作り直してください") != std::string::npos);
+    CHECK(GetModuleHandleW(L"ScriptLoadStale.dll") == nullptr);
+    CHECK_FALSE(SDEngine::LoadAllScriptAssemblies(project.root, SDEngine::SCRIPT_ASSEMBLIES_FOLDER));
+}
+
+TEST_CASE("ScriptAssemblyLoader: エンジンの版の印が無い DLL は、読まずに、作り直しを促すエラーを 1 行出す")
+{
+    const TemporaryProject project("no-stamp");
+    // 印を持たないが、読もうとすれば読める DLL として、OS の DLL を使う。
+    std::wstring system_directory(MAX_PATH, L'\0');
+    system_directory.resize(GetSystemDirectoryW(system_directory.data(), static_cast<UINT>(system_directory.size())));
+    REQUIRE(std::filesystem::copy_file(std::filesystem::path(system_directory) / "version.dll",
+                                       project.assemblies / "ScriptLoadNoStamp.dll"));
+
+    ErrorLogCapture errors;
+    const std::vector<std::string> loaded = SDEngine::LoadScriptAssemblies(project.root);
+
+    CHECK(loaded.empty());
+    REQUIRE(errors.messages.size() == 1);
+    CHECK(errors.messages[0].find("ScriptLoadNoStamp.dll") != std::string::npos);
+    CHECK(errors.messages[0].find("作り直してください") != std::string::npos);
+    CHECK(GetModuleHandleW(L"ScriptLoadNoStamp.dll") == nullptr);
+}
