@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -200,6 +201,22 @@ namespace SDEngine::Tests::Audio
       private:
         SDEngine::AssertionHandler previous;
     };
+
+    // 開く処理は別のスレッドで進む。結果と偽物の装置の記録を読む前に、終わりを待つ。
+    inline void WaitForDeviceOpen(const AudioEngine& engine)
+    {
+        while (engine.IsOpeningDevice())
+        {
+            std::this_thread::yield();
+        }
+    }
+
+    // フレームを 1 つ進める。開き直しが始まったら、終わりを待つ。
+    inline void UpdateAndWait(AudioEngine& engine, double elapsed_seconds)
+    {
+        engine.Update(elapsed_seconds);
+        WaitForDeviceOpen(engine);
+    }
 
     // 偽物の装置の記録。装置はエンジンが持つので、エンジンを壊したあとも読めるように分ける。
     struct FakeAudioDeviceLog

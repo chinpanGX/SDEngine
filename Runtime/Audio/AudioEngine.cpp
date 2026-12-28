@@ -3,6 +3,7 @@
 
 #include "Core/Assert.h"
 #include "Core/Log.h"
+#include "Core/Thread.h"
 
 namespace SDEngine::Audio
 {
@@ -53,6 +54,11 @@ namespace SDEngine::Audio
 
     AudioEngine::~AudioEngine()
     {
+        // 開く処理は途中で止められないので、終わりを待つ。待たずに閉じると、閉じたあとに開く。
+        if (this->open_thread.joinable())
+        {
+            this->open_thread.join();
+        }
         // 音のスレッドが波形を読み終えてから、メンバを捨てる。
         if (this->device != nullptr)
         {
@@ -73,22 +79,45 @@ namespace SDEngine::Audio
         }
         this->is_open_requested = true;
         this->seen_device_frame_count = this->device_frame_count.load(std::memory_order_acquire);
-        this->TryOpenDevice();
+        this->StartOpeningDevice(false);
     }
 
-    void AudioEngine::TryOpenDevice()
+    bool AudioEngine::IsOpeningDevice() const noexcept
+    {
+        return this->is_opening && !this->is_open_finished.load(std::memory_order_acquire);
+    }
+
+    void AudioEngine::StartOpeningDevice(bool closes_first)
     {
         this->seconds_since_open = 0.0;
+        this->is_opening = true;
+        this->has_mixed_while_opening = false;
+        this->is_open_finished.store(false, std::memory_order_release);
+        // 開く処理も閉じる処理も、メインスレッドを数百 ms 止めるので、別のスレッドで行う。
+        this->open_thread = StartThread("SD audio open", [this, closes_first](std::stop_token) {
+            if (closes_first)
+            {
+                this->device->Close();
+            }
+            this->open_result =
+                this->device->Open([this](std::span<float> interleaved) { this->OnDeviceRender(interleaved); });
+            this->is_open_finished.store(true, std::memory_order_release);
+        });
+    }
+
+    void AudioEngine::FinishOpeningDevice()
+    {
+        this->open_thread.join();
+        this->is_opening = false;
+        // 開いているあいだは、止まったかどうかを見ていない。ここから数え直す。
         this->stalled_seconds = 0.0;
-        const Result<void, std::string> result =
-            this->device->Open([this](std::span<float> interleaved) { this->OnDeviceRender(interleaved); });
         // 開き直しの失敗では、警告を重ねない。
-        if (!result.has_value() && !this->is_device_lost)
+        if (!this->open_result.has_value() && !this->is_device_lost)
         {
             this->is_device_lost = true;
             LogWarning(LOG_CATEGORY,
                        std::format("The audio device could not be opened ({}). Playback continues without sound.",
-                                   result.error()));
+                                   this->open_result.error()));
         }
     }
 
@@ -275,8 +304,19 @@ namespace SDEngine::Audio
         }
 
         const uint64_t frame_count = this->device_frame_count.load(std::memory_order_acquire);
-        const bool has_progressed = frame_count != this->seen_device_frame_count;
+        bool has_progressed = frame_count != this->seen_device_frame_count;
         this->seen_device_frame_count = frame_count;
+
+        if (this->is_opening)
+        {
+            this->has_mixed_while_opening = this->has_mixed_while_opening || has_progressed;
+            if (!this->is_open_finished.load(std::memory_order_acquire))
+            {
+                return !this->has_mixed_while_opening;
+            }
+            this->FinishOpeningDevice();
+            has_progressed = this->has_mixed_while_opening;
+        }
 
         if (!this->is_device_lost)
         {
@@ -310,8 +350,7 @@ namespace SDEngine::Audio
         this->seconds_since_open += elapsed_seconds;
         if (this->seconds_since_open >= DEVICE_REOPEN_SECONDS)
         {
-            this->device->Close();
-            this->TryOpenDevice();
+            this->StartOpeningDevice(true);
         }
         return true;
     }
