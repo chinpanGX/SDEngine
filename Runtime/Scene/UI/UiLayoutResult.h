@@ -16,7 +16,8 @@ namespace SDEngine::Scene
         Vector2 size;
     };
 
-    // 並べる部品（親の Layout Group、自分の Content Size Fitter）が決めた値の印。番号はエディタと同じ。
+    // 部品が決めた値の印。決めるのは、並べる部品（親の Layout Group、自分の Content Size Fitter）と、
+    // Slider と Scrollbar。番号がエディタと同じなのは、Height まで。
     enum class UiDrivenFlags : uint32_t
     {
         None = 0,

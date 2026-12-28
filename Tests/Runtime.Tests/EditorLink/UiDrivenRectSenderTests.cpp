@@ -11,6 +11,7 @@
 #include "EditorLink/Protocol/Messages.h"
 #include "EditorLink/UiDrivenRectSender.h"
 #include "EditorLink/UiSceneFixture.h"
+#include "Scene/UI/UiDrivenAnchors.h"
 
 // 選んだ UI の、並べる部品が決めた値の送信。期待値は、Unity の式を手で計算した値。
 namespace
@@ -133,8 +134,22 @@ TEST_CASE("ui driven rect: skips what the inspector does not show")
     fixture.ui.scene.DestroyEntity(removed);
     const std::array<Guid, 1> missing{removed_guid};
     CHECK_FALSE(fixture.Update(800, missing));
+    // アンカーだけを部品が決める要素は、Inspector に出す値が保存した値と同じ。
+    const SDEngine::Scene::UiDrivenAnchors anchors{.anchor_min = {0.0f, 0.0f}, .anchor_max = {0.5f, 1.0f}};
+    Entity anchored = fixture.ui.MakeRect(fixture.canvas);
+    anchored.Add(anchors);
+    CHECK_FALSE(fixture.Update(1000, anchored));
+    CHECK(anchored.Read<SDEngine::Scene::UiLayoutResult>().driven == SDEngine::Scene::UiDrivenFlags::Anchors);
 
     CHECK(fixture.sent.empty());
+
+    // 並べる部品の子は、アンカーも決められていても、並べる部品が決めた値を送る。
+    fixture.child.Add(anchors);
+    CHECK(fixture.Update(1200, fixture.child));
+    REQUIRE(fixture.sent.size() == 1);
+    CheckVector(fixture.Read(0).anchored_position, {35.0f, -40.0f});
+    CheckVector(fixture.Read(0).size_delta, {50.0f, 20.0f});
+    CheckVector(fixture.Read(0).parent_size, {400.0f, 200.0f});
 }
 
 TEST_CASE("ui driven rect: sends changes at most every 100 ms")
