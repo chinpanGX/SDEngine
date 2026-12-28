@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using SDEngine.Editor.Core.Inspector.Particles;
 
 namespace SDEngine.Editor.Inspector.Particles;
@@ -12,6 +13,11 @@ public partial class ParticleSystemEditorView : ResourceDictionary
     public ParticleSystemEditorView()
     {
         InitializeComponent();
+    }
+
+    private void OnNumberKeyDown(object sender, KeyEventArgs e)
+    {
+        FieldTemplates.HandleNumberKey(sender, e);
     }
 
     private void OnModeClick(object sender, RoutedEventArgs e)

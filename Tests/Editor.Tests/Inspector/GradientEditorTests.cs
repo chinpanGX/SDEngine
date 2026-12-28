@@ -63,7 +63,7 @@ public sealed class GradientEditorTests
         double[] OtherTimes() => isAlpha ? [.. Stored(rig).ColorKeys.Select(key => key.Time)] : [.. Stored(rig).AlphaKeys.Select(key => key.Time)];
         var (half, threeQuarters, late) = (GradientData.SnapTime(0.5), GradientData.SnapTime(0.75), GradientData.SnapTime(0.9));
 
-        AssertOneUndo(rig, () => row.Press(GradientEditorViewModel.PositionOf(0.5, Width), bandY, Width));
+        AssertOneUndo(rig, () => Drag(row, 0.5, bandY));
         Assert.Equal([0, half, 1], Times());
 
         AssertOneUndo(rig, () => Drag(row, 0.5, keyY, 0.6, 0.7, 0.75));
@@ -93,6 +93,55 @@ public sealed class GradientEditorTests
         AssertOneUndo(rig, row.RemoveSelected);
         Assert.Equal([threeQuarters, 1], Times());
         Assert.Equal([0, 1], OtherTimes());
+    }
+
+    [Theory]
+    [InlineData(false, 23)]
+    [InlineData(true, 14)]
+    public void AKeyAddedOnTheBand_FollowsTheDrag_AsOneUndo(bool isAlpha, double bandY)
+    {
+        using var rig = Make(White(0, 1));
+        var row = Row(rig);
+        double[] Times() => isAlpha ? [.. Stored(rig).AlphaKeys.Select(key => key.Time)] : [.. Stored(rig).ColorKeys.Select(key => key.Time)];
+
+        // 足して動かすまでが、Undo 1 回。
+        AssertOneUndo(rig, () => Drag(row, 0.5, bandY, 0.6, 0.7));
+        Assert.Equal([0, GradientData.SnapTime(0.7), 1], Times());
+        Assert.Equal(GradientData.SnapTime(0.7), row.Selected!.Time);
+        Assert.Equal(isAlpha, row.Selected.IsAlpha);
+
+        // ほかの点を越えても、動くのは足した点。
+        AssertOneUndo(rig, () => Drag(row, 0.3, bandY, 0.8, 0.9));
+        Assert.Equal([0, GradientData.SnapTime(0.7), GradientData.SnapTime(0.9), 1], Times());
+
+        // 押してすぐ離したときも、Undo 1 回で消える。
+        AssertOneUndo(rig, () => Drag(row, 0.2, bandY));
+        Assert.Equal(5, Times().Length);
+
+        // 取りやめると、足した点も残らない。
+        var before = rig.Json(Field);
+        row.Press(GradientEditorViewModel.PositionOf(0.4, Width), bandY, Width);
+        row.DragTo(0.45);
+        row.CancelDrag();
+        Assert.Equal(before, rig.Json(Field));
+        Assert.Null(row.Selected);
+    }
+
+    [Theory]
+    [InlineData(false, 23)]
+    [InlineData(true, 14)]
+    public void PressingTheBand_WithEightKeys_DoesNothing(bool isAlpha, double bandY)
+    {
+        using var rig = Make(White([.. Enumerable.Range(0, 8).Select(index => GradientData.SnapTime(index / 7.0))]));
+        var row = Row(rig);
+        var before = rig.Json(Field);
+
+        Drag(row, 0.5, bandY, 0.6);
+
+        Assert.Equal(before, rig.Json(Field));
+        Assert.Equal(8, (isAlpha ? row.AlphaKeys : row.ColorKeys).Count);
+        Assert.Null(row.Selected);
+        Assert.False(rig.Undo.CanUndo);
     }
 
     [Fact]

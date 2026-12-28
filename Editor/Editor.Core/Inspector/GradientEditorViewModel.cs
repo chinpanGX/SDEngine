@@ -10,6 +10,7 @@ namespace SDEngine.Editor.Core.Inspector;
 /// <summary>
 /// 色の変化の編集部品。帯の上に不透明度の点、下に色の点を出す。
 /// 編集は <see cref="FieldViewModel"/> を通り、操作 1 つが Undo 1 回。ドラッグは、離したときに 1 回（<see cref="FieldDragSession"/>）。
+/// 帯を押して足した点は、離すまで動かせる。足すことと動かすことを合わせて Undo 1 回。
 /// </summary>
 public sealed class GradientEditorViewModel : FieldRowViewModel
 {
@@ -30,6 +31,7 @@ public sealed class GradientEditorViewModel : FieldRowViewModel
     private FieldDragSession? _drag;
     private GradientData? _dragStart;
     private int _dragStartIndex;
+    private bool _dragAddedKey;
     private bool _selectedIsAlpha;
     private int _selectedIndex = -1;
 
@@ -98,13 +100,24 @@ public sealed class GradientEditorViewModel : FieldRowViewModel
 
     /// <summary>
     /// 左ボタンを押したとき。点の上なら、選んでドラッグを始める。
-    /// 帯の上なら点を足して選ぶ（上半分は不透明度、下半分は色）。
+    /// 帯の上なら点を足して選び、その点のドラッグを始める（上半分は不透明度、下半分は色）。
+    /// 足せないとき（上限、同じ時間の点がある）は、何もしない。
     /// </summary>
     public void Press(double x, double y, double width)
     {
         if (y is >= KeySize and < KeySize + BandHeight)
         {
-            AddKey(y < KeySize + (BandHeight / 2), TimeAt(x, width));
+            var isAlpha = y < KeySize + (BandHeight / 2);
+            if (_drag is null && WithNewKey(isAlpha, TimeAt(x, width)) is var (added, index))
+            {
+                Select(isAlpha, index);
+                // 足した後の並びを、ドラッグの始めにする。足す前の値は、取りやめたときに戻す先としてドラッグが持つ。
+                _dragStart = added;
+                _dragStartIndex = index;
+                _dragAddedKey = true;
+                _drag = BeginDragSession();
+                _drag.Update(added.ToJson());
+            }
             return;
         }
         var hit = (y < KeySize ? _alphaKeys : _colorKeys)
@@ -122,19 +135,12 @@ public sealed class GradientEditorViewModel : FieldRowViewModel
     /// <summary>点を、その時間の今の値で足して選ぶ。同じ時間の点があるとき、上限のときは足さず、null を返す。</summary>
     public GradientKeyViewModel? AddKey(bool isAlpha, double time)
     {
-        var gradient = Gradient;
-        time = GradientData.SnapTime(time);
-        var times = Times(gradient, isAlpha);
-        if (!IsEnabled || times.Count >= GradientData.MaxKeys || times.Any(other => GradientData.SnapTime(other) == time))
+        if (WithNewKey(isAlpha, time) is not var (added, index))
         {
             return null;
         }
-        var (r, g, b, a) = gradient.Evaluate(time);
-        // どの点の時間とも違うので、前にある点の数が、足した点の番号になる。
-        Select(isAlpha, times.Count(other => other < time));
-        Write(isAlpha
-            ? gradient with { AlphaKeys = [.. gradient.AlphaKeys.Append(new(time, (float)a)).OrderBy(key => key.Time)] }
-            : gradient with { ColorKeys = [.. gradient.ColorKeys.Append(new(time, (float)r, (float)g, (float)b)).OrderBy(key => key.Time)] });
+        Select(isAlpha, index);
+        Write(added);
         return Selected;
     }
 
@@ -165,6 +171,7 @@ public sealed class GradientEditorViewModel : FieldRowViewModel
         {
             _dragStart = Gradient;
             _dragStartIndex = _selectedIndex;
+            _dragAddedKey = false;
             _drag = BeginDragSession();
         }
     }
@@ -199,7 +206,8 @@ public sealed class GradientEditorViewModel : FieldRowViewModel
         if (_drag is { } drag)
         {
             _drag = null;
-            Select(_selectedIsAlpha, _dragStartIndex);
+            // 足した点は消えるので、選ばない。番号を残すと、同じ番号になった別の点を選んでしまう。
+            Select(_selectedIsAlpha, _dragAddedKey ? -1 : _dragStartIndex);
             drag.Cancel();
         }
     }
@@ -232,6 +240,24 @@ public sealed class GradientEditorViewModel : FieldRowViewModel
     private static List<double> Times(GradientData gradient, bool isAlpha)
     {
         return [.. isAlpha ? gradient.AlphaKeys.Select(key => key.Time) : gradient.ColorKeys.Select(key => key.Time)];
+    }
+
+    // 点を、その時間の今の値で足した並びと、足した点の番号。足せないときは null。
+    private (GradientData Gradient, int Index)? WithNewKey(bool isAlpha, double time)
+    {
+        var gradient = Gradient;
+        time = GradientData.SnapTime(time);
+        var times = Times(gradient, isAlpha);
+        if (!IsEnabled || times.Count >= GradientData.MaxKeys || times.Any(other => GradientData.SnapTime(other) == time))
+        {
+            return null;
+        }
+        var (r, g, b, a) = gradient.Evaluate(time);
+        var added = isAlpha
+            ? gradient with { AlphaKeys = [.. gradient.AlphaKeys.Append(new(time, (float)a)).OrderBy(key => key.Time)] }
+            : gradient with { ColorKeys = [.. gradient.ColorKeys.Append(new(time, (float)r, (float)g, (float)b)).OrderBy(key => key.Time)] };
+        // どの点の時間とも違うので、前にある点の数が、足した点の番号になる。
+        return (added, times.Count(other => other < time));
     }
 
     private static string SrgbHex(double r, double g, double b)

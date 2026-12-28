@@ -11,7 +11,7 @@ namespace SDEngine.Editor.Inspector;
 
 /// <summary>
 /// 色の変化の帯と点。マウスの入力を <see cref="GradientEditorViewModel"/> に渡すだけ
-/// （判断は ViewModel。左クリック: 点を選んでドラッグ、帯の空きに点を追加。Delete: 選んだ点を削除）。
+/// （判断は ViewModel。左クリック: 点を選んでドラッグ、帯の空きに点を追加してそのままドラッグ。Delete: 選んだ点を削除）。
 /// 点を <see cref="Button"/> にするのは、UI Automation からも選べるようにするため。
 /// </summary>
 public sealed class GradientEditorControl : Canvas

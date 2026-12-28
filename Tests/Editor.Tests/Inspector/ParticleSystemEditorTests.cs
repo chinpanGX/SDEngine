@@ -289,6 +289,35 @@ public sealed class ParticleSystemEditorTests
         Assert.Equal(2f, ParticleFixture.Number(loaded.Get("startLifetime")!["scalar"]));
     }
 
+    [Fact]
+    public void ValuesThatFitOneLine_AreInline_AndCurvesAndGradientsAreBelow()
+    {
+        using var rig = new ParticleFixture();
+        void AssertPlaces(MinMaxRowViewModel row, string mode, string[] inline, string[] below)
+        {
+            row.Mode = mode;
+            Assert.Equal(inline, row.InlineRows.Select(inner => inner.Name));
+            Assert.Equal(below, row.BelowRows.Select(inner => inner.Name));
+        }
+
+        var size = rig.Curve("startSize");
+        Assert.Equal(["scalar"], size.InlineRows.Select(inner => inner.Name));
+        Assert.Empty(size.BelowRows);
+        AssertPlaces(size, "TwoConstants", ["minScalar", "scalar"], []);
+        AssertPlaces(size, "Curve", ["scalar"], ["maxCurve"]);
+        AssertPlaces(size, "TwoCurves", ["scalar"], ["minCurve", "maxCurve"]);
+
+        var color = rig.Color("startColor");
+        Assert.Equal(["maxColor"], color.InlineRows.Select(inner => inner.Name));
+        Assert.Empty(color.BelowRows);
+        AssertPlaces(color, "TwoColors", ["minColor", "maxColor"], []);
+        AssertPlaces(color, "Gradient", [], ["maxGradient"]);
+        AssertPlaces(color, "TwoGradients", [], ["minGradient", "maxGradient"]);
+
+        rig.Undo.Undo();
+        Assert.Equal(["maxGradient"], color.BelowRows.Select(inner => inner.Name));
+    }
+
     private static void AssertModes(ParticleFixture rig, MinMaxRowViewModel row, (string Mode, string[] Fields)[] steps)
     {
         var history = new List<string> { rig.Json(row.Name) };

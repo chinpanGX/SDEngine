@@ -48,7 +48,8 @@ namespace SDEngine::Scene
     class ParticleSimulation
     {
       public:
-        // 粒の配列を Max Particles の数だけ確保し、時刻を 0 に戻す。Prewarm ならここで進める。
+        // 粒の配列を確保し、時刻を 0 に戻す。Prewarm ならここで進める。
+        // 初めに確保するのは、Max Particles と 100000 個の小さい方まで。残りは、粒が増えたときに確保する。
         void Start(const ParticleSystem& system, uint32_t seed, const ParticleStep& step);
         void Advance(const ParticleSystem& system, const ParticleStep& step);
         // 今の時刻で、年齢 0 の粒を出す。step の秒数は使わない。

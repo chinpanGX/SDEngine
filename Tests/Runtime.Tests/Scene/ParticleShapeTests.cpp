@@ -235,14 +235,17 @@ TEST_CASE("ParticleShape: thickness")
     cone.shape_radius_thickness = 0.5f;
     int outer_count = 0;
     double min_radius = 1.0;
+    double max_radius = 0.0;
     for (const ParticleShapeSample& sample : Sample(cone))
     {
         const double radius = GetLength(sample.position);
         CHECK(radius <= 1.0001);
         min_radius = std::min(min_radius, radius);
+        max_radius = std::max(max_radius, radius);
         outer_count += radius * radius > 0.75 ? 1 : 0;
     }
     CHECK(IsNear(min_radius, 0.7071, 0.001));
+    CHECK(IsNear(max_radius, 1.0, 0.001));
     CHECK(IsNear(static_cast<double>(outer_count) / SAMPLE_COUNT, 0.5, 0.02));
 
     ParticleSystem sphere = MakeShape(ParticleShapeType::Sphere);

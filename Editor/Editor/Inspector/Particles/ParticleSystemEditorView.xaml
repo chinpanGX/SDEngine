@@ -32,16 +32,77 @@
         </local:InspectorRow>
     </DataTemplate>
 
-    <!-- 値の決め方を選べる項目。名前とボタンの下に、決め方が使う欄を並べる。横に並べると、曲線と 4 つの色の欄が、狭いパネルに入らない。 -->
-    <DataTemplate DataType="{x:Type vm:MinMaxRowViewModel}">
+    <!-- 値の決め方を選べる項目。名前と同じ行に、数と色の欄と、右端に決め方のボタンを出す。
+         曲線と色の変化は 1 行に入らないので、名前の行の下に出す。ボタンを印だけにするのは、狭いパネルで値の欄の幅を残すため。 -->
+    <Style x:Key="MinMaxModeButton" TargetType="Button" BasedOn="{StaticResource ThemedButton}">
+        <Setter Property="Content" Value="&#x25BE;" />
+        <Setter Property="Padding" Value="5,1" />
+        <Setter Property="Margin" Value="4,0,0,0" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="ToolTip" Value="{Binding ModeLabel}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding ModeLabel}" />
+        <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId, StringFormat={}{0}.Mode}" />
+    </Style>
+
+    <!-- 名前の行に出す欄は、名前を付けない。項目の名前が左に出ている。どの値かは、ToolTip で分かるようにする。 -->
+    <DataTemplate x:Key="MinMaxInlineNumber">
+        <local:InspectorRow>
+            <TextBox Style="{DynamicResource ThemedTextBox}" MinWidth="40" Margin="0,0,4,0" ToolTip="{Binding Label}" IsEnabled="{Binding IsEnabled}"
+                     Text="{Binding Value, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
+                     PreviewKeyDown="OnNumberKeyDown" AutomationProperties.Name="{Binding Label}"
+                     AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <DataTemplate x:Key="MinMaxInlineColor">
+        <local:InspectorRow>
+            <DockPanel Margin="0,1,0,1" ToolTip="{Binding Label}" IsEnabled="{Binding IsEnabled}">
+                <Border DockPanel.Dock="Left" Width="28" Height="18" Margin="0,0,6,0" BorderThickness="1"
+                        BorderBrush="{DynamicResource BorderColorBrush}" Background="{Binding Hex}"
+                        AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Swatch}" />
+                <local:InspectorRows ItemsSource="{Binding Components}" ItemTemplate="{DynamicResource VectorComponentTemplate}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </local:InspectorRows>
+            </DockPanel>
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <!-- 数の決め方。2 つの数は、横に並べる。 -->
+    <DataTemplate DataType="{x:Type vm:MinMaxCurveRowViewModel}">
         <local:InspectorRow>
             <StackPanel Visibility="{Binding IsVisible, Converter={StaticResource ParticleBoolToVisibility}}">
                 <local:InspectorRow Style="{DynamicResource InspectorFieldRow}" Header="{Binding}">
-                    <Button Content="{Binding ModeLabel}" Style="{DynamicResource ThemedButton}" Padding="6,1" HorizontalAlignment="Right"
-                            Click="OnModeClick" ToolTip="Mode" AutomationProperties.Name="{Binding ModeLabel}"
-                            AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Mode}" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource MinMaxModeButton}" Click="OnModeClick" />
+                        <local:InspectorRows ItemsSource="{Binding InlineRows}" ItemTemplate="{StaticResource MinMaxInlineNumber}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </local:InspectorRows>
+                    </DockPanel>
                 </local:InspectorRow>
-                <local:InspectorRows ItemsSource="{Binding Rows}" />
+                <local:InspectorRows ItemsSource="{Binding BelowRows}" />
+            </StackPanel>
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <!-- 色の決め方。2 つの色は、縦に並べる。色 1 つに数の欄が 4 つあり、横に 2 つは狭いパネルに入らない。 -->
+    <DataTemplate DataType="{x:Type vm:MinMaxGradientRowViewModel}">
+        <local:InspectorRow>
+            <StackPanel Visibility="{Binding IsVisible, Converter={StaticResource ParticleBoolToVisibility}}">
+                <local:InspectorRow Style="{DynamicResource InspectorFieldRow}" Header="{Binding}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource MinMaxModeButton}" Click="OnModeClick" />
+                        <local:InspectorRows ItemsSource="{Binding InlineRows}" ItemTemplate="{StaticResource MinMaxInlineColor}" VerticalAlignment="Center" />
+                    </DockPanel>
+                </local:InspectorRow>
+                <local:InspectorRows ItemsSource="{Binding BelowRows}" />
             </StackPanel>
         </local:InspectorRow>
     </DataTemplate>

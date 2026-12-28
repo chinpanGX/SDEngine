@@ -68,6 +68,12 @@ public abstract class MinMaxRowViewModel : FieldRowViewModel, IDisposable
     /// <summary>今の決め方が使う欄。</summary>
     public IReadOnlyList<FieldRowViewModel> Rows { get; private set; }
 
+    /// <summary>今の決め方が使う欄のうち、項目の名前と同じ行に出すもの（数と色）。</summary>
+    public IReadOnlyList<FieldRowViewModel> InlineRows => [.. Rows.Where(row => !IsBelow(row))];
+
+    /// <summary>今の決め方が使う欄のうち、名前の行の下に出すもの（曲線と色の変化）。1 行に入らないため。</summary>
+    public IReadOnlyList<FieldRowViewModel> BelowRows => [.. Rows.Where(IsBelow)];
+
     /// <summary>中の値の欄。今の決め方で出ていないものも返す。</summary>
     public T Row<T>(string name) where T : FieldRowViewModel
     {
@@ -93,6 +99,8 @@ public abstract class MinMaxRowViewModel : FieldRowViewModel, IDisposable
         }
     }
 
+    private static bool IsBelow(FieldRowViewModel row) => row.Field.Schema.FieldType is "curve" or "gradient";
+
     private List<FieldRowViewModel> RowsOf(string mode)
     {
         return [.. _fieldsByMode.GetValueOrDefault(mode, []).Select(name => _rowsByName[name])];
@@ -110,5 +118,7 @@ public abstract class MinMaxRowViewModel : FieldRowViewModel, IDisposable
         OnPropertyChanged(nameof(Mode));
         OnPropertyChanged(nameof(ModeLabel));
         OnPropertyChanged(nameof(Rows));
+        OnPropertyChanged(nameof(InlineRows));
+        OnPropertyChanged(nameof(BelowRows));
     }
 }
