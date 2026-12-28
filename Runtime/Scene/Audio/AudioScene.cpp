@@ -244,7 +244,17 @@ namespace SDEngine::Scene
         Audio::VoiceDesc desc;
         desc.parameters = this->MakeParameters(source, row.channel_count, has_listener, nullptr);
         desc.is_paused = row.state == RowState::Paused || this->is_globally_paused;
-        if (desc.parameters.pitch < 0.0f)
+        if (static_cast<double>(row.start_seconds) >= row.length_seconds && row.start_seconds > 0.0f)
+        {
+            // 読み待ちのあいだに書いた位置は、ここで初めて長さと比べられる。
+            LogWarning(LOG_CATEGORY, "再生の位置が、音の長さ以上。初めから鳴らす。");
+            row.start_seconds = 0.0f;
+        }
+        if (row.start_seconds > 0.0f)
+        {
+            desc.start_position_seconds = static_cast<double>(row.start_seconds);
+        }
+        else if (desc.parameters.pitch < 0.0f)
         {
             // 位置 0 から逆に進むと、すぐ終わる。くり返すときだけ、終わりから鳴る。
             // 少しずつ読む音は逆に鳴らせない。その警告を AudioEngine に出させるために、声は作る。
@@ -254,16 +264,6 @@ namespace SDEngine::Scene
                 return;
             }
             desc.start_position_seconds = row.length_seconds;
-        }
-        else if (static_cast<double>(row.start_seconds) < row.length_seconds)
-        {
-            desc.start_position_seconds = static_cast<double>(row.start_seconds);
-        }
-        else if (row.start_seconds > 0.0f)
-        {
-            // 読み待ちのあいだに書いた位置は、ここで初めて長さと比べられる。
-            LogWarning(LOG_CATEGORY, "再生の位置が、音の長さ以上。初めから鳴らす。");
-            row.start_seconds = 0.0f;
         }
         desc.clip = std::move(clip);
         // 断られたら、鳴らなかったものとして扱う。空きができても、自動では鳴り始めない。

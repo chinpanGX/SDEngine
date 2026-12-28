@@ -548,6 +548,87 @@ TEST_CASE("audio playback: time written while loading is used")
     }
 }
 
+TEST_CASE("audio playback: time written before a backward play is used")
+{
+    AudioLogCapture log;
+    Playback playback;
+    AudioSource value{.audio_clip = DEFAULT_AUDIO_CLIP, .play_on_awake = false, .pitch = -1.0f};
+    SUBCASE("(a) くり返しなしは、書いた位置から逆に進んで 0 で終わる")
+    {
+        const Entity source = playback.AddSource(value);
+        playback.Act(1, [&](AudioScene& audio) {
+            audio.SetTime(source, 0.5f);
+            audio.Play(source);
+            CHECK(audio.GetTime(source) == 0.5f);
+        });
+        CHECK(playback.IsPlaying(source));
+        CHECK(playback.IsAt(source, 0.5 - 1.0 / 60.0));
+        CHECK(playback.HasLevel(CENTER_LEVEL));
+        playback.Run(14);
+        CHECK(playback.IsAt(source, 0.25));
+        playback.Run(20);
+        CHECK_FALSE(playback.IsPlaying(source));
+        CHECK(playback.VoiceCount() == 0);
+        CHECK(log.warnings.empty());
+    }
+    SUBCASE("(b) くり返しありは、書いた位置から逆に進んで終わりへ戻る")
+    {
+        value.loop = true;
+        const Entity source = playback.AddSource(value);
+        playback.Act(15, [&](AudioScene& audio) {
+            audio.SetTime(source, 0.5f);
+            audio.Play(source);
+        });
+        CHECK(playback.IsAt(source, 0.25));
+        playback.Run(21);
+        CHECK(playback.IsPlaying(source));
+        CHECK(playback.IsAt(source, 0.9));
+        CHECK(log.warnings.empty());
+    }
+    SUBCASE("(c) 読み待ちに書いた長さ以上の値は、警告して終わりから鳴らす")
+    {
+        playback.provider.Set(DEFAULT_AUDIO_CLIP, MakeConstantClip(0.25f, SAMPLE_RATE), 5);
+        value.loop = true;
+        const Entity source = playback.AddSource(value);
+        playback.Act(5, [&](AudioScene& audio) {
+            audio.SetTime(source, 5.0f);
+            audio.Play(source);
+        });
+        CHECK(log.warnings.empty());
+        playback.Run(15);
+        CHECK(log.warnings.size() == 1);
+        CHECK(playback.IsAt(source, 0.75));
+    }
+}
+
+TEST_CASE("audio playback: a missing clip with play on awake never reports playing")
+{
+    AudioLogCapture log;
+    Playback playback;
+    const Entity source = playback.AddSource(AudioSource{.audio_clip = MISSING_CLIP, .play_on_awake = true});
+    const auto check = [&](const std::function<void(AudioScene&)>& call) {
+        playback.Act(1, [&](AudioScene& audio) {
+            CHECK_FALSE(audio.IsPlaying(source));
+            call(audio);
+            CHECK_FALSE(audio.IsPlaying(source));
+        });
+        CHECK(log.warnings.size() == 1);
+        CHECK_FALSE(playback.IsPlaying(source));
+    };
+    SUBCASE("Play")
+    {
+        check([&](AudioScene& audio) { audio.Play(source); });
+    }
+    SUBCASE("PlayDelayed")
+    {
+        check([&](AudioScene& audio) { audio.PlayDelayed(source, 0.5f); });
+    }
+    SUBCASE("SetTime")
+    {
+        check([&](AudioScene& audio) { audio.SetTime(source, 0.1f); });
+    }
+}
+
 TEST_CASE("audio playback: changing the clip keeps the one shots")
 {
     AudioLogCapture log;
@@ -1247,6 +1328,28 @@ TEST_CASE("audio playback: clips that fail after loading end quietly")
     CHECK(playback.Sound().GetTime(source) == 0.0f);
     CHECK(playback.RunUntilSound(30) == 31);
     CHECK(log.warnings.size() == expected_warnings);
+}
+
+TEST_CASE("audio playback: clip at point that fails before its entity is made warns once")
+{
+    AudioLogCapture log;
+    Playback playback;
+    const SDEngine::Scene::FrameAdvance step{.run_play_only = true, .is_step = true};
+    frame_script = [](SDEngine::Scene::SystemContext& context) {
+        context.scene.GetOrCreateAudioScene().PlayClipAtPoint(LATE_CLIP, {});
+    };
+    playback.Run(1, step);
+    frame_script = nullptr;
+    // 読み終わって失敗になるまで、エンティティを作らないフレームで進める。
+    playback.Run(6, step);
+    CHECK(playback.CountClipEntities() == 0);
+    CHECK(log.warnings.empty());
+    playback.Run(1);
+    CHECK(playback.CountClipEntities() == 0);
+    CHECK(log.warnings.size() == 1);
+    playback.Run(5);
+    CHECK(playback.CountClipEntities() == 0);
+    CHECK(log.warnings.size() == 1);
 }
 
 TEST_CASE("audio playback: one second ends after sixty frames")

@@ -50,7 +50,10 @@ namespace SDEngine::Scene
         if (!row.was_enabled)
         {
             row.was_enabled = true;
-            if (source.play_on_awake && source.audio_clip != AssetRef{})
+            // 読めない音を鳴っていると数えると、同じフレームの IsPlaying が、行を作る前と後で食い違う。
+            // 自分で消えるエンティティは、読めない音でも始める。警告を出してから消すため。
+            if (source.play_on_awake && source.audio_clip != AssetRef{} &&
+                (row.destroys_entity || LookUp(source.audio_clip).state != AudioClipState::Failed))
             {
                 this->BeginBody(row, source, RowState::Playing, 0.0f);
             }
