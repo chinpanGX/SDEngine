@@ -24,6 +24,8 @@ namespace SDEngine::Scene
         PositionY = 2,
         Width = 4,
         Height = 8,
+        // Slider や Scrollbar が、アンカーを毎フレーム決めている。Scene View のつまみだけが使い、エディタには送らない。
+        Anchors = 16,
     };
 
     constexpr UiDrivenFlags operator|(UiDrivenFlags left, UiDrivenFlags right) noexcept

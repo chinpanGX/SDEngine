@@ -35,7 +35,11 @@ namespace SDEngine::EditorLink
             return false;
         }
         const Scene::UiLayoutResult& layout = entity->Read<Scene::UiLayoutResult>();
-        if (layout.driven == Scene::UiDrivenFlags::None && !layout.is_parent_size_driven)
+        // アンカーだけを部品が決める要素は、Inspector に出す値が保存した値と同じなので送らない。
+        using Scene::UiDrivenFlags;
+        const UiDrivenFlags sent_flags =
+            UiDrivenFlags::PositionX | UiDrivenFlags::PositionY | UiDrivenFlags::Width | UiDrivenFlags::Height;
+        if (!Scene::HasAny(layout.driven, sent_flags) && !layout.is_parent_size_driven)
         {
             return false;
         }
