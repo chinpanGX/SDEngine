@@ -11,6 +11,7 @@
 #include "Core/Log.h"
 #include "Core/StringConversion.h"
 #include "Scene/Application.h"
+#include "Scene/PlayerPrefs.h"
 
 namespace SDEngine::App
 {
@@ -50,6 +51,7 @@ namespace SDEngine::App
 
     PersistentDataScope::~PersistentDataScope()
     {
+        Scene::ReleasePlayerPrefs();
         Scene::RemoveTemporaryDataPath();
     }
 

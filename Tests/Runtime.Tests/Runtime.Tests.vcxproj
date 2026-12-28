@@ -246,6 +246,7 @@
     <ClCompile Include="Core\CoreStringTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreAllocationCountingTests.cpp" />
+    <ClCompile Include="Core\AtomicFileTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\InputCollectorTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />
@@ -425,6 +426,7 @@
     <ClCompile Include="Scene\PhysicsSettingsTests.cpp" />
     <ClCompile Include="Scene\ProjectSettingsTests.cpp" />
     <ClCompile Include="Scene\ApplicationTests.cpp" />
+    <ClCompile Include="Scene\PlayerPrefsTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
     <ClCompile Include="Scene\InputTests.cpp" />
     <ClCompile Include="Scene\GamepadInputTests.cpp" />
@@ -588,6 +590,8 @@
     <ClInclude Include="Common\TexturedQuadRenderer.h" />
     <ClInclude Include="Common\TemporaryDirectory.h" />
     <ClInclude Include="Common\PersistentDataGuard.h" />
+    <ClInclude Include="Common\PlayerPrefsGuard.h" />
+    <ClInclude Include="Common\HeldFile.h" />
     <ClInclude Include="Common\LoopbackServer.h" />
     <ClInclude Include="Common\ProtocolSamples.h" />
     <ClInclude Include="Common\TestFiles.h" />

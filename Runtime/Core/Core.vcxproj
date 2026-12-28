@@ -58,6 +58,7 @@
     </ClCompile>
     <ClCompile Include="Assert.cpp" />
     <ClCompile Include="Async.cpp" />
+    <ClCompile Include="AtomicFile.cpp" />
     <ClCompile Include="FatalError.cpp" />
     <ClCompile Include="FrameStats.cpp" />
     <ClCompile Include="ImageCompare.cpp" />
@@ -94,6 +95,7 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="Assert.h" />
     <ClInclude Include="Async.h" />
+    <ClInclude Include="AtomicFile.h" />
     <ClInclude Include="DebugPanel.h" />
     <ClInclude Include="FatalError.h" />
     <ClInclude Include="FrameStats.h" />

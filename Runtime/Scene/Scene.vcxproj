@@ -120,6 +120,7 @@
     <ClCompile Include="PhysicsSettings.cpp" />
     <ClCompile Include="ProjectSettings.cpp" />
     <ClCompile Include="Application.cpp" />
+    <ClCompile Include="PlayerPrefs.cpp" />
     <ClCompile Include="SettingsFileWatcher.cpp" />
     <ClCompile Include="GamepadPoller.cpp" />
     <ClCompile Include="InputAxisState.cpp" />
@@ -244,6 +245,7 @@
     <ClInclude Include="PhysicsSettings.h" />
     <ClInclude Include="ProjectSettings.h" />
     <ClInclude Include="Application.h" />
+    <ClInclude Include="PlayerPrefs.h" />
     <ClInclude Include="SettingsFileWatcher.h" />
     <ClInclude Include="GamepadPoller.h" />
     <ClInclude Include="InputAxisState.h" />

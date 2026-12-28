@@ -249,6 +249,7 @@ try {
 #include "Scene/Input.h"
 #include "Scene/KeyCode.h"
 #include "Scene/NamedFieldAccess.h"
+#include "Scene/PlayerPrefs.h"
 #include "Scene/System.h"
 #include "Scene/SystemRegistry.h"
 
@@ -270,6 +271,9 @@ namespace PlayerCheck
                 SDEngine::LogInfo(std::format(
                     "PlayerCheckSystem data path {}",
                     SDEngine::ToUtf8(SDEngine::Scene::Application::GetPersistentDataPath().generic_wstring())));
+                const int32_t launches = SDEngine::Scene::PlayerPrefs::GetInt("Launches") + 1;
+                SDEngine::Scene::PlayerPrefs::SetInt("Launches", launches);
+                SDEngine::LogInfo(std::format("PlayerCheckSystem launches {}", launches));
                 this->found_mesh = true;
             }
             if (!this->found_animation_provider && SDEngine::Scene::GetAnimationProvider() != nullptr)
@@ -468,6 +472,13 @@ namespace PlayerCheckTests
     if ($process.ExitCode -ne 0) {
         throw "title: 終了コードが $($process.ExitCode)（最後の行: $((Get-PlayerLog 'title' | Select-Object -Last 5) -join ' / ')）"
     }
+
+    # 同じ保存のフォルダで 2 回起動する。Save を呼ばずに閉じても、値が残る。
+    $prefsData = Join-Path $root 'data\prefs'
+    $lines = Invoke-Player 'prefs-first' 0 -Data $prefsData
+    Assert-LineCount 'prefs-first' $lines 'PlayerCheckSystem launches 1' 1
+    $lines = Invoke-Player 'prefs-second' 0 -Data $prefsData
+    Assert-LineCount 'prefs-second' $lines 'PlayerCheckSystem launches 2' 1
 
     # 引数の無いゲームの保存のフォルダ。シーンを読めずに終わるので、スクリプトは動かず、本物のフォルダはできない。
     $playerConfig.startScene = 'Assets/Scenes/none.scene'
