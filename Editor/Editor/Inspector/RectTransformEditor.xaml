@@ -44,4 +44,21 @@
             </Grid>
         </local:InspectorRow>
     </DataTemplate>
+
+    <!-- 値を決めている部品の名前の行。ラベルは無く、文を 2 つの列にまたがって出す。決めている部品が無ければ、行ごと畳む。 -->
+    <DataTemplate DataType="{x:Type rows:UiDrivenRowViewModel}">
+        <Grid Margin="8,2,8,2">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsVisible}" Value="False">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <TextBlock Text="{Binding Text}" Foreground="{DynamicResource SubTextColorBrush}" TextWrapping="Wrap"
+                       AutomationProperties.Name="{Binding Text}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </Grid>
+    </DataTemplate>
 </ResourceDictionary>

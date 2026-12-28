@@ -6,6 +6,8 @@
 #include <array>
 #include <cmath>
 
+#include "RenderPipeline/UI/UiClipping.h"
+
 namespace SDEngine::RenderPipeline
 {
     namespace
@@ -223,6 +225,7 @@ namespace SDEngine::RenderPipeline
     void AppendUiGlyph(const UiTextItem& item, const Asset::PositionedGlyph& glyph, const GlyphAtlasEntry& entry,
                        std::vector<UiVertex>& vertices)
     {
+        const size_t first = vertices.size();
         const float font_size = item.layout->font_size;
         // 画像は、字の基準点から em の値でずれた所にある。Y は上向きなので、上の辺から高さを引く。
         const float left = item.rect_min.x + glyph.position.x + entry.top_left.x * font_size;
@@ -249,37 +252,55 @@ namespace SDEngine::RenderPipeline
         append(left, bottom, 0.0f, v);
         append(right, top, u, 0.0f);
         append(right, bottom, u, v);
+        if (item.clip.enabled)
+        {
+            ClipUiTriangles(vertices, first, item.clip);
+        }
+    }
+
+    namespace
+    {
+        void AppendImageTriangles(const UiImageItem& item, Float2 texture_size, std::vector<UiVertex>& vertices)
+        {
+            const Float2 size = item.rect_size;
+            if (!std::isfinite(size.x) || !std::isfinite(size.y) || !(size.x > 0.0f) || !(size.y > 0.0f) ||
+                item.color.w == 0.0f)
+            {
+                return;
+            }
+            Quad quad{.left = item.rect_min.x,
+                      .bottom = item.rect_min.y,
+                      .right = item.rect_min.x + size.x,
+                      .top = item.rect_min.y + size.y};
+            const bool has_texture = texture_size.x > 0.0f && texture_size.y > 0.0f;
+            const bool has_border =
+                item.border.x > 0.0f || item.border.y > 0.0f || item.border.z > 0.0f || item.border.w > 0.0f;
+            if (item.type == UiImageType::Sliced && has_texture && has_border)
+            {
+                AppendSliced(item, quad, texture_size, vertices);
+                return;
+            }
+            if (item.preserve_aspect && has_texture && item.type != UiImageType::Sliced)
+            {
+                FitAspect(quad, texture_size);
+            }
+            if (item.type == UiImageType::Filled)
+            {
+                AppendFilled(item, quad, vertices);
+                return;
+            }
+            AppendQuad(item, quad, vertices);
+        }
     }
 
     void AppendUiImage(const UiImageItem& item, Float2 texture_size, std::vector<UiVertex>& vertices)
     {
-        const Float2 size = item.rect_size;
-        if (!std::isfinite(size.x) || !std::isfinite(size.y) || !(size.x > 0.0f) || !(size.y > 0.0f) ||
-            item.color.w == 0.0f)
+        const size_t first = vertices.size();
+        AppendImageTriangles(item, texture_size, vertices);
+        // 切り取りの無い項目は、頂点をビットまで変えない。
+        if (item.clip.enabled)
         {
-            return;
+            ClipUiTriangles(vertices, first, item.clip);
         }
-        Quad quad{.left = item.rect_min.x,
-                  .bottom = item.rect_min.y,
-                  .right = item.rect_min.x + size.x,
-                  .top = item.rect_min.y + size.y};
-        const bool has_texture = texture_size.x > 0.0f && texture_size.y > 0.0f;
-        const bool has_border =
-            item.border.x > 0.0f || item.border.y > 0.0f || item.border.z > 0.0f || item.border.w > 0.0f;
-        if (item.type == UiImageType::Sliced && has_texture && has_border)
-        {
-            AppendSliced(item, quad, texture_size, vertices);
-            return;
-        }
-        if (item.preserve_aspect && has_texture && item.type != UiImageType::Sliced)
-        {
-            FitAspect(quad, texture_size);
-        }
-        if (item.type == UiImageType::Filled)
-        {
-            AppendFilled(item, quad, vertices);
-            return;
-        }
-        AppendQuad(item, quad, vertices);
     }
 }

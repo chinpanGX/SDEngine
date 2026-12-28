@@ -15,7 +15,7 @@ using Xunit;
 namespace SDEngine.Editor.Tests;
 
 // Rect Transform の Inspector: 行の切り替え、四角を保つ編集、Undo の単位、Prefab の上書き、根の Canvas、画面の大きさ。
-public class RectTransformEditorViewModelTests
+public partial class RectTransformEditorViewModelTests
 {
     private const string Rect = RectTransformView.TypeName;
     private const string Id = "Inspector.RectTransform";
@@ -108,8 +108,9 @@ public class RectTransformEditorViewModelTests
     {
         var h = Create();
         var rows = h.Editor.Rows.ToArray();
+        // 末尾は、値を決めている部品の名前の行（ラベルは無い）。
         Assert.Equal(
-            ["Anchor Preset", "Horizontal", "Vertical", "Anchor Min", "Anchor Max", "Pivot"], rows.Select(row => row.Label));
+            ["Anchor Preset", "Horizontal", "Vertical", "Anchor Min", "Anchor Max", "Pivot", ""], rows.Select(row => row.Label));
         Assert.Equal(["Pos X", "Width"], h.Editor.Horizontal.Components.Select(component => component.Label));
         Assert.Equal($"{Id}.Horizontal", h.Editor.Horizontal.AutomationId);
         Assert.Equal($"{Id}.Vertical", h.Editor.Vertical.AutomationId);

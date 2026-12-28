@@ -1,0 +1,16 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/scroll_view.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/scroll_view.on.scene"}
+  ],
+  "responses": [
+    {"region": "handle_top", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "handle_bottom", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "handle_horizontal", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "view_top", "metric": "green_mean", "order": ["off", "on"]},
+    {"region": "above", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"},
+    {"region": "below", "metric": "luminance_mean", "order": ["off", "on"], "expect": "unchanged"}
+  ]
+}

@@ -113,6 +113,20 @@ namespace SDEngine::Asset
         return FinishImport(hr, loaded, color_space);
     }
 
+    Result<TextureSize> ReadTextureSize(std::string_view path)
+    {
+        const std::wstring wide_path = ToWide(path);
+        DirectX::TexMetadata metadata{};
+        const HRESULT hr = HasDdsExtension(path)
+                               ? DirectX::GetMetadataFromDDSFile(wide_path.c_str(), DirectX::DDS_FLAGS_NONE, metadata)
+                               : DirectX::GetMetadataFromWICFile(wide_path.c_str(), DirectX::WIC_FLAGS_NONE, metadata);
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        return TextureSize{static_cast<uint32_t>(metadata.width), static_cast<uint32_t>(metadata.height)};
+    }
+
     Result<TextureImage> ImportTextureFromMemory(std::span<const std::byte> data, ColorSpace color_space)
     {
         constexpr std::string_view DDS_MAGIC = "DDS ";

@@ -1,0 +1,926 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &101
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c65b3279f9a9925f9c61c672461311e7
+  m_Name: "Canvas"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 102}
+  - component: {fileID: 139}
+--- !u!4 &102
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 104}
+  - {fileID: 112}
+  - {fileID: 120}
+  - {fileID: 134}
+  m_Father: {fileID: 0}
+--- !u!223 &139
+Canvas:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_Enabled: 1
+  m_SortingOrder: 0
+--- !u!1 &103
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 118b9be614b561bf1ef3875fd4d07a21
+  m_Name: "Horizontal"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 104}
+  - component: {fileID: 140}
+  - component: {fileID: 141}
+--- !u!4 &104
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 106}
+  - {fileID: 108}
+  - {fileID: 110}
+  m_Father: {fileID: 102}
+--- !u!224 &140
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 160, y: 270}
+  m_SizeDelta: {x: 280, y: 120}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &141
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_TypeName: "HorizontalLayoutGroup"
+  m_Enabled: 0
+  m_PaddingLeft: 10
+  m_PaddingRight: 10
+  m_PaddingTop: 10
+  m_PaddingBottom: 10
+  m_Spacing: 10
+  m_ChildAlignment: 0
+  m_ChildControlWidth: 1
+  m_ChildControlHeight: 1
+  m_ChildForceExpandWidth: 1
+  m_ChildForceExpandHeight: 1
+--- !u!1 &105
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a78620835babbd6b2d60a3ed94d430b1
+  m_Name: "Horizontal Red"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 106}
+  - component: {fileID: 142}
+  - component: {fileID: 143}
+--- !u!4 &106
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 104}
+--- !u!224 &142
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &143
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 1, g: 0, b: 0, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!1 &107
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: df7572840fbab290dd12fece1f1d704d
+  m_Name: "Horizontal Green"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 108}
+  - component: {fileID: 144}
+  - component: {fileID: 145}
+--- !u!4 &108
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 104}
+--- !u!224 &144
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &145
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 0, g: 1, b: 0, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!1 &109
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 2c7c9ed7e45313468f09bdece71e1586
+  m_Name: "Horizontal Blue"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 110}
+  - component: {fileID: 146}
+  - component: {fileID: 147}
+--- !u!4 &110
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 104}
+--- !u!224 &146
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &147
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 0, g: 0, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!1 &111
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: fdddb742405b0dba0116abdf794d64bf
+  m_Name: "Vertical"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 112}
+  - component: {fileID: 148}
+  - component: {fileID: 149}
+--- !u!4 &112
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 111}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 114}
+  - {fileID: 116}
+  - {fileID: 118}
+  m_Father: {fileID: 102}
+--- !u!224 &148
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 111}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 480, y: 270}
+  m_SizeDelta: {x: 280, y: 120}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &149
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 111}
+  m_TypeName: "VerticalLayoutGroup"
+  m_Enabled: 0
+  m_PaddingLeft: 10
+  m_PaddingRight: 10
+  m_PaddingTop: 10
+  m_PaddingBottom: 10
+  m_Spacing: 10
+  m_ChildAlignment: 0
+  m_ChildControlWidth: 1
+  m_ChildControlHeight: 1
+  m_ChildForceExpandWidth: 1
+  m_ChildForceExpandHeight: 1
+--- !u!1 &113
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 1c90be978c515d46e9aedf2494dc90b8
+  m_Name: "Vertical Red"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 114}
+  - component: {fileID: 150}
+  - component: {fileID: 151}
+--- !u!4 &114
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 113}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 112}
+--- !u!224 &150
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 113}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &151
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 113}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 1, g: 0, b: 0, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!1 &115
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d902e27f3cbeb168535e5e540eb7f798
+  m_Name: "Vertical Green"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 116}
+  - component: {fileID: 152}
+  - component: {fileID: 153}
+--- !u!4 &116
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 115}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 112}
+--- !u!224 &152
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 115}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &153
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 115}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 0, g: 1, b: 0, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!1 &117
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 9317405e38b22efd16cec89a9d0a673c
+  m_Name: "Vertical Blue"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 118}
+  - component: {fileID: 154}
+  - component: {fileID: 155}
+--- !u!4 &118
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 117}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 112}
+--- !u!224 &154
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 117}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &155
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 117}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 0, g: 0, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!1 &119
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c578e493b7106c16feeb03c70a0c66af
+  m_Name: "Nested"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 120}
+  - component: {fileID: 156}
+  - component: {fileID: 157}
+--- !u!4 &120
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 119}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 122}
+  - {fileID: 128}
+  m_Father: {fileID: 102}
+--- !u!224 &156
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 119}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 320, y: 90}
+  m_SizeDelta: {x: 600, y: 140}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &157
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 119}
+  m_TypeName: "VerticalLayoutGroup"
+  m_Enabled: 0
+  m_PaddingLeft: 0
+  m_PaddingRight: 0
+  m_PaddingTop: 0
+  m_PaddingBottom: 0
+  m_Spacing: 10
+  m_ChildAlignment: 0
+  m_ChildControlWidth: 1
+  m_ChildControlHeight: 1
+  m_ChildForceExpandWidth: 1
+  m_ChildForceExpandHeight: 1
+--- !u!1 &121
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 880509a6614864e07db70774e3316222
+  m_Name: "Nested Top"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 122}
+  - component: {fileID: 158}
+  - component: {fileID: 159}
+--- !u!4 &122
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 121}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 124}
+  - {fileID: 126}
+  m_Father: {fileID: 120}
+--- !u!224 &158
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 121}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &159
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 121}
+  m_TypeName: "HorizontalLayoutGroup"
+  m_Enabled: 0
+  m_PaddingLeft: 0
+  m_PaddingRight: 0
+  m_PaddingTop: 0
+  m_PaddingBottom: 0
+  m_Spacing: 10
+  m_ChildAlignment: 0
+  m_ChildControlWidth: 1
+  m_ChildControlHeight: 1
+  m_ChildForceExpandWidth: 1
+  m_ChildForceExpandHeight: 1
+--- !u!1 &123
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 725f3eb2de6a156ae86bdafa57a4befb
+  m_Name: "Nested Top Left"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 124}
+  - component: {fileID: 160}
+  - component: {fileID: 161}
+--- !u!4 &124
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 123}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 122}
+--- !u!224 &160
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 123}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &161
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 123}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!1 &125
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: e68e6ffa6d5c0bee5fc402bd99563a19
+  m_Name: "Nested Top Right"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 126}
+  - component: {fileID: 162}
+  - component: {fileID: 163}
+--- !u!4 &126
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 125}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 122}
+--- !u!224 &162
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 125}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &163
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 125}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!1 &127
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 670018792fca9a07948ac85e91f94704
+  m_Name: "Nested Bottom"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 128}
+  - component: {fileID: 164}
+  - component: {fileID: 165}
+--- !u!4 &128
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 127}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 130}
+  - {fileID: 132}
+  m_Father: {fileID: 120}
+--- !u!224 &164
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 127}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &165
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 127}
+  m_TypeName: "HorizontalLayoutGroup"
+  m_Enabled: 0
+  m_PaddingLeft: 0
+  m_PaddingRight: 0
+  m_PaddingTop: 0
+  m_PaddingBottom: 0
+  m_Spacing: 10
+  m_ChildAlignment: 0
+  m_ChildControlWidth: 1
+  m_ChildControlHeight: 1
+  m_ChildForceExpandWidth: 1
+  m_ChildForceExpandHeight: 1
+--- !u!1 &129
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c6221dc24cdc2de9cd24392147588a01
+  m_Name: "Nested Bottom Left"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 130}
+  - component: {fileID: 166}
+  - component: {fileID: 167}
+--- !u!4 &130
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 129}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 128}
+--- !u!224 &166
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 129}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &167
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 129}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!1 &131
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 359da5349d8f78c739c259ec5c9f7ef1
+  m_Name: "Nested Bottom Right"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 132}
+  - component: {fileID: 168}
+  - component: {fileID: 169}
+--- !u!4 &132
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 131}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 128}
+--- !u!224 &168
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 131}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &169
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 131}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!1 &133
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 17a99721fb1467c4a9e9bb227de32729
+  m_Name: "Content"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 134}
+  - component: {fileID: 170}
+  - component: {fileID: 171}
+--- !u!4 &134
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 133}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 136}
+  - {fileID: 138}
+  m_Father: {fileID: 102}
+--- !u!224 &170
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 133}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 320, y: 185}
+  m_SizeDelta: {x: 600, y: 40}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &171
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 133}
+  m_TypeName: "HorizontalLayoutGroup"
+  m_Enabled: 0
+  m_PaddingLeft: 0
+  m_PaddingRight: 0
+  m_PaddingTop: 0
+  m_PaddingBottom: 0
+  m_Spacing: 10
+  m_ChildAlignment: 0
+  m_ChildControlWidth: 1
+  m_ChildControlHeight: 1
+  m_ChildForceExpandWidth: 0
+  m_ChildForceExpandHeight: 0
+--- !u!1 &135
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 32475bf9afc6ed91a740456d48c66c93
+  m_Name: "Content Text"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 136}
+  - component: {fileID: 172}
+  - component: {fileID: 173}
+--- !u!4 &136
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 135}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 134}
+--- !u!224 &172
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 135}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 20, y: 20}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &173
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 135}
+  m_TypeName: "Text"
+  m_Enabled: 1
+  m_Text: "あ漢字Ag8"
+  m_Font: {fileID: 0}
+  m_FontSize: 24
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_HorizontalAlignment: 0
+  m_VerticalAlignment: 0
+  m_Wrap: 0
+  m_Overflow: 0
+  m_LineSpacing: 1
+  m_RaycastTarget: 1
+--- !u!1 &137
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: e6bf47501ced26d3192d760b71702eb9
+  m_Name: "Content Image"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 138}
+  - component: {fileID: 174}
+  - component: {fileID: 175}
+--- !u!4 &138
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 137}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 134}
+--- !u!224 &174
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 137}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 20, y: 20}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &175
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 137}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0, guid: 7b0200000000000000000000000001a1, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1

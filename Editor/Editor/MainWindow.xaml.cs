@@ -122,7 +122,7 @@ public partial class MainWindow : Window
             path => assets.Documents.OpenEditorBuildSettings(assets.FullPath(path)),
             path => assets.Database is { } audioDatabase && audioDatabase.TryGetGuid(path, out var audioGuid)
                 ? new AudioClipInspectorViewModel(path, audioGuid.ToString(), connection.Channel, queries)
-                : null);
+                : null, _runtime.UiDrivenRects);
         // モデルと Prefab のドロップは、Inspector のあとにつなぐ。問い合わせの答えを待つ側は、あとから UI スレッドに
         // 戻って続くので、問い合わせの窓口を Inspector より先に作っても、動きは変わらない。
         var modelDrop = assets.Database is { } database && assets.PathOfGuid is { } pathOfGuid

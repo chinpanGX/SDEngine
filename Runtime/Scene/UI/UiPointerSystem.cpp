@@ -51,6 +51,8 @@ namespace SDEngine::Scene
         pointer.left_pressed = input.pressed.Test(LEFT_BUTTON);
         pointer.left_released = input.released.Test(LEFT_BUTTON);
 
+        pointer.wheel_steps = 0.0f;
+
         const bool has_hit = pointer.hit != Guid{};
         bool hid_button = false;
         for (const int32_t button : MOUSE_BUTTONS)
@@ -77,6 +79,7 @@ namespace SDEngine::Scene
             input.down.Test(LEFT_BUTTON) || input.down.Test(RIGHT_BUTTON) || input.down.Test(MIDDLE_BUTTON);
         if (!outside_drag && (hid_button || has_hit))
         {
+            pointer.wheel_steps = input.wheel_steps;
             input.wheel_steps = 0.0f;
         }
         if (hid_button)

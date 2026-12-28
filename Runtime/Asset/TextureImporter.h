@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string_view>
 
@@ -18,4 +19,14 @@ namespace SDEngine::Asset
     // メモリ上の符号化された画像（モデルに埋め込まれた PNG、JPEG、DDS など）を読む。DDS かどうかは、先頭の
     // マジック（"DDS "）で決める。ほかは ImportTexture と同じ（RGBA8、COM の初期化、エラー）。
     [[nodiscard]] Result<TextureImage> ImportTextureFromMemory(std::span<const std::byte> data, ColorSpace color_space);
+
+    // 画像の大きさ。単位は px。
+    struct TextureSize
+    {
+        uint32_t width = 0;
+        uint32_t height = 0;
+    };
+
+    // 画素を読まずに、WIC と DDS のヘッダから大きさだけを読む。パス、エラー、COM の決まりは ImportTexture と同じ。
+    [[nodiscard]] Result<TextureSize> ReadTextureSize(std::string_view path);
 }

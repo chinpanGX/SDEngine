@@ -74,6 +74,7 @@
     <ClCompile Include="RenderGraphSnapshotSender.cpp" />
     <ClCompile Include="SceneCommandApplier.cpp" />
     <ClCompile Include="PlayValuesSender.cpp" />
+    <ClCompile Include="UiDrivenRectSender.cpp" />
     <ClCompile Include="StatsSender.cpp" />
     <ClCompile Include="InputInjector.cpp" />
     <ClCompile Include="NodeTreeService.cpp" />
@@ -116,6 +117,7 @@
     <ClInclude Include="RenderGraphSnapshotSender.h" />
     <ClInclude Include="SceneCommandApplier.h" />
     <ClInclude Include="PlayValuesSender.h" />
+    <ClInclude Include="UiDrivenRectSender.h" />
     <ClInclude Include="StatsSender.h" />
     <ClInclude Include="InputInjector.h" />
     <ClInclude Include="NodeTreeService.h" />

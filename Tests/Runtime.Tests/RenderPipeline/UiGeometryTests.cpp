@@ -354,3 +354,107 @@ TEST_CASE("ui geometry: glyph quad follows the baseline")
         CHECK(vertex.cell_size == (40u | (48u << 16)));
     }
 }
+
+namespace
+{
+    struct ExpectedVertex
+    {
+        Float2 position;
+        Float2 uv;
+    };
+
+    // 左下、左上、右上、右下の角から、頂点の順（左下、左上、右上、左下、右上、右下）に並べる。
+    std::vector<ExpectedVertex> MakeExpectedQuad(ExpectedVertex bottom_left, ExpectedVertex top_left,
+                                                 ExpectedVertex top_right, ExpectedVertex bottom_right)
+    {
+        return {bottom_left, top_left, top_right, bottom_left, top_right, bottom_right};
+    }
+
+    // 誤差を許さずに比べる。
+    bool HasSamePlaces(const std::vector<UiVertex>& vertices, const std::vector<ExpectedVertex>& expected)
+    {
+        return std::ranges::equal(vertices, expected, [](const UiVertex& vertex, const ExpectedVertex& value) {
+            return vertex.position == value.position && vertex.uv == value.uv;
+        });
+    }
+}
+
+TEST_CASE("ui clipping: disabled clip is bitwise identical")
+{
+    SUBCASE("image")
+    {
+        UiImageItem item;
+        item.rect_min = {-50.0f, -25.0f};
+        item.rect_size = {100.0f, 50.0f};
+        item.to_pixel = {.x_axis = {1.0f, 0.0f}, .y_axis = {0.0f, -1.0f}, .origin = {200.0f, 150.0f}};
+        item.color = {0.1f, 0.2f, 0.3f, 0.4f};
+        item.clip = {.enabled = false, .min = {0.0f, 0.0f}, .max = {200.0f, 150.0f}};
+        const std::vector<ExpectedVertex> expected =
+            MakeExpectedQuad({{150.0f, 175.0f}, {0.0f, 1.0f}}, {{150.0f, 125.0f}, {0.0f, 0.0f}},
+                             {{250.0f, 125.0f}, {1.0f, 0.0f}}, {{250.0f, 175.0f}, {1.0f, 1.0f}});
+
+        const std::vector<UiVertex> plain = Build(item);
+        REQUIRE(plain.size() == 6);
+        CHECK(HasSamePlaces(plain, expected));
+        for (const UiVertex& vertex : plain)
+        {
+            CHECK(vertex.color == item.color);
+            CHECK(vertex.cell == 0u);
+            CHECK(vertex.cell_size == 0u);
+        }
+
+        item.clip.enabled = true;
+        const std::vector<UiVertex> clipped = Build(item);
+        REQUIRE(!clipped.empty());
+        CHECK(!HasSamePlaces(clipped, expected));
+        for (const UiVertex& vertex : clipped)
+        {
+            CHECK(vertex.position.x <= 200.0f);
+            CHECK(vertex.position.y <= 150.0f);
+        }
+    }
+    SUBCASE("glyph")
+    {
+        const auto layout = std::make_shared<SDEngine::Asset::TextLayoutResult>();
+        layout->font_size = 32.0f;
+        SDEngine::RenderPipeline::UiTextItem item;
+        item.rect_min = {-50.0f, -20.0f};
+        item.color = {0.25f, 0.5f, 0.75f, 1.0f};
+        item.layout = layout;
+        item.clip = {.enabled = false, .min = {-34.0f, -3.0f}, .max = {100.0f, 100.0f}};
+        const SDEngine::Asset::PositionedGlyph glyph{.position = {10.0f, 5.0f}};
+        SDEngine::RenderPipeline::GlyphAtlasEntry entry;
+        entry.x = 100;
+        entry.y = 200;
+        entry.width = 40;
+        entry.height = 48;
+        entry.texels_per_em = 64.0f;
+        entry.top_left = {-0.125f, 0.75f};
+        // 変換は既定のまま（Y が上）なので、左上の Y が左下より大きい。
+        const std::vector<ExpectedVertex> expected =
+            MakeExpectedQuad({{-44.0f, -15.0f}, {0.0f, 48.0f}}, {{-44.0f, 9.0f}, {0.0f, 0.0f}},
+                             {{-24.0f, 9.0f}, {40.0f, 0.0f}}, {{-24.0f, -15.0f}, {40.0f, 48.0f}});
+
+        std::vector<UiVertex> plain;
+        SDEngine::RenderPipeline::AppendUiGlyph(item, glyph, entry, plain);
+        REQUIRE(plain.size() == 6);
+        CHECK(HasSamePlaces(plain, expected));
+        for (const UiVertex& vertex : plain)
+        {
+            CHECK(vertex.color == item.color);
+            CHECK(vertex.cell == (100u | (200u << 16)));
+            CHECK(vertex.cell_size == (40u | (48u << 16)));
+        }
+
+        item.clip.enabled = true;
+        std::vector<UiVertex> clipped;
+        SDEngine::RenderPipeline::AppendUiGlyph(item, glyph, entry, clipped);
+        REQUIRE(!clipped.empty());
+        CHECK(!HasSamePlaces(clipped, expected));
+        for (const UiVertex& vertex : clipped)
+        {
+            CHECK(vertex.position.x >= -34.0f);
+            CHECK(vertex.position.y >= -3.0f);
+        }
+    }
+}

@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "97a1178b51ce0c26";
+    public const string ProtocolHash = "bede94f1a2c4d360";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -1519,6 +1519,24 @@ public sealed record SyncFailed
 
     [JsonPropertyName("detail")]
     public string Detail { get; init; } = "";
+}
+
+public sealed record UiDrivenRect
+{
+    public const string MessageType = "UiDrivenRect";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("entity")]
+    public string Entity { get; init; } = "";
+
+    [JsonPropertyName("anchoredPosition")]
+    public JsonNode? AnchoredPosition { get; init; }
+
+    [JsonPropertyName("sizeDelta")]
+    public JsonNode? SizeDelta { get; init; }
+
+    [JsonPropertyName("parentSize")]
+    public JsonNode? ParentSize { get; init; }
 }
 
 public sealed record ViewAttach

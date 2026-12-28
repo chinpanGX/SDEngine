@@ -7,6 +7,7 @@ public sealed class VectorComponentViewModel : ObservableObject
 {
     private readonly Func<float> _read;
     private readonly Action<float> _write;
+    private bool _isEnabled = true;
 
     internal VectorComponentViewModel(string label, Func<float> read, Action<float> write, string automationId = "")
     {
@@ -25,6 +26,13 @@ public sealed class VectorComponentViewModel : ObservableObject
     {
         get => _read();
         set => _write(value);
+    }
+
+    /// <summary>偽のとき、この欄だけ編集できない（行のほかの欄は編集できる）。</summary>
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        internal set => SetProperty(ref _isEnabled, value);
     }
 
     /// <summary>値を確定する。<see cref="Value"/> に書くのと同じ（親の行が丸めて、Undo 1 回にする）。</summary>

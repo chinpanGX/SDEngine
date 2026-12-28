@@ -690,3 +690,56 @@ TEST_CASE("ui: parent without layout hides the anchors")
         CheckVector2(element.Read<RectTransform>().size_delta, {240, 100});
     }
 }
+
+TEST_CASE("ui: layout child keeps its driven values")
+{
+    struct DragCase
+    {
+        const char* name;
+        Float2 from;
+        Float2 to;
+        bool is_started;
+    };
+    const DragCase cases[] = {
+        {"top edge", {400, 200}, {400, 170}, true},
+        {"top right corner", {600, 200}, {640, 170}, true},
+        {"inside", {400, 250}, {440, 220}, false},
+        {"right edge", {600, 250}, {640, 250}, false},
+    };
+    for (const DragCase& item : cases)
+    {
+        CAPTURE(item.name);
+        UiGizmoFixture fixture;
+        const SDEngine::Tests::UiLayoutChild pair = SDEngine::Tests::MakeUiLayoutChild(fixture.ui, *fixture.canvas);
+        fixture.element = pair.child;
+        fixture.Select({pair.child.GetGuid()});
+        fixture.Frame();
+
+        fixture.Press(item.from);
+        fixture.Frame();
+        fixture.MoveTo(item.to);
+        fixture.Frame();
+        fixture.Release(item.to);
+        fixture.Frame();
+
+        const auto ends = fixture.Sent<GizmoEnd>();
+        if (!item.is_started)
+        {
+            CHECK(fixture.Sent<GizmoBegin>().empty());
+            CHECK(ends.empty());
+            CheckVector2(fixture.Rect().size_delta, {200, 100});
+            CheckVector2(fixture.Rect().anchored_position, {7, 9});
+            continue;
+        }
+        CHECK(fixture.Sent<GizmoBegin>().size() == 1);
+        REQUIRE(ends.size() == 1);
+        REQUIRE(ends[0].rects.size() == 1);
+        // 高さだけが変わる。部品が決める位置と幅は、保存した値のまま。
+        CheckVector2(ends[0].rects[0].size_delta, {200, 130});
+        CheckVector2(ends[0].rects[0].anchored_position, {7, 9});
+        CheckVector2(ends[0].rects[0].anchor_min, {0.5f, 0.5f});
+        CheckVector2(ends[0].rects[0].anchor_max, {0.5f, 0.5f});
+        CheckVector2(fixture.Rect().size_delta, {200, 130});
+        CheckVector2(fixture.Rect().anchored_position, {7, 9});
+    }
+}

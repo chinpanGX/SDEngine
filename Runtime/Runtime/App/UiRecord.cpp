@@ -15,6 +15,14 @@
 
 namespace SDEngine::App
 {
+    void SendUiDrivenRects(FrameContext& context)
+    {
+        if (auto& sender = context.debug.ui_driven_rect_sender)
+        {
+            sender->Update(FrameClock::now(), context.scene.scene_holder.Get(), GetRenderExtractContext().selection);
+        }
+    }
+
     void UpdateUiScreenSize(FrameContext& context)
     {
         RenderHardwareInterface::SwapChain& swap_chain = context.ActiveSwapChain();

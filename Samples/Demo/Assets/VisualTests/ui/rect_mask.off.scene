@@ -1,0 +1,331 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &101
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: b18f3ca8a0ec3c0f9f176d2ad74c2aff
+  m_Name: "Canvas"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 102}
+  - component: {fileID: 117}
+--- !u!4 &102
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 104}
+  - {fileID: 108}
+  - {fileID: 112}
+  m_Father: {fileID: 0}
+--- !u!223 &117
+Canvas:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_Enabled: 1
+  m_SortingOrder: 0
+--- !u!1 &103
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 3eecf6f71732909de3ff4ba1713c8bdb
+  m_Name: "Image Mask"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 104}
+  - component: {fileID: 118}
+  - component: {fileID: 119}
+--- !u!4 &104
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 106}
+  m_Father: {fileID: 102}
+--- !u!224 &118
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 160, y: 180}
+  m_SizeDelta: {x: 160, y: 160}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &119
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_TypeName: "RectMask2D"
+  m_Enabled: 0
+--- !u!1 &105
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 4b2b02bcc11dfb141f18339de63ff360
+  m_Name: "Image Child"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 106}
+  - component: {fileID: 120}
+  - component: {fileID: 121}
+--- !u!4 &106
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 104}
+--- !u!224 &120
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 240, y: 80}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &121
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+--- !u!1 &107
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 3f84076ebe534fc00205d4150235f8d2
+  m_Name: "Text Mask"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 108}
+  - component: {fileID: 122}
+  - component: {fileID: 123}
+--- !u!4 &108
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 110}
+  m_Father: {fileID: 102}
+--- !u!224 &122
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 480, y: 270}
+  m_SizeDelta: {x: 160, y: 60}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &123
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_TypeName: "RectMask2D"
+  m_Enabled: 0
+--- !u!1 &109
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 3d1c58bed5fcaa535f021999f039ce95
+  m_Name: "Text Child"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 110}
+  - component: {fileID: 124}
+  - component: {fileID: 125}
+--- !u!4 &110
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 108}
+--- !u!224 &124
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 160, y: 60}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &125
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_TypeName: "Text"
+  m_Enabled: 1
+  m_Text: "はみ出す文字を切り取る"
+  m_Font: {fileID: 0}
+  m_FontSize: 24
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_HorizontalAlignment: 0
+  m_VerticalAlignment: 1
+  m_Wrap: 0
+  m_Overflow: 0
+  m_LineSpacing: 1
+  m_RaycastTarget: 1
+--- !u!1 &111
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 8bed12c59f48f82ed796a160e4c7b64a
+  m_Name: "Nested Outer"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 112}
+  - component: {fileID: 126}
+  - component: {fileID: 127}
+--- !u!4 &112
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 111}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 114}
+  m_Father: {fileID: 102}
+--- !u!224 &126
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 111}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 440, y: 80}
+  m_SizeDelta: {x: 160, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &127
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 111}
+  m_TypeName: "RectMask2D"
+  m_Enabled: 0
+--- !u!1 &113
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 5f1325df7cfc2d17619f294cbca38f36
+  m_Name: "Nested Inner"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 114}
+  - component: {fileID: 128}
+  - component: {fileID: 129}
+--- !u!4 &114
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 113}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 116}
+  m_Father: {fileID: 112}
+--- !u!224 &128
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 113}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 80, y: 0}
+  m_SizeDelta: {x: 160, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &129
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 113}
+  m_TypeName: "RectMask2D"
+  m_Enabled: 0
+--- !u!1 &115
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 12879f93df749110a3f49db1e89490d0
+  m_Name: "Nested Child"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 116}
+  - component: {fileID: 130}
+  - component: {fileID: 131}
+--- !u!4 &116
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 115}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 114}
+--- !u!224 &130
+RectTransform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 115}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: -80, y: 0}
+  m_SizeDelta: {x: 300, y: 60}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &131
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 115}
+  m_TypeName: "Image"
+  m_Enabled: 1
+  m_Sprite: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_BorderLeft: 0
+  m_BorderBottom: 0
+  m_BorderRight: 0
+  m_BorderTop: 0
+  m_FillMethod: 4
+  m_FillOrigin: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1

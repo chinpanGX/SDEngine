@@ -1,0 +1,14 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/layout_grid.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/layout_grid.on.scene"}
+  ],
+  "responses": [
+    {"region": "grid_top_left", "metric": "red_mean", "order": ["on", "off"]},
+    {"region": "grid_top_right", "metric": "green_mean", "order": ["off", "on"]},
+    {"region": "grid_bottom_right", "metric": "red_mean", "order": ["off", "on"]},
+    {"region": "grid_bottom_left", "metric": "luminance_mean", "order": ["on", "off"]}
+  ]
+}
