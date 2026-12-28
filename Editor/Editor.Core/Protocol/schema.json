@@ -1,5 +1,5 @@
 {
-  "schemaHash": "d74c2ffe9abaaaf9",
+  "schemaHash": "b5320575603bd47c",
   "builtinAssets": {
     "assets": [
       {
@@ -3113,6 +3113,19 @@
       ]
     },
     {
+      "name": "GradientMode",
+      "values": [
+        {
+          "name": "Blend",
+          "value": 0
+        },
+        {
+          "name": "Fixed",
+          "value": 1
+        }
+      ]
+    },
+    {
       "name": "GridAxis",
       "values": [
         {
@@ -3361,6 +3374,52 @@
         {
           "name": "Spot",
           "value": 0
+        }
+      ]
+    },
+    {
+      "name": "MinMaxCurveMode",
+      "values": [
+        {
+          "name": "Constant",
+          "value": 0
+        },
+        {
+          "name": "Curve",
+          "value": 1
+        },
+        {
+          "name": "TwoCurves",
+          "value": 2
+        },
+        {
+          "name": "TwoConstants",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "MinMaxGradientMode",
+      "values": [
+        {
+          "name": "Color",
+          "value": 0
+        },
+        {
+          "name": "Gradient",
+          "value": 1
+        },
+        {
+          "name": "TwoColors",
+          "value": 2
+        },
+        {
+          "name": "TwoGradients",
+          "value": 3
+        },
+        {
+          "name": "RandomColor",
+          "value": 4
         }
       ]
     },

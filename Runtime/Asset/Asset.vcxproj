@@ -57,6 +57,7 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="ComponentYaml.cpp" />
+    <ClCompile Include="ComponentYamlValues.cpp" />
     <ClCompile Include="PrefabExpander.cpp" />
     <ClCompile Include="SceneFile.cpp" />
     <ClCompile Include="SceneGuidRemap.cpp" />
@@ -66,6 +67,7 @@
     <ClCompile Include="MetaFile.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="ComponentYaml.h" />
+    <ClInclude Include="ComponentYamlValues.h" />
     <ClInclude Include="PrefabExpander.h" />
     <ClInclude Include="SceneFile.h" />
     <ClInclude Include="SceneGuidRemap.h" />

@@ -138,6 +138,71 @@ public sealed class PrefabOverridesTests
         Assert.Equal(before, ctx.Instance("Box").Modifications.Count);
     }
 
+    private const string Particle = SampleScenes.ParticleValuesType;
+
+    private static EntityData ReloadedBox(PrefabTestContext ctx)
+    {
+        return ctx.Reload().Single(entity => PrefabTestContext.NameOf(entity) == "Box");
+    }
+
+    [Fact]
+    public void MinMaxCurveAndGradient_AreRestoredFromTheFile()
+    {
+        using var ctx = PrefabTestContext.WithInstance("Box", null, ComponentData.CreateDefault(PrefabTestContext.Schema, Particle));
+        var amount = SampleScenes.MinMaxCurveJson("TwoConstants", 3, 1);
+        var ramp = SampleScenes.GradientJson(
+            SDEngine.Editor.Core.Assets.GradientMode.Fixed, [(0, 1, 0, 0), (1, 0, 0, 1)], [(0, 1), (1, 0.5)]);
+        var fade = SampleScenes.CurveJson(2, 2, (0, 0, 0, 1), (0.5, 1, 0, 0), (1, 0, -1, 0));
+
+        ctx.Edit("Box", Particle, "amount", amount.DeepClone());
+        ctx.Edit("Box", Particle, "ramp", ramp.DeepClone());
+        ctx.Edit("Box", Particle, "fade", fade.DeepClone());
+
+        // 値の全体を、1 行の {...} で書く。
+        foreach (var path in new[] { "m_Amount", "m_Ramp", "m_Fade" })
+        {
+            var value = ctx.Instance("Box").Modifications.Single(m => m.PropertyPath == path).Value;
+            Assert.StartsWith("{", value);
+            Assert.DoesNotContain("\n", value);
+        }
+        var loaded = ReloadedBox(ctx).FindComponent(Particle)!;
+        Assert.True(JsonNode.DeepEquals(amount, loaded.Get("amount")));
+        Assert.True(JsonNode.DeepEquals(ramp, loaded.Get("ramp")));
+        Assert.True(JsonNode.DeepEquals(fade, loaded.Get("fade")));
+    }
+
+    [Fact]
+    public void BrokenStructValue_IsNotApplied()
+    {
+        var nineKeys = JsonNode.Parse(File.ReadAllText(SampleScenes.ParticleDataPath("gradient_invalid.json")))!["gradients"]![0]!;
+        Assert.Equal("color_count_9", nineKeys["name"]!.GetValue<string>());
+        (string Path, string Value)[] broken =
+        [
+            ("m_Amount", "{scalar: x}"),
+            ("m_Amount", "{foo: 1}"),
+            ("m_Amount", "{scalar: 1"),
+            ("m_Ramp", nineKeys["yaml"]!.GetValue<string>()),
+            // 中の 1 つだけの上書きは、当てない。
+            ("m_Amount.scalar", "9"),
+        ];
+        foreach (var (path, value) in broken)
+        {
+            using var ctx = PrefabTestContext.WithInstance("Box", null, ComponentData.CreateDefault(PrefabTestContext.Schema, Particle));
+            var original = ctx.Entity("Box").FindComponent(Particle)!;
+            var (amount, ramp) = (original.Get("amount")!.DeepClone(), original.Get("ramp")!.DeepClone());
+            ctx.Edit("Box", Particle, "amount", SampleScenes.MinMaxCurveJson("Constant", 7));
+            var modifications = ctx.Instance("Box").Modifications;
+            var index = modifications.FindIndex(m => m.PropertyPath == "m_Amount");
+            modifications[index] = modifications[index] with { PropertyPath = path, Value = value };
+
+            // シーンは読める。値は元の Prefab のまま。上書きは一覧に残る。
+            var loaded = ReloadedBox(ctx);
+            Assert.True(JsonNode.DeepEquals(amount, loaded.FindComponent(Particle)!.Get("amount")), value);
+            Assert.True(JsonNode.DeepEquals(ramp, loaded.FindComponent(Particle)!.Get("ramp")), value);
+            Assert.Contains(loaded.PrefabLink!.Instance.Modifications, m => m.PropertyPath == path && m.Value == value);
+        }
+    }
+
     [Fact]
     public void AddingAComponent_IsRecorded_AndSurvivesSaveAndLoad()
     {

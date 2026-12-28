@@ -14,6 +14,7 @@
 #include "Core/Hash64.h"
 #include "Core/Log.h"
 #include "Core/Reflection/ClassId.h"
+#include "Core/Reflection/FieldName.h"
 #include "Core/Reflection/TypeRegistry.h"
 
 namespace SDEngine::Asset
@@ -290,6 +291,28 @@ namespace SDEngine::Asset
             return false;
         }
 
+        // 項目が、値の全体を 1 行の {...} で書く型（曲線、色の変化、構造体）なら、そのコンポーネントの型情報。
+        // 型が引けないときと、ほかの型の項目は nullptr。文字列の `{` で始まる値を、辞書にしないために型を見る。
+        const ComponentTypeInfo* FindWholeValueType(const SceneDocumentData& document, std::string_view key)
+        {
+            const auto info =
+                TypeRegistry::Get().FindComponent(document.type_name ? *document.type_name : document.top_key);
+            if (!info)
+            {
+                return nullptr;
+            }
+            for (const FieldInfo& field : info->get().fields)
+            {
+                if (ToYamlName(field.name) == key)
+                {
+                    const bool whole = field.type == FieldType::Curve || field.type == FieldType::Gradient ||
+                                       field.type == FieldType::Struct;
+                    return whole ? &info->get() : nullptr;
+                }
+            }
+            return nullptr;
+        }
+
         // 上書き 1 つを、展開したドキュメントに当てる。当てる形は、値、ベクトルの 1 要素（`m_X.y`）、
         // アセットの参照、無参照。エンティティの参照と並びの要素は当てない。
         void ApplyModification(SceneDocumentData& document, const Modification& entry)
@@ -308,6 +331,26 @@ namespace SDEngine::Asset
 
             std::string& yaml = document.fields_yaml;
             const std::optional<FieldSpan> field = FindField(yaml, key);
+            if (const ComponentTypeInfo* info = FindWholeValueType(document, key))
+            {
+                // 曲線、色の変化、構造体は、値の全体の 1 行だけを当てる。中の 1 つだけの上書きは当てない。
+                // 読めない値を入れると、シーンごと読めなくなるので、入れる前に読めるかを確かめる。
+                const bool readable =
+                    member.empty() && entry.value.find('\n') == std::string::npos &&
+                    ReadComponentYaml(*info, std::format("{}: {}\n", key, entry.value), {}).has_value();
+                if (!readable || (field && !field->single_line))
+                {
+                    return;
+                }
+                if (!field)
+                {
+                    yaml += std::format("{}: {}\n", key, entry.value);
+                    return;
+                }
+                const bool needs_space = yaml[field->value - 1] == ':';
+                yaml.replace(field->value, field->end - field->value, (needs_space ? " " : "") + entry.value);
+                return;
+            }
             if (!field)
             {
                 if (member.empty() && !entry.value.empty())

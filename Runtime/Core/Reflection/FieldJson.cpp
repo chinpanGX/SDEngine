@@ -155,6 +155,25 @@ namespace SDEngine
         return {{"keys", std::move(keys)}, {"preInfinity", value.pre_infinity}, {"postInfinity", value.post_infinity}};
     }
 
+    nlohmann::json FieldToJson(const Gradient& value)
+    {
+        nlohmann::json color_keys = nlohmann::json::array();
+        for (const GradientColorKey& key : value.color_keys)
+        {
+            color_keys.push_back(
+                {{"time", FloatToJson(key.time)},
+                 {"color", {FloatToJson(key.color.r), FloatToJson(key.color.g), FloatToJson(key.color.b)}}});
+        }
+        nlohmann::json alpha_keys = nlohmann::json::array();
+        for (const GradientAlphaKey& key : value.alpha_keys)
+        {
+            alpha_keys.push_back({{"time", FloatToJson(key.time)}, {"alpha", FloatToJson(key.alpha)}});
+        }
+        return {{"mode", FieldToJson(value.mode)},
+                {"colorKeys", std::move(color_keys)},
+                {"alphaKeys", std::move(alpha_keys)}};
+    }
+
     nlohmann::json FieldToJson(const std::string& value)
     {
         return value;
@@ -409,6 +428,64 @@ namespace SDEngine
             return result;
         }
         out = std::move(curve);
+        return {};
+    }
+
+    Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Gradient& out)
+    {
+        if (!json.is_object() || !json.contains("mode") || !json.contains("colorKeys") ||
+            !json["colorKeys"].is_array() || !json.contains("alphaKeys") || !json["alphaKeys"].is_array() ||
+            json["colorKeys"].size() > GRADIENT_MAX_KEYS || json["alphaKeys"].size() > GRADIENT_MAX_KEYS)
+        {
+            return BAD_VALUE;
+        }
+        Gradient gradient;
+        if (const auto result = FieldFromJson(json["mode"], gradient.mode); !result)
+        {
+            return result;
+        }
+        // 点の時間。0〜1 の中で、前の点より小さくないものだけを受ける。
+        const auto read_time = [](const nlohmann::json& element, float previous) -> Result<float, FieldError> {
+            if (!element.is_object() || !element.contains("time"))
+            {
+                return BAD_VALUE;
+            }
+            const auto time = FloatFromJson(element["time"]);
+            if (!time || *time < 0.0f || *time > 1.0f || *time < previous)
+            {
+                return BAD_VALUE;
+            }
+            return *time;
+        };
+        float previous = 0.0f;
+        for (const nlohmann::json& element : json["colorKeys"])
+        {
+            const auto time = read_time(element, previous);
+            std::array<float, 3> rgb{};
+            if (!time || !element.contains("color") || !FloatsFromJson(element["color"], rgb))
+            {
+                return BAD_VALUE;
+            }
+            previous = *time;
+            gradient.color_keys.push_back({*time, Color{rgb[0], rgb[1], rgb[2], 1.0f}});
+        }
+        previous = 0.0f;
+        for (const nlohmann::json& element : json["alphaKeys"])
+        {
+            const auto time = read_time(element, previous);
+            if (!time || !element.contains("alpha"))
+            {
+                return BAD_VALUE;
+            }
+            const auto alpha = FloatFromJson(element["alpha"]);
+            if (!alpha)
+            {
+                return BAD_VALUE;
+            }
+            previous = *time;
+            gradient.alpha_keys.push_back({*time, *alpha});
+        }
+        out = std::move(gradient);
         return {};
     }
 

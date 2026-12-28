@@ -14,7 +14,7 @@
 #include "RenderPipeline/PostProcess/Overrides/SplitToning.h"
 #include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
 #include "RenderPipeline/PostProcess/Overrides/WhiteBalance.h"
-#include "RenderPipeline/Volume/AnimationCurve.h"
+#include "Core/AnimationCurve.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
 namespace SDEngine::RenderPipeline

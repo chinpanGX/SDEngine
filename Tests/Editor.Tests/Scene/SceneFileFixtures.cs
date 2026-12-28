@@ -97,6 +97,14 @@ internal static class SceneFileFixtures
                 return field.Reference!.Kind == ReferenceKind.Entity
                     ? new JsonObject { ["entity"] = other.ToString() }
                     : new JsonObject { ["guid"] = "0123456789abcdef0123456789abcd01", ["fileID"] = 4300000 };
+            case "curve":
+                return SampleScenes.CurveJson(2, 4, (0, 0.25, 0, 1));
+            case "gradient":
+                return SampleScenes.GradientJson(
+                    SDEngine.Editor.Core.Assets.GradientMode.Fixed, [(0, 0.25, 0.5, 0.75), (1, 1, 0, 0)], [(1, 0.5)]);
+            case "struct":
+                return new JsonObject(schema.FindStruct(field.StructName!)!.Fields
+                    .Select(member => KeyValuePair.Create(member.Name, NonDefault(schema, member, other))));
             default:
                 throw new NotSupportedException(field.FieldType);
         }

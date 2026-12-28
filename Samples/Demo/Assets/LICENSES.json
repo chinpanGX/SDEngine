@@ -140,6 +140,13 @@
       "checkedBy": "実装者"
     },
     {
+      "path": "Tests/Data/Particles/",
+      "source": "自作（色の変化の見本と、値の決め方を持つシーンの見本。Fixed と同じ時間の点の値は Unity 6000.6.10f1 で測った値と同じ）",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/EditorBuildSettings/",
       "source": "自作（Unity の EditorBuildSettings.asset と同じ形の、書き出すシーンの一覧の見本）",
       "license": "自作",

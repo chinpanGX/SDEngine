@@ -100,4 +100,80 @@ namespace SDEngine
         int32_t post_infinity = 2;
         [[nodiscard]] bool operator==(const Curve&) const = default;
     };
+
+    struct GradientColorKey
+    {
+        float time = 0.0f;
+        Color color{1.0f, 1.0f, 1.0f, 1.0f};
+        [[nodiscard]] bool operator==(const GradientColorKey&) const = default;
+    };
+
+    struct GradientAlphaKey
+    {
+        float time = 0.0f;
+        float alpha = 1.0f;
+        [[nodiscard]] bool operator==(const GradientAlphaKey&) const = default;
+    };
+
+    // 色の点と不透明度の点の、それぞれの上限。
+    inline constexpr uint32_t GRADIENT_MAX_KEYS = 8;
+
+    // Fixed は、点の間で混ぜない。色の点にも、不透明度の点にも効く。番号は、ファイルの m_Mode と同じ。
+    enum class GradientMode : int32_t
+    {
+        Blend,
+        Fixed,
+    };
+
+    // 点は時間の順。空なら白、不透明。色の点の color.a は使わない。
+    struct Gradient
+    {
+        GradientMode mode = GradientMode::Blend;
+        std::vector<GradientColorKey> color_keys;
+        std::vector<GradientAlphaKey> alpha_keys;
+        [[nodiscard]] bool operator==(const Gradient&) const = default;
+    };
+
+    // 番号は、ファイルの minMaxState と同じ。
+    enum class MinMaxCurveMode : int32_t
+    {
+        Constant,
+        Curve,
+        TwoCurves,
+        TwoConstants,
+    };
+
+    // 番号は、ファイルの minMaxState と同じ。
+    enum class MinMaxGradientMode : int32_t
+    {
+        Color,
+        Gradient,
+        TwoColors,
+        TwoGradients,
+        RandomColor,
+    };
+
+    // 曲線は 0〜1 で持ち、scalar を掛けて使う。2 つの曲線の間でも、両方に scalar を掛ける。
+    // 2 つの値の間では、scalar が最大の側、min_scalar が最小の側。
+    struct MinMaxCurve
+    {
+        MinMaxCurveMode min_max_state = MinMaxCurveMode::Constant;
+        float scalar = 0.0f;
+        float min_scalar = 0.0f;
+        Curve max_curve;
+        Curve min_curve;
+        [[nodiscard]] bool operator==(const MinMaxCurve&) const = default;
+    };
+
+    // 一定では max_color、色の変化と RandomColor では max_gradient を使う。
+    // 2 つの間では、割合 0 が min の側、1 が max の側。
+    struct MinMaxGradient
+    {
+        MinMaxGradientMode min_max_state = MinMaxGradientMode::Color;
+        Color max_color{1.0f, 1.0f, 1.0f, 1.0f};
+        Color min_color{1.0f, 1.0f, 1.0f, 1.0f};
+        Gradient max_gradient;
+        Gradient min_gradient;
+        [[nodiscard]] bool operator==(const MinMaxGradient&) const = default;
+    };
 }

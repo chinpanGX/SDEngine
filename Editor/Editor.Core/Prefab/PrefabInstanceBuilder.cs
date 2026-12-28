@@ -1,3 +1,4 @@
+using VYaml.Parser;
 using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
@@ -138,7 +139,11 @@ public static class PrefabInstanceBuilder
             }
             else if (field.FieldType != "ref")
             {
-                data.Set(field.Name, SceneYaml.ParseValue(schema, field, YamlNode.Scalar(modification.Value), []));
+                // 曲線、色の変化、構造体は、値の全体を 1 行の {...} で持つ。ほかの型は、文字列のまま 1 つの値として読む。
+                var node = field.FieldType is "curve" or "gradient" or "struct"
+                    ? YamlTree.Parse(modification.Value)
+                    : YamlNode.Scalar(modification.Value);
+                data.Set(field.Name, SceneYaml.ParseValue(schema, field, node, []));
                 return true;
             }
             else if (field.Reference?.Kind != ReferenceKind.Entity)
@@ -156,7 +161,7 @@ public static class PrefabInstanceBuilder
                 }
             }
         }
-        catch (Exception exception) when (exception is FormatException or OverflowException or InvalidDataException)
+        catch (Exception exception) when (exception is FormatException or OverflowException or InvalidDataException or YamlParserException)
         {
             // 読めない値は当てない。上書きは一覧に残っているので、書くときに失わない。
         }

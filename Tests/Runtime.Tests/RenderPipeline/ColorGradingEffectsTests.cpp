@@ -14,7 +14,7 @@
 #include "RenderPipeline/PostProcess/Overrides/ColorCurves.h"
 #include "RenderPipeline/PostProcess/Overrides/LiftGammaGain.h"
 #include "RenderPipeline/PostProcess/Overrides/ShadowsMidtonesHighlights.h"
-#include "RenderPipeline/Volume/AnimationCurve.h"
+#include "Core/AnimationCurve.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"

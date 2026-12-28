@@ -261,6 +261,9 @@
     <ClCompile Include="Core\GuidTests.cpp" />
     <ClCompile Include="Core\Hash64Tests.cpp" />
     <ClCompile Include="Core\DigestBytesTests.cpp" />
+    <ClCompile Include="Core\GradientTests.cpp" />
+    <ClCompile Include="Core\MinMaxCurveTests.cpp" />
+    <ClCompile Include="Core\SrgbConversionTests.cpp" />
     <ClCompile Include="Scene\WorldSwapTests.cpp" />
     <ClCompile Include="Scene\SceneDigestTests.cpp" />
     <ClCompile Include="Scene\FullVersusIncrementalTests.cpp" />
@@ -276,6 +279,8 @@
     <ClCompile Include="EditorLink\ChildWindowSurfaceTests.cpp" />
     <ClCompile Include="EditorLink\LogForwarderTests.cpp" />
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
+    <ClCompile Include="Asset\ComponentYamlValuesTests.cpp" />
+    <ClCompile Include="Asset\PrefabValueOverrideTests.cpp" />
     <ClCompile Include="Asset\PrefabExpanderTests.cpp" />
     <ClCompile Include="Asset\SceneFileTests.cpp" />
     <ClCompile Include="Asset\SceneGuidRemapTests.cpp" />

@@ -45,6 +45,7 @@ namespace SDEngine
         Struct,
         Int64,
         Json,
+        Gradient,
     };
 
     struct FieldRange

@@ -6,7 +6,7 @@
 
 #include "Core/Reflection/ValueTypes.h"
 
-namespace SDEngine::RenderPipeline
+namespace SDEngine
 {
     // キー 1 つ。Core の CurveKey（time、value、in_slope、out_slope）をそのまま使う（二重の型にしない）。
     using Keyframe = CurveKey;
@@ -20,8 +20,8 @@ namespace SDEngine::RenderPipeline
     };
 
     // ファイルの m_PreInfinity、m_PostInfinity の整数と CurveWrapMode の対応は、この 2 つの関数だけに置く。
-    // shortcut: Unity 側の整数の対応（2 = Clamp、4 = Loop、8 = PingPong）は Unity
-    // のファイルで未確認。確認したらここだけ直す。
+    // Unity 側の整数の対応（2 = Clamp、4 = Loop、8 = PingPong）は、Unity のファイルでは確かめていない。
+    // 違っていたら、ここだけ直す。
     [[nodiscard]] CurveWrapMode WrapModeFromInfinity(int32_t infinity);
     [[nodiscard]] int32_t InfinityFromWrapMode(CurveWrapMode mode);
 
