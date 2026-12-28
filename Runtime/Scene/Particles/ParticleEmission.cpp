@@ -1,0 +1,218 @@
+#include "pch.h"
+#include "Scene/Particles/ParticleEmission.h"
+
+#include "Core/MinMaxCurve.h"
+#include "Scene/Particles/ParticleLimits.h"
+#include "Scene/Particles/ParticleRandom.h"
+
+namespace SDEngine::Scene
+{
+    namespace
+    {
+        // 大きすぎる数を、整数へ変換できる範囲に収める。
+        [[nodiscard]] uint32_t ToCount(float value)
+        {
+            constexpr float MAX_COUNT = 4294967040.0f;
+            return static_cast<uint32_t>(std::clamp(value, 0.0f, MAX_COUNT));
+        }
+    }
+
+    void ParticleEmission::Start(const ParticleSystem& system, uint32_t seed)
+    {
+        *this = {};
+        this->system_seed = seed;
+        const float ratio = GetParticleRatio(MakeParticleSeed(seed, 0), ParticleRandomItem::StartDelay);
+        this->start_delay =
+            LimitParticleValue(EvaluateMinMaxCurve(system.start_delay, 0.0f, ratio), PARTICLE_START_DELAY);
+        this->Restart();
+    }
+
+    void ParticleEmission::Restart()
+    {
+        this->time = 0.0f;
+        this->remaining_delay = this->start_delay;
+        this->base_amount = 0.0f;
+        this->base_time = 0.0f;
+        this->is_cycle_start = true;
+        this->is_emitting = true;
+    }
+
+    void ParticleEmission::StopEmitting()
+    {
+        this->is_emitting = false;
+    }
+
+    bool ParticleEmission::IsEmitting() const noexcept
+    {
+        return this->is_emitting;
+    }
+
+    float ParticleEmission::GetCycleProgress(const ParticleSystem& system) const
+    {
+        return std::min(this->time / LimitParticleValue(system.duration, PARTICLE_DURATION), 1.0f);
+    }
+
+    void ParticleEmission::Advance(const ParticleSystem& system, float delta_seconds, const ParticleSpawnSink& sink)
+    {
+        if (!this->is_emitting)
+        {
+            return;
+        }
+        const float duration = LimitParticleValue(system.duration, PARTICLE_DURATION);
+        const uint32_t rate_seed = MakeParticleSeed(this->system_seed, this->rate_index++);
+        Update update{.system = system,
+                      .sink = sink,
+                      .duration = duration,
+                      .rate_ratio = GetParticleRatio(rate_seed, ParticleRandomItem::RateOverTime)};
+
+        const float waited = std::min(delta_seconds, this->remaining_delay);
+        this->remaining_delay -= waited;
+        if (this->remaining_delay > 0.0f)
+        {
+            return;
+        }
+        float remaining = delta_seconds - waited;
+
+        // 再生中に Duration を短くすると、時刻が新しい Duration を超えている。
+        // 間の周のぶんは出さず、余りの時刻までの 1 周だけを、この更新の秒数に縮めて出す。
+        if (this->time > duration)
+        {
+            if (!system.looping)
+            {
+                this->time = duration;
+                this->is_emitting = false;
+                return;
+            }
+            const float end = std::fmod(this->time + remaining - duration, duration);
+            this->BeginCycle(this->time);
+            this->EmitSegment(update, {.end = end, .age_scale = end > 0.0f ? remaining / end : 0.0f});
+            this->time = end;
+            return;
+        }
+
+        while (this->time + remaining >= duration)
+        {
+            const float seconds_after = this->time + remaining - duration;
+            this->EmitSegment(
+                update,
+                {.begin = this->time, .end = duration, .seconds_after = seconds_after, .is_final = !system.looping});
+            if (!system.looping)
+            {
+                this->time = duration;
+                this->is_emitting = false;
+                return;
+            }
+            this->BeginCycle(duration);
+            remaining = seconds_after;
+        }
+        const float end = this->time + remaining;
+        this->EmitSegment(update, {.begin = this->time, .end = end});
+        this->time = end;
+    }
+
+    void ParticleEmission::BeginCycle(float previous_end)
+    {
+        this->Rebase(previous_end, 0.0f);
+        this->time = 0.0f;
+        this->is_cycle_start = true;
+    }
+
+    float ParticleEmission::GetAmount(float at) const
+    {
+        // 無限大になると、端数が NaN になる。
+        return std::min(this->base_amount + (at - this->base_time) * this->rate, std::numeric_limits<float>::max());
+    }
+
+    void ParticleEmission::Rebase(float at, float new_base_time)
+    {
+        const float amount = this->GetAmount(at);
+        this->base_amount = amount - std::floor(amount);
+        this->base_time = new_base_time;
+    }
+
+    ParticleSpawn ParticleEmission::MakeSpawn(const Update& update, const Segment& segment, float spawn_time)
+    {
+        return {.age = segment.seconds_after + (segment.end - spawn_time) * segment.age_scale,
+                .cycle_progress = spawn_time / update.duration};
+    }
+
+    void ParticleEmission::EmitSegment(Update& update, const Segment& segment)
+    {
+        this->EmitRate(update, segment);
+        if (update.system.emission_enabled)
+        {
+            for (const ParticleBurst& burst : update.system.bursts)
+            {
+                this->EmitBurst(update, segment, burst);
+            }
+        }
+        this->is_cycle_start = false;
+    }
+
+    void ParticleEmission::EmitRate(Update& update, const Segment& segment)
+    {
+        float new_rate = 0.0f;
+        if (update.system.emission_enabled)
+        {
+            // 真ん中で引くと、直線の曲線では、出した量が積分と一致する。
+            const float middle = segment.begin + (segment.end - segment.begin) * 0.5f;
+            new_rate = LimitParticleValue(
+                EvaluateMinMaxCurve(update.system.rate_over_time, middle / update.duration, update.rate_ratio),
+                PARTICLE_RATE_OVER_TIME);
+        }
+        if (new_rate != this->rate)
+        {
+            this->Rebase(segment.begin, segment.begin);
+            this->rate = new_rate;
+        }
+
+        const float first = std::floor(this->GetAmount(segment.begin));
+        const float end_amount = this->GetAmount(segment.end);
+        const float last = segment.is_final ? std::ceil(end_amount) - 1.0f : std::floor(end_amount);
+        const uint32_t count = ToCount(last - first);
+        for (uint32_t i = 0; i < count && update.is_accepting; ++i)
+        {
+            const float number = first + static_cast<float>(i) + 1.0f;
+            const float spawn_time =
+                std::clamp(this->base_time + (number - this->base_amount) / this->rate, segment.begin, segment.end);
+            update.is_accepting = update.sink(MakeSpawn(update, segment, spawn_time));
+        }
+    }
+
+    void ParticleEmission::EmitBurst(Update& update, const Segment& segment, const ParticleBurst& burst)
+    {
+        const float first_time = LimitParticleValue(burst.time, PARTICLE_BURST_TIME);
+        const float interval = LimitParticleValue(burst.interval, PARTICLE_BURST_INTERVAL);
+        const float probability = LimitParticleValue(burst.probability, PARTICLE_BURST_PROBABILITY);
+        const int32_t cycles = LimitParticleCount(burst.cycles);
+
+        // 過ぎた番号は飛ばす。丸めの誤差で飛ばしすぎないように、1 つ前から見る。
+        const float passed = std::floor((segment.begin - first_time) / interval) - 1.0f;
+        for (auto number = static_cast<int64_t>(std::max(passed, 0.0f)); cycles == 0 || number < cycles; ++number)
+        {
+            const float burst_time = first_time + interval * static_cast<float>(number);
+            // くり返しは、周の終わりでは出さない。次の周の 0 秒と重なるため。
+            if (burst_time > segment.end || (number > 0 && burst_time >= update.duration))
+            {
+                return;
+            }
+            if (burst_time <= segment.begin && !this->is_cycle_start)
+            {
+                continue;
+            }
+            const uint32_t seed = MakeParticleSeed(this->system_seed, this->burst_index++);
+            if (GetParticleRatio(seed, ParticleRandomItem::BurstProbability) >= probability)
+            {
+                continue;
+            }
+            const ParticleSpawn spawn = MakeSpawn(update, segment, burst_time);
+            const float value = EvaluateMinMaxCurve(burst.count, spawn.cycle_progress,
+                                                    GetParticleRatio(seed, ParticleRandomItem::BurstCount));
+            const uint32_t count = ToCount(std::round(LimitParticleValue(value, PARTICLE_BURST_COUNT)));
+            for (uint32_t i = 0; i < count && update.is_accepting; ++i)
+            {
+                update.is_accepting = update.sink(spawn);
+            }
+        }
+    }
+}

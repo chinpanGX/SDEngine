@@ -1,0 +1,253 @@
+#include "pch.h"
+#include "Scene/Particles/ParticleSimulation.h"
+
+#include "Core/MinMaxCurve.h"
+#include "Core/SrgbConversion.h"
+#include "Scene/Particles/ParticleLimits.h"
+#include "Scene/Particles/ParticleRandom.h"
+
+namespace SDEngine::Scene
+{
+    namespace
+    {
+        constexpr double PREWARM_STEP_SECONDS = 0.02;
+
+        [[nodiscard]] float Evaluate(const MinMaxCurve& curve, float progress, uint32_t seed, ParticleRandomItem item,
+                                     const ParticleLimit& limit)
+        {
+            return LimitParticleValue(EvaluateMinMaxCurve(curve, progress, GetParticleRatio(seed, item)), limit);
+        }
+
+        // 年齢を増やしたあとに呼ぶ。速度を先に変え、そのあと位置を変える。
+        void Move(const ParticleSystem& system, const Vector3& gravity, float gravity_progress, float seconds,
+                  Particle& particle)
+        {
+            const float fall = Evaluate(system.gravity_modifier, gravity_progress, particle.seed,
+                                        ParticleRandomItem::GravityModifier, PARTICLE_GRAVITY_MODIFIER) *
+                               seconds;
+            particle.velocity.x += gravity.x * fall;
+            particle.velocity.y += gravity.y * fall;
+            particle.velocity.z += gravity.z * fall;
+            particle.position.x += particle.velocity.x * seconds;
+            particle.position.y += particle.velocity.y * seconds;
+            particle.position.z += particle.velocity.z * seconds;
+            if (system.rotation_over_lifetime_enabled)
+            {
+                particle.rotation +=
+                    Evaluate(system.rotation_over_lifetime, particle.age / particle.lifetime, particle.seed,
+                             ParticleRandomItem::RotationOverLifetime, PARTICLE_ROTATION_OVER_LIFETIME) *
+                    seconds;
+            }
+        }
+
+        [[nodiscard]] float MultiplyInSrgb(float a, float b)
+        {
+            return SrgbToLinear(LinearToSrgb(a) * LinearToSrgb(b));
+        }
+
+        [[nodiscard]] size_t GetMaxParticles(const ParticleSystem& system)
+        {
+            return static_cast<size_t>(LimitParticleCount(system.max_particles));
+        }
+    }
+
+    void ParticleSimulation::Start(const ParticleSystem& system, uint32_t seed, const ParticleStep& step)
+    {
+        this->particles.clear();
+        this->particles.reserve(GetMaxParticles(system));
+        this->system_seed = seed;
+        this->next_index = 0;
+        this->emission.Start(system, seed);
+        if (!system.prewarm)
+        {
+            return;
+        }
+
+        // 回数は整数で数える。float で足した時刻と長さを比べると、誤差で 1 回ずれるため。
+        const double seconds = GetPrewarmSeconds(system);
+        const auto count = static_cast<int64_t>(std::floor(seconds / PREWARM_STEP_SECONDS + 0.001));
+        ParticleStep prewarm_step = step;
+        prewarm_step.delta_seconds = static_cast<float>(PREWARM_STEP_SECONDS);
+        for (int64_t i = 0; i < count; ++i)
+        {
+            this->Advance(system, prewarm_step);
+        }
+        const double rest = seconds - static_cast<double>(count) * PREWARM_STEP_SECONDS;
+        if (rest > 0.0001)
+        {
+            prewarm_step.delta_seconds = static_cast<float>(rest);
+            this->Advance(system, prewarm_step);
+        }
+    }
+
+    void ParticleSimulation::Advance(const ParticleSystem& system, const ParticleStep& step)
+    {
+        this->particles.reserve(GetMaxParticles(system));
+        const float gravity_progress = this->emission.GetCycleProgress(system);
+
+        // 残る粒を前に詰める。古い順を保つため、終わりの粒との入れ替えはしない。
+        size_t kept = 0;
+        for (Particle& particle : this->particles)
+        {
+            particle.age += step.delta_seconds;
+            if (particle.age >= particle.lifetime)
+            {
+                continue;
+            }
+            Move(system, step.gravity, gravity_progress, step.delta_seconds, particle);
+            this->particles[kept++] = particle;
+        }
+        this->particles.resize(kept);
+
+        const auto spawn = [&](const ParticleSpawn& value) {
+            return this->Spawn(system, step, value, gravity_progress);
+        };
+        this->emission.Advance(system, step.delta_seconds,
+                               [&spawn](const ParticleSpawn& value) { return spawn(value); });
+    }
+
+    void ParticleSimulation::Emit(const ParticleSystem& system, uint32_t count, const ParticleStep& step)
+    {
+        this->particles.reserve(GetMaxParticles(system));
+        const float progress = this->emission.GetCycleProgress(system);
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            if (!this->Spawn(system, step, {.cycle_progress = progress}, progress))
+            {
+                return;
+            }
+        }
+    }
+
+    bool ParticleSimulation::Spawn(const ParticleSystem& system, const ParticleStep& step, const ParticleSpawn& spawn,
+                                   float gravity_progress)
+    {
+        if (this->particles.size() >= GetMaxParticles(system))
+        {
+            return false;
+        }
+        const uint32_t seed = MakeParticleSeed(this->system_seed, this->next_index++);
+        const float progress = spawn.cycle_progress;
+        const float lifetime =
+            Evaluate(system.start_lifetime, progress, seed, ParticleRandomItem::StartLifetime, PARTICLE_START_LIFETIME);
+        if (spawn.age >= lifetime)
+        {
+            return true;
+        }
+
+        // 出る形を足すまでは、位置 0 から +Z へ出す。
+        const Vector3 shape_position;
+        const Vector3 shape_direction{0.0f, 0.0f, 1.0f};
+        const float speed =
+            Evaluate(system.start_speed, progress, seed, ParticleRandomItem::StartSpeed, PARTICLE_START_SPEED);
+        // 速度に、エンティティの移動を足さない。
+        Matrix4x4 rotation = step.emitter;
+        rotation.m[3][0] = 0.0f;
+        rotation.m[3][1] = 0.0f;
+        rotation.m[3][2] = 0.0f;
+
+        Particle particle{.position = ToVector3(TransformPoint({shape_position.x * step.position_scale.x,
+                                                                shape_position.y * step.position_scale.y,
+                                                                shape_position.z * step.position_scale.z},
+                                                               step.emitter)),
+                          .velocity = ToVector3(TransformPoint({shape_direction.x * speed * step.velocity_scale.x,
+                                                                shape_direction.y * speed * step.velocity_scale.y,
+                                                                shape_direction.z * speed * step.velocity_scale.z},
+                                                               rotation)),
+                          .age = spawn.age,
+                          .lifetime = lifetime,
+                          .start_size = Evaluate(system.start_size, progress, seed, ParticleRandomItem::StartSize,
+                                                 PARTICLE_START_SIZE),
+                          .rotation = Evaluate(system.start_rotation, progress, seed, ParticleRandomItem::StartRotation,
+                                               PARTICLE_START_ROTATION),
+                          .start_color = EvaluateMinMaxGradient(system.start_color, progress,
+                                                                GetParticleRatio(seed, ParticleRandomItem::StartColor)),
+                          .seed = seed};
+        Move(system, step.gravity, gravity_progress, spawn.age, particle);
+        this->particles.push_back(particle);
+        return true;
+    }
+
+    void ParticleSimulation::Restart()
+    {
+        this->emission.Restart();
+    }
+
+    void ParticleSimulation::StopEmitting()
+    {
+        this->emission.StopEmitting();
+    }
+
+    void ParticleSimulation::Clear()
+    {
+        this->particles.clear();
+    }
+
+    bool ParticleSimulation::IsEmitting() const noexcept
+    {
+        return this->emission.IsEmitting();
+    }
+
+    std::span<const Particle> ParticleSimulation::GetParticles() const noexcept
+    {
+        return this->particles;
+    }
+
+    float GetPrewarmSeconds(const ParticleSystem& system)
+    {
+        // 割合で混ぜた値は、割合 0 と 1 の間に入る。点の間の曲線は、傾きによって点の値を超えるので、細かく見る。
+        double longest = 0.0;
+        const auto sample = [&system, &longest](float progress) {
+            for (const float ratio : {0.0f, 1.0f})
+            {
+                const float lifetime = LimitParticleValue(EvaluateMinMaxCurve(system.start_lifetime, progress, ratio),
+                                                          PARTICLE_START_LIFETIME);
+                longest = std::max(longest, static_cast<double>(lifetime));
+            }
+        };
+        constexpr int SAMPLE_COUNT = 256;
+        for (int i = 0; i <= SAMPLE_COUNT; ++i)
+        {
+            sample(static_cast<float>(i) / static_cast<float>(SAMPLE_COUNT));
+        }
+        for (const Curve* curve : {&system.start_lifetime.max_curve, &system.start_lifetime.min_curve})
+        {
+            for (const CurveKey& key : curve->keys)
+            {
+                if (key.time >= 0.0f && key.time <= 1.0f)
+                {
+                    sample(key.time);
+                }
+            }
+        }
+
+        const double duration = LimitParticleValue(system.duration, PARTICLE_DURATION);
+        // 引く数は、割り切れる組で、float の誤差のために 1 周増えないようにする分。
+        const double cycles = std::max(1.0, std::ceil(longest / duration - 0.001));
+        return static_cast<float>(cycles * duration);
+    }
+
+    float GetParticleSize(const ParticleSystem& system, const Particle& particle)
+    {
+        if (!system.size_over_lifetime_enabled)
+        {
+            return particle.start_size;
+        }
+        return particle.start_size * Evaluate(system.size_over_lifetime, particle.age / particle.lifetime,
+                                              particle.seed, ParticleRandomItem::SizeOverLifetime,
+                                              PARTICLE_SIZE_OVER_LIFETIME);
+    }
+
+    Color GetParticleColor(const ParticleSystem& system, const Particle& particle)
+    {
+        if (!system.color_over_lifetime_enabled)
+        {
+            return particle.start_color;
+        }
+        const Color color =
+            EvaluateMinMaxGradient(system.color_over_lifetime, particle.age / particle.lifetime,
+                                   GetParticleRatio(particle.seed, ParticleRandomItem::ColorOverLifetime));
+        return {MultiplyInSrgb(particle.start_color.r, color.r), MultiplyInSrgb(particle.start_color.g, color.g),
+                MultiplyInSrgb(particle.start_color.b, color.b), particle.start_color.a * color.a};
+    }
+}

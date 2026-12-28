@@ -222,6 +222,11 @@
     <ClCompile Include="Audio\AudioSource.cpp" />
     <ClInclude Include="Particles\ParticleLimits.h" />
     <ClCompile Include="Particles\ParticleLimits.cpp" />
+    <ClInclude Include="Particles\ParticleRandom.h" />
+    <ClInclude Include="Particles\ParticleEmission.h" />
+    <ClCompile Include="Particles\ParticleEmission.cpp" />
+    <ClInclude Include="Particles\ParticleSimulation.h" />
+    <ClCompile Include="Particles\ParticleSimulation.cpp" />
     <ClInclude Include="Particles\ParticleSystem.h" />
     <ClCompile Include="Particles\ParticleSystem.cpp" />
     <ClInclude Include="Particles\ParticleSystemRenderer.h" />
