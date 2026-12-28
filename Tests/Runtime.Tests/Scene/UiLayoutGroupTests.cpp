@@ -4,6 +4,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <doctest/doctest.h>
 
@@ -828,13 +829,24 @@ TEST_CASE("ui layout group: invalid values stay finite")
 TEST_CASE("ui layout group: ten thousand levels deep")
 {
     GroupFixture fixture;
-    Entity parent = fixture.MakeCanvas();
-    for (int level = 0; level < 10000; ++level)
+    const int depth = 10000;
+    std::vector<Entity> chain;
+    chain.reserve(depth + 1);
+    chain.push_back(fixture.MakeCanvas());
+    for (int level = 0; level < depth; ++level)
     {
-        const Entity child = fixture.MakeRect(parent, {100.0f, 100.0f});
+        Entity child = fixture.Make();
+        child.Add(RectTransform{.size_delta = {100.0f, 100.0f}});
         SetGroup<HorizontalLayoutGroup>(child, MakeSettings(LayoutChildAlignment::UpperLeft, true, true, 0, 0.0f));
-        parent = child;
+        chain.push_back(child);
     }
+    // SetParent は、親から根まで上って輪を調べる。根の側から付けると、上る回数が深さの 2 乗になる。
+    // 葉の側から付けると、親にまだ親が無いので、1 回で済む。
+    for (int level = depth; level > 0; --level)
+    {
+        REQUIRE(fixture.scene.SetParent(chain[level], chain[level - 1], 0).has_value());
+    }
+    const Entity parent = chain.back();
     fixture.Update();
     REQUIRE(parent.Has<UiLayoutResult>());
     CHECK(std::isfinite(parent.Read<UiLayoutResult>().rect.size.x));
