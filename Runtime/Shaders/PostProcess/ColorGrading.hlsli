@@ -1,8 +1,8 @@
 // Color Grading の効果（FR-PP-04）。ColorGradingLut.hlsl の GradeColor が使う。
-// 出典。Channel Mixer、HSV のカーブの読み方（0.5 が無変化、彩度は 2 倍まで）: Unity-Technologies/PostProcessing の
+// 出典。Channel Mixer、HSV のカーブの読み方（0.5 が無変化、1 で彩度が 2 倍）: Unity-Technologies/PostProcessing の
 // v1 ブランチ（933df236、MIT License）の ColorGrading.cginc。Soft Light: W3C Compositing and Blending Level 1 の
 // soft-light（W3C Software and Document License）。Lift Gamma Gain の本体: OpenColorIO v2.4.2（BSD-3-Clause）の
-// ASC CDL（クランプなし）。Split Toning、Shadows Midtones Highlights、YRGB のカーブの当て方は、このエンジンの設計。
+// ASC CDL の slope、offset、power（負の値の扱いは、このエンジンの形）。Split Toning、Shadows Midtones Highlights、YRGB のカーブの当て方は、このエンジンの設計。
 // Lift、Gamma、Gain と Shadows、Midtones、Highlights の値の準備は ColorGradingParameters.cpp。
 // 効果の値は ByteAddressBuffer の語で渡す（ColorGradingParameters.cpp の PackColorGradingEffects と同じ並び）:
 //   語 0 フラグ  1-3 Split の shadows  4-6 Split の highlights  7 balance  8-16 Channel Mixer（行が出力）
@@ -68,7 +68,8 @@ float3 FxSplitToning(ByteAddressBuffer effects, float3 c)
 
 // 輝度で shadows、midtones、highlights の 3 つの領域の重みを作り、領域ごとの色を掛ける。
 // shadows と highlights の重みは、それぞれの範囲の滑らかな段で独立に求める。midtones は、1 から両方を引いた残り。
-// 範囲が重なると midtones が負になるが、重みの和がいつも 1 になるように、そのまま使う。
+// highlights の範囲が shadows の範囲より暗い側にあると、midtones が負になる。重みの和がいつも 1 になるように、
+// 負のまま使う。
 float3 FxShadowsMidtonesHighlights(ByteAddressBuffer effects, float3 c)
 {
     const float luma = dot(c, REC709_LUMA);
@@ -80,11 +81,11 @@ float3 FxShadowsMidtonesHighlights(ByteAddressBuffer effects, float3 c)
                 FxLoad3(effects, 32) * in_highlights);
 }
 
-// ASC CDL の slope、offset、power。負の値は、べき乗せずにそのまま通す。
+// ASC CDL の slope、offset、power。負の値は、大きさをべき乗して、符号を戻す。
 float3 SlopeOffsetPower(float3 c, float3 slope, float3 offset, float3 power)
 {
     const float3 v = c * slope + offset;
-    return select(v < 0.0f, v, pow(abs(v), power));
+    return sign(v) * pow(abs(v), power);
 }
 
 // 色を、Split Toning、Channel Mixer、Shadows Midtones Highlights、Lift Gamma Gain の順に変える。
@@ -120,10 +121,10 @@ float3 ApplyColorGradingHsvCurves(ByteAddressBuffer effects, float3 c)
         return c;
     }
     float3 hsv = RgbToHsv(c);
-    hsv.x = frac(hsv.x + saturate(FxSampleCurve(effects, 4, hsv.x)) - 0.5f);
-    hsv.y *= saturate(FxSampleCurve(effects, 5, hsv.x)) * 2.0f;
-    hsv.y *= saturate(FxSampleCurve(effects, 6, hsv.y)) * 2.0f;
-    hsv.y *= saturate(FxSampleCurve(effects, 7, dot(c, REC709_LUMA))) * 2.0f;
+    hsv.x = frac(hsv.x + FxSampleCurve(effects, 4, hsv.x) - 0.5f);
+    hsv.y *= FxSampleCurve(effects, 5, hsv.x) * 2.0f;
+    hsv.y *= FxSampleCurve(effects, 6, hsv.y) * 2.0f;
+    hsv.y *= FxSampleCurve(effects, 7, dot(c, REC709_LUMA)) * 2.0f;
     hsv.y = saturate(hsv.y);
     return HsvToRgb(hsv);
 }

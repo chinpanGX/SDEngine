@@ -66,19 +66,31 @@ namespace
         lgg.gain[0] = 1.15f;
         lgg.gain[2] = 0.85f;
 
+        // Lift で負になる値がある。負の値は、大きさをべき乗して、符号を戻す。
+        auto& lgg_negative = add("Lift Gamma Gain with negative lift", ColorGradingEffect::LIFT_GAMMA_GAIN);
+        lgg_negative.lift[0] = -0.1f;
+        lgg_negative.lift[1] = -0.05f;
+        lgg_negative.lift[2] = -0.2f;
+        lgg_negative.inv_gamma[0] = 0.7f;
+        lgg_negative.inv_gamma[1] = 1.4f;
+        lgg_negative.inv_gamma[2] = 0.5f;
+
         auto& smh = add("Shadows Midtones Highlights", ColorGradingEffect::SHADOWS_MIDTONES_HIGHLIGHTS);
         smh.smh_shadows[0] = 1.3f;
         smh.smh_midtones[1] = 0.8f;
         smh.smh_highlights[2] = 1.2f;
 
-        // shadows と highlights の範囲が重なる。重なる所では、midtones の重みが負になる。
+        // highlights の範囲（0 から 0.3）が、shadows の範囲（0.4 から 0.8）より暗い側にある。輝度が 0.3 から 0.4 では
+        // 両方の重みが 1 で、midtones の重みが -1 になる。
         auto& smh_overlap =
             add("Shadows Midtones Highlights with overlapping ranges", ColorGradingEffect::SHADOWS_MIDTONES_HIGHLIGHTS);
         smh_overlap.smh_shadows[0] = 1.3f;
         smh_overlap.smh_midtones[1] = 0.8f;
         smh_overlap.smh_highlights[2] = 1.2f;
-        smh_overlap.smh_limits[1] = 0.6f;
-        smh_overlap.smh_limits[2] = 0.3f;
+        smh_overlap.smh_limits[0] = 0.4f;
+        smh_overlap.smh_limits[1] = 0.8f;
+        smh_overlap.smh_limits[2] = 0.0f;
+        smh_overlap.smh_limits[3] = 0.3f;
 
         // 範囲の上限と下限が同じ。重みが、その輝度で 0 と 1 に切り替わる。
         auto& smh_step =
@@ -103,6 +115,13 @@ namespace
         SetRow(hsv, 5, AnimationCurve({{0.0f, 0.5f, 0, 0}, {0.3f, 0.7f, 0, 0}, {1.0f, 0.5f, 0, 0}}));
         SetRow(hsv, 6, AnimationCurve({{0.0f, 0.5f, 0, 0}, {1.0f, 0.4f, 0, 0}}));
         SetRow(hsv, 7, AnimationCurve({{0.0f, 0.5f, 0, 0}, {0.5f, 0.65f, 0, 0}, {1.0f, 0.5f, 0, 0}}));
+
+        // カーブの値が 0 から 1 の外に出る。値は、収めずにそのまま使う。
+        auto& hsv_wide = add("HSV curves outside 0 to 1", ColorGradingEffect::HSV_CURVES);
+        SetRow(hsv_wide, 4, AnimationCurve({{0.0f, 0.5f, 0, 0}, {0.5f, 1.2f, 0, 0}, {1.0f, 0.5f, 0, 0}}));
+        SetRow(hsv_wide, 5, AnimationCurve({{0.0f, 0.5f, 0, 0}, {0.3f, 1.3f, 0, 0}, {1.0f, 0.5f, 0, 0}}));
+        SetRow(hsv_wide, 6, AnimationCurve({{0.0f, 0.5f, 0, 0}, {1.0f, -0.1f, 0, 0}}));
+        SetRow(hsv_wide, 7, AnimationCurve({{0.0f, -0.2f, 0, 0}, {0.3f, 0.5f, 0, 0}, {1.0f, 0.5f, 0, 0}}));
 
         auto& yrgb = add("YRGB curves", ColorGradingEffect::YRGB_CURVES);
         SetRow(yrgb, 0, AnimationCurve({{0.0f, 0.05f, 1, 1}, {1.0f, 0.95f, 1, 1}}));

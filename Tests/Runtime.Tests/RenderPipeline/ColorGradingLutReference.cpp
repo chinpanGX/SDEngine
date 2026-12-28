@@ -464,7 +464,8 @@ namespace SDEngine::Tests
         }
 
         // 輝度で 3 つの領域の重みを作り、領域ごとの色を掛ける。shadows と highlights の重みは、それぞれの範囲の
-        // 滑らかな段で独立に求める。midtones は、1 から両方を引いた残り（範囲が重なると負になるが、そのまま使う）。
+        // 滑らかな段で独立に求める。midtones は、1 から両方を引いた残り。
+        // highlights の範囲が shadows の範囲より暗い側にあると負になるが、負のまま使う。
         Float3 ShadowsMidtonesHighlights(const ColorGradingParameters& p, Float3 c)
         {
             const float luma = Luma(c);
@@ -482,11 +483,12 @@ namespace SDEngine::Tests
             return {v[0], v[1], v[2]};
         }
 
-        // 出典: OpenColorIO v2.4.2（BSD-3-Clause）の ASC CDL（クランプなし）。負の値は、べき乗せずに通す。
+        // 出典: OpenColorIO v2.4.2（BSD-3-Clause）の ASC CDL の slope、offset、power。
+        // 負の値は、大きさをべき乗して、符号を戻す（このエンジンの形）。
         float SlopeOffsetPower(float value, float slope, float offset, float power)
         {
             const float v = value * slope + offset;
-            return v < 0.0f ? v : std::pow(v, power);
+            return std::copysign(std::pow(std::abs(v), power), v);
         }
 
         Float3 ApplyTone(const ColorGradingParameters& p, Float3 c)
@@ -514,7 +516,7 @@ namespace SDEngine::Tests
             return c;
         }
 
-        // カーブの読み方（0.5 が無変化、彩度は 2 倍まで）の出典: 上の PostProcessing v1 の ColorGrading.cginc。
+        // カーブの読み方（0.5 が無変化、1 で彩度が 2 倍）の出典: 上の PostProcessing v1 の ColorGrading.cginc。
         // 上から順に当て、次のカーブは、動かしたあとの色相と彩度で引く。
         Float3 ApplyHsvCurves(const ColorGradingParameters& p, Float3 c)
         {
@@ -524,11 +526,11 @@ namespace SDEngine::Tests
             }
             const float luma = Luma(c);
             Float3 hsv = RgbToHsv(c);
-            hsv.x += Saturate(SampleCurve(p, 4, hsv.x)) - 0.5f;
+            hsv.x += SampleCurve(p, 4, hsv.x) - 0.5f;
             hsv.x -= std::floor(hsv.x);
-            hsv.y *= Saturate(SampleCurve(p, 5, hsv.x)) * 2.0f;
-            hsv.y *= Saturate(SampleCurve(p, 6, hsv.y)) * 2.0f;
-            hsv.y *= Saturate(SampleCurve(p, 7, luma)) * 2.0f;
+            hsv.y *= SampleCurve(p, 5, hsv.x) * 2.0f;
+            hsv.y *= SampleCurve(p, 6, hsv.y) * 2.0f;
+            hsv.y *= SampleCurve(p, 7, luma) * 2.0f;
             hsv.y = Saturate(hsv.y);
             return HsvToRgb(hsv);
         }
