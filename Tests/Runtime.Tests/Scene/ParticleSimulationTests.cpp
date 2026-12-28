@@ -70,6 +70,7 @@ namespace
     [[nodiscard]] ParticleSystem MakePrewarmSystem(const PrewarmCase& value)
     {
         ParticleSystem system;
+        system.shape_enabled = false;
         system.prewarm = true;
         system.duration = value.duration;
         system.looping = value.looping;
@@ -79,10 +80,18 @@ namespace
         return system;
     }
 
+    // どの粒も、位置 0 から +Z へ出す。
+    [[nodiscard]] SimulationRun MakePointRun()
+    {
+        SimulationRun run;
+        run.system.shape_enabled = false;
+        return run;
+    }
+
     // Rate では出さず、Burst だけで出す。初速は 0。
     [[nodiscard]] SimulationRun MakeBurstRun(std::vector<SDEngine::Scene::ParticleBurst> bursts, float lifetime)
     {
-        SimulationRun run;
+        SimulationRun run = MakePointRun();
         run.system.rate_over_time = MakeConstant(0.0f);
         run.system.start_speed = MakeConstant(0.0f);
         run.system.start_lifetime = MakeConstant(lifetime);
@@ -138,7 +147,7 @@ namespace
 
 TEST_CASE("ParticleSimulation: the count settles")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.Start();
     run.Advance(0.02f, 500);
     size_t max = 0;
@@ -155,7 +164,7 @@ TEST_CASE("ParticleSimulation: the count settles")
 
 TEST_CASE("ParticleSimulation: the maximum keeps the oldest")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.max_particles = 20;
     run.Start();
     REQUIRE(run.Advance(0.02f, 200) == 20);
@@ -169,7 +178,7 @@ TEST_CASE("ParticleSimulation: the maximum keeps the oldest")
 
 TEST_CASE("ParticleSimulation: the maximum changes while playing")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.start_lifetime = MakeConstant(10.0f);
     run.system.max_particles = 20;
     run.Start();
@@ -190,7 +199,7 @@ TEST_CASE("ParticleSimulation: the maximum changes while playing")
 
 TEST_CASE("ParticleSimulation: a particle that dies within the update")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.start_lifetime = MakeConstant(0.25f);
     run.system.max_particles = 3;
     run.Start();
@@ -203,7 +212,7 @@ TEST_CASE("ParticleSimulation: a particle that dies within the update")
 
 TEST_CASE("ParticleSimulation: not looping stops at the duration")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.looping = false;
     run.system.duration = 1.0f;
     run.system.start_lifetime = MakeConstant(2.0f);
@@ -235,7 +244,7 @@ TEST_CASE("ParticleSimulation: not looping with a zero rate")
     CHECK(burst.Advance(2.0f) == 5);
     CHECK_FALSE(burst.simulation.IsEmitting());
 
-    SimulationRun rate;
+    SimulationRun rate = MakePointRun();
     rate.system.looping = false;
     rate.system.duration = 1.0f;
     rate.Start();
@@ -247,7 +256,7 @@ TEST_CASE("ParticleSimulation: not looping with a zero rate")
 
 TEST_CASE("ParticleSimulation: restart waits for the start delay again")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.start_delay = MakeConstant(0.5f);
     run.Start();
     const size_t first = run.Advance(0.02f, 50);
@@ -277,7 +286,7 @@ TEST_CASE("ParticleSimulation: invalid numbers use the default")
         const auto pick = [is_nan](const ParticleLimit& limit) {
             return is_nan ? std::numeric_limits<float>::quiet_NaN() : limit.default_value;
         };
-        SimulationRun run;
+        SimulationRun run = MakePointRun();
         run.system.duration = pick(PARTICLE_DURATION);
         run.system.start_delay = MakeConstant(pick(PARTICLE_START_DELAY));
         run.system.start_lifetime = MakeConstant(pick(PARTICLE_START_LIFETIME));
@@ -298,7 +307,7 @@ TEST_CASE("ParticleSimulation: invalid numbers use the default")
     CheckSameFiniteParticles(make(true), make(false));
 
     const auto make_gravity = [](float modifier) {
-        SimulationRun run;
+        SimulationRun run = MakePointRun();
         run.system.gravity_modifier = MakeConstant(modifier);
         run.step.gravity = {0.0f, GRAVITY, 0.0f};
         run.Start();
@@ -311,9 +320,9 @@ TEST_CASE("ParticleSimulation: invalid numbers use the default")
 
 TEST_CASE("ParticleSimulation: speed is applied by the caller")
 {
-    SimulationRun fast;
+    SimulationRun fast = MakePointRun();
     fast.system.simulation_speed = 2.0f;
-    SimulationRun normal;
+    SimulationRun normal = MakePointRun();
     fast.Start();
     normal.Start();
     const size_t count = fast.Advance(0.04f, 50);
@@ -325,7 +334,7 @@ TEST_CASE("ParticleSimulation: speed is applied by the caller")
 
 TEST_CASE("ParticleSimulation: stop, restart, clear and emit")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.bursts = {MakeBurst(0.5f, 5.0f)};
     run.Start();
     CHECK(run.Advance(0.02f, 50) == 14);
@@ -351,7 +360,7 @@ TEST_CASE("ParticleSimulation: stop, restart, clear and emit")
 
 TEST_CASE("ParticleSimulation: emission disabled")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.emission_enabled = false;
     run.system.max_particles = 20;
     run.system.bursts = {MakeBurst(0.5f, 5.0f)};
@@ -410,7 +419,7 @@ TEST_CASE("ParticleSimulation: prewarm count")
         CAPTURE(value.duration);
         CAPTURE(value.lifetime);
         CAPTURE(value.rate);
-        SimulationRun run;
+        SimulationRun run = MakePointRun();
         run.system = MakePrewarmSystem(value);
         run.Start();
         const int count = static_cast<int>(run.simulation.GetParticles().size());
@@ -426,7 +435,7 @@ TEST_CASE("ParticleSimulation: prewarm ages")
         CAPTURE(value.duration);
         CAPTURE(value.lifetime);
         CAPTURE(value.rate);
-        SimulationRun run;
+        SimulationRun run = MakePointRun();
         run.system = MakePrewarmSystem(value);
         run.Start();
         const auto particles = run.simulation.GetParticles();
@@ -464,7 +473,7 @@ TEST_CASE("ParticleSimulation: prewarm with a remainder")
 
 TEST_CASE("ParticleSimulation: prewarm applies gravity")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.prewarm = true;
     run.system.start_speed = MakeConstant(0.0f);
     run.system.gravity_modifier = MakeConstant(1.0f);
@@ -480,7 +489,7 @@ TEST_CASE("ParticleSimulation: prewarm applies gravity")
 TEST_CASE("ParticleSimulation: the emitter matrix and scales")
 {
     const float half = std::sqrt(0.5f);
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.gravity_modifier = MakeConstant(1.0f);
     run.step.gravity = {0.0f, GRAVITY, 0.0f};
     run.step.emitter = SDEngine::Multiply(SDEngine::MakeRotation({0.0f, half, 0.0f, half}),
@@ -595,7 +604,7 @@ TEST_CASE("ParticleSimulation: a random gravity modifier")
 TEST_CASE("ParticleSimulation: the seed decides the motion")
 {
     const auto simulate = [](uint32_t seed) {
-        SimulationRun run;
+        SimulationRun run = MakePointRun();
         run.system.start_speed = MakeTwoConstants(1.0f, 3.0f);
         run.Start(seed);
         run.Advance(0.02f, 150);
@@ -671,7 +680,7 @@ TEST_CASE("ParticleSimulation: color over lifetime")
 
 TEST_CASE("ParticleSimulation: colors are multiplied in sRGB")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.start_color.max_color = MakeSrgbColor(0.5f, 0.8f, 0.25f, 0.5f);
     run.system.color_over_lifetime = {.max_color = MakeSrgbColor(0.5f, 0.5f, 0.8f, 0.5f)};
     run.system.color_over_lifetime_enabled = true;
@@ -692,7 +701,7 @@ TEST_CASE("ParticleSimulation: start curves use the duration")
 
 TEST_CASE("ParticleSimulation: random values are independent")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.max_particles = 20000;
     run.system.start_size = MakeTwoConstants(1.0f, 3.0f);
     run.system.start_speed = MakeTwoConstants(1.0f, 3.0f);
@@ -730,7 +739,7 @@ TEST_CASE("ParticleSimulation: the frame rate does not change the count")
         for (const int frames_per_second : {30, 60, 144})
         {
             CAPTURE(frames_per_second);
-            SimulationRun run;
+            SimulationRun run = MakePointRun();
             run.system.rate_over_time = rate;
             run.system.start_lifetime = MakeConstant(20.0f);
             run.system.max_particles = 2000;
@@ -747,7 +756,7 @@ TEST_CASE("ParticleSimulation: the frame rate does not change the count")
 
 TEST_CASE("ParticleSimulation: a steady state does not allocate")
 {
-    SimulationRun run;
+    SimulationRun run = MakePointRun();
     run.system.duration = 1.0f;
     run.system.rate_over_time = MakeConstant(1000.0f);
     run.system.start_lifetime = MakeConstant(1.0f);

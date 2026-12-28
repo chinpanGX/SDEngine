@@ -5,6 +5,7 @@
 #include "Core/SrgbConversion.h"
 #include "Scene/Particles/ParticleLimits.h"
 #include "Scene/Particles/ParticleRandom.h"
+#include "Scene/Particles/ParticleShape.h"
 
 namespace SDEngine::Scene
 {
@@ -135,9 +136,9 @@ namespace SDEngine::Scene
             return true;
         }
 
-        // 出る形を足すまでは、位置 0 から +Z へ出す。
-        const Vector3 shape_position;
-        const Vector3 shape_direction{0.0f, 0.0f, 1.0f};
+        // 粒ごとに作るのは、形を変えても、大きさや寿命の乱数が変わらないようにするため。
+        ParticleRandom shape_random(seed, ParticleRandomItem::Shape);
+        const ParticleShapeSample shape = SampleParticleShape(system, shape_random);
         const float speed =
             Evaluate(system.start_speed, progress, seed, ParticleRandomItem::StartSpeed, PARTICLE_START_SPEED);
         // 速度に、エンティティの移動を足さない。
@@ -146,13 +147,13 @@ namespace SDEngine::Scene
         rotation.m[3][1] = 0.0f;
         rotation.m[3][2] = 0.0f;
 
-        Particle particle{.position = ToVector3(TransformPoint({shape_position.x * step.position_scale.x,
-                                                                shape_position.y * step.position_scale.y,
-                                                                shape_position.z * step.position_scale.z},
+        Particle particle{.position = ToVector3(TransformPoint({shape.position.x * step.position_scale.x,
+                                                                shape.position.y * step.position_scale.y,
+                                                                shape.position.z * step.position_scale.z},
                                                                step.emitter)),
-                          .velocity = ToVector3(TransformPoint({shape_direction.x * speed * step.velocity_scale.x,
-                                                                shape_direction.y * speed * step.velocity_scale.y,
-                                                                shape_direction.z * speed * step.velocity_scale.z},
+                          .velocity = ToVector3(TransformPoint({shape.direction.x * speed * step.velocity_scale.x,
+                                                                shape.direction.y * speed * step.velocity_scale.y,
+                                                                shape.direction.z * speed * step.velocity_scale.z},
                                                                rotation)),
                           .age = spawn.age,
                           .lifetime = lifetime,

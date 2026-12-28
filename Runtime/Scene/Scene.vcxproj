@@ -225,6 +225,8 @@
     <ClInclude Include="Particles\ParticleRandom.h" />
     <ClInclude Include="Particles\ParticleEmission.h" />
     <ClCompile Include="Particles\ParticleEmission.cpp" />
+    <ClInclude Include="Particles\ParticleShape.h" />
+    <ClCompile Include="Particles\ParticleShape.cpp" />
     <ClInclude Include="Particles\ParticleSimulation.h" />
     <ClCompile Include="Particles\ParticleSimulation.cpp" />
     <ClInclude Include="Particles\ParticleSystem.h" />
