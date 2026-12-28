@@ -469,11 +469,22 @@ namespace
     // 三角形 1 つに、ボーン 4 本のスキンを付けた埋め込みの glTF。JOINTS_0 は、頂点ごとに違う並びにする。
     constexpr std::array<uint16_t, 12> SKIN_JOINTS = {0, 1, 2, 3, 3, 2, 1, 0, 1, 0, 3, 2};
 
-    // is_sparse_joints が真なら、JOINTS_0 のアクセサに sparse を付ける（番号を読めないファイルの形）。
+    // スキンの値を読めないファイルの形。
+    enum class SkinFault
+    {
+        None,
+        // JOINTS_0 のアクセサに sparse を付ける。
+        SparseJoints,
+        // 読めるプリミティブの後ろに、JOINTS_0 が sparse のプリミティブを足す。
+        SparseJointsInSecondPrimitive,
+        // WEIGHTS_0 を VEC3 にする（4 つの重みを読めない）。
+        Vec3Weights,
+    };
+
     constexpr std::string_view SPARSE_JOINTS =
         R"(,"sparse":{"count":1,"indices":{"bufferView":1,"componentType":5123},"values":{"bufferView":2}})";
 
-    std::string MakeSkinnedTriangleGltf(bool is_sparse_joints = false)
+    std::string MakeSkinnedTriangleGltf(SkinFault fault = SkinFault::None)
     {
         std::vector<uint8_t> buffer(116, 0);
         const std::array<float, 9> positions = {0, 0, 1, 1, 0, 1, 0, 1, 1};
@@ -486,13 +497,22 @@ namespace
         std::memcpy(buffer.data() + 68, weights.data(), sizeof(weights));
         return R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1,2,3,4]}],)"
                R"("nodes":[{"mesh":0,"skin":0},{},{},{},{}],"skins":[{"joints":[1,2,3,4]}],)"
-               R"("meshes":[{"name":"Body","primitives":[{"attributes":{"POSITION":0,"JOINTS_0":2,"WEIGHTS_0":3},"indices":1}]}],)"
+               R"("meshes":[{"name":"Body","primitives":[)" +
+               std::string(fault == SkinFault::SparseJointsInSecondPrimitive
+                               ? R"({"attributes":{"POSITION":0,"JOINTS_0":4,"WEIGHTS_0":3},"indices":1},)"
+                               : "") +
+               R"({"attributes":{"POSITION":0,"JOINTS_0":2,"WEIGHTS_0":3},"indices":1}]}],)"
                R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,1],"max":[1,1,1]},)"
                R"({"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"},)"
                R"({"bufferView":2,"componentType":5123,"count":3,"type":"VEC4")" +
-               std::string(is_sparse_joints ? SPARSE_JOINTS : "") +
+               std::string(fault == SkinFault::SparseJoints || fault == SkinFault::SparseJointsInSecondPrimitive
+                               ? SPARSE_JOINTS
+                               : "") +
                R"(},)"
-               R"({"bufferView":3,"componentType":5126,"count":3,"type":"VEC4"}],)"
+               R"({"bufferView":3,"componentType":5126,"count":3,"type":")" +
+               std::string(fault == SkinFault::Vec3Weights ? "VEC3" : "VEC4") +
+               R"("},)"
+               R"({"bufferView":2,"componentType":5123,"count":3,"type":"VEC4"}],)"
                R"("bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6},)"
                R"({"buffer":0,"byteOffset":44,"byteLength":24},{"buffer":0,"byteOffset":68,"byteLength":48}],)"
                R"("buffers":[{"byteLength":116,"uri":"data:application/octet-stream;base64,)" +
@@ -523,27 +543,40 @@ TEST_CASE("glTF のスキン: JOINTS_0 の 4 つの番号を、頂点ごとに�
     }
 }
 
-TEST_CASE("glTF のスキン: JOINTS_0 が sparse のメッシュは、エラーを 1 回出して、スキニングなしで読む")
+TEST_CASE("glTF のスキン: スキンの値を読めないメッシュは、エラーを 1 回出して、スキニングなしで読む")
 {
-    SDEngine::Tests::TemporaryDirectory directory;
-    const auto path = directory.GetPath() / "sparse_joints.gltf";
-    SDEngine::Tests::WriteTextFile(path, MakeSkinnedTriangleGltf(true));
-    std::vector<std::string> errors;
-    const SDEngine::LogSinkHandle handle = SDEngine::AddLogSink([&](const SDEngine::LogEntry& entry) {
-        if (entry.level == SDEngine::LogLevel::Error)
+    struct Case
+    {
+        SkinFault fault;
+        size_t primitive_count;
+    };
+    for (const Case& test : {Case{SkinFault::SparseJoints, 1}, Case{SkinFault::SparseJointsInSecondPrimitive, 2},
+                             Case{SkinFault::Vec3Weights, 1}})
+    {
+        CAPTURE(static_cast<int>(test.fault));
+        SDEngine::Tests::TemporaryDirectory directory;
+        const auto path = directory.GetPath() / "unreadable_skin.gltf";
+        SDEngine::Tests::WriteTextFile(path, MakeSkinnedTriangleGltf(test.fault));
+        std::vector<std::string> errors;
+        const SDEngine::LogSinkHandle handle = SDEngine::AddLogSink([&](const SDEngine::LogEntry& entry) {
+            if (entry.level == SDEngine::LogLevel::Error)
+            {
+                errors.push_back(entry.message);
+            }
+        });
+        const auto u8 = path.generic_u8string();
+        const auto model = SDEngine::Asset::ImportGltf(std::string(u8.begin(), u8.end()));
+        SDEngine::RemoveLogSink(handle);
+        REQUIRE(model.has_value());
+        REQUIRE(model->meshes.size() == 1);
+        REQUIRE(model->meshes[0].primitives.size() == test.primitive_count);
+        for (const SDEngine::Asset::MeshPrimitive& primitive : model->meshes[0].primitives)
         {
-            errors.push_back(entry.message);
+            CHECK(primitive.vertices.size() == 3);
+            CHECK(primitive.skin_vertices.empty());
         }
-    });
-    const auto u8 = path.generic_u8string();
-    const auto model = SDEngine::Asset::ImportGltf(std::string(u8.begin(), u8.end()));
-    SDEngine::RemoveLogSink(handle);
-    REQUIRE(model.has_value());
-    REQUIRE(model->meshes.size() == 1);
-    REQUIRE(model->meshes[0].primitives.size() == 1);
-    CHECK(model->meshes[0].primitives[0].vertices.size() == 3);
-    CHECK(model->meshes[0].primitives[0].skin_vertices.empty());
-    REQUIRE(errors.size() == 1);
-    CHECK(errors[0].find("sparse_joints.gltf") != std::string::npos);
-    CHECK(errors[0].find("Body") != std::string::npos);
+        REQUIRE(errors.size() == 1);
+        CHECK(errors[0].find("unreadable_skin.gltf") != std::string::npos);
+        CHECK(errors[0].find("Body") != std::string::npos);
+    }
 }

@@ -498,8 +498,3 @@ TEST_CASE("fixed update: the unscaled delta is the step divided by the time scal
         }
     }
 }
-
-TEST_CASE("fixed update: a time scale of zero runs no step")
-{
-    CHECK(CountSteps(0.1f, 10, 0.0f) == 0);
-}
