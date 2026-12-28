@@ -53,6 +53,24 @@ public sealed record ScriptBuildEnvironment(
             Path.Combine(root, "Build", "lib", configuration.ToString(), EngineLibraryName), configuration);
     }
 
+    /// <summary>
+    /// <paramref name="engineLibrary"/> の中から、エンジンの版の印を import させる link.exe の引数を作る。印が無ければ null。
+    /// 印は、エンジンの DLL が export する名前。スクリプトの DLL がこの名前を import していないと、エンジンは DLL を読まない。
+    /// 印を別のファイルに置かないのは、インポートライブラリと印が食い違わないようにするため。
+    /// </summary>
+    public static string? FindEngineAbiLinkOption(string engineLibrary)
+    {
+        if (!File.Exists(engineLibrary))
+        {
+            return null;
+        }
+
+        // インポートライブラリは、シンボルの名前を ASCII のまま持つ。1 バイトを 1 文字として読めば、そのまま探せる。
+        var text = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(engineLibrary));
+        var match = System.Text.RegularExpressions.Regex.Match(text, "__imp_SDEngineAbi_[0-9a-f]{16}");
+        return match.Success ? "/INCLUDE:" + match.Value : null;
+    }
+
     /// <summary>フォルダが、ヘッダと <c>SDEngine.lib</c> を持つ一式かどうか。</summary>
     public static bool IsPackage(string directory) =>
         Directory.Exists(Path.Combine(directory, PackageIncludeFolder))
