@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <string>
 #include <string_view>
@@ -12,8 +14,10 @@
 #include "Asset/Vrm/VrmImporter.h"
 #include "Asset/Vrm/VrmNodeConstraint.h"
 #include "Asset/VrmTestHelpers.h"
+#include "Common/TemporaryDirectory.h"
 #include "Common/TestData.h"
 #include "Core/Log.h"
+#include "Core/StringConversion.h"
 
 namespace
 {
@@ -200,6 +204,11 @@ TEST_CASE("vrm constraint: broken constraints are skipped")
             cases.emplace_back(kind + (" " + value.dump()), Extension({{kind, value}}));
         }
     }
+    // 拡張の値がオブジェクトでない glTF は、cgltf がファイルごと失敗にする。それでも読めることを見る。
+    for (const json& value : std::vector<json>{1, "x", json::array(), nullptr})
+    {
+        cases.emplace_back("extension " + value.dump(), value);
+    }
     cases.emplace_back("no constraint", json{{"specVersion", "1.0"}});
 
     const auto change = [](json base, const char* pointer, json value) {
@@ -247,22 +256,22 @@ TEST_CASE("vrm constraint: broken constraints are skipped")
     }
 }
 
-TEST_CASE("vrm constraint: an extension that is not an object is skipped")
+TEST_CASE("vrm constraint: an extension that is not an object is skipped in a file")
 {
-    // 拡張の値がオブジェクトでない glTF は、cgltf がファイルごと失敗にする。そのため、JSON から直に読む。
-    const std::vector<int32_t> parents = {-1, 0, 0, 0};
-    for (const json& value : std::vector<json>{1, "x", json::array(), nullptr})
-    {
-        CAPTURE(value.dump());
-        json root = MakeVrmJson({{}, {0, {}}, {0, {}}, {0, Rotation(2)}});
-        root["nodes"][1]["extensions"][EXTENSION] = value;
-        const LogCapture log;
-        const auto constraints = SDEngine::Asset::ReadNodeConstraints(root, parents);
-        REQUIRE(constraints.size() == 1);
-        CHECK(constraints[0].node == 3);
-        REQUIRE(log.warnings.size() == 1);
-        CHECK(log.warnings[0].contains("ノード 1 "));
-    }
+    const SDEngine::Tests::TemporaryDirectory directory;
+    json root = MakeVrmJson({{}, {0, {}}, {0, {}}, {0, Rotation(2)}});
+    root["nodes"][1]["extensions"][EXTENSION] = 1;
+    const std::vector<std::byte> glb = BuildGlb(root.dump());
+    const std::filesystem::path file = directory.GetPath() / "broken.vrm";
+    SDEngine::Tests::WriteTextFile(file, std::string_view(reinterpret_cast<const char*>(glb.data()), glb.size()));
+
+    const LogCapture log;
+    const auto vrm = SDEngine::Asset::ImportVrm(SDEngine::ToUtf8(file.wstring()));
+    REQUIRE(vrm.has_value());
+    REQUIRE(vrm->node_constraints.size() == 1);
+    CHECK(vrm->node_constraints[0].node == 3);
+    REQUIRE(log.warnings.size() == 1);
+    CHECK(log.warnings[0].contains("ノード 1 "));
 }
 
 TEST_CASE("vrm constraint: json without usable nodes gives no constraints")

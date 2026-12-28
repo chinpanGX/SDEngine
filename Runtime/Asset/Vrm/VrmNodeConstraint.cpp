@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <format>
 #include <optional>
 #include <string>
@@ -147,6 +148,28 @@ namespace SDEngine::Asset
             LogWarning(std::format("VRM のノード {} の制約は使わない: {}", node, reason));
         }
 
+        // 値がオブジェクトでない制約の拡張がありそうかを、文字の並びだけで見る。
+        // 正しい VRM で、JSON を読み直す時間を払わないため。誤って true を返しても、呼ぶ側が JSON を読んで確かめる。
+        bool MayHaveNonObjectExtension(std::string_view text)
+        {
+            constexpr std::string_view SPACES = " \t\r\n";
+            const std::string key = std::format("\"{}\"", CONSTRAINT_EXTENSION);
+            for (size_t at = text.find(key); at != std::string_view::npos; at = text.find(key, at + 1))
+            {
+                size_t next = text.find_first_not_of(SPACES, at + key.size());
+                if (next == std::string_view::npos || text[next] != ':')
+                {
+                    continue;
+                }
+                next = text.find_first_not_of(SPACES, next + 1);
+                if (next != std::string_view::npos && text[next] != '{')
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // node と、その祖先を動かす制約の番号を足す。owners は、ノードから制約の番号への表（無ければ -1）。
         void AddChainOwners(int32_t node, std::span<const int32_t> parents, std::span<const int32_t> owners,
                             std::vector<uint32_t>& out)
@@ -249,5 +272,85 @@ namespace SDEngine::Asset
             }
         }
         return SortByDependency(constraints, parents);
+    }
+
+    std::optional<std::vector<std::byte>> RemoveNonObjectConstraintExtensions(std::span<const std::byte> glb)
+    {
+        // GLB は、12 バイトのヘッダ（magic、version、全体の長さ）のあとに、JSON のチャンク（長さ、種類、中身）が続く。
+        constexpr size_t TOTAL_LENGTH_OFFSET = 8;
+        constexpr size_t JSON_LENGTH_OFFSET = 12;
+        constexpr size_t JSON_TYPE_OFFSET = 16;
+        constexpr size_t JSON_OFFSET = 20;
+        constexpr uint32_t GLB_MAGIC = 0x46546C67;
+        constexpr uint32_t JSON_CHUNK_TYPE = 0x4E4F534A;
+        constexpr size_t CHUNK_ALIGNMENT = 4;
+
+        const auto read_u32 = [&glb](size_t offset) {
+            uint32_t value = 0;
+            std::memcpy(&value, glb.data() + offset, sizeof(value));
+            return value;
+        };
+        if (glb.size() < JSON_OFFSET || read_u32(0) != GLB_MAGIC || read_u32(JSON_TYPE_OFFSET) != JSON_CHUNK_TYPE)
+        {
+            return std::nullopt;
+        }
+        const size_t json_length = read_u32(JSON_LENGTH_OFFSET);
+        if (json_length > glb.size() - JSON_OFFSET)
+        {
+            return std::nullopt;
+        }
+        const std::string_view text(reinterpret_cast<const char*>(glb.data()) + JSON_OFFSET, json_length);
+        if (!MayHaveNonObjectExtension(text))
+        {
+            return std::nullopt;
+        }
+        nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
+        if (!root.is_object() || !root.contains("nodes") || !root["nodes"].is_array())
+        {
+            return std::nullopt;
+        }
+
+        bool is_changed = false;
+        nlohmann::json& nodes = root["nodes"];
+        for (size_t i = 0; i < nodes.size(); ++i)
+        {
+            nlohmann::json& node = nodes[i];
+            if (!node.is_object() || !node.contains("extensions") || !node["extensions"].is_object())
+            {
+                continue;
+            }
+            nlohmann::json& extensions = node["extensions"];
+            const auto found = extensions.find(CONSTRAINT_EXTENSION);
+            if (found == extensions.end() || found->is_object())
+            {
+                continue;
+            }
+            extensions.erase(found);
+            WarnSkipped(static_cast<uint32_t>(i), std::format("{} がオブジェクトではない", CONSTRAINT_EXTENSION));
+            is_changed = true;
+        }
+        if (!is_changed)
+        {
+            return std::nullopt;
+        }
+
+        // チャンクの長さは 4 の倍数にする。JSON のチャンクは、空白で埋める。
+        std::string json_text = root.dump();
+        json_text.resize((json_text.size() + CHUNK_ALIGNMENT - 1) / CHUNK_ALIGNMENT * CHUNK_ALIGNMENT, ' ');
+        const std::span<const std::byte> rest = glb.subspan(JSON_OFFSET + json_length);
+        std::vector<std::byte> cleaned(JSON_OFFSET + json_text.size() + rest.size());
+        const auto write_u32 = [&cleaned](size_t offset, size_t value) {
+            const auto narrow = static_cast<uint32_t>(value);
+            std::memcpy(cleaned.data() + offset, &narrow, sizeof(narrow));
+        };
+        std::memcpy(cleaned.data(), glb.data(), JSON_OFFSET);
+        write_u32(TOTAL_LENGTH_OFFSET, cleaned.size());
+        write_u32(JSON_LENGTH_OFFSET, json_text.size());
+        std::memcpy(cleaned.data() + JSON_OFFSET, json_text.data(), json_text.size());
+        if (!rest.empty())
+        {
+            std::memcpy(cleaned.data() + JSON_OFFSET + json_text.size(), rest.data(), rest.size());
+        }
+        return cleaned;
     }
 }

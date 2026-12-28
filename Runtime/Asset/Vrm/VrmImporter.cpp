@@ -2,6 +2,9 @@
 
 #include "Asset/Vrm/VrmImporter.h"
 
+#include <fstream>
+#include <optional>
+
 #include "Asset/GltfInternal.h"
 #include "Core/Log.h"
 #include "Core/StringConversion.h"
@@ -165,6 +168,19 @@ namespace SDEngine::Asset
             return result;
         }
 
+        // 読めないときは空を返す。失敗の理由は、あとで cgltf が同じファイルを読むときにログに書く。
+        std::vector<std::byte> ReadFileBytes(const std::filesystem::path& file)
+        {
+            std::ifstream stream(file, std::ios::binary | std::ios::ate);
+            const std::streamsize length = stream.good() ? static_cast<std::streamsize>(stream.tellg()) : 0;
+            std::vector<std::byte> bytes(length > 0 ? static_cast<size_t>(length) : 0);
+            if (!bytes.empty() && !stream.seekg(0).read(reinterpret_cast<char*>(bytes.data()), length))
+            {
+                bytes.clear();
+            }
+            return bytes;
+        }
+
         // 例外は、ここで失敗に変える（bad_alloc は捕まえず、プロセスを終える）。
         Result<VrmModel, VrmImportError> ReadVrmCatching(const cgltf_data& data, const std::filesystem::path& directory)
         {
@@ -191,17 +207,22 @@ namespace SDEngine::Asset
 
     Result<VrmModel, VrmImportError> ImportVrm(std::string_view path)
     {
-        Result<ParsedGltf> parsed = ParseGltfFile(path);
+        const std::filesystem::path file(ToWide(path));
+        // cgltf は渡したバイト列を指し続けるので、cleaned は parsed より長く生かす。
+        const std::optional<std::vector<std::byte>> cleaned = RemoveNonObjectConstraintExtensions(ReadFileBytes(file));
+        Result<ParsedGltf> parsed = cleaned ? ParseGltfMemory(*cleaned) : ParseGltfFile(path);
         if (!parsed)
         {
             return std::unexpected(VrmImportError{parsed.error(), std::format("glTF として読めない: {}", path)});
         }
-        return ReadVrmCatching(parsed->Get(), std::filesystem::path(ToWide(path)).parent_path());
+        return ReadVrmCatching(parsed->Get(), file.parent_path());
     }
 
     Result<VrmModel, VrmImportError> ImportVrmFromMemory(std::span<const std::byte> bytes)
     {
-        Result<ParsedGltf> parsed = ParseGltfMemory(bytes);
+        // cgltf は渡したバイト列を指し続けるので、cleaned は parsed より長く生かす。
+        const std::optional<std::vector<std::byte>> cleaned = RemoveNonObjectConstraintExtensions(bytes);
+        Result<ParsedGltf> parsed = ParseGltfMemory(cleaned ? std::span<const std::byte>(*cleaned) : bytes);
         if (!parsed)
         {
             return std::unexpected(VrmImportError{parsed.error(), "glTF として読めない"});
