@@ -64,6 +64,7 @@ public static class NewAssetTemplates
         var camera = Basic(schema, MainCameraName, MainCameraPosition, Quaternion.Identity);
         new EntityInfoView(camera[0]).Tag = MainCameraTag;
         camera.Add(ComponentData.CreateDefault(schema, "Camera"));
+        camera.Add(ComponentData.CreateDefault(schema, "AudioListener"));
         scene.CreateEntity(EntityId.NewId(), null, int.MaxValue, camera);
 
         var rotation = Quaternion.CreateFromYawPitchRoll(

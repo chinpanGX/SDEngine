@@ -28,10 +28,31 @@ public partial class ProjectPanel : UserControl
         }
     }
 
+    // 複数を選んでいるあいだは、Inspector を変えない。
+    // マウスの左ボタンで選んだときは、ここでは知らせず、ドラッグにならずに離したときに知らせる。
+    // ListBox は押した時点で行を選ぶ。そこで Inspector を替えると、ドラッグの落とし先の欄が消える。
+    private void OnItemSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_mousePressed)
+        {
+            NotifySingleSelection();
+        }
+    }
+
+    private void NotifySingleSelection()
+    {
+        if (DataContext is ProjectViewModel project && ItemList.SelectedItems.Count == 1)
+        {
+            project.SelectItem(ItemList.SelectedItem as AssetItemViewModel);
+        }
+    }
+
     private void OnItemDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (sender is ListBox { SelectedItem: AssetItemViewModel item })
         {
+            // 開く処理の中でダイアログが出ると、離したことが一覧に届かない。
+            _mousePressed = false;
             item.OpenCommand.Execute(null);
         }
     }
@@ -43,6 +64,7 @@ public partial class ProjectPanel : UserControl
     private Point _dragStart;
     private bool _dragCandidate;
     private AssetItemViewModel? _dragItem;
+    private bool _mousePressed;
 
     private void OnItemListKeyDown(object sender, KeyEventArgs e)
     {
@@ -221,6 +243,19 @@ public partial class ProjectPanel : UserControl
         _dragStart = e.GetPosition(null);
         _dragItem = FindDataContext<AssetItemViewModel>(e.OriginalSource);
         _dragCandidate = _dragItem is { IsRenaming: false };
+        // 行を押したときだけ、ListBox がマウスを捕まえる。行の無い所では、一覧の外で離したことが届かない。
+        _mousePressed = _dragItem is not null;
+    }
+
+    // 選択が変わっていなくても知らせる。エンティティを選んだあとは、一覧の選択が残ったまま Inspector から外れているため。
+    // 行の無い所のクリックでは知らせない。
+    private void OnListMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_mousePressed && _dragItem is not null)
+        {
+            NotifySingleSelection();
+        }
+        _mousePressed = false;
     }
 
     private void OnListMouseMove(object sender, MouseEventArgs e)
@@ -235,6 +270,8 @@ public partial class ProjectPanel : UserControl
             return;
         }
         _dragCandidate = false;
+        // ドラッグのあいだは、ボタンを離したことが一覧に届かない。
+        _mousePressed = false;
         var items = ItemList.SelectedItems.OfType<AssetItemViewModel>().ToArray();
         if (items.Length > 0)
         {

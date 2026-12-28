@@ -110,10 +110,14 @@ namespace SDEngine::TestScenes
                                            previous >= 1.0f ? 0.0f : previous);
                 }
             }
+            // ワーカーが読み終えた音を受け取る。ヘッドレスの実行は、ファイルの変更を見張らない。
+            this->audio_clip_library->Update({});
             this->system_runner->Run(this->scene, Scene::FrameAdvance{.run_play_only = playing}, delta, input);
         }
         else
         {
+            // ワーカーが読み終えた音を受け取る。ヘッドレスの実行は、ファイルの変更を見張らない。
+            this->audio_clip_library->Update({});
             this->system_runner->Run(this->scene, Scene::FrameAdvance{.run_play_only = playing}, input);
         }
         this->switched_this_frame = this->scene_manager.GetSwitchCount() != switches_before;

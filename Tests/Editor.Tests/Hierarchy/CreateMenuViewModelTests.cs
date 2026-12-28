@@ -32,7 +32,7 @@ public sealed class CreateMenuViewModelTests
     public void MenuHasTheGroupsAndItemsOfUnity()  // 項目
     {
         var (menu, _, _, _) = Make();
-        Assert.Equal(["Create Empty", "3D Object", "Light", "Camera", "Volume", "UI"], menu.Items.Select(item => item.Header));
+        Assert.Equal(["Create Empty", "3D Object", "Light", "Camera", "Volume", "UI", "Audio"], menu.Items.Select(item => item.Header));
         Assert.Equal(["Cube", "Sphere", "Plane"], menu.Items[1].Children.Select(item => item.Header));
         Assert.Equal(["Directional Light", "Point Light", "Spot Light"], menu.Items[2].Children.Select(item => item.Header));
         Assert.Equal(["Global Volume", "Box Volume", "Sphere Volume"], menu.Items[4].Children.Select(item => item.Header));

@@ -22,8 +22,9 @@ namespace
     Vector3 GetShapeSize(const Physics::ShapeDesc& shape)
     {
         DirectX::XMFLOAT3X3 rotation;
-        DirectX::XMStoreFloat3x3(&rotation, DirectX::XMMatrixRotationQuaternion(DirectX::XMVectorSet(
-                                                shape.rotation.x, shape.rotation.y, shape.rotation.z, shape.rotation.w)));
+        DirectX::XMStoreFloat3x3(
+            &rotation, DirectX::XMMatrixRotationQuaternion(DirectX::XMVectorSet(shape.rotation.x, shape.rotation.y,
+                                                                                shape.rotation.z, shape.rotation.w)));
         Vector3 half{shape.radius, shape.radius, shape.radius};
         Vector3 extents{0.0f, shape.half_height, 0.0f};
         if (shape.type == Physics::ShapeType::Box)
@@ -151,8 +152,7 @@ TEST_CASE("physics system: shear uses only the axis lengths")
     const Quaternion& q = shape->rotation;
     CHECK(IsNear(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w, 1.0f, 1.0e-5f));
     DirectX::XMFLOAT3X3 rotation;
-    DirectX::XMStoreFloat3x3(&rotation,
-                             DirectX::XMMatrixRotationQuaternion(DirectX::XMVectorSet(q.x, q.y, q.z, q.w)));
+    DirectX::XMStoreFloat3x3(&rotation, DirectX::XMMatrixRotationQuaternion(DirectX::XMVectorSet(q.x, q.y, q.z, q.w)));
     CHECK(IsNear(Vector3{rotation._11, rotation._12, rotation._13},
                  Vector3{matrix._11 / expected, matrix._12 / expected, matrix._13 / expected}, TOLERANCE));
 

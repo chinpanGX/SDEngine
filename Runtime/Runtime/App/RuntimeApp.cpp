@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 
+#include "Audio/AudioDevice.h"
 #include "Core/Log.h"
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/DebugTools.h"
@@ -18,7 +19,9 @@
 #include "Runtime/App/PlayerInput.h"
 #include "Runtime/App/SceneSource.h"
 #include "Runtime/App/SceneViewTools.h"
+#include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
+#include "Scene/Audio/AudioOutput.h"
 #include "Scene/WorldSwap.h"
 
 namespace SDEngine::App
@@ -112,6 +115,10 @@ namespace SDEngine::App
             if (!connection)
             {
                 return connection.error();
+            }
+            if (ShouldOpenAudioDevice(options))
+            {
+                (*scene)->system_runner->GetAudioOutput().UseDevice(Audio::CreateDefaultAudioDevice());
             }
             auto graphics = GraphicsContext::Create(options, **scene, **connection);
             if (!graphics)

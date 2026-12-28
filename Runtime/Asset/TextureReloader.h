@@ -60,6 +60,13 @@ namespace SDEngine::Asset
             return this->changed_fonts;
         }
 
+        // 直近の Update で変わった音（.wav、.ogg、.mp3、.flac）の GUID。次の Update まで有効。
+        // 入る条件は、フォントと同じ。音のファイルは開かない。読み直しは、受け取った側が行う。
+        [[nodiscard]] std::span<const AssetGuid> GetChangedAudioClips() const noexcept
+        {
+            return this->changed_audio_clips;
+        }
+
         // 指紋が前回と同じで飛ばした回数（テスト用）。
         [[nodiscard]] uint32_t GetSkippedCount() const noexcept
         {
@@ -85,6 +92,7 @@ namespace SDEngine::Asset
         std::vector<ReloadedTexture> reloaded;
         std::vector<Retry> retries;
         std::vector<AssetGuid> changed_fonts;
+        std::vector<AssetGuid> changed_audio_clips;
         uint32_t skipped_count = 0;
     };
 }

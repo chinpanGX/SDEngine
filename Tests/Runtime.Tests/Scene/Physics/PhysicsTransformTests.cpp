@@ -31,8 +31,8 @@ namespace
     Vector3 TransformPoint(const Vector3& point, const DirectX::XMMATRIX& matrix)
     {
         DirectX::XMFLOAT3 stored;
-        DirectX::XMStoreFloat3(&stored, DirectX::XMVector3Transform(
-                                            DirectX::XMVectorSet(point.x, point.y, point.z, 0.0f), matrix));
+        DirectX::XMStoreFloat3(
+            &stored, DirectX::XMVector3Transform(DirectX::XMVectorSet(point.x, point.y, point.z, 0.0f), matrix));
         return {stored.x, stored.y, stored.z};
     }
 }
@@ -69,8 +69,8 @@ TEST_CASE("physics system: a body under a parent falls to the same place")
     PhysicsTestScene test;
     const Entity parent = test.Create("Parent", {3.0f, 2.0f, -1.0f}, parent_rotation, {2.0f, 2.0f, 2.0f});
     const DirectX::XMFLOAT4X4 parent_matrix = test.WorldMatrix(parent);
-    const Vector3 local = TransformPoint({0.0f, 5.0f, 0.0f},
-                                         DirectX::XMMatrixInverse(nullptr, DirectX::XMLoadFloat4x4(&parent_matrix)));
+    const Vector3 local =
+        TransformPoint({0.0f, 5.0f, 0.0f}, DirectX::XMMatrixInverse(nullptr, DirectX::XMLoadFloat4x4(&parent_matrix)));
     const Entity child = test.CreateChild(parent, "Child", local);
     BoxCollider collider;
     collider.size = {0.5f, 0.5f, 0.5f};
@@ -109,12 +109,12 @@ TEST_CASE("physics system: a mirrored parent keeps the pose")
         const DirectX::XMFLOAT4X4 matrix = test.WorldMatrix(child);
         const Physics::BodyPose pose = test.GetWorld().GetBodyPose(test.Body(child));
         DirectX::XMFLOAT3X3 rotation;
-        DirectX::XMStoreFloat3x3(&rotation, DirectX::XMMatrixRotationQuaternion(DirectX::XMQuaternionNormalize(
-                                                DirectX::XMVectorSet(pose.rotation.x, pose.rotation.y, pose.rotation.z,
-                                                                     pose.rotation.w))));
+        DirectX::XMStoreFloat3x3(
+            &rotation, DirectX::XMMatrixRotationQuaternion(DirectX::XMQuaternionNormalize(
+                           DirectX::XMVectorSet(pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w))));
         // 親が X を鏡写しにしているので、行列の X の軸だけが、体の X の軸の逆を向く。
-        CHECK(IsNear(Vector3{matrix._11, matrix._12, matrix._13},
-                     Vector3{-rotation._11, -rotation._12, -rotation._13}, TOLERANCE));
+        CHECK(IsNear(Vector3{matrix._11, matrix._12, matrix._13}, Vector3{-rotation._11, -rotation._12, -rotation._13},
+                     TOLERANCE));
         CHECK(IsNear(Vector3{matrix._21, matrix._22, matrix._23}, Vector3{rotation._21, rotation._22, rotation._23},
                      TOLERANCE));
         CHECK(IsNear(Vector3{matrix._31, matrix._32, matrix._33}, Vector3{rotation._31, rotation._32, rotation._33},

@@ -129,8 +129,12 @@ TEST_CASE("physics system: only the frozen axes stop")
         test.Step(10);
         const Transform& transform = box.Read<Transform>();
         const Vector3 turned = GetRotationVector(transform.local_rotation);
-        const float values[6] = {transform.local_position.x, transform.local_position.y, transform.local_position.z,
-                                 turned.x,                   turned.y,                   turned.z};
+        const float values[6] = {transform.local_position.x,
+                                 transform.local_position.y,
+                                 transform.local_position.z,
+                                 turned.x,
+                                 turned.y,
+                                 turned.z};
         for (int axis = 0; axis < 6; ++axis)
         {
             CAPTURE(axis);
@@ -791,8 +795,8 @@ TEST_CASE("physics system: steady steps do not allocate")
     {
         for (int column = 0; column < 10; ++column)
         {
-            boxes.push_back(test.AddBox("Box", {static_cast<float>(column) * 1.5f - 6.75f,
-                                                 0.5f + static_cast<float>(row) * 1.01f, 0.0f}));
+            boxes.push_back(test.AddBox(
+                "Box", {static_cast<float>(column) * 1.5f - 6.75f, 0.5f + static_cast<float>(row) * 1.01f, 0.0f}));
         }
     }
     const Entity parent = test.Create("Parent", {0.0f, 0.0f, 5.0f}, AxisAngle({0.0f, 1.0f, 0.0f}, 30.0f));

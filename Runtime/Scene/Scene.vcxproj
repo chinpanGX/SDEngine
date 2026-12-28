@@ -180,6 +180,21 @@
     <ClInclude Include="Vrm\VrmSkinBinder.h" />
     <ClInclude Include="Animation\ClipSampler.h" />
     <ClInclude Include="Animation\AnimationProvider.h" />
+    <ClInclude Include="Audio\AudioClipProvider.h" />
+    <ClCompile Include="Audio\AudioClipProvider.cpp" />
+    <ClInclude Include="Audio\AudioGain.h" />
+    <ClCompile Include="Audio\AudioGain.cpp" />
+    <ClInclude Include="Audio\AudioListener.h" />
+    <ClCompile Include="Audio\AudioListener.cpp" />
+    <ClInclude Include="Audio\AudioOutput.h" />
+    <ClCompile Include="Audio\AudioOutput.cpp" />
+    <ClInclude Include="Audio\AudioScene.h" />
+    <ClCompile Include="Audio\AudioScene.cpp" />
+    <ClCompile Include="Audio\AudioPlayback.cpp" />
+    <ClInclude Include="Audio\AudioSource.h" />
+    <ClCompile Include="Audio\AudioSource.cpp" />
+    <ClInclude Include="Audio\AudioSystem.h" />
+    <ClCompile Include="Audio\AudioSystem.cpp" />
     <ClInclude Include="Animator.h" />
     <ClInclude Include="AnimatorPlaybackState.h" />
     <ClInclude Include="AnimatorSystem.h" />
@@ -264,6 +279,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\Audio\Audio.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Physics\Physics.vcxproj" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -47,6 +47,8 @@ namespace SDEngine::TestScenes
         this->extract.models = &*this->library;
         this->font_library.emplace(this->registry, this->project_root);
         this->extract.fonts = &*this->font_library;
+        this->audio_clip_library.emplace(this->registry, this->project_root);
+        Scene::SetAudioClipProvider(&*this->audio_clip_library);
         this->animation_library.emplace(this->registry, this->project_root);
         Scene::SetAnimationProvider(&*this->animation_library);
         this->physics_materials.emplace(this->registry, this->project_root);

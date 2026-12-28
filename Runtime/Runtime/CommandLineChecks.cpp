@@ -204,6 +204,11 @@ namespace SDEngine
         }
     }
 
+    bool ShouldOpenAudioDevice(const CommandLineOptions& options)
+    {
+        return !options.null_render && !options.capture_lockstep && !options.test_mode;
+    }
+
     Result<void, std::string> CheckCombinations(ParseState& state)
     {
         // 誤りが 2 つ以上あるときは最初の文だけが出るので、順番を変えない。

@@ -11,6 +11,9 @@ public static class AssetTypeResolver
     public const string Texture2D = "Texture2D";
     public const string Vrm = "VRM";
     public const string AnimationClip = "AnimationClip";
+
+    /// <summary>音のファイル（<c>.wav</c>、<c>.ogg</c>、<c>.mp3</c>、<c>.flac</c>）。</summary>
+    public const string AudioClip = "AudioClip";
     public const string Font = "Font";
     public const string Scene = "Scene";
     public const string Prefab = "Prefab";
@@ -30,8 +33,8 @@ public static class AssetTypeResolver
     /// <see cref="Mesh"/> のほかは、<see cref="ByExtension"/> に拡張子がある。
     /// </summary>
     public static IReadOnlyList<string> KnownTypes { get; } =
-        [Scene, Prefab, VolumeProfile, Material, RenderPipelineAsset, Texture2D, Model, Mesh, Vrm, AnimationClip, Font, Script,
-         AssemblyDefinition, PhysicsMaterial];
+        [Scene, Prefab, VolumeProfile, Material, RenderPipelineAsset, Texture2D, Model, Mesh, Vrm, AnimationClip, AudioClip, Font,
+         Script, AssemblyDefinition, PhysicsMaterial];
 
     private static readonly Dictionary<string, string> ByExtension = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -43,6 +46,10 @@ public static class AssetTypeResolver
         [".dds"] = Texture2D,
         [".vrm"] = Vrm,
         [".vrma"] = AnimationClip,
+        [".wav"] = AudioClip,
+        [".ogg"] = AudioClip,
+        [".mp3"] = AudioClip,
+        [".flac"] = AudioClip,
         [".scene"] = Scene,   // t:Scene に要る対応だけ（シーンの読み書きは別の機能）
         [".mat"] = Material,
         [".renderpipeline"] = RenderPipelineAsset,

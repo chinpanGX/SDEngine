@@ -99,6 +99,10 @@ namespace SDEngine::Scene
 
         context.scene_manager = this->scene_manager;
         fixed_context.scene_manager = this->scene_manager;
+        context.is_step = advance.is_step;
+        fixed_context.is_step = advance.is_step;
+        context.audio_output = &this->audio_output;
+        fixed_context.audio_output = &this->audio_output;
 
         this->RunStage(FrameTiming::Initialization, context, advance.run_play_only);
         // 刻まないフレームでは、待っているタスクも再開しない（再生していないときに、物理の続きを動かさない）。
@@ -118,6 +122,11 @@ namespace SDEngine::Scene
     void SystemRunner::SetSceneManager(SceneManager* manager) noexcept
     {
         this->scene_manager = manager;
+    }
+
+    AudioOutput& SystemRunner::GetAudioOutput() noexcept
+    {
+        return this->audio_output;
     }
 
     std::array<std::vector<std::string>, FRAME_TIMING_COUNT> SystemRunner::GetExecutionOrder() const

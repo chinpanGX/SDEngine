@@ -221,6 +221,9 @@ namespace SDEngine
     [[nodiscard]] Result<void, std::string> ApplyVariantSetting(CommandLineOptions& options, std::string_view setting,
                                                                 std::string_view value);
 
+    // 音の装置を使う実行か。自動の検査（--null-render、--capture-lockstep、--test-mode）では、音を出さない。
+    [[nodiscard]] bool ShouldOpenAudioDevice(const CommandLineOptions& options);
+
     // arguments は、プログラム名を除いた引数。失敗の理由（日本語）を返す。
     [[nodiscard]] Result<CommandLineOptions, std::string> ParseCommandLine(std::span<const std::string_view> arguments);
 }

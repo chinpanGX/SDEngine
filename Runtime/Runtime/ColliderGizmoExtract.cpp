@@ -5,7 +5,6 @@
 
 #include <DirectXMath.h>
 
-#include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/LocalToWorld.h"
 #include "Scene/Physics/BoxCollider.h"
@@ -18,25 +17,6 @@ namespace SDEngine
 {
     namespace
     {
-        // 自分と、親のどれもがアクティブか。親が非アクティブなら、物理も子の Collider を使わない。
-        bool IsActiveInHierarchy(Scene::Scene& scene, Scene::Entity entity)
-        {
-            std::optional<Scene::Entity> current = entity;
-            while (current)
-            {
-                if (current->Has<Scene::EntityInfo>() && !current->Read<Scene::EntityInfo>().is_active)
-                {
-                    return false;
-                }
-                if (!current->Has<Scene::Parent>())
-                {
-                    break;
-                }
-                current = scene.FindEntity(current->Read<Scene::Parent>().parent);
-            }
-            return true;
-        }
-
         template <typename Collider>
         void AppendCollider(Scene::Entity entity, const DirectX::XMFLOAT4X4& world,
                             std::vector<RenderPipeline::ColliderGizmoInput>& out)
@@ -93,7 +73,8 @@ namespace SDEngine
         for (const Guid& guid : selection)
         {
             const std::optional<Scene::Entity> entity = scene.FindEntity(guid);
-            if (!entity || !IsActiveInHierarchy(scene, *entity))
+            // 親が非アクティブなら、物理も子の Collider を使わない。
+            if (!entity || !Scene::IsActiveInHierarchy(scene, *entity))
             {
                 continue;
             }

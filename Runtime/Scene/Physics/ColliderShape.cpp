@@ -23,8 +23,7 @@ namespace SDEngine::Scene
 
         [[nodiscard]] bool IsFinite(const Quaternion& value)
         {
-            return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z) &&
-                   std::isfinite(value.w);
+            return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z) && std::isfinite(value.w);
         }
 
         [[nodiscard]] bool IsFinite(const DirectX::XMFLOAT4X4& matrix)
@@ -87,9 +86,8 @@ namespace SDEngine::Scene
             // 長さ 0 の軸は、向きが決まらない。残りの軸に垂直な向きで代える。
             const bool has_x = frame.scale.x > 0.0f;
             XMVECTOR axis_x = has_x ? DirectX::XMVectorScale(row_x, 1.0f / frame.scale.x) : DirectX::XMVectorZero();
-            XMVECTOR axis_y =
-                DirectX::XMVectorSubtract(row_y, DirectX::XMVectorScale(axis_x, DirectX::XMVectorGetX(
-                                                                                    DirectX::XMVector3Dot(row_y, axis_x))));
+            XMVECTOR axis_y = DirectX::XMVectorSubtract(
+                row_y, DirectX::XMVectorScale(axis_x, DirectX::XMVectorGetX(DirectX::XMVector3Dot(row_y, axis_x))));
             const float length_y = DirectX::XMVectorGetX(DirectX::XMVector3Length(axis_y));
             const bool has_y = length_y > frame.scale.y * 1.0e-6f && length_y > 0.0f;
             if (has_y)
@@ -116,7 +114,8 @@ namespace SDEngine::Scene
             rotation.r[1] = axis_y;
             rotation.r[2] = axis_z;
             DirectX::XMFLOAT4 stored;
-            DirectX::XMStoreFloat4(&stored, DirectX::XMQuaternionNormalize(DirectX::XMQuaternionRotationMatrix(rotation)));
+            DirectX::XMStoreFloat4(&stored,
+                                   DirectX::XMQuaternionNormalize(DirectX::XMQuaternionRotationMatrix(rotation)));
             frame.rotation = {stored.x, stored.y, stored.z, stored.w};
 
             frame.position = ToVector3(DirectX::XMVector3Transform(
@@ -199,8 +198,8 @@ namespace SDEngine::Scene
         {
             axis_scale = frame.scale.x;
             radius_scale = std::max(frame.scale.y, frame.scale.z);
-            to_axis = DirectX::XMQuaternionRotationAxis(DirectX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f),
-                                                        -DirectX::XM_PIDIV2);
+            to_axis =
+                DirectX::XMQuaternionRotationAxis(DirectX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), -DirectX::XM_PIDIV2);
         }
         else if (collider.direction == CapsuleDirection::ZAxis)
         {
@@ -217,10 +216,9 @@ namespace SDEngine::Scene
         shape.half_height = std::max(0.0f, collider.height * axis_scale * 0.5f - shape.radius);
         shape.position = frame.position;
         DirectX::XMFLOAT4 stored;
-        DirectX::XMStoreFloat4(
-            &stored, DirectX::XMQuaternionNormalize(DirectX::XMQuaternionMultiply(
-                         to_axis, DirectX::XMVectorSet(frame.rotation.x, frame.rotation.y, frame.rotation.z,
-                                                       frame.rotation.w))));
+        DirectX::XMStoreFloat4(&stored, DirectX::XMQuaternionNormalize(DirectX::XMQuaternionMultiply(
+                                            to_axis, DirectX::XMVectorSet(frame.rotation.x, frame.rotation.y,
+                                                                          frame.rotation.z, frame.rotation.w))));
         shape.rotation = {stored.x, stored.y, stored.z, stored.w};
         if (!std::isfinite(shape.radius) || !std::isfinite(shape.half_height) || !IsFinite(shape.rotation))
         {

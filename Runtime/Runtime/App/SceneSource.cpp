@@ -112,6 +112,8 @@ namespace SDEngine::App
             }
             scene.asset_registry.Scan(*scene.project_directory, asset_folders);
             scene.font_library.emplace(scene.asset_registry, *scene.project_directory);
+            scene.audio_clip_library.emplace(scene.asset_registry, *scene.project_directory);
+            Scene::SetAudioClipProvider(&*scene.audio_clip_library);
             LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
                                 scene.project_directory->generic_string()));
             scene.physics_materials =
