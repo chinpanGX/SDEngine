@@ -198,7 +198,7 @@ namespace SDEngine::Scene
 
     bool UiLayoutSystem::CollectNodes(Scene& scene, Entity canvas_entity)
     {
-        // 1 つのエンティティに 2 つあれば、Horizontal を使う。
+        // 1 つのエンティティに 2 つ以上あれば、有効なもののうち、Horizontal、Vertical、Grid の順で先のものを使う。
         const auto read_parts = [](UiLayoutNode& node) {
             const Entity entity = node.entity;
             if (entity.Has<HorizontalLayoutGroup>() && entity.Read<HorizontalLayoutGroup>().enabled)
@@ -211,6 +211,12 @@ namespace SDEngine::Scene
                 node.group = entity.Read<VerticalLayoutGroup>();
                 node.has_group = node.has_rect;
                 node.is_group_vertical = true;
+            }
+            else if (entity.Has<GridLayoutGroup>() && entity.Read<GridLayoutGroup>().enabled)
+            {
+                node.grid = entity.Read<GridLayoutGroup>();
+                node.has_group = node.has_rect;
+                node.is_group_grid = true;
             }
             if (entity.Has<LayoutElement>())
             {

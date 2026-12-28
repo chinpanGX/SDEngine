@@ -1,5 +1,5 @@
 {
-  "schemaHash": "165ecfa3e02edeea",
+  "schemaHash": "1be2ace040ae013d",
   "builtinAssets": {
     "assets": [
       {
@@ -433,6 +433,102 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "EntityInfo"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingLeft"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingRight"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingTop"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "paddingBottom"
+        },
+        {
+          "default": [
+            100.0,
+            100.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "cellSize"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "spacing"
+        },
+        {
+          "default": "UpperLeft",
+          "enum": "GridCorner",
+          "ftype": "enum",
+          "meta": {},
+          "name": "startCorner"
+        },
+        {
+          "default": "Horizontal",
+          "enum": "GridAxis",
+          "ftype": "enum",
+          "meta": {},
+          "name": "startAxis"
+        },
+        {
+          "default": "UpperLeft",
+          "enum": "LayoutChildAlignment",
+          "ftype": "enum",
+          "meta": {},
+          "name": "childAlignment"
+        },
+        {
+          "default": "Flexible",
+          "enum": "GridConstraint",
+          "ftype": "enum",
+          "meta": {},
+          "name": "constraint"
+        },
+        {
+          "default": 2,
+          "ftype": "int",
+          "meta": {},
+          "name": "constraintCount",
+          "visibleIf": {
+            "field": "constraint",
+            "op": "!=",
+            "value": "Flexible"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "GridLayoutGroup"
     },
     {
       "category": "UI",
@@ -2288,6 +2384,57 @@
         },
         {
           "name": "Scale",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "GridAxis",
+      "values": [
+        {
+          "name": "Horizontal",
+          "value": 0
+        },
+        {
+          "name": "Vertical",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "GridConstraint",
+      "values": [
+        {
+          "name": "Flexible",
+          "value": 0
+        },
+        {
+          "name": "FixedColumnCount",
+          "value": 1
+        },
+        {
+          "name": "FixedRowCount",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "GridCorner",
+      "values": [
+        {
+          "name": "UpperLeft",
+          "value": 0
+        },
+        {
+          "name": "UpperRight",
+          "value": 1
+        },
+        {
+          "name": "LowerLeft",
+          "value": 2
+        },
+        {
+          "name": "LowerRight",
           "value": 3
         }
       ]

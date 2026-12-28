@@ -33,11 +33,14 @@ namespace SDEngine::Scene
         // 子を並べる Layout Group がある。根の Canvas のほかは、Rect Transform の無いものを除く。
         bool has_group = false;
         bool is_group_vertical = false;
+        // Layout Group が Grid。このときは group の代わりに grid を使う。
+        bool is_group_grid = false;
         // 親の Layout Group が並べる子。
         bool is_layout_child = false;
         bool has_element = false;
         // 計算の途中でコンポーネントを足しても参照が切れないように、写しを持つ。
         LinearLayoutGroupSettings group;
+        GridLayoutGroup grid;
         LayoutElement element;
         // UiDrivenAnchors を入れたあとの写し。
         RectTransform value;

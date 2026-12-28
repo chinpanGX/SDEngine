@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Scene/UI/GridLayoutMath.h"
 #include "Scene/UI/Image.h"
 #include "Scene/UI/Text.h"
 #include "Scene/UI/UiContentProvider.h"
@@ -141,6 +142,55 @@ namespace SDEngine::Scene
                     UiAxisChild{node.sizes[static_cast<size_t>(axis)], AxisOf(node.value.size_delta, axis)});
             }
         }
+
+        UiAxisSizes SumGridAxis(const UiLayoutNode& node, uint32_t child_count, int32_t axis) noexcept
+        {
+            UiAxisSizes total = axis == 0 ? SumGridWidth(node.grid, child_count)
+                                          : SumGridHeight(node.grid, child_count, node.rect.size.x);
+            // Unity は、負の合計を 0 として使う。
+            total.min = std::max(total.min, 0.0f);
+            total.preferred = std::max(total.preferred, 0.0f);
+            return total;
+        }
+
+        // 1 つの軸で、親の左上から数えた置き場所を、子の四角と位置に直す。
+        void PlaceChild(UiLayoutNode& node, const UiRect& parent_rect, int32_t axis,
+                        const UiAxisPlacement& placement) noexcept
+        {
+            const float parent_min = AxisOf(parent_rect.min, axis);
+            const float parent_size = AxisOf(parent_rect.size, axis);
+            const float pivot = AxisOf(node.value.pivot, axis);
+            // Y は上向きが正なので、上の端から引く。
+            AxisOf(node.position, axis) =
+                axis == 0 ? parent_min + placement.offset + placement.size * pivot
+                          : parent_min + parent_size - placement.offset - placement.size * (1.0f - pivot);
+            AxisOf(node.rect.size, axis) = placement.size;
+            AxisOf(node.rect.min, axis) = -pivot * placement.size;
+        }
+
+        // indices は、grid の並べる子。
+        void PlaceGridChildren(std::span<UiLayoutNode> nodes, const UiLayoutNode& parent, int32_t axis,
+                               std::span<const uint32_t> indices) noexcept
+        {
+            const Vector2 cell_size{Finite(parent.grid.cell_size.x), Finite(parent.grid.cell_size.y)};
+            if (axis == 0)
+            {
+                // 列の数は親の高さでも変わるので、ここでは幅だけを決める。X の位置は、Y の段で入れ直す。
+                for (const uint32_t index : indices)
+                {
+                    PlaceChild(nodes[index], parent.rect, 0, {0.0f, cell_size.x});
+                }
+                return;
+            }
+            const GridCells cells =
+                ComputeGridCells(parent.grid, static_cast<uint32_t>(indices.size()), parent.rect.size);
+            for (uint32_t i = 0; i < cells.child_count; ++i)
+            {
+                const Vector2 offset = GetGridCellOffset(parent.grid, cells, i);
+                PlaceChild(nodes[indices[i]], parent.rect, 0, {offset.x, cell_size.x});
+                PlaceChild(nodes[indices[i]], parent.rect, 1, {offset.y, cell_size.y});
+            }
+        }
     }
 
     void UiLayoutScratch::Reserve(uint32_t count)
@@ -160,7 +210,9 @@ namespace SDEngine::Scene
             if (node.has_group)
             {
                 CollectLayoutChildren(nodes, index, axis, scratch);
-                node.group_totals[slot] = SumLinearAxis(MakeRule(node, axis), scratch.children);
+                node.group_totals[slot] = node.is_group_grid
+                                              ? SumGridAxis(node, static_cast<uint32_t>(scratch.indices.size()), axis)
+                                              : SumLinearAxis(MakeRule(node, axis), scratch.children);
             }
             // Text を測るのは重いので、親が Control Child Size で大きさを使う軸だけにする。
             if (node.is_layout_child && MakeRule(nodes[node.parent], axis).control_size)
@@ -200,22 +252,17 @@ namespace SDEngine::Scene
             }
 
             CollectLayoutChildren(nodes, index, axis, scratch);
+            if (parent.is_group_grid)
+            {
+                PlaceGridChildren(nodes, parent, axis, scratch.indices);
+                continue;
+            }
             scratch.placements.resize(scratch.children.size());
             PlaceLinearAxis(MakeRule(parent, axis), parent.group_totals[static_cast<size_t>(axis)],
                             AxisOf(parent.rect.size, axis), scratch.children, scratch.placements);
-            const float parent_min = AxisOf(parent.rect.min, axis);
-            const float parent_size = AxisOf(parent.rect.size, axis);
             for (size_t i = 0; i < scratch.indices.size(); ++i)
             {
-                UiLayoutNode& node = nodes[scratch.indices[i]];
-                const UiAxisPlacement& placement = scratch.placements[i];
-                const float pivot = AxisOf(node.value.pivot, axis);
-                // 置き場所は左上から数える。Y は上向きが正なので、上の端から引く。
-                AxisOf(node.position, axis) =
-                    axis == 0 ? parent_min + placement.offset + placement.size * pivot
-                              : parent_min + parent_size - placement.offset - placement.size * (1.0f - pivot);
-                AxisOf(node.rect.size, axis) = placement.size;
-                AxisOf(node.rect.min, axis) = -pivot * placement.size;
+                PlaceChild(nodes[scratch.indices[i]], parent.rect, axis, scratch.placements[i]);
             }
         }
     }

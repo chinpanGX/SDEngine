@@ -117,6 +117,7 @@
     <ClCompile Include="UI\UiLayoutSystem.cpp" />
     <ClCompile Include="UI\LayoutGroup.cpp" />
     <ClCompile Include="UI\LayoutElement.cpp" />
+    <ClCompile Include="UI\GridLayoutMath.cpp" />
     <ClCompile Include="UI\LayoutGroupMath.cpp" />
     <ClCompile Include="UI\UiContentProvider.cpp" />
     <ClCompile Include="UI\UiLayoutStages.cpp" />
@@ -211,6 +212,7 @@
     <ClInclude Include="UI\UiLayoutSystem.h" />
     <ClInclude Include="UI\LayoutGroup.h" />
     <ClInclude Include="UI\LayoutElement.h" />
+    <ClInclude Include="UI\GridLayoutMath.h" />
     <ClInclude Include="UI\LayoutGroupMath.h" />
     <ClInclude Include="UI\UiContentProvider.h" />
     <ClInclude Include="UI\UiLayoutStages.h" />

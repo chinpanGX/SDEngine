@@ -388,6 +388,7 @@
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
     <ClCompile Include="Scene\CameraBrainTests.cpp" />
     <ClCompile Include="Scene\UiLayoutTests.cpp" />
+    <ClCompile Include="Scene\UiGridLayoutTests.cpp" />
     <ClCompile Include="Scene\UiLayoutGroupTests.cpp" />
     <ClCompile Include="Scene\UiButtonTests.cpp" />
     <ClCompile Include="Scene\UiSliderTests.cpp" />
