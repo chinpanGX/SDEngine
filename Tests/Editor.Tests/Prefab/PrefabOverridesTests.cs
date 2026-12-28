@@ -181,6 +181,14 @@ public sealed class PrefabOverridesTests
             ("m_Amount", "{scalar: x}"),
             ("m_Amount", "{foo: 1}"),
             ("m_Amount", "{scalar: 1"),
+            // 字句の誤りは、構文の誤りとは別の例外になる。
+            ("m_Amount", "{scalar: @x}"),
+            ("m_Amount", "{scalar: \"1}"),
+            // 値の全体は、1 行の 1 つの {...}。ランタイムと同じ値だけを当てる。
+            ("m_Amount", "{scalar: 1,\n minScalar: 2}"),
+            ("m_Amount", "{scalar: 1} x"),
+            ("m_Amount", "{scalar: 1}}"),
+            ("m_Amount", "scalar: 1"),
             ("m_Ramp", nineKeys["yaml"]!.GetValue<string>()),
             // 中の 1 つだけの上書きは、当てない。
             ("m_Amount.scalar", "9"),

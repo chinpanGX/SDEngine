@@ -154,6 +154,13 @@ TEST_CASE("Prefab: a broken value is not applied")
         {VALUES_FILE_ID, "m_Amount", "{scalar: x}"},
         {VALUES_FILE_ID, "m_Amount", "{foo: 1}"},
         {VALUES_FILE_ID, "m_Amount", "{scalar: 1"},
+        {VALUES_FILE_ID, "m_Amount", "{scalar: @x}"},
+        {VALUES_FILE_ID, "m_Amount", "{scalar: \"1}"},
+        // 値の全体は、1 行の 1 つの {...}。エディタと同じ値だけを当てる。
+        {VALUES_FILE_ID, "m_Amount", "{scalar: 1,\n minScalar: 2}"},
+        {VALUES_FILE_ID, "m_Amount", "{scalar: 1} x"},
+        {VALUES_FILE_ID, "m_Amount", "{scalar: 1}}"},
+        {VALUES_FILE_ID, "m_Amount", "scalar: 1"},
         {VALUES_FILE_ID, "m_Ramp", nine_keys.at("yaml").get<std::string>()},
         // 中の 1 つだけの上書きは、当てない。
         {VALUES_FILE_ID, "m_Amount.scalar", "9"},
