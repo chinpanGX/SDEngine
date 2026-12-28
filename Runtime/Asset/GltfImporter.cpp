@@ -127,14 +127,16 @@ namespace SDEngine::Asset
 
         // JOINTS_0 / WEIGHTS_0 を skin_vertices に読む。重みの和が 1 でない頂点は、和で割って 1 にする（和が 0 なら
         // 先頭のボーンに 1）。どちらかが無い、または頂点の数が合わないときは、スキニングしない（空のまま）。
-        void ReadSkinVertices(const cgltf_primitive& source, size_t vertex_count, MeshPrimitive& primitive)
+        // 値を読めないとき（sparse のアクセサなど）は、空のままにして偽を返す。
+        [[nodiscard]] bool ReadSkinVertices(const cgltf_primitive& source, size_t vertex_count,
+                                            MeshPrimitive& primitive)
         {
             const cgltf_accessor* joints = FindAttribute(source, cgltf_attribute_type_joints);
             const cgltf_accessor* weights = FindAttribute(source, cgltf_attribute_type_weights);
             if (joints == nullptr || weights == nullptr || joints->count != vertex_count ||
                 weights->count != vertex_count)
             {
-                return;
+                return true;
             }
             std::vector<cgltf_uint> joint_values(vertex_count * 4);
             std::vector<float> weight_values(vertex_count * 4);
@@ -142,9 +144,16 @@ namespace SDEngine::Asset
             // VEC4 の JOINTS_0 に使うと、2 番目以降の番号が欠ける。そのため、要素ごとに 4 成分を読む。
             for (size_t i = 0; i < vertex_count; ++i)
             {
-                cgltf_accessor_read_uint(joints, i, joint_values.data() + i * 4, 4);
+                if (!cgltf_accessor_read_uint(joints, i, joint_values.data() + i * 4, 4))
+                {
+                    return false;
+                }
             }
-            cgltf_accessor_unpack_floats(weights, weight_values.data(), weight_values.size());
+            if (cgltf_accessor_unpack_floats(weights, weight_values.data(), weight_values.size()) !=
+                weight_values.size())
+            {
+                return false;
+            }
             primitive.skin_vertices.resize(vertex_count);
             for (size_t i = 0; i < vertex_count; ++i)
             {
@@ -168,9 +177,12 @@ namespace SDEngine::Asset
                     vertex.weights[0] = 1;
                 }
             }
+            return true;
         }
 
-        bool ReadPrimitive(const cgltf_primitive& source, const cgltf_data& data, MeshPrimitive& primitive)
+        // is_skin_readable には、スキンの値を読めなかったときだけ偽を書く。
+        bool ReadPrimitive(const cgltf_primitive& source, const cgltf_data& data, MeshPrimitive& primitive,
+                           bool& is_skin_readable)
         {
             if (source.type != cgltf_primitive_type_triangles)
             {
@@ -228,7 +240,10 @@ namespace SDEngine::Asset
             {
                 std::swap(primitive.indices[i + 1], primitive.indices[i + 2]);
             }
-            ReadSkinVertices(source, vertex_count, primitive);
+            if (!ReadSkinVertices(source, vertex_count, primitive))
+            {
+                is_skin_readable = false;
+            }
             if (normal_values.empty())
             {
                 GenerateNormals(primitive);
@@ -376,7 +391,8 @@ namespace SDEngine::Asset
         return parsed;
     }
 
-    ModelData BuildModelData(const cgltf_data& data, const std::filesystem::path& directory)
+    ModelData BuildModelData(const cgltf_data& data, const std::filesystem::path& directory,
+                             std::string_view source_name)
     {
         ModelData model;
         model.textures.reserve(data.images_count);
@@ -394,13 +410,25 @@ namespace SDEngine::Asset
         {
             const cgltf_mesh& mesh = data.meshes[i];
             model.meshes[i].name = NameOf(mesh.name);
+            bool is_skin_readable = true;
             for (cgltf_size j = 0; j < mesh.primitives_count; ++j)
             {
                 MeshPrimitive primitive;
-                if (ReadPrimitive(mesh.primitives[j], data, primitive))
+                if (ReadPrimitive(mesh.primitives[j], data, primitive, is_skin_readable))
                 {
                     model.meshes[i].primitives.push_back(std::move(primitive));
                 }
+            }
+            if (!is_skin_readable)
+            {
+                // 一部のプリミティブだけにスキンが残ると、同じメッシュの中で動く所と動かない所ができる。
+                for (MeshPrimitive& primitive : model.meshes[i].primitives)
+                {
+                    primitive.skin_vertices.clear();
+                }
+                LogError(std::format("glTF のスキンの値（JOINTS_0 / "
+                                     "WEIGHTS_0）を読めないので、スキニングしない（メッシュ {} \"{}\"）: {}",
+                                     i, model.meshes[i].name, source_name));
             }
         }
         model.nodes.reserve(data.nodes_count);
@@ -440,6 +468,6 @@ namespace SDEngine::Asset
         {
             return std::unexpected(parsed.error());
         }
-        return BuildModelData(parsed->Get(), std::filesystem::path(ToWide(path)).parent_path());
+        return BuildModelData(parsed->Get(), std::filesystem::path(ToWide(path)).parent_path(), path);
     }
 }

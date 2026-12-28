@@ -96,8 +96,12 @@ namespace SDEngine::Scene
 
         SystemContext context{
             scene, time, advance.run_play_only, play_input, &this->fixed_step_clock, &this->physics_settings};
+        // 1 刻みにかかる実時間は、刻みの時間を Time Scale で割った値。Time Scale が 0 のフレームは刻まないので、
+        // 値は使われない。0 で割らないように、0 を入れる。
+        const float time_scale = this->game_clock.GetTimeScale();
+        const float unscaled_step_seconds = time_scale > 0.0f ? step_seconds / time_scale : 0.0f;
         SystemContext fixed_context{scene,
-                                    FrameTime{step_seconds, time.frame_index},
+                                    FrameTime{step_seconds, time.frame_index, unscaled_step_seconds},
                                     advance.run_play_only,
                                     play_input,
                                     &this->fixed_step_clock,
