@@ -10,7 +10,24 @@ DirectX 12 と C++23 のレンダラーと、Unity 風の WPF のシーンエデ
 
 ソースコードは、[MIT License](LICENSE)。ここでのソースコードは、`Runtime/`、`Editor/`、`Tests/`、`Tools/` のスクリプト、`docs/` のこと。
 
-**MIT License は、`Samples/Demo/Assets/` と `External/` には適用しない。** `Samples/Demo/Assets/` の資材は、下の表のライセンスに従う。`External/` のライブラリは、それぞれのライセンスに従う。`Tools/AssetConvert/source/` の BVH も、資材と同じ扱い（CC BY-NC 4.0）。
+**これらのフォルダには、第三者が作ったものも入っている。MIT License は、次の表のものには適用しない。** 表のものは、それぞれのライセンスに従う。
+
+| 場所 | 中身 | ライセンス |
+|---|---|---|
+| `Samples/Demo/Assets/` | 資材 | 下の「資材のクレジットとライセンス」の表 |
+| `External/` | ライブラリ（submodule） | それぞれのライブラリのライセンス |
+| `Runtime/Shaders/` のうち、第三者の資料から作ったシェーダー | `PbrNeutral.hlsli`（Khronos PBR Neutral）など | シェーダーごとに違う（Apache-2.0、BSD 3-Clause、MIT）。一覧は [Tools/ThirdPartyNotices.json](Tools/ThirdPartyNotices.json) の `assets` |
+| `Runtime/Shaders/PostProcess/` の `ColorGrading.hlsli`、`ColorGradingLut.hlsl`、`Tonemapping.hlsli`、`Bloom.hlsl`、`Uber.hlsl`、`Final.hlsl`、`FinalCommon.hlsli`、`Sampling.hlsli`、`DepthOfFieldGaussian.hlsl`、`DepthOfFieldBokeh.hlsl`、`MotionBlur.hlsl`、`PaniniProjection.h`、`LensDistortion.hlsli`、`ScreenSpaceLensFlare.hlsl`。`Runtime/Shaders/` の `ClusteredLighting.hlsli`、`ShadowCaster.hlsl`。`Runtime/RenderPipeline/` の `PostProcess/ColorGradingParameters.h`、`PostProcess/ColorGradingParameters.cpp`、`PostProcess/PostProcessEffects.h`、`PostProcess/PostProcessEffects.cpp`、`PostProcess/DepthOfFieldPasses.cpp`、`PostProcess/BloomPass.cpp`、`PunctualLights.h`、`PunctualLights.cpp`、`Shadows/ShadowConstants.h`、`Volume/VolumeManager.h`、`Volume/VolumeManager.cpp`。`Runtime/Scene/UI/` の `GridLayoutMath`、`LayoutGroupMath`、`ScrollMath`（どれも `.h` と `.cpp`）。`Tests/Runtime.Tests/RenderPipeline/ColorGradingLutReference.cpp` | URP か uGUI を出典にした実装と、出典を確かめている実装。書き直し中 | MIT の対象外として扱う（URP と uGUI は Unity Companion License） |
+| `Runtime/Resources/Fonts/NotoSansJP-Regular.ttf`、`Editor/Editor/Fonts/NotoSansJP-*.ttf` | フォント Noto Sans JP | [SIL Open Font License 1.1](Runtime/Resources/Fonts/NotoSansJP-OFL.txt) |
+| `Editor/Editor/Fonts/MaterialSymbolsOutlined.ttf` | フォント Material Symbols Outlined | [Apache-2.0](Editor/Editor/Fonts/MaterialSymbols-LICENSE.txt) |
+| `Tools/MarkdownViewer/assets/vendor/` | highlight.js、Mermaid、KaTeX（配布されたままのファイル） | highlight.js は [BSD 3-Clause](Tools/MarkdownViewer/assets/vendor/highlight/LICENSE)、Mermaid は [MIT](Tools/MarkdownViewer/assets/vendor/mermaid/LICENSE)（[含まれるもの](Tools/MarkdownViewer/assets/vendor/mermaid/THIRD_PARTY_NOTICES)）、KaTeX は [MIT](Tools/MarkdownViewer/assets/vendor/katex/LICENSE) |
+| `Tools/ThirdPartyLicenses/` | 第三者のライセンスの原文 | それぞれの著作権者のもの |
+| `Tools/AssetConvert/source/` | 歩行のモーションの元の BVH | [CC BY-NC 4.0](Tools/AssetConvert/source/LICENSE.txt)（非営利に限る） |
+| `Tests/Data/KayKit/`、`Tests/Data/Placement/` | テスト用のモデル（KayKit Medieval Hexagon Pack） | [CC0](Tests/Data/KayKit/LICENSE) |
+| `Tests/Data/Flip/expected.json` | NVIDIA FLIP のテストの期待値 | BSD 3-Clause |
+| `Tests/Data/urp_reference.json` | Unity の URP の Volume オーバーライドの名前と、実行順を写したテスト用の値 | Unity Companion License |
+
+ソースに取り入れた第三者のコード（シェーダーなど）の出典とライセンスは、[Tools/ThirdPartyNotices.json](Tools/ThirdPartyNotices.json) を見る。原文は `Tools/ThirdPartyLicenses/` にある。`Samples/Demo/Assets/` の外の資材（フォント、テストのデータ）の台帳は、[Samples/Demo/Assets/LICENSES.json](Samples/Demo/Assets/LICENSES.json)。
 
 ## 資材のクレジットとライセンス
 
