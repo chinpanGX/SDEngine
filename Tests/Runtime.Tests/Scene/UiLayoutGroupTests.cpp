@@ -22,6 +22,7 @@
 #include "Scene/SystemSchedule.h"
 #include "Scene/Transform.h"
 #include "Scene/UI/Canvas.h"
+#include "Scene/UI/ContentSizeFitter.h"
 #include "Scene/UI/Image.h"
 #include "Scene/UI/LayoutElement.h"
 #include "Scene/UI/LayoutGroup.h"
@@ -975,4 +976,155 @@ TEST_CASE("ui components: layout group and element round trip")
     CHECK(loaded_element.preferred_height == element.preferred_height);
     CHECK(loaded_element.flexible_width == element.flexible_width);
     CHECK(loaded_element.flexible_height == element.flexible_height);
+}
+
+// 並べる部品が決めた値の印と、Inspector に出す値。
+namespace
+{
+    using SDEngine::Scene::ContentFitMode;
+    using SDEngine::Scene::ContentSizeFitter;
+    using SDEngine::Scene::GridLayoutGroup;
+    using SDEngine::Scene::UiDrivenFlags;
+
+    constexpr UiDrivenFlags DRIVEN_POSITION = UiDrivenFlags::PositionX | UiDrivenFlags::PositionY;
+
+    void CheckVector(const Vector2& actual, const Vector2& expected)
+    {
+        CHECK(actual.x == doctest::Approx(expected.x).epsilon(RECT_TOLERANCE));
+        CHECK(actual.y == doctest::Approx(expected.y).epsilon(RECT_TOLERANCE));
+    }
+
+    // 既定の親（400 × 200、Padding は左 10、右 20、上 30、下 40）の縦の Layout Group と、50 × 20 の子 A。
+    struct DrivenPair
+    {
+        Entity parent;
+        Entity child;
+    };
+
+    DrivenPair MakeDrivenPair(GroupFixture& fixture, bool control_width)
+    {
+        LinearLayoutGroupSettings settings = DefaultSettings(LayoutChildAlignment::UpperLeft);
+        settings.child_control_width = control_width;
+        settings.child_force_expand_width = control_width;
+        const Entity canvas = fixture.MakeCanvas();
+        const Entity parent = fixture.MakeRect(canvas, {400.0f, 200.0f});
+        SetGroup<VerticalLayoutGroup>(parent, settings);
+        return {parent, fixture.MakeRect(parent, {50.0f, 20.0f})};
+    }
+
+    // 親いっぱいに伸びて、左右を 20 ずつ空ける要素。
+    Entity MakeStretched(GroupFixture& fixture, Entity parent)
+    {
+        Entity entity = fixture.Make(parent);
+        entity.Add(RectTransform{.anchor_min = {0.0f, 0.0f}, .anchor_max = {1.0f, 1.0f}, .size_delta = {-40.0f, 0.0f}});
+        return entity;
+    }
+}
+
+TEST_CASE("ui layout group: driven flags")
+{
+    GroupFixture fixture;
+    const DrivenPair pair = MakeDrivenPair(fixture, true);
+    Entity ignored = fixture.MakeRect(pair.parent, {50.0f, 20.0f});
+    ignored.Add(LayoutElement{.ignore_layout = true});
+    const Entity grid = fixture.MakeRect(pair.parent, {300.0f, 100.0f});
+    Entity grid_entity = grid;
+    grid_entity.Add(GridLayoutGroup{});
+    const Entity cell = fixture.MakeRect(grid, {10.0f, 10.0f});
+    // 高さだけを合わせる。親の縦の Layout Group は、高さを決めない。
+    Entity fitted = fixture.MakeElement(pair.parent, {80.0f, 20.0f});
+    fitted.Get<RectTransform>().size_delta = {50.0f, 20.0f};
+
+    fixture.Update();
+    CHECK(pair.child.Read<UiLayoutResult>().driven == (DRIVEN_POSITION | UiDrivenFlags::Width));
+    CHECK(cell.Read<UiLayoutResult>().driven == (DRIVEN_POSITION | UiDrivenFlags::Width | UiDrivenFlags::Height));
+    CHECK(ignored.Read<UiLayoutResult>().driven == UiDrivenFlags::None);
+    CHECK(pair.parent.Read<UiLayoutResult>().driven == UiDrivenFlags::None);
+    CHECK(fitted.Read<UiLayoutResult>().driven == (DRIVEN_POSITION | UiDrivenFlags::Width));
+
+    // 合わせた高さが今と同じなので、四角は変わらず、印だけが変わる。
+    const uint64_t layout_id = fitted.Read<UiLayoutResult>().layout_id;
+    fitted.Add(ContentSizeFitter{.vertical_fit = ContentFitMode::PreferredSize});
+    fixture.Update();
+    CHECK(fitted.Read<UiLayoutResult>().driven == (DRIVEN_POSITION | UiDrivenFlags::Width | UiDrivenFlags::Height));
+    CHECK(fitted.Read<UiLayoutResult>().layout_id == layout_id);
+}
+
+TEST_CASE("ui layout group: driven values")
+{
+    SUBCASE("position only")
+    {
+        GroupFixture fixture;
+        DrivenPair pair = MakeDrivenPair(fixture, false);
+        pair.child.Get<RectTransform>().anchored_position = {7.0f, 9.0f};
+        fixture.Update();
+        const UiLayoutResult first = pair.child.Read<UiLayoutResult>();
+        CheckVector(first.driven_anchored_position, {35.0f, -40.0f});
+        CheckVector(first.driven_size_delta, {50.0f, 20.0f});
+        CheckVector(first.parent_size, {400.0f, 200.0f});
+
+        // 保存した位置は、並べる計算に使わない。四角が同じなので、番号も同じ。
+        pair.child.Get<RectTransform>().anchored_position = {70.0f, 90.0f};
+        fixture.Update();
+        CheckVector(pair.child.Read<UiLayoutResult>().driven_anchored_position, {35.0f, -40.0f});
+        CHECK(pair.child.Read<UiLayoutResult>().layout_id == first.layout_id);
+    }
+    SUBCASE("position and width")
+    {
+        GroupFixture fixture;
+        const DrivenPair pair = MakeDrivenPair(fixture, true);
+        fixture.Update();
+        CheckVector(pair.child.Read<UiLayoutResult>().driven_anchored_position, {195.0f, -40.0f});
+        CheckVector(pair.child.Read<UiLayoutResult>().driven_size_delta, {370.0f, 20.0f});
+    }
+    SUBCASE("fitted width under stretched anchors")
+    {
+        GroupFixture fixture;
+        const Entity parent = fixture.MakeRect(fixture.MakeCanvas(), {200.0f, 100.0f});
+        Entity child = fixture.Make(parent);
+        child.Add(RectTransform{.anchor_min = {0.0f, 0.5f},
+                                .anchor_max = {1.0f, 0.5f},
+                                .anchored_position = {0.0f, 3.0f},
+                                .size_delta = {0.0f, 30.0f}});
+        child.Add(LayoutElement{.preferred_width = 120.0f});
+        child.Add(ContentSizeFitter{.horizontal_fit = ContentFitMode::PreferredSize});
+        fixture.Update();
+        const UiLayoutResult& result = child.Read<UiLayoutResult>();
+        CHECK(result.driven == UiDrivenFlags::Width);
+        CheckVector(result.driven_size_delta, {-80.0f, 30.0f});
+        CheckVector(result.driven_anchored_position, {0.0f, 3.0f});
+    }
+}
+
+TEST_CASE("ui layout group: driven parent size")
+{
+    SUBCASE("driven width reaches the grandchild")
+    {
+        GroupFixture fixture;
+        const DrivenPair pair = MakeDrivenPair(fixture, true);
+        const Entity stretched = MakeStretched(fixture, pair.child);
+        const Entity inner = fixture.MakeRect(stretched, {100.0f, 100.0f});
+        fixture.Update();
+
+        const UiLayoutResult& first = stretched.Read<UiLayoutResult>();
+        CHECK(first.driven == UiDrivenFlags::None);
+        CHECK(first.is_parent_size_driven);
+        CheckVector(first.parent_size, {370.0f, 20.0f});
+        CheckVector(first.driven_anchored_position, {0.0f, 0.0f});
+        CheckVector(first.driven_size_delta, {-40.0f, 0.0f});
+        const UiLayoutResult& second = inner.Read<UiLayoutResult>();
+        CHECK(second.driven == UiDrivenFlags::None);
+        CHECK(second.is_parent_size_driven);
+        CheckVector(second.parent_size, {330.0f, 20.0f});
+        CHECK_FALSE(pair.child.Read<UiLayoutResult>().is_parent_size_driven);
+    }
+    SUBCASE("position only parent does not count")
+    {
+        GroupFixture fixture;
+        const DrivenPair pair = MakeDrivenPair(fixture, false);
+        const Entity stretched = MakeStretched(fixture, pair.child);
+        fixture.Update();
+        CHECK_FALSE(stretched.Read<UiLayoutResult>().is_parent_size_driven);
+        CheckVector(stretched.Read<UiLayoutResult>().parent_size, {50.0f, 20.0f});
+    }
 }

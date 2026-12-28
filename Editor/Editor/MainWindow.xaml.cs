@@ -114,7 +114,7 @@ public partial class MainWindow : Window
             path => assets.Documents.OpenInputManager(assets.FullPath(path)), () => gameView.UiScreenSize,
             path => assets.Documents.OpenPhysicsManager(assets.FullPath(path)),
             path => assets.Documents.OpenPhysicsMaterial(assets.FullPath(path)), assets.LayerNames,
-            path => assets.Documents.OpenEditorBuildSettings(assets.FullPath(path)));
+            path => assets.Documents.OpenEditorBuildSettings(assets.FullPath(path)), _runtime.UiDrivenRects);
         // モデルと Prefab のドロップは、Inspector のあとにつなぐ（ランタイムへの問い合わせの購読の順番を保つ）。
         var modelDrop = assets.Database is { } database && assets.PathOfGuid is { } pathOfGuid
             ? new ModelDropServices(database, pathOfGuid, Scene, Selection, UndoStack, schema, connection, _runtime.Events, WriteWarning)

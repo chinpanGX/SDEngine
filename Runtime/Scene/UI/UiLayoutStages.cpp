@@ -251,12 +251,15 @@ namespace SDEngine::Scene
         {
             PlaceByAnchors(nodes[range.begin], nodes[nodes[range.begin].parent].rect, axis);
         }
+        const UiDrivenFlags position_flag = axis == 0 ? UiDrivenFlags::PositionX : UiDrivenFlags::PositionY;
+        const UiDrivenFlags size_flag = axis == 0 ? UiDrivenFlags::Width : UiDrivenFlags::Height;
         // 前から回ると、親の大きさが子より先に決まる。
         for (uint32_t index = range.begin; index < range.end; ++index)
         {
             UiLayoutNode& parent = nodes[index];
             if (IsFitted(parent, axis))
             {
+                parent.driven |= size_flag;
                 // 位置は、親が先に決めている。大きさだけを変えるので、Pivot は動かない。
                 const float size = GetFittedSize(parent, axis);
                 AxisOf(parent.rect.size, axis) = size;
@@ -272,6 +275,12 @@ namespace SDEngine::Scene
             }
 
             CollectLayoutChildren(nodes, index, axis, scratch);
+            // Grid は、どちらの軸も Cell Size にする。縦と横は、Control Child Size が真の軸だけ、大きさを決める。
+            const bool is_size_driven = parent.is_group_grid || MakeRule(parent, axis).control_size;
+            for (const uint32_t child : scratch.indices)
+            {
+                nodes[child].driven |= is_size_driven ? position_flag | size_flag : position_flag;
+            }
             if (parent.is_group_grid)
             {
                 PlaceGridChildren(nodes, parent, axis, scratch.indices);

@@ -301,6 +301,11 @@ namespace SDEngine::App
         // 同じフレームで新しいエンティティを見られるように、その前に置く。
         scene.scene_holder.Get().FlushEntityCommands(scene.prefab_source, scene.script_source);
         SendPlayValues(context);
+        // 配置を計算したあとなので、同じフレームの値になる。停止中も送る。
+        if (auto& sender = context.debug.ui_driven_rect_sender)
+        {
+            sender->Update(FrameClock::now(), scene.scene_holder.Get(), GetRenderExtractContext().selection);
+        }
         // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く。
         // Game View は、上書きする前に抽出したメインカメラで描く。
         SceneViewTools& tools = context.view_tools;

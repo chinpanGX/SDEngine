@@ -83,6 +83,42 @@ namespace SDEngine::Scene
             return !entity.Has<EntityInfo>() || entity.Read<EntityInfo>().is_active;
         }
 
+        // Inspector に出す値を書く。値が同じフレームでも毎回書き、layout_id は変えない（描画の入力ではないため）。
+        // 根の Canvas は、親の四角に 0 を渡す。
+        void WriteDrivenValues(const UiLayoutNode& node, const UiRect& parent_rect)
+        {
+            Entity entity = node.entity;
+            // 保存した値。node.value は、アンカーを差し替えたあとの写しなので使わない。
+            const RectTransform saved = entity.Has<RectTransform>() ? entity.Read<RectTransform>() : RectTransform{};
+            UiLayoutResult& result = entity.Get<UiLayoutResult>();
+            result.driven = node.driven;
+            result.driven_anchored_position = saved.anchored_position;
+            result.driven_size_delta = saved.size_delta;
+            result.parent_size = parent_rect.size;
+            result.is_parent_size_driven = node.is_parent_size_driven;
+            // 位置が決められる軸は、アンカーを親の左上として測る。Layout Group は、子のアンカーを使わずに置くため。
+            if (HasAny(node.driven, UiDrivenFlags::PositionX))
+            {
+                result.driven_anchored_position.x = node.position.x - parent_rect.min.x;
+                result.driven_size_delta.x = node.rect.size.x;
+            }
+            else if (HasAny(node.driven, UiDrivenFlags::Width))
+            {
+                result.driven_size_delta.x =
+                    node.rect.size.x - parent_rect.size.x * (saved.anchor_max.x - saved.anchor_min.x);
+            }
+            if (HasAny(node.driven, UiDrivenFlags::PositionY))
+            {
+                result.driven_anchored_position.y = node.position.y - (parent_rect.min.y + parent_rect.size.y);
+                result.driven_size_delta.y = node.rect.size.y;
+            }
+            else if (HasAny(node.driven, UiDrivenFlags::Height))
+            {
+                result.driven_size_delta.y =
+                    node.rect.size.y - parent_rect.size.y * (saved.anchor_max.y - saved.anchor_min.y);
+            }
+        }
+
         template <typename Node, typename Make> void PushChildren(Entity entity, std::vector<Node>& stack, Make&& make)
         {
             if (!entity.Has<Children>())
@@ -222,6 +258,8 @@ namespace SDEngine::Scene
 
         this->WriteResult(canvas_entity,
                           LayoutValues{canvas_rect, canvas_world, scale, is_canvas_active && is_canvas_enabled});
+        // 根の Canvas の値は、部品が決めない。前に子だったときの値を残さない。
+        WriteDrivenValues(this->nodes[0], UiRect{});
         SetChildClip(this->nodes[0], false, UiRect{});
         for (uint32_t index = 1; index < range.end; ++index)
         {
@@ -236,11 +274,15 @@ namespace SDEngine::Scene
             const bool has_clip = this->nodes[node.parent].has_child_clip;
             const UiRect clip = this->nodes[node.parent].child_clip;
             SetChildClip(node, has_clip, clip);
+            const UiLayoutNode& parent = this->nodes[node.parent];
+            node.is_parent_size_driven =
+                parent.is_parent_size_driven || HasAny(parent.driven, UiDrivenFlags::Width | UiDrivenFlags::Height);
             if (node.has_rect)
             {
                 // 偽でも配置は書く（Scene View と Inspector が四角を使うため）。
                 this->WriteResult(node.entity, LayoutValues{node.rect, node.world, scale,
                                                             node.is_active && is_canvas_enabled, has_clip, clip});
+                WriteDrivenValues(node, parent.rect);
             }
         }
     }

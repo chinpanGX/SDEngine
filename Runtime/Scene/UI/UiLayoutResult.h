@@ -16,7 +16,34 @@ namespace SDEngine::Scene
         Vector2 size;
     };
 
-    // UiLayoutSystem が求めた UI の配置（ランタイム専用。保存しない、エディタに送らない）。
+    // 並べる部品（親の Layout Group、自分の Content Size Fitter）が決めた値の印。番号はエディタと同じ。
+    enum class UiDrivenFlags : uint32_t
+    {
+        None = 0,
+        PositionX = 1,
+        PositionY = 2,
+        Width = 4,
+        Height = 8,
+    };
+
+    constexpr UiDrivenFlags operator|(UiDrivenFlags left, UiDrivenFlags right) noexcept
+    {
+        return static_cast<UiDrivenFlags>(static_cast<uint32_t>(left) | static_cast<uint32_t>(right));
+    }
+
+    constexpr UiDrivenFlags& operator|=(UiDrivenFlags& left, UiDrivenFlags right) noexcept
+    {
+        left = left | right;
+        return left;
+    }
+
+    constexpr bool HasAny(UiDrivenFlags value, UiDrivenFlags mask) noexcept
+    {
+        return (static_cast<uint32_t>(value) & static_cast<uint32_t>(mask)) != 0;
+    }
+
+    // UiLayoutSystem が求めた UI の配置（ランタイム専用。保存しない）。
+    // エディタには、選んだ要素の driven の値だけを送る。
     // 非アクティブで描かない要素にも付く（Scene View と Inspector が四角を使うため）。
     struct UiLayoutResult
     {
@@ -44,5 +71,16 @@ namespace SDEngine::Scene
         uint64_t layout_id = 0;
         // UiLayoutSystem だけが使う。今回の計算で書いた印。
         bool visited = false;
+
+        // ここから下は、エディタの Inspector とドラッグが使う。描画の入力ではないので、layout_id を変えない。
+        UiDrivenFlags driven = UiDrivenFlags::None;
+        // Rect Transform と同じ形の値。位置が決められる軸は、アンカーを親の左上としたときの値。
+        // 部品が決めない軸は、保存した値。
+        Vector2 driven_anchored_position;
+        Vector2 driven_size_delta;
+        // 親の rect.size。根の Canvas では 0。
+        Vector2 parent_size;
+        // 祖先のどれかの幅か高さを、部品が決めている。
+        bool is_parent_size_driven = false;
     };
 }

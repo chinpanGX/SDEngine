@@ -61,6 +61,10 @@ namespace SDEngine::Scene
         std::array<UiAxisSizes, 2> sizes;
         // 自分の Layout Group の合計。
         std::array<UiAxisSizes, 2> group_totals;
+        // 部品が決めた値の印。値を割り当てた所で付ける。
+        UiDrivenFlags driven = UiDrivenFlags::None;
+        // 祖先のどれかの幅か高さを、部品が決めている。書く段で、親から順に決まる。
+        bool is_parent_size_driven = false;
     };
 
     // nodes の添字の範囲。end は、終わりの次。

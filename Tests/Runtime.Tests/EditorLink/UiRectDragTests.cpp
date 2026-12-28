@@ -3,9 +3,11 @@
 
 #include <doctest/doctest.h>
 
+#include "EditorLink/UiHandles.h"
 #include "EditorLink/UiPicking.h"
 #include "EditorLink/UiRectDrag.h"
 #include "EditorLink/UiSceneFixture.h"
+#include "Scene/UI/LayoutElement.h"
 
 // UI のつまみのドラッグ。ビューの px の動きを板に当て、Rect Transform の値を手で求めた値と比べる。
 namespace
@@ -67,7 +69,7 @@ namespace
         const UiLayoutResult& space = IsAnchor(handle) ? parent_layout : layout;
         const Float2 from_local = ToLocal(space, from);
         const Float2 to_local = ToLocal(space, to);
-        return ApplyUiDrag(start, handle, Float2{to_local.x - from_local.x, to_local.y - from_local.y});
+        return ApplyUiDrag(start, handle, Float2{to_local.x - from_local.x, to_local.y - from_local.y}, layout.driven);
     }
 
     void CheckVector2(const Vector2& actual, const Vector2& expected)
@@ -249,4 +251,117 @@ TEST_CASE("ui drag: zero parent size keeps the anchors finite")
 
     CHECK(result.anchor_min == Vector2{0.5f, 0.5f});
     CHECK(result.anchored_position == Vector2{0.0f, 0.0f});
+}
+
+namespace
+{
+    using SDEngine::EditorLink::HitTestUiHandles;
+    using SDEngine::EditorLink::MakeUiHandleView;
+    using SDEngine::Scene::UiDrivenFlags;
+    using SDEngine::Tests::MakeUiLayoutChild;
+    using SDEngine::Tests::UiLayoutChild;
+
+    UiHandle HitTest(UiSceneFixture& fixture, Entity element, const Float2& point)
+    {
+        const auto view = MakeUiHandleView(fixture.scene, element.GetGuid());
+        REQUIRE(view.has_value());
+        return HitTestUiHandles(*view, MakeUiBoardCamera(), UI_VIEW_SIZE, UI_VIEW_SIZE, point.x, point.y);
+    }
+
+    // 共通の要素（大きさ 200×100、位置 (0, 0)）を、(40, 30) 動かした結果。
+    RectTransform DragDriven(UiHandle handle, UiDrivenFlags driven)
+    {
+        UiDragStart start;
+        start.value = MakeCenteredRect();
+        start.size = {200.0f, 100.0f};
+        start.parent_size = {800.0f, 800.0f};
+        const RectTransform result = ApplyUiDrag(start, handle, Float2{40.0f, 30.0f}, driven);
+        CheckVector2(result.anchor_min, {0.5f, 0.5f});
+        CheckVector2(result.anchor_max, {0.5f, 0.5f});
+        return result;
+    }
+}
+
+TEST_CASE("ui drag: driven values do not change")
+{
+    SUBCASE("position and width are driven")
+    {
+        const UiDrivenFlags driven = UiDrivenFlags::PositionX | UiDrivenFlags::PositionY | UiDrivenFlags::Width;
+        const RectTransform inside = DragDriven(UiHandle::Inside, driven);
+        CheckVector2(inside.size_delta, {200, 100});
+        CheckVector2(inside.anchored_position, {0, 0});
+        for (const UiHandle handle : {UiHandle::Top, UiHandle::TopRight})
+        {
+            const RectTransform result = DragDriven(handle, driven);
+            CheckVector2(result.size_delta, {200, 130});
+            CheckVector2(result.anchored_position, {0, 0});
+        }
+    }
+    SUBCASE("only the width is driven")
+    {
+        // 幅が変わらないので、右へ引いても、位置の X は動かない。
+        const RectTransform corner = DragDriven(UiHandle::TopRight, UiDrivenFlags::Width);
+        CheckVector2(corner.size_delta, {200, 130});
+        CheckVector2(corner.anchored_position, {0, 15});
+        const RectTransform inside = DragDriven(UiHandle::Inside, UiDrivenFlags::Width);
+        CheckVector2(inside.size_delta, {200, 100});
+        CheckVector2(inside.anchored_position, {40, 30});
+    }
+}
+
+TEST_CASE("ui drag: corners stay when one size is free")
+{
+    UiSceneFixture fixture;
+    const UiLayoutChild pair = MakeUiLayoutChild(fixture, fixture.MakeCanvas());
+    fixture.Update();
+
+    CHECK(HitTest(fixture, pair.child, {200, 200}) == UiHandle::TopLeft);
+    CHECK(HitTest(fixture, pair.child, {600, 200}) == UiHandle::TopRight);
+    CHECK(HitTest(fixture, pair.child, {200, 300}) == UiHandle::BottomLeft);
+    CHECK(HitTest(fixture, pair.child, {600, 300}) == UiHandle::BottomRight);
+    CHECK(HitTest(fixture, pair.child, {400, 200}) == UiHandle::Top);
+    CHECK(HitTest(fixture, pair.child, {400, 300}) == UiHandle::Bottom);
+    CHECK(HitTest(fixture, pair.child, {200, 250}) == UiHandle::None);
+    CHECK(HitTest(fixture, pair.child, {600, 250}) == UiHandle::None);
+    CHECK(HitTest(fixture, pair.child, {400, 250}) == UiHandle::None);
+}
+
+TEST_CASE("ui drag: fully driven handles are hidden")
+{
+    UiSceneFixture fixture;
+    Entity grid = fixture.MakeRect(fixture.MakeCanvas(), RectTransform{.size_delta = {400.0f, 400.0f}});
+    grid.Add(SDEngine::Scene::GridLayoutGroup{});
+    const Entity cell = fixture.MakeRect(grid);
+    fixture.Update();
+
+    const UiLayoutResult& layout = cell.Read<UiLayoutResult>();
+    REQUIRE(layout.rect.size.x > 20.0f);
+    REQUIRE(layout.rect.size.y > 20.0f);
+    for (int32_t row = 0; row < 3; ++row)
+    {
+        for (int32_t column = 0; column < 3; ++column)
+        {
+            CAPTURE(row);
+            CAPTURE(column);
+            const Float2 canvas_point = SDEngine::EditorLink::LocalToCanvas(
+                layout, {layout.rect.min.x + layout.rect.size.x * 0.5f * static_cast<float>(column),
+                         layout.rect.min.y + layout.rect.size.y * 0.5f * static_cast<float>(row)});
+            const Float2 view_point{canvas_point.x, static_cast<float>(UI_VIEW_SIZE) - canvas_point.y};
+            CHECK(HitTest(fixture, cell, view_point) == UiHandle::None);
+        }
+    }
+}
+
+TEST_CASE("ui drag: ignored child still moves")
+{
+    UiSceneFixture fixture;
+    UiLayoutChild pair = MakeUiLayoutChild(fixture, fixture.MakeCanvas());
+    pair.child.Add(SDEngine::Scene::LayoutElement{.ignore_layout = true});
+    fixture.Update();
+
+    CHECK(HitTest(fixture, pair.child, {450, 420}) == UiHandle::Inside);
+    const RectTransform result = Drag(fixture, pair.child, UiHandle::Inside, {450, 420}, {480, 400});
+
+    CheckVector2(result.anchored_position, {37, 29});
+    CheckVector2(result.size_delta, {200, 100});
 }

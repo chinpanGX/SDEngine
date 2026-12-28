@@ -39,6 +39,8 @@ internal sealed class RuntimeServices
         // 再生中にシステムが変えた値: Inspector の表示だけに使う。停止したら捨てる。
         PlayValues = new PlayValueStore();
         PlayValues.Attach(Events, playback);
+        UiDrivenRects = new UiDrivenRectStore();
+        UiDrivenRects.Attach(Events);
         // Scene View: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
         sceneView.Attach(Events, new WpfEditorFocus(new FocusedTextCommitter()));
         // 選択の共有:消えたエンティティを選択から外し、選択の変更を SetSelection でランタイムへ送る（つながっていないあいだは送らず、つないだとき送り直す）。
@@ -60,6 +62,9 @@ internal sealed class RuntimeServices
     public RuntimeEventRouter Events { get; }
 
     public PlayValueStore PlayValues { get; }
+
+    /// <summary>並べる部品が決めた Rect Transform の値。停止しても捨てない。</summary>
+    public UiDrivenRectStore UiDrivenRects { get; }
 
     public SelectionPruner SelectionPruner { get; }
 
