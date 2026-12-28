@@ -918,3 +918,45 @@ TEST_CASE("ui: board matrix maps pixels to the plane")
     }
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
+
+TEST_CASE("ui renderer: outside pixels are untouched")
+{
+    UiFixture fixture(256, 256);
+    UiDrawList background;
+    AddImage(background, MakeRect(0.0f, 0.0f, 256.0f, 256.0f, {0.2f, 0.2f, 0.2f, 1.0f}));
+    const Image base = fixture.Render({.ui = &background});
+
+    UiDrawList ui = background;
+    UiImageItem item = MakeRect(64.0f, 64.0f, 128.0f, 128.0f, UI_COLOR);
+    item.clip = {.enabled = true, .min = {96.0f, 80.0f}, .max = {160.0f, 176.0f}};
+    AddImage(ui, item);
+    const Image image = fixture.Render({.ui = &ui});
+
+    // 切り取りの辺を 1 画素外に出す実装では、外の画素が変わる。全部を消す実装では、中の画素が背景のまま残る。
+    uint32_t changed_outside = 0;
+    uint32_t wrong_inside = 0;
+    for (uint32_t y = 0; y < 256; ++y)
+    {
+        for (uint32_t x = 0; x < 256; ++x)
+        {
+            const bool is_inside = x >= 96 && x < 160 && y >= 80 && y < 176;
+            for (uint32_t channel = 0; channel < 3; ++channel)
+            {
+                const float expected = channel == 0   ? UI_COLOR_SRGB.x
+                                       : channel == 1 ? UI_COLOR_SRGB.y
+                                                      : UI_COLOR_SRGB.z;
+                if (is_inside)
+                {
+                    wrong_inside += std::abs(image.At(x, y, channel) - expected) <= 1.0f ? 0 : 1;
+                }
+                else
+                {
+                    changed_outside += image.At(x, y, channel) == base.At(x, y, channel) ? 0 : 1;
+                }
+            }
+        }
+    }
+    CHECK(changed_outside == 0);
+    CHECK(wrong_inside == 0);
+    CHECK(fixture.GetDebugMessageCount() == 0);
+}

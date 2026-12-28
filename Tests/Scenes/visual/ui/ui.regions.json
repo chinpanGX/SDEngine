@@ -94,5 +94,12 @@
   "grid_top_left": {"x": 170, "y": 80, "width": 80, "height": 80},
   "grid_top_right": {"x": 390, "y": 80, "width": 80, "height": 80},
   "grid_bottom_right": {"x": 390, "y": 190, "width": 80, "height": 80},
-  "grid_bottom_left": {"x": 170, "y": 190, "width": 80, "height": 80}
+  "grid_bottom_left": {"x": 170, "y": 190, "width": 80, "height": 80},
+  "mask_inside": {"x": 100, "y": 150, "width": 120, "height": 60},
+  "mask_outside": {"x": 45, "y": 150, "width": 30, "height": 60},
+  "text_inside": {"x": 410, "y": 70, "width": 140, "height": 40},
+  "text_outside": {"x": 565, "y": 60, "width": 60, "height": 60},
+  "nested_inside": {"x": 450, "y": 260, "width": 60, "height": 40},
+  "nested_left": {"x": 370, "y": 260, "width": 60, "height": 40},
+  "nested_right": {"x": 530, "y": 260, "width": 50, "height": 40}
 }

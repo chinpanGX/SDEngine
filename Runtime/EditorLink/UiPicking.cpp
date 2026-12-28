@@ -112,6 +112,13 @@ namespace SDEngine::EditorLink
             {
                 return;
             }
+            // 切り取られて見えない所は選ばない。回転した枠の外に見えている所は選ぶ（押す判定とは違う）。
+            // ここの点は px なので、UI の単位に直す。倍率の検査は、上の CanvasToLocal が済ませている。
+            if (!Scene::IsInsideClip(
+                    layout, Vector2{canvas_point->x / layout.scale_factor, canvas_point->y / layout.scale_factor}))
+            {
+                return;
+            }
             picked = entity.GetGuid();
             picked_order = layout.draw_order;
         });

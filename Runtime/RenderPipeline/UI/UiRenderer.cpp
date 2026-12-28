@@ -178,14 +178,15 @@ namespace SDEngine::RenderPipeline
                     {
                         continue;
                     }
-                    constexpr uint32_t GLYPH_VERTEX_COUNT = 6;
-                    if (this->vertices.size() + GLYPH_VERTEX_COUNT > MAX_VERTEX_COUNT)
+                    const auto before = static_cast<uint32_t>(this->vertices.size());
+                    AppendUiGlyph(text, glyph, *entry, this->vertices);
+                    // 切り取った字は、頂点が 6 より多くなる。足す前には数が分からないので、足したあとで比べて戻す。
+                    if (this->vertices.size() > MAX_VERTEX_COUNT)
                     {
+                        this->vertices.resize(before);
                         is_full = true;
                         break;
                     }
-                    const auto before = static_cast<uint32_t>(this->vertices.size());
-                    AppendUiGlyph(text, glyph, *entry, this->vertices);
                     add_batch(entry->srv_index, true, before);
                 }
                 if (is_full)

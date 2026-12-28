@@ -4,8 +4,10 @@
 #include <cmath>
 
 #include "Scene/Entity.h"
+#include "Scene/Hierarchy.h"
 #include "Scene/Scene.h"
 #include "Scene/UI/Image.h"
+#include "Scene/UI/RectMask2D.h"
 #include "Scene/UI/Text.h"
 #include "Scene/UI/UiGraphicTint.h"
 
@@ -81,6 +83,38 @@ namespace SDEngine::Scene
         return Vector2{(x * world._22 - y * world._21) / determinant, (y * world._11 - x * world._12) / determinant};
     }
 
+    bool IsInsideClip(const UiLayoutResult& layout, Vector2 canvas_point) noexcept
+    {
+        return !layout.has_clip || Contains(layout.clip, canvas_point);
+    }
+
+    bool IsInsideRectMasks(Scene& scene, Entity entity, Vector2 canvas_point)
+    {
+        // 枠の一覧は作らない（毎フレーム呼ぶので、ヒープを確保しないため）。親をたどりながら比べる。
+        Entity current = entity;
+        while (current.Has<Parent>())
+        {
+            const std::optional<Entity> parent = scene.FindEntity(current.Read<Parent>().parent);
+            if (!parent)
+            {
+                break;
+            }
+            current = *parent;
+            // 無効な枠と、Rect Transform の無い枠は、切り取らないので比べない。
+            if (!current.Has<RectMask2D>() || !current.Read<RectMask2D>().enabled || !current.Has<UiLayoutResult>())
+            {
+                continue;
+            }
+            const UiLayoutResult& layout = current.Read<UiLayoutResult>();
+            const std::optional<Vector2> local = CanvasToLocal(layout, canvas_point);
+            if (!local || !Contains(layout.rect, *local))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     Guid FindTopRaycastTarget(Scene& scene, Vector2 screen_point)
     {
         const UiScreenSize screen = scene.GetUiScreenSize();
@@ -103,9 +137,14 @@ namespace SDEngine::Scene
             {
                 return;
             }
-            const std::optional<Vector2> local =
-                CanvasToLocal(layout, ScreenToCanvas(screen_point, screen, layout.scale_factor));
+            const Vector2 canvas_point = ScreenToCanvas(screen_point, screen, layout.scale_factor);
+            const std::optional<Vector2> local = CanvasToLocal(layout, canvas_point);
             if (!local || !Contains(layout.rect, *local))
+            {
+                return;
+            }
+            // 切り取られた所は、奥の UI をさえぎらない。
+            if (!IsInsideClip(layout, canvas_point) || !IsInsideRectMasks(scene, entity, canvas_point))
             {
                 return;
             }

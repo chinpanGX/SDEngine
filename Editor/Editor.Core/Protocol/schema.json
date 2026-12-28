@@ -1,5 +1,5 @@
 {
-  "schemaHash": "29741dc3561b4446",
+  "schemaHash": "d949c1e77e5c2cc3",
   "builtinAssets": {
     "assets": [
       {
@@ -1048,6 +1048,21 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "MeshRenderer"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "RectMask2D"
     },
     {
       "category": "UI",

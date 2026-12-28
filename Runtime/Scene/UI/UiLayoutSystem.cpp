@@ -18,6 +18,7 @@
 #include "Scene/UI/ContentSizeFitter.h"
 #include "Scene/UI/LayoutElement.h"
 #include "Scene/UI/LayoutGroup.h"
+#include "Scene/UI/RectMask2D.h"
 #include "Scene/UI/RectTransform.h"
 #include "Scene/UI/UiDrivenAnchors.h"
 #include "Scene/UI/UiLayoutMath.h"
@@ -34,6 +35,39 @@ namespace SDEngine::Scene
         template <typename T> bool HasSameBits(const T& a, const T& b) noexcept
         {
             return std::memcmp(&a, &b, sizeof(T)) == 0;
+        }
+
+        // world で移した、四角の 1 つの角。
+        Vector2 MoveCorner(const DirectX::XMFLOAT4X4& world, float x, float y) noexcept
+        {
+            return {x * world._11 + y * world._21 + world._41, x * world._12 + y * world._22 + world._42};
+        }
+
+        // 子孫に渡す切り取る四角を入れる。parent_clip は、node が受けた四角。node.world が入っていること。
+        void SetChildClip(UiLayoutNode& node, bool has_parent_clip, const UiRect& parent_clip)
+        {
+            node.has_child_clip = has_parent_clip;
+            node.child_clip = parent_clip;
+            // Rect Transform の無い枠は、四角が無いので切り取らない。根の Canvas は、画面全体の四角を持つ。
+            if (!node.has_rect || !node.entity.Has<RectMask2D>() || !node.entity.Read<RectMask2D>().enabled)
+            {
+                return;
+            }
+            // 左下と右上の 2 つの角だけを使う。最小と最大は入れ替えない。
+            // 回転すると幅や高さが縮み、90 度では負になって、子孫が出なくなる（Unity と同じ）。
+            Vector2 min = MoveCorner(node.world, node.rect.min.x, node.rect.min.y);
+            Vector2 max =
+                MoveCorner(node.world, node.rect.min.x + node.rect.size.x, node.rect.min.y + node.rect.size.y);
+            if (has_parent_clip)
+            {
+                min = {std::max(min.x, parent_clip.min.x), std::max(min.y, parent_clip.min.y)};
+                max = {std::min(max.x, parent_clip.min.x + parent_clip.size.x),
+                       std::min(max.y, parent_clip.min.y + parent_clip.size.y)};
+            }
+            const Vector2 size{max.x - min.x, max.y - min.y};
+            node.has_child_clip = true;
+            // 重なりが無いときは、大きさ 0 の四角にする。受けた子孫は 1 つも出ない。
+            node.child_clip = size.x > 0.0f && size.y > 0.0f ? UiRect{min, size} : UiRect{};
         }
 
         Entity FindExisting(Scene& scene, const Guid& guid)
@@ -179,6 +213,7 @@ namespace SDEngine::Scene
 
         this->WriteResult(canvas_entity,
                           LayoutValues{canvas_rect, canvas_world, scale, is_canvas_active && is_canvas_enabled});
+        SetChildClip(this->nodes[0], false, UiRect{});
         for (uint32_t index = 1; index < range.end; ++index)
         {
             UiLayoutNode& node = this->nodes[index];
@@ -188,11 +223,15 @@ namespace SDEngine::Scene
             node.world = MultiplyMatrices(
                 ComposeLocalMatrix(node.transform.local_scale, node.transform.local_rotation, position),
                 this->nodes[node.parent].world);
+            // nodes は親が先なので、親の四角はもう決まっている。
+            const bool has_clip = this->nodes[node.parent].has_child_clip;
+            const UiRect clip = this->nodes[node.parent].child_clip;
+            SetChildClip(node, has_clip, clip);
             if (node.has_rect)
             {
                 // 偽でも配置は書く（Scene View と Inspector が四角を使うため）。
-                this->WriteResult(node.entity,
-                                  LayoutValues{node.rect, node.world, scale, node.is_active && is_canvas_enabled});
+                this->WriteResult(node.entity, LayoutValues{node.rect, node.world, scale,
+                                                            node.is_active && is_canvas_enabled, has_clip, clip});
             }
         }
     }
@@ -307,6 +346,8 @@ namespace SDEngine::Scene
                                       .scale_factor = values.scale_factor,
                                       .draw_order = draw_order,
                                       .visible = values.visible,
+                                      .has_clip = values.has_clip,
+                                      .clip = values.clip,
                                       .layout_id = this->next_layout_id++,
                                       .visited = true});
             return;
@@ -317,7 +358,8 @@ namespace SDEngine::Scene
         const bool is_same = HasSameBits(result.rect, values.rect) && HasSameBits(result.world, values.world) &&
                              result.canvas == this->current_canvas &&
                              HasSameBits(result.scale_factor, values.scale_factor) && result.draw_order == draw_order &&
-                             result.visible == values.visible;
+                             result.visible == values.visible && result.has_clip == values.has_clip &&
+                             HasSameBits(result.clip, values.clip);
         if (is_same)
         {
             return;
@@ -328,6 +370,8 @@ namespace SDEngine::Scene
         result.scale_factor = values.scale_factor;
         result.draw_order = draw_order;
         result.visible = values.visible;
+        result.has_clip = values.has_clip;
+        result.clip = values.clip;
         result.layout_id = this->next_layout_id++;
     }
 

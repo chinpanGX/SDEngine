@@ -192,7 +192,8 @@ TEST_SUITE("TextLayout")
     TEST_CASE("a long text wraps without leading punctuation")
     {
         // 句読点が行の頭に来ないのは、1 字と句読点が 1 行に入る幅のとき。
-        // このフォントは「れ」と「。」の間をカーニングで広げる。大きさ 20 では「れ。」の幅が 40.2 になり、幅 40 に入らない。
+        // このフォントは「れ」と「。」の間をカーニングで広げる。大きさ 20 では「れ。」の幅が 40.2 になり、幅 40
+        // に入らない。
         for (int32_t width = 41; width <= 200; ++width)
         {
             CAPTURE(width);
@@ -558,5 +559,32 @@ TEST_SUITE("TextLayout")
         const auto without_fallback = layouter.Layout("あ", no_fallback);
         REQUIRE_FALSE(without_fallback.has_value());
         CHECK(without_fallback.error() == E_INVALIDARG);
+    }
+}
+
+TEST_SUITE("TextLayout")
+{
+    TEST_CASE("glyph ink box matches the font")
+    {
+        constexpr float INK_TOLERANCE = 0.01f;
+        TextLayoutDesc desc = Box(400.0f, 200.0f);
+        desc.wrap = false;
+        const TextLayoutResult result = Layout("■　", desc);
+        REQUIRE(!result.glyphs.empty());
+
+        // 「■」の形は、em の値で x が 0.1〜0.9、y が -0.02〜0.78。基準点は (0, 200 - 116)。
+        // 送り幅を使う実装では、x が 0〜100 になる。
+        const PositionedGlyph& square = result.glyphs[0];
+        CHECK(std::abs(square.ink_min.x - 10.0f) <= INK_TOLERANCE);
+        CHECK(std::abs(square.ink_min.y - 82.0f) <= INK_TOLERANCE);
+        CHECK(std::abs(square.ink_max.x - 90.0f) <= INK_TOLERANCE);
+        CHECK(std::abs(square.ink_max.y - 162.0f) <= INK_TOLERANCE);
+        // 形の無い字は、大きさ 0 の四角にする。
+        for (size_t index = 1; index < result.glyphs.size(); ++index)
+        {
+            CAPTURE(index);
+            CHECK(result.glyphs[index].ink_min == result.glyphs[index].position);
+            CHECK(result.glyphs[index].ink_max == result.glyphs[index].position);
+        }
     }
 }

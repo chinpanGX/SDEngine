@@ -54,6 +54,9 @@ namespace SDEngine::Scene
         Vector2 position;
         DirectX::XMFLOAT4X4 world{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
                                   0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+        // 子孫に渡す、切り取る四角。先祖の Rect Mask 2D と、自分の Rect Mask 2D の重なり。座標は根の Canvas の面。
+        bool has_child_clip = false;
+        UiRect child_clip;
         // 自分の Min、Preferred、Flexible。親の Control Child Size か、自分の Content Size Fitter が使う軸だけに入る。
         std::array<UiAxisSizes, 2> sizes;
         // 自分の Layout Group の合計。

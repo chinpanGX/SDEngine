@@ -5,6 +5,7 @@
 #include "Core/Guid.h"
 #include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
+#include "Scene/Entity.h"
 #include "Scene/UI/UiInputRect.h"
 #include "Scene/UI/UiLayoutResult.h"
 #include "Scene/UI/UiScreenSize.h"
@@ -23,6 +24,15 @@ namespace SDEngine::Scene
     // 要素の局所座標（pivot が原点）。Canvas の点は UI の単位。行列がつぶれていれば空。
     [[nodiscard]] std::optional<Vector2> CanvasToLocal(const UiLayoutResult& layout, Vector2 canvas_point) noexcept;
 
-    // 一番手前の Raycast Target。無いときと、画面の外の点では、空の Guid。
+    // 点が、要素の切り取る四角の中にあるか。canvas_point は Canvas の点（左下が原点、UI の単位）。
+    // has_clip が偽なら真。大きさ 0 の四角では、どの点も偽。
+    [[nodiscard]] bool IsInsideClip(const UiLayoutResult& layout, Vector2 canvas_point) noexcept;
+
+    // 点が、先祖の有効な Rect Mask 2D の、枠そのものの全部の中にあるか。1 つも無ければ真。
+    // 回転した枠では、切り取る四角が枠の外にはみ出す。そこは見えていても押せないので、枠の形で比べる。
+    [[nodiscard]] bool IsInsideRectMasks(Scene& scene, Entity entity, Vector2 canvas_point);
+
+    // 一番手前の Raycast Target。切り取られた所と、Rect Mask 2D
+    // の枠の外では当たらない。無いときと、画面の外の点では、空の Guid。
     [[nodiscard]] Guid FindTopRaycastTarget(Scene& scene, Vector2 screen_point);
 }

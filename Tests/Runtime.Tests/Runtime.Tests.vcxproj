@@ -390,11 +390,13 @@
     <ClCompile Include="Scene\UiLayoutTests.cpp" />
     <ClCompile Include="Scene\UiGridLayoutTests.cpp" />
     <ClCompile Include="Scene\UiLayoutGroupTests.cpp" />
+    <ClCompile Include="Scene\UiRectMaskTests.cpp" />
     <ClCompile Include="Scene\UiContentSizeTests.cpp" />
     <ClCompile Include="Scene\UiButtonTests.cpp" />
     <ClCompile Include="Scene\UiSliderTests.cpp" />
     <ClCompile Include="Scene\UiToggleTests.cpp" />
     <ClCompile Include="Scene\UiPointerTests.cpp" />
+    <ClCompile Include="RenderPipeline\UiClippingTests.cpp" />
     <ClCompile Include="RenderPipeline\UiGeometryTests.cpp" />
     <ClCompile Include="RenderPipeline\UiRendererTests.cpp" />
     <ClCompile Include="RenderPipeline\UiTextRenderTests.cpp" />

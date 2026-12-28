@@ -55,6 +55,8 @@ namespace SDEngine::Scene
             DirectX::XMFLOAT4X4 world;
             float scale_factor = 1.0f;
             bool visible = true;
+            bool has_clip = false;
+            UiRect clip;
         };
 
         void CollectRootCanvases(Scene& scene);
