@@ -1,0 +1,86 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+
+#include <nlohmann/json_fwd.hpp>
+
+#include "Asset/AssetGuid.h"
+#include "Asset/AssetRegistry.h"
+#include "Core/Reflection/ValueTypes.h"
+#include "RenderPipeline/MaterialCache.h"
+#include "RenderPipeline/Particles/ParticleMaterial.h"
+
+namespace SDEngine::RenderPipeline
+{
+    // `{guid, fileID}` で引く、粒用の材質（Particles/Unlit の .mat と、既定の粒の材質）の表。
+    // 粒用でない材質（Lit の .mat、Lit の既定の材質）、GUID の表に無いもの、読めないものは、警告を参照ごとに最初の
+    // 1 回だけログに書き、nullptr を返す（描かない）。覚えたあとの引きはヒープを確保しない（毎フレーム呼ぶ）。
+    // 呼ぶ所と時は MaterialCache::Find と同じ（FrameResources::BeginFrame と EndFrame のあいだ、コマンドを記録する
+    // スレッド 1 本だけ）。画像は MaterialCache の控えを共有する。MaterialCache::Clear は画像も捨てるので、呼ぶ側は
+    // この表の Clear も続けて呼ぶこと。
+    class ParticleMaterialCache
+    {
+      public:
+        // 画像は materials.LoadTexture で引く。registry と materials より先に壊す。
+        ParticleMaterialCache(MaterialCache& materials, const Asset::AssetRegistry& registry,
+                              std::filesystem::path project_root);
+        ParticleMaterialCache(const ParticleMaterialCache&) = delete;
+        ParticleMaterialCache& operator=(const ParticleMaterialCache&) = delete;
+
+        // 描かないときは nullptr。返したポインタは、次の Clear、SetDocument、PatchDocument、SetOtherShader までだけ
+        // 使える。
+        [[nodiscard]] const ParticleMaterialGpu* Find(const AssetRef& reference);
+
+        // 引いた結果と、保存していない編集をすべて捨てる。
+        void Clear();
+
+        // その GUID の材質が、編集を含めて、今 Particles/Unlit か。警告は書かない。
+        [[nodiscard]] bool IsParticleMaterial(const Asset::AssetGuid& guid);
+
+        // DocSet。Particles/Unlit の YAML でなければ false で、何も変えず、警告も書かない。
+        [[nodiscard]] bool SetDocument(const Asset::AssetGuid& guid, std::string_view yaml);
+
+        // DocPatch。経路と値の形は Asset::ApplyParticleMaterialPatch。書けなかったときは false で、何も変えない。
+        [[nodiscard]] bool PatchDocument(const Asset::AssetGuid& guid, std::string_view path,
+                                         const nlohmann::json& value);
+
+        // 保存の前の編集で、ほかのシェーダになった。ファイルが Particles/Unlit でも引かない。
+        // 同じ GUID の次の SetDocument か Clear で消える。
+        void SetOtherShader(const Asset::AssetGuid& guid);
+
+      private:
+        // 控えのキー。エンジンの資源は全部が同じ GUID なので、fileID でも分ける。ほかの GUID では、file_id は 0。
+        struct Key
+        {
+            Asset::AssetGuid guid;
+            int64_t file_id = 0;
+            [[nodiscard]] bool operator==(const Key&) const = default;
+        };
+        struct KeyHash
+        {
+            [[nodiscard]] size_t operator()(const Key& key) const noexcept
+            {
+                return Asset::AssetGuidHash{}(key.guid) ^ (std::hash<int64_t>{}(key.file_id) * 0x9E3779B97F4A7C15ull);
+            }
+        };
+
+        // 編集（DocSet、DocPatch）が入っていればそれ、無ければファイルから読んだ内容。引けなかったときは nullopt。
+        [[nodiscard]] std::optional<ParticleMaterialDesc> ResolveDesc(const Asset::AssetGuid& guid, bool warn);
+        [[nodiscard]] ParticleMaterialGpu BuildGpu(const ParticleMaterialDesc& desc);
+
+        MaterialCache& textures;
+        const Asset::AssetRegistry& registry;
+        std::filesystem::path project_root;
+        // 引けなかったことも控える（警告は最初の 1 回だけ）。
+        std::unordered_map<Key, std::optional<ParticleMaterialGpu>, KeyHash> materials;
+        // エディタから受けた、保存していない編集の内容。ファイルより先に使う。
+        std::unordered_map<Asset::AssetGuid, ParticleMaterialDesc, Asset::AssetGuidHash> edits;
+        // 保存していない編集で、Particles/Unlit でなくなった GUID。
+        std::unordered_set<Asset::AssetGuid, Asset::AssetGuidHash> other_shaders;
+    };
+}

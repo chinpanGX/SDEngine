@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using SDEngine.Editor.Core.Inspector.Material;
 using SDEngine.Editor.Core.Protocol;
 using Xunit;
 
@@ -134,7 +135,9 @@ public sealed partial class VisualSceneReferenceTests
                 foreach (var (key, guid) in found.Guids)
                 {
                     var skipped = !generated && mtoonScene && key is "m_Mesh" or "m_Materials";
-                    if (!known.Contains(guid) && !skipped)
+                    // エンジンが内蔵するシェーダは、Assets に .meta を持たない。シェーダの欄のときだけ引けたことにする。
+                    var builtinShader = key == "m_Shader" && guid == ParticlesUnlitProperties.ShaderGuid;
+                    if (!known.Contains(guid) && !skipped && !builtinShader)
                     {
                         failures.Add($"{relative}: {guid}");
                     }

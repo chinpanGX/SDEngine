@@ -163,7 +163,7 @@ public sealed class AssetReferenceListFieldViewModelTests : IDisposable
         Assert.Equal("Element 0", element.Label);
         Assert.Equal("Default Material", element.DisplayText);
         Assert.Equal("Inspector.FixtureComponent.materials.Element0", element.AutomationId);
-        Assert.Equal(["None", "Default Material", "Hall_Stone"], element.CreatePicker().Items.Select(item => item.Name));
+        Assert.Equal(["None", "Default Material", "Default Particle Material", "Hall_Stone"], element.CreatePicker().Items.Select(item => item.Name));
     }
 
     [Fact]

@@ -21,6 +21,7 @@
 #include "RenderPipeline/EditorPasses/IdBufferPass.h"
 #include "RenderPipeline/EditorPasses/PickReadback.h"
 #include "RenderPipeline/MaterialCache.h"
+#include "RenderPipeline/Particles/ParticleMaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
@@ -46,6 +47,8 @@ namespace SDEngine::App
         SDEngine::ModelLibrary library;
         // Deferred 描画。シーンの描画はこれ。材質の表は textures より先に壊す（宣言の逆順）。
         std::unique_ptr<SDEngine::RenderPipeline::MaterialCache> materials;
+        // 粒用の材質の表。画像を materials から引くので、すぐ後ろに宣言して、先に壊す。
+        std::unique_ptr<SDEngine::RenderPipeline::ParticleMaterialCache> particle_materials;
         std::unique_ptr<SDEngine::RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<SDEngine::RenderGraph::TransientResourcePool> graph_pool;
         // Game View のグラフの一時リソース。Scene View とパスの並びが違うので、プールを分ける

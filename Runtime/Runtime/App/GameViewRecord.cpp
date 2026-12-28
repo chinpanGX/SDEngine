@@ -144,6 +144,7 @@ namespace SDEngine::App
                 render_view.height = layout.render_height;
             }
             render_view.ui = &ui;
+            render_view.particle_materials = view.particle_materials.get();
             // カメラが無いフレームにも同じ履歴を渡す（カメラが戻ったときに、古い履歴を使わせないため）。
             render_view.temporal_history = &view.game_history;
             state.volume_manager.SetDefaultProfile(

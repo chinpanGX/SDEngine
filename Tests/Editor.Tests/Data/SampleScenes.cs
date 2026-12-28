@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Schema;
@@ -124,6 +125,16 @@ internal static class SampleScenes
               ]
             }
             """));
+        root["components"]!.AsArray().Add(JsonNode.Parse(ParticleValuesComponentJson));
+        // 同じ名前の構造体が schema.json にあれば、足さない（2 つあると読めない）。形と順は、C++ の SchemaWriter が書くものと同じ。
+        var structs = root["structs"]!.AsArray();
+        foreach (var info in JsonNode.Parse(ParticleValuesStructsJson)!.AsArray())
+        {
+            if (structs.All(existing => existing!["name"]!.GetValue<string>() != info!["name"]!.GetValue<string>()))
+            {
+                structs.Add(info!.DeepClone());
+            }
+        }
         root["enums"]!.AsArray().Add(JsonNode.Parse("""
             { "name": "TestMode", "values": [ { "name": "Off", "value": 0 }, { "name": "On", "value": 1 } ] }
             """));
@@ -136,6 +147,131 @@ internal static class SampleScenes
             ["enums"] = new JsonArray(),
         };
         return SchemaDocument.Parse(root.ToJsonString()).MergedWith(SchemaDocument.Parse(scripts.ToJsonString()));
+    }
+
+    private const string EmptyCurveJson = """{ "keys": [], "preInfinity": 2, "postInfinity": 2 }""";
+    private const string EmptyGradientJson = """{ "mode": "Blend", "colorKeys": [], "alphaKeys": [] }""";
+
+    private const string MinMaxCurveDefaultJson =
+        $$"""{ "minMaxState": "Constant", "scalar": 0.0, "minScalar": 0.0, "maxCurve": {{EmptyCurveJson}}, "minCurve": {{EmptyCurveJson}} }""";
+
+    private const string MinMaxGradientDefaultJson =
+        $$"""{ "minMaxState": "Color", "maxColor": [1.0, 1.0, 1.0, 1.0], "minColor": [1.0, 1.0, 1.0, 1.0], "maxGradient": {{EmptyGradientJson}}, "minGradient": {{EmptyGradientJson}} }""";
+
+    /// <summary>C++ のテストの exe だけが登録する TestParticleValues の型情報（Tests/Runtime.Tests/Scene/TestComponents.cpp と同じ）。</summary>
+    private const string ParticleValuesComponentJson = $$"""
+            {
+              "category": "Test", "classId": 114, "formerNames": [], "serializedVersion": 1, "type": "TestParticleValues",
+              "fields": [
+                { "default": {{EmptyCurveJson}}, "ftype": "curve", "meta": {}, "name": "fade" },
+                { "default": {{EmptyGradientJson}}, "ftype": "gradient", "meta": {}, "name": "ramp" },
+                { "default": { "minMaxState": "Constant", "scalar": 5.0, "minScalar": 0.0, "maxCurve": {{EmptyCurveJson}}, "minCurve": {{EmptyCurveJson}} },
+                  "ftype": "struct", "meta": {}, "name": "amount", "struct": "MinMaxCurve" },
+                { "default": {{MinMaxGradientDefaultJson}}, "ftype": "struct", "meta": {}, "name": "tint", "struct": "MinMaxGradient" },
+                { "default": [], "ftype": "list", "meta": {}, "name": "amounts",
+                  "element": { "default": {{MinMaxCurveDefaultJson}}, "ftype": "struct", "meta": {}, "name": "", "struct": "MinMaxCurve" } }
+              ]
+            }
+            """;
+
+    private const string ParticleValuesStructsJson = $$"""
+            [
+              { "name": "MinMaxCurve", "fields": [
+                { "default": "Constant", "enum": "MinMaxCurveMode", "ftype": "enum", "meta": {}, "name": "minMaxState" },
+                { "default": 0.0, "ftype": "float", "meta": {}, "name": "scalar" },
+                { "default": 0.0, "ftype": "float", "meta": {}, "name": "minScalar" },
+                { "default": {{EmptyCurveJson}}, "ftype": "curve", "meta": {}, "name": "maxCurve" },
+                { "default": {{EmptyCurveJson}}, "ftype": "curve", "meta": {}, "name": "minCurve" } ] },
+              { "name": "MinMaxGradient", "fields": [
+                { "default": "Color", "enum": "MinMaxGradientMode", "ftype": "enum", "meta": {}, "name": "minMaxState" },
+                { "default": [1.0, 1.0, 1.0, 1.0], "ftype": "color", "meta": {}, "name": "maxColor" },
+                { "default": [1.0, 1.0, 1.0, 1.0], "ftype": "color", "meta": {}, "name": "minColor" },
+                { "default": {{EmptyGradientJson}}, "ftype": "gradient", "meta": {}, "name": "maxGradient" },
+                { "default": {{EmptyGradientJson}}, "ftype": "gradient", "meta": {}, "name": "minGradient" } ] }
+            ]
+            """;
+
+    public const string ParticleValuesType = "TestParticleValues";
+    public static readonly EntityId ParticleValuesId = EntityId.Parse("c3c3c3c3c3c3c3c3c3c3c3c3c3c3c301");
+    public static readonly EntityId ParticleDefaultsId = EntityId.Parse("c3c3c3c3c3c3c3c3c3c3c3c3c3c3c302");
+
+    /// <summary>C++ と共有する、曲線と色の変化の見本のファイル（Tests/Data/Particles）。</summary>
+    public static string ParticleDataPath(string name)
+    {
+        return Path.Combine(RepoFile.Root, "Tests", "Data", "Particles", name);
+    }
+
+    public static JsonObject CurveJson(int preInfinity, int postInfinity, params (double Time, double Value, double In, double Out)[] keys)
+    {
+        return new JsonObject
+        {
+            ["keys"] = new JsonArray([.. keys.Select(key => (JsonNode)new JsonObject
+            {
+                ["time"] = key.Time, ["value"] = key.Value, ["inSlope"] = key.In, ["outSlope"] = key.Out,
+            })]),
+            ["preInfinity"] = preInfinity,
+            ["postInfinity"] = postInfinity,
+        };
+    }
+
+    /// <summary>点の時間は、ファイルの刻みに丸めて持つ（保存と読み込みの往復で変わらないようにするため）。</summary>
+    public static JsonNode GradientJson(
+        GradientMode mode, (double Time, double R, double G, double B)[] colors, (double Time, double Alpha)[] alphas)
+    {
+        return new GradientData(
+            [.. colors.Select(key => new GradientColorKey(GradientData.SnapTime(key.Time), key.R, key.G, key.B))],
+            [.. alphas.Select(key => new GradientAlphaKey(GradientData.SnapTime(key.Time), key.Alpha))],
+            mode).ToJson();
+    }
+
+    public static JsonObject MinMaxCurveJson(string state, double scalar, double minScalar = 0, JsonNode? maxCurve = null, JsonNode? minCurve = null)
+    {
+        return new JsonObject
+        {
+            ["minMaxState"] = state,
+            ["scalar"] = scalar,
+            ["minScalar"] = minScalar,
+            ["maxCurve"] = maxCurve ?? CurveJson(2, 2),
+            ["minCurve"] = minCurve ?? CurveJson(2, 2),
+        };
+    }
+
+    /// <summary>
+    /// 曲線、色の変化、値の決め方、色の決め方を持つ 2 つのエンティティ。Tests/Data/Particles/minmax_component.scene と同じ内容。
+    /// C++ の ComponentYamlValuesTests が同じ値を前提にするので、変えるときは両方を直す。
+    /// </summary>
+    public static SceneDocument ParticleValues(SchemaDocument schema, Action<ComponentData>? edit = null)
+    {
+        var values = ComponentData.CreateDefault(schema, ParticleValuesType);
+        values.Set("fade", CurveJson(4, 8, (0, 0.25, 0, 1), (0.5, 1, 1, -1), (1, 0, 0, 0)));
+        values.Set("ramp", GradientJson(GradientMode.Fixed, [(0, 1, 0, 0), (0.25, 0, 0.5, 0), (1, 0, 0, 2)], [(0, 0.5)]));
+        values.Set("amount", MinMaxCurveJson("TwoCurves", 4, 1, CurveJson(2, 2, (0, 0, 1, 1), (1, 1, 1, 1)), CurveJson(2, 2, (0, 1, 0, 0))));
+        values.Set("tint", new JsonObject
+        {
+            ["minMaxState"] = "TwoGradients",
+            ["maxColor"] = new JsonArray(0.25, 0.5, 0.75, 0.5),
+            ["minColor"] = new JsonArray(1.0, 0.0, 0.0, 1.0),
+            ["maxGradient"] = GradientJson(GradientMode.Blend, [(0, 1, 1, 1), (1, 1, 0, 0)], [(0, 1), (1, 0)]),
+            ["minGradient"] = GradientJson(
+                GradientMode.Fixed,
+                [.. Enumerable.Range(0, 8).Select(index => (index / 7.0, index / 8.0, 0.0, 0.0))],
+                [(0, 1), (0.5, 0.25), (1, 0)]),
+        });
+        values.Set("amounts", new JsonArray(MinMaxCurveJson("Constant", 30), MinMaxCurveJson("TwoConstants", 3, 1)));
+        edit?.Invoke(values);
+
+        var scene = new SceneDocument();
+        scene.CreateEntity(ParticleValuesId, null, 0, [
+            Info(schema, "Values"),
+            Transform(schema, [0, 0, 0], [0, 0, 0, 1], [1, 1, 1]),
+            values,
+        ]);
+        scene.CreateEntity(ParticleDefaultsId, null, 1, [
+            Info(schema, "Defaults"),
+            Transform(schema, [0, 0, 0], [0, 0, 0, 1], [1, 1, 1]),
+            ComponentData.CreateDefault(schema, ParticleValuesType),
+        ]);
+        return scene;
     }
 
     /// <summary>根 → 子 → 孫の 3 段。Tests/Scenes/ecs06_three_levels.scene と同じ内容。</summary>

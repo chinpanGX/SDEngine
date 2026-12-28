@@ -12,6 +12,7 @@
 #include "RenderHardwareInterface/UploadRingBuffer.h"
 #include "RenderPipeline/FrameConstants.h"
 #include "RenderPipeline/LitMaterial.h"
+#include "RenderPipeline/Particles/ParticleRenderer.h"
 #include "RenderPipeline/Passes/TransparentPass.h"
 #include "RenderPipeline/Toon/MToonObjectConstants.h"
 #include "RenderPipeline/Toon/ToonAlpha.h"
@@ -68,6 +69,7 @@ namespace SDEngine::RenderPipeline
         const MToonLight toon_light = this->WriteFrameConstants(scene, view, aspect, keep_ssr_history, ring);
         this->AppendLitDraws(scene, view, models, materials, ring);
         this->AppendToonDraws(scene, view, models, toon_light, ring);
+        this->particle_renderer->AppendDraws(scene, view, d.transparent_draws);
         SortTransparentBackToFront(d.transparent_draws);
         this->PrepareShadows(scene, view, aspect, this->WriteClusterConstants(scene, view));
     }

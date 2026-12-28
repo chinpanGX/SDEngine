@@ -79,15 +79,15 @@ public sealed class MaterialSyncBridge : IDisposable
     private static Dictionary<string, string> Capture(MaterialDocument document)
     {
         var values = new Dictionary<string, string> { ["shader"] = document.ShaderGuid ?? "" };
-        foreach (var name in LitMaterialProperties.FloatDefaults.Keys)
+        foreach (var name in LitMaterialProperties.FloatDefaults.Keys.Union(ParticlesUnlitProperties.FloatDefaults.Keys))
         {
             values["f:" + name] = document.GetFloat(name).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         }
-        foreach (var name in LitMaterialProperties.ColorDefaults.Keys)
+        foreach (var name in LitMaterialProperties.ColorDefaults.Keys.Union(ParticlesUnlitProperties.ColorDefaults.Keys))
         {
             values["c:" + name] = document.GetColor(name).ToString();
         }
-        foreach (var name in LitMaterialProperties.TextureNames)
+        foreach (var name in LitMaterialProperties.TextureNames.Union(ParticlesUnlitProperties.TextureNames))
         {
             var texture = document.GetTexture(name);
             values["t:" + name] = $"{texture.Guid}/{texture.FileId}";

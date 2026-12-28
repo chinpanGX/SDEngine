@@ -20,6 +20,8 @@ namespace SDEngine
         Rigidbody = 54,
         AudioListener = 81,
         AudioSource = 82,
+        ParticleSystem = 198,
+        ParticleSystemRenderer = 199,
         BoxCollider = 65,
         SphereCollider = 135,
         CapsuleCollider = 136,

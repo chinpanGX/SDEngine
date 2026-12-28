@@ -1,0 +1,57 @@
+{
+  "description": "読むと断る、色の変化の YAML。C++ の ComponentYamlValuesTests と C# の SceneYamlValuesTests が同じファイルを読む。1 つの見本が、断る理由を 1 つだけ持つ",
+  "gradients": [
+    {
+      "name": "color_count_9",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 9, m_NumAlphaKeys: 2}"
+    },
+    {
+      "name": "color_count_minus_1",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: -1, m_NumAlphaKeys: 2}"
+    },
+    {
+      "name": "alpha_count_9",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 2, m_NumAlphaKeys: 9}"
+    },
+    {
+      "name": "key3_missing",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 2, m_NumAlphaKeys: 2}"
+    },
+    {
+      "name": "ctime0_missing",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 2, m_NumAlphaKeys: 2}"
+    },
+    {
+      "name": "mode_missing",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_NumColorKeys: 2, m_NumAlphaKeys: 2}"
+    },
+    {
+      "name": "ctime0_65536",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 65536, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 2, m_NumAlphaKeys: 2}"
+    },
+    {
+      "name": "ctime0_minus_1",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: -1, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 2, m_NumAlphaKeys: 2}"
+    },
+    {
+      "name": "ctime0_fraction",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 1.5, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 2, m_NumAlphaKeys: 2}"
+    },
+    {
+      "name": "mode_2",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 2, m_NumColorKeys: 2, m_NumAlphaKeys: 2}"
+    },
+    {
+      "name": "ctime_backwards",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 40000, ctime1: 20000, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 2, m_NumAlphaKeys: 2}"
+    },
+    {
+      "name": "atime_backwards",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 40000, atime1: 20000, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 2, m_NumAlphaKeys: 2}"
+    },
+    {
+      "name": "extra_key8",
+      "yaml": "{key0: {r: 1, g: 0, b: 0, a: 1}, key1: {r: 1, g: 0, b: 0, a: 1}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 65535, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 2, m_NumAlphaKeys: 2, key8: {r: 0, g: 0, b: 0, a: 0}}"
+    }
+  ]
+}

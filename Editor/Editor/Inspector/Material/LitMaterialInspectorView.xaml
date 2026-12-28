@@ -13,7 +13,7 @@
     <!-- Shader（ドロップダウン） -->
     <DataTemplate DataType="{x:Type vm:ShaderRowViewModel}">
         <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
-            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedShader, Mode=OneWay}"
+            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedShader, Mode=TwoWay}"
                       AutomationProperties.AutomationId="{Binding AutomationId}" />
         </local:InspectorRow>
     </DataTemplate>
@@ -84,6 +84,29 @@
         </local:InspectorRow>
     </DataTemplate>
 
+    <!-- HDR の色だけの行（粒の材質の Emission）。見本の色と、R、G、B の数値の欄 -->
+    <DataTemplate DataType="{x:Type vm:MaterialHdrColorRowViewModel}">
+        <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Width="28" Height="18" Margin="0,0,6,0" BorderThickness="1"
+                        BorderBrush="{DynamicResource BorderColorBrush}" Background="{Binding Hex}"
+                        AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Swatch}" />
+                <local:InspectorRows Grid.Column="1" ItemsSource="{Binding Components}" ItemTemplate="{StaticResource VectorComponentTemplate}"
+                              Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </local:InspectorRows>
+            </Grid>
+        </local:InspectorRow>
+    </DataTemplate>
+
     <!-- 見出しと行のまとまり -->
     <DataTemplate DataType="{x:Type vm:MaterialSectionViewModel}">
         <StackPanel>
@@ -94,8 +117,8 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- Lit の Inspector 全体 -->
-    <DataTemplate DataType="{x:Type vm:LitMaterialInspectorViewModel}">
+    <!-- Inspector 全体。基底の型に付けて、シェーダごとの ViewModel（Lit、粒）のどれにも当てる -->
+    <DataTemplate DataType="{x:Type vm:MaterialInspectorViewModelBase}">
         <StackPanel Grid.IsSharedSizeScope="True">
             <TextBlock Text="{Binding Header}" FontWeight="SemiBold" Margin="8,8,8,4" Foreground="{DynamicResource TextColorBrush}"
                        AutomationProperties.Name="{Binding Header}" AutomationProperties.AutomationId="Inspector.Material.Header" />

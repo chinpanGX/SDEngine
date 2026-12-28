@@ -1,0 +1,327 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: ae604356e59320274d557478c77b9379
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3756330323517004405}
+  - component: {fileID: 2057567657955170901}
+--- !u!4 &3756330323517004405
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_LocalPosition: {x: 0, y: 0, z: -10}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &2057567657955170901
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.1
+  m_FarClipPlane: 100
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 0
+  m_Antialiasing: 0
+--- !u!1 &2
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 01b530f6c3949dbc153c3998647cb936
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4252933486673628361}
+  - component: {fileID: 129090850813582067}
+--- !u!4 &4252933486673628361
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0.258819, y: 0, z: 0, w: 0.965926}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &129090850813582067
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 20000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &3
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d2d2f6bcf33c38abb12ad9dda14c86a3
+  m_Name: "Wall"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2111479461571939329}
+  - component: {fileID: 1353051245389167131}
+  - component: {fileID: 543898608182658251}
+--- !u!4 &2111479461571939329
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_LocalPosition: {x: 0, y: 0, z: 5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 40, y: 25, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &1353051245389167131
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &543898608182658251
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b02000000000000000000000000000a, type: 2}
+--- !u!1 &4
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 5d15a88507664459eeaf4a31168e9586
+  m_Name: "Cube Left"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 74972783553658020}
+  - component: {fileID: 2980170043801520439}
+  - component: {fileID: 1322532502030376323}
+--- !u!4 &74972783553658020
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_LocalPosition: {x: -3, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 2, y: 2, z: 2}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &2980170043801520439
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &1322532502030376323
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b02000000000000000000000000000a, type: 2}
+--- !u!1 &5
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 96849c5382a0727a81fcbebdeb4ec0a5
+  m_Name: "Cube Right"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 237426745077664750}
+  - component: {fileID: 3941706966851452235}
+  - component: {fileID: 1192364412964916443}
+--- !u!4 &237426745077664750
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_LocalPosition: {x: 3, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 2, y: 2, z: 2}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &3941706966851452235
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &1192364412964916443
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b02000000000000000000000000000a, type: 2}
+--- !u!1 &6
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 40537779382f3d460c208666f508783a
+  m_Name: "Particles behind"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1940829019278574905}
+  - component: {fileID: 3246558095868747040}
+  - component: {fileID: 4452694331503391445}
+--- !u!4 &1940829019278574905
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_LocalPosition: {x: -3, y: 0, z: 3}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!198 &3246558095868747040
+ParticleSystem:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_Enabled: 1
+  m_Duration: 5
+  m_Looping: 1
+  m_Prewarm: 0
+  m_StartDelay: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_StartLifetime: {minMaxState: 0, scalar: 5, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_StartSpeed: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_StartSize: {minMaxState: 0, scalar: 5, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_StartRotation: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_StartColor: {minMaxState: 0, maxColor: {r: 0, g: 1, b: 0, a: 1}, minColor: {r: 0, g: 1, b: 0, a: 1}, maxGradient: {key0: {r: 0, g: 0, b: 0, a: 0}, key1: {r: 0, g: 0, b: 0, a: 0}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 0, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 0, m_NumAlphaKeys: 0}, minGradient: {key0: {r: 0, g: 0, b: 0, a: 0}, key1: {r: 0, g: 0, b: 0, a: 0}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 0, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 0, m_NumAlphaKeys: 0}}
+  m_GravityModifier: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_SimulationSpace: 0
+  m_SimulationSpeed: 1
+  m_DeltaTime: 0
+  m_ScalingMode: 1
+  m_PlayOnAwake: 1
+  m_MaxParticles: 1000
+  m_StopAction: 0
+  m_AutoRandomSeed: 0
+  m_RandomSeed: 1
+  m_EmissionEnabled: 1
+  m_RateOverTime: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_RateOverDistance: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_Bursts:
+  - {time: 0, count: {minMaxState: 0, scalar: 1, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}, cycles: 1, interval: 0.01, probability: 1}
+  m_ShapeEnabled: 0
+  m_ShapeType: 4
+  m_ShapeAngle: 25
+  m_ShapeRadius: 1
+  m_ShapeRadiusThickness: 1
+  m_ShapeArc: 360
+  m_ShapePosition: {x: 0, y: 0, z: 0}
+  m_ShapeRotation: {x: 0, y: 0, z: 0}
+  m_ShapeScale: {x: 1, y: 1, z: 1}
+  m_ColorOverLifetimeEnabled: 0
+  m_ColorOverLifetime: {minMaxState: 0, maxColor: {r: 1, g: 1, b: 1, a: 1}, minColor: {r: 1, g: 1, b: 1, a: 1}, maxGradient: {key0: {r: 0, g: 0, b: 0, a: 0}, key1: {r: 0, g: 0, b: 0, a: 0}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 0, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 0, m_NumAlphaKeys: 0}, minGradient: {key0: {r: 0, g: 0, b: 0, a: 0}, key1: {r: 0, g: 0, b: 0, a: 0}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 0, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 0, m_NumAlphaKeys: 0}}
+  m_SizeOverLifetimeEnabled: 0
+  m_SizeOverLifetime: {minMaxState: 0, scalar: 1, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_RotationOverLifetimeEnabled: 0
+  m_RotationOverLifetime: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+--- !u!199 &4452694331503391445
+ParticleSystemRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_Enabled: 0
+  m_Material: {fileID: 2100000, guid: 7b0200000000000000000000000002a5, type: 2}
+  m_SortMode: 0
+  m_MinParticleSize: 0
+  m_MaxParticleSize: 0.5
+--- !u!1 &7
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a05be75bcf69d457ce3eae9a32758943
+  m_Name: "Particles front"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4034192257791627467}
+  - component: {fileID: 2187264674709976949}
+  - component: {fileID: 3607624793806134203}
+--- !u!4 &4034192257791627467
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 7}
+  m_LocalPosition: {x: 3, y: 0, z: -3}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!198 &2187264674709976949
+ParticleSystem:
+  serializedVersion: 1
+  m_GameObject: {fileID: 7}
+  m_Enabled: 1
+  m_Duration: 5
+  m_Looping: 1
+  m_Prewarm: 0
+  m_StartDelay: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_StartLifetime: {minMaxState: 0, scalar: 5, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_StartSpeed: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_StartSize: {minMaxState: 0, scalar: 1.5, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_StartRotation: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_StartColor: {minMaxState: 0, maxColor: {r: 0, g: 1, b: 0, a: 1}, minColor: {r: 0, g: 1, b: 0, a: 1}, maxGradient: {key0: {r: 0, g: 0, b: 0, a: 0}, key1: {r: 0, g: 0, b: 0, a: 0}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 0, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 0, m_NumAlphaKeys: 0}, minGradient: {key0: {r: 0, g: 0, b: 0, a: 0}, key1: {r: 0, g: 0, b: 0, a: 0}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 0, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 0, m_NumAlphaKeys: 0}}
+  m_GravityModifier: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_SimulationSpace: 0
+  m_SimulationSpeed: 1
+  m_DeltaTime: 0
+  m_ScalingMode: 1
+  m_PlayOnAwake: 1
+  m_MaxParticles: 1000
+  m_StopAction: 0
+  m_AutoRandomSeed: 0
+  m_RandomSeed: 1
+  m_EmissionEnabled: 1
+  m_RateOverTime: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_RateOverDistance: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_Bursts:
+  - {time: 0, count: {minMaxState: 0, scalar: 1, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}, cycles: 1, interval: 0.01, probability: 1}
+  m_ShapeEnabled: 0
+  m_ShapeType: 4
+  m_ShapeAngle: 25
+  m_ShapeRadius: 1
+  m_ShapeRadiusThickness: 1
+  m_ShapeArc: 360
+  m_ShapePosition: {x: 0, y: 0, z: 0}
+  m_ShapeRotation: {x: 0, y: 0, z: 0}
+  m_ShapeScale: {x: 1, y: 1, z: 1}
+  m_ColorOverLifetimeEnabled: 0
+  m_ColorOverLifetime: {minMaxState: 0, maxColor: {r: 1, g: 1, b: 1, a: 1}, minColor: {r: 1, g: 1, b: 1, a: 1}, maxGradient: {key0: {r: 0, g: 0, b: 0, a: 0}, key1: {r: 0, g: 0, b: 0, a: 0}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 0, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 0, m_NumAlphaKeys: 0}, minGradient: {key0: {r: 0, g: 0, b: 0, a: 0}, key1: {r: 0, g: 0, b: 0, a: 0}, key2: {r: 0, g: 0, b: 0, a: 0}, key3: {r: 0, g: 0, b: 0, a: 0}, key4: {r: 0, g: 0, b: 0, a: 0}, key5: {r: 0, g: 0, b: 0, a: 0}, key6: {r: 0, g: 0, b: 0, a: 0}, key7: {r: 0, g: 0, b: 0, a: 0}, ctime0: 0, ctime1: 0, ctime2: 0, ctime3: 0, ctime4: 0, ctime5: 0, ctime6: 0, ctime7: 0, atime0: 0, atime1: 65535, atime2: 0, atime3: 0, atime4: 0, atime5: 0, atime6: 0, atime7: 0, m_Mode: 0, m_NumColorKeys: 0, m_NumAlphaKeys: 0}}
+  m_SizeOverLifetimeEnabled: 0
+  m_SizeOverLifetime: {minMaxState: 0, scalar: 1, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_RotationOverLifetimeEnabled: 0
+  m_RotationOverLifetime: {minMaxState: 0, scalar: 0, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+--- !u!199 &3607624793806134203
+ParticleSystemRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 7}
+  m_Enabled: 1
+  m_Material: {fileID: 2100000, guid: 7b0200000000000000000000000002a5, type: 2}
+  m_SortMode: 0
+  m_MinParticleSize: 0
+  m_MaxParticleSize: 0.5

@@ -1,0 +1,15 @@
+{
+  "blend_alpha": {"x": 172, "y": 172, "width": 16, "height": 16},
+  "blend_premultiply": {"x": 265, "y": 172, "width": 16, "height": 16},
+  "blend_additive": {"x": 359, "y": 172, "width": 16, "height": 16},
+  "blend_multiply": {"x": 452, "y": 172, "width": 16, "height": 16},
+  "sort_none": {"x": 160, "y": 172, "width": 16, "height": 16},
+  "sort_distance": {"x": 261, "y": 172, "width": 16, "height": 16},
+  "sort_oldest": {"x": 363, "y": 172, "width": 16, "height": 16},
+  "sort_youngest": {"x": 464, "y": 172, "width": 16, "height": 16},
+  "lifetime_center": {"x": 312, "y": 172, "width": 16, "height": 16},
+  "lifetime_tip": {"x": 386, "y": 176, "width": 8, "height": 8},
+  "occlusion_hidden": {"x": 208, "y": 172, "width": 16, "height": 16},
+  "occlusion_beside": {"x": 280, "y": 172, "width": 16, "height": 16},
+  "occlusion_front": {"x": 428, "y": 172, "width": 16, "height": 16}
+}

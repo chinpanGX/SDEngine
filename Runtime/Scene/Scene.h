@@ -14,6 +14,7 @@
 #include <entt/entt.hpp>
 
 #include "Core/Guid.h"
+#include "Core/Math.h"
 #include "Core/Result.h"
 #include "Scene/Entity.h"
 #include "Scene/EntityCommandBuffer.h"
@@ -25,6 +26,7 @@
 namespace SDEngine::Scene
 {
     class AudioScene;
+    class ParticleScene;
     class PhysicsScene;
 
     // エンティティとコンポーネントのワールド。EnTT の registry を中に持つ薄いラッパ。
@@ -37,7 +39,7 @@ namespace SDEngine::Scene
         Scene& operator=(const Scene&) = delete;
         Scene(Scene&&) = delete;
         Scene& operator=(Scene&&) = delete;
-        // PhysicsScene と AudioScene の定義をこのヘッダに読ませないために、.cpp に置く。
+        // PhysicsScene、AudioScene、ParticleScene の定義をこのヘッダに読ませないために、.cpp に置く。
         ~Scene();
 
         // 生きているエンティティと同じ GUID は DuplicateGuid で断る。
@@ -118,6 +120,16 @@ namespace SDEngine::Scene
             this->ui_input_rect = rect;
         }
 
+        // プロジェクトの重力。フレームの初めに外から入れる値で、シーンのファイルにも digest にも入れない。
+        [[nodiscard]] Vector3 GetGravity() const noexcept
+        {
+            return this->gravity;
+        }
+        void SetGravity(const Vector3& value) noexcept
+        {
+            this->gravity = value;
+        }
+
         // 型の名前とフィールドの名前で指した、固定の値。値があるあいだ、その型のシステムは値を進めず、この値にする
         // （Time Of Day の時刻）。ヘッドレスの検証のための状態で、シーンのファイルには書かない。
         // 読むほうは毎フレーム呼べる（ヒープを確保しない）。同じ名前にもう一度書くと、値が替わる。
@@ -134,6 +146,11 @@ namespace SDEngine::Scene
         // nullptr。Scene と一緒に捨てる（停止の全体送りで Scene を入れ替えると、鳴っていた音も止まる）。
         [[nodiscard]] AudioScene* GetAudioScene() noexcept;
         [[nodiscard]] AudioScene& GetOrCreateAudioScene();
+
+        // Particle System のエンティティと、粒の対応。再生中に Particle System が出てくるまで作らないので、
+        // 作っていなければ nullptr。Scene と一緒に捨てる（停止の全体送りで Scene を入れ替えると、粒も消える）。
+        [[nodiscard]] ParticleScene* GetParticleScene() noexcept;
+        [[nodiscard]] ParticleScene& GetOrCreateParticleScene();
 
         // T を持つエンティティが 1 つでもあるか。ヒープを確保しない。
         template <typename T>
@@ -178,6 +195,7 @@ namespace SDEngine::Scene
         RenderSettings render_settings;
         UiScreenSize ui_screen_size;
         UiInputRect ui_input_rect;
+        Vector3 gravity{0.0f, -9.81f, 0.0f};
         struct FixedFloatField
         {
             std::string type_name;
@@ -195,5 +213,6 @@ namespace SDEngine::Scene
         // registry を読む体の記録を持つので、registry より先に捨てる（後ろに置く）。
         std::unique_ptr<PhysicsScene> physics_scene;
         std::unique_ptr<AudioScene> audio_scene;
+        std::unique_ptr<ParticleScene> particle_scene;
     };
 }

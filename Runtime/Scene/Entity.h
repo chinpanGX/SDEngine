@@ -22,6 +22,9 @@ namespace SDEngine::Scene
         // 削除されたエンティティの古い値では false。同じ GUID で作り直したあとも、古い値は false のまま。
         [[nodiscard]] bool IsValid() const;
 
+        // 世代の番号も比べる。削除されたエンティティの古い値でも比べられる。
+        bool operator==(const Entity&) const = default;
+
         [[nodiscard]] Guid GetGuid() const;
 
         // ID バッファに書く番号。1 から始まり、0

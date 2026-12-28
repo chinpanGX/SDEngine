@@ -307,6 +307,17 @@ public static partial class SceneYaml
                 return entry is null ? Fail("enum の名前が型情報に無い") : entry.Value.ToString(CultureInfo.InvariantCulture);
             case "ref":
                 return FormatReference(field, value) ?? Fail("参照の形が違う");
+            case "curve" or "gradient":
+                try
+                {
+                    return field.FieldType == "curve" ? SceneYamlValues.FormatCurve(value) : SceneYamlValues.FormatGradient(value);
+                }
+                catch (InvalidDataException exception)
+                {
+                    return Fail(exception.Message);
+                }
+            case "struct":
+                return SceneYamlValues.FormatStruct(schema, typeName, field, value);
             default:
                 return Fail($"書けないフィールドの型: {field.FieldType}");
         }
@@ -773,6 +784,12 @@ public static partial class SceneYaml
                 return JsonValue.Create(entry.Name);
             case "ref":
                 return ParseReference(field, node, guids);
+            case "curve":
+                return SceneYamlValues.ParseCurve(node);
+            case "gradient":
+                return SceneYamlValues.ParseGradient(node);
+            case "struct":
+                return SceneYamlValues.ParseStruct(schema, field, node, guids);
             default:
                 throw new InvalidDataException($"読めないフィールドの型: {field.FieldType}");
         }

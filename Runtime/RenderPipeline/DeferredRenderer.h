@@ -49,6 +49,7 @@ namespace SDEngine::RenderPipeline
     struct ViewRenderState;
     struct PostProcessViewState;
     class UiRenderer;
+    class ParticleRenderer;
     class ExposureState;
 }
 
@@ -151,6 +152,8 @@ namespace SDEngine::RenderPipeline
 
         // Reflection Probe の 6 面のキューブ（テストの読み戻し用）。
         [[nodiscard]] RenderHardwareInterface::Buffer& GetReflectionProbeCube() noexcept;
+        // 空気遠近の 3D LUT（テストの読み戻し用）。中身は、直近に空気遠近のパスを実行したビューのもの。
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetAerialPerspectiveLut() noexcept;
 
         // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
         // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
@@ -241,6 +244,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<SkinningPass> skinning;
         // ゲーム内 UI を重ねる。data.root を参照するので、data より後に宣言して先に壊す。
         std::unique_ptr<UiRenderer> ui_renderer;
+        // 粒を半透明の並びに足す。data.root を参照するので、data より後に宣言して先に壊す。
+        std::unique_ptr<ParticleRenderer> particle_renderer;
         ToonDrawList toon_list;
         // シーンの Volume をカメラの位置でブレンドする（空気遠近を掛けるかの判定に使う）。
         VolumeManager scene_volume_manager;

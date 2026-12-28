@@ -58,7 +58,8 @@ namespace SDEngine
         // glTF などのモデルの中のマテリアル。.mat（Lit マテリアル）を指す参照は std::nullopt（IsLitMaterialFile
         // で見分ける）。
         [[nodiscard]] std::optional<ResolvedMaterial> FindMaterial(const AssetRef& reference);
-        // GUID の表で .mat を指す参照か。描く側は MaterialCache で引く。内蔵アセットは false。
+        // GUID の表で .mat を指す参照か。描く側は MaterialCache で引く。内蔵アセットは、既定の粒の材質だけ true
+        // （メッシュには使えないので、MaterialCache が描かずに警告を書く）。
         // 引いた結果は覚える（毎フレーム呼ぶため、2 回目からヒープを確保しない）。
         [[nodiscard]] bool IsLitMaterialFile(const AssetRef& reference);
 

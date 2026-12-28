@@ -7,6 +7,7 @@
 #include <optional>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -58,6 +59,10 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] bool PatchDocument(const Asset::AssetGuid& guid, std::string_view path,
                                          const nlohmann::json& value);
 
+        // 保存の前の編集で、Lit でなくなった。ファイルが Lit でも引かない（Find は nullptr で、警告を 1 回書く）。
+        // 同じ GUID の次の SetDocument か Clear で消える。
+        void SetOtherShader(const Asset::AssetGuid& guid);
+
         // 欄のテクスチャを引く。空の参照は白。読めなかったときも白（警告は 1 回）。Bloom の Dirt など、Material の外
         // から使うときも、これで SRV の番号を得る。
         [[nodiscard]] uint32_t LoadTexture(const AssetRef& reference, bool srgb);
@@ -104,5 +109,7 @@ namespace SDEngine::RenderPipeline
         std::unordered_map<std::string, GpuTexture> resource_textures;
         // エディタから受けた、保存していない編集の内容（DocSet、DocPatch）。ファイルより先に使う。
         std::unordered_map<Asset::AssetGuid, Asset::LitMaterialDesc, Asset::AssetGuidHash> edits;
+        // 保存していない編集で、Lit でなくなった GUID。
+        std::unordered_set<Asset::AssetGuid, Asset::AssetGuidHash> other_shaders;
     };
 }

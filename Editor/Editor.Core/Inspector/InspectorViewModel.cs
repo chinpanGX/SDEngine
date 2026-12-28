@@ -45,6 +45,8 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly PrefabApplyRevert? _prefabs;
     private EntityId? _prefabHeaderEntity;
     private MaterialInspectorViewModelBase? _material;
+    // _material を作ったときのシェーダ。Material のシェーダがこれと違ったら、Inspector を作り直す。
+    private string? _materialShaderGuid;
     private AssetInfoInspectorViewModel? _assetInfo;
     private EntityId? _targetId;
     private bool _isMultiSelection;
@@ -238,6 +240,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_material is not null)
+        {
+            _material.Document.Changed -= OnMaterialDocumentChanged;
+        }
         _selection.Changed -= OnSelectionChanged;
         _scene.Changed -= OnSceneChanged;
         if (_layerNames is not null)
@@ -423,6 +429,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private void RebuildMaterial()
     {
         var old = _material;
+        if (old is not null)
+        {
+            old.Document.Changed -= OnMaterialDocumentChanged;
+        }
         MaterialInspectorViewModelBase? created = null;
         if (_assetSelection?.Path is { } path && _materials is not null && path.EndsWith(".mat", StringComparison.OrdinalIgnoreCase))
         {
@@ -435,10 +445,24 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
                 System.Diagnostics.Trace.TraceWarning($"Material を開けない: {exception.Message}");
             }
         }
+        _materialShaderGuid = created?.Document.ShaderGuid;
+        if (created is not null)
+        {
+            created.Document.Changed += OnMaterialDocumentChanged;
+        }
         Material = created;
         OnPropertyChanged(nameof(HasMaterial));
         old?.Dispose();
         RebuildAssetInfo();
+    }
+
+    // シェーダの切り替え（Shader の行、その Undo と Redo）で、行の並びが変わる。
+    private void OnMaterialDocumentChanged(object? sender, EventArgs e)
+    {
+        if (_material is not null && _material.Document.ShaderGuid != _materialShaderGuid)
+        {
+            RebuildMaterial();
+        }
     }
 
     private void RebuildAssetInfo()

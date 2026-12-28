@@ -3,6 +3,7 @@
 #include "RenderPipeline/DeferredRenderer.h"
 
 #include "RenderPipeline/UI/UiRenderer.h"
+#include "RenderPipeline/Particles/ParticleRenderer.h"
 
 #include <algorithm>
 
@@ -223,6 +224,15 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(ui_renderer.error());
         }
         renderer->ui_renderer = std::move(*ui_renderer);
+        auto particle_renderer =
+            Report(ParticleRenderer::Create(device, heap, frames, *data.root, compiler, *directory),
+                   "粒の描画の準備ができない");
+        if (!particle_renderer)
+        {
+            return std::unexpected(particle_renderer.error());
+        }
+        renderer->particle_renderer = std::move(*particle_renderer);
+        data.particle_renderer = renderer->particle_renderer.get();
         return renderer;
     }
 
@@ -260,6 +270,11 @@ namespace SDEngine::RenderPipeline
     RenderHardwareInterface::Buffer& DeferredRenderer::GetReflectionProbeCube() noexcept
     {
         return this->data.reflection_probes->GetCube();
+    }
+
+    RenderHardwareInterface::Buffer& DeferredRenderer::GetAerialPerspectiveLut() noexcept
+    {
+        return this->data.aerial_perspective_lut->GetLut();
     }
 
     RenderGraph::TextureHandle DeferredRenderer::GetSceneColor() const noexcept

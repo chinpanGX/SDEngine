@@ -27,6 +27,22 @@ public sealed record TextureChange(string Property, MaterialTexture Value) : Mat
 }
 
 /// <summary>
+/// シェーダを切り替える指定。<see cref="Textures"/>、<see cref="FloatDefaults"/>、<see cref="ColorDefaults"/> は、Material に無いときだけ足す。
+/// <see cref="Floats"/> は、いつも書く。
+/// </summary>
+public sealed record ShaderChange(
+    string Guid,
+    long FileId,
+    int Type,
+    IReadOnlyList<string> Textures,
+    IReadOnlyDictionary<string, float> FloatDefaults,
+    IReadOnlyDictionary<string, MaterialColor> ColorDefaults,
+    IReadOnlyDictionary<string, float> Floats) : MaterialPropertyChange("m_Shader")
+{
+    internal override void Apply(MaterialDocument document) => document.SetShader(this);
+}
+
+/// <summary>
 /// 1 つの Material の 1 つ以上のプロパティを、前の値から新しい値へ変える。
 /// 前の値は、<see cref="Do"/> の直前の Material の内容を複製して控える（Undo はその内容に戻す）。
 /// スライダーのドラッグは <see cref="UndoTransaction"/> で 1 回にまとめる（同じプロパティの続けての変更は 1 つに取り込む）。

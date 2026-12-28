@@ -1,21 +1,26 @@
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <optional>
 #include <ostream>
+#include <sstream>
 #include <string>
 
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
 #include "Common/SyncTestData.h"
+#include "Common/TestData.h"
 #include "Common/TestGuid.h"
 #include "Core/Hash64.h"
 #include "RenderPipeline/Volume/VolumeProfileDigest.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "Scene/DocumentDigest.h"
 #include "Scene/SceneDigest.h"
+#include "Scene/TestComponents.h"
 #include "Scene/Transform.h"
 #include "Scene/WorldSwap.h"
 
@@ -24,6 +29,17 @@ namespace
     std::unique_ptr<SDEngine::Scene::Scene> LoadSample()
     {
         auto scene = SDEngine::Scene::RebuildFromSceneYaml(SDEngine::Tests::ReadSyncData("digest_scene.scene"));
+        REQUIRE(scene.has_value());
+        return std::move(*scene);
+    }
+
+    std::unique_ptr<SDEngine::Scene::Scene> LoadParticleSample()
+    {
+        std::ifstream stream(SDEngine::Tests::TestDataPath("Particles/minmax_component.scene"), std::ios::binary);
+        REQUIRE(stream);
+        std::ostringstream text;
+        text << stream.rdbuf();
+        auto scene = SDEngine::Scene::RebuildFromSceneYaml(text.str());
         REQUIRE(scene.has_value());
         return std::move(*scene);
     }
@@ -80,6 +96,39 @@ TEST_CASE("the scene digest with the referenced profile equals the C# value, and
     changed.replace(position, 12, "m_Value: 0.25");
     profile_digest = ProfileDigest(changed);
     CHECK(SDEngine::Scene::ComputeSceneDigest(*scene, &registry).value != with_profile.value);
+}
+
+// C# の SceneDigestTests.GradientAndStruct_MatchTheSharedFile が作ったファイルと比べる。
+TEST_CASE("Digest: gradient and struct match")
+{
+    const auto scene = LoadParticleSample();
+    std::ifstream stream(SDEngine::Tests::TestDataPath("Particles/minmax_expected.json"), std::ios::binary);
+    REQUIRE(stream);
+    const nlohmann::json expected = nlohmann::json::parse(stream);
+    const SDEngine::Scene::SceneDigest digest = SDEngine::Scene::ComputeSceneDigest(*scene);
+    CHECK(digest.entity_count == expected["entityCount"].get<uint32_t>());
+    CHECK(HexOf(digest.value) == expected["sceneDigest"].get<std::string>());
+}
+
+TEST_CASE("Digest: every gradient field changes the value")
+{
+    const auto before = SDEngine::Scene::ComputeSceneDigest(*LoadParticleSample());
+    const std::array<void (*)(SDEngine::Gradient&), 5> edits{{
+        [](SDEngine::Gradient& ramp) { ramp.mode = SDEngine::GradientMode::Blend; },
+        [](SDEngine::Gradient& ramp) { ramp.color_keys[1].time = 0.5f; },
+        [](SDEngine::Gradient& ramp) { ramp.color_keys[1].color.b = 0.125f; },
+        [](SDEngine::Gradient& ramp) { ramp.alpha_keys[0].time = 0.5f; },
+        [](SDEngine::Gradient& ramp) { ramp.alpha_keys[0].alpha = 0.75f; },
+    }};
+    for (size_t index = 0; index < edits.size(); ++index)
+    {
+        CAPTURE(index);
+        const auto scene = LoadParticleSample();
+        const auto entity = scene->FindEntity(*SDEngine::Guid::Parse("c3c3c3c3c3c3c3c3c3c3c3c3c3c3c301"));
+        REQUIRE(entity);
+        edits[index](entity->Get<TestParticleValues>().ramp);
+        CHECK_FALSE(before == SDEngine::Scene::ComputeSceneDigest(*scene));
+    }
 }
 
 TEST_CASE("the digest changes with a field value, and does not change when the scene is rebuilt")
