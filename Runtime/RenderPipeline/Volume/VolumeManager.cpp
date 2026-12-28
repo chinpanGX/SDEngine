@@ -49,6 +49,25 @@ namespace SDEngine::RenderPipeline
             return a_index < b_index;
         }
 
+        // Volume が効く割合（0〜1）。届かない所は負。Global はどこでも 1。
+        // Local は、形状の中が 1 で、外へ Blend Distance だけ離れると 0 になる。距離の比の 2 乗で落とすので、
+        // 形状の近くではゆるく、端で速く消える。Blend Distance が 0 のときは、形状の中だけが 1。
+        float ComputeInfluence(const VolumeInput& volume, const Vector3& camera_position)
+        {
+            if (volume.mode != VolumeMode::Local)
+            {
+                return 1.0f;
+            }
+            const float distance = DistanceToVolume(volume, camera_position);
+            const float squared_distance = distance * distance;
+            const float squared_reach = volume.blend_distance * volume.blend_distance;
+            if (squared_distance > squared_reach)
+            {
+                return -1.0f;
+            }
+            return squared_reach > 0.0f ? 1.0f - squared_distance / squared_reach : 1.0f;
+        }
+
         void ApplyProfile(VolumeStack& stack, const VolumeProfile& profile, float t)
         {
             for (const auto& component : profile.GetComponents())
@@ -143,18 +162,12 @@ namespace SDEngine::RenderPipeline
         for (const uint32_t index : this->order)
         {
             const VolumeInput& volume = volumes[index];
-            float t = volume.weight;
-            if (volume.mode == VolumeMode::Local)
+            const float influence = ComputeInfluence(volume, camera_position);
+            if (influence < 0.0f)
             {
-                const float distance = DistanceToVolume(volume, camera_position);
-                const float squared_distance = distance * distance;
-                const float squared_blend = volume.blend_distance * volume.blend_distance;
-                if (squared_distance > squared_blend)
-                {
-                    continue;
-                }
-                t = volume.weight * (squared_blend > 0.0f ? 1.0f - squared_distance / squared_blend : 1.0f);
+                continue;
             }
+            const float t = volume.weight * influence;
             ApplyProfile(stack, *volume.profile, t);
             if (this->trace != nullptr && t > 0.0f)
             {

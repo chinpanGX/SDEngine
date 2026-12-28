@@ -1,9 +1,9 @@
 // 影の深度を描く（FR-RND-04）。不透明のメッシュの位置を、リングの中の行列（ルート定数 3 のバイトオフセット）で
 // 影のクリップ空間へ写す。Normal Bias は、頂点を法線の逆向き（内向き）へ normal_scale（Point と Spot は、ライトからの距離を掛ける）だけ
-// ずらして掛ける。出典: Unity URP 17 の Shadows.hlsl の ApplyShadowBias は、影を描く側で positionWS += normalWS * shadowBias.y
-// とし、ShadowUtils.GetShadowBias が normal bias を負の値で渡すので、実質は内向きになる。Normal Bias を大きくするほど
-// 受け手の面から離れ、アクネが減る。Unity は depth bias もワールドで光の向きにずらすが、ここではラスタライザの
-// 深度バイアスで近似する（ShadowConstants.h）。Depth Bias は PSO のラスタライザの深度バイアス。
+// ずらして掛ける。影を落とす物を縮めて描くので、Normal Bias を大きくするほど、描いた深度が受け手の面から離れ、
+// アクネが減る（面を法線の向きにずらす normal offset の考え方を、影を描く側に使う）。要るずれは、影の 1 テクセルが
+// 覆うワールドの幅に比例する。その幅はライトからの距離に比例するので、Point と Spot は距離を掛ける。
+// Depth Bias は PSO のラスタライザの深度バイアス（ShadowConstants.h）。
 // ピクセルシェーダは何もしない。
 cbuffer ShadowCasterConstants : register(b0)
 {

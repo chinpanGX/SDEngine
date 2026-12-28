@@ -5,7 +5,7 @@
 
 namespace SDEngine::Scene
 {
-    // Scroll Rect の式。軸ごとに使う。Unity と同じ値になる。
+    // Scroll Rect と Scrollbar の計算。軸ごとに使う。値は、Unity の Scroll Rect で測った動きと同じになる。
 
     // 端の超え。範囲を動かして枠に合わせるための移動量で、合っていれば 0。axis は 0 が X、1 が Y。
     [[nodiscard]] float CalculateScrollOverflow(float content_min, float content_size, float view_min, float view_size,

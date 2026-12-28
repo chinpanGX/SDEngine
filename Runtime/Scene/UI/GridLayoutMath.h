@@ -21,8 +21,8 @@ namespace SDEngine::Scene
         Vector2 start;
     };
 
-    // 式は Unity の GridLayoutGroup と同じ。有限でない値は、成分ごとに 0 とみなす。
-    // 合計は、Constraint が Fixed で子が無いとき、負にもなる。
+    // 並べ方は、Unity の Grid Layout Group で測った配置と同じ結果になるように決めた。有限でない値は、成分ごとに 0
+    // とみなす。 合計は、Constraint が Fixed で子が無いとき、負にもなる。
     [[nodiscard]] UiAxisSizes SumGridWidth(const GridLayoutGroup& grid, uint32_t child_count) noexcept;
     [[nodiscard]] UiAxisSizes SumGridHeight(const GridLayoutGroup& grid, uint32_t child_count, float width) noexcept;
 
