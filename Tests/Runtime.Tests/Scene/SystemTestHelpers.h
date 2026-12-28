@@ -22,6 +22,8 @@ namespace SDEngine::Tests
         desc.before = std::move(options.before);
         desc.after = std::move(options.after);
         desc.run_mode = options.run_mode;
+        desc.runs_first = options.runs_first;
+        desc.runs_last = options.runs_last;
         desc.factory = std::move(factory);
         return desc;
     }

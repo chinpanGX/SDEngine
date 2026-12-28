@@ -60,6 +60,7 @@
     <!-- エンジンの DLL に入れる層。Runtime.exe が使う層の全部 -->
     <EngineLayer Include="Core" />
     <EngineLayer Include="Asset" />
+    <EngineLayer Include="Physics" />
     <EngineLayer Include="RenderHardwareInterface" />
     <EngineLayer Include="Scene" />
     <EngineLayer Include="RenderGraph" />
@@ -89,6 +90,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Core\Core.vcxproj" />
     <ProjectReference Include="..\Asset\Asset.vcxproj" />
+    <ProjectReference Include="..\Physics\Physics.vcxproj" />
     <ProjectReference Include="..\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />
     <ProjectReference Include="..\Scene\Scene.vcxproj" />
     <ProjectReference Include="..\RenderGraph\RenderGraph.vcxproj" />

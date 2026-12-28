@@ -8,6 +8,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Asset/BuiltinAssets.h"
 #include "Common/AllocationCounter.h"
 #include "Common/TestGuid.h"
 #include "Core/Log.h"
@@ -347,6 +348,14 @@ namespace
         CHECK(std::abs(image.At(x, y, 2) - expected.z) <= tolerance);
     }
 
+    // 内蔵アセットの GUID と fileID の参照。10905 は既定の画像、10202 は Cube のメッシュ。
+    constexpr int64_t ROUNDED_RECT_FILE_ID = 10905;
+    constexpr int64_t CUBE_FILE_ID = 10202;
+    AssetRef MakeBuiltinRef(int64_t file_id)
+    {
+        return AssetRef{.guid = Asset::BuiltinAssets::GetGuid().GetGuid(), .file_id = file_id};
+    }
+
     constexpr Float3 UI_COLOR_SRGB = {128.0f, 64.0f, 191.0f};
     constexpr Float3 BLACK = {0.0f, 0.0f, 0.0f};
     constexpr Float3 FULL = {255.0f, 255.0f, 255.0f};
@@ -424,6 +433,62 @@ TEST_CASE("material cache: srgb and linear copies are separate")
         CHECK_FALSE(materials.GetTextureInfo(frame, false).has_value());
     });
     CHECK(fixture.GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("builtin assets: ui sprite can be loaded")
+{
+    UiFixture fixture(128, 128);
+    const AssetRef sprite = MakeBuiltinRef(ROUNDED_RECT_FILE_ID);
+    UiDrawList ui;
+    // 等倍で描くので、画素 (64 + x, 64 + y) がテクセル (x, y) になる。
+    UiImageItem item = MakeRect(64.0f, 64.0f, 32.0f, 32.0f, WHITE);
+    item.texture = sprite;
+    AddImage(ui, item);
+    const Image image = fixture.Render({.ui = &ui});
+    fixture.InFrame([&](MaterialCache& materials) {
+        const auto info = materials.GetTextureInfo(sprite, true);
+        REQUIRE(info.has_value());
+        CHECK(info->width == 32);
+        CHECK(info->height == 32);
+    });
+    // 角の外は透明なので、背景の黒が見える。
+    CheckPixel(image, 64, 64, {0.0f, 0.0f, 0.0f});
+    CheckPixel(image, 80, 80, {255.0f, 255.0f, 255.0f});
+    CHECK(fixture.GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("builtin assets: unknown builtin texture falls back")
+{
+    UiFixture fixture(16, 16);
+    fixture.InFrame([&](MaterialCache& materials) {
+        CHECK(materials.LoadTexture(MakeBuiltinRef(CUBE_FILE_ID), true) == materials.GetWhiteTextureIndex());
+    });
+    CHECK(fixture.GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("builtin assets: file ids do not share the texture cache")
+{
+    const AssetRef sprite = MakeBuiltinRef(ROUNDED_RECT_FILE_ID);
+    const AssetRef cube = MakeBuiltinRef(CUBE_FILE_ID);
+    // 内蔵アセットは GUID が同じなので、読む順を入れ替えても、先に読んだほうの控えを返さないこと。
+    for (const bool sprite_first : {false, true})
+    {
+        CAPTURE(sprite_first);
+        UiFixture fixture(16, 16);
+        fixture.InFrame([&](MaterialCache& materials) {
+            const uint32_t first = materials.LoadTexture(sprite_first ? sprite : cube, true);
+            const uint32_t second = materials.LoadTexture(sprite_first ? cube : sprite, true);
+            const uint32_t white = materials.GetWhiteTextureIndex();
+            CHECK((sprite_first ? second : first) == white);
+            CHECK((sprite_first ? first : second) != white);
+            CHECK_FALSE(materials.GetTextureInfo(cube, true).has_value());
+            const auto info = materials.GetTextureInfo(sprite, true);
+            REQUIRE(info.has_value());
+            CHECK(info->width == 32);
+            CHECK(info->height == 32);
+        });
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
 }
 
 TEST_CASE("ui renderer: opaque color ignores bloom and exposure")

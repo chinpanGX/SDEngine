@@ -4,12 +4,14 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
 #include "Asset/AssetRegistry.h"
 #include "Asset/Font/FontLibrary.h"
 #include "Runtime/AudioClipLibrary.h"
+#include "Core/InputCollector.h"
 #include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
@@ -38,10 +40,12 @@
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/AnimationLibrary.h"
+#include "Runtime/PhysicsMaterialLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/TestScenes.h"
 #include "Runtime/TestScenes/TestSceneCommon.h"
+#include "Scene/PlayInput.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRunner.h"
 
@@ -71,8 +75,11 @@ namespace SDEngine::TestScenes
         bool ui_as_board = false;
         // true なら、Scene View と同じ UI の枠とつまみを描く（エディタ用の表示を描くときだけ）。
         bool ui_handles = false;
-        // 選択アウトラインを描くエンティティの GUID（--editor-overlay の値が無いときの既定）。
-        std::string_view default_selection;
+        // 選ぶエンティティの GUID（--editor-overlay の値が無いときの既定）。指す配列は、呼ぶ側が static constexpr
+        // で持つ。
+        std::span<const std::string_view> default_selections;
+        // false なら、選択アウトラインを描かない。
+        bool draw_selection_outline = true;
         // false なら、Local Volume のギズモを描かない（test_overlay の画像は、Volume
         // のギズモを含めない）。
         bool draw_volume_gizmos = true;
@@ -92,6 +99,9 @@ namespace SDEngine::TestScenes
         // true なら Stopped で回す（Play のシステムを動かさず、Time Of Day
         // の時刻を進めない）。
         bool is_stopped = false;
+        // フレーム 0 で、再生中の入力として渡すイベント。空でなければ、再生中の入力を付けてシステムを回す
+        // （UI の部品が、マウスの位置とボタンから状態を作る）。空なら、入力を渡さない。
+        std::span<const InputEvent> play_events;
     };
 
     // 描画は Render Graph のパス（Clear、Scene）で行い、GpuTimer を通す。出力先は ImportTexture で
@@ -149,6 +159,8 @@ namespace SDEngine::TestScenes
         std::optional<AudioClipLibrary> audio_clip_library;
         Scene::Scene scene;
         std::optional<Scene::SystemRunner> system_runner;
+        // options.play_events があるときだけ、システムに渡す。
+        Scene::PlayInput play_input;
         RenderExtractContext& extract;
         std::optional<RenderPipeline::VolumeProfile> volume_profile;
         RenderPipeline::VolumeStack volume_stack;
@@ -162,6 +174,8 @@ namespace SDEngine::TestScenes
         std::optional<ModelLibrary> library;
         // Animator が引くレストの姿勢とクリップ。
         std::optional<AnimationLibrary> animation_library;
+        // Collider の Material の値を引く。ファイルの変更は見ない。
+        std::optional<PhysicsMaterialLibrary> physics_materials;
         std::unique_ptr<RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<RenderPipeline::MaterialCache> material_cache;
         // エディタ用の表示の選択マスクと ID バッファを描く（Editor Overlay のときだけ）。

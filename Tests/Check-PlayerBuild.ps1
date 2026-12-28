@@ -10,6 +10,7 @@ $TIMEOUT_SECONDS = 120
 $LOADED = 'プレイヤー: 最初のシーンを読んだ: Assets/Scenes/main.scene'
 $NO_CAMERA = 'プレイヤー: 描くカメラが無い'
 $GOT_KEY = 'PlayerCheckSystem got key'
+$KNOWN_PHYSICS = 'PlayerCheckFixedSystem step 0.01 gravity -20'
 $BROKEN_PROFILE_GUID = '5d0e1f2a3b4c4d5e8f9a0b1c2d3e4f70'
 $FOUND_AUDIO = 'PlayerCheckSystem found audio clip'
 # 一時のプロジェクトに置く音の GUID。PlayerCheckSystem が、この値で引く。
@@ -171,6 +172,7 @@ try {
     Invoke-Cli create Assets/Scenes/main.scene Cube | Out-Null
     $settings = Join-Path $project 'Assets\Settings'
     Copy-Item (Join-Path $PSScriptRoot '..\Samples\Demo\Assets\Settings\DefaultPipeline.renderpipeline*') $settings
+    Copy-Item (Join-Path $PSScriptRoot 'Data\PhysicsManager\known.asset') (Join-Path $settings 'PhysicsManager.asset')
 
     # 音のファイル。一式に入ることと、プレイヤーが GUID から読めることを確かめる。
     $audio = Join-Path $project 'Assets\Audio'
@@ -260,6 +262,39 @@ namespace PlayerCheck
 '@
     Set-Content -Path (Join-Path $project 'Assets\Scripts\PlayerCheckSystem.cpp') -Encoding utf8NoBOM `
         -Value $playerCheckSystem.Replace('AUDIO_GUID_PLACEHOLDER', $AUDIO_GUID)
+    # 物理の設定が届いたことをログに書くシステム。既定の値と違うので、写し漏れも分かる。
+    Set-Content -Path (Join-Path $project 'Assets\Scripts\PlayerCheckFixedSystem.cpp') -Encoding utf8NoBOM -Value @'
+#include <format>
+
+#include "Asset/PhysicsManagerFile.h"
+#include "Core/FrameTiming.h"
+#include "Core/Log.h"
+#include "Scene/System.h"
+#include "Scene/SystemRegistry.h"
+
+namespace PlayerCheck
+{
+    struct PlayerCheckFixedSystem final : SDEngine::Scene::ISystem
+    {
+        float step = 0.0f;
+        float gravity = 0.0f;
+
+        void Update(SDEngine::Scene::SystemContext& context) override
+        {
+            const float new_step = context.time.delta_seconds;
+            const float new_gravity = context.physics_settings->gravity.y;
+            if (new_step != this->step || new_gravity != this->gravity)
+            {
+                this->step = new_step;
+                this->gravity = new_gravity;
+                SDEngine::LogInfo(std::format("PlayerCheckFixedSystem step {} gravity {}", new_step, new_gravity));
+            }
+        }
+    };
+
+    SDENGINE_SYSTEM(PlayerCheckFixedSystem, SDEngine::FrameTiming::FixedUpdate)
+}
+'@
     # テスト用のアセンブリ。一式に DLL を置いても、プレイヤーが読まないことを確かめる。
     Set-Content -Path (Join-Path $project 'Assets\Tests\PlayerCheckTests.asmdef') -Encoding utf8NoBOM `
         -Value '{"testAssembly": true}'
@@ -305,6 +340,13 @@ namespace PlayerCheckTests
     if (-not (Test-Path (Join-Path $package 'Resources\PostProcess\FilmGrain\Thin1.png'))) {
         throw '一式に Resources\PostProcess\FilmGrain\Thin1.png が無い'
     }
+    # ゲーム内 UI の既定の画像。ビルドの出力に無ければ、配るエディタの一式にも入らない。
+    foreach ($folder in $BinDir, $package) {
+        $sprite = Get-Item -LiteralPath (Join-Path $folder 'Resources\UI\RoundedRect.png') -ErrorAction Ignore
+        if ($null -eq $sprite -or $sprite.Length -eq 0) {
+            throw "Resources\UI\RoundedRect.png が無いか、空: $folder"
+        }
+    }
     # 読まないことを確かめるために、わざと置く。
     New-Item -ItemType Directory -Force (Join-Path $package 'Library\TestAssemblies') | Out-Null
     Copy-Item $testAssemblies.FullName (Join-Path $package 'Library\TestAssemblies')
@@ -319,6 +361,8 @@ namespace PlayerCheckTests
     Assert-LineCount 'main' $lines 'エディタにつないだ' 0
     Assert-PathInPackage 'main' $lines 'GUID の表: '
     Assert-PathInPackage 'main' $lines 'シェーダのフォルダ: '
+    Assert-LineCount 'main' $lines $KNOWN_PHYSICS 1
+    Assert-PathInPackage 'main' $lines '物理の設定: '
 
     $lines = Invoke-Player 'project-dir' 0 @('--frames', '30', '--project-dir', $other)
     Assert-LineCount 'project-dir' $lines $LOADED 1
@@ -367,6 +411,15 @@ namespace PlayerCheckTests
         # 次に送り直すまでの間隔。プロセスが終わっていたら、すぐに戻る。
         if ($process.WaitForExit(2000)) { throw "input: 「$GOT_KEY」のログが出る前に Runtime.exe が終わった" }
     }
+
+    # 再生中に物理の設定を変えると、読み直す。エディタの保存と同じく、一時ファイルから置き換える。
+    Wait-PlayerLog 'input' $KNOWN_PHYSICS
+    $physics = Join-Path $package 'Assets\Settings\PhysicsManager.asset'
+    $text = (Get-Content $physics -Raw).Replace('y: -20,', 'y: -5,').Replace('m_FixedTimestep: 0.01', 'm_FixedTimestep: 0.05')
+    Set-Content -Path "$physics.tmp" -Encoding utf8NoBOM -NoNewline -Value $text
+    Move-Item -Force "$physics.tmp" $physics
+    Wait-PlayerLog 'input' 'PlayerCheckFixedSystem step 0.05 gravity -5'
+
     [SDEngineCheck.PlayerWindow]::PostMessageW($window, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     if (-not $process.WaitForExit($TIMEOUT_SECONDS * 1000)) { throw "input: 窓を閉じても、$TIMEOUT_SECONDS 秒で終わらない" }
     $lines = Get-PlayerLog 'input'

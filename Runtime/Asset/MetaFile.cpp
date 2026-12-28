@@ -20,10 +20,18 @@ namespace SDEngine::Asset
         // .cpp、.h、.asmdef はスクリプトのファイル。シーンが、型を宣言する .h を GUID で指す。
         // .ttf と .otf はフォント。何本も入った .ttc は載せない。
         // .wav、.ogg、.mp3、.flac は音。
-        constexpr std::array<std::string_view, 21> META_EXTENSIONS = {
-            ".scene", ".volumeprofile", ".mat", ".renderpipeline", ".png",    ".dds", ".gltf", ".glb", ".fbx", ".vrm",
-            ".vrma",  ".cpp",           ".h",   ".asmdef",         ".prefab", ".ttf", ".otf",  ".wav", ".ogg", ".mp3",
-            ".flac",
+        constexpr std::array<std::string_view, 22> META_EXTENSIONS = {
+            ".scene",  ".volumeprofile",
+            ".mat",    ".renderpipeline",
+            ".png",    ".dds",
+            ".gltf",   ".glb",
+            ".fbx",    ".vrm",
+            ".vrma",   ".cpp",
+            ".h",      ".asmdef",
+            ".prefab", ".ttf",
+            ".otf",    ".wav",
+            ".ogg",    ".mp3",
+            ".flac",   ".physicmaterial",
         };
 
         std::string_view ToView(c4::csubstr text)

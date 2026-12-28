@@ -34,6 +34,12 @@ public sealed record VisualShot(string Name, string Scene)
     /// シーンのシリアライズとエディタの経路を通さずに、RHI と RenderGraph を直接確かめるために使う。
     /// </summary>
     public bool IsBuiltinScene { get; init; }
+
+    /// <summary>
+    /// 値があれば、シーンを送ったあとに再生を始め、このコマ数だけ進めたフレームを撮る（物理で動いたあとの絵）。
+    /// 1 コマは 1/60 秒に固定される。エディタの経路だけで使える。無ければ、停止中のシーンを撮る。
+    /// </summary>
+    public int? PlayFrames { get; init; }
 }
 
 /// <summary>続けて撮る 1 枚。<paramref name="SettleStats"/> は、差を送ってから撮るまでに待つ Stats の数（0 なら、すぐ撮る）。</summary>
@@ -195,7 +201,7 @@ public sealed class VisualItem
                         throw new InvalidDataException($"variants の {name} の builtin_scene は、英数字と _ の名前で書く: {builtinName}");
                     }
                     // 組み込みのシーンは、起動ごとに決まった 1 枚を描く。ファイルのシーン向けの指定は効かない。
-                    var conflict = new[] { "scene", "steps", "path_tracer_spp", "render_scale", "upscaler", "render_pipeline_asset" }
+                    var conflict = new[] { "scene", "steps", "path_tracer_spp", "render_scale", "upscaler", "render_pipeline_asset", "play_frames" }
                         .FirstOrDefault(key => variant.TryGetProperty(key, out _));
                     if (conflict is not null)
                     {
@@ -266,6 +272,21 @@ public sealed class VisualItem
                     }
                     renderScale = scaleJson.GetDouble();
                 }
+                int? playFrames = null;
+                if (variant.TryGetProperty("play_frames", out var playJson))
+                {
+                    if (playJson.ValueKind != JsonValueKind.Number || !playJson.TryGetInt32(out var frames) || frames <= 0)
+                    {
+                        throw new InvalidDataException($"variants の {name} の play_frames は正の整数で書く");
+                    }
+                    // 再生は、エディタの経路の 1 枚目だけを進める。続けて撮る画像は停止中のシーンの差を送るので、混ぜられない。
+                    // ヘッドレスの経路は再生しない。
+                    if (steps.Count > 0 || pathTracerSpp is not null || renderScale is not null)
+                    {
+                        throw new InvalidDataException($"variants の {name} は、play_frames と steps、path_tracer_spp、render_scale を一緒に持てない");
+                    }
+                    playFrames = frames;
+                }
                 string? upscaler = null;
                 if (variant.TryGetProperty("upscaler", out var upscalerJson))
                 {
@@ -287,6 +308,7 @@ public sealed class VisualItem
                     Steps = steps.Count > 0 ? steps : Array.Empty<VisualStep>(),
                     PathTracerSpp = pathTracerSpp,
                     RenderScale = renderScale,
+                    PlayFrames = playFrames,
                     Upscaler = upscaler,
                     RenderPipelineAsset = variant.TryGetProperty("render_pipeline_asset", out var variantPipeline)
                         ? ReadRepositoryPath(variantPipeline, $"variants の {name} の render_pipeline_asset")

@@ -51,6 +51,7 @@ namespace SDEngine::TestScenes
         Scene::SetAudioClipProvider(&*this->audio_clip_library);
         this->animation_library.emplace(this->registry, this->project_root);
         Scene::SetAnimationProvider(&*this->animation_library);
+        this->physics_materials.emplace(this->registry, this->project_root);
         // Deferred 描画。出力は、仮の出力のパスが sRGB にして Rgba8Unorm へ書く。
         auto created_deferred = Report(
             RenderPipeline::DeferredRenderer::Create(this->device, *this->heap, *this->frames, Rhi::Format::Rgba8Unorm),

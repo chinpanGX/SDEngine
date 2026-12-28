@@ -8,6 +8,7 @@
     <Project Path="Runtime/RenderHardwareInterface/RenderHardwareInterface.vcxproj" Id="37957e6d-7c56-4c41-b5c3-d1110f75b8d1" />
     <Project Path="Runtime/RenderGraph/RenderGraph.vcxproj" Id="71529b8c-bf73-4d1a-b6dd-6fb6f966ae3c" />
     <Project Path="Runtime/Asset/Asset.vcxproj" Id="0fbd2e4b-f558-408f-bb53-6175ce2e482c" />
+    <Project Path="Runtime/Physics/Physics.vcxproj" Id="e8c926cf-86f3-45fc-b63c-873fb60dddf3" />
     <Project Path="Runtime/Scene/Scene.vcxproj" Id="e21c84e9-4d52-4613-b2bf-10991643cfc2" />
     <Project Path="Runtime/RenderPipeline/RenderPipeline.vcxproj" Id="c6537d32-4988-449a-b984-6c9abb11c32c" />
     <Project Path="Runtime/EditorLink/EditorLink.vcxproj" Id="5b0e6c4a-3f1d-4e7b-9a52-7c8d1e2f3a64" />

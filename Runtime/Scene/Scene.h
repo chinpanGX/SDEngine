@@ -2,6 +2,7 @@
 
 #include <concepts>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -17,10 +18,13 @@
 #include "Scene/EntityCommandBuffer.h"
 #include "Scene/RenderSettings.h"
 #include "Scene/SceneError.h"
+#include "Scene/UI/UiInputRect.h"
 #include "Scene/UI/UiScreenSize.h"
 
 namespace SDEngine::Scene
 {
+    class PhysicsScene;
+
     // エンティティとコンポーネントのワールド。EnTT の registry を中に持つ薄いラッパ。
     // Entity が指すので、コピーも移動もしない。
     class Scene
@@ -31,7 +35,8 @@ namespace SDEngine::Scene
         Scene& operator=(const Scene&) = delete;
         Scene(Scene&&) = delete;
         Scene& operator=(Scene&&) = delete;
-        ~Scene() = default;
+        // PhysicsScene の定義をこのヘッダに読ませないために、.cpp に置く。
+        ~Scene();
 
         // 生きているエンティティと同じ GUID は DuplicateGuid で断る。
         // 削除したあとに同じ GUID で作るのは許す（Undo で同じ ID を復元する）。
@@ -96,12 +101,36 @@ namespace SDEngine::Scene
             this->ui_screen_size = size;
         }
 
+        // 入力の座標の中で、UI を置く画面を出している範囲。UI の当たり判定が、マウスの位置を画面の px
+        // に直すために読む。 画面の大きさと同じく、外から入れる値で、シーンのファイルにも digest にも入れない。
+        [[nodiscard]] UiInputRect GetUiInputRect() const noexcept
+        {
+            return this->ui_input_rect;
+        }
+        void SetUiInputRect(const UiInputRect& rect) noexcept
+        {
+            this->ui_input_rect = rect;
+        }
+
         // 型の名前とフィールドの名前で指した、固定の値。値があるあいだ、その型のシステムは値を進めず、この値にする
         // （Time Of Day の時刻）。ヘッドレスの検証のための状態で、シーンのファイルには書かない。
         // 読むほうは毎フレーム呼べる（ヒープを確保しない）。同じ名前にもう一度書くと、値が替わる。
         [[nodiscard]] std::optional<float> GetFixedFloatField(std::string_view type_name,
                                                               std::string_view field_name) const noexcept;
         void SetFixedFloatField(std::string_view type_name, std::string_view field_name, float value);
+
+        // 物理の世界と、エンティティと体の対応。物理の部品が出てくるまで作らないので、作っていなければ nullptr。
+        // Scene と一緒に捨てる（停止の全体送りで Scene を入れ替えると、速度も残らない）。
+        [[nodiscard]] PhysicsScene* GetPhysicsScene() noexcept;
+        [[nodiscard]] PhysicsScene& GetOrCreatePhysicsScene();
+
+        // T を持つエンティティが 1 つでもあるか。ヒープを確保しない（その型を初めて調べたときを除く）。
+        template <typename T>
+            requires Component<T>
+        [[nodiscard]] bool HasAny()
+        {
+            return !this->registry.storage<T>().empty();
+        }
 
         // T を持つエンティティを、T が追加された順に function(Entity) へ渡す。T を消すと、最後に追加した 1 つが空いた
         // 位置に入るので、消したあとの順番は追加順と変わることがある。
@@ -130,6 +159,7 @@ namespace SDEngine::Scene
         uint64_t id = 0;
         RenderSettings render_settings;
         UiScreenSize ui_screen_size;
+        UiInputRect ui_input_rect;
         struct FixedFloatField
         {
             std::string type_name;
@@ -144,5 +174,7 @@ namespace SDEngine::Scene
         std::unordered_map<Guid, entt::entity, GuidHash> entities;
         std::vector<Guid> root_order;
         EntityCommandBuffer entity_commands;
+        // registry を読む体の記録を持つので、registry より先に捨てる（後ろに置く）。
+        std::unique_ptr<PhysicsScene> physics_scene;
     };
 }

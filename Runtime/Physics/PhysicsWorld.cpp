@@ -1,0 +1,451 @@
+#include "pch.h"
+
+#include "Physics/PhysicsWorld.h"
+
+#include <algorithm>
+
+#include "Core/Assert.h"
+#include "Core/Log.h"
+
+#pragma warning(push, 0)
+#include <Jolt/Jolt.h>
+
+#include <Jolt/Core/JobSystemSingleThreaded.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Geometry/AABox.h>
+#include <Jolt/Physics/Body/Body.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyInterface.h>
+#include <Jolt/Physics/Body/BodyLockInterface.h>
+#include <Jolt/Physics/Collision/ContactListener.h>
+#include <Jolt/Physics/Collision/Shape/Shape.h>
+#include <Jolt/Physics/Collision/SimShapeFilter.h>
+#include <Jolt/Physics/EPhysicsUpdateError.h>
+#include <Jolt/Physics/PhysicsSettings.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+#pragma warning(pop)
+
+#include "Physics/PhysicsWorldImpl.h"
+#include "Physics/SurfaceContactListener.h"
+
+namespace SDEngine::Physics
+{
+    namespace
+    {
+        // ラジアン毎秒。
+        constexpr float MAX_ANGULAR_VELOCITY = 50.0f;
+        // これより遅い衝突は跳ね返らない。メートル毎秒。
+        constexpr float MIN_VELOCITY_FOR_RESTITUTION = 2.0f;
+        // 止まった体に残るめり込みの上限。メートル。Jolt の既定（0.02）だと、落ちて止まった箱がちょうど 0.02 沈んだ
+        // まま残り、置いた高さとの差が 0.02 に収まらない。
+        constexpr float PENETRATION_SLOP = 0.01f;
+        // 周りを起こす箱を広げる長さ。Jolt が接触とみなす距離（めり込みの許容と、先読みの距離の和）より大きくする。
+        constexpr float WAKE_MARGIN = 0.05f;
+
+        void CheckProperties(const BodyDesc& desc)
+        {
+            Check(std::isfinite(desc.mass) && desc.mass > 0.0f, "the mass of a physics body must be greater than 0");
+            Check(std::isfinite(desc.linear_damping) && desc.linear_damping >= 0.0f &&
+                      std::isfinite(desc.angular_damping) && desc.angular_damping >= 0.0f,
+                  "the damping of a physics body must not be negative");
+        }
+
+        void CheckSurface(const SurfaceMaterial& surface)
+        {
+            Check(std::isfinite(surface.dynamic_friction) && surface.dynamic_friction >= 0.0f &&
+                      std::isfinite(surface.static_friction) && surface.static_friction >= 0.0f,
+                  "the friction of a physics surface must not be negative");
+            Check(std::isfinite(surface.bounciness) && surface.bounciness >= 0.0f && surface.bounciness <= 1.0f,
+                  "the bounciness of a physics surface must be 0 to 1");
+            // 外の値は、優先の表の外を読む。
+            Check(surface.friction_combine <= CombineMode::Maximum && surface.bounce_combine <= CombineMode::Maximum,
+                  "the combine mode of a physics surface must be 0 to 3");
+        }
+
+        void CheckSurfaces(std::span<const ShapeDesc> shapes)
+        {
+            for (const ShapeDesc& shape : shapes)
+            {
+                CheckSurface(shape.surface);
+            }
+        }
+
+        void CopySurfaces(std::span<const ShapeDesc> shapes, std::vector<SurfaceMaterial>& surfaces)
+        {
+            surfaces.clear();
+            for (const ShapeDesc& shape : shapes)
+            {
+                surfaces.push_back(shape.surface);
+            }
+        }
+
+        // Jolt は、同じ体の組で法線の近い接触を 1 つの面にまとめる。まとめた面は、最初に当たった形しか覚えない。
+        // 形ごとに表面の値が違う体でまとめると、全部の接触点が片方の形の値になる。そういう体だけ、まとめない。
+        [[nodiscard]] bool CanReduceManifolds(const std::vector<SurfaceMaterial>& surfaces)
+        {
+            return std::ranges::adjacent_find(surfaces, std::ranges::not_equal_to{}) == surfaces.end();
+        }
+
+        // pose のほかの値が同じか。
+        [[nodiscard]] bool HasSameProperties(const BodyDesc& a, const BodyDesc& b)
+        {
+            return a.motion == b.motion && a.mass == b.mass && a.linear_damping == b.linear_damping &&
+                   a.angular_damping == b.angular_damping && a.use_gravity == b.use_gravity &&
+                   a.is_continuous == b.is_continuous && a.freeze_position == b.freeze_position &&
+                   a.freeze_rotation == b.freeze_rotation;
+        }
+    }
+
+    PhysicsWorld::Impl::Impl(const PhysicsWorldDesc& desc)
+        : temp_allocator(std::make_unique<JPH::TempAllocatorImplWithMallocFallback>(desc.temp_memory_bytes)),
+          job_system(std::make_unique<JPH::JobSystemSingleThreaded>(JPH::cMaxPhysicsJobs)),
+          object_pair_filter(this->matrix), shape_pair_filter(this->matrix),
+          physics_system(std::make_unique<JPH::PhysicsSystem>()), max_bodies(desc.max_bodies)
+    {
+        this->matrix.fill(0xffffffffu);
+        this->records.resize(desc.max_bodies);
+        this->surfaces.resize(desc.max_bodies);
+        this->contact_listener = std::make_unique<SurfaceContactListener>(this->surfaces);
+        // 作ったスレッドだけで使うので、体のロックは既定の数にする。
+        this->physics_system->Init(desc.max_bodies, 0, desc.max_body_pairs, desc.max_contacts, this->broad_phase_layers,
+                                   this->object_versus_broad_phase_filter, this->object_pair_filter);
+        this->physics_system->SetSimShapeFilter(&this->shape_pair_filter);
+        this->physics_system->SetContactListener(this->contact_listener.get());
+        this->physics_system->SetGravity(ToJolt(desc.gravity));
+        JPH::PhysicsSettings settings = this->physics_system->GetPhysicsSettings();
+        settings.mMinVelocityForRestitution = MIN_VELOCITY_FOR_RESTITUTION;
+        settings.mPenetrationSlop = PENETRATION_SLOP;
+        this->physics_system->SetPhysicsSettings(settings);
+    }
+
+    PhysicsWorld::Impl::~Impl() = default;
+
+    JPH::BodyID PhysicsWorld::Impl::Resolve(BodyId body) const
+    {
+        const JPH::BodyID id(body.value);
+        const uint32_t index = id.GetIndex();
+        Check(body.IsValid() && index < this->records.size() && this->records[index].id == body.value,
+              "the physics body id is not valid");
+        return id;
+    }
+
+    JPH::Body& PhysicsWorld::Impl::GetBody(const JPH::BodyID& id) const
+    {
+        return *this->physics_system->GetBodyLockInterfaceNoLock().TryGetBody(id);
+    }
+
+    void PhysicsWorld::Impl::WakeAround(JPH::AABox box)
+    {
+        box.ExpandBy(JPH::Vec3::sReplicate(WAKE_MARGIN));
+        this->physics_system->GetBodyInterfaceNoLock().ActivateBodiesInAABox(box, JPH::BroadPhaseLayerFilter(),
+                                                                             JPH::ObjectLayerFilter());
+    }
+
+    void PhysicsWorld::Impl::WakeAllMoving()
+    {
+        JPH::BodyInterface& body_interface = this->physics_system->GetBodyInterfaceNoLock();
+        for (const BodyRecord& record : this->records)
+        {
+            if (record.id == 0xffffffffu)
+            {
+                continue;
+            }
+            const JPH::BodyID id(record.id);
+            if (!this->GetBody(id).IsStatic())
+            {
+                body_interface.ActivateBody(id);
+            }
+        }
+    }
+
+    PhysicsError PhysicsWorld::Impl::ReportBodyLimit()
+    {
+        if (!this->is_body_limit_reported)
+        {
+            this->is_body_limit_reported = true;
+            LogError("Physics", "The number of physics bodies reached the limit. The body was not added.");
+        }
+        return PhysicsError::BodyLimitExceeded;
+    }
+
+    void PhysicsWorld::Impl::ReportStepErrors(JPH::EPhysicsUpdateError errors)
+    {
+        const uint32_t new_errors = static_cast<uint32_t>(errors) & ~this->reported_step_errors;
+        if (new_errors == 0)
+        {
+            return;
+        }
+        this->reported_step_errors |= new_errors;
+        if ((new_errors & static_cast<uint32_t>(JPH::EPhysicsUpdateError::ManifoldCacheFull)) != 0)
+        {
+            LogError("Physics", "The number of contacts reached the limit. Some contacts were ignored.");
+        }
+        if ((new_errors & static_cast<uint32_t>(JPH::EPhysicsUpdateError::BodyPairCacheFull)) != 0)
+        {
+            LogError("Physics", "The number of body pairs reached the limit. Some contacts were ignored.");
+        }
+        if ((new_errors & static_cast<uint32_t>(JPH::EPhysicsUpdateError::ContactConstraintsFull)) != 0)
+        {
+            LogError("Physics", "The number of contact constraints reached the limit. Some contacts were ignored.");
+        }
+    }
+
+    PhysicsWorld::PhysicsWorld(const PhysicsWorldDesc& desc)
+    {
+        Check(IsFinite(desc.gravity), "the gravity must be finite");
+        InitializeJolt();
+        this->impl = std::make_unique<Impl>(desc);
+    }
+
+    PhysicsWorld::~PhysicsWorld() = default;
+
+    Result<BodyId, PhysicsError> PhysicsWorld::AddBody(const BodyDesc& desc, std::span<const ShapeDesc> shapes)
+    {
+        CheckProperties(desc);
+        Check(IsFinite(desc.pose.position) && IsFinite(desc.pose.rotation),
+              "the pose of a physics body must be finite");
+        CheckSurfaces(shapes);
+        Result<Impl::CreatedShape, PhysicsError> created = Impl::CreateShape(shapes);
+        if (!created.has_value())
+        {
+            return std::unexpected(created.error());
+        }
+        if (this->impl->physics_system->GetNumBodies() >= this->impl->max_bodies)
+        {
+            return std::unexpected(this->impl->ReportBodyLimit());
+        }
+
+        const JPH::EMotionType motion_type = Impl::GetJoltMotionType(desc);
+        JPH::BodyCreationSettings settings(created->shape.GetPtr(), ToJolt(desc.pose.position),
+                                           ToNormalizedJolt(desc.pose.rotation), motion_type,
+                                           Impl::MakeObjectLayer(created->layer, motion_type));
+        // あとで動き方を変えられるようにする。
+        settings.mAllowDynamicOrKinematic = true;
+        settings.mMaxAngularVelocity = MAX_ANGULAR_VELOCITY;
+        settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+        settings.mMassPropertiesOverride.mMass = desc.mass;
+
+        JPH::BodyInterface& body_interface = this->impl->physics_system->GetBodyInterfaceNoLock();
+        JPH::Body* const body = body_interface.CreateBody(settings);
+        if (body == nullptr)
+        {
+            return std::unexpected(this->impl->ReportBodyLimit());
+        }
+        const JPH::BodyID id = body->GetID();
+        this->impl->records[id.GetIndex()] = Impl::BodyRecord{id.GetIndexAndSequenceNumber(), desc};
+        CopySurfaces(shapes, this->impl->surfaces[id.GetIndex()]);
+        body->SetUseManifoldReduction(CanReduceManifolds(this->impl->surfaces[id.GetIndex()]));
+        this->impl->ApplyMotion(id, desc);
+        body_interface.AddBody(id, motion_type == JPH::EMotionType::Static ? JPH::EActivation::DontActivate
+                                                                           : JPH::EActivation::Activate);
+        return BodyId{id.GetIndexAndSequenceNumber()};
+    }
+
+    void PhysicsWorld::RemoveBody(BodyId body)
+    {
+        const JPH::BodyID id = this->impl->Resolve(body);
+        const JPH::AABox bounds = this->impl->GetBody(id).GetWorldSpaceBounds();
+        JPH::BodyInterface& body_interface = this->impl->physics_system->GetBodyInterfaceNoLock();
+        body_interface.RemoveBody(id);
+        body_interface.DestroyBody(id);
+        this->impl->records[id.GetIndex()] = Impl::BodyRecord{};
+        this->impl->surfaces[id.GetIndex()].clear();
+        this->impl->WakeAround(bounds);
+    }
+
+    void PhysicsWorld::SetBodyProperties(BodyId body, const BodyDesc& desc)
+    {
+        const JPH::BodyID id = this->impl->Resolve(body);
+        CheckProperties(desc);
+        Impl::BodyRecord& record = this->impl->records[id.GetIndex()];
+        if (HasSameProperties(record.desc, desc))
+        {
+            return;
+        }
+        JPH::Body& jolt_body = this->impl->GetBody(id);
+        const JPH::EMotionType previous_motion_type = jolt_body.GetMotionType();
+        const JPH::AABox previous_bounds = jolt_body.GetWorldSpaceBounds();
+
+        const BodyPose pose = record.desc.pose;
+        record.desc = desc;
+        record.desc.pose = pose;
+        this->impl->ApplyMotion(id, desc);
+
+        if (!jolt_body.IsStatic())
+        {
+            this->impl->physics_system->GetBodyInterfaceNoLock().ActivateBody(id);
+        }
+        if (jolt_body.GetMotionType() != previous_motion_type)
+        {
+            this->impl->WakeAround(previous_bounds);
+            this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
+        }
+    }
+
+    Result<void, PhysicsError> PhysicsWorld::SetBodyShapes(BodyId body, std::span<const ShapeDesc> shapes)
+    {
+        const JPH::BodyID id = this->impl->Resolve(body);
+        CheckSurfaces(shapes);
+        Result<Impl::CreatedShape, PhysicsError> created = Impl::CreateShape(shapes);
+        if (!created.has_value())
+        {
+            return std::unexpected(created.error());
+        }
+        JPH::Body& jolt_body = this->impl->GetBody(id);
+        const JPH::AABox previous_bounds = jolt_body.GetWorldSpaceBounds();
+        JPH::BodyInterface& body_interface = this->impl->physics_system->GetBodyInterfaceNoLock();
+        // 質量は、渡された値で下で入れ直す。Jolt に任せると、形の密度から求めた質量になる。
+        body_interface.SetShape(id, created->shape.GetPtr(), false, JPH::EActivation::DontActivate);
+        body_interface.SetObjectLayer(id, Impl::MakeObjectLayer(created->layer, jolt_body.GetMotionType()));
+        Impl::ApplyMass(jolt_body, this->impl->records[id.GetIndex()].desc);
+        CopySurfaces(shapes, this->impl->surfaces[id.GetIndex()]);
+        body_interface.SetUseManifoldReduction(id, CanReduceManifolds(this->impl->surfaces[id.GetIndex()]));
+        this->impl->WakeAround(previous_bounds);
+        this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
+        return {};
+    }
+
+    void PhysicsWorld::SetBodySurfaces(BodyId body, std::span<const SurfaceMaterial> surfaces)
+    {
+        const JPH::BodyID id = this->impl->Resolve(body);
+        std::vector<SurfaceMaterial>& current = this->impl->surfaces[id.GetIndex()];
+        // 数が違うまま進むと、接触のリスナが別の形の値を使う。
+        Check(surfaces.size() == current.size(), "the number of physics surfaces must match the shapes of the body");
+        for (const SurfaceMaterial& surface : surfaces)
+        {
+            CheckSurface(surface);
+        }
+        if (std::ranges::equal(surfaces, current))
+        {
+            return;
+        }
+        std::ranges::copy(surfaces, current.begin());
+        JPH::BodyInterface& body_interface = this->impl->physics_system->GetBodyInterfaceNoLock();
+        body_interface.SetUseManifoldReduction(id, CanReduceManifolds(current));
+        const JPH::Body& jolt_body = this->impl->GetBody(id);
+        if (!jolt_body.IsStatic())
+        {
+            body_interface.ActivateBody(id);
+        }
+        this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
+    }
+
+    BodyPose PhysicsWorld::GetBodyPose(BodyId body) const
+    {
+        const JPH::Body& jolt_body = this->impl->GetBody(this->impl->Resolve(body));
+        const JPH::Quat rotation = jolt_body.GetRotation();
+        return {FromJolt(JPH::Vec3(jolt_body.GetPosition())),
+                Quaternion{rotation.GetX(), rotation.GetY(), rotation.GetZ(), rotation.GetW()}};
+    }
+
+    void PhysicsWorld::SetBodyPose(BodyId body, const BodyPose& pose)
+    {
+        const JPH::BodyID id = this->impl->Resolve(body);
+        Check(IsFinite(pose.position) && IsFinite(pose.rotation), "the pose of a physics body must be finite");
+        JPH::Body& jolt_body = this->impl->GetBody(id);
+        const JPH::AABox previous_bounds = jolt_body.GetWorldSpaceBounds();
+        this->impl->physics_system->GetBodyInterfaceNoLock().SetPositionAndRotation(
+            id, ToJolt(pose.position), ToNormalizedJolt(pose.rotation), JPH::EActivation::DontActivate);
+        this->impl->WakeAround(previous_bounds);
+        this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
+    }
+
+    BodyVelocity PhysicsWorld::GetBodyVelocity(BodyId body) const
+    {
+        const JPH::Body& jolt_body = this->impl->GetBody(this->impl->Resolve(body));
+        return {FromJolt(jolt_body.GetLinearVelocity()), FromJolt(jolt_body.GetAngularVelocity())};
+    }
+
+    void PhysicsWorld::SetBodyVelocity(BodyId body, const BodyVelocity& velocity)
+    {
+        const JPH::BodyID id = this->impl->Resolve(body);
+        Check(IsFinite(velocity.linear) && IsFinite(velocity.angular), "the velocity of a physics body must be finite");
+        const JPH::Body& jolt_body = this->impl->GetBody(id);
+        if (jolt_body.IsStatic())
+        {
+            return;
+        }
+        // 逆慣性を 0 にした軸でも、入れた速さは残る。固定した軸の成分は、ここで消す。
+        const JPH::Vec3 angular = Impl::RemoveFrozenAngularVelocity(this->impl->records[id.GetIndex()].desc,
+                                                                    jolt_body.GetRotation(), ToJolt(velocity.angular));
+        this->impl->physics_system->GetBodyInterfaceNoLock().SetLinearAndAngularVelocity(id, ToJolt(velocity.linear),
+                                                                                         angular);
+    }
+
+    Vector3 PhysicsWorld::GetBodyCenterOfMass(BodyId body) const
+    {
+        const JPH::Body& jolt_body = this->impl->GetBody(this->impl->Resolve(body));
+        return FromJolt(JPH::Vec3(jolt_body.GetCenterOfMassPosition()));
+    }
+
+    Bounds PhysicsWorld::GetBodyBounds(BodyId body) const
+    {
+        const JPH::AABox& bounds = this->impl->GetBody(this->impl->Resolve(body)).GetWorldSpaceBounds();
+        return Bounds{{bounds.mMin.GetX(), bounds.mMin.GetY(), bounds.mMin.GetZ()},
+                      {bounds.mMax.GetX(), bounds.mMax.GetY(), bounds.mMax.GetZ()}};
+    }
+
+    bool PhysicsWorld::IsBodySleeping(BodyId body) const
+    {
+        return !this->impl->GetBody(this->impl->Resolve(body)).IsActive();
+    }
+
+    uint32_t PhysicsWorld::GetBodyCount() const
+    {
+        return this->impl->physics_system->GetNumBodies();
+    }
+
+    void PhysicsWorld::SetGravity(const Vector3& gravity)
+    {
+        Check(IsFinite(gravity), "the gravity must be finite");
+        const JPH::Vec3 new_gravity = ToJolt(gravity);
+        if (new_gravity == this->impl->physics_system->GetGravity())
+        {
+            return;
+        }
+        this->impl->physics_system->SetGravity(new_gravity);
+        this->impl->WakeAllMoving();
+    }
+
+    void PhysicsWorld::SetLayerCollisionMatrix(std::span<const uint32_t> matrix)
+    {
+        Check(matrix.size() == LAYER_COUNT, "the layer collision matrix must have 32 elements");
+        if (std::ranges::equal(matrix, this->impl->matrix))
+        {
+            return;
+        }
+        std::ranges::copy(matrix, this->impl->matrix.begin());
+
+        // Jolt は、2 つの体の相対の姿勢がほぼ同じなら、前の接触を使い回し、形ごとの判定を呼ばない。
+        // レイヤーが混ざる体は、起こすだけでは載ったまま残るので、接触の記録を捨てる。
+        // レイヤーが 1 つの体どうしは、体の組の判定で先に外れるので要らない。
+        JPH::BodyInterface& body_interface = this->impl->physics_system->GetBodyInterfaceNoLock();
+        for (const Impl::BodyRecord& record : this->impl->records)
+        {
+            if (record.id == 0xffffffffu)
+            {
+                continue;
+            }
+            const JPH::BodyID id(record.id);
+            if ((this->impl->GetBody(id).GetObjectLayer() & LAYER_MASK) == MIXED_LAYER)
+            {
+                body_interface.InvalidateContactCache(id);
+            }
+        }
+        this->impl->WakeAllMoving();
+    }
+
+    void PhysicsWorld::Step(float delta_seconds)
+    {
+        Check(std::isfinite(delta_seconds) && delta_seconds > 0.0f, "the physics step must be greater than 0");
+        const JPH::Vec3 gravity = this->impl->physics_system->GetGravity();
+        this->impl->contact_listener->SetStep({gravity.GetX(), gravity.GetY(), gravity.GetZ()}, delta_seconds);
+        JPH::EPhysicsUpdateError errors = JPH::EPhysicsUpdateError::None;
+        {
+            const StepAllocationScope scope(this->impl->step_cache);
+            errors = this->impl->physics_system->Update(delta_seconds, 1, this->impl->temp_allocator.get(),
+                                                        this->impl->job_system.get());
+        }
+        this->impl->ReportStepErrors(errors);
+    }
+}

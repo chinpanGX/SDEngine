@@ -156,6 +156,20 @@
       "checkedBy": ""
     },
     {
+      "path": "Tests/Data/PhysicsManager/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/PhysicsMaterial/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/Debugger/",
       "source": "自作",
       "license": "自作",
@@ -308,6 +322,13 @@
       "license": "LicenseRef-Unity-Companion-License",
       "checkedOn": "",
       "checkedBy": ""
+    },
+    {
+      "path": "Runtime/Resources/UI/RoundedRect.png",
+      "source": "自作（Tools/New-UiSprite.ps1 で作った角の丸い四角）",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
     },
     {
       "path": "Tests/Data/Flip/expected.json",

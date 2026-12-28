@@ -29,9 +29,10 @@ namespace
         *done = true;
     }
 
-    SDEngine::TaskVoid WaitNextFrame(std::shared_ptr<bool> done)
+    SDEngine::TaskVoid WaitNextFrame(std::shared_ptr<bool> done,
+                                     SDEngine::FrameTiming timing = SDEngine::FrameTiming::Simulation)
     {
-        co_await SDEngine::Async::NextFrame();
+        co_await SDEngine::Async::NextFrame(timing);
         *done = true;
     }
 
@@ -70,6 +71,7 @@ namespace
 
     constexpr SDEngine::FrameTiming ALL_TIMINGS[] = {
         SDEngine::FrameTiming::Initialization,
+        SDEngine::FrameTiming::FixedUpdate,
         SDEngine::FrameTiming::Simulation,
         SDEngine::FrameTiming::Presentation,
     };
@@ -284,6 +286,39 @@ TEST_CASE("destroying TaskScheduler destroys the coroutines waiting for a timing
     CHECK_FALSE(*done);
     CHECK(SDEngine::Detail::live_task_frame_count.load() == frames_before);
     CHECK(done.use_count() == 1);
+}
+
+TEST_CASE("fixed update: a wait resumes in the second run of the same frame")
+{
+    SDEngine::TaskScheduler scheduler;
+    scheduler.BeginFrame();
+    scheduler.RunTiming(SDEngine::FrameTiming::FixedUpdate);
+    auto waited = std::make_shared<bool>(false);
+    auto next_frame = std::make_shared<bool>(false);
+    WaitTiming(SDEngine::FrameTiming::FixedUpdate, waited).Forget();
+    WaitNextFrame(next_frame, SDEngine::FrameTiming::FixedUpdate).Forget();
+    CHECK_FALSE(*waited);
+    CHECK_FALSE(*next_frame);
+
+    scheduler.RunTiming(SDEngine::FrameTiming::FixedUpdate); // 同じフレームの 2 つ目の刻み
+    CHECK(*waited);
+    CHECK_FALSE(*next_frame); // NextFrame は、刻みではなくフレームを数える
+
+    scheduler.BeginFrame();
+    scheduler.RunTiming(SDEngine::FrameTiming::FixedUpdate);
+    CHECK(*next_frame);
+}
+
+TEST_CASE("fixed update: two waits take two runs")
+{
+    SDEngine::TaskScheduler scheduler;
+    auto count = std::make_shared<int32_t>(0);
+    WaitTwice(SDEngine::FrameTiming::FixedUpdate, count).Forget();
+    scheduler.BeginFrame();
+    scheduler.RunTiming(SDEngine::FrameTiming::FixedUpdate);
+    CHECK(*count == 1); // 再開した続きが積んだ待ちは、同じ回では再開しない
+    scheduler.RunTiming(SDEngine::FrameTiming::FixedUpdate);
+    CHECK(*count == 2);
 }
 
 static_assert(!std::is_same_v<decltype(SDEngine::Async::NextFrame()), SDEngine::Task<>>); // 確保しない待ち受けの型

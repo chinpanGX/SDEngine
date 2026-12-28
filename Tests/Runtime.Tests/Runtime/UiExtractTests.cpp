@@ -22,6 +22,7 @@
 #include "Scene/UI/Image.h"
 #include "Scene/UI/RectTransform.h"
 #include "Scene/UI/Text.h"
+#include "Scene/UI/UiGraphicTint.h"
 #include "Scene/UI/UiLayoutSystem.h"
 
 namespace
@@ -318,4 +319,51 @@ TEST_CASE("ui extract: texts are skipped without a font library")
     CHECK(ui.texts.empty());
     REQUIRE(ui.order.size() == 1);
     CHECK(ui.order[0] == UiDrawItem{UiDrawKind::Image, 0});
+}
+
+TEST_CASE("ui extract: tint multiplies the color")
+{
+    UiExtractFixture fixture;
+    const Entity canvas = fixture.MakeCanvas(0);
+    Entity tinted = fixture.MakeImage(canvas, {100.0f, 100.0f}, {40.0f, 20.0f}, 0.5f);
+    tinted.Get<Image>().color = {0.5f, 1.0f, 1.0f, 1.0f};
+    tinted.Add(SDEngine::Scene::UiGraphicTint{.color = {0.5f, 0.5f, 1.0f, 0.5f}});
+    Entity hidden = fixture.MakeImage(canvas, {200.0f, 100.0f}, {40.0f, 20.0f}, 0.75f);
+    hidden.Add(SDEngine::Scene::UiGraphicTint{.is_hidden = true});
+
+    const std::vector<UiImageItem>& images = fixture.Update();
+    REQUIRE(images.size() == 1);
+    CHECK(images[0].color.x == 0.25f);
+    CHECK(images[0].color.y == 0.5f);
+    CHECK(images[0].color.z == 1.0f);
+    CHECK(images[0].color.w == 0.5f);
+    CHECK(SDEngine::GetRenderExtractContext().ui.order.size() == 1);
+    // 元の色は変えない。
+    CHECK(tinted.Read<Image>().color == SDEngine::Color{0.5f, 1.0f, 1.0f, 1.0f});
+
+    hidden.Get<SDEngine::Scene::UiGraphicTint>().is_hidden = false;
+    CHECK(fixture.Update().size() == 2);
+}
+
+TEST_CASE("ui extract: tint applies to text")
+{
+    UiExtractFixture fixture;
+    const Entity canvas = fixture.MakeCanvas(0);
+    Entity text = fixture.MakeText(canvas, {100.0f, 100.0f}, {200.0f, 60.0f}, "A");
+    text.Get<Text>().color = {0.5f, 1.0f, 1.0f, 1.0f};
+    text.Add(SDEngine::Scene::UiGraphicTint{.color = {0.5f, 0.5f, 1.0f, 0.5f}});
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+
+    fixture.Update();
+    REQUIRE(ui.texts.size() == 1);
+    CHECK(ui.order.size() == 1);
+    CHECK(ui.texts[0].color.x == 0.25f);
+    CHECK(ui.texts[0].color.y == 0.5f);
+    CHECK(ui.texts[0].color.z == 1.0f);
+    CHECK(ui.texts[0].color.w == 0.5f);
+
+    text.Get<SDEngine::Scene::UiGraphicTint>().is_hidden = true;
+    fixture.Update();
+    CHECK(ui.texts.empty());
+    CHECK(ui.order.empty());
 }

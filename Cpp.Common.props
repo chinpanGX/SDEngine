@@ -86,5 +86,6 @@
     <Natvis Include="$(MSBuildThisFileDirectory)External\rapidyaml\ext\c4core.src\c4\c4core.natvis" />
     <Natvis Include="$(MSBuildThisFileDirectory)External\ufbx\misc\ufbx.natvis" />
     <Natvis Include="$(MSBuildThisFileDirectory)External\imgui\misc\debuggers\imgui.natvis" />
+    <Natvis Include="$(MSBuildThisFileDirectory)External\JoltPhysics\Jolt\Jolt.natvis" />
   </ItemGroup>
 </Project>

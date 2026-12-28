@@ -4,6 +4,8 @@ using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector.Material;
 using SDEngine.Editor.Core.Inspector.InputManager;
+using SDEngine.Editor.Core.Inspector.PhysicsManager;
+using SDEngine.Editor.Core.Inspector.PhysicsMaterial;
 using SDEngine.Editor.Core.Inspector.RenderPipeline;
 using SDEngine.Editor.Core.Inspector.Volume;
 using SDEngine.Editor.Core.Platform;
@@ -46,8 +48,11 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private object? _assetView;
     private readonly Func<string, RenderPipelineAssetDocument?>? _pipelineOpener;
     private readonly Func<string, InputManagerAssetDocument?>? _inputManagerOpener;
+    private readonly Func<string, PhysicsManagerAssetDocument?>? _physicsManagerOpener;
+    private readonly Func<string, PhysicsMaterialDocument?>? _physicsMaterialOpener;
     private readonly Func<string, int, MToonMaterialInspectorViewModel?>? _mtoonOpener;
     private readonly PlayValueStore? _playValues;
+    private readonly LayerNames? _layerNames;
     private EntityHeaderViewModel? _header;
     private readonly Func<Vector2>? _uiScreenSize;
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
@@ -58,6 +63,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     /// <param name="assets">アセット参照の欄が名前と選択リストを引く窓口。null のときは、名前を引けず、選択リストは None だけになる。</param>
     /// <param name="uiScreenSize">UI を置く画面の大きさ（px）を答える。Rect Transform の編集が使う。null のときは、既定の大きさ。</param>
     /// <param name="prefabPathOfGuid">Prefab の GUID（32 桁）からプロジェクトのパスを引く。null のときは、Prefab の行の Select を押せない。</param>
+    /// <param name="layerNames">Layer の一覧。null のときは、組み込みの 5 つだけになる。</param>
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
@@ -65,10 +71,20 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null,
         PlayValueStore? playValues = null, Func<string, string?>? prefabPathOfGuid = null,
         PrefabApplyRevert? prefabs = null, Func<string, InputManagerAssetDocument?>? inputManagerOpener = null,
-        Func<Vector2>? uiScreenSize = null)
+        Func<Vector2>? uiScreenSize = null,
+        Func<string, PhysicsManagerAssetDocument?>? physicsManagerOpener = null,
+        Func<string, PhysicsMaterialDocument?>? physicsMaterialOpener = null, LayerNames? layerNames = null)
     {
         _uiScreenSize = uiScreenSize;
         _inputManagerOpener = inputManagerOpener;
+        _physicsManagerOpener = physicsManagerOpener;
+        _physicsMaterialOpener = physicsMaterialOpener;
+        _layerNames = layerNames;
+        if (_layerNames is not null)
+        {
+            // 欄は選択のたびに作り直すので、欄ごとに購読させず、ここで受けて作り直す。
+            _layerNames.Changed += OnLayerNamesChanged;
+        }
         _prefabPathOfGuid = prefabPathOfGuid;
         _prefabs = prefabs;
         if (_prefabs is not null)
@@ -98,6 +114,8 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildMaterial();
         RebuildPipelineAsset();
         RebuildInputManager();
+        RebuildPhysicsManager();
+        RebuildPhysicsMaterial();
     }
 
     /// <summary>
@@ -202,6 +220,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         _selection.Changed -= OnSelectionChanged;
         _scene.Changed -= OnSceneChanged;
+        if (_layerNames is not null)
+        {
+            _layerNames.Changed -= OnLayerNamesChanged;
+        }
         if (_prefabs is not null)
         {
             _prefabs.Changed -= Rebuild;
@@ -262,6 +284,8 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildMaterial();
         RebuildPipelineAsset();
         RebuildInputManager();
+        RebuildPhysicsManager();
+        RebuildPhysicsMaterial();
         RebuildMToon();
     }
 
@@ -275,6 +299,8 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildMaterial();
         RebuildPipelineAsset();
         RebuildInputManager();
+        RebuildPhysicsManager();
+        RebuildPhysicsMaterial();
         RebuildMToon();
     }
 
@@ -304,7 +330,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
     }
 
-    // 入力の設定は .asset なので、拡張子では決めず、開く側（ファイルの中身を見る）に任せる。
+    // 入力と物理の設定は .asset なので、拡張子では決めず、開く側（ファイルの中身を見る）に任せる。
     private void RebuildInputManager()
     {
         if (_assetSelection?.Path is { } path && _inputManagerOpener is not null
@@ -313,6 +339,32 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             ShowAsset(new InputManagerInspectorViewModel(document, _undo));
         }
         else if (_assetView is InputManagerInspectorViewModel)
+        {
+            ShowAsset(null);
+        }
+    }
+
+    private void RebuildPhysicsManager()
+    {
+        if (_assetSelection?.Path is { } path && _physicsManagerOpener is not null
+            && path.EndsWith(".asset", StringComparison.OrdinalIgnoreCase) && _physicsManagerOpener(path) is { } document)
+        {
+            ShowAsset(new PhysicsManagerInspectorViewModel(document, _undo));
+        }
+        else if (_assetView is PhysicsManagerInspectorViewModel)
+        {
+            ShowAsset(null);
+        }
+    }
+
+    private void RebuildPhysicsMaterial()
+    {
+        if (_assetSelection?.Path is { } path && _physicsMaterialOpener is not null
+            && path.EndsWith(".physicMaterial", StringComparison.OrdinalIgnoreCase) && _physicsMaterialOpener(path) is { } document)
+        {
+            ShowAsset(new PhysicsMaterialInspectorViewModel(document, _undo));
+        }
+        else if (_assetView is PhysicsMaterialInspectorViewModel)
         {
             ShowAsset(null);
         }
@@ -383,6 +435,11 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         };
     }
 
+    private void OnLayerNamesChanged(object? sender, EventArgs e)
+    {
+        Rebuild();
+    }
+
     private void Rebuild()
     {
         var oldHeader = _header;
@@ -395,7 +452,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         TargetId = single?.Id;
         IsMultiSelection = ids.Count >= 2;
         MultiSelectionMessage = ids.Count >= 2 ? $"{ids.Count} 個のオブジェクトを選択中。複数の同時編集には対応しない" : null;
-        Header = single is null ? null : new EntityHeaderViewModel(_scene, single.Id, _undo);
+        Header = single is null ? null : new EntityHeaderViewModel(_scene, single.Id, _undo, _layerNames);
         if (single?.PrefabLink is not { } link)
         {
             PrefabHeader = null;
@@ -443,7 +500,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         var context = new ComponentEditContext(
             _scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues, _prefabs,
-            _uiScreenSize);
+            _uiScreenSize, _layerNames);
         return
         [
             .. entity.Components

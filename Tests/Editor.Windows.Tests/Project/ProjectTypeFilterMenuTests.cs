@@ -25,7 +25,7 @@ public sealed class ProjectTypeFilterMenuTests
     {
         project.SearchText = "t:material";
         var items = Items(OpenMenu(panel, "TypeFilterButton"));
-        Assert.Equal(12, items.Count);
+        Assert.Equal(15, items.Count);
         Assert.All(items, item => Assert.Equal(
             item.DataContext is AssetTypeFilterItem { Type: "Material" } ? Visibility.Visible : Visibility.Hidden, Check(item).Visibility));
         var before = items.Select(HeaderLeft).ToList();

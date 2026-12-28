@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <filesystem>
 #include <ranges>
 #include <set>
 #include <string>
@@ -7,6 +8,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Asset/BuiltinAssets.h"
+#include "Core/ResourceDirectory.h"
 #include "Core/Reflection/SchemaWriter.h"
 
 namespace
@@ -97,6 +99,7 @@ TEST_CASE("schema.json carries the builtinAssets section with the GUID and every
         const char* kind = asset.kind == BuiltinAssetKind::Mesh       ? "Mesh"
                            : asset.kind == BuiltinAssetKind::Material ? "Material"
                            : asset.kind == BuiltinAssetKind::Font     ? "Font"
+                           : asset.kind == BuiltinAssetKind::Texture  ? "Texture"
                                                                       : "Shader";
         CHECK(entry["kind"].get<std::string>() == kind);
         CHECK(entry["fileID"].get<int64_t>() == asset.file_id);
@@ -107,4 +110,15 @@ TEST_CASE("schema.json carries the builtinAssets section with the GUID and every
     CHECK_FALSE(nlohmann::json::parse(SDEngine::WriteSchemaJson()).contains("builtinAssets"));
     // ハッシュは節も含む（節が変わったら、エディタの握手が合わなくなる）。
     CHECK(with_section["schemaHash"] != nlohmann::json::parse(SDEngine::WriteSchemaJson())["schemaHash"]);
+}
+
+TEST_CASE("builtin assets: texture path")
+{
+    const auto path = BuiltinAssets::GetTexturePath(BuiltinAssets::GetGuid(), 10905);
+    REQUIRE(path.has_value());
+    CHECK(*path == SDEngine::GetResourceDirectory() / "UI" / "RoundedRect.png");
+    CHECK(std::filesystem::is_regular_file(*path));
+    // Cube のメッシュの fileID は、画像ではない。
+    CHECK_FALSE(BuiltinAssets::GetTexturePath(BuiltinAssets::GetGuid(), 10202).has_value());
+    CHECK_FALSE(BuiltinAssets::GetTexturePath(AssetGuid(), 10905).has_value());
 }

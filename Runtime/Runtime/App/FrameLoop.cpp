@@ -285,10 +285,7 @@ namespace SDEngine::App
         }
         scene.gamepad_poller.Poll(scene.play_input.gamepads);
         scene.play_input.play_state = scene.play_controller.GetState();
-        if (scene.input_axes_reloader)
-        {
-            static_cast<void>(scene.input_axes_reloader->Update(scene.play_input.axis_settings));
-        }
+        scene.UpdateSettings();
         UpdateUiScreenSize(context);
         if (IsCaptureLockstep(context))
         {

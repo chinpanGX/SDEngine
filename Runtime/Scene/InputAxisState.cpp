@@ -247,8 +247,29 @@ namespace SDEngine::Scene
 
     void InputAxisState::Update(const PlayInput& input, float delta_seconds)
     {
+        this->entries.resize(input.axis_settings.axes.size());
+        for (Entry& entry : this->entries)
+        {
+            entry.previous_value = entry.value;
+            entry.previous_direction = entry.latest_direction;
+        }
+        this->Advance(input, delta_seconds);
+    }
+
+    void InputAxisState::Reapply(const PlayInput& input, float delta_seconds)
+    {
+        this->entries.resize(input.axis_settings.axes.size());
+        for (Entry& entry : this->entries)
+        {
+            entry.value = entry.previous_value;
+            entry.latest_direction = entry.previous_direction;
+        }
+        this->Advance(input, delta_seconds);
+    }
+
+    void InputAxisState::Advance(const PlayInput& input, float delta_seconds)
+    {
         const auto& axes = input.axis_settings.axes;
-        this->entries.resize(axes.size());
         for (size_t i = 0; i < axes.size(); ++i)
         {
             const InputAxis& axis = axes[i];

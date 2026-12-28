@@ -57,6 +57,19 @@ TEST_CASE("before moves a system in front of its target")
     CHECK(schedule->GetOrder(FrameTiming::Simulation) == Names{"B", "Z", "A"});
 }
 
+TEST_CASE("system schedule: runs first wins over the name")
+{
+    const std::array<SDEngine::Scene::SystemDesc, 4> table = {{
+        MakeDesc("A", FrameTiming::Initialization, {}, {.after = {"Z"}}),
+        MakeDesc("B", FrameTiming::Initialization, {}, {}),
+        MakeDesc("Y", FrameTiming::Initialization, {}, {.after = {"Z"}, .runs_first = true}),
+        MakeDesc("Z", FrameTiming::Initialization, {}, {.runs_first = true}),
+    }};
+    const auto schedule = SDEngine::Scene::BuildSchedule(table);
+    REQUIRE(schedule.has_value());
+    CHECK(schedule->GetOrder(FrameTiming::Initialization) == Names{"Z", "Y", "A", "B"});
+}
+
 TEST_CASE("each stage has its own order")
 {
     const std::array<SDEngine::Scene::SystemDesc, 3> table = {{
@@ -120,4 +133,43 @@ TEST_CASE("a cycle, a missing target and a target in another stage are startup e
         REQUIRE_FALSE(schedule.has_value());
         CHECK(schedule.error().kind == ScheduleError::Kind::DuplicateName);
     }
+}
+
+TEST_CASE("system schedule: runs last goes behind the others")
+{
+    const std::array<SDEngine::Scene::SystemDesc, 4> table = {{
+        MakeDesc("A", FrameTiming::Simulation, {}, {.runs_last = true}),
+        MakeDesc("B", FrameTiming::Simulation, {}, {.after = {"A"}}),
+        MakeDesc("Y", FrameTiming::Simulation, {}, {.after = {"Z"}}),
+        MakeDesc("Z", FrameTiming::Simulation, {}, {}),
+    }};
+    const auto schedule = SDEngine::Scene::BuildSchedule(table);
+    REQUIRE(schedule.has_value());
+    // 明示の指定（B は A のあと）は、印より優先する。
+    CHECK(schedule->GetOrder(FrameTiming::Simulation) == Names{"Z", "Y", "A", "B"});
+}
+
+TEST_CASE("system schedule: runs first wins over the name")
+{
+    const std::array<SDEngine::Scene::SystemDesc, 4> table = {{
+        MakeDesc("A", FrameTiming::Simulation, {}, {.after = {"Z"}}),
+        MakeDesc("B", FrameTiming::Simulation, {}, {}),
+        MakeDesc("Y", FrameTiming::Simulation, {}, {.after = {"Z"}, .runs_first = true}),
+        MakeDesc("Z", FrameTiming::Simulation, {}, {.runs_first = true}),
+    }};
+    const auto schedule = SDEngine::Scene::BuildSchedule(table);
+    REQUIRE(schedule.has_value());
+    CHECK(schedule->GetOrder(FrameTiming::Simulation) == Names{"Z", "Y", "A", "B"});
+}
+
+TEST_CASE("system schedule: first and last marks work together")
+{
+    const std::array<SDEngine::Scene::SystemDesc, 3> table = {{
+        MakeDesc("A", FrameTiming::Simulation, {}, {.runs_last = true}),
+        MakeDesc("M", FrameTiming::Simulation, {}, {}),
+        MakeDesc("Z", FrameTiming::Simulation, {}, {.runs_first = true}),
+    }};
+    const auto schedule = SDEngine::Scene::BuildSchedule(table);
+    REQUIRE(schedule.has_value());
+    CHECK(schedule->GetOrder(FrameTiming::Simulation) == Names{"Z", "M", "A"});
 }
