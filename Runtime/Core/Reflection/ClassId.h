@@ -18,6 +18,8 @@ namespace SDEngine
         RenderSettings = 104,
         Light = 108,
         Rigidbody = 54,
+        AudioListener = 81,
+        AudioSource = 82,
         BoxCollider = 65,
         SphereCollider = 135,
         CapsuleCollider = 136,

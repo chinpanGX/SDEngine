@@ -43,10 +43,11 @@ public sealed class CreateMenuViewModel
             Leaf("Camera", "Camera"),
             Group("Volume", "GlobalVolume", "BoxVolume", "SphereVolume"),
             Group("UI", "Canvas", "Image", "Text", "Button", "Toggle", "Slider"),
+            Group("Audio", "AudioSource"),
         ];
     }
 
-    /// <summary>メニューの項目（最上位は Create Empty、3D Object、Light、Camera、Volume、UI）。葉のコマンドの引数が親（null は最上位。UI は <see cref="EntityCreator"/> が決める）。</summary>
+    /// <summary>メニューの項目（最上位は Create Empty、3D Object、Light、Camera、Volume、UI、Audio）。葉のコマンドの引数が親（null は最上位。UI は <see cref="EntityCreator"/> が決める）。</summary>
     public IReadOnlyList<MenuItemViewModel> Items { get; }
 
     /// <summary>Prefab Mode。開いている間は、親の決まらない Canvas を Prefab の根の子に作る。</summary>

@@ -9,6 +9,7 @@ namespace SDEngine::Asset
 
 namespace SDEngine::Scene
 {
+    class AudioOutput;
     class FixedStepClock;
     class Scene;
     class SceneManager;
@@ -31,6 +32,10 @@ namespace SDEngine::Scene
         const Asset::PhysicsManagerSettings* physics_settings = nullptr;
         // シーンの切り替え。SystemRunner を通せば、実行の入口がつないだものを指す。つないでいなければ nullptr。
         SceneManager* scene_manager = nullptr;
+        // コマ送りのフレームか。
+        bool is_step = false;
+        // 音の出口。SystemRunner を通さずに作ったときは nullptr。
+        AudioOutput* audio_output = nullptr;
     };
 
     class ISystem
