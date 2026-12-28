@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <entt/entt.hpp>
@@ -134,12 +135,15 @@ namespace SDEngine::Scene
         [[nodiscard]] AudioScene* GetAudioScene() noexcept;
         [[nodiscard]] AudioScene& GetOrCreateAudioScene();
 
-        // T を持つエンティティが 1 つでもあるか。ヒープを確保しない（その型を初めて調べたときを除く）。
+        // T を持つエンティティが 1 つでもあるか。ヒープを確保しない。
         template <typename T>
             requires Component<T>
         [[nodiscard]] bool HasAny()
         {
-            return !this->registry.storage<T>().empty();
+            // const でない storage<T>() は、初めて調べた型の入れ物を作る。固定の刻みは描くフレームよりまれに来るので、
+            // 初めて調べるのが、起動してしばらくあとのフレームになることがある。
+            const auto* const storage = std::as_const(this->registry).storage<T>();
+            return storage != nullptr && !storage->empty();
         }
 
         // T を持つエンティティを、T が追加された順に function(Entity) へ渡す。T を消すと、最後に追加した 1 つが空いた
