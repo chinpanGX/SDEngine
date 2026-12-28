@@ -16,7 +16,8 @@ namespace SDEngine::Scene
         Vector2 size;
     };
 
-    // 並べる部品（親の Layout Group、自分の Content Size Fitter）が決めた値の印。番号はエディタと同じ。
+    // 部品が決めた値の印。決めるのは、並べる部品（親の Layout Group、自分の Content Size Fitter）と、
+    // Slider と Scrollbar。番号がエディタと同じなのは、Height まで。
     enum class UiDrivenFlags : uint32_t
     {
         None = 0,
@@ -24,6 +25,8 @@ namespace SDEngine::Scene
         PositionY = 2,
         Width = 4,
         Height = 8,
+        // Slider や Scrollbar が、アンカーを毎フレーム決めている。Scene View のつまみだけが使い、エディタには送らない。
+        Anchors = 16,
     };
 
     constexpr UiDrivenFlags operator|(UiDrivenFlags left, UiDrivenFlags right) noexcept

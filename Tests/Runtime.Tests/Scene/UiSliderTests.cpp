@@ -869,6 +869,9 @@ TEST_CASE("ui slider: driven anchors are removed")
         const Entity handle = fixture.GetHandle();
         REQUIRE(fill.Has<UiDrivenAnchors>());
         REQUIRE(handle.Has<UiDrivenAnchors>());
+        using SDEngine::Scene::UiDrivenFlags;
+        CHECK(fill.Read<UiLayoutResult>().driven == UiDrivenFlags::Anchors);
+        CHECK(handle.Read<UiLayoutResult>().driven == UiDrivenFlags::Anchors);
         std::optional<Entity> replacement;
         switch (change)
         {
@@ -887,8 +890,12 @@ TEST_CASE("ui slider: driven anchors are removed")
         CHECK_FALSE(fill.Has<UiDrivenAnchors>());
         CheckPoint(fill.Read<UiLayoutResult>().rect.size, {0.0f, 0.0f});
         CHECK(handle.Has<UiDrivenAnchors>() == (change != Change::RemoveSlider));
+        CHECK(fill.Read<UiLayoutResult>().driven == UiDrivenFlags::None);
+        CHECK(handle.Read<UiLayoutResult>().driven ==
+              (change != Change::RemoveSlider ? UiDrivenFlags::Anchors : UiDrivenFlags::None));
         if (replacement)
         {
+            CHECK(replacement->Read<UiLayoutResult>().driven == UiDrivenFlags::Anchors);
             CHECK(IsNear(replacement->Read<UiLayoutResult>().rect.size.x, 50.0f));
         }
     }

@@ -162,7 +162,8 @@ namespace SDEngine::EditorLink
         case UiHandle::AnchorMinMax:
         case UiHandle::AnchorMaxMax:
         case UiHandle::AnchorAll:
-            return !(is_x_driven || is_y_driven);
+            // 部品が決めたアンカーは保存した値と違うので、印を出すと、四角とずれた所に出る。
+            return !(is_x_driven || is_y_driven || Scene::HasAny(driven, UiDrivenFlags::Anchors));
         default:
             return !(is_width_driven && is_height_driven);
         }
@@ -179,6 +180,11 @@ namespace SDEngine::EditorLink
 
         if (handle >= UiHandle::AnchorMinMin)
         {
+            // 動かしても、次の配置の計算で部品のアンカーに戻る。位置と大きさだけが変わって、四角がずれる。
+            if (Scene::HasAny(driven, Scene::UiDrivenFlags::Anchors))
+            {
+                return result;
+            }
             Anchor x = Anchor::Both;
             Anchor y = Anchor::Both;
             if (handle != UiHandle::AnchorAll)

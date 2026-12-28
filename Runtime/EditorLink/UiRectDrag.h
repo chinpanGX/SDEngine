@@ -45,11 +45,13 @@ namespace SDEngine::EditorLink
     // 辺と角は、反対の辺が動かない。大きさは 0 より小さくならない。
     // driven は、並べる部品が決める値の印。印のある値は、開始の値のままにする（次の配置の計算で上書きされるため）。
     // 大きさの印がある軸は、辺と角を動かしても位置を変えない。
+    // アンカーの印（Slider や Scrollbar がアンカーを決めている）があると、アンカーのつまみを動かしても値を変えない。
     [[nodiscard]] Scene::RectTransform ApplyUiDrag(const UiDragStart& start, UiHandle handle, const Float2& delta,
                                                    Scene::UiDrivenFlags driven = Scene::UiDrivenFlags::None);
 
     // つまみを出すか。動かせる値が 1 つも無いつまみは出さない。描画と当たりの判定が、同じ条件を使う。
     // 辺は、動く軸の大きさが決められると出さない。角は、両方の軸の大きさが決められると出さない。
     // 内側は、両方の軸の位置が決められると出さない。アンカーは、どちらかの軸の位置が決められると出さない。
+    // アンカーは、部品がアンカーを決めているときも出さない（保存した値の所に出て、四角とずれるため）。
     [[nodiscard]] bool IsUiHandleShown(UiHandle handle, Scene::UiDrivenFlags driven) noexcept;
 }

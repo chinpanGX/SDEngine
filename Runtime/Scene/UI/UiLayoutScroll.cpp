@@ -554,6 +554,7 @@ namespace SDEngine::Scene
             AxisOf(node.value.anchor_max, axis) = anchors.max;
             AxisOf(node.value.anchor_min, 1 - axis) = 0.0f;
             AxisOf(node.value.anchor_max, 1 - axis) = 1.0f;
+            node.driven |= UiDrivenFlags::Anchors;
             // 幅の合計はアンカーで変わらない。高さは、文字の折り返しで幅から決まるので、集め直す。
             const UiNodeRange range{*handle, node.subtree_end};
             AssignAxis(nodes, range, 0, scratch);

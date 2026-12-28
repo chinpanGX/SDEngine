@@ -8,6 +8,7 @@
 #include "EditorLink/UiRectDrag.h"
 #include "EditorLink/UiSceneFixture.h"
 #include "Scene/UI/LayoutElement.h"
+#include "Scene/UI/UiDrivenAnchors.h"
 
 // UI のつまみのドラッグ。ビューの px の動きを板に当て、Rect Transform の値を手で求めた値と比べる。
 namespace
@@ -349,6 +350,73 @@ TEST_CASE("ui drag: fully driven handles are hidden")
             const Float2 view_point{canvas_point.x, static_cast<float>(UI_VIEW_SIZE) - canvas_point.y};
             CHECK(HitTest(fixture, cell, view_point) == UiHandle::None);
         }
+    }
+}
+
+TEST_CASE("ui drag: anchors decided by a part have no handles")
+{
+    UiSceneFixture fixture;
+    // 親は、ビューの x 200〜600、y 200〜600。
+    const Entity parent = fixture.MakeRect(fixture.MakeCanvas(), RectTransform{.size_delta = {400.0f, 400.0f}});
+    Entity fill = fixture.MakeRect(parent, RectTransform{.size_delta = {0.0f, 0.0f}});
+    const Entity background = fixture.MakeRect(parent);
+    // 塗りは、親の左半分（ビューの x 200〜400、y 200〜600）。保存したアンカーは、親の中央のまま。
+    fill.Add(SDEngine::Scene::UiDrivenAnchors{.anchor_min = {0.0f, 0.0f}, .anchor_max = {0.5f, 1.0f}});
+    fixture.Update();
+
+    SUBCASE("no anchor handle is hit")
+    {
+        CHECK(SDEngine::Scene::HasAny(fill.Read<UiLayoutResult>().driven, UiDrivenFlags::Anchors));
+        // 保存したアンカーの所と、部品が決めたアンカーの所。
+        const Float2 points[] = {{388, 412}, {412, 412}, {388, 388}, {412, 388}, {400, 400},
+                                 {188, 612}, {412, 612}, {188, 188}, {412, 188}};
+        for (const Float2& point : points)
+        {
+            CAPTURE(point.x);
+            CAPTURE(point.y);
+            CHECK_FALSE(IsAnchor(HitTest(fixture, fill, point)));
+        }
+        CHECK(HitTest(fixture, fill, {388, 412}) == UiHandle::Inside);
+        CHECK(HitTest(fixture, fill, {412, 388}) == UiHandle::None);
+    }
+    SUBCASE("an anchor drag changes nothing")
+    {
+        for (const UiHandle handle : {UiHandle::AnchorMinMin, UiHandle::AnchorMaxMax, UiHandle::AnchorAll})
+        {
+            const RectTransform result = Drag(fixture, fill, handle, {400, 400}, {440, 370});
+            CheckVector2(result.anchor_min, {0.5f, 0.5f});
+            CheckVector2(result.anchor_max, {0.5f, 0.5f});
+            CheckVector2(result.anchored_position, {0, 0});
+            CheckVector2(result.size_delta, {0, 0});
+        }
+    }
+    SUBCASE("corner and inside still move, and the rect follows the pointer")
+    {
+        CHECK(HitTest(fixture, fill, {400, 200}) == UiHandle::TopRight);
+        CHECK(HitTest(fixture, fill, {300, 400}) == UiHandle::Inside);
+        const RectTransform inside = Drag(fixture, fill, UiHandle::Inside, {300, 400}, {340, 370});
+        CheckVector2(inside.anchored_position, {40, 30});
+        CheckVector2(inside.size_delta, {0, 0});
+
+        const RectTransform corner = Drag(fixture, fill, UiHandle::TopRight, {400, 200}, {440, 170});
+        CheckVector2(corner.anchored_position, {20, 15});
+        CheckVector2(corner.size_delta, {40, 30});
+        CheckVector2(corner.anchor_min, {0.5f, 0.5f});
+        CheckVector2(corner.anchor_max, {0.5f, 0.5f});
+        fill.Get<RectTransform>() = corner;
+        fixture.Update();
+        // 左下は動かず、右上だけが (40, 30) 動く。
+        const UiLayoutResult& layout = fill.Read<UiLayoutResult>();
+        CheckVector2({layout.world._41 + layout.rect.min.x, layout.world._42 + layout.rect.min.y}, {200, 200});
+        CheckVector2(layout.rect.size, {240, 430});
+        CHECK(HitTest(fixture, fill, {440, 170}) == UiHandle::TopRight);
+    }
+    SUBCASE("a sibling that no part decides keeps its anchor handles")
+    {
+        CHECK(background.Read<UiLayoutResult>().driven == UiDrivenFlags::None);
+        CHECK(HitTest(fixture, background, {388, 412}) == UiHandle::AnchorMinMin);
+        CHECK(HitTest(fixture, background, {412, 388}) == UiHandle::AnchorMaxMax);
+        CHECK(HitTest(fixture, background, {400, 400}) == UiHandle::AnchorAll);
     }
 }
 
