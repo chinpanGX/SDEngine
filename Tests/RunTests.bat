@@ -383,6 +383,13 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-UseWorktree.ps1" > "%BUILD%\use-worktr
 call :record "L1 use worktree (Check-UseWorktree.ps1)"
 type "%BUILD%\use-worktree-check.txt" >> "%LOG%"
 
+rem Tests/Check-OpsScripts.ps1: Invoke-RequirementOps.ps1 retries while index.lock is held, Watch-Worktrees.ps1 takes no
+rem lock, Invoke-SecurityScan.ps1 keeps the branch name when the branch goes away (temp repos, fake scan, no network).
+>> "%LOG%" echo ===== L1 ops scripts =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-OpsScripts.ps1" > "%BUILD%\ops-scripts-check.txt" 2>&1
+call :record "L1 ops scripts (Check-OpsScripts.ps1)"
+type "%BUILD%\ops-scripts-check.txt" >> "%LOG%"
+
 rem Tests/Check-ScheduledSkip.ps1: the scheduled run fetches origin, skips an origin/main already tested,
 rem and with -DryRun prints the origin/main commit to test before making the worktree (temp repo, bare origin).
 >> "%LOG%" echo ===== L1 scheduled skip =====
