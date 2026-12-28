@@ -147,6 +147,29 @@ namespace
         std::vector<std::byte> changed = ReadAudioSample("sine440_mono.ogg");
         changed[changed.size() / 2] ^= std::byte{0xFF};
         files.push_back({"Assets/Audio/changed_byte.ogg", std::move(changed), AudioClipError::Truncated});
+        // コメントの数と長さを細工した .ogg と、2 つをつないだ .ogg。ページの検査は通り、波形に直す所で断られる。
+        const std::vector<std::byte> mono_ogg = ReadAudioSample("sine440_mono.ogg");
+        std::vector<std::byte> comment_count = MakeCommentPacketHead();
+        AppendUint32(comment_count, 4);
+        AppendFill(comment_count, 4);
+        AppendUint32(comment_count, 0x20000001u);
+        AppendUint32(comment_count, 0xFFFFFFFFu);
+        comment_count.push_back(VORBIS_FRAMING);
+        files.push_back({"Assets/Audio/comment_count.ogg", ReplaceCommentPacket(mono_ogg, comment_count),
+                         AudioClipError::InvalidFormat});
+        std::vector<std::byte> comment_length = MakeCommentPacketHead();
+        AppendUint32(comment_length, 4);
+        AppendFill(comment_length, 4);
+        AppendUint32(comment_length, 2);
+        AppendUint32(comment_length, 5);
+        AppendFill(comment_length, 5);
+        AppendUint32(comment_length, 64);
+        AppendFill(comment_length, 4);
+        comment_length.push_back(VORBIS_FRAMING);
+        files.push_back({"Assets/Audio/comment_length.ogg", ReplaceCommentPacket(mono_ogg, comment_length),
+                         AudioClipError::InvalidFormat});
+        files.push_back({"Assets/Audio/chained.ogg", MakeChainedOgg(ReadAudioSample("sine440_stereo.ogg"), mono_ogg),
+                         AudioClipError::InvalidFormat});
 
         AudioProject project;
         for (uint32_t index = 0; index < files.size(); ++index)

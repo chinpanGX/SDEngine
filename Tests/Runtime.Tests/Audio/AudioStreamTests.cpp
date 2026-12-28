@@ -2,6 +2,7 @@
 #include <latch>
 #include <optional>
 
+#include "Audio/AudioDecoder.h"
 #include "Audio/AudioFileTestSupport.h"
 #include "Common/AllocationCounter.h"
 #include "Core/AllocationCounting.h"
@@ -193,6 +194,61 @@ namespace
             CHECK(MaxDifference(stream_output, decoded_output) <= 0.001f);
             CHECK_FALSE(IsAllZero(stream_output));
         }
+    }
+
+    TEST_CASE("audio stream: an OGG clip starts in the middle")
+    {
+        StreamRig rig;
+        const std::vector<std::byte> bytes = ReadAudioSample("sine440_stereo.ogg");
+        const auto streamed = LoadClip(bytes, AudioFileFormat::Vorbis, 0.0);
+        const auto decoded = LoadClip(bytes, AudioFileFormat::Vorbis, 10.0);
+        REQUIRE(streamed->IsStreaming());
+        REQUIRE_FALSE(decoded->IsStreaming());
+
+        // 読んで捨てる 1 回分（4096）の前後を含む。
+        for (const uint32_t start_frame : {0u, 1u, 4095u, 4096u, 30000u})
+        {
+            CAPTURE(start_frame);
+            const double start_seconds = static_cast<double>(start_frame) / streamed->GetSampleRate();
+            AudioEngine stream_engine{AudioEngineDesc{}};
+            AudioEngine decoded_engine{AudioEngineDesc{}};
+            const VoiceId stream_voice =
+                Play(stream_engine, VoiceDesc{.clip = streamed, .start_position_seconds = start_seconds});
+            static_cast<void>(
+                Play(decoded_engine, VoiceDesc{.clip = decoded, .start_position_seconds = start_seconds}));
+
+            const uint32_t frame_count = CHUNK_FRAMES * 20;
+            const std::vector<float> stream_output = rig.Render(stream_engine, stream_voice, frame_count);
+            const std::vector<float> decoded_output = RenderFrames(decoded_engine, frame_count);
+            CHECK(MaxDifference(stream_output, decoded_output) <= 0.001f);
+            CHECK_FALSE(IsAllZero(stream_output));
+        }
+    }
+
+    // 声を通すと、位置を移す所がワーカーの進み方で変わる。そのため、デコーダーを直に確かめる。
+    TEST_CASE("audio stream: an OGG decoder seeks from the middle")
+    {
+        const std::vector<std::byte> bytes = ReadAudioSample("sine440_stereo.ogg");
+        const auto decoded = LoadClip(bytes, AudioFileFormat::Vorbis);
+        const std::span<const float> expected = decoded->GetSamples();
+        auto opened = SDEngine::Audio::AudioDecoder::Open(bytes, AudioFileFormat::Vorbis);
+        REQUIRE(opened.has_value());
+        SDEngine::Audio::AudioDecoder& decoder = **opened;
+        REQUIRE(decoder.GetChannelCount() == 2);
+
+        const auto check_read = [&](uint64_t first_frame, uint64_t frame_count) {
+            CAPTURE(first_frame);
+            std::vector<float> output(frame_count * 2);
+            REQUIRE(decoder.Read(output) == frame_count);
+            CHECK(MaxDifference(output, expected.subspan(first_frame * 2, frame_count * 2)) <= 0.001f);
+        };
+        check_read(0, 10000);
+        // 前へ。今の位置（10000）からの差だけを捨てる。
+        REQUIRE(decoder.Seek(20000));
+        check_read(20000, 4096);
+        // 後ろへ。初めから読み直す。
+        REQUIRE(decoder.Seek(5000));
+        check_read(5000, 4096);
     }
 
     TEST_CASE("audio stream: rendering never decodes")

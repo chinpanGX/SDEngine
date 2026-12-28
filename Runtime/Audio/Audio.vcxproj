@@ -56,7 +56,7 @@
     <ClCompile>
       <!-- 外部の音のライブラリのヘッダの場所は、ここだけに書く。ほかの層が include すると、ビルドが失敗する。
            定義は .cpp ごとに違うと構造体の大きさがずれるので、プロジェクト全体に書く -->
-      <AdditionalIncludeDirectories>$(SDRoot)External\miniaudio;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SDRoot)External\miniaudio;$(SDRoot)External\ogg\include;$(SDRoot)External\vorbis\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>MA_ENABLE_ONLY_SPECIFIC_BACKENDS;MA_ENABLE_WASAPI;MA_NO_ENCODING;MA_NO_GENERATION;MA_NO_RESOURCE_MANAGER;MA_NO_NODE_GRAPH;MA_NO_ENGINE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
@@ -70,17 +70,124 @@
     <ClCompile Include="AudioStream.cpp" />
     <ClCompile Include="AudioEngine.cpp" />
     <ClCompile Include="VoiceMixer.cpp" />
+    <ClCompile Include="VorbisReader.cpp" />
     <ClCompile Include="MiniaudioDevice.cpp" />
     <!-- 単一ヘッダのライブラリの実体。PCH を使わず、警告は出さない設定にする -->
     <ClCompile Include="MiniaudioImplementation.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
     </ClCompile>
-    <!-- OGG を読む実体。miniaudio に同梱の C のソース。PCH を使わず、警告は出さない設定にする -->
-    <ClCompile Include="..\..\External\miniaudio\extras\stb_vorbis.c">
+    <!-- OGG を読む実体（libogg と libvorbis）。C のソースを直にビルドする。PCH を使わず、警告は出さない設定にする。
+         書き出しと試験用のソースは入れない。lookup.c は中身が空になり、空の .obj の警告の元になるので入れない -->
+    <ClCompile Include="..\..\External\ogg\src\bitwise.c">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
-      <ObjectFileName>$(IntDir)stb_vorbis\</ObjectFileName>
+      <ObjectFileName>$(IntDir)ogg\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\ogg\src\framing.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ogg\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\mdct.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\smallft.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\block.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\envelope.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\window.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\lsp.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\lpc.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\analysis.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\synthesis.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\psy.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\info.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\floor1.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\floor0.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\res0.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\mapping0.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\registry.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\codebook.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\sharedbook.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\bitrate.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\vorbis\lib\vorbisfile.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)vorbis\</ObjectFileName>
     </ClCompile>
     <ClInclude Include="pch.h" />
     <ClInclude Include="AudioClipData.h" />
@@ -92,6 +199,7 @@
     <ClInclude Include="AudioVoice.h" />
     <ClInclude Include="TripleBuffer.h" />
     <ClInclude Include="VoiceMixer.h" />
+    <ClInclude Include="VorbisReader.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

@@ -42,7 +42,7 @@ Runtime/                      C++。層の役割は §3
   RenderHardwareInterface/
   RenderGraph/
   Asset/
-  Audio/                      音の層。声を混ぜて、装置に出す。miniaudio を包む
+  Audio/                      音の層。声を混ぜて、装置に出す。miniaudio と libvorbis を包む
   Physics/                   物理。Jolt Physics を包む。Jolt のヘッダを読むのは、ここの .cpp だけ
   Scene/
   RenderPipeline/
@@ -155,7 +155,7 @@ flowchart TD
 | RenderHardwareInterface | D3D12 の薄いラッパー（デバイス、キュー、bindless、D3D12MA、DXR） | Core |
 | RenderGraph | パスをどう実行するか。依存、バリア、一時リソース、GPU タイマ | RenderHardwareInterface |
 | Asset | アセットの管理。GUID と `.meta`、glTF・DDS・PNG・シェーダ・YAML（`.meta`、シーン、アセットの本体）の読み込み、ホットリロード。CPU 側のデータだけを返す | Core |
-| Audio | 音。声（鳴っている音 1 つ）を作り、混ぜて、音の装置に出す。miniaudio を包む。miniaudio のヘッダを読むのは、この層の `.cpp` だけ | Core |
+| Audio | 音。声（鳴っている音 1 つ）を作り、混ぜて、音の装置に出す。miniaudio と libvorbis（`.ogg` を読む。libogg を使う）を包む。miniaudio と libvorbis のヘッダを読むのは、この層の `.cpp` だけ | Core |
 | Physics | 物理の世界。Jolt Physics を包む。形（箱、球、カプセル）を作る、体を足す、消す、1 刻み進める、体の位置と速度を読み書きする。Jolt のヘッダを読むのは、この層の `.cpp` だけ（`Tests/Check-JoltInclude.ps1` が検査する）。計算は、呼んだスレッドだけで行う | Core |
 | Scene | 1 つのシーンの実行時の中身。ECS の world（EnTT）とコンポーネント（`Volume` を含む）。Asset が返したシーンの CPU のデータから world を作る。音のアセットを引く入口（`Scene/Audio/AudioClipProvider.h`）を持つ。物理の部品（Rigidbody、Collider）を Physics の体に写し、再生中に 1 刻みずつ進める | Asset、Physics、Audio、Core |
 | RenderPipeline | 何を描くか。パスの並び、Volume（`VolumeParameter`、`VolumeProfile`、`VolumeManager` など）、Renderer Feature、Surface Cache GI、ポストプロセス、ImGui と ImGuizmo のビルド。アセットの GPU への転送 | RenderGraph、RenderHardwareInterface、Asset |
@@ -198,7 +198,7 @@ flowchart TD
 - DirectX 系（Agility SDK、DXC、DirectXTex、WinPixEventRuntime）は、`packages.config` で入れる。`.vcxproj` が、`PackageReference` に正式には対応していないため。
 - `packages.config` は exe のプロジェクト（`Runtime/Runtime/`、`Tests/Runtime.Tests/`）に置く。版を変えるときは、この 2 つと `Cpp.Packages.props` の 3 か所を合わせる。
 - 復元は、Visual Studio ではビルドの前に自動で行われる。コマンドラインでは `Tests\RunTests.bat` が最初に行う（`msbuild -t:Restore -p:RestorePackagesConfig=true`）。
-- git submodule のライブラリは、ヘッダの場所を `Cpp.Common.props` に書く。miniaudio だけは、`Runtime/Audio/Audio.vcxproj` に書く。ほかの層から include させないため。
+- git submodule のライブラリは、ヘッダの場所を `Cpp.Common.props` に書く。miniaudio、libogg、libvorbis は、`Runtime/Audio/Audio.vcxproj` に書く。ほかの層から include させないため。
 
 ## 5. ビルドの呼び出し
 
