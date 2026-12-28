@@ -1,5 +1,8 @@
 // Color Grading 用の色空間の関数（FR-PP-01）。LogC は ARRI LogC3（EI 1000）。CPU 参照は
 // Tests/Runtime.Tests/RenderPipeline/ColorGradingLutReference.cpp にあり、式を揃える。
+// LogC の定数の出典: colour-science/colour v0.4.6（BSD-3-Clause）の ALEXA Log C の表（SUP 3.x、EI 1000、
+// Linear Scene Exposure Factor）。線形 Rec. 709 と CAT02 の LMS の間の行列の出典: Unity-Technologies/PostProcessing の
+// v1 ブランチ（933df236、MIT License）の ColorGrading.cginc。
 #ifndef SDENGINE_COLOR_SPACE_HLSLI
 #define SDENGINE_COLOR_SPACE_HLSLI
 
@@ -10,7 +13,6 @@ static const float LOGC_C = 0.244161f;
 static const float LOGC_D = 0.386036f;
 static const float LOGC_E = 5.301883f;
 static const float LOGC_F = 0.092814f;
-static const float LOGC_MID_GRAY = 0.4135884f;
 
 float LinearToLogC1(float x)
 {
