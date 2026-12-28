@@ -19,16 +19,6 @@ namespace SDEngine::Scene
             return std::isfinite(value) ? value : 0.0f;
         }
 
-        float& AxisOf(Vector2& value, int32_t axis) noexcept
-        {
-            return axis == 0 ? value.x : value.y;
-        }
-
-        float AxisOf(const Vector2& value, int32_t axis) noexcept
-        {
-            return axis == 0 ? value.x : value.y;
-        }
-
         UiAxisRule MakeRule(const UiLayoutNode& node, int32_t axis) noexcept
         {
             const LinearLayoutGroupSettings& group = node.group;

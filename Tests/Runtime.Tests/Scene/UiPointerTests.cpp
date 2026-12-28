@@ -547,6 +547,36 @@ TEST_CASE("ui pointer: wheel over ui is hidden")
     }
 }
 
+TEST_CASE("ui pointer: wheel is kept before hiding")
+{
+    OneImageFixture fixture;
+    const auto check_wheel = [&fixture](float ui, float script) {
+        CHECK(fixture.play_input.ui_pointer.wheel_steps == ui);
+        CHECK(fixture.play_input.wheel_steps == script);
+    };
+    fixture.RunFrame({MoveTo(200.0f, 150.0f), Wheel(-2.0f)});
+    check_wheel(-2.0f, 0.0f);
+    fixture.RunFrame();
+    check_wheel(0.0f, 0.0f);
+    fixture.RunFrame({Wheel(-2.0f)});
+    fixture.RunFrame({MoveTo(10.0f, 10.0f), Wheel(-2.0f)});
+    check_wheel(0.0f, -2.0f);
+
+    fixture.RunFrame({MoveTo(200.0f, 150.0f), Wheel(-2.0f)});
+    check_wheel(-2.0f, 0.0f);
+    SUBCASE("focus lost")
+    {
+        fixture.RunFrame({Wheel(-2.0f), FocusEvent(false)});
+        check_wheel(0.0f, 0.0f);
+    }
+    SUBCASE("paused")
+    {
+        fixture.controller.SetState(PlayState::Paused);
+        fixture.RunFrame({Wheel(-2.0f)});
+        check_wheel(0.0f, 0.0f);
+    }
+}
+
 TEST_CASE("ui pointer: press and release in one frame")
 {
     OneImageFixture fixture;

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "fda6e54f3913a796",
+  "schemaHash": "a52149f32963205b",
   "builtinAssets": {
     "assets": [
       {
@@ -1368,6 +1368,105 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Rigidbody"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "content",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "RectTransform"
+            ]
+          }
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "viewport",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "RectTransform"
+            ]
+          }
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "horizontal"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "vertical"
+        },
+        {
+          "default": "Elastic",
+          "enum": "ScrollMovementType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "movementType"
+        },
+        {
+          "default": 0.100000001,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "elasticity",
+          "visibleIf": {
+            "field": "movementType",
+            "op": "==",
+            "value": "Elastic"
+          }
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "inertia"
+        },
+        {
+          "default": 0.135000005,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "decelerationRate",
+          "visibleIf": {
+            "field": "inertia",
+            "op": "==",
+            "value": true
+          }
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "scrollSensitivity"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ScrollRect"
     },
     {
       "category": "Rendering",
@@ -3161,6 +3260,23 @@
         },
         {
           "name": "OpaquesAndTransparents",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "ScrollMovementType",
+      "values": [
+        {
+          "name": "Unrestricted",
+          "value": 0
+        },
+        {
+          "name": "Elastic",
+          "value": 1
+        },
+        {
+          "name": "Clamped",
           "value": 2
         }
       ]

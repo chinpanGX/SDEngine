@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "Core/Reflection/ValueTypes.h"
 #include "Scene/UI/CanvasScaler.h"
 #include "Scene/UI/RectTransform.h"
@@ -8,6 +10,17 @@
 
 namespace SDEngine::Scene
 {
+    // 軸ごとに同じ計算をするための読み書き。axis は 0 が X、1 が Y。
+    [[nodiscard]] inline float& AxisOf(Vector2& value, int32_t axis) noexcept
+    {
+        return axis == 0 ? value.x : value.y;
+    }
+
+    [[nodiscard]] inline float AxisOf(const Vector2& value, int32_t axis) noexcept
+    {
+        return axis == 0 ? value.x : value.y;
+    }
+
     struct UiRectPlacement
     {
         UiRect rect;

@@ -205,6 +205,7 @@ try {
 #include "Scene/KeyCode.h"
 #include "Scene/NamedFieldAccess.h"
 #include "Scene/System.h"
+#include "Scene/UI/ScrollRectState.h"
 #include "Scene/UI/UiContentProvider.h"
 #include "Scene/SystemRegistry.h"
 
@@ -219,11 +220,20 @@ namespace PlayerCheck
 
         void Update(SDEngine::Scene::SystemContext& context) override
         {
-            if (!this->found_mesh &&
-                SDEngine::Scene::FindFirstWithComponent(context.scene, "MeshRenderer", this->stack))
+            if (!this->found_mesh)
             {
-                SDEngine::LogInfo("PlayerCheckSystem found mesh");
-                this->found_mesh = true;
+                if (const auto mesh =
+                        SDEngine::Scene::FindFirstWithComponent(context.scene, "MeshRenderer", this->stack))
+                {
+                    SDEngine::LogInfo("PlayerCheckSystem found mesh");
+                    this->found_mesh = true;
+                    // Scroll Rect が無いので、書けずに (0, 0) が返る。DLL からリンクできることを見る。
+                    if (!SDEngine::Scene::SetScrollPosition(*mesh, {1.0f, 1.0f}) &&
+                        SDEngine::Scene::GetScrollPosition(*mesh) == SDEngine::Vector2{})
+                    {
+                        SDEngine::LogInfo("PlayerCheckSystem called scroll functions");
+                    }
+                }
             }
             if (!this->found_animation_provider && SDEngine::Scene::GetAnimationProvider() != nullptr)
             {
@@ -369,6 +379,7 @@ namespace PlayerCheckTests
     $lines = Invoke-Player 'main' 0
     Assert-LineCount 'main' $lines $LOADED 1
     Assert-LineCount 'main' $lines 'PlayerCheckSystem found mesh' 1
+    Assert-LineCount 'main' $lines 'PlayerCheckSystem called scroll functions' 1
     Assert-LineCount 'main' $lines 'PlayerCheckSystem found animation provider' 1
     Assert-LineCount 'main' $lines 'PlayerCheckSystem found ui content provider' 1
     Assert-LineCount 'main' $lines 'プレイヤー: Volume Profile を読めない: Assets/Settings/broken.volumeprofile' 1

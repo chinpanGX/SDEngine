@@ -10,6 +10,7 @@
 #include "Scene/Entity.h"
 #include "Scene/System.h"
 #include "Scene/UI/UiLayoutResult.h"
+#include "Scene/UI/UiLayoutScroll.h"
 #include "Scene/UI/UiLayoutStages.h"
 
 namespace SDEngine::Scene
@@ -18,11 +19,13 @@ namespace SDEngine::Scene
 
     // Canvas、Canvas Scaler、Rect Transform、Layout Group から、UI の四角とワールド行列を求めて UiLayoutResult に書く。
     // Layout Group の結果も UiLayoutResult だけに書く。Rect Transform は変えない。
+    // Scroll Rect の中身のずれは、ScrollRectState に持つ。
     // Transform は変えない。画面の大きさは Scene::GetUiScreenSize を読む。
     // 走査用の入れ物はメンバに持って使い回し、定常状態ではヒープを確保しない。
     class UiLayoutSystem final : public ISystem
     {
       public:
+        // 停止中として計算する。
         void Update(Scene& scene);
         void Update(SystemContext& context) override;
 
@@ -59,8 +62,9 @@ namespace SDEngine::Scene
             UiRect clip;
         };
 
+        void Update(Scene& scene, const UiScrollFrame& frame);
         void CollectRootCanvases(Scene& scene);
-        void LayoutCanvas(Scene& scene, const RootCanvas& root);
+        void LayoutCanvas(Scene& scene, const RootCanvas& root, const UiScrollFrame& frame);
         // 根の Canvas の下を前順で nodes に積む。大きさを集める段が要れば（Layout Group か Content Size Fitter
         // があれば）真。
         bool CollectNodes(Scene& scene, Entity canvas_entity);
@@ -75,6 +79,8 @@ namespace SDEngine::Scene
         std::vector<Guid> stale;
         // 子孫の Canvas の警告を、エンティティごとに 1 回にするため。
         std::unordered_set<Guid, GuidHash> warned_canvases;
+        // Scroll Rect の警告を、エンティティごとに 1 回にするため。
+        std::unordered_set<Guid, GuidHash> warned_scroll_rects;
         Guid current_canvas;
         uint32_t next_draw_order = 0;
         uint64_t next_layout_id = 1;

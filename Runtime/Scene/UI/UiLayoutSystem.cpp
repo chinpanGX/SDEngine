@@ -100,10 +100,15 @@ namespace SDEngine::Scene
 
     void UiLayoutSystem::Update(SystemContext& context)
     {
-        this->Update(context.scene);
+        this->Update(context.scene, UiScrollFrame{GetUiPlayMode(context), context.time.unscaled_delta_seconds});
     }
 
     void UiLayoutSystem::Update(Scene& scene)
+    {
+        this->Update(scene, UiScrollFrame{});
+    }
+
+    void UiLayoutSystem::Update(Scene& scene, const UiScrollFrame& frame)
     {
         // UI の無いシーンでは、階層を回らない。古い結果が残っているときは、消すために進む。
         bool has_ui = false;
@@ -141,7 +146,7 @@ namespace SDEngine::Scene
         this->next_draw_order = 0;
         for (const RootCanvas& root : this->root_canvases)
         {
-            this->LayoutCanvas(scene, root);
+            this->LayoutCanvas(scene, root, frame);
         }
         this->RemoveStaleResults(scene);
     }
@@ -173,7 +178,7 @@ namespace SDEngine::Scene
         }
     }
 
-    void UiLayoutSystem::LayoutCanvas(Scene& scene, const RootCanvas& root)
+    void UiLayoutSystem::LayoutCanvas(Scene& scene, const RootCanvas& root, const UiScrollFrame& frame)
     {
         const Entity canvas_entity = FindExisting(scene, root.guid);
         const bool is_canvas_enabled = canvas_entity.Read<Canvas>().enabled;
@@ -210,6 +215,8 @@ namespace SDEngine::Scene
             }
             AssignAxis(this->nodes, range, axis, this->scratch);
         }
+        // 範囲は、このフレームの大きさで決める。中身の大きさは変わらないので、子の配置はやり直さない。
+        UpdateScrollRects(scene, this->nodes, frame, this->warned_scroll_rects);
 
         this->WriteResult(canvas_entity,
                           LayoutValues{canvas_rect, canvas_world, scale, is_canvas_active && is_canvas_enabled});
