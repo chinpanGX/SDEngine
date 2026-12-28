@@ -33,6 +33,7 @@ namespace SDEngine::Scene
         this->remaining_delay = this->start_delay;
         this->base_amount = 0.0f;
         this->base_time = 0.0f;
+        this->distance_fraction = 0.0f;
         this->is_cycle_start = true;
         this->is_emitting = true;
     }
@@ -52,7 +53,8 @@ namespace SDEngine::Scene
         return std::min(this->time / LimitParticleValue(system.duration, PARTICLE_DURATION), 1.0f);
     }
 
-    void ParticleEmission::Advance(const ParticleSystem& system, float delta_seconds, const ParticleSpawnSink& sink)
+    void ParticleEmission::Advance(const ParticleSystem& system, float delta_seconds, const ParticleSpawnSink& sink,
+                                   float moved_distance)
     {
         if (!this->is_emitting)
         {
@@ -63,10 +65,15 @@ namespace SDEngine::Scene
         Update update{.system = system,
                       .sink = sink,
                       .duration = duration,
-                      .rate_ratio = GetParticleRatio(rate_seed, ParticleRandomItem::RateOverTime)};
+                      .rate_ratio = GetParticleRatio(rate_seed, ParticleRandomItem::RateOverTime),
+                      .distance_ratio = GetParticleRatio(rate_seed, ParticleRandomItem::RateOverDistance),
+                      .delta_seconds = delta_seconds,
+                      .moved_distance = moved_distance};
 
         const float waited = std::min(delta_seconds, this->remaining_delay);
         this->remaining_delay -= waited;
+        // 待つあいだに動いた距離は、数えない。
+        update.segment_ratio = delta_seconds > 0.0f ? waited / delta_seconds : 0.0f;
         if (this->remaining_delay > 0.0f)
         {
             return;
@@ -132,13 +139,17 @@ namespace SDEngine::Scene
 
     ParticleSpawn ParticleEmission::MakeSpawn(const Update& update, const Segment& segment, float spawn_time)
     {
-        return {.age = segment.seconds_after + (segment.end - spawn_time) * segment.age_scale,
-                .cycle_progress = spawn_time / update.duration};
+        const float age = segment.seconds_after + (segment.end - spawn_time) * segment.age_scale;
+        return {.age = age,
+                .cycle_progress = spawn_time / update.duration,
+                .update_ratio =
+                    update.delta_seconds > 0.0f ? std::clamp(1.0f - age / update.delta_seconds, 0.0f, 1.0f) : 1.0f};
     }
 
     void ParticleEmission::EmitSegment(Update& update, const Segment& segment)
     {
         this->EmitRate(update, segment);
+        this->EmitDistance(update, segment);
         if (update.system.emission_enabled)
         {
             for (const ParticleBurst& burst : update.system.bursts)
@@ -176,6 +187,47 @@ namespace SDEngine::Scene
             const float spawn_time =
                 std::clamp(this->base_time + (number - this->base_amount) / this->rate, segment.begin, segment.end);
             update.is_accepting = update.sink(MakeSpawn(update, segment, spawn_time));
+        }
+    }
+
+    void ParticleEmission::EmitDistance(Update& update, const Segment& segment)
+    {
+        // 区間の終わりの割合は、年齢から求める。区間の長さを足していくと、誤差で、最後が 1 にならない。
+        // 秒数が 0 の更新では、最初の区間が、動いた距離を全部受け持つ。
+        const float begin_ratio = update.segment_ratio;
+        const float end_ratio = update.delta_seconds > 0.0f
+                                    ? std::clamp(1.0f - segment.seconds_after / update.delta_seconds, begin_ratio, 1.0f)
+                                    : 1.0f;
+        update.segment_ratio = end_ratio;
+        if (!update.system.emission_enabled)
+        {
+            return;
+        }
+
+        const float middle = segment.begin + (segment.end - segment.begin) * 0.5f;
+        const float distance_rate = LimitParticleValue(
+            EvaluateMinMaxCurve(update.system.rate_over_distance, middle / update.duration, update.distance_ratio),
+            PARTICLE_RATE_OVER_DISTANCE);
+        const float added = update.moved_distance * (end_ratio - begin_ratio) * distance_rate;
+        // NaN もここで外す。
+        if (!(added > 0.0f))
+        {
+            return;
+        }
+        // 無限大になると、端数が NaN になる。
+        const float amount = std::min(this->distance_fraction + added, std::numeric_limits<float>::max());
+        const float whole = std::floor(amount);
+        const float fraction = this->distance_fraction;
+        this->distance_fraction = amount - whole;
+        const uint32_t count = ToCount(whole);
+        for (uint32_t i = 0; i < count && update.is_accepting; ++i)
+        {
+            const float local = std::clamp((static_cast<float>(i) + 1.0f - fraction) / added, 0.0f, 1.0f);
+            const float ratio = begin_ratio + (end_ratio - begin_ratio) * local;
+            const float spawn_time = segment.begin + (segment.end - segment.begin) * local;
+            update.is_accepting = update.sink({.age = (1.0f - ratio) * update.delta_seconds,
+                                               .cycle_progress = spawn_time / update.duration,
+                                               .update_ratio = ratio});
         }
     }
 

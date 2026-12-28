@@ -31,13 +31,18 @@ namespace SDEngine::Scene
         float delta_seconds = 0.0f;
         // 粒の空間の向きと大きさ。行列も拡大も掛けない。
         Vector3 gravity;
-        // 1 回の更新の初めの行列。通った道に並べる計算を足すまでは、読まない。
+        // 1 回の更新の初めの行列。World の粒を、通った道に並べるために使う。
         Matrix4x4 previous_emitter;
         // 1 回の更新の終わりの行列。
         Matrix4x4 emitter;
         Vector3 position_scale{1.0f, 1.0f, 1.0f};
         Vector3 velocity_scale{1.0f, 1.0f, 1.0f};
+        // この更新でエンティティが動いた長さ（m）。Local では行列が動かないので、世界での長さを別に渡す。
+        float moved_distance = 0.0f;
     };
+
+    // 位置と回転だけの行列の間を取る。ratio が 0 なら previous、1 なら current。
+    [[nodiscard]] Matrix4x4 InterpolateEmitter(const Matrix4x4& previous, const Matrix4x4& current, float ratio);
 
     // 粒の配列と、1 回の更新。
     class ParticleSimulation

@@ -29,32 +29,6 @@ namespace SDEngine::Scene
             return {stored.x, stored.y, stored.z, stored.w};
         }
 
-        // 鏡写しの親の下では、回転の向きが軸ごとに逆になる。2 回掛けると元に戻る。
-        [[nodiscard]] Quaternion Mirror(const Quaternion& rotation, const Vector3& sign)
-        {
-            return {rotation.x * sign.y * sign.z, rotation.y * sign.x * sign.z, rotation.z * sign.x * sign.y,
-                    rotation.w};
-        }
-
-        // ComposeLocalMatrix と同じ正規化。全部が 0 の回転は、行列の側が「回転なし」として扱うので、合わせる。
-        [[nodiscard]] Quaternion NormalizeRotation(const Quaternion& rotation)
-        {
-            const Quaternion normalized = Store(DirectX::XMQuaternionNormalize(Load(rotation)));
-            if (normalized.x == 0.0f && normalized.y == 0.0f && normalized.z == 0.0f && normalized.w == 0.0f)
-            {
-                return Quaternion{0.0f, 0.0f, 0.0f, 1.0f};
-            }
-            return normalized;
-        }
-
-        // ローカルの回転と、親のワールドの回転から、ワールドの回転を求める。
-        [[nodiscard]] Quaternion ToWorldRotation(const Quaternion& local_rotation, const Quaternion& parent_rotation,
-                                                 const Vector3& parent_sign)
-        {
-            const Quaternion mirrored = Mirror(NormalizeRotation(local_rotation), parent_sign);
-            return Store(DirectX::XMQuaternionMultiply(Load(mirrored), Load(parent_rotation)));
-        }
-
         // ワールドの姿勢を、親から見たローカルの位置と回転に直す。
         [[nodiscard]] Physics::BodyPose ToLocalPose(const Physics::BodyPose& world_pose,
                                                     const DirectX::XMFLOAT4X4& parent_world,
@@ -66,7 +40,7 @@ namespace SDEngine::Scene
             const Quaternion rotation = Store(DirectX::XMQuaternionMultiply(
                 Load(world_pose.rotation), DirectX::XMQuaternionInverse(Load(parent_rotation))));
             return {{DirectX::XMVectorGetX(position), DirectX::XMVectorGetY(position), DirectX::XMVectorGetZ(position)},
-                    Mirror(rotation, parent_sign)};
+                    MirrorRotation(rotation, parent_sign)};
         }
 
         [[nodiscard]] float Sign(float value)

@@ -14,6 +14,8 @@ namespace SDEngine::Scene
         float age = 0.0f;
         // 出した時刻の、Duration の中での進み。0〜1。
         float cycle_progress = 0.0f;
+        // 出した時刻の、更新の中での割合。0 が更新の初め、1 が終わり。
+        float update_ratio = 1.0f;
     };
 
     // 偽を返すと、その更新の残りの粒を捨てる。時刻は進む。
@@ -26,7 +28,9 @@ namespace SDEngine::Scene
       public:
         // 時刻、出した量、Burst の番号を 0 に戻し、Start Delay を引く。
         void Start(const ParticleSystem& system, uint32_t system_seed);
-        void Advance(const ParticleSystem& system, float delta_seconds, const ParticleSpawnSink& sink);
+        // moved_distance は、この更新でエンティティが動いた長さ（m）。
+        void Advance(const ParticleSystem& system, float delta_seconds, const ParticleSpawnSink& sink,
+                     float moved_distance = 0.0f);
         // 時刻、出した量を 0 に戻し、Start で引いた Start Delay をもう一度待つ。
         void Restart();
         void StopEmitting();
@@ -42,6 +46,11 @@ namespace SDEngine::Scene
             const ParticleSpawnSink& sink;
             float duration = 0.0f;
             float rate_ratio = 0.0f;
+            float distance_ratio = 0.0f;
+            float delta_seconds = 0.0f;
+            float moved_distance = 0.0f;
+            // 次の区間が始まる時刻の、更新の中での割合。
+            float segment_ratio = 0.0f;
             bool is_accepting = true;
         };
 
@@ -60,6 +69,7 @@ namespace SDEngine::Scene
 
         void EmitSegment(Update& update, const Segment& segment);
         void EmitRate(Update& update, const Segment& segment);
+        void EmitDistance(Update& update, const Segment& segment);
         void EmitBurst(Update& update, const Segment& segment, const ParticleBurst& burst);
         [[nodiscard]] static ParticleSpawn MakeSpawn(const Update& update, const Segment& segment, float spawn_time);
         [[nodiscard]] float GetAmount(float at) const;
@@ -77,9 +87,11 @@ namespace SDEngine::Scene
         float base_amount = 0.0f;
         float base_time = 0.0f;
         float rate = 0.0f;
+        // 動いた距離で出す量の、まだ出していない端数。0 以上 1 未満。
+        float distance_fraction = 0.0f;
         // Burst を出す機会の通し番号。確率と数の割合を引くため。
         uint32_t burst_index = 0;
-        // 更新の通し番号。Rate over Time の割合を引くため。Start だけで 0 に戻す。
+        // 更新の通し番号。Rate over Time と Rate over Distance の割合を引くため。Start だけで 0 に戻す。
         uint32_t rate_index = 0;
         // 周の始めの 0 秒を、まだ通っていない。
         bool is_cycle_start = true;

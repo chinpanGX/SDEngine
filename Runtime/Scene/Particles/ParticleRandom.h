@@ -23,6 +23,7 @@ namespace SDEngine::Scene
         RateOverTime = 11,
         BurstCount = 12,
         BurstProbability = 13,
+        RateOverDistance = 14,
     };
 
     // 部品の種と通し番号から、粒の種を作る。

@@ -545,6 +545,7 @@
     <ClCompile Include="Scene\ParticleEmissionTests.cpp" />
     <ClCompile Include="Scene\ParticleSimulationTests.cpp" />
     <ClCompile Include="Scene\ParticleShapeTests.cpp" />
+    <ClCompile Include="Scene\ParticleSystemSystemTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\ColliderGizmoExtractTests.cpp" />

@@ -265,3 +265,75 @@ TEST_CASE("ParticleEmission: a negative start delay is zero")
     CHECK(run.Advance(0.02f) == 0);
     CHECK(run.Advance(0.1f) == 1);
 }
+
+TEST_CASE("ParticleEmission: rate over distance")
+{
+    constexpr float FRAME_SECONDS = 0.02f;
+    EmissionRun run;
+    run.system.rate_over_time = MakeConstant(0.0f);
+    run.system.rate_over_distance = MakeConstant(2.0f);
+    const auto check_ratios = [](const std::vector<SDEngine::Scene::ParticleSpawn>& spawns,
+                                 const std::vector<float>& expected) {
+        REQUIRE(spawns.size() == expected.size());
+        for (size_t i = 0; i < expected.size(); ++i)
+        {
+            CHECK(std::abs(spawns[i].update_ratio - expected[i]) <= 0.001f);
+        }
+    };
+
+    SUBCASE("an update of zero seconds")
+    {
+        run.Start();
+        const auto spawns = run.AdvanceMoved(0.0f, 1.25f);
+        check_ratios(spawns, {0.4f, 0.8f});
+        for (const auto& spawn : spawns)
+        {
+            CHECK(spawn.age == 0.0f);
+        }
+    }
+    SUBCASE("the distance during the start delay does not count")
+    {
+        run.system.start_delay = MakeConstant(0.5f);
+        run.system.rate_over_distance = MakeConstant(4.0f);
+        run.Start();
+        check_ratios(run.AdvanceMoved(1.0f, 2.0f), {0.625f, 0.75f, 0.875f, 1.0f});
+    }
+    SUBCASE("the distance after the duration does not count")
+    {
+        run.system.looping = false;
+        run.system.duration = 1.0f;
+        run.Start();
+        const auto spawns = run.AdvanceMoved(2.0f, 4.0f);
+        check_ratios(spawns, {0.125f, 0.25f, 0.375f, 0.5f});
+        CHECK(std::abs(spawns[0].age - 1.75f) <= 0.001f);
+        CHECK(run.AdvanceMoved(2.0f, 4.0f).empty());
+    }
+    SUBCASE("a new rate applies only to the new distance")
+    {
+        run.Start();
+        CHECK(run.AdvanceMoved(FRAME_SECONDS, 10.0f).size() == 20);
+        run.system.rate_over_distance = MakeConstant(10.0f);
+        CHECK(run.AdvanceMoved(FRAME_SECONDS, 0.25f).size() == 2);
+    }
+    SUBCASE("a disabled emission does not count the distance")
+    {
+        run.Start();
+        run.system.emission_enabled = false;
+        CHECK(run.AdvanceMoved(FRAME_SECONDS, 3.0f).empty());
+        run.system.emission_enabled = true;
+        CHECK(run.AdvanceMoved(FRAME_SECONDS, 0.25f).empty());
+    }
+    SUBCASE("restart clears the fraction")
+    {
+        run.Start();
+        CHECK(run.AdvanceMoved(FRAME_SECONDS, 0.25f).empty());
+        run.emission.Restart();
+        CHECK(run.AdvanceMoved(FRAME_SECONDS, 0.25f).empty());
+    }
+    SUBCASE("nothing after the emission stops")
+    {
+        run.Start();
+        run.emission.StopEmitting();
+        CHECK(run.AdvanceMoved(FRAME_SECONDS, 3.0f).empty());
+    }
+}

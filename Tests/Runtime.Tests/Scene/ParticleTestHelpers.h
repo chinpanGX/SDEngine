@@ -56,6 +56,19 @@ namespace SDEngine::Tests
             }
             return this->spawns.size();
         }
+
+        // エンティティが moved_distance だけ動いた更新を 1 回行い、この回に出した粒を返す。
+        std::vector<Scene::ParticleSpawn> AdvanceMoved(float delta_seconds, float moved_distance)
+        {
+            std::vector<Scene::ParticleSpawn> added;
+            const std::function<bool(const Scene::ParticleSpawn&)> sink = [&added](const Scene::ParticleSpawn& spawn) {
+                added.push_back(spawn);
+                return true;
+            };
+            this->emission.Advance(this->system, delta_seconds, sink, moved_distance);
+            this->spawns.insert(this->spawns.end(), added.begin(), added.end());
+            return added;
+        }
     };
 
     struct SimulationRun

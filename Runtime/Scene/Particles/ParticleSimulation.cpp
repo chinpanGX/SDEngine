@@ -60,6 +60,34 @@ namespace SDEngine::Scene
         }
     }
 
+    Matrix4x4 InterpolateEmitter(const Matrix4x4& previous, const Matrix4x4& current, float ratio)
+    {
+        if (ratio <= 0.0f || previous == current)
+        {
+            return previous;
+        }
+        if (ratio >= 1.0f)
+        {
+            return current;
+        }
+        // 要素ごとに混ぜると、回転の途中で軸が縮む。
+        const auto to_rotation = [](const Matrix4x4& matrix) {
+            DirectX::XMFLOAT4X4 stored;
+            std::memcpy(&stored, matrix.m, sizeof(stored));
+            return DirectX::XMQuaternionRotationMatrix(DirectX::XMLoadFloat4x4(&stored));
+        };
+        DirectX::XMFLOAT4X4 stored;
+        DirectX::XMStoreFloat4x4(&stored, DirectX::XMMatrixRotationQuaternion(DirectX::XMQuaternionSlerp(
+                                              to_rotation(previous), to_rotation(current), ratio)));
+        Matrix4x4 result;
+        std::memcpy(result.m, &stored, sizeof(stored));
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            result.m[3][axis] = previous.m[3][axis] + (current.m[3][axis] - previous.m[3][axis]) * ratio;
+        }
+        return result;
+    }
+
     void ParticleSimulation::Start(const ParticleSystem& system, uint32_t seed, const ParticleStep& step)
     {
         this->particles.clear();
@@ -75,7 +103,10 @@ namespace SDEngine::Scene
         // 回数は整数で数える。float で足した時刻と長さを比べると、誤差で 1 回ずれるため。
         const double seconds = GetPrewarmSeconds(system);
         const auto count = static_cast<int64_t>(std::floor(seconds / PREWARM_STEP_SECONDS + 0.001));
+        // 先に進めるあいだ、エンティティは動かない。
         ParticleStep prewarm_step = step;
+        prewarm_step.previous_emitter = step.emitter;
+        prewarm_step.moved_distance = 0.0f;
         prewarm_step.delta_seconds = static_cast<float>(PREWARM_STEP_SECONDS);
         for (int64_t i = 0; i < count; ++i)
         {
@@ -111,8 +142,9 @@ namespace SDEngine::Scene
         const auto spawn = [&](const ParticleSpawn& value) {
             return this->Spawn(system, step, value, gravity_progress);
         };
-        this->emission.Advance(system, step.delta_seconds,
-                               [&spawn](const ParticleSpawn& value) { return spawn(value); });
+        this->emission.Advance(
+            system, step.delta_seconds, [&spawn](const ParticleSpawn& value) { return spawn(value); },
+            step.moved_distance);
     }
 
     void ParticleSimulation::Emit(const ParticleSystem& system, uint32_t count, const ParticleStep& step)
@@ -150,7 +182,8 @@ namespace SDEngine::Scene
         const float speed =
             Evaluate(system.start_speed, progress, seed, ParticleRandomItem::StartSpeed, PARTICLE_START_SPEED);
         // 速度に、エンティティの移動を足さない。
-        Matrix4x4 rotation = step.emitter;
+        const Matrix4x4 emitter = InterpolateEmitter(step.previous_emitter, step.emitter, spawn.update_ratio);
+        Matrix4x4 rotation = emitter;
         rotation.m[3][0] = 0.0f;
         rotation.m[3][1] = 0.0f;
         rotation.m[3][2] = 0.0f;
@@ -158,7 +191,7 @@ namespace SDEngine::Scene
         Particle particle{.position = ToVector3(TransformPoint({shape.position.x * step.position_scale.x,
                                                                 shape.position.y * step.position_scale.y,
                                                                 shape.position.z * step.position_scale.z},
-                                                               step.emitter)),
+                                                               emitter)),
                           .velocity = ToVector3(TransformPoint({shape.direction.x * speed * step.velocity_scale.x,
                                                                 shape.direction.y * speed * step.velocity_scale.y,
                                                                 shape.direction.z * speed * step.velocity_scale.z},
