@@ -4,6 +4,7 @@
 #include "Audio/AudioVoice.h"
 
 #include <miniaudio.h>
+#include <objbase.h>
 
 namespace SDEngine::Audio
 {
@@ -78,11 +79,27 @@ namespace SDEngine::Audio
                     this->Close();
                     return std::unexpected(std::string(ma_result_description(result)));
                 }
+                // ライブラリは、開いたスレッドに COM の初期化を 1 つ残し、閉じたスレッドで終わらせる。
+                // 開くスレッドと閉じるスレッドが違うと、スレッドごとの数が合わない。
+                // そのため、開いたスレッドの分をここで戻す。装置が動くあいだは、ライブラリの音のスレッドが COM を保つ。
+                if (SUCCEEDED(this->context.win32.CoInitializeResult))
+                {
+                    CoUninitialize();
+                    this->is_com_released = true;
+                }
                 return {};
             }
 
             void Close() noexcept override
             {
+                if (this->is_com_released)
+                {
+                    // ライブラリが閉じるときに終わらせる分を、閉じるスレッドで初期化し直す。
+                    // 音のスレッドが終わる前に行う。あとだと、COM を保つスレッドが無い時間ができる。
+                    // 結果をライブラリに渡すので、初期化できなかったスレッドでは、ライブラリは終わらせない。
+                    this->context.win32.CoInitializeResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+                    this->is_com_released = false;
+                }
                 if (this->has_device)
                 {
                     // 音のスレッドの終わりを待つ。戻ったあとは、callback が呼ばれない。
@@ -109,6 +126,7 @@ namespace SDEngine::Audio
             ma_device device{};
             bool has_context = false;
             bool has_device = false;
+            bool is_com_released = false;
             RenderCallback callback;
         };
     }

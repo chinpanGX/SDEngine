@@ -338,6 +338,7 @@ TEST_CASE("audio system: editing never plays or opens the device")
     }
     fixture.Run(1);
     CHECK(fixture.runner->GetAudioOutput().HasEngine());
+    SDEngine::Tests::Audio::WaitForDeviceOpen(*fixture.runner->GetAudioOutput().GetOrCreateEngine());
     CHECK(device_log->open_count == 1);
     CHECK(fixture.VoiceCount() == 1);
 }
@@ -737,6 +738,7 @@ TEST_CASE("audio output: scenes without sources never create an engine")
     fixture.AddSource();
     fixture.Run(1);
     CHECK(fixture.runner->GetAudioOutput().HasEngine());
+    SDEngine::Tests::Audio::WaitForDeviceOpen(*fixture.runner->GetAudioOutput().GetOrCreateEngine());
     CHECK(device_log->open_count == 1);
     CHECK(count_open_lines() == 1);
 }

@@ -5,6 +5,8 @@
 #include <memory>
 #include <span>
 #include <stop_token>
+#include <string>
+#include <thread>
 #include <vector>
 
 #include "Audio/AudioClipData.h"
@@ -44,9 +46,13 @@ namespace SDEngine::Audio
         AudioEngine(const AudioEngine&) = delete;
         AudioEngine& operator=(const AudioEngine&) = delete;
 
-        // 装置を開く。作っただけでは開かない。2 回目からと、装置が空のときは何もしない。
-        // 開けなくても落とさず、警告を 1 回出して、Update が開き直す。
+        // 装置を開き始める。作っただけでは開かない。2 回目からと、装置が空のときは何もしない。
+        // 開く処理は数百 ms 掛かることがあるので、別のスレッドで行い、すぐ戻る。
+        // 開き終わるまでは、装置が無いときと同じに、Update が位置を進める。
+        // 開けなくても落とさず、Update が警告を 1 回出して、開き直す。
         void OpenDevice();
+        // 開く処理（開き直しを含む）が、別のスレッドで続いているか。結果は、終わったあとの Update が受け取る。
+        [[nodiscard]] bool IsOpeningDevice() const noexcept;
 
         // 声は、次の Update から鳴る。
         [[nodiscard]] Result<VoiceId, AudioError> CreateVoice(const VoiceDesc& desc);
@@ -102,7 +108,8 @@ namespace SDEngine::Audio
 
         [[nodiscard]] VoiceRecord& GetRecord(VoiceId voice);
         [[nodiscard]] const VoiceRecord& GetRecord(VoiceId voice) const;
-        void TryOpenDevice();
+        void StartOpeningDevice(bool closes_first);
+        void FinishOpeningDevice();
         void OnDeviceRender(std::span<float> interleaved) noexcept;
         [[nodiscard]] bool ShouldAdvanceWithoutDevice(double elapsed_seconds, double& advance_seconds);
         void CollectFinishedSlots();
@@ -135,6 +142,14 @@ namespace SDEngine::Audio
         std::atomic<uint64_t> device_frame_count = 0;
 
         bool is_open_requested = false;
+        // 開く処理のスレッドを動かしていて、結果をまだ受け取っていない。
+        bool is_opening = false;
+        // 開いている途中に、装置が混ぜ始めた。二重に進めないよう、メインスレッドは位置を進めない。
+        bool has_mixed_while_opening = false;
+        // 開く処理のスレッドが、open_result を書いたあとに立てる。
+        std::atomic<bool> is_open_finished = false;
+        Result<void, std::string> open_result;
+        std::jthread open_thread;
         // 装置が開けないか、止まったとみなしている。立っているあいだは、メインスレッドが位置を進める。
         bool is_device_lost = false;
         uint64_t seen_device_frame_count = 0;
