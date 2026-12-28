@@ -111,7 +111,10 @@ public partial class MainWindow : Window
             path => assets.Documents.OpenPipeline(assets.FullPath(path)),
             (path, index) => new MToonMaterialInspectorViewModel(assets.Documents.OpenVrm(assets.FullPath(path)), index, UndoStack, assets.Catalog),
             _runtime.PlayValues, assets.PathOfGuid, assets.PrefabOverrides,
-            path => assets.Documents.OpenInputManager(assets.FullPath(path)), () => gameView.UiScreenSize);
+            path => assets.Documents.OpenInputManager(assets.FullPath(path)), () => gameView.UiScreenSize,
+            path => assets.Documents.OpenPhysicsManager(assets.FullPath(path)),
+            path => assets.Documents.OpenPhysicsMaterial(assets.FullPath(path)), assets.LayerNames,
+            path => assets.Documents.OpenEditorBuildSettings(assets.FullPath(path)));
         // モデルと Prefab のドロップは、Inspector のあとにつなぐ（ランタイムへの問い合わせの購読の順番を保つ）。
         var modelDrop = assets.Database is { } database && assets.PathOfGuid is { } pathOfGuid
             ? new ModelDropServices(database, pathOfGuid, Scene, Selection, UndoStack, schema, connection, _runtime.Events, WriteWarning)
@@ -319,6 +322,7 @@ public partial class MainWindow : Window
         _sync.PipelineSender?.Dispose();
         _sync.EnvironmentSender.Dispose();
         _watch?.DocumentReloader.Dispose();
+        _watch?.EditorBuildSettingsReloader.Dispose();
         _watch?.AssetWatcher.Dispose();
         _watch?.Source.Dispose();
         _runtime.Events.Dispose();

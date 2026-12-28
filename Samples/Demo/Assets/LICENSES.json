@@ -126,6 +126,13 @@
       "checkedBy": ""
     },
     {
+      "path": "Tests/Data/EditorBuildSettings/",
+      "source": "自作（Unity の EditorBuildSettings.asset と同じ形の、書き出すシーンの一覧の見本）",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/Font/",
       "source": "自作（Tests/Data/Font/make_shapes_font.py で作る）",
       "license": "自作",
@@ -147,6 +154,20 @@
       "licenseFile": "Tests/Data/KayKit/LICENSE",
       "checkedOn": "",
       "checkedBy": ""
+    },
+    {
+      "path": "Tests/Data/PhysicsManager/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/PhysicsMaterial/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
     },
     {
       "path": "Tests/Data/Debugger/",

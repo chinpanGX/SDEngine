@@ -99,8 +99,10 @@
     <ClCompile Include="TestScenes\TestSceneCommon.cpp" />
     <ClCompile Include="VolumeInputBuilder.cpp" />
     <ClCompile Include="AnimationLibrary.cpp" />
+    <ClCompile Include="PhysicsMaterialLibrary.cpp" />
     <ClCompile Include="ModelLibrary.cpp" />
     <ClCompile Include="LatencyMeasurement.cpp" />
+    <ClCompile Include="ColliderGizmoExtract.cpp" />
     <ClCompile Include="RenderExtractSystem.cpp" />
     <ClCompile Include="UiExtractSystem.cpp" />
     <ClCompile Include="UiTextCache.cpp" />
@@ -122,6 +124,7 @@
     <ClCompile Include="App\ScenePicking.cpp" />
     <ClCompile Include="App\RuntimeApp.cpp" />
     <ClCompile Include="App\PlayerConfig.cpp" />
+    <ClCompile Include="App\SceneSwitchHistory.cpp" />
     <ClCompile Include="App\PlayerAssets.cpp" />
     <ClCompile Include="App\PlayerInput.cpp" />
     <ClCompile Include="App\FrameContent.cpp" />
@@ -151,6 +154,7 @@
     <ClInclude Include="App\ProtocolEmitter.h" />
     <ClInclude Include="App\RuntimeApp.h" />
     <ClInclude Include="App\PlayerConfig.h" />
+    <ClInclude Include="App\SceneSwitchHistory.h" />
     <ClInclude Include="App\PlayerAssets.h" />
     <ClInclude Include="App\PlayerInput.h" />
     <ClInclude Include="App\FrameContent.h" />
@@ -177,8 +181,11 @@
     <ClInclude Include="TestScenes\TestSceneCommon.h" />
     <ClInclude Include="VolumeInputBuilder.h" />
     <ClInclude Include="AnimationLibrary.h" />
+    <ClInclude Include="PhysicsMaterialLibrary.h" />
     <ClInclude Include="ModelLibrary.h" />
     <ClInclude Include="LatencyMeasurement.h" />
+    <ClInclude Include="ColliderGizmoExtract.h" />
+    <ClInclude Include="App\GameViewRecord.h" />
     <ClInclude Include="RenderExtractSystem.h" />
     <ClInclude Include="UiExtractSystem.h" />
     <ClInclude Include="UiTextCache.h" />

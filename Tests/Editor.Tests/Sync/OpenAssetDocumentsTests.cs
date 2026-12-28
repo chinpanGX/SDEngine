@@ -19,7 +19,7 @@ public sealed class OpenAssetDocumentsTests : IDisposable
     {
         var path = _files.Full("Assets/Settings/Input.asset");
         new InputManagerAssetDocument(path).Save();
-        var documents = new OpenAssetDocuments(_tracker, _channel, null);
+        var documents = new OpenAssetDocuments(_tracker, _channel, null, null);
         var first = documents.OpenInputManager(path)!;
         var count = first.Axes.Count;
         InputManagerAssetCommands.Add(first).Do();
@@ -35,10 +35,72 @@ public sealed class OpenAssetDocumentsTests : IDisposable
     }
 
     [Fact]
+    public void ClosedPhysicsManagerIsReadAgain()
+    {
+        var path = _files.Full("Assets/Settings/PhysicsManager.asset");
+        new PhysicsManagerAssetDocument(path).Save();
+        var documents = new OpenAssetDocuments(_tracker, _channel, null, null);
+        var first = documents.OpenPhysicsManager(path)!;
+        PhysicsManagerAssetCommands.Set(first, "Fixed Timestep", settings => settings with { FixedTimestep = 0.01f }).Do();
+        Assert.Single(_tracker.DirtyAssets);
+
+        documents.Close(_files.Full("Assets/Settings"));
+        Assert.Empty(_tracker.DirtyAssets);
+        var second = documents.OpenPhysicsManager(path)!;
+
+        Assert.NotSame(first, second);
+        Assert.Equal(0.02f, second.Settings.FixedTimestep);
+        Assert.Same(second, documents.OpenPhysicsManager(path));
+    }
+
+    [Fact]
+    public void ClosedEditorBuildSettingsIsReadAgain()
+    {
+        var path = _files.Full("Assets/Settings/EditorBuildSettings.asset");
+        new EditorBuildSettingsDocument(path).Save();
+        var documents = new OpenAssetDocuments(_tracker, _channel, null, _files.Database);
+        var first = documents.OpenEditorBuildSettings(path)!;
+        EditorBuildSettingsCommands.Add(first, "Assets/A.scene", AssetGuid.NewId()).Do();
+        Assert.Single(_tracker.DirtyAssets);
+
+        documents.Close(_files.Full("Assets/Settings"));
+        Assert.Empty(_tracker.DirtyAssets);
+        var second = documents.OpenEditorBuildSettings(path)!;
+
+        Assert.NotSame(first, second);
+        Assert.Empty(second.Scenes);
+        Assert.Same(second, documents.OpenEditorBuildSettings(path));
+    }
+
+    [Fact]
+    public void PhysicsMaterialIsDirtyUntilSavedAndIsReadAgainAfterClose()
+    {
+        var path = _files.Full("Assets/Ice.physicMaterial");
+        new PhysicsMaterialDocument(path).Save();
+        var documents = new OpenAssetDocuments(_tracker, _channel, null, null);
+        var first = documents.OpenPhysicsMaterial(path)!;
+        Assert.Same(first, documents.OpenPhysicsMaterial(path));
+        PhysicsMaterialCommands.Set(first, "Change Bounciness", data => data with { Bounciness = 0.5f }).Do();
+        Assert.Same(first, Assert.Single(_tracker.DirtyAssets));
+
+        first.Save();
+        Assert.Empty(_tracker.DirtyAssets);
+        Assert.Equal(0.5f, PhysicsMaterialSerializer.ReadFile(path).Data.Bounciness);
+
+        PhysicsMaterialCommands.Set(first, "Change Bounciness", data => data with { Bounciness = 1f }).Do();
+        documents.Close(_files.Full("Assets"));
+        Assert.Empty(_tracker.DirtyAssets);
+        var second = documents.OpenPhysicsMaterial(path)!;
+
+        Assert.NotSame(first, second);
+        Assert.Equal(0.5f, second.Data.Bounciness);
+    }
+
+    [Fact]
     public void ClosedVrmStopsSendingAndIsReadAgain()
     {
         var path = VrmMaterialOverridesTests.CreateVrm(_files.Full("Assets"));
-        var documents = new OpenAssetDocuments(_tracker, _channel, null);
+        var documents = new OpenAssetDocuments(_tracker, _channel, null, null);
         var first = documents.OpenVrm(path);
         first.Set(0, "alphaCutoff", [0.25f]);
         Assert.Single(_channel.SentEnvelopes);
@@ -64,7 +126,7 @@ public sealed class OpenAssetDocumentsTests : IDisposable
         var pipeline = new RenderPipelineAssetDocument(path);
         pipeline.Save();
         _tracker.Register(pipeline);
-        var documents = new OpenAssetDocuments(_tracker, _channel, pipeline);
+        var documents = new OpenAssetDocuments(_tracker, _channel, pipeline, null);
         Assert.Same(pipeline, documents.OpenPipeline(path));
         RenderPipelineAssetCommands.Set(pipeline, "HDR Output", values => values with { HdrOutput = 1 }).Do();
         Assert.Single(_tracker.DirtyAssets);

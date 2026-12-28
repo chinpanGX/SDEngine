@@ -66,13 +66,15 @@ public sealed class AssetWatcher : IDisposable
             {
                 continue;
             }
+            // 置き換えの保存（一時ファイルからの移動）は、同じパスの削除と追加で届く。
+            // 削除で控えを捨てると、続く追加が外部の変更になる。そのため、中身が控えと同じなら削除も無視する。
+            if (_ledger.IsOwnWrite(change.FullPath))
+            {
+                continue;
+            }
             if (change.Kind == FileChangeKind.Deleted)
             {
                 _ledger.Forget(change.FullPath);
-            }
-            else if (_ledger.IsOwnWrite(change.FullPath))
-            {
-                continue;
             }
 
             var item = new AssetFileChange(relative, change.Kind);

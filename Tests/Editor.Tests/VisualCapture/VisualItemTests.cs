@@ -143,6 +143,33 @@ public sealed class VisualItemTests
     }
 
     [Fact]
+    public void Parse_ReadsPlayFrames()
+    {
+        var item = VisualItem.Parse(
+            "{\"variants\": [{\"name\": \"start\", \"scene\": \"a.scene\"}, "
+            + "{\"name\": \"settled\", \"scene\": \"a.scene\", \"play_frames\": 300}]}");
+
+        Assert.Null(item.Shots[0].PlayFrames);
+        Assert.Equal(300, item.Shots[1].PlayFrames);
+    }
+
+    [Theory]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"play_frames\": 0}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"play_frames\": -1}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"play_frames\": 1.5}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"play_frames\": \"many\"}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"play_frames\": 10, \"steps\": [{\"name\": \"moved\", \"scene\": \"b.scene\"}]}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"play_frames\": 10, \"path_tracer_spp\": 16}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"play_frames\": 10, \"render_scale\": 0.5}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"builtin_scene\": \"triangle\", \"play_frames\": 10}]}")]
+    public void Parse_RejectsBrokenPlayFrames(string json)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
+
+        Assert.Contains("play_frames", error.Message);
+    }
+
+    [Fact]
     public void Parse_ReadsRenderScaleAndUpscaler()
     {
         var item = VisualItem.Parse(

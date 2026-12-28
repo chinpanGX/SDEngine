@@ -1,0 +1,861 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|ARM64">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <ProjectGuid>{E8C926CF-86F3-45FC-B63C-873FB60DDDF3}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>SDEngine.Physics</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>NotSet</CharacterSet>
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>NotSet</CharacterSet>
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>NotSet</CharacterSet>
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>NotSet</CharacterSet>
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="..\..\Cpp.Common.props" />
+  <PropertyGroup>
+    <JoltRoot>$(MSBuildThisFileDirectory)..\..\External\JoltPhysics\</JoltRoot>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <!-- Jolt のヘッダの場所は、ここだけに書く。ほかの層が Jolt を include すると、ビルドが失敗するようにするため -->
+      <AdditionalIncludeDirectories>$(JoltRoot);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <!-- 定義は、この層の .cpp と Jolt の .cpp で同じにする。違うと、型の登録のときに Jolt が止める -->
+  <ItemDefinitionGroup Condition="'$(Configuration)' == 'Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>JPH_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="JoltMotion.cpp" />
+    <ClCompile Include="JoltRuntime.cpp" />
+    <ClCompile Include="JoltShapes.cpp" />
+    <ClCompile Include="PhysicsWorld.cpp" />
+    <ClCompile Include="SurfaceContactListener.cpp" />
+    <ClCompile Include="SurfaceMaterial.cpp" />
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="JoltRuntime.h" />
+    <ClInclude Include="PhysicsBody.h" />
+    <ClInclude Include="PhysicsShape.h" />
+    <ClInclude Include="PhysicsWorld.h" />
+    <ClInclude Include="PhysicsWorldImpl.h" />
+    <ClInclude Include="SurfaceContactListener.h" />
+    <ClInclude Include="SurfaceMaterial.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Jolt Physics の本体。同じ名前の .cpp は無いので、obj は 1 つのフォルダに出す -->
+    <ClCompile Include="$(JoltRoot)Jolt\AABBTree\AABBTreeBuilder.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\CPU\ComputeBufferCPU.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\CPU\ComputeQueueCPU.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\CPU\ComputeSystemCPU.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\ComputeSystem.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\DX12\ComputeBufferDX12.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\DX12\ComputeQueueDX12.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\DX12\ComputeSystemDX12.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\DX12\ComputeSystemDX12Impl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\VK\ComputeBufferVK.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\VK\ComputeQueueVK.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\VK\ComputeShaderVK.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\VK\ComputeSystemVK.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\VK\ComputeSystemVKImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Compute\VK\ComputeSystemVKWithAllocator.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\Color.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\Factory.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\IssueReporting.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\JobSystemSingleThreaded.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\JobSystemThreadPool.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\JobSystemWithBarrier.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\LinearCurve.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\Memory.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\Profiler.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\RTTI.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\Semaphore.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\StringTools.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Core\TickCounter.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Geometry\ConvexHullBuilder.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Geometry\ConvexHullBuilder2D.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Geometry\Indexify.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Geometry\OrientedBox.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Math\Vec3.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\ObjectStream\ObjectStream.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\ObjectStream\ObjectStreamBinaryIn.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\ObjectStream\ObjectStreamBinaryOut.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\ObjectStream\ObjectStreamIn.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\ObjectStream\ObjectStreamOut.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\ObjectStream\ObjectStreamTextIn.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\ObjectStream\ObjectStreamTextOut.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\ObjectStream\SerializableObject.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\ObjectStream\TypeDeclarations.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Body\Body.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Body\BodyCreationSettings.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Body\BodyInterface.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Body\BodyManager.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Body\MassProperties.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Body\MotionProperties.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Character\Character.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Character\CharacterBase.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Character\CharacterVirtual.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\BroadPhase\BroadPhase.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\BroadPhase\BroadPhaseBruteForce.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\BroadPhase\BroadPhaseQuadTree.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\BroadPhase\QuadTree.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\CastConvexVsTriangles.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\CastSphereVsTriangles.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\CollideConvexVsTriangles.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\CollideSphereVsTriangles.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\CollisionDispatch.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\CollisionGroup.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\EstimateCollisionResponse.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\GroupFilter.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\GroupFilterTable.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\ManifoldBetweenTwoFaces.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\NarrowPhaseQuery.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\NarrowPhaseStats.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\PhysicsMaterial.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\PhysicsMaterialSimple.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\BoxShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\CapsuleShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\CompoundShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\ConvexHullShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\ConvexShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\CylinderShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\DecoratedShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\EmptyShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\HeightFieldShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\MeshShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\MutableCompoundShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\OffsetCenterOfMassShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\PlaneShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\RotatedTranslatedShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\ScaledShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\Shape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\SphereShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\StaticCompoundShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\TaperedCapsuleShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\TaperedCylinderShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\Shape\TriangleShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Collision\TransformedShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\ConeConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\Constraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\ConstraintManager.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\ContactConstraintManager.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\DistanceConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\FixedConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\GearConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\HingeConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\MotorSettings.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\PathConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\PathConstraintPath.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\PathConstraintPathHermite.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\PointConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\PulleyConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\RackAndPinionConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\SixDOFConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\SliderConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\SpringSettings.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\SwingTwistConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Constraints\TwoBodyConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\DeterminismLog.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Hair\Hair.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Hair\HairSettings.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Hair\HairShaders.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Hair\RegisterHair.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\IslandBuilder.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\LargeIslandSplitter.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\PhysicsScene.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\PhysicsSystem.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\PhysicsUpdateContext.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Ragdoll\Ragdoll.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\SoftBody\SoftBodyCreationSettings.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\SoftBody\SoftBodyMotionProperties.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\SoftBody\SoftBodyShape.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\SoftBody\SoftBodySharedSettings.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\StateRecorderImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\MotorcycleController.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\TrackedVehicleController.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\VehicleAntiRollBar.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\VehicleCollisionTester.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\VehicleConstraint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\VehicleController.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\VehicleDifferential.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\VehicleEngine.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\VehicleTrack.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\VehicleTransmission.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\Wheel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Physics\Vehicle\WheeledVehicleController.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\RegisterTypes.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Renderer\DebugRenderer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Renderer\DebugRendererPlayback.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Renderer\DebugRendererRecorder.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Renderer\DebugRendererSimple.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Shaders\HairWrapper.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Shaders\TestComputeWrapper.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Skeleton\SkeletalAnimation.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Skeleton\Skeleton.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Skeleton\SkeletonMapper.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\Skeleton\SkeletonPose.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\TriangleSplitter\TriangleSplitter.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\TriangleSplitter\TriangleSplitterBinning.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(JoltRoot)Jolt\TriangleSplitter\TriangleSplitterMean.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)jolt\</ObjectFileName>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Core.vcxproj" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

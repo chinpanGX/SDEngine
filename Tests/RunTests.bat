@@ -323,6 +323,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-NoTimeOfDayInclude.ps1" > "%BUILD%\no-
 call :record "L1 no time of day include (Runtime, EditorLink)"
 type "%BUILD%\no-time-of-day-include.txt" >> "%LOG%"
 
+rem Only the .cpp files of Runtime\Physics include the Jolt Physics headers.
+>> "%LOG%" echo ===== L1 jolt include =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-JoltInclude.ps1" > "%BUILD%\jolt-include.txt" 2>&1
+call :record "L1 jolt include (Runtime\Physics .cpp only)"
+type "%BUILD%\jolt-include.txt" >> "%LOG%"
+
 rem The types moved to scripts (Samples\Demo\Assets\Scripts) leave no file under Runtime\.
 >> "%LOG%" echo ===== L1 moved scripts =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-MovedScripts.ps1" > "%BUILD%\moved-scripts.txt" 2>&1
@@ -445,6 +451,10 @@ rem A Debug Layer message makes the Debug Runtime.exe exit with non-zero, which 
 >> "%LOG%" echo ===== L2 Editor.Cli render =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-CliRender.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L2 Editor.Cli render writes a PNG of the requested size"
+rem The physics sample scene passes validate and plays 300 frames without any warning or error in the log.
+>> "%LOG%" echo ===== L2 physics demo =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-PhysicsDemo.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L2 physics sample scene validates and plays 300 frames without warnings"
 rem Script DLLs built in a temporary project are loaded by a headless Runtime.exe from a per-process copy (FR-SCR-07).
 >> "%LOG%" echo ===== L2 script load =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-ScriptLoad.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1

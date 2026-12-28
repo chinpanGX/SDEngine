@@ -7,7 +7,9 @@
 #include <utility>
 
 #include "Core/TaskScheduler.h"
+#include "Scene/BuildSceneSettings.h"
 #include "Scene/InputAxisSettings.h"
+#include "Scene/PhysicsSettings.h"
 #include "Scene/PlayController.h"
 #include "Scene/PlayState.h"
 #include "Scene/TransformSystem.h"
@@ -46,6 +48,14 @@ namespace SDEngine
     {
         this->play_input.play_state = Scene::PlayState::Playing;
         this->play_input.axis_settings = Scene::LoadInputAxisSettings(this->project_directory);
+        this->runner.SetPhysicsSettings(Scene::LoadPhysicsSettings(this->project_directory));
+        (void)Scene::BuildSceneListReloader::Load(this->project_directory, this->build_scenes);
+        // 読む元は写して渡す。SceneManager が、関数を値で持つため。
+        this->scene_manager.SetSources({.scenes = Scene::MakeSceneTextSource(this->project_directory),
+                                        .prefabs = this->prefabs,
+                                        .scripts = this->scripts,
+                                        .build_scenes = &this->build_scenes});
+        this->runner.SetSceneManager(&this->scene_manager);
         // フォーカスが無いと、入力はいつも空になる。
         Send(this->play_input, {.type = InputEventType::FocusGained});
         // 最初の MouseMove は基準になるだけで、移動量に入らない。先に渡して、最初の MoveMouse から移動量に入れる。
@@ -60,6 +70,7 @@ namespace SDEngine
             // エディタでは、再生の前からワールドの行列がある。そろえないと、行列を作るシステムより前に動く
             // システムが、最初のフレームで単位行列を読む。
             Scene::UpdateTransforms(this->scene);
+            this->scene_manager.SetStartScene(std::string(path));
         }
         return loaded;
     }

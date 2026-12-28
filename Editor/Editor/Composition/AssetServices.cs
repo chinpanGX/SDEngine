@@ -53,7 +53,9 @@ internal sealed class AssetServices
             : guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null;
         // Prefab の上書きの Apply と Revert（プロジェクトを開いていないときは、Prefab のファイルを引けないので無い）。
         PrefabOverrides = database is null ? null : new PrefabApplyRevert(scene, undo, database, schema, warn);
-        Documents = new OpenAssetDocuments(dirtyAssets, channel, PipelineDocument);
+        Documents = new OpenAssetDocuments(dirtyAssets, channel, PipelineDocument, database);
+        LayerNames = new LayerNames(OpenPhysicsManager);
+        LayerNames.Refresh();
     }
 
     public string? ProjectRoot { get; }
@@ -81,10 +83,20 @@ internal sealed class AssetServices
 
     public OpenAssetDocuments Documents { get; }
 
+    /// <summary>レイヤーの一覧。物理の設定のファイルができた、消えたときは、呼ぶ側が <see cref="LayerNames.Refresh"/> を呼ぶ。</summary>
+    public LayerNames LayerNames { get; }
+
     /// <summary>アセットの絶対パス。相対パスは、プロジェクトの根から。</summary>
     public string FullPath(string path)
     {
         return Path.IsPathRooted(path) || ProjectRoot is null ? path : Path.Combine(ProjectRoot, path);
+    }
+
+    // 開いている文書は、ファイルが消えても残る。消えたら組み込みの一覧に戻すため、先にファイルを見る。
+    private PhysicsManagerAssetDocument? OpenPhysicsManager()
+    {
+        var path = FullPath(RenderPipelineAssetLocator.SettingsFolder + "/" + PhysicsManagerAssetSerializer.FileName);
+        return ProjectRoot is not null && File.Exists(path) ? Documents.OpenPhysicsManager(path) : null;
     }
 
     private static AssetDatabase CreateDatabase(string projectRoot, LogStore logs)

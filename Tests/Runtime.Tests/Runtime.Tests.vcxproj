@@ -99,6 +99,9 @@
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
     <ClCompile Include="Asset\ImageFileTests.cpp" />
     <ClCompile Include="Asset\VisualManifestTests.cpp" />
+    <ClCompile Include="Physics\PhysicsWorldTests.cpp" />
+    <ClCompile Include="Physics\SurfaceMaterialTests.cpp" />
+    <ClCompile Include="Runtime\PhysicsMaterialLibraryTests.cpp" />
     <ClCompile Include="Core\AutoRegistryTests.cpp" />
     <ClCompile Include="Core\DummyAutoRegistration.cpp" />
     <ClCompile Include="Core\DebugPanelRegistryTests.cpp" />
@@ -221,6 +224,7 @@
     <ClCompile Include="RenderPipeline\DebugViewSettingsTests.cpp" />
     <ClCompile Include="RenderPipeline\MotionVectorTests.cpp" />
     <ClCompile Include="RenderPipeline\PostTaaDebugPassTests.cpp" />
+    <ClCompile Include="RenderPipeline\ColliderGizmoTests.cpp" />
     <ClCompile Include="RenderPipeline\EditorOverlayTests.cpp" />
     <ClCompile Include="RenderPipeline\IdBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
@@ -260,10 +264,14 @@
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
     <ClCompile Include="Asset\PrefabExpanderTests.cpp" />
     <ClCompile Include="Asset\SceneFileTests.cpp" />
+    <ClCompile Include="Asset\SceneGuidRemapTests.cpp" />
     <ClCompile Include="Asset\ScriptReferenceTests.cpp" />
     <ClCompile Include="Asset\MetaFileTests.cpp" />
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
+    <ClCompile Include="Asset\BuildSceneListFileTests.cpp" />
     <ClCompile Include="Asset\InputManagerFileTests.cpp" />
+    <ClCompile Include="Asset\PhysicsManagerFileTests.cpp" />
+    <ClCompile Include="Asset\PhysicsMaterialFileTests.cpp" />
     <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
     <ClCompile Include="Asset\AssetRegistryTests.cpp" />
     <ClCompile Include="Scene\EntityCommandBufferTests.cpp" />
@@ -338,6 +346,11 @@
     <ClCompile Include="..\..\Runtime\Runtime\App\PlayerConfig.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="Runtime\SceneSwitchHistoryTests.cpp" />
+    <ClCompile Include="Runtime\SceneSwitchImageTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\App\SceneSwitchHistory.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Runtime\PlayerAssetsTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\App\PlayerAssets.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
@@ -378,12 +391,21 @@
     <ClCompile Include="Scene\HierarchyTests.cpp" />
     <ClCompile Include="Scene\TransformSystemTests.cpp" />
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />
+    <ClCompile Include="Scene\SceneManagerTests.cpp" />
+    <ClCompile Include="Scene\DontDestroyOnLoadTests.cpp" />
+    <ClCompile Include="Scene\SceneSwitchStateTests.cpp" />
     <ClCompile Include="Scene\SystemRunnerTests.cpp" />
     <ClCompile Include="Scene\PlayControllerTests.cpp" />
+    <ClCompile Include="Scene\FixedStepClockTests.cpp" />
+    <ClCompile Include="Scene\FixedUpdateTests.cpp" />
+    <ClCompile Include="Scene\BuildSceneSettingsTests.cpp" />
+    <ClCompile Include="Scene\PhysicsSettingsTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
     <ClCompile Include="Scene\InputTests.cpp" />
     <ClCompile Include="Scene\GamepadInputTests.cpp" />
     <ClCompile Include="Demo\DemoSceneTests.cpp" />
+    <ClCompile Include="Demo\PhysicsSceneTests.cpp" />
+    <ClCompile Include="Scene\PrimitiveColliderTests.cpp" />
     <ClCompile Include="Demo\UiControlsDemoSystemTests.cpp" />
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
     <ClCompile Include="Scene\CameraBrainTests.cpp" />
@@ -405,6 +427,10 @@
     <ClCompile Include="Scene\CameraMotionTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
+    <ClCompile Include="Scene\Physics\ColliderShapeTests.cpp" />
+    <ClCompile Include="Scene\Physics\PhysicsSystemTests.cpp" />
+    <ClCompile Include="Scene\Physics\PhysicsTransformTests.cpp" />
+    <ClCompile Include="Scene\Physics\RigidbodyInterpolationTests.cpp" />
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />
@@ -473,6 +499,7 @@
     <ClCompile Include="Scene\NamedFieldAccessTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
+    <ClCompile Include="Runtime\ColliderGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
     <ClCompile Include="Runtime\UiExtractTests.cpp" />
     <ClCompile Include="Runtime\UiTextCacheTests.cpp" />
@@ -484,6 +511,12 @@
     </ClCompile>
     <!-- デモのシーンで Animator がポーズを書くことを確かめるため、Runtime.exe のクリップの表も同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\AnimationLibrary.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\PhysicsMaterialLibrary.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\ColliderGizmoExtract.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">
@@ -529,6 +562,8 @@
     <ClInclude Include="Common\TestFiles.h" />
     <ClInclude Include="Common\TestGuid.h" />
     <ClInclude Include="Scene\TestComponents.h" />
+    <ClInclude Include="Scene\Physics\PhysicsTestScene.h" />
+    <ClInclude Include="Scene\SceneManagerTestScene.h" />
     <ClInclude Include="Scene\SystemTestHelpers.h" />
     <ClInclude Include="Common\GpuTestContext.h" />
     <ClInclude Include="Common\SurfaceCacheMeasurements.h" />

@@ -6,6 +6,7 @@
 #include <DirectXMath.h>
 
 #include "Core/FrameTiming.h"
+#include "Runtime/ColliderGizmoExtract.h"
 #include "Scene/Camera.h"
 #include "Scene/MainCamera.h"
 #include "Scene/EntityInfo.h"
@@ -15,6 +16,7 @@
 #include "Scene/MeshRenderer.h"
 #include "Scene/ReflectionProbe.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneManager.h"
 #include "Scene/SkinBinding.h"
 #include "Scene/SkinnedMeshRenderer.h"
 #include "Scene/SkinningPoseSystem.h"
@@ -114,6 +116,14 @@ namespace SDEngine
         RenderPipeline::RenderScene& out = extract.scene;
         out.Clear();
         out.delta_seconds = context.time.delta_seconds;
+        // シーンを切り替えたフレームは、前のフレームの値を使わない。同じ GUID のカメラと物でも、別のシーンの
+        // 物なので、前の位置との差を動きとして渡さないため。
+        if (context.scene_manager != nullptr && !context.scene_manager->GetSceneEvents().empty())
+        {
+            this->previous_camera.reset();
+            this->previous_camera_entity = {};
+            this->previous_worlds.clear();
+        }
 
         // カメラ: Tag が MainCamera の最初のカメラ（Hierarchy の順）を描く。無いときは、最初の有効でアクティブなカメラ
         // （Tag を付けていないシーンの絵を変えないため。Game View は is_main
@@ -333,6 +343,8 @@ namespace SDEngine
         {
             volume.selected = std::ranges::find(extract.selection, volume.entity) != extract.selection.end();
         }
+        // 選択: 選んでいるエンティティの Collider の線。
+        ExtractColliderGizmos(scene, extract.selection, out.colliders);
     }
 
     // Presentation は、Simulation（Transform の計算）のあと。停止中の編集も画面に出すので、Always。

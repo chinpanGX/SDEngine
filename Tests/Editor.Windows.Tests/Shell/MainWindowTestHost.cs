@@ -28,14 +28,16 @@ internal sealed class MainWindowTestHost : IDisposable
 
     public MainWindow Window { get; }
 
-    public static MainWindowTestHost Show(double width = 1280)
+    /// <param name="projectRoot">開くプロジェクトの根。null なら既定のプロジェクト。</param>
+    public static MainWindowTestHost Show(double width = 1280, string? projectRoot = null, TestSceneOptions? testScene = null)
     {
         ThemeInputPartsTests.EnsureThemedApplication();
         var settings = TempFolder.Create();
         var paths = EditorSettingsPaths.FromArgs(["--settings-dir", settings.Path]);
         var connection = RuntimeConnectionManager.Create(new RuntimeStartupOptions());
         var panels = PanelCatalog.Scan([typeof(App).Assembly, typeof(EditorRegistry).Assembly]);
-        var window = new MainWindow(paths, EditorProject.FromArgs([], AppContext.BaseDirectory), connection, panels, new LogStore())
+        var project = EditorProject.FromArgs(projectRoot is null ? [] : [EditorProject.ProjectArgument, projectRoot], AppContext.BaseDirectory);
+        var window = new MainWindow(paths, project, connection, panels, new LogStore(), testScene)
         {
             WindowStartupLocation = WindowStartupLocation.Manual,
             Left = -32000,

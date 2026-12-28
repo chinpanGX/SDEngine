@@ -1,0 +1,20 @@
+{
+  "regions": "Tests/Scenes/visual/physics/physics.regions.json",
+  "width": 640,
+  "height": 360,
+  "variants": [
+    {"name": "off", "builtin_scene": "test_collider_gizmo_off"},
+    {"name": "on", "builtin_scene": "test_collider_gizmo"}
+  ],
+  "responses": [
+    {"region": "gizmo_a", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "gizmo_b", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "gizmo_c", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "gizmo_d_visible", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "gizmo_d_hidden", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "gizmo_e", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "gizmo_f", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "gizmo_g", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "gizmo_h", "metric": "red_green_ratio", "order": ["on", "off"]}
+  ]
+}

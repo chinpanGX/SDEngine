@@ -8,6 +8,10 @@ namespace SDEngine::Scene
         this->state = new_state;
         // 出していないコマ送りは、Paused のままのときだけ意味がある。
         this->step_requested = false;
+        if (new_state == PlayState::Stopped)
+        {
+            this->restart_pending = true;
+        }
     }
 
     PlayState PlayController::GetState() const
@@ -25,20 +29,25 @@ namespace SDEngine::Scene
 
     FrameAdvance PlayController::BeginFrame()
     {
+        FrameAdvance advance;
+        advance.restarts_play = this->restart_pending;
+        this->restart_pending = false;
         switch (this->state)
         {
         case PlayState::Playing:
-            return {.run_play_only = true, .is_step = false};
+            advance.run_play_only = true;
+            break;
         case PlayState::Paused:
             if (this->step_requested)
             {
                 this->step_requested = false;
-                return {.run_play_only = true, .is_step = true};
+                advance.run_play_only = true;
+                advance.is_step = true;
             }
-            return {};
+            break;
         case PlayState::Stopped:
             break;
         }
-        return {};
+        return advance;
     }
 }

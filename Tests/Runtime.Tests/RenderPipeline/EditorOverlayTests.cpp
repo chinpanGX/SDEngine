@@ -3,14 +3,18 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
+#include <span>
 #include <vector>
 
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
+#include "Asset/BuiltinPrimitives.h"
 #include "Asset/ModelData.h"
 #include "Core/DebugPanel.h"
 #include "Core/FrameStats.h"
+#include "Core/Log.h"
 #include "Core/Math.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -21,6 +25,7 @@
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/Debug/DisplayStatsPanel.h"
+#include "RenderPipeline/EditorOverlay/ColliderGizmoRenderer.h"
 #include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 #include "RenderPipeline/EditorOverlay/EditorOverlayColors.h"
 #include "RenderPipeline/EditorOverlay/GridRenderer.h"
@@ -33,6 +38,7 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "Runtime/App/GameViewRecord.h"
 
 // ビューポート内オーバーレイ表示。グリッド、選択アウトライン、アイコン、Stats。
 namespace
@@ -782,5 +788,262 @@ TEST_CASE("the volume gizmo is drawn by the editor overlay only when the Gizmos 
         fixture.overlay->RenderOverlay(scene, {}, *fixture.renderer, *fixture.target, *fixture.depth, shown);
     });
     CHECK(CountBright(fixture, drawn, 0, 0, 64, 64, 0) > 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+// 選んだ Collider の線。
+namespace
+{
+    constexpr uint32_t COLLIDER_TARGET_SIZE = 128;
+    constexpr std::array<float, 4> ID_CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 0.0f};
+
+    RenderPipeline::Camera MakeColliderCamera()
+    {
+        RenderPipeline::Camera camera = RenderPipeline::Camera::LookAt({0, 0, -4}, {0, 0, 0}, {0, 1, 0});
+        camera.fov_y = 1.0471975511965976f;
+        return camera;
+    }
+
+    // 原点の、1 辺 1 の箱。
+    RenderPipeline::ColliderGizmoInput MakeColliderBox(const Float3& position = {0, 0, 0})
+    {
+        RenderPipeline::ColliderGizmoInput box;
+        box.shape = RenderPipeline::ColliderGizmoShape::Box;
+        box.position = position;
+        box.half_extents = {0.5f, 0.5f, 0.5f};
+        return box;
+    }
+
+    RenderPipeline::RenderScene MakeColliderScene(bool has_box,
+                                                  const RenderPipeline::Camera& camera = MakeColliderCamera())
+    {
+        RenderPipeline::RenderScene scene;
+        scene.camera = RenderPipeline::RenderCamera{.camera = camera};
+        if (has_box)
+        {
+            scene.colliders.push_back(MakeColliderBox());
+        }
+        return scene;
+    }
+
+    RenderPipeline::EditorOverlayOptions MakeColliderOptions(bool draw_colliders)
+    {
+        return {.draw_grid = false,
+                .draw_icons = false,
+                .draw_selection_outline = false,
+                .draw_volumes = false,
+                .draw_colliders = draw_colliders};
+    }
+
+    // before は、オーバーレイの前に（深度を描くために）呼ぶ。
+    template <typename Before>
+    std::vector<uint8_t> RenderColliderOverlay(OverlayFixture& fixture, const RenderPipeline::RenderScene& scene,
+                                               const RenderPipeline::EditorOverlayOptions& options, Before&& before)
+    {
+        return fixture.Frame([&](Rhi::CommandList& commands) {
+            before(commands);
+            fixture.overlay->RenderOverlay(scene, {}, *fixture.renderer, *fixture.target, *fixture.depth, options);
+        });
+    }
+
+    std::vector<uint8_t> RenderColliderOverlay(OverlayFixture& fixture, const RenderPipeline::RenderScene& scene,
+                                               const RenderPipeline::EditorOverlayOptions& options)
+    {
+        return RenderColliderOverlay(fixture, scene, options, [](Rhi::CommandList&) {});
+    }
+
+    bool IsColliderLine(const Pixel& pixel)
+    {
+        return pixel.g >= 150 && pixel.g > pixel.r && pixel.g > pixel.b;
+    }
+
+    uint32_t CountColliderLinePixels(const OverlayFixture& fixture, const std::vector<uint8_t>& pixels)
+    {
+        uint32_t count = 0;
+        for (uint32_t y = 0; y < fixture.size; ++y)
+        {
+            for (uint32_t x = 0; x < fixture.size; ++x)
+            {
+                count += IsColliderLine(fixture.At(pixels, x, y)) ? 1 : 0;
+            }
+        }
+        return count;
+    }
+
+    // Cube のメッシュ 1 つを、fixture の深度に描く。本番の ID バッファと同じ描き方を使う。
+    struct DepthCube
+    {
+        DepthCube(OverlayFixture& fixture, const RenderPipeline::Camera& camera, const Float3& position,
+                  const Float3& scale)
+        {
+            Asset::ModelData data;
+            data.materials.push_back({});
+            data.meshes.push_back(Asset::CreateCubeMesh());
+            data.nodes.push_back({.parent = -1, .local = {}, .mesh = 0});
+            REQUIRE(fixture.frames->BeginFrame().has_value());
+            fixture.textures->Collect();
+            fixture.models->Collect();
+            auto uploaded = fixture.models->Upload(data);
+            REQUIRE(uploaded.has_value());
+            this->model.emplace(std::move(*uploaded));
+            REQUIRE(fixture.frames->EndFrame().has_value());
+            REQUIRE(fixture.frames->WaitIdle().has_value());
+            auto created = Rhi::Texture::CreateRenderTarget(*fixture.device, fixture.size, fixture.size,
+                                                            Rhi::Format::R32Uint, ID_CLEAR_COLOR);
+            REQUIRE(created.has_value());
+            this->id_target = std::move(*created);
+            this->scene.camera = RenderPipeline::RenderCamera{.camera = camera};
+            RenderPipeline::RenderMeshItem item;
+            item.world = Multiply(MakeScaling(scale), MakeTranslation(position));
+            item.previous_world = item.world;
+            // 0 は ID バッファに描かれない。
+            item.entity_index = 1;
+            this->scene.meshes.push_back(item);
+        }
+
+        void Draw(OverlayFixture& fixture, Rhi::CommandList& commands)
+        {
+            commands.ClearRenderTarget(*this->id_target, ID_CLEAR_COLOR);
+            CHECK(fixture.renderer->RenderIds(this->scene, std::span<const RenderPipeline::GpuModel>(&*this->model, 1),
+                                              *this->id_target, *fixture.depth));
+        }
+
+        std::optional<RenderPipeline::GpuModel> model;
+        std::unique_ptr<Rhi::Texture> id_target;
+        RenderPipeline::RenderScene scene;
+    };
+}
+
+TEST_CASE("collider gizmo draw: collider lines are not drawn without a selection")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    // 先に箱のある絵を描く。前のフレームの点が、次のフレームに残らないことを見る。
+    const auto with_box = RenderColliderOverlay(fixture, MakeColliderScene(true), MakeColliderOptions(true));
+    CHECK(CountColliderLinePixels(fixture, with_box) > 0);
+
+    const auto empty = RenderColliderOverlay(fixture, MakeColliderScene(false), MakeColliderOptions(true));
+    const auto option_off = RenderColliderOverlay(fixture, MakeColliderScene(true), MakeColliderOptions(false));
+
+    CHECK(empty == option_off);
+    CHECK(CountColliderLinePixels(fixture, empty) == 0);
+    CHECK(CountColliderLinePixels(fixture, option_off) == 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("collider gizmo draw: collider option off hides the lines")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    const auto empty = RenderColliderOverlay(fixture, MakeColliderScene(false), MakeColliderOptions(true));
+
+    const auto on = RenderColliderOverlay(fixture, MakeColliderScene(true), MakeColliderOptions(true));
+    const auto off = RenderColliderOverlay(fixture, MakeColliderScene(true), MakeColliderOptions(false));
+
+    CHECK(CountColliderLinePixels(fixture, on) >= 100);
+    CHECK(off == empty);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("collider gizmo draw: hidden collider lines are faint")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    // 画面の x が 66 以上の全部を、箱より手前で隠す板。
+    DepthCube wall(fixture, MakeColliderCamera(), {1.05f, 0.0f, -1.5f}, {2.0f, 4.0f, 0.1f});
+
+    const auto pixels = RenderColliderOverlay(fixture, MakeColliderScene(true), MakeColliderOptions(true),
+                                              [&](Rhi::CommandList& commands) { wall.Draw(fixture, commands); });
+
+    // 手前の面の左の縦の辺は見え、右の縦の辺は板に隠れる。
+    for (uint32_t y = 54; y < 74; ++y)
+    {
+        CAPTURE(y);
+        const uint32_t left = MaxGreen(fixture, pixels, 46, y, 50, y + 1);
+        const uint32_t right = MaxGreen(fixture, pixels, 78, y, 82, y + 1);
+        CHECK(left >= 150);
+        CHECK(static_cast<float>(right) >= static_cast<float>(left) * 0.1f);
+        CHECK(static_cast<float>(right) <= static_cast<float>(left) * 0.3f);
+    }
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("collider gizmo draw: collider lines on a surface stay solid")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    const RenderPipeline::Camera camera = RenderPipeline::Camera::LookAt({2, 2, -3}, {0, 0, 0}, {0, 1, 0});
+    // 箱と同じ大きさの Cube。線は、Cube の辺の上に重なる。
+    DepthCube cube(fixture, camera, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f});
+    const RenderPipeline::RenderScene scene = MakeColliderScene(true, camera);
+
+    const auto lines_only = RenderColliderOverlay(fixture, scene, MakeColliderOptions(true));
+    const auto on_surface = RenderColliderOverlay(fixture, scene, MakeColliderOptions(true),
+                                                  [&](Rhi::CommandList& commands) { cube.Draw(fixture, commands); });
+
+    const Matrix4x4 view_projection = camera.GetViewProjectionMatrix(1.0f);
+    const auto& m = view_projection.m;
+    const Float3 corner = {-0.5f, -0.5f, -0.5f};
+    // 手前の面の下の辺と、左の辺。
+    for (const Float3& end : {Float3{0.5f, -0.5f, -0.5f}, Float3{-0.5f, 0.5f, -0.5f}})
+    {
+        for (uint32_t index = 0; index < 10; ++index)
+        {
+            const float t = 0.1f + 0.8f * static_cast<float>(index) / 9.0f;
+            const Float3 point = {corner.x + (end.x - corner.x) * t, corner.y + (end.y - corner.y) * t,
+                                  corner.z + (end.z - corner.z) * t};
+            const float clip_x = point.x * m[0][0] + point.y * m[1][0] + point.z * m[2][0] + m[3][0];
+            const float clip_y = point.x * m[0][1] + point.y * m[1][1] + point.z * m[2][1] + m[3][1];
+            const float clip_w = point.x * m[0][3] + point.y * m[1][3] + point.z * m[2][3] + m[3][3];
+            const auto size = static_cast<float>(fixture.size);
+            const auto x = static_cast<uint32_t>((clip_x / clip_w * 0.5f + 0.5f) * size);
+            const auto y = static_cast<uint32_t>((0.5f - clip_y / clip_w * 0.5f) * size);
+            CAPTURE(x);
+            CAPTURE(y);
+            const uint32_t visible = fixture.At(lines_only, x, y).g;
+            CHECK(visible >= 150);
+            CHECK(static_cast<float>(fixture.At(on_surface, x, y).g) >= static_cast<float>(visible) * 0.9f);
+        }
+    }
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("collider gizmo draw: too many colliders stop at the limit")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    const auto empty = RenderColliderOverlay(fixture, MakeColliderScene(false), MakeColliderOptions(true));
+    RenderPipeline::RenderScene scene = MakeColliderScene(false);
+    // カメラの後ろの箱で、上限の手前（65532 本）まで埋める。最後の 1 個（原点の箱）で上限を超える。
+    for (uint32_t index = 0; index < 5461; ++index)
+    {
+        scene.colliders.push_back(MakeColliderBox({0, 0, -10}));
+    }
+    scene.colliders.push_back(MakeColliderBox());
+    uint32_t warning_count = 0;
+    const LogSinkHandle sink = AddLogSink([&](const LogEntry& entry) {
+        if (entry.level == LogLevel::Warning && entry.message.find("Collider") != std::string::npos)
+        {
+            ++warning_count;
+        }
+    });
+
+    const auto first = RenderColliderOverlay(fixture, scene, MakeColliderOptions(true));
+    const auto second = RenderColliderOverlay(fixture, scene, MakeColliderOptions(true));
+    RemoveLogSink(sink);
+
+    CHECK(first == empty);
+    CHECK(second == empty);
+    CHECK(warning_count == 1);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("collider gizmo draw: game view options draw no colliders")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    const auto empty = RenderColliderOverlay(fixture, MakeColliderScene(false), MakeColliderOptions(true));
+    RenderPipeline::EditorOverlayOptions options = App::MakeGameOverlayOptions(nullptr, nullptr, true);
+
+    const auto game = RenderColliderOverlay(fixture, MakeColliderScene(true), options);
+    options.draw_colliders = true;
+    const auto with_colliders = RenderColliderOverlay(fixture, MakeColliderScene(true), options);
+
+    CHECK(game == empty);
+    CHECK(CountColliderLinePixels(fixture, with_colliders) >= 100);
     CHECK(fixture.device->GetDebugMessageCount() == 0);
 }

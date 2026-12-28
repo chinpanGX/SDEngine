@@ -82,6 +82,7 @@ namespace SDEngine::App
                 return ExitCode::BAD_ARGUMENTS;
             }
             scene.scene_holder.Replace(std::move(*loaded));
+            scene.scene_manager.SetStartScene(std::string(start_scene));
             LogInfo(std::format("プレイヤー: 最初のシーンを読んだ: {}", start_scene));
             return std::nullopt;
         }

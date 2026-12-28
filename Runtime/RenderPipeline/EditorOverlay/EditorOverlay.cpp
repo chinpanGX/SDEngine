@@ -6,6 +6,7 @@
 
 #include "Core/Log.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/EditorOverlay/ColliderGizmoRenderer.h"
 #include "RenderPipeline/EditorOverlay/GridRenderer.h"
 #include "RenderPipeline/EditorOverlay/IconRenderer.h"
 #include "RenderPipeline/EditorOverlay/SelectionOutlinePass.h"
@@ -54,6 +55,12 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(volume_gizmo.error());
         }
         overlay->volume_gizmo = std::move(*volume_gizmo);
+        auto collider_gizmo = ColliderGizmoRenderer::Create(device, heap, frames, color_format);
+        if (!collider_gizmo)
+        {
+            return std::unexpected(collider_gizmo.error());
+        }
+        overlay->collider_gizmo = std::move(*collider_gizmo);
         auto imgui = ImGuiRenderer::Create(device, heap, frames, textures, color_format);
         if (!imgui)
         {
@@ -75,6 +82,10 @@ namespace SDEngine::RenderPipeline
         if (options.draw_volumes)
         {
             this->volume_gizmo->Render(scene, target, depth);
+        }
+        if (options.draw_colliders)
+        {
+            this->collider_gizmo->Render(scene, target, depth);
         }
         if (options.draw_selection_outline)
         {

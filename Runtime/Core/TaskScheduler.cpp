@@ -259,13 +259,10 @@ namespace SDEngine
     {
         // 列につないだあとは、メインスレッドが再開して waiter を消すかもしれないので、触らない。
         std::lock_guard lock(this->state_mutex);
-        TimingState& state = this->timing_states[static_cast<uint32_t>(waiter.timing)];
+        // 積んだ待ちは、次の RunTiming() で初めて見られる。そのため、今のフレームでその段階を回したあとでも、
+        // フレームを足さない（足すと、1 フレームに何回も回す段階で、同じフレームの次の回に再開できない）。
         waiter.ready_frame = this->frame_count + frame_delay;
-        if (frame_delay == 0 && state.has_run)
-        {
-            ++waiter.ready_frame;
-        }
-        state.pending_waiters.push_back(&waiter);
+        this->timing_states[static_cast<uint32_t>(waiter.timing)].pending_waiters.push_back(&waiter);
     }
 
     bool TaskScheduler::IsRunningContinuations() const noexcept

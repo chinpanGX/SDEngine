@@ -16,8 +16,10 @@
 #include "Runtime/HeadlessAssetScan.h"
 #include "Runtime/ScriptTimeOfDayFields.h"
 #include "Scene/Animator.h"
+#include "Scene/BuildSceneSettings.h"
 #include "Scene/AnimatorSystem.h"
 #include "Scene/NamedFieldAccess.h"
+#include "Scene/PhysicsSettings.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemSchedule.h"
@@ -116,19 +118,21 @@ namespace SDEngine::TestScenes
         {
             this->registry.Scan(this->project_root, asset_scan.folders);
         }
-        const Asset::PrefabTextSource prefabs = Asset::MakePrefabTextSource(this->registry, this->project_root);
+        this->prefab_source = Asset::MakePrefabTextSource(this->registry, this->project_root);
+        const Asset::PrefabTextSource& prefabs = this->prefab_source;
         // スクリプトの DLL は、シーンごとの走査先に関係なく、起動のときにリポジトリの根から読む。そのため、
         // スクリプトの .h の GUID も、シーンごとの表に無ければ、同じ根のスクリプトのフォルダから引く。
         // テストデータだけを走査するシーンでも、プロジェクトのスクリプトのコンポーネントを読めるようにする。
-        Asset::AssetRegistry script_registry;
-        script_registry.Scan(this->repo_root,
-                             this->request.project_dir ? "Assets/Scripts" : "Samples/Demo/Assets/Scripts");
+        this->script_registry.Scan(this->repo_root,
+                                   this->request.project_dir ? "Assets/Scripts" : "Samples/Demo/Assets/Scripts");
         const Asset::ScriptTypeSource scene_scripts = Asset::MakeScriptTypeSource(this->registry);
-        const Asset::ScriptTypeSource project_scripts = Asset::MakeScriptTypeSource(script_registry);
-        const Asset::ScriptTypeSource scripts = [&](std::string_view guid_text) {
+        const Asset::ScriptTypeSource project_scripts = Asset::MakeScriptTypeSource(this->script_registry);
+        // 2 つの引く関数は、値で捕まえる。この関数は、Load のあとも、シーンの切り替えで呼ばれるため。
+        this->script_source = [scene_scripts, project_scripts](std::string_view guid_text) {
             auto type_name = scene_scripts(guid_text);
             return type_name ? type_name : project_scripts(guid_text);
         };
+        const Asset::ScriptTypeSource& scripts = this->script_source;
         if (const auto loaded = Scene::LoadSceneYaml(this->scene, scene_text, prefabs, scripts); !loaded)
         {
             LogError(
@@ -147,6 +151,19 @@ namespace SDEngine::TestScenes
             return std::unexpected(E_FAIL);
         }
         this->system_runner.emplace(*schedule);
+        this->system_runner->SetPhysicsSettings(Scene::LoadPhysicsSettings(this->project_root));
+        {
+            // スクリプトの GUID を引くフォルダと同じ根から、一覧とシーンを引く。
+            const std::filesystem::path switch_root =
+                std::filesystem::absolute(this->request.project_dir ? std::filesystem::path(*this->request.project_dir)
+                                                                    : this->repo_root / "Samples" / "Demo");
+            const std::filesystem::path relative = std::filesystem::absolute(scene_path)
+                                                       .lexically_normal()
+                                                       .lexically_relative(switch_root.lexically_normal());
+            // 根の外のシーンは、一覧のパスで表せないので、空にする。
+            const bool is_inside = !relative.empty() && *relative.begin() != "..";
+            this->ConnectSceneManager(switch_root, is_inside ? ToUtf8(relative.generic_wstring()) : std::string());
+        }
         this->extract.volume_profiles = nullptr;
         if (!this->options.volume_profile.empty())
         {
@@ -200,12 +217,43 @@ namespace SDEngine::TestScenes
             {
                 this->extract.selection = this->request.selection;
             }
-            else if (const auto guid = Guid::Parse(this->options.default_selection))
+            else
             {
-                this->extract.selection.push_back(*guid);
+                for (const std::string_view text : this->options.default_selections)
+                {
+                    if (const auto guid = Guid::Parse(text))
+                    {
+                        this->extract.selection.push_back(*guid);
+                    }
+                }
             }
         }
         return {};
+    }
+
+    void EcsSceneRun::ConnectSceneManager(const std::filesystem::path& root, std::string start_scene)
+    {
+        (void)Scene::BuildSceneListReloader::Load(root, this->build_scenes);
+        this->scene_manager.SetSources({.scenes = Scene::MakeSceneTextSource(root),
+                                        .prefabs = this->prefab_source,
+                                        .scripts = this->script_source,
+                                        .build_scenes = &this->build_scenes});
+        this->scene_manager.SetStartScene(std::move(start_scene));
+        this->system_runner->SetSceneManager(&this->scene_manager);
+    }
+
+    void EcsSceneRun::ResetSwitchedState()
+    {
+        // --day-length の値は、最初のシーンのエンティティに書いたので、エンティティと一緒に消えている。
+        // 残すと、次のフレームに day_start_times の範囲の外を読むことがある。
+        this->counts_time_of_day = false;
+        this->day_start_times.clear();
+        this->clocks.clear();
+        if (this->demo_character.has_value())
+        {
+            this->demo_character = FindDemoCharacter(this->scene);
+        }
+        this->first_bone_rotations.clear();
     }
 
     Result<void> EcsSceneRun::PrepareFrames()

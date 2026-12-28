@@ -2,6 +2,7 @@
 
 #include <concepts>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -22,6 +23,8 @@
 
 namespace SDEngine::Scene
 {
+    class PhysicsScene;
+
     // エンティティとコンポーネントのワールド。EnTT の registry を中に持つ薄いラッパ。
     // Entity が指すので、コピーも移動もしない。
     class Scene
@@ -32,7 +35,8 @@ namespace SDEngine::Scene
         Scene& operator=(const Scene&) = delete;
         Scene(Scene&&) = delete;
         Scene& operator=(Scene&&) = delete;
-        ~Scene() = default;
+        // PhysicsScene の定義をこのヘッダに読ませないために、.cpp に置く。
+        ~Scene();
 
         // 生きているエンティティと同じ GUID は DuplicateGuid で断る。
         // 削除したあとに同じ GUID で作るのは許す（Undo で同じ ID を復元する）。
@@ -48,6 +52,10 @@ namespace SDEngine::Scene
 
         // child を根にして、根の並びの index 番目に入れる（index が根の数以上なら末尾）。
         void MoveToRoot(Entity child, uint32_t index);
+
+        // root と子孫の全部に、切り替えで消さない印を付ける。属する Scene は、root から分かる。
+        // 無効な Entity や、根でない Entity を渡すのはバグとして止める。
+        static void MarkPersistent(Entity root);
 
         // 根のエンティティの並び順（Hierarchy の一番上）。次にシーンを変えるまで使える。
         [[nodiscard]] std::span<const Guid> GetRootGuids() const noexcept;
@@ -97,8 +105,8 @@ namespace SDEngine::Scene
             this->ui_screen_size = size;
         }
 
-        // 入力の座標の中で、UI を置く画面を出している範囲。UI の当たり判定が、マウスの位置を画面の px に直すために読む。
-        // 画面の大きさと同じく、外から入れる値で、シーンのファイルにも digest にも入れない。
+        // 入力の座標の中で、UI を置く画面を出している範囲。UI の当たり判定が、マウスの位置を画面の px
+        // に直すために読む。 画面の大きさと同じく、外から入れる値で、シーンのファイルにも digest にも入れない。
         [[nodiscard]] UiInputRect GetUiInputRect() const noexcept
         {
             return this->ui_input_rect;
@@ -114,6 +122,19 @@ namespace SDEngine::Scene
         [[nodiscard]] std::optional<float> GetFixedFloatField(std::string_view type_name,
                                                               std::string_view field_name) const noexcept;
         void SetFixedFloatField(std::string_view type_name, std::string_view field_name, float value);
+
+        // 物理の世界と、エンティティと体の対応。物理の部品が出てくるまで作らないので、作っていなければ nullptr。
+        // Scene と一緒に捨てる（停止の全体送りで Scene を入れ替えると、速度も残らない）。
+        [[nodiscard]] PhysicsScene* GetPhysicsScene() noexcept;
+        [[nodiscard]] PhysicsScene& GetOrCreatePhysicsScene();
+
+        // T を持つエンティティが 1 つでもあるか。ヒープを確保しない（その型を初めて調べたときを除く）。
+        template <typename T>
+            requires Component<T>
+        [[nodiscard]] bool HasAny()
+        {
+            return !this->registry.storage<T>().empty();
+        }
 
         // T を持つエンティティを、T が追加された順に function(Entity) へ渡す。T を消すと、最後に追加した 1 つが空いた
         // 位置に入るので、消したあとの順番は追加順と変わることがある。
@@ -137,6 +158,10 @@ namespace SDEngine::Scene
         // 親（または根の並び）から外す。Parent と、空になった Children を消す。
         void Detach(Entity entity);
 
+        // top と子孫の、来たシーンの印（SceneMembership）を load_index にする。nullopt なら印を外す。
+        // もう同じ印のエンティティには書かない。
+        void WriteMembership(Entity top, std::optional<uint32_t> load_index);
+
         // Entity の世代番号に使う通し番号（EntityRevision）。1 から。
         uint64_t next_revision = 1;
         uint64_t id = 0;
@@ -157,5 +182,7 @@ namespace SDEngine::Scene
         std::unordered_map<Guid, entt::entity, GuidHash> entities;
         std::vector<Guid> root_order;
         EntityCommandBuffer entity_commands;
+        // registry を読む体の記録を持つので、registry より先に捨てる（後ろに置く）。
+        std::unique_ptr<PhysicsScene> physics_scene;
     };
 }

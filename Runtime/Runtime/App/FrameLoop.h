@@ -51,6 +51,8 @@ namespace SDEngine::App
         bool missing_camera_logged = false;
         // 最後に選んだ UI の画面の大きさ。毎フレーム Scene に入れる（全体送りで Scene が替わっても消えないため）。
         Scene::UiScreenSize ui_screen_size;
+        // 描画の履歴を最後に捨てたときの、シーンの切り替えの回数。
+        uint32_t seen_switch_count = 0;
 
         RenderHardwareInterface::SwapChain& ActiveSwapChain()
         {

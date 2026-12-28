@@ -39,6 +39,7 @@
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/AnimationLibrary.h"
+#include "Runtime/PhysicsMaterialLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/UiContentLibrary.h"
@@ -46,6 +47,7 @@
 #include "Runtime/TestScenes/TestSceneCommon.h"
 #include "Scene/PlayInput.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneManager.h"
 #include "Scene/SystemRunner.h"
 
 namespace SDEngine::TestScenes
@@ -74,8 +76,11 @@ namespace SDEngine::TestScenes
         bool ui_as_board = false;
         // true なら、Scene View と同じ UI の枠とつまみを描く（エディタ用の表示を描くときだけ）。
         bool ui_handles = false;
-        // 選択アウトラインを描くエンティティの GUID（--editor-overlay の値が無いときの既定）。
-        std::string_view default_selection;
+        // 選ぶエンティティの GUID（--editor-overlay の値が無いときの既定）。指す配列は、呼ぶ側が static constexpr
+        // で持つ。
+        std::span<const std::string_view> default_selections;
+        // false なら、選択アウトラインを描かない。
+        bool draw_selection_outline = true;
         // false なら、Local Volume のギズモを描かない（test_overlay の画像は、Volume
         // のギズモを含めない）。
         bool draw_volume_gizmos = true;
@@ -132,6 +137,11 @@ namespace SDEngine::TestScenes
       private:
         // graph に 1 フレームのパスを足す。RecordFrame が呼ぶ。
         [[nodiscard]] Result<void> BuildFrameGraph(uint32_t frame);
+        // スクリプトの依頼でシーンを切り替えられるように、SceneManager を system_runner につなぐ。
+        // root は、書き出すシーンの一覧とシーンのファイルを引く根。start_scene は、root からの / 区切りのパス。
+        void ConnectSceneManager(const std::filesystem::path& root, std::string start_scene);
+        // 前のシーンのエンティティに結びつく値を、切り替えたあとのシーンに合わせる。
+        void ResetSwitchedState();
         // --indirect-diffuse-frames で、線形の色を集めるフレームか。
         [[nodiscard]] bool KeepsLinearFrame(uint32_t frame) const;
 
@@ -153,8 +163,19 @@ namespace SDEngine::TestScenes
         std::optional<Asset::FontLibrary> font_library;
         // Layout Group に、Text と Image の望ましい大きさを返す。font_library を参照するので、それより後に宣言する。
         std::optional<UiContentLibrary> ui_content;
+        // スクリプトの .h の GUID を、シーンごとの表に無いときに引く表。script_source が参照する。
+        Asset::AssetRegistry script_registry;
+        // シーンの切り替えでも使うので、Load のあとも残す。
+        Asset::PrefabTextSource prefab_source;
+        Asset::ScriptTypeSource script_source;
+        // Load で 1 回だけ読む。ファイルの変更は見ない。
+        Asset::BuildSceneList build_scenes;
+        // system_runner が指すので、それより先に宣言して後に壊す。
+        Scene::SceneManager scene_manager;
         Scene::Scene scene;
         std::optional<Scene::SystemRunner> system_runner;
+        // このフレームの先頭で、シーンを切り替えたか。RecordFrame が、描画の履歴を捨てるために見る。
+        bool switched_this_frame = false;
         // options.play_events があるときだけ、システムに渡す。
         Scene::PlayInput play_input;
         RenderExtractContext& extract;
@@ -170,6 +191,8 @@ namespace SDEngine::TestScenes
         std::optional<ModelLibrary> library;
         // Animator が引くレストの姿勢とクリップ。
         std::optional<AnimationLibrary> animation_library;
+        // Collider の Material の値を引く。ファイルの変更は見ない。
+        std::optional<PhysicsMaterialLibrary> physics_materials;
         std::unique_ptr<RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<RenderPipeline::MaterialCache> material_cache;
         // エディタ用の表示の選択マスクと ID バッファを描く（Editor Overlay のときだけ）。

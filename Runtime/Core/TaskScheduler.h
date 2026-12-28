@@ -73,9 +73,10 @@ namespace SDEngine
         void EnqueueToThreadPool(Detail::QueuedContinuation continuation);
         void EnqueueToMainThread(Detail::QueuedContinuation continuation, FrameTiming timing);
 
-        // どのスレッドからでも呼べる。frame_delay が 0 のときは、その段階をまだ回していなければ今のフレームで、
-        // 回したあとなら次のフレームで再開する。1 以上のときは、呼んだフレームから数えて frame_delay 回目の
-        // BeginFrame() のあと。waiter は再開されるか破棄されるまで、動かさず消さない。
+        // どのスレッドからでも呼べる。frame_delay が 0 のときは、次にその段階を回すときに再開する
+        // （1 フレームに何回も回す段階では、同じフレームの次の回）。1 以上のときは、呼んだフレームから数えて
+        // frame_delay 回目の BeginFrame() のあとに、その段階を最初に回すとき。
+        // waiter は再開されるか破棄されるまで、動かさず消さない。
         void EnqueueWaiter(Detail::TimingWaiter& waiter, uint32_t frame_delay);
 
         // メインスレッドが RunTiming() か RunMainThreadQueue() の中で、続きを再開しているあいだ真になる。

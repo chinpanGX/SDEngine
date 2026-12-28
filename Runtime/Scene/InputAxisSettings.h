@@ -2,19 +2,15 @@
 
 #include <filesystem>
 #include <memory>
-#include <string>
 #include <vector>
 
 #include "Asset/InputManagerFile.h"
 #include "Core/Result.h"
 
-namespace SDEngine
-{
-    class FileWatcher;
-}
-
 namespace SDEngine::Scene
 {
+    class SettingsFileWatcher;
+
     // 入力の機能が使う軸の表。SystemContext::play_input の axis_settings で、システムから読める。
     struct InputAxisSettings
     {
@@ -28,12 +24,10 @@ namespace SDEngine::Scene
     // （壊れたファイルで再生を止めないため）。
     [[nodiscard]] InputAxisSettings LoadInputAxisSettings(const std::filesystem::path& project_directory);
 
-    // エディタが入力の設定を保存したら、ファイルの変更で読み直す。エディタとの通信の形を増やさずに済むよう、
-    // テクスチャの読み直しと同じくファイルを監視する。メインスレッドだけで使う。
+    // エディタが入力の設定を保存したら、ファイルの変更で読み直す。メインスレッドだけで使う。
     class InputAxisSettingsReloader
     {
       public:
-        // project_directory/Assets を監視する（Settings はあとから作られることがあるため）。
         [[nodiscard]] static Result<std::unique_ptr<InputAxisSettingsReloader>> Create(
             const std::filesystem::path& project_directory);
 
@@ -48,8 +42,7 @@ namespace SDEngine::Scene
       private:
         InputAxisSettingsReloader() = default;
 
-        std::unique_ptr<FileWatcher> watcher;
+        std::unique_ptr<SettingsFileWatcher> watcher;
         std::filesystem::path project_directory;
-        std::string asset_key;
     };
 }

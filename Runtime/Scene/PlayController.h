@@ -15,6 +15,8 @@ namespace SDEngine::Scene
         bool run_play_only = false;
         // コマ送りの 1 フレームか（経過時間は STEP_DELTA_SECONDS にする）。
         bool is_step = false;
+        // 前の再生が終わってから、最初のフレームか（一定の時間刻みの、ためた時間を 0 にする）。
+        bool restarts_play = false;
     };
 
     // 再生の状態を持ち、フレームごとにシステムの回し方を決める。毎フレーム呼ばれるので、確保しない。
@@ -33,5 +35,7 @@ namespace SDEngine::Scene
       private:
         PlayState state = PlayState::Stopped;
         bool step_requested = false;
+        // 次の BeginFrame で、再生の始まりを知らせるか。停止で立てる。停止と再生が同じフレームに届いても残る。
+        bool restart_pending = true;
     };
 }

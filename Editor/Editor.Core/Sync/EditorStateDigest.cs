@@ -43,6 +43,22 @@ public static class EditorStateDigest
         return Text("InputManagerAsset", InputManagerAssetSerializer.Write(document));
     }
 
+    public static ulong PhysicsManagerAsset(PhysicsManagerAssetDocument document)
+    {
+        return Text("PhysicsManagerAsset", PhysicsManagerAssetSerializer.Write(document));
+    }
+
+    public static ulong EditorBuildSettings(EditorBuildSettingsDocument document)
+    {
+        return Text("EditorBuildSettings", EditorBuildSettingsSerializer.Write(document));
+    }
+
+    /// <summary>Physics Material の照合値。保存する YAML と同じ中身から作る。</summary>
+    public static ulong PhysicsMaterial(PhysicsMaterialDocument document)
+    {
+        return Text("PhysicsMaterial", PhysicsMaterialSerializer.Write(document));
+    }
+
     /// <summary>VRM のマテリアルの上書きの digest。上書きは <c>.meta</c> に保存するので、保存する <c>.meta</c> の中身で数える。</summary>
     public static ulong VrmMaterialOverrides(VrmMaterialOverrides document)
     {

@@ -14,6 +14,7 @@
 #include "Runtime/App/FrameContent.h"
 #include "Runtime/App/FrameLoop.h"
 #include "Runtime/App/FrameSetup.h"
+#include "Runtime/App/SceneSwitchHistory.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "RenderPipeline/UI/UiRenderer.h"
 #include "Runtime/App/UiRecord.h"
@@ -228,6 +229,14 @@ namespace SDEngine::App
             return 1;
         }
         graphics.asset_textures->Collect();
+        // 前のシーンの履歴を、このフレームのどの描画（Reflection Probe の撮影を含む）にも使わせない。
+        if (render.scene_view &&
+            DiscardHistoryAfterSwitch(*render.scene_view, context.scene.scene_manager.GetSwitchCount(),
+                                      context.seen_switch_count))
+        {
+            LogInfo(std::format("シーンを切り替えたので、描画の履歴を捨てた: {}",
+                                context.scene.scene_manager.GetActiveScene().path));
+        }
         if (view_tools.picking && render.scene_view)
         {
             PollPicking(*view_tools.picking, *render.scene_view);

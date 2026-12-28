@@ -48,6 +48,29 @@ namespace SDEngine::App
         context.scene = {};
     }
 
+    void SceneSource::UpdateSettings()
+    {
+        if (this->input_axes_reloader)
+        {
+            static_cast<void>(this->input_axes_reloader->Update(this->play_input.axis_settings));
+        }
+        if (this->physics_materials)
+        {
+            static_cast<void>(this->physics_materials->Update());
+        }
+        if (this->physics_reloader)
+        {
+            if (const auto settings = this->physics_reloader->Update())
+            {
+                this->system_runner->SetPhysicsSettings(*settings);
+            }
+        }
+        if (this->build_scenes_reloader)
+        {
+            static_cast<void>(this->build_scenes_reloader->Update(this->build_scenes));
+        }
+    }
+
     void ReloadDefaultVolumeProfile(SceneSource& scene)
     {
         scene.default_volume_profile.reset();
@@ -95,6 +118,13 @@ namespace SDEngine::App
                                      GetRenderExtractContext().text_cache);
             LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
                                 scene.project_directory->generic_string()));
+            scene.physics_materials =
+                std::make_unique<PhysicsMaterialLibrary>(scene.asset_registry, *scene.project_directory);
+            if (const auto watching = scene.physics_materials->StartWatching(); !watching)
+            {
+                LogWarning(std::format("Physics Material の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(watching.error())));
+            }
             scene.prefab_source = Asset::MakePrefabTextSource(scene.asset_registry, *scene.project_directory);
             scene.script_source = Asset::MakeScriptTypeSource(scene.asset_registry);
             scene.sync_receiver.SetPrefabSource(scene.prefab_source, scene.script_source);
@@ -133,7 +163,42 @@ namespace SDEngine::App
                 LogWarning(std::format("入力の設定の監視を始められない（変更を読み直さない）: {}",
                                        DescribeHresult(reloader.error())));
             }
+
+            scene.system_runner->SetPhysicsSettings(Scene::LoadPhysicsSettings(*scene.project_directory));
+            if (auto reloader = Scene::PhysicsSettingsReloader::Create(*scene.project_directory); reloader)
+            {
+                scene.physics_reloader = std::move(*reloader);
+            }
+            else
+            {
+                LogWarning(std::format("物理の設定の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(reloader.error())));
+            }
+
+            std::string list_error = Scene::BuildSceneListReloader::Load(*scene.project_directory, scene.build_scenes);
+            if (auto reloader = Scene::BuildSceneListReloader::Create(*scene.project_directory, std::move(list_error));
+                reloader)
+            {
+                scene.build_scenes_reloader = std::move(*reloader);
+            }
+            else
+            {
+                LogWarning(std::format("書き出すシーンの一覧の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(reloader.error())));
+            }
         }
+        // プロジェクトが無いときは、読む元が空のままなので、どのシーンも引けない。
+        Scene::SceneManagerSources sources;
+        if (scene.project_directory)
+        {
+            sources.scenes = Scene::MakeSceneTextSource(*scene.project_directory);
+        }
+        sources.prefabs = scene.prefab_source;
+        sources.scripts = scene.script_source;
+        sources.build_scenes = &scene.build_scenes;
+        scene.scene_manager.SetSources(std::move(sources));
+        scene.system_runner->SetSceneManager(&scene.scene_manager);
+
         ReloadDefaultVolumeProfile(scene);
         scene.applied_pipeline_revision = scene.render_pipeline_asset.GetRevision();
 

@@ -143,6 +143,9 @@
                                 <MenuItem Header="System" Tag="ScriptSystem" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_ScriptSystem" />
                             </MenuItem>
                             <MenuItem Header="Input Manager" Tag="InputManager" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_InputManager" />
+                            <MenuItem Header="Physics Manager" Tag="PhysicsManager" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_PhysicsManager" />
+                            <MenuItem Header="Physics Material" Tag="PhysicsMaterial" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_PhysicsMaterial" />
+                            <MenuItem Header="Editor Build Settings" Tag="EditorBuildSettings" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_EditorBuildSettings" />
                             <MenuItem x:Name="CreateButtonVariantItem" Header="Prefab Variant" Click="OnCreateVariantClick"
                                       ToolTip="選んでいる Prefab を引き継ぐ Prefab を、同じフォルダに作る"
                                       AutomationProperties.AutomationId="Project_CreateButton_PrefabVariant" />
@@ -193,6 +196,9 @@
                                 <MenuItem Header="System" Tag="ScriptSystem" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_ScriptSystem" />
                             </MenuItem>
                             <MenuItem Header="Input Manager" Tag="InputManager" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_InputManager" />
+                            <MenuItem Header="Physics Manager" Tag="PhysicsManager" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_PhysicsManager" />
+                            <MenuItem Header="Physics Material" Tag="PhysicsMaterial" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_PhysicsMaterial" />
+                            <MenuItem Header="Editor Build Settings" Tag="EditorBuildSettings" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_EditorBuildSettings" />
                             <MenuItem x:Name="CreateVariantItem" Header="Prefab Variant" Click="OnCreateVariantClick"
                                       ToolTip="選んでいる Prefab を引き継ぐ Prefab を、同じフォルダに作る"
                                       AutomationProperties.AutomationId="Project_Create_PrefabVariant" />
