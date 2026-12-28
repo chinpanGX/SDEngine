@@ -8,6 +8,8 @@ namespace SDEngine.Editor.Shell;
 
 /// <summary>
 /// フォーカスのある <see cref="TextBox"/> の入力中の文字を、結び付け（Binding）の <c>UpdateSource()</c> で確定する。
+/// Enter の確定と同じ道なので、読めない文字の扱いと、値が同じときに何も積まないことも、Enter と同じになる。
+/// Undo の前と、保存の前（Save、Save As、終了時の保存確認）に呼ぶ。
 /// WPF の <c>TextBox</c> の自分の取り消しは切ってある（<c>IsUndoEnabled="False"</c>）ので、Undo の前にこれで確定し、
 /// 確定が 1 つのコマンドとして積まれてから、エディタの Undo を呼ぶ。
 /// Scene View の子ウィンドウ（別プロセスの窓）をクリックしたあとは、窓がフォーカスを失い、キーボードフォーカスは無くなるが、
@@ -19,7 +21,15 @@ public sealed class FocusedTextCommitter : IPendingInputCommitter
     {
         foreach (var textBox in FocusedTextBoxes())
         {
-            BindingOperations.GetBindingExpression(textBox, TextBox.TextProperty)?.UpdateSource();
+            if (BindingOperations.GetBindingExpression(textBox, TextBox.TextProperty) is { } binding)
+            {
+                binding.UpdateSource();
+            }
+            else
+            {
+                // 結び付けの無い欄は、LostFocus のハンドラで確定している。フォーカスは動かさずに、そのハンドラだけを呼ぶ。
+                textBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent, textBox));
+            }
         }
     }
 
@@ -31,14 +41,12 @@ public sealed class FocusedTextCommitter : IPendingInputCommitter
         {
             found.Add(keyboardFocused);
         }
-        if (Application.Current is { } application)
+        // Application.Windows は、アプリケーションを作ったスレッドでしか読めない。全部の窓から、このスレッドの窓だけを見る。
+        foreach (PresentationSource source in PresentationSource.CurrentSources)
         {
-            foreach (Window window in application.Windows)
+            if (source.CheckAccess() && source.RootVisual is { } root && LogicalFocus(root) is TextBox logicalFocused && !found.Contains(logicalFocused))
             {
-                if (LogicalFocus(window) is TextBox logicalFocused && !found.Contains(logicalFocused))
-                {
-                    found.Add(logicalFocused);
-                }
+                found.Add(logicalFocused);
             }
         }
         return found;

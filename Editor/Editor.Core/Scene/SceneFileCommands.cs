@@ -22,11 +22,17 @@ public sealed class SceneFileCommands
     private readonly UndoStack? _undo;
     private readonly SelectionService? _selection;
     private readonly AssetDatabase? _database;
+    private readonly IPendingInputCommitter? _committer;
 
+    /// <param name="committer">
+    /// 入力欄に打っている途中の値を確定するもの。あれば、保存と、未保存の確認の前に呼ぶ。
+    /// </param>
     public SceneFileCommands(
         SceneDocument scene, SceneSerializer serializer, SaveService save, UnsavedChangesGuard guard, ISceneFileDialogs dialogs,
-        UndoStack? undo = null, SelectionService? selection = null, AssetDatabase? database = null)
+        UndoStack? undo = null, SelectionService? selection = null, AssetDatabase? database = null,
+        IPendingInputCommitter? committer = null)
     {
+        _committer = committer;
         _scene = scene;
         _serializer = serializer;
         _save = save;
@@ -64,12 +70,14 @@ public sealed class SceneFileCommands
     /// <summary>終了してよいか（終了時の保存確認）。</summary>
     public bool ConfirmExit()
     {
+        CommitPendingInput();
         return LeavePrefabMode() && _guard.ConfirmCanDiscard();
     }
 
     /// <summary>名前の無い空のシーンにする。確認で Cancel したとき（と、保存に失敗したとき）は、何もしない。</summary>
     public bool NewScene()
     {
+        CommitPendingInput();
         if (!LeavePrefabMode() || !_guard.ConfirmCanDiscard())
         {
             return false;
@@ -84,6 +92,7 @@ public sealed class SceneFileCommands
     /// <summary>ファイルを聞いて開く。取り消したとき、確認で Cancel したとき、読めなかったときは、何もしない（false）。</summary>
     public bool OpenScene()
     {
+        CommitPendingInput();
         if (!LeavePrefabMode() || !_guard.ConfirmCanDiscard())
         {
             return false;
@@ -95,6 +104,7 @@ public sealed class SceneFileCommands
     /// <summary>保存の確認のあとに、このファイルを開く。確認で Cancel したとき、読めなかったときは、何もしない（false）。</summary>
     public bool OpenSceneAt(string path)
     {
+        CommitPendingInput();
         return LeavePrefabMode() && _guard.ConfirmCanDiscard() && OpenPath(path);
     }
 
@@ -120,6 +130,7 @@ public sealed class SceneFileCommands
 
     private void Save()
     {
+        CommitPendingInput();
         if (PrefabStage is { IsOpen: true } stage)
         {
             stage.Save();
@@ -132,10 +143,18 @@ public sealed class SceneFileCommands
 
     private void SaveAs()
     {
+        CommitPendingInput();
         if (PrefabStage?.IsOpen != true)
         {
             _save.SaveAs();
         }
+    }
+
+    // 入力欄に打っている途中の値は、まだシーンに入っていない。未保存かを調べる前と、書く前に入れないと、
+    // 打った値がファイルに入らず、終了時の確認も出ない。
+    private void CommitPendingInput()
+    {
+        _committer?.Commit();
     }
 
     // Prefab Mode を全部閉じる。取り消したときは false。

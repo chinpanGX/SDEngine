@@ -94,7 +94,8 @@ public partial class MainWindow : Window
         // 再生の口と Time Scale。
         var playback = new PlaybackViewModel(connection.Channel);
         sceneView.Playback = gameView.Playback = playback;
-        var undoCommands = new UndoCommands(UndoStack, new FocusedTextCommitter());
+        var inputCommitter = new FocusedTextCommitter();
+        var undoCommands = new UndoCommands(UndoStack, inputCommitter);
         var shellCommands = new WindowShellCommands(this, panels, () => DockManager, undoCommands);
         var viewModel = new MainWindowViewModel(connection.Channel, shellCommands, playback, panels.Panels, _createMenu.Items);
         DataContext = viewModel;
@@ -144,7 +145,8 @@ public partial class MainWindow : Window
         var dialogs = new WpfSceneDialogs(this, projectRoot);
         var saveService = new SaveService(Scene, serializer, DirtyAssets, dialogs, assets.Database);
         var guard = new UnsavedChangesGuard(Scene, DirtyAssets, dialogs, saveService);
-        _sceneFiles = new SceneFileCommands(Scene, serializer, saveService, guard, dialogs, UndoStack, Selection, assets.Database);
+        _sceneFiles = new SceneFileCommands(
+            Scene, serializer, saveService, guard, dialogs, UndoStack, Selection, assets.Database, inputCommitter);
         shellCommands.AttachSceneFiles(_sceneFiles);
         saveService.Failed += ReportSceneError;
         _sceneFiles.Failed += ReportSceneError;
