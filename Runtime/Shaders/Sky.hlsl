@@ -1,7 +1,8 @@
-// 空のパス（FR-RND-05）。Deferred Lighting のあと、Transparent の前に、深度 0（Reverse-Z で何も描かれていない）の画素へ
+// 空のパス。Deferred Lighting のあと、Transparent の前に、深度 0（Reverse-Z で何も描かれていない）の画素へ
 // Sky-View LUT を引いた放射輝度と、太陽円盤（見かけの直径 0.53 度）を Scene Color へ書く。それ以外の画素は書かない。
-// 参考: Hillaire 2020 "A Scalable and Production Ready Sky and Atmosphere Rendering Technique"、
-// HDRP の PhysicallyBasedSky（Sky/PhysicallyBasedSky）。
+// LUT の式は AtmosphereCommon.hlsli にある（Hillaire 2020 "A Scalable and Production Ready Sky and Atmosphere
+// Rendering Technique"）。このファイルの中身（視線の向きの求め方、太陽円盤）は、自前の設計（出典のコードは無い）。
+// 太陽円盤の放射輝度は、太陽の照度を円盤の立体角で割った値にする。円盤を積分すると、ライトの照度に戻るため。
 //
 // ルート定数: 0 リングの番号  1 フレームの定数のオフセット  2 深度の SRV の番号  3 大気パラメータの SRV の番号
 //             4 Sky-View の UAV の番号  5 Transmittance の UAV の番号

@@ -44,7 +44,8 @@ namespace SDEngine::Scene
     // 読める状態（PlayInput::readable）でなければ偽。
     [[nodiscard]] bool TestInputButton(const PlayInput& input, InputButton button, ButtonPhase phase) noexcept;
 
-    // 軸の値（Unity の Input Manager と同じ計算）。キーとボタンの軸は、前のフレームの値から近づけるので、
+    // 軸の値。項目（Gravity、Sensitivity、Snap、Dead）の効き方を、Unity の Input Manager に合わせる。
+    // キーとボタンの軸は、前のフレームの値から近づけるので、
     // PlayInputSystem が、読めるフレームごとに Update で進める。値は axis_settings の軸と同じ並びで持つ。
     class InputAxisState
     {

@@ -59,7 +59,7 @@ static const uint LIGHTING_DEBUG_INDIRECT_DIFFUSE = 3;
 // 3 と同じで、空の画素も 0 にする（DeferredLightingMode::IndirectDiffuseOnly の測定。パストレーサの外れた光線は 0）。
 static const uint LIGHTING_DEBUG_INDIRECT_DIFFUSE_MEASURE = 4;
 
-// CSM の分割の色（カスケード 0〜3。URP の Rendering Debugger の色は未確認なので、見分けやすい 4 色にした）。
+// CSM の分割の色（カスケード 0〜3）。自前の設計で、隣のカスケードと見分けやすい 4 色にした。
 static const float3 CASCADE_TINTS[4] = {float3(1.0, 0.35, 0.35), float3(0.35, 1.0, 0.35), float3(0.4, 0.5, 1.0),
                                          float3(1.0, 1.0, 0.35)};
 

@@ -19,6 +19,7 @@ namespace SDEngine::RenderPipeline
     constexpr uint32_t MATERIAL_FLAG_SUBTRACTIVE_MIXED_LIGHTING = 4;
     constexpr uint32_t MATERIAL_FLAG_SPECULAR_SETUP = 8;
 
+    // 法線の八面体の写像の説明と出典は、Shaders/GBufferEncoding.hlsli にある。
     // 八面体エンコードの 1 軸あたりのビット数。2 軸で 24bit にして、R8G8B8A8_UNORM の RGB に詰める。
     constexpr uint32_t NORMAL_OCT_BITS = 12;
     constexpr uint32_t NORMAL_OCT_MAX = (1u << NORMAL_OCT_BITS) - 1;
@@ -29,9 +30,13 @@ namespace SDEngine::RenderPipeline
 
     namespace Detail
     {
-        [[nodiscard]] inline float SignNotZero(float value) noexcept
+        // 菱形の辺で、点を鏡に映す。Shaders/GBufferEncoding.hlsli の MirrorAcrossDiamondEdge と同じ。
+        inline void MirrorAcrossDiamondEdge(float& x, float& y) noexcept
         {
-            return value >= 0.0f ? 1.0f : -1.0f;
+            const float mirrored_x = 1.0f - std::abs(y);
+            const float mirrored_y = 1.0f - std::abs(x);
+            x = x >= 0.0f ? mirrored_x : -mirrored_x;
+            y = y >= 0.0f ? mirrored_y : -mirrored_y;
         }
     }
 
@@ -43,10 +48,7 @@ namespace SDEngine::RenderPipeline
         float y = normal.y / sum;
         if (normal.z < 0.0f)
         {
-            const float folded_x = (1.0f - std::abs(y)) * Detail::SignNotZero(x);
-            const float folded_y = (1.0f - std::abs(x)) * Detail::SignNotZero(y);
-            x = folded_x;
-            y = folded_y;
+            Detail::MirrorAcrossDiamondEdge(x, y);
         }
         const auto quantize = [](float value) {
             const float unit = std::clamp(value * 0.5f + 0.5f, 0.0f, 1.0f);
@@ -65,16 +67,14 @@ namespace SDEngine::RenderPipeline
         const float z = 1.0f - std::abs(x) - std::abs(y);
         if (z < 0.0f)
         {
-            const float unfolded_x = (1.0f - std::abs(y)) * Detail::SignNotZero(x);
-            const float unfolded_y = (1.0f - std::abs(x)) * Detail::SignNotZero(y);
-            x = unfolded_x;
-            y = unfolded_y;
+            Detail::MirrorAcrossDiamondEdge(x, y);
         }
         const float length = std::sqrt(x * x + y * y + z * z);
         return {x / length, y / length, z / length};
     }
 
-    // Material Flags は 0〜255 の整数を /255 して A に書く（URP の PackGBufferMaterialFlags と同じ）。
+    // Material Flags は 0〜255 の整数を /255 して A に書く。8bit の UNORM は、0〜255 の整数を丸めの誤差なしに
+    // 往復できるので、ビットがそのまま残る。
     [[nodiscard]] inline uint8_t PackMaterialFlags(uint32_t flags) noexcept
     {
         return static_cast<uint8_t>(flags & 0xFFu);
