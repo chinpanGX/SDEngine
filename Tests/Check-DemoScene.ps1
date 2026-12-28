@@ -1,11 +1,14 @@
-# 音の見本のシーンが、Editor.Cli の validate に通り、ヘッドレスの 300 コマの再生で警告もエラーも出さないことを確かめる。
+# 見本のシーンが、Editor.Cli の validate に通り、ヘッドレスの 300 コマの再生で警告もエラーも出さず、音の装置も開かないことを確かめる。
 param(
+    # プロジェクト（Samples/Demo）からの相対パス。
+    [Parameter(Mandatory)][string]$Scene,
+    # 結果の行に出す名前。
+    [Parameter(Mandatory)][string]$Name,
     [string]$BinDir = (Join-Path $PSScriptRoot '..\Build\bin\Debug')
 )
 $ErrorActionPreference = 'Stop'
 # 無いと、コードページ 932 の環境で、ログの日本語が化けて一致しない。
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
-$SCENE = 'Assets/Scenes/Audio.scene'
 $FRAMES = 300
 
 $cli = Join-Path $BinDir 'Editor.Cli.exe'
@@ -16,7 +19,7 @@ if (-not (Test-Path $cli) -or -not (Test-Path $runtime)) {
 }
 $project = (Resolve-Path (Join-Path $PSScriptRoot '..\Samples\Demo')).Path
 try {
-    $json = & $cli validate $SCENE --project $project
+    $json = & $cli validate $Scene --project $project
     $code = $LASTEXITCODE
     $result = "$json" | ConvertFrom-Json
     if ($code -ne 0 -or $result.ok -ne $true) {
@@ -24,7 +27,7 @@ try {
     }
 
     # 警告とエラーのログは標準エラーに出るので、標準出力と合わせて読む。
-    $lines = @(& $runtime --scene $SCENE --play --frames $FRAMES --fixed-delta 0.0166667 --debug-layer 2>&1 | ForEach-Object { "$_" })
+    $lines = @(& $runtime --scene $Scene --play --frames $FRAMES --fixed-delta 0.0166667 --debug-layer 2>&1 | ForEach-Object { "$_" })
     $code = $LASTEXITCODE
     # 警告が出ても、Runtime.exe の終了コードは 0 になる。
     $problems = @($lines | Where-Object { $_ -match '^\[(WARN|ERROR)\]' })
@@ -33,9 +36,9 @@ try {
     if (-not ($lines -match "描いたフレーム: $FRAMES$")) { throw "$FRAMES コマを描かずに終わった" }
     # ヘッドレスの実行は、音の装置を開かない。開くと、テストの PC で音が出る。
     if ($lines -match '音の装置を開く') { throw 'ヘッドレスの実行が、音の装置を開いた' }
-    Write-Output "Audio demo OK ($FRAMES frames)"
+    Write-Output "$Name demo OK ($FRAMES frames)"
 }
 catch {
-    Write-Output "Audio demo FAIL: $_"
+    Write-Output "$Name demo FAIL: $_"
     exit 1
 }

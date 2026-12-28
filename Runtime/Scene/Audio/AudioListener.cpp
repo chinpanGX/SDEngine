@@ -3,7 +3,6 @@
 
 #include "Core/Reflection/Reflect.h"
 #include "Scene/ComponentRegistration.h"
-#include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/Scene.h"
 
@@ -14,28 +13,6 @@ namespace SDEngine::Scene
         bool IsListening(Scene& scene, Entity entity)
         {
             return entity.Read<AudioListener>().enabled && IsActiveInHierarchy(scene, entity);
-        }
-    }
-
-    bool IsActiveInHierarchy(Scene& scene, Entity entity)
-    {
-        Entity current = entity;
-        while (true)
-        {
-            if (current.Has<EntityInfo>() && !current.Read<EntityInfo>().is_active)
-            {
-                return false;
-            }
-            if (!current.Has<Parent>())
-            {
-                return true;
-            }
-            const std::optional<Entity> parent = scene.FindEntity(current.Read<Parent>().parent);
-            if (!parent.has_value())
-            {
-                return true;
-            }
-            current = *parent;
         }
     }
 

@@ -13,6 +13,7 @@
 #include "Scene/Audio/AudioListener.h"
 #include "Scene/Audio/AudioOutput.h"
 #include "Scene/Audio/AudioSource.h"
+#include "Scene/Hierarchy.h"
 #include "Scene/Scene.h"
 
 namespace SDEngine::Scene

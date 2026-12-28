@@ -17,9 +17,6 @@ namespace SDEngine::Scene
         bool enabled = true;
     };
 
-    // 自分と祖先が、すべてアクティブか。EntityInfo の無いエンティティは、アクティブとみなす。
-    [[nodiscard]] bool IsActiveInHierarchy(Scene& scene, Entity entity);
-
     struct AudioListenerSearch
     {
         // 有効でアクティブなもののうち、Hierarchy の順（深さ優先）で最初のもの。

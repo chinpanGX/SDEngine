@@ -13,6 +13,7 @@
 #include "Scene/Audio/AudioListener.h"
 #include "Scene/Audio/AudioSource.h"
 #include "Scene/EntityInfo.h"
+#include "Scene/Hierarchy.h"
 #include "Scene/Scene.h"
 #include "Scene/Transform.h"
 
