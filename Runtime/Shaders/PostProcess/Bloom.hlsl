@@ -50,8 +50,7 @@ float4 PSPrefilter(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Ta
     const float3 color = min(BoxDownsample(input, uv), clamp_value);
     // いちばん明るい成分がしきい値を超えた分だけを残す。3 成分に同じ倍率を掛けるので、色相は変わらない。
     // 分母の下限は、黒い画素で 0 で割らないため（このとき分子も 0 なので、結果は 0）。
-    // 出典の下限（1e-5）とは違う値にしている。画像テストの基準がこの値で決まっている。
-    // 変えると、しきい値が 1e-4 より小さいときに、暗い画素の出力が動く。
+    // 出典の下限（1e-5）より大きい。しきい値が 1e-4 より小さいときに、とても暗い画素が強く残るのを防ぐ。
     const float brightness = max(color.r, max(color.g, color.b));
     const float kept = max(brightness - threshold, 0.0) / max(brightness, 1e-4);
     return float4(color * kept, 1.0);
