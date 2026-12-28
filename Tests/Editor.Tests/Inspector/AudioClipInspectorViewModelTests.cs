@@ -274,6 +274,33 @@ public sealed class AudioClipInspectorViewModelTests
         Assert.Equal(sentCount, channel.SentEnvelopes.Count);
     }
 
+    // Project の一覧から選ぶ経路。ダブルクリックで開けない種類（Texture）を 1 回クリックしても止まる。
+    [Fact]
+    public void Preview_SelectingAnotherKindInTheProjectList_SendsStop()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        using var queries = new RuntimeQueryService(channel);
+        var selection = new AssetSelectionService();
+        var project = new SDEngine.Editor.Core.Project.ProjectViewModel(new InMemoryAssetFileSystem(ClipPath, "Assets/Audio/Wood.png"))
+        {
+            AssetSelection = selection,
+        };
+        project.NavigateCommand.Execute("Assets/Audio");
+        using var inspector = new InspectorViewModel(
+            new SceneDocument(), new SelectionService(), new UndoStack(), SampleScenes.LoadSchema(), assetSelection: selection,
+            audioClipOpener: path => new AudioClipInspectorViewModel(path, ClipGuid, channel, queries));
+        project.SelectItem(project.Items.Single(item => item.Name == "sine"));
+        var viewModel = Assert.IsType<AudioClipInspectorViewModel>(inspector.AssetInfo);
+        AnswerLast(channel, viewModel);
+        viewModel.TogglePreviewCommand.Execute(null);
+        Assert.Equal(0, CountStops(channel));
+
+        project.SelectItem(project.Items.Single(item => item.Name == "Wood"));
+
+        Assert.Null(inspector.AssetInfo);
+        Assert.Equal(1, CountStops(channel));
+    }
+
     [Fact]
     public void Preview_IgnoresTheEndOfAnOlderPreview()
     {

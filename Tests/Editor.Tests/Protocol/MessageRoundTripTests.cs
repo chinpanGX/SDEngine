@@ -88,6 +88,27 @@ public class MessageRoundTripTests
         Assert.Equal(hello, written.ReadBody<Hello>());
     }
 
+    // 見本の本文の項目名が、生成した型とずれていないことを見る。封筒の往復だけでは、ずれても通る。
+    [Fact]
+    public void AudioMessages_AreReadFromTheSharedSamples_AndWrittenBackToTheSameBody()
+    {
+        CheckBodyRoundTrips<SetAudioMute>(SetAudioMute.MessageType);
+        CheckBodyRoundTrips<QueryAudioClip>(QueryAudioClip.MessageType);
+        CheckBodyRoundTrips<QueryAudioClipResult>(QueryAudioClipResult.MessageType);
+        CheckBodyRoundTrips<PlayAudioPreview>(PlayAudioPreview.MessageType);
+        CheckBodyRoundTrips<StopAudioPreview>(StopAudioPreview.MessageType);
+        CheckBodyRoundTrips<AudioPreviewEnded>(AudioPreviewEnded.MessageType);
+    }
+
+    private static void CheckBodyRoundTrips<T>(string type)
+        where T : notnull
+    {
+        var sample = Envelope.Parse(RepoFile.ReadTestData(Path.Combine("messages", type + ".json")));
+        Assert.Equal(type, sample.Type);
+        var written = Envelope.Create(sample.Kind, type, sample.ReadBody<T>());
+        Assert.True(JsonNode.DeepEquals(sample.Body, written.Body), $"{type}: {written.Body.ToJsonString()}");
+    }
+
     [Fact]
     public void ReadBody_UnknownFieldsAreIgnored_AndMissingFieldsKeepTheirDefaults()
     {
