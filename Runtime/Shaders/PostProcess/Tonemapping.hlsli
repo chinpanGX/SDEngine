@@ -7,89 +7,102 @@
 
 #include "../PbrNeutral.hlsli"
 
-float NeutralCurve(float x)
+// Neutral。出典: Unity-Technologies/PostProcessing の v1 ブランチ（933df236、MIT License）の Tonemapping.cginc の
+// NeutralCurve と NeutralTonemap。係数は、同じ版の既定の設定（Black In 0.02、White In 10、Black Out 0、
+// White Out 10、White Level 5.3、White Clip 10）から求めた値。White Clip は 1 倍になるので、割り算を省いた。
+static const float NEUTRAL_A = 0.2f;
+static const float NEUTRAL_B = 0.29f;
+static const float NEUTRAL_C = 0.24f;
+static const float NEUTRAL_D = 0.272f;
+static const float NEUTRAL_E = 0.02f;
+static const float NEUTRAL_F = 0.3f;
+static const float NEUTRAL_WHITE_LEVEL = 5.3f;
+
+float3 NeutralCurve(float3 x)
 {
-    const float a = 0.2f;
-    const float b = 0.29f;
-    const float c = 0.24f;
-    const float d = 0.272f;
-    const float e = 0.02f;
-    const float f = 0.3f;
-    return (x * (a * x + c * b) + d * e) / (x * (a * x + b) + d * f) - e / f;
+    return (x * (NEUTRAL_A * x + NEUTRAL_C * NEUTRAL_B) + NEUTRAL_D * NEUTRAL_E) /
+               (x * (NEUTRAL_A * x + NEUTRAL_B) + NEUTRAL_D * NEUTRAL_F) -
+           NEUTRAL_E / NEUTRAL_F;
 }
 
-// URP の Neutral（Hable 系の曲線を、白の点で 1 に正規化する）。
-float3 NeutralTonemap(float3 x)
+float3 TonemapNeutral(float3 color)
 {
-    const float white_level = 5.3f;
-    const float white_scale = 1.0f / NeutralCurve(white_level);
-    return float3(NeutralCurve(x.r * white_scale), NeutralCurve(x.g * white_scale), NeutralCurve(x.b * white_scale)) *
-           white_scale;
+    const float white_scale = 1.0f / NeutralCurve(NEUTRAL_WHITE_LEVEL).x;
+    return NeutralCurve(max(color, 0.0f) * white_scale) * white_scale;
 }
 
-// URP の AcesTonemap（フルでない経路）。出典: Unity Graphics リポジトリの master（URP 6.7 相当。D-SCOPE-03）の
-// Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl の AcesTonemap と ACES.hlsl（RRT の Glow、
-// Red modifier、RRT_SAT_FACTOR 0.96、darkSurround_to_dimSurround、ODT_SAT_FACTOR 0.93、AP1_2_XYZ_MAT、
-// D60_2_D65_CAT、XYZ_2_REC709_MAT）と、Universal の LutBuilderHdr.shader（ACES の経路は ACEScc でコントラスト、
-// ACEScg で続きの処理、ACEScg_to_ACES で AcesTonemap へ）。当てはめ曲線は Stephen Hill（BakingLab/ACES.hlsl）。
-// 入力は ACEScg（AP1、線形）。出力は線形 Rec. 709 を [0, 1] に収めたもの（URP は収めない。LUT の契約に合わせた）。
+// ACES。部品と定数の出典: ampas/aces-dev の v1.0.3 の CTL（RRT、ODT.Academy.Rec709_100nits_dim、ACESlib の
+// Transform_Common、RRT_Common、ODT_Common、Utilities_Color、ACEScsc の ACEScc。A.M.P.A.S. の ACES のライセンス）。
+// 行列は、同じ CTL の色度（AP0、AP1、Rec. 709）と、Bradford の白色点の変換から求めた値。
+// RRT と ODT のトーンスケール（分割スプライン）は、Stephen Hill の当てはめ式に替えた。出典: TheRealMJP/BakingLab
+// （0f66f503、MIT License）の ACES.hlsl の RRTAndODTFit。赤の補正の重みは、3 次の B スプラインの代わりに、
+// 上の PostProcessing v1 の Tonemapping.cginc と同じ smoothstep の 2 乗を使う。
+// 入力は ACEScg（AP1、線形）。出力は、線形 Rec. 709 を [0, 1] に収めたもの。
+// 線形 Rec. 709 から ACES2065-1（AP0）への行列だけは、上の PostProcessing v1 の ACES.cginc の sRGB_2_AP0 の値。
+static const float3x3 REC709_TO_AP0 = float3x3(0.4397010f, 0.3829780f, 0.1773350f, 0.0897923f, 0.8134230f,
+                                               0.0967616f, 0.0175440f, 0.1115440f, 0.8707040f);
 static const float3x3 AP1_TO_AP0 = float3x3(0.6954522414f, 0.1406786965f, 0.1638690622f, 0.0447945634f,
                                             0.8596711185f, 0.0955343182f, -0.0055258826f, 0.0040252103f,
                                             1.0015006723f);
-static const float3x3 AP0_TO_AP1 = float3x3(1.4514393161f, -0.2365107469f, -0.2149285693f, -0.0765537733f,
-                                            1.1762296998f, -0.0996759265f, 0.0083161484f, -0.0060324498f,
+static const float3x3 AP0_TO_AP1 = float3x3(1.4514393161f, -0.2365107469f, -0.2149285693f, -0.0765537734f,
+                                            1.1762296998f, -0.0996759264f, 0.0083161484f, -0.0060324498f,
                                             0.9977163014f);
-static const float3x3 SRGB_TO_AP0 = float3x3(0.4397010f, 0.3829780f, 0.1773350f, 0.0897923f, 0.8134230f,
-                                             0.0967616f, 0.0175440f, 0.1115440f, 0.8707040f);
-static const float3x3 AP1_TO_XYZ = float3x3(0.6624541811f, 0.1340042065f, 0.1561876870f, 0.2722287168f,
-                                            0.6740817658f, 0.0536895174f, -0.0055746495f, 0.0040607335f,
-                                            1.0103391003f);
-static const float3x3 XYZ_TO_AP1 = float3x3(1.6410233797f, -0.3248032942f, -0.2364246952f, -0.6636628587f,
-                                            1.6153315917f, 0.0167563477f, 0.0117218943f, -0.0082844420f,
-                                            0.9883948585f);
-static const float3x3 D60_TO_D65 = float3x3(0.98722400f, -0.00611327f, 0.01595330f, -0.00759836f, 1.00186000f,
-                                            0.00533002f, 0.00307257f, -0.00509595f, 1.08168000f);
-static const float3x3 XYZ_TO_REC709 = float3x3(3.2409699419f, -1.5373831776f, -0.4986107603f, -0.9692436363f,
-                                               1.8759675015f, 0.0415550574f, 0.0556300797f, -0.2039769589f,
-                                               1.0569715142f);
-static const float3 AP1_RGB_TO_Y = float3(0.272229f, 0.674082f, 0.0536895f);
-static const float ACESCC_MID_GRAY = 0.4135884f;
+// AP1 から XYZ、D60 から D65、XYZ から Rec. 709 の 3 つを掛け合わせた行列。
+static const float3x3 AP1_TO_REC709 = float3x3(1.7050509927f, -0.6217921207f, -0.0832588720f, -0.1302564175f,
+                                               1.1408047366f, -0.0105483191f, -0.0240033568f, -0.1289689761f,
+                                               1.1529723329f);
+// AP1 から XYZ への行列の、Y の行。
+static const float3 AP1_LUMA = float3(0.2722287168f, 0.6740817658f, 0.0536895174f);
+static const float ACES_HALF_MAX = 65504.0f;
+static const float RRT_GLOW_GAIN = 0.05f;
+static const float RRT_GLOW_MID = 0.08f;
+static const float RRT_RED_SCALE = 0.82f;
+static const float RRT_RED_PIVOT = 0.03f;
+static const float RRT_RED_WIDTH = 135.0f;
+static const float RRT_SAT_FACTOR = 0.96f;
+static const float ODT_SAT_FACTOR = 0.93f;
+static const float DIM_SURROUND_GAMMA = 0.9811f;
 
-float3 LinearToAcescc(float3 aces)
+// ACEScc の log の符号の式。
+float3 LinToAcescc(float3 value)
 {
-    aces = clamp(aces, 0.0f, 65504.0f);
-    return select(aces < 0.00003051757f, (log2(0.00001525878f + aces * 0.5f) + 9.72f) / 17.52f,
-                  (log2(max(aces, 1e-10f)) + 9.72f) / 17.52f);
+    const float3 toe = (log2(exp2(-16.0f) + max(value, 0.0f) * 0.5f) + 9.72f) / 17.52f;
+    const float3 straight = (log2(max(value, exp2(-15.0f))) + 9.72f) / 17.52f;
+    return select(value < exp2(-15.0f), toe, straight);
 }
 
-float3 AcesccToLinear(float3 x)
+float3 AcesccToLin(float3 acescc)
 {
-    return select(x < -0.3013698630f, (exp2(x * 17.52f - 9.72f) - exp2(-16.0f)) * 2.0f,
-                  exp2(min(x, (log2(65504.0f) + 9.72f) / 17.52f) * 17.52f - 9.72f));
+    const float3 power = exp2(acescc * 17.52f - 9.72f);
+    return select(acescc < (9.72f - 15.0f) / 17.52f, (power - exp2(-16.0f)) * 2.0f, min(power, ACES_HALF_MAX));
 }
 
-float AcesRgbToSaturation(float3 c)
+float AcesSaturation(float3 rgb)
 {
-    const float tiny = 1e-4f;
-    return (max(max(c.r, max(c.g, c.b)), tiny) - max(min(c.r, min(c.g, c.b)), tiny)) /
-           max(max(c.r, max(c.g, c.b)), 1e-2f);
+    const float largest = max(rgb.r, max(rgb.g, rgb.b));
+    const float smallest = min(rgb.r, min(rgb.g, rgb.b));
+    return (max(largest, 1e-10f) - max(smallest, 1e-10f)) / max(largest, 1e-2f);
 }
 
-float AcesRgbToYc(float3 c)
+// 輝度の代わりに使う値。彩度が高いほど大きくなる。
+float AcesYc(float3 rgb)
 {
-    const float chroma = sqrt(max(c.b * (c.b - c.g) + c.g * (c.g - c.r) + c.r * (c.r - c.b), 0.0f));
-    return (c.b + c.g + c.r + 1.75f * chroma) / 3.0f;
+    // 丸めの誤差で、根号の中がわずかに負になることがある。
+    const float chroma =
+        sqrt(max(rgb.b * (rgb.b - rgb.g) + rgb.g * (rgb.g - rgb.r) + rgb.r * (rgb.r - rgb.b), 0.0f));
+    return (rgb.r + rgb.g + rgb.b + 1.75f * chroma) / 3.0f;
 }
 
+// -2 から 2 の間で、0 から 1 へ滑らかに上がる。
 float AcesSigmoidShaper(float x)
 {
     const float t = max(1.0f - abs(x / 2.0f), 0.0f);
     return (1.0f + sign(x) * (1.0f - t * t)) / 2.0f;
 }
 
-float AcesGlowFwd(float yc, float gain, float mid)
+float AcesGlowGain(float yc, float gain, float mid)
 {
-    if (yc <= (2.0f / 3.0f) * mid)
+    if (yc <= 2.0f / 3.0f * mid)
     {
         return gain;
     }
@@ -100,56 +113,47 @@ float AcesGlowFwd(float yc, float gain, float mid)
     return gain * (mid / yc - 0.5f);
 }
 
-float AcesRgbToHue(float3 c)
+// 赤の色相（0 度）からの近さ。無彩色は色相が決まらないので、0 にする。
+float AcesRedWeight(float3 rgb)
 {
-    if (c.r == c.g && c.g == c.b)
+    if (rgb.r == rgb.g && rgb.g == rgb.b)
     {
         return 0.0f;
     }
-    float hue = degrees(atan2(sqrt(3.0f) * (c.g - c.b), 2.0f * c.r - c.g - c.b));
-    return hue < 0.0f ? hue + 360.0f : hue;
+    // atan2 は -180 から 180 度を返すので、赤を中心にした色相になる。
+    const float centered_hue = degrees(atan2(sqrt(3.0f) * (rgb.g - rgb.b), 2.0f * rgb.r - rgb.g - rgb.b));
+    const float weight = smoothstep(0.0f, 1.0f, 1.0f - abs(2.0f * centered_hue / RRT_RED_WIDTH));
+    return weight * weight;
 }
 
-float3 AcesDarkToDimSurround(float3 linear_cv)
+float3 AcesRrtOdtFit(float3 v)
 {
-    const float3 xyz = mul(AP1_TO_XYZ, linear_cv);
-    const float divisor = max(xyz.x + xyz.y + xyz.z, 1e-4f);
-    const float2 xy = xyz.xy / divisor;
-    const float y = pow(clamp(xyz.y, 0.0f, 65504.0f), 0.9811f);
-    const float m = y / max(xy.y, 1e-4f);
-    return mul(XYZ_TO_AP1, float3(xy.x * m, y, (1.0f - xy.x - xy.y) * m));
+    return (v * (v + 0.0245786f) - 0.000090537f) / (v * (0.983729f * v + 0.4329510f) + 0.238081f);
 }
 
-float3 AcesTonemap(float3 acescg_in)
+float3 TonemapAces(float3 acescg)
 {
-    float3 aces = mul(AP1_TO_AP0, acescg_in);
+    // RRT: Glow と、赤の補正。
+    float3 aces = mul(AP1_TO_AP0, acescg);
+    const float saturation = AcesSaturation(aces);
+    const float glow_gain = RRT_GLOW_GAIN * AcesSigmoidShaper((saturation - 0.4f) / 0.2f);
+    aces *= 1.0f + AcesGlowGain(AcesYc(aces), glow_gain, RRT_GLOW_MID);
+    aces.r += AcesRedWeight(aces) * saturation * (RRT_RED_PIVOT - aces.r) * (1.0f - RRT_RED_SCALE);
 
-    const float saturation = AcesRgbToSaturation(aces);
-    const float s = AcesSigmoidShaper((saturation - 0.4f) / 0.2f);
-    aces *= 1.0f + AcesGlowFwd(AcesRgbToYc(aces), 0.05f * s, 0.08f);
+    // RRT: AP1 に移して、彩度を少し下げる。負の値は、PostProcessing v1 と同じく、行列のあとで 0 に収める。
+    float3 rgb = max(mul(AP0_TO_AP1, aces), 0.0f);
+    rgb = lerp(dot(rgb, AP1_LUMA), rgb, RRT_SAT_FACTOR);
 
-    float hue_centered = AcesRgbToHue(aces);
-    hue_centered = hue_centered < -180.0f ? hue_centered + 360.0f : (hue_centered > 180.0f ? hue_centered - 360.0f : hue_centered);
-    float hue_weight = smoothstep(0.0f, 1.0f, 1.0f - abs(2.0f * hue_centered / 135.0f));
-    hue_weight *= hue_weight;
-    aces.r += hue_weight * saturation * (0.03f - aces.r) * (1.0f - 0.82f);
+    rgb = AcesRrtOdtFit(rgb);
 
-    float3 acescg = max(0.0f, mul(AP0_TO_AP1, aces));
-    acescg = lerp(dot(acescg, AP1_RGB_TO_Y).xxx, acescg, 0.96f);
-
-    const float a = 0.0245786f;
-    const float b = 0.000090537f;
-    const float c = 0.983729f;
-    const float d = 0.4329510f;
-    const float e = 0.238081f;
-    const float3 rgb_post = (acescg * (acescg + a) - b) / (acescg * (c * acescg + d) + e);
-
-    float3 linear_cv = AcesDarkToDimSurround(rgb_post);
-    linear_cv = lerp(dot(linear_cv, AP1_RGB_TO_Y).xxx, linear_cv, 0.93f);
-    return saturate(mul(XYZ_TO_REC709, mul(D60_TO_D65, mul(AP1_TO_XYZ, linear_cv))));
+    // ODT: 暗い部屋から薄暗い部屋への補正。色度を変えずに Y だけをべき乗するので、AP1 の値を同じ比で掛ければ済む。
+    const float luminance = dot(rgb, AP1_LUMA);
+    rgb *= luminance > 0.0f ? pow(max(luminance, 1e-10f), DIM_SURROUND_GAMMA - 1.0f) : 0.0f;
+    rgb = lerp(dot(rgb, AP1_LUMA), rgb, ODT_SAT_FACTOR);
+    return saturate(mul(AP1_TO_REC709, rgb));
 }
 
-// AgX（FR-PP-07、D-PP-08）。出典: Benjamin Wrensch「Minimal AgX Implementation」（iolite のブログ、2023 年 1 月）。
+// AgX。出典: Benjamin Wrensch「Minimal AgX Implementation」（iolite のブログ、2023-03-25、MIT License）。
 // Troy Sobotka の AgX（base の見た目）の曲線を、6 次の多項式で近似した式。OCIO も ACES 2.0 も使わない。
 // 入力は 0 以上の線形 Rec. 709、出力は線形 Rec. 709 の [0, 1]。
 static const float3x3 AGX_INSET = float3x3(0.842479062253094f, 0.0784335999999992f, 0.0792237451477643f,
@@ -180,11 +184,11 @@ float3 ApplyTonemap(int mode, float3 color)
 {
     if (mode == 1)
     {
-        return saturate(NeutralTonemap(color));
+        return saturate(TonemapNeutral(color));
     }
     if (mode == 2)
     {
-        return AcesTonemap(color);
+        return TonemapAces(color);
     }
     if (mode == 3)
     {
