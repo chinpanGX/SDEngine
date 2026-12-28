@@ -166,6 +166,7 @@ TEST_CASE("audio preview service: results match the shared samples")
     SDEngine::Asset::AssetRegistry registry;
     registry.Scan(root);
 
+    // 期待値は Tests/Data/Protocol/make_audio_clip_results.py で、音を作った式から計算した。
     std::ifstream expected_file(SDEngine::Tests::TestDataPath("Protocol/audio_clip_results.json"));
     REQUIRE(expected_file.is_open());
     const nlohmann::json expected = nlohmann::json::parse(expected_file);
