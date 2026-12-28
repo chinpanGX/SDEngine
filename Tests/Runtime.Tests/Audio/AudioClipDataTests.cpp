@@ -1,5 +1,7 @@
 #include "Audio/AudioFileTestSupport.h"
 
+#include <random>
+
 namespace
 {
     using namespace SDEngine::Tests::Audio;
@@ -27,117 +29,8 @@ namespace
                                       bytes.begin() + static_cast<std::ptrdiff_t>(bytes.size() * percent / 100));
     }
 
-    // Ogg のページの CRC。多項式 0x04C11DB7、ビットを逆順にしない、初めの値 0。
-    [[nodiscard]] uint32_t OggCrc(std::span<const std::byte> bytes)
-    {
-        uint32_t crc = 0;
-        for (const std::byte value : bytes)
-        {
-            crc ^= static_cast<uint32_t>(value) << 24;
-            for (uint32_t bit = 0; bit < 8; ++bit)
-            {
-                crc = (crc & 0x80000000u) != 0 ? (crc << 1) ^ 0x04C11DB7u : crc << 1;
-            }
-        }
-        return crc;
-    }
-
-    constexpr size_t OGG_HEADER_SIZE = 27;
-    constexpr size_t OGG_FLAGS_OFFSET = 5;
-    constexpr size_t OGG_CRC_OFFSET = 22;
-    constexpr size_t OGG_SEGMENT_COUNT_OFFSET = 26;
-    constexpr size_t OGG_MAX_SEGMENTS = 255;
-    constexpr size_t OGG_FULL_SEGMENT = 255;
-    // 見本の初めのページ（識別のヘッダ）の大きさ。
-    constexpr size_t OGG_FIRST_PAGE_SIZE = 58;
-    constexpr std::byte OGG_CONTINUED{0x01};
-
-    // header の 27 バイトを写して、1 ページを足す。CRC は、足したページに合わせて計算する。
-    void AppendOggPage(std::vector<std::byte>& file, std::span<const std::byte> header, std::byte flags,
-                       std::span<const std::byte> segments, std::span<const std::byte> body)
-    {
-        const size_t start = file.size();
-        file.insert(file.end(), header.begin(), header.begin() + OGG_HEADER_SIZE);
-        file[start + OGG_FLAGS_OFFSET] = flags;
-        file[start + OGG_SEGMENT_COUNT_OFFSET] = static_cast<std::byte>(segments.size());
-        WriteUint32(file, start + OGG_CRC_OFFSET, 0);
-        file.insert(file.end(), segments.begin(), segments.end());
-        file.insert(file.end(), body.begin(), body.end());
-        WriteUint32(file, start + OGG_CRC_OFFSET, OggCrc(std::span(file).subspan(start)));
-    }
-
-    // 見本の OGG の、コメントのパケットだけを入れ替える。どのページの CRC も正しい。
-    // 見本は、2 つ目のページに、コメントのパケットと設定のパケットが並ぶ。設定のパケットは、新しいページに分ける。
-    [[nodiscard]] std::vector<std::byte> ReplaceCommentPacket(std::span<const std::byte> sample,
-                                                              std::span<const std::byte> packet)
-    {
-        const std::span<const std::byte> page = sample.subspan(OGG_FIRST_PAGE_SIZE);
-        const size_t segment_count = static_cast<size_t>(page[OGG_SEGMENT_COUNT_OFFSET]);
-        const std::span<const std::byte> segments = page.subspan(OGG_HEADER_SIZE, segment_count);
-        size_t body_size = 0;
-        for (const std::byte segment : segments)
-        {
-            body_size += static_cast<size_t>(segment);
-        }
-        size_t old_segment_count = 0;
-        size_t old_packet_size = 0;
-        for (bool ended = false; !ended; ++old_segment_count)
-        {
-            const size_t segment_size = static_cast<size_t>(segments[old_segment_count]);
-            old_packet_size += segment_size;
-            ended = segment_size < OGG_FULL_SEGMENT;
-        }
-        const std::span<const std::byte> body = page.subspan(OGG_HEADER_SIZE + segment_count, body_size);
-
-        std::vector<std::byte> lacing(packet.size() / OGG_FULL_SEGMENT, std::byte{0xFF});
-        lacing.push_back(static_cast<std::byte>(packet.size() % OGG_FULL_SEGMENT));
-
-        std::vector<std::byte> file(sample.begin(), sample.begin() + OGG_FIRST_PAGE_SIZE);
-        size_t packet_offset = 0;
-        for (size_t first = 0; first < lacing.size(); first += OGG_MAX_SEGMENTS)
-        {
-            const std::span<const std::byte> page_segments =
-                std::span(lacing).subspan(first, std::min(OGG_MAX_SEGMENTS, lacing.size() - first));
-            size_t page_size = 0;
-            for (const std::byte segment : page_segments)
-            {
-                page_size += static_cast<size_t>(segment);
-            }
-            AppendOggPage(file, page, first == 0 ? std::byte{0} : OGG_CONTINUED, page_segments,
-                          packet.subspan(packet_offset, page_size));
-            packet_offset += page_size;
-        }
-        AppendOggPage(file, page, std::byte{0}, segments.subspan(old_segment_count), body.subspan(old_packet_size));
-        const std::span<const std::byte> rest = page.subspan(OGG_HEADER_SIZE + segment_count + body_size);
-        file.insert(file.end(), rest.begin(), rest.end());
-        return file;
-    }
-
-    void AppendUint32(std::vector<std::byte>& bytes, uint32_t value)
-    {
-        bytes.resize(bytes.size() + 4);
-        WriteUint32(bytes, bytes.size() - 4, value);
-    }
-
-    void AppendFill(std::vector<std::byte>& bytes, size_t count)
-    {
-        bytes.insert(bytes.end(), count, std::byte{'a'});
-    }
-
-    // コメントのパケットの頭。種類の 1 バイトと "vorbis"。
-    [[nodiscard]] std::vector<std::byte> MakeCommentPacketHead()
-    {
-        std::vector<std::byte> packet{std::byte{0x03}};
-        for (const char value : std::string_view("vorbis"))
-        {
-            packet.push_back(static_cast<std::byte>(value));
-        }
-        return packet;
-    }
-
     // 1 ページに入らない長さ。
     constexpr uint32_t LONG_COMMENT_SIZE = 70000;
-    constexpr std::byte VORBIS_FRAMING{0x01};
 
     // 0.2〜0.8 秒の、1 つのチャンネルの最大値。
     [[nodiscard]] float PeakInMiddle(const AudioClipData& clip, uint32_t channel)
@@ -320,7 +213,6 @@ namespace
                   AudioClipError::InvalidFormat);
         }
 
-        // 正の長さで、パケットの残りを少しだけ超える。確保に失敗しないので、外部のライブラリだけでは読み込みが通る。
         SUBCASE("a comment length a little longer than the rest of the packet")
         {
             AppendUint32(packet, 4);
@@ -355,8 +247,81 @@ namespace
             AppendUint32(packet, 5);
             AppendFill(packet, 5);
             packet.push_back(VORBIS_FRAMING);
-            CHECK(LoadError(ReplaceCommentPacket(sample, packet), AudioFileFormat::Vorbis) ==
-                  AudioClipError::InvalidFormat);
+            const auto clip = LoadClip(ReplaceCommentPacket(sample, packet), AudioFileFormat::Vorbis);
+            REQUIRE(clip->GetFrameCount() == expected->GetFrameCount());
+            CHECK(MaxDifference(clip->GetSamples(), expected->GetSamples()) == 0.0f);
+        }
+    }
+
+    TEST_CASE("audio clip: a chained OGG file is refused")
+    {
+        // つないだファイルは、途中でチャンネル数が変わる。
+        CHECK(LoadError(MakeChainedOgg(ReadAudioSample("sine440_stereo.ogg"), ReadAudioSample("sine440_mono.ogg")),
+                        AudioFileFormat::Vorbis) == AudioClipError::InvalidFormat);
+    }
+
+    TEST_CASE("audio clip: damaged OGG packets do not crash")
+    {
+        // 見本は 3 ページ。2 ページ目はコメントのパケットと設定のパケット、3 ページ目は音のパケットだけ。
+        constexpr size_t COMMENT_PACKET_SIZE = 48;
+        // 種類の 1 バイトと "vorbis"。ここを変えると、中を読む前に断られる。
+        constexpr size_t PACKET_HEAD_SIZE = 7;
+        constexpr uint32_t SEED_COUNT = 300;
+        constexpr uint32_t SETUP_SEED_COUNT = 150;
+        const std::vector<std::byte> samples[] = {ReadAudioSample("sine440_mono.ogg"),
+                                                  ReadAudioSample("sine440_stereo.ogg")};
+
+        // CRC の計算を誤ると、どれもページの検査で断られ、波形に直す所を通らずに通ってしまう。
+        for (const std::vector<std::byte>& sample : samples)
+        {
+            std::vector<std::byte> copy = sample;
+            const size_t third_page = OGG_FIRST_PAGE_SIZE + RewriteOggPageCrc(copy, OGG_FIRST_PAGE_SIZE);
+            REQUIRE(third_page + RewriteOggPageCrc(copy, third_page) == copy.size());
+            REQUIRE(copy == sample);
+            REQUIRE(OggPageBodySize(sample, OGG_FIRST_PAGE_SIZE) > COMMENT_PACKET_SIZE + PACKET_HEAD_SIZE);
+        }
+
+        for (uint32_t seed = 1; seed <= SEED_COUNT; ++seed)
+        {
+            CAPTURE(seed);
+            std::vector<std::byte> bytes = samples[seed % 2 == 1 ? 0 : 1];
+            const bool is_setup = seed <= SETUP_SEED_COUNT;
+            const size_t page =
+                is_setup ? OGG_FIRST_PAGE_SIZE : OGG_FIRST_PAGE_SIZE + RewriteOggPageCrc(bytes, OGG_FIRST_PAGE_SIZE);
+            const size_t skipped = is_setup ? COMMENT_PACKET_SIZE + PACKET_HEAD_SIZE : 0;
+            const size_t range_offset = OggPageBodyOffset(bytes, page) + skipped;
+            const size_t range_size = OggPageBodySize(bytes, page) - skipped;
+
+            // std::uniform_int_distribution は、実装によって値が変わるので使わない。
+            std::mt19937 random(seed);
+            const size_t count = 1 + random() % 8;
+            std::vector<size_t> positions;
+            while (positions.size() < count)
+            {
+                const size_t position = random() % range_size;
+                if (std::ranges::find(positions, position) == positions.end())
+                {
+                    positions.push_back(position);
+                }
+            }
+            for (const size_t position : positions)
+            {
+                bytes[range_offset + position] ^= static_cast<std::byte>(1 + random() % 255);
+            }
+            RewriteOggPageCrc(bytes, page);
+
+            const auto clip =
+                AudioClipData::Load(std::move(bytes), AudioClipLoadDesc{.format = AudioFileFormat::Vorbis});
+            if (clip.has_value())
+            {
+                CHECK((*clip)->GetFrameCount() > 0);
+            }
+            else
+            {
+                const bool is_expected_error =
+                    clip.error() == AudioClipError::InvalidFormat || clip.error() == AudioClipError::Truncated;
+                CHECK(is_expected_error);
+            }
         }
     }
 

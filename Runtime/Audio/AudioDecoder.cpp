@@ -3,6 +3,8 @@
 
 #include <miniaudio.h>
 
+#include "Audio/VorbisReader.h"
+
 namespace SDEngine::Audio
 {
     namespace
@@ -25,12 +27,31 @@ namespace SDEngine::Audio
             }
             return ma_encoding_format_unknown;
         }
+
+        // 今の位置から count フレームを読んで捨てる。終わりに当たったら偽。
+        [[nodiscard]] bool SkipFrames(AudioDecoder& decoder, uint64_t count) noexcept
+        {
+            std::array<float, SKIP_CHUNK_FRAMES * 2> discarded{};
+            uint64_t remaining = count;
+            while (remaining != 0)
+            {
+                const uint64_t chunk = std::min(remaining, SKIP_CHUNK_FRAMES);
+                if (decoder.Read(std::span(discarded).first(chunk * decoder.GetChannelCount())) != chunk)
+                {
+                    return false;
+                }
+                remaining -= chunk;
+            }
+            return true;
+        }
     }
 
     struct AudioDecoder::Implementation
     {
         ma_decoder decoder{};
         bool is_open = false;
+        // OGG のときだけ持つ。このときは、decoder を使わない。
+        std::unique_ptr<VorbisReader> vorbis;
 
         ~Implementation()
         {
@@ -50,6 +71,24 @@ namespace SDEngine::Audio
         std::unique_ptr<AudioDecoder> result(new AudioDecoder());
         result->implementation = std::make_unique<Implementation>();
         result->format = format;
+
+        if (format == AudioFileFormat::Vorbis)
+        {
+            auto vorbis = VorbisReader::Open(bytes);
+            if (!vorbis)
+            {
+                return std::unexpected(vorbis.error());
+            }
+            if ((*vorbis)->GetChannelCount() > 2)
+            {
+                return std::unexpected(AudioClipError::TooManyChannels);
+            }
+            result->channel_count = (*vorbis)->GetChannelCount();
+            result->sample_rate = (*vorbis)->GetSampleRate();
+            result->written_frame_count = (*vorbis)->GetFrameCount();
+            result->implementation->vorbis = std::move(*vorbis);
+            return result;
+        }
 
         // チャンネル数と周波数は、ファイルのまま受け取る。周波数は、鳴らすときに直す。
         ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 0, 0);
@@ -103,6 +142,10 @@ namespace SDEngine::Audio
 
     uint64_t AudioDecoder::Read(std::span<float> interleaved) noexcept
     {
+        if (this->implementation->vorbis)
+        {
+            return this->implementation->vorbis->Read(interleaved);
+        }
         ma_uint64 frames_read = 0;
         // 終わりでは MA_AT_END が返る。読めた数だけを見る。
         static_cast<void>(ma_decoder_read_pcm_frames(&this->implementation->decoder, interleaved.data(),
@@ -112,6 +155,16 @@ namespace SDEngine::Audio
 
     bool AudioDecoder::Seek(uint64_t frame) noexcept
     {
+        if (VorbisReader* vorbis = this->implementation->vorbis.get())
+        {
+            // 後ろへは、初めから読み直す。前へは、足りない分を読んで捨てる。
+            if (frame < vorbis->GetPosition() && !vorbis->Rewind())
+            {
+                return false;
+            }
+            return SkipFrames(*this, frame - vorbis->GetPosition());
+        }
+
         ma_decoder& decoder = this->implementation->decoder;
         if (this->format != AudioFileFormat::Flac || this->written_frame_count != 0)
         {
@@ -119,23 +172,6 @@ namespace SDEngine::Audio
         }
 
         // 長さの書いていない FLAC では、位置が長さ（0）に切り詰められる。先頭から読んで捨てて、正しい位置に移す。
-        if (ma_decoder_seek_to_pcm_frame(&decoder, 0) != MA_SUCCESS)
-        {
-            return false;
-        }
-        std::array<float, SKIP_CHUNK_FRAMES * 2> discarded{};
-        uint64_t remaining = frame;
-        while (remaining != 0)
-        {
-            const uint64_t chunk = std::min(remaining, SKIP_CHUNK_FRAMES);
-            ma_uint64 frames_read = 0;
-            static_cast<void>(ma_decoder_read_pcm_frames(&decoder, discarded.data(), chunk, &frames_read));
-            if (frames_read != chunk)
-            {
-                return false;
-            }
-            remaining -= chunk;
-        }
-        return true;
+        return ma_decoder_seek_to_pcm_frame(&decoder, 0) == MA_SUCCESS && SkipFrames(*this, frame);
     }
 }
