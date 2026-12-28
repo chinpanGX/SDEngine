@@ -8,7 +8,20 @@
 
 namespace SDEngine::Asset
 {
-    using namespace MaterialYaml;
+    using MaterialYaml::COLORS_PREFIX;
+    using MaterialYaml::ExtractBody;
+    using MaterialYaml::Fail;
+    using MaterialYaml::FLOATS_PREFIX;
+    using MaterialYaml::GetChild;
+    using MaterialYaml::ParsePatchColor;
+    using MaterialYaml::ParsePatchTexture;
+    using MaterialYaml::ReadAssetRef;
+    using MaterialYaml::ReadColor;
+    using MaterialYaml::ReadFile;
+    using MaterialYaml::ReadFloat;
+    using MaterialYaml::ReadTexture;
+    using MaterialYaml::TEXTURES_PREFIX;
+    using MaterialYaml::ToSubstr;
 
     namespace
     {
