@@ -320,6 +320,21 @@ namespace
                   AudioClipError::InvalidFormat);
         }
 
+        // 正の長さで、パケットの残りを少しだけ超える。確保に失敗しないので、外部のライブラリだけでは読み込みが通る。
+        SUBCASE("a comment length a little longer than the rest of the packet")
+        {
+            AppendUint32(packet, 4);
+            AppendFill(packet, 4);
+            AppendUint32(packet, 2);
+            AppendUint32(packet, 5);
+            AppendFill(packet, 5);
+            AppendUint32(packet, 64);
+            AppendFill(packet, 4);
+            packet.push_back(VORBIS_FRAMING);
+            CHECK(LoadError(ReplaceCommentPacket(sample, packet), AudioFileFormat::Vorbis) ==
+                  AudioClipError::InvalidFormat);
+        }
+
         SUBCASE("a vendor length longer than the packet")
         {
             AppendUint32(packet, 64);
