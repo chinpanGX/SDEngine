@@ -16,6 +16,7 @@ namespace SDEngine::RenderPipeline
 {
     struct TemporalHistory;
     struct UiDrawList;
+    class ParticleMaterialCache;
 
     // 1 つのビューの描画の入力（Scene View、Game View、ヘッドレスで同じ形）。
     struct RenderView
@@ -60,6 +61,9 @@ namespace SDEngine::RenderPipeline
         // ui の px からクリップ空間への行列。nullptr なら、画面にそのまま重ねる。Scene View は、板の行列を渡す。
         // 持ち主は呼ぶ側で、Render の呼び出しのあいだだけ生かせばよい（登録のときに写す）。
         const Matrix4x4* ui_pixel_to_clip = nullptr;
+        // 粒の材質の表。nullptr なら、このビューに粒を描かない。持ち主は呼ぶ側で、Render の呼び出しのあいだだけ
+        // 生かせばよい（登録のときに引く）。
+        ParticleMaterialCache* particle_materials = nullptr;
 
         [[nodiscard]] bool IsUpscaling() const noexcept
         {

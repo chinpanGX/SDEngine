@@ -219,6 +219,8 @@
     <ClCompile Include="LitMaterial.cpp" />
     <ClCompile Include="MaterialCache.cpp" />
     <ClCompile Include="Particles\ParticleMaterialCache.cpp" />
+    <ClCompile Include="Particles\ParticleRenderer.cpp" />
+    <ClCompile Include="Particles\ParticleSort.cpp" />
     <ClCompile Include="UI\UiClipping.cpp" />
     <ClCompile Include="UI\UiGeometry.cpp" />
     <ClCompile Include="UI\UiRenderer.cpp" />
@@ -279,7 +281,10 @@
     <ClInclude Include="LitMaterial.h" />
     <ClInclude Include="MaterialCache.h" />
     <ClInclude Include="Particles\ParticleMaterial.h" />
+    <ClInclude Include="Particles\ParticleDraw.h" />
     <ClInclude Include="Particles\ParticleMaterialCache.h" />
+    <ClInclude Include="Particles\ParticleRenderer.h" />
+    <ClInclude Include="Particles\ParticleSort.h" />
     <ClInclude Include="UI\UiDrawList.h" />
     <ClInclude Include="UI\UiClipping.h" />
     <ClInclude Include="UI\UiGeometry.h" />

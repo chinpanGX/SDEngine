@@ -28,6 +28,7 @@
 #include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderGraph/TransientResourcePool.h"
+#include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -36,13 +37,16 @@
 #include "RenderHardwareInterface/RaytracingSupport.h"
 #include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/Readback.h"
+#include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/Samplers.h"
+#include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/DeferredRenderer.h"
 #include "RenderPipeline/Debug/DrawMode.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/Particles/ParticleMaterialCache.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
@@ -110,6 +114,14 @@ namespace SDEngine::Tests
         FloatImage screen_space_reflection;
     };
 
+    // RenderViews に渡すビュー 1 つ。
+    struct FixtureView
+    {
+        RenderPipeline::Camera camera;
+        uint32_t width = 0;
+        uint32_t height = 0;
+    };
+
     // 後ろのものが前のものを使うので、この順に宣言し、逆順に壊す。
     class DeferredFixture
     {
@@ -142,6 +154,8 @@ namespace SDEngine::Tests
                 RenderPipeline::MaterialCache::Create(*this->textures, this->registry, data_directory);
             REQUIRE(created_materials.has_value());
             this->materials = std::move(*created_materials);
+            this->particle_materials = std::make_unique<RenderPipeline::ParticleMaterialCache>(
+                *this->materials, this->registry, data_directory);
             auto created_renderer = RenderPipeline::DeferredRenderer::Create(*this->device, *this->heap, *this->frames,
                                                                              Rhi::Format::Rgba8Unorm);
             REQUIRE(created_renderer.has_value());
@@ -378,42 +392,10 @@ namespace SDEngine::Tests
         {
             namespace Rhi = RenderHardwareInterface;
             REQUIRE(this->frames->BeginFrame().has_value());
-            this->textures->Collect();
-            this->models->Collect();
-            if (!this->builtin_model)
-            {
-                Asset::ModelData source = Asset::BuiltinAssets::CreateModelData();
-                for (const Asset::MeshPrimitive& primitive : this->extra_meshes)
-                {
-                    source.meshes.emplace_back().primitives.push_back(primitive);
-                }
-                auto uploaded = this->models->Upload(source);
-                REQUIRE(uploaded.has_value());
-                this->builtin_model = std::move(*uploaded);
-            }
-            for (const RenderPipeline::MToonMaterialGpu& toon : this->pending_toon_materials)
-            {
-                RenderPipeline::MToonMaterialGpu& added = this->builtin_model->mtoon_materials.emplace_back(toon);
-                // テクスチャの欄は、すべて白の内蔵テクスチャを指す。
-                const uint32_t white_index = this->materials->GetWhiteTextureIndex();
-                for (RenderPipeline::MToonTextureGpu* texture :
-                     {&added.base_texture, &added.shade_multiply_texture, &added.shading_shift_texture,
-                      &added.emissive_texture, &added.matcap_texture, &added.rim_multiply_texture,
-                      &added.normal_texture, &added.outline_width_texture})
-                {
-                    texture->index = white_index;
-                }
-            }
-            this->pending_toon_materials.clear();
-            Rhi::CommandList& commands = this->frames->GetCommandList();
+            Rhi::CommandList& commands = this->PrepareFrame(scene);
             // 作ったままの描画先は、使う前にクリアで中身を決める（D3D12 の約束。Debug Layer のエラーになる）。
             commands.ClearRenderTarget(*this->output, {0.0f, 0.0f, 0.0f, 1.0f});
             const RenderPipeline::GpuModel* model_pointer = &*this->builtin_model;
-            REQUIRE(this->renderer
-                        ->CaptureReflectionProbes(commands, scene,
-                                                  std::span<const RenderPipeline::GpuModel>(model_pointer, 1),
-                                                  *this->materials)
-                        .has_value());
             this->graph.Reset();
             const RenderGraph::TextureHandle output_handle =
                 this->graph.ImportTexture("Output", {.width = this->width,
@@ -429,6 +411,7 @@ namespace SDEngine::Tests
             view.debug_view_mode = debug_view_mode;
             view.skip_render_features = this->skip_render_features;
             view.temporal_history = &this->temporal_history;
+            view.particle_materials = this->use_particle_materials ? this->particle_materials.get() : nullptr;
             this->renderer->Render(this->graph, scene, view,
                                    std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials,
                                    output_handle, this->volume_stack, this->view_state);
@@ -495,6 +478,7 @@ namespace SDEngine::Tests
                 commands.CopyDepthPixelToReadback(*this->depth, probe_x, probe_y, **created);
                 depth_readbacks.push_back(std::move(*created));
             }
+            this->draw_count = commands.GetDrawCount();
             REQUIRE(this->frames->EndFrame().has_value());
             REQUIRE(this->frames->WaitIdle().has_value());
 
@@ -567,6 +551,155 @@ namespace SDEngine::Tests
             return frame;
         }
 
+        // scene を、1 フレームの中で、views の順に描く。戻り値は views と同じ順で、入れるのは scene_color だけ。
+        // 本番と同じく、ビューごとにグラフの実行を終えてから、次のビューへ進む。
+        [[nodiscard]] std::vector<DeferredFrame> RenderViews(const RenderPipeline::RenderScene& scene,
+                                                             std::span<const FixtureView> views)
+        {
+            namespace Rhi = RenderHardwareInterface;
+            struct ViewResources
+            {
+                RenderGraph::RenderGraph graph;
+                std::unique_ptr<RenderGraph::TransientResourcePool> pool;
+                Rhi::GpuMarkers markers;
+                std::unique_ptr<Rhi::Texture> output;
+                std::unique_ptr<Rhi::Texture> depth;
+                std::unique_ptr<Rhi::ReadbackBuffer> color_readback;
+                std::unique_ptr<RenderPipeline::ViewRenderState> state;
+            };
+            // GPU が使い終わるまで生かす（WaitIdle のあとに放す）。
+            std::vector<std::unique_ptr<ViewResources>> resources;
+            REQUIRE(this->frames->BeginFrame().has_value());
+            Rhi::CommandList& commands = this->PrepareFrame(scene);
+            const RenderPipeline::GpuModel* model_pointer = &*this->builtin_model;
+            REQUIRE(this->timer->BeginFrame(commands).has_value());
+            for (size_t index = 0; index < views.size(); ++index)
+            {
+                const FixtureView& fixture_view = views[index];
+                ViewResources& r = *resources.emplace_back(std::make_unique<ViewResources>());
+                constexpr std::array<float, 4> CLEAR = {0.0f, 0.0f, 0.0f, 1.0f};
+                auto created_output = Rhi::Texture::CreateRenderTarget(
+                    *this->device, fixture_view.width, fixture_view.height, Rhi::Format::Rgba8Unorm, CLEAR);
+                REQUIRE(created_output.has_value());
+                r.output = std::move(*created_output);
+                auto created_depth =
+                    Rhi::Texture::CreateDepthStencil(*this->device, fixture_view.width, fixture_view.height);
+                REQUIRE(created_depth.has_value());
+                r.depth = std::move(*created_depth);
+                auto created_pool = RenderGraph::TransientResourcePool::Create(*this->device, *this->heap);
+                REQUIRE(created_pool.has_value());
+                r.pool = std::move(*created_pool);
+                auto created_readback = Rhi::ReadbackBuffer::Create(*this->device, fixture_view.width,
+                                                                    fixture_view.height, Rhi::Format::Rgba16Float);
+                REQUIRE(created_readback.has_value());
+                r.color_readback = std::move(*created_readback);
+                if (index > 0)
+                {
+                    r.state = this->CreateViewRenderState();
+                }
+                commands.ClearRenderTarget(*r.output, {0.0f, 0.0f, 0.0f, 1.0f});
+                const RenderGraph::TextureHandle output_handle =
+                    r.graph.ImportTexture("Output", {.width = fixture_view.width,
+                                                     .height = fixture_view.height,
+                                                     .format = Rhi::Format::Rgba8Unorm,
+                                                     .initial_state = Rhi::ResourceState::RenderTarget,
+                                                     .final_state = Rhi::ResourceState::RenderTarget});
+                r.graph.SetImportedTexture(output_handle, *r.output);
+                RenderPipeline::RenderView view =
+                    RenderPipeline::MakeRenderView(scene, fixture_view.width, fixture_view.height, r.depth.get());
+                view.camera = fixture_view.camera;
+                view.previous_camera.reset();
+                view.skip_render_features = this->skip_render_features;
+                view.particle_materials = this->use_particle_materials ? this->particle_materials.get() : nullptr;
+                this->renderer->Render(
+                    r.graph, scene, view, std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials,
+                    output_handle, this->volume_stack, index == 0 ? this->view_state : r.state.get());
+                const RenderGraph::TextureHandle scene_color = this->renderer->GetSceneColor();
+                REQUIRE(scene_color.IsValid());
+                AddReadbackPass(r.graph, "Readback Scene Color", scene_color, *r.color_readback);
+                r.graph.Compile();
+                r.markers.ClearRecords();
+                REQUIRE(r.graph.Execute(*r.pool, commands, r.markers, *this->timer).has_value());
+            }
+            this->timer->EndFrame(commands);
+            this->draw_count = commands.GetDrawCount();
+            REQUIRE(this->frames->EndFrame().has_value());
+            REQUIRE(this->frames->WaitIdle().has_value());
+            std::vector<DeferredFrame> result(views.size());
+            for (size_t index = 0; index < views.size(); ++index)
+            {
+                result[index].scene_color =
+                    ReadHalfImage(*resources[index]->color_readback, 4, views[index].width, views[index].height);
+            }
+            return result;
+        }
+
+        // 直近の Render か RenderViews の 1 フレームで、フレームのコマンドリストが Draw を呼んだ回数。
+        [[nodiscard]] uint32_t GetDrawCount() const noexcept
+        {
+            return this->draw_count;
+        }
+
+        // 直近の Render の空気遠近の LUT を引く。入力は画面の UV（x、y）と距離（z。km）。戻り値は RGB が散乱光、
+        // A が透過。
+        [[nodiscard]] std::vector<Float4> ReadAerialPerspective(std::span<const Float3> samples)
+        {
+            namespace Rhi = RenderHardwareInterface;
+            auto root = Rhi::RootSignature::Create(*this->device);
+            REQUIRE(root.has_value());
+            const auto directory = Rhi::GetShaderDirectory();
+            REQUIRE(directory.has_value());
+            Rhi::ShaderCompiler compiler;
+            const auto shader =
+                compiler.Compile(*directory / "AerialPerspectiveReadback.hlsl", "CSMain", Rhi::ShaderStage::Compute);
+            if (!shader)
+            {
+                FAIL(shader.error().message);
+            }
+            const auto pipeline = Rhi::ComputePipelineState::Create(*this->device, **root, *shader);
+            REQUIRE(pipeline.has_value());
+            std::vector<std::array<float, 4>> inputs;
+            for (const Float3& sample : samples)
+            {
+                inputs.push_back({sample.x, sample.y, sample.z, 0.0f});
+            }
+            const uint32_t count = static_cast<uint32_t>(inputs.size());
+            const uint64_t bytes = uint64_t{count} * 16;
+            const auto input_buffer = Rhi::Buffer::Create(
+                *this->device, {.size_bytes = bytes, .heap = Rhi::BufferHeap::Upload, .stride = 16});
+            REQUIRE(input_buffer.has_value());
+            std::memcpy((*input_buffer)->Map().data(), inputs.data(), bytes);
+            REQUIRE((*input_buffer)->CreateSrv(*this->heap).has_value());
+            const auto output_buffer = Rhi::Buffer::Create(
+                *this->device,
+                {.size_bytes = bytes, .heap = Rhi::BufferHeap::Default, .stride = 16, .allow_unordered_access = true});
+            REQUIRE(output_buffer.has_value());
+            REQUIRE((*output_buffer)->CreateUav(*this->heap).has_value());
+            const auto readback = Rhi::ReadbackBuffer::CreateForBuffer(*this->device, bytes);
+            REQUIRE(readback.has_value());
+            auto list = Rhi::CommandList::Create(*this->device);
+            REQUIRE(list.has_value());
+            REQUIRE((*list)->Begin().has_value());
+            (*list)->SetDescriptorHeaps(*this->heap);
+            (*list)->SetComputePipeline(**root, **pipeline);
+            std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> constants = {};
+            constants[0] = (*input_buffer)->GetSrvIndex();
+            constants[1] = (*output_buffer)->GetUavIndex();
+            constants[2] = this->renderer->GetAerialPerspectiveLut().GetUavIndex();
+            constants[3] = count;
+            (*list)->SetComputeRootConstants(constants);
+            (*list)->Dispatch((count + 63) / 64, 1, 1);
+            (*list)->CopyBufferToReadback(**output_buffer, **readback);
+            REQUIRE((*list)->End().has_value());
+            REQUIRE(this->device->ExecuteAndWait(**list).has_value());
+            const auto data = (*readback)->Read();
+            REQUIRE(data.has_value());
+            REQUIRE(data->size() == bytes);
+            std::vector<Float4> result(count);
+            std::memcpy(result.data(), data->data(), bytes);
+            return result;
+        }
+
         // 直近の Render で実行した（カリングされなかった）パスの名前（登録した順）。
         [[nodiscard]] const std::vector<std::string>& GetExecutedPassNames() const noexcept
         {
@@ -590,6 +723,12 @@ namespace SDEngine::Tests
             return this->register_allocations;
         }
 
+        // Lit の材質の値を、テストの中で書き換えるために渡す。
+        [[nodiscard]] RenderPipeline::MaterialCache& GetMaterials() noexcept
+        {
+            return *this->materials;
+        }
+
         [[nodiscard]] uint32_t GetWidth() const noexcept
         {
             return this->width;
@@ -600,11 +739,59 @@ namespace SDEngine::Tests
         }
 
       private:
+        // モデルを送り、Reflection Probe を撮る。BeginFrame のあとに呼ぶ。Render と RenderViews が使う。
+        RenderHardwareInterface::CommandList& PrepareFrame(const RenderPipeline::RenderScene& scene)
+        {
+            namespace Rhi = RenderHardwareInterface;
+            this->textures->Collect();
+            this->models->Collect();
+            if (!this->builtin_model)
+            {
+                Asset::ModelData source = Asset::BuiltinAssets::CreateModelData();
+                for (const Asset::MeshPrimitive& primitive : this->extra_meshes)
+                {
+                    source.meshes.emplace_back().primitives.push_back(primitive);
+                }
+                auto uploaded = this->models->Upload(source);
+                REQUIRE(uploaded.has_value());
+                this->builtin_model = std::move(*uploaded);
+            }
+            for (const RenderPipeline::MToonMaterialGpu& toon : this->pending_toon_materials)
+            {
+                RenderPipeline::MToonMaterialGpu& added = this->builtin_model->mtoon_materials.emplace_back(toon);
+                // テクスチャの欄は、すべて白の内蔵テクスチャを指す。
+                const uint32_t white_index = this->materials->GetWhiteTextureIndex();
+                for (RenderPipeline::MToonTextureGpu* texture :
+                     {&added.base_texture, &added.shade_multiply_texture, &added.shading_shift_texture,
+                      &added.emissive_texture, &added.matcap_texture, &added.rim_multiply_texture,
+                      &added.normal_texture, &added.outline_width_texture})
+                {
+                    texture->index = white_index;
+                }
+            }
+            this->pending_toon_materials.clear();
+            Rhi::CommandList& commands = this->frames->GetCommandList();
+            const RenderPipeline::GpuModel* model_pointer = &*this->builtin_model;
+            REQUIRE(this->renderer
+                        ->CaptureReflectionProbes(commands, scene,
+                                                  std::span<const RenderPipeline::GpuModel>(model_pointer, 1),
+                                                  *this->materials)
+                        .has_value());
+            return commands;
+        }
+
         void AddReadbackPass(std::string_view name, RenderGraph::TextureHandle handle,
                              const RenderHardwareInterface::ReadbackBuffer& readback)
         {
+            AddReadbackPass(this->graph, name, handle, readback);
+        }
+
+        static void AddReadbackPass(RenderGraph::RenderGraph& target_graph, std::string_view name,
+                                    RenderGraph::TextureHandle handle,
+                                    const RenderHardwareInterface::ReadbackBuffer& readback)
+        {
             const RenderHardwareInterface::ReadbackBuffer* target = &readback;
-            this->graph.AddPass(
+            target_graph.AddPass(
                 name,
                 [handle](RenderGraph::RenderGraphBuilder& builder) {
                     builder.Read(handle, RenderGraph::Access::CopySource);
@@ -636,13 +823,19 @@ namespace SDEngine::Tests
         [[nodiscard]] FloatImage ReadHalfImage(const RenderHardwareInterface::ReadbackBuffer& readback,
                                                uint32_t channels) const
         {
+            return ReadHalfImage(readback, channels, this->width, this->height);
+        }
+
+        [[nodiscard]] static FloatImage ReadHalfImage(const RenderHardwareInterface::ReadbackBuffer& readback,
+                                                      uint32_t channels, uint32_t image_width, uint32_t image_height)
+        {
             auto bytes = readback.Read();
             REQUIRE(bytes.has_value());
             FloatImage image;
-            image.width = this->width;
-            image.height = this->height;
+            image.width = image_width;
+            image.height = image_height;
             image.channels = channels;
-            const size_t count = static_cast<size_t>(this->width) * this->height * channels;
+            const size_t count = static_cast<size_t>(image_width) * image_height * channels;
             REQUIRE(bytes->size() == count * 2);
             image.values.resize(count);
             for (size_t index = 0; index < count; ++index)
@@ -657,6 +850,7 @@ namespace SDEngine::Tests
         uint32_t width = 0;
         uint32_t height = 0;
         uint64_t register_allocations = 0;
+        uint32_t draw_count = 0;
         std::unique_ptr<RenderHardwareInterface::Device> device;
         std::unique_ptr<RenderHardwareInterface::DescriptorHeap> heap;
         std::unique_ptr<RenderHardwareInterface::FrameResources> frames;
@@ -664,6 +858,14 @@ namespace SDEngine::Tests
         std::unique_ptr<RenderPipeline::ModelUploader> models;
         Asset::AssetRegistry registry;
         std::unique_ptr<RenderPipeline::MaterialCache> materials;
+
+      public:
+        // 粒の材質。materials と registry を使うので、そのあとに宣言して先に壊す。
+        std::unique_ptr<RenderPipeline::ParticleMaterialCache> particle_materials;
+        // false なら、メインのビューの RenderView::particle_materials を nullptr にする。
+        bool use_particle_materials = true;
+
+      private:
         std::unique_ptr<RenderPipeline::DeferredRenderer> renderer;
         std::unique_ptr<RenderHardwareInterface::Texture> output;
         std::unique_ptr<RenderHardwareInterface::Texture> depth;

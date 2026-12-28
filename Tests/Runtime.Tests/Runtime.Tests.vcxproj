@@ -462,6 +462,9 @@
     <ClCompile Include="RenderPipeline\UiGeometryTests.cpp" />
     <ClCompile Include="RenderPipeline\UiRendererTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleMaterialTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleRendererBlendTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleRendererTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleSortTests.cpp" />
     <ClCompile Include="Runtime\MaterialEditsTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\App\MaterialEdits.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
@@ -556,6 +559,7 @@
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\ColliderGizmoExtractTests.cpp" />
+    <ClCompile Include="Runtime\ParticleExtractTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
     <ClCompile Include="Runtime\UiExtractTests.cpp" />
     <ClCompile Include="Runtime\UiTextCacheTests.cpp" />
@@ -578,6 +582,9 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\ColliderGizmoExtract.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\ParticleExtract.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">
