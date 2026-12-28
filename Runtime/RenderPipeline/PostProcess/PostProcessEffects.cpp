@@ -3,6 +3,7 @@
 #include "RenderPipeline/PostProcess/PostProcessEffects.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 #include "RenderPipeline/PostProcess/Overrides/Bloom.h"
@@ -18,8 +19,8 @@ namespace SDEngine::RenderPipeline
     BloomPlan MakeBloomPlan(const VolumeStack& stack, uint32_t width, uint32_t height)
     {
         BloomPlan plan;
-        // Bloom が効いていなくても、Screen Space Lens Flare が効くなら、その元として段を作る
-        // （URP 17.7.0 の Runtime/PostProcess.cs の bloomRequiredByFlares）。
+        // Screen Space Lens Flare は Bloom の段を読んで描く。そのため、Bloom が効いていなくても、
+        // フレアが効くなら段を作る。
         if (!stack.IsActive<Bloom>() && !stack.IsActive<ScreenSpaceLensFlare>())
         {
             return plan;
@@ -28,9 +29,11 @@ namespace SDEngine::RenderPipeline
         const uint32_t shift = bloom.downscale.value == BloomDownscaleMode::Quarter ? 2 : 1;
         plan.base_width = std::max(width >> shift, 1u);
         plan.base_height = std::max(height >> shift, 1u);
-        // URP と同じ: 長い辺の log2 から 1 を引いた段の数を、Max Iterations で止める。
-        const float longest = static_cast<float>(std::max(plan.base_width, plan.base_height));
-        const int iterations = static_cast<int>(std::floor(std::log2(longest) - 1.0f));
+        // 段は 1 つごとに半分になる。いちばん小さい段の長い辺が 4 から 7 画素になる数で止める。それより小さい段は、
+        // 画面の全体にほぼ一様に乗るだけで、ぼけの形に効かない。数は、長い辺の 2 進の桁数から 2 を引いたもの
+        // （log2 の切り捨てから 1 を引いた値と同じ）。段の数と寸法は、Unity の Bloom と同じになるように決めた。
+        const uint32_t longest = std::max(plan.base_width, plan.base_height);
+        const int iterations = static_cast<int>(std::bit_width(longest)) - 2;
         const int max_iterations = static_cast<int>(std::lround(bloom.max_iterations.value));
         plan.levels = static_cast<uint32_t>(std::clamp(iterations, 1, std::max(max_iterations, 1)));
         plan.threshold = bloom.threshold.value;
@@ -57,15 +60,15 @@ namespace SDEngine::RenderPipeline
         if (stack.IsActive<ChromaticAberration>())
         {
             constants.flags |= UBER_FLAG_CHROMATIC_ABERRATION;
-            // URP の PostProcessPass と同じく、Inspector の強さに 0.05 を掛けてシェーダへ渡す。
+            // 0.05 は、Unity の Chromatic Aberration と同じ項目の値で、同じずれの量にするための換算。
             constants.chromatic_aberration_intensity = stack.Get<ChromaticAberration>().intensity.value * 0.05f;
         }
         if (bloom_plan.levels > 0)
         {
             const Bloom& bloom = stack.Get<Bloom>();
             constants.flags |= UBER_FLAG_BLOOM;
-            // Bloom が Lens Flare のためだけに動くときは、Lens Flare の Intensity を強さにする
-            // （URP 17.7.0 の bloomIntensityOverride。Tint は Bloom のものを使う）。
+            // Bloom が Lens Flare のためだけに動くときは、Bloom の Intensity が 0 なので、そのままではフレアも
+            // 消える。Lens Flare の Intensity を強さにする（Tint は Bloom のものを使う）。
             const float intensity =
                 stack.IsActive<Bloom>() ? bloom.intensity.value : stack.Get<ScreenSpaceLensFlare>().intensity.value;
             constants.bloom_tint[0] = bloom.tint.value.r * intensity;
@@ -91,8 +94,7 @@ namespace SDEngine::RenderPipeline
             constants.vignette_color[2] = vignette.color.value.b;
             constants.vignette_center[0] = vignette.center.value.x;
             constants.vignette_center[1] = vignette.center.value.y;
-            // URP の PostProcessPass と同じく、Inspector の強さに 3 を掛けてシェーダへ渡す（smoothness の 5
-            // 倍はシェーダ側）。
+            // 3 は、Unity の Vignette と同じ項目の値で、同じ暗さにするための換算（smoothness の 5 倍はシェーダ側）。
             constants.vignette_intensity = vignette.intensity.value * 3.0f;
             constants.vignette_smoothness = vignette.smoothness.value;
         }

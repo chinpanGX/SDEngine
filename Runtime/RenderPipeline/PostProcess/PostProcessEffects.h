@@ -76,7 +76,7 @@ namespace SDEngine::RenderPipeline
     };
     static_assert(sizeof(FinalConstants) == 20 * sizeof(uint32_t));
 
-    // Bloom の段の数と寸法（URP の Bloom と同じ求め方）。levels が 0 なら Bloom は効かない。
+    // Bloom の段の数と寸法。levels が 0 なら Bloom は効かない。
     struct BloomPlan
     {
         uint32_t levels = 0;
