@@ -45,8 +45,9 @@ public class ProjectUiTests
         var sceneIcons = ItemIcons(list, icons => icons.Contains("Scene"));
         Assert.Equal(
             [
+                "AnimatorController",
                 "Material", "PhysicsMaterial", "PhysicsMaterial",
-                "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene",
+                "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene",
                 "VolumeProfile",
             ],
             sceneIcons.Order());

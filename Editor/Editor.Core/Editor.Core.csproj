@@ -13,4 +13,8 @@
     <!-- エディタは起動時に schema.json を読む（ランタイムが止まっていても編集を続けるため。Q-EDT-11）。ビルドで Build/bin/<構成>/ にコピーする -->
     <None Include="Protocol\schema.json" Link="schema.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- 文書の値の入れ替え（Apply）は、Undo のコマンドだけが使うので公開しない。テストは、コマンドを通さずに読み書きを確かめる -->
+    <InternalsVisibleTo Include="Editor.Tests" />
+  </ItemGroup>
 </Project>

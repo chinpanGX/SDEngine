@@ -139,14 +139,14 @@ public static class InputVerbs
             : throw new CliException($"無い軸の番号: {text}（軸は {document.Axes.Count} 個）");
     }
 
-    private static float ParseFloat(string text)
+    internal static float ParseFloat(string text)
     {
         return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && float.IsFinite(value)
             ? value
             : throw new CliException($"数でない: {text}");
     }
 
-    private static int ParseInt(string text)
+    internal static int ParseInt(string text)
     {
         return int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value)
             ? value
@@ -161,7 +161,7 @@ public static class InputVerbs
     }
 
     // YAML の書き方（1/0）と JSON の書き方（true/false）のどちらも受ける。
-    private static bool ParseBool(string text)
+    internal static bool ParseBool(string text)
     {
         return text switch
         {

@@ -72,6 +72,9 @@ namespace SDEngine
         std::vector<std::string> enum_labels;
         // Inspector のラベル。空ならエディタがフィールド名から作る（Nicify）。規則で作れない名前だけに与える。
         std::string display_name;
+        // 既定の値のときは、シーンのファイルに書かない。あとから足した項目で、今あるシーンの保存を変えないため。
+        // エディタとの通信では、値をいつも送る。
+        bool omit_default = false;
     };
 
     // 条件付き表示（visibleIf、enabledIf）。1 つのフィールドと値の比較と、その and / or だけ。

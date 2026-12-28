@@ -19,7 +19,7 @@ public sealed class AnimatorInspectorViewModelTests
     {
         using var animator = Build();
 
-        Assert.Equal(["enabled", "clips", "currentClip", "speed", "loop"], animator.Fields.Select(field => field.Name));
+        Assert.Equal(["enabled", "controller", "clips", "currentClip", "speed", "loop"], animator.Fields.Select(field => field.Name));
         Assert.DoesNotContain(animator.Fields, field => field.Name.Contains("time", StringComparison.OrdinalIgnoreCase)
             || field.Name.Contains("position", StringComparison.OrdinalIgnoreCase));
         Assert.Null(animator.CustomEditor);

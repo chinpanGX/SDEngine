@@ -43,6 +43,7 @@ public sealed class CreateAssetViewModel
         new(AssetKind.InputManager, "Input Manager"),
         new(AssetKind.PhysicsManager, "Physics Manager"),
         new(AssetKind.PhysicsMaterial, "Physics Material"),
+        new(AssetKind.AnimatorController, "Animator Controller"),
         new(AssetKind.EditorBuildSettings, "Editor Build Settings"),
     ];
 

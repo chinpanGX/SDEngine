@@ -10,6 +10,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "Runtime/AnimationLibrary.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/PhysicsMaterialLibrary.h"
 #include "Runtime/VolumeProfileFiles.h"
@@ -37,6 +38,12 @@ namespace SDEngine::App
     struct GraphicsContext;
     struct SceneViewTools;
 
+    // Animator が .vrm、.vrma、.controller を引く入口を外す。
+    struct AnimationProviderReset
+    {
+        ~AnimationProviderReset();
+    };
+
     // シーンの元になるもの（GUID の表、Scene、システムの順番、Render Pipeline Asset）。GPU のものは持たない。
     struct SceneSource
     {
@@ -57,6 +64,10 @@ namespace SDEngine::App
         // Text のフォントを引く。asset_registry を参照するので、それより後に宣言して先に壊す。
         // プロジェクトが無いときは空（文字を描かない）。
         std::optional<Asset::FontLibrary> font_library;
+        // Animator の動きを引く。asset_registry を参照する。プロジェクトが無いときは空（Animator は何もしない）。
+        // 次の animation_provider_reset は、これより後に宣言して、入口を外してから壊す。
+        std::optional<AnimationLibrary> animation_library;
+        AnimationProviderReset animation_provider_reset;
         // 音を引く。asset_registry を参照するので、それより後に宣言して先に壊す。
         // プロジェクトが無いときは空（どの音も引けない）。壊すときに、Scene の入口から自分で外れる。
         std::optional<AudioClipLibrary> audio_clip_library;

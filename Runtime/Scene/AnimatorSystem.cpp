@@ -11,16 +11,16 @@
 
 #include "Core/Log.h"
 #include "Scene/Animation/AnimationProvider.h"
+#include "Scene/Animation/AnimatorBones.h"
+#include "Scene/Animation/AnimatorControllerPlayback.h"
 #include "Scene/Animation/ClipSampler.h"
 #include "Scene/Animator.h"
 #include "Scene/AnimatorPlaybackState.h"
 #include "Scene/ComponentRegistration.h"
 #include "Scene/EntityInfo.h"
-#include "Scene/Hierarchy.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/Transform.h"
-#include "Scene/VrmNodeReference.h"
 
 namespace SDEngine::Scene
 {
@@ -32,34 +32,6 @@ namespace SDEngine::Scene
     namespace
     {
         IAnimationProvider* provider = nullptr;
-
-        struct BoneRef
-        {
-            Guid entity;
-            VrmNodeReference reference;
-        };
-
-        // root の子孫（root は含まない）で VrmNodeReference を持つものを集める。
-        void CollectBones(Scene& scene, Entity root, std::vector<BoneRef>& out)
-        {
-            if (!root.Has<Children>())
-            {
-                return;
-            }
-            for (const Guid& child : root.Read<Children>().children)
-            {
-                const std::optional<Entity> entity = scene.FindEntity(child);
-                if (!entity)
-                {
-                    continue;
-                }
-                if (entity->Has<VrmNodeReference>())
-                {
-                    out.push_back({child, entity->Read<VrmNodeReference>()});
-                }
-                CollectBones(scene, *entity, out);
-            }
-        }
 
         const AssetRef* CurrentClipRef(const Animator& animator)
         {
@@ -82,8 +54,8 @@ namespace SDEngine::Scene
                 return;
             }
             state.clip = provider->FindClip(clip_ref);
-            std::vector<BoneRef> bones;
-            CollectBones(scene, entity, bones);
+            std::vector<AnimatorBone> bones;
+            CollectAnimatorBones(scene, entity, bones);
             if (state.clip == nullptr || bones.empty())
             {
                 return;
@@ -95,7 +67,7 @@ namespace SDEngine::Scene
                 return;
             }
             const HumanoidRestPose& rest = *state.rest_pose;
-            for (const BoneRef& bone : bones)
+            for (const AnimatorBone& bone : bones)
             {
                 if (!(bone.reference.vrm == vrm) || bone.reference.node_index < 0)
                 {
@@ -261,9 +233,23 @@ namespace SDEngine::Scene
     void AnimatorSystem::Update(SystemContext& context)
     {
         EnsureStates(context.scene);
+        EnsureControllerPlayback(context.scene);
         const double delta = static_cast<double>(context.time.delta_seconds);
         context.scene.ForEach<Animator>([&](Entity entity) {
             const Animator& animator = entity.Read<Animator>();
+            if (!(animator.controller == AssetRef{}))
+            {
+                UpdateControllerPlayback(context.scene, entity, animator, entity.Get<AnimatorControllerPlayback>(),
+                                         delta);
+                return;
+            }
+            if (entity.Has<AnimatorControllerPlayback>())
+            {
+                // 次に Controller を入れたときに、初めから動かす。
+                AnimatorControllerPlayback& playback = entity.Get<AnimatorControllerPlayback>();
+                playback.controller_ref = {};
+                playback.controller.reset();
+            }
             if (!animator.enabled)
             {
                 return;
@@ -299,7 +285,8 @@ namespace SDEngine::Scene
         EnsureStates(scene);
         scene.ForEach<Animator>([&](Entity entity) {
             const Animator& animator = entity.Read<Animator>();
-            if (!animator.enabled)
+            // Controller で動く Animator の姿勢は、状態遷移が決める。時刻だけでは決まらない。
+            if (!animator.enabled || !(animator.controller == AssetRef{}))
             {
                 return;
             }

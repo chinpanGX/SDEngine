@@ -17,8 +17,8 @@ namespace SDEngine::Asset
         constexpr std::unexpected<FieldError> BAD_VALUE{FieldError::BadValue};
 
         // 型情報の ref の asset_type のうち、本体が YAML のアセットの種類。ほかは、インポートしたアセット。
-        constexpr std::array<std::string_view, 3> YAML_ASSET_TYPES = {"Material", "VolumeProfile",
-                                                                      "RenderPipelineAsset"};
+        constexpr std::array<std::string_view, 4> YAML_ASSET_TYPES = {"Material", "VolumeProfile",
+                                                                      "RenderPipelineAsset", "AnimatorController"};
         constexpr int32_t ASSET_TYPE_YAML = 2;
         constexpr int32_t ASSET_TYPE_IMPORTED = 3;
 
@@ -511,6 +511,10 @@ namespace SDEngine::Asset
         {
             const auto found = fields.find(field.name);
             if (found == fields.end())
+            {
+                continue;
+            }
+            if (field.meta.omit_default && field.default_value && *found == field.default_value())
             {
                 continue;
             }

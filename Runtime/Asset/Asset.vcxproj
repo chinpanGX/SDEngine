@@ -182,6 +182,8 @@
     <ClCompile Include="InputManagerFile.cpp" />
     <ClCompile Include="PhysicsManagerFile.cpp" />
     <ClCompile Include="PhysicsMaterialFile.cpp" />
+    <ClCompile Include="AnimatorControllerFile.cpp" />
+    <ClCompile Include="YamlDocuments.cpp" />
     <ClCompile Include="SettingsYaml.cpp" />
     <ClCompile Include="RenderPipelineAssetLoader.cpp" />
     <ClCompile Include="MeshCompare.cpp" />
@@ -214,6 +216,8 @@
     <ClInclude Include="InputManagerFile.h" />
     <ClInclude Include="PhysicsManagerFile.h" />
     <ClInclude Include="PhysicsMaterialFile.h" />
+    <ClInclude Include="AnimatorControllerFile.h" />
+    <ClInclude Include="YamlDocuments.h" />
     <ClInclude Include="SettingsYaml.h" />
     <ClInclude Include="RenderPipelineAssetLoader.h" />
     <ClInclude Include="MeshCompare.h" />

@@ -126,6 +126,13 @@
       "checkedBy": ""
     },
     {
+      "path": "Tests/Data/AnimatorController/",
+      "source": "自作（Animator Controller の見本。unity_sample は Unity 6000.6.10f1 で保存した形）",
+      "license": "自作",
+      "checkedOn": "2026-12-28",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/Audio/",
       "source": "自作（Tests/Data/Audio/make_audio_samples.py で作る）",
       "license": "自作",

@@ -6,24 +6,13 @@
 
 #include <doctest/doctest.h>
 
-#include "Asset/Vrm/VrmImporter.h"
-#include "Asset/Vrm/VrmaImporter.h"
 #include "Common/AllocationCounter.h"
-#include "Common/TestData.h"
 #include "Common/TestGuid.h"
-#include "Core/Log.h"
-#include "Scene/Animation/AnimationProvider.h"
-#include "Scene/Animator.h"
-#include "Scene/AnimatorPlaybackState.h"
-#include "Scene/AnimatorSystem.h"
-#include "Scene/EntityInfo.h"
-#include "Scene/Scene.h"
-#include "Scene/Transform.h"
-#include "Scene/VrmNodeReference.h"
+#include "Scene/AnimatorControllerTestHelpers.h"
 
 namespace
 {
-    using namespace SDEngine::Scene;
+    using namespace SDEngine::Tests::AnimatorTesting;
     using SDEngine::AssetRef;
     using SDEngine::Guid;
     using SDEngine::Tests::TestGuid;
@@ -31,170 +20,6 @@ namespace
 
     constexpr double ROTATION_TOLERANCE = 1e-5;    // tolerances.json の animation_pose_rotation
     constexpr double TRANSLATION_TOLERANCE = 1e-5; // 同 animation_pose_translation
-    constexpr float FRAME = 1.0f / 60.0f;
-
-    const AssetRef VRM_REF{TestGuid(900), 0};
-    const AssetRef IDLE_REF{TestGuid(901), 0};
-    const AssetRef WALK_REF{TestGuid(902), 0};
-
-    // 同梱の VRM と、待機と歩行の .vrma を返す（AnimatorSystemTests の TestProvider はクリップが 1 つ）。
-    class TwoClipProvider final : public IAnimationProvider
-    {
-      public:
-        TwoClipProvider()
-        {
-            auto vrm = SDEngine::Asset::ImportVrm(SDEngine::Tests::AssetsPath(
-                "Characters/VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.vrm"));
-            auto idle_result = SDEngine::Asset::ImportVrma(SDEngine::Tests::AssetsPath("Motions/Idle/idle_loop.vrma"));
-            auto walk_result =
-                SDEngine::Asset::ImportVrma(SDEngine::Tests::AssetsPath("Motions/Walk/walk_normal_002.vrma"));
-            REQUIRE(vrm.has_value());
-            REQUIRE(idle_result.has_value());
-            REQUIRE(walk_result.has_value());
-            this->model = std::move(*vrm);
-            this->idle = std::move(*idle_result);
-            this->walk = std::move(*walk_result);
-            this->rest = MakeHumanoidRestPose(this->model);
-        }
-
-        const HumanoidRestPose* FindRestPose(const AssetRef& ref) override
-        {
-            return ref == VRM_REF ? &this->rest : nullptr;
-        }
-
-        const SDEngine::Asset::AnimationClip* FindClip(const AssetRef& ref) override
-        {
-            return ref == IDLE_REF ? &this->idle : ref == WALK_REF ? &this->walk : nullptr;
-        }
-
-        SDEngine::Asset::VrmModel model;
-        SDEngine::Asset::AnimationClip idle;
-        SDEngine::Asset::AnimationClip walk;
-        HumanoidRestPose rest;
-    };
-
-    // 読むだけなので、テストケースの間で使い回す（VRM を何度も読まない）。
-    TwoClipProvider& Provider()
-    {
-        static TwoClipProvider provider;
-        return provider;
-    }
-
-    // モデルの全ノードをエンティティにし、根（名前は Character）に Clips = {待機, 歩行} の Animator を付ける。
-    struct ClipSwitchFixture
-    {
-        TwoClipProvider& provider = Provider();
-        Scene scene;
-        Entity root;
-        std::vector<Guid> nodes;
-
-        ClipSwitchFixture() : root(*scene.CreateEntity(TestGuid(1)))
-        {
-            SetAnimationProvider(&this->provider);
-            root.Add(Transform{});
-            root.Add(EntityInfo{.name = "Character"});
-            Animator animator;
-            animator.clips = {IDLE_REF, WALK_REF};
-            root.Add(animator);
-
-            const auto& model_nodes = this->provider.model.model.nodes;
-            std::vector<Entity> entities;
-            for (size_t i = 0; i < model_nodes.size(); ++i)
-            {
-                Entity e = *scene.CreateEntity(TestGuid(1000 + static_cast<uint32_t>(i)));
-                Transform transform;
-                const auto& n = model_nodes[i];
-                transform.local_position = {n.translation.x, n.translation.y, n.translation.z};
-                transform.local_rotation = {n.rotation.x, n.rotation.y, n.rotation.z, n.rotation.w};
-                transform.local_scale = {n.scale.x, n.scale.y, n.scale.z};
-                e.Add(transform);
-                e.Add(VrmNodeReference{VRM_REF, static_cast<int32_t>(i)});
-                entities.push_back(e);
-                this->nodes.push_back(e.GetGuid());
-            }
-            std::vector<uint32_t> counts(model_nodes.size() + 1, 0);
-            for (size_t i = 0; i < model_nodes.size(); ++i)
-            {
-                const int32_t parent = model_nodes[i].parent;
-                const size_t slot = parent < 0 ? model_nodes.size() : static_cast<size_t>(parent);
-                const Entity& parent_entity = parent < 0 ? root : entities[static_cast<size_t>(parent)];
-                REQUIRE(scene.SetParent(entities[i], parent_entity, counts[slot]++).has_value());
-            }
-        }
-
-        ~ClipSwitchFixture()
-        {
-            SetAnimationProvider(nullptr);
-        }
-
-        void Update(int frames, float delta = FRAME)
-        {
-            AnimatorSystem system;
-            for (int i = 0; i < frames; ++i)
-            {
-                SystemContext context{this->scene, FrameTime{delta, 0}};
-                system.Update(context);
-            }
-        }
-
-        void SetClip(int32_t index)
-        {
-            this->root.Get<Animator>().current_clip = index;
-        }
-
-        double Position()
-        {
-            return this->root.Read<AnimatorPlaybackState>().position;
-        }
-
-        std::vector<Transform> CapturePose()
-        {
-            std::vector<Transform> pose;
-            for (const Guid& guid : this->nodes)
-            {
-                pose.push_back(this->scene.FindEntity(guid)->Read<Transform>());
-            }
-            return pose;
-        }
-    };
-
-    bool SamePose(const std::vector<Transform>& a, const std::vector<Transform>& b)
-    {
-        return std::ranges::equal(a, b, [](const Transform& x, const Transform& y) {
-            return x.local_position == y.local_position && x.local_rotation == y.local_rotation &&
-                   x.local_scale == y.local_scale;
-        });
-    }
-
-    // カテゴリ Animation のログの文を、情報と警告に分けて集める。
-    struct AnimationLog
-    {
-        std::vector<std::string> info;
-        std::vector<std::string> warnings;
-        SDEngine::LogSinkHandle handle = SDEngine::AddLogSink([this](const SDEngine::LogEntry& entry) {
-            if (entry.category != "Animation")
-            {
-                return;
-            }
-            if (entry.level == SDEngine::LogLevel::Info)
-            {
-                this->info.push_back(entry.message);
-            }
-            else if (entry.level == SDEngine::LogLevel::Warning)
-            {
-                this->warnings.push_back(entry.message);
-            }
-        });
-
-        AnimationLog() = default;
-        AnimationLog(const AnimationLog&) = delete;
-        AnimationLog& operator=(const AnimationLog&) = delete;
-        ~AnimationLog()
-        {
-            SDEngine::RemoveLogSink(this->handle);
-        }
-    };
-
     // 基準実装（double）。HumanoidRetargetTests と同じ式: ハミルトン積で、Mul(a, b) は b を先に当てる。
     Quat Mul(const Quat& a, const Quat& b)
     {

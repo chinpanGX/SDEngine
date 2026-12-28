@@ -19,6 +19,9 @@ public static partial class CliApp
 
     private static readonly Dictionary<string, bool> s_noOptions = [];
 
+    // 遷移の持ち主を選ぶオプション。
+    private static readonly Dictionary<string, bool> s_ownerOptions = new() { ["from"] = true, ["any"] = false, ["entry"] = false };
+
     // グループを書かないときはシーンの操作（キーは空文字）。ほかの要件が動詞を足す。
     private static readonly Dictionary<string, Dictionary<string, Verb>> s_groups = new(StringComparer.Ordinal)
     {
@@ -122,6 +125,37 @@ public static partial class CliApp
             ["add"] = new("Add an empty axis at the end", "[<asset>]", 0, new Dictionary<string, bool> { ["name"] = true }, InputVerbs.Add),
             ["remove"] = new("Remove an axis", "[<asset>] <axis-index>", 1, s_noOptions, InputVerbs.Remove),
         },
+        ["animator"] = new(StringComparer.Ordinal)
+        {
+            ["create"] = new("Create an empty Animator Controller (.controller) with its .meta in a folder",
+                "<folder>", 1, new Dictionary<string, bool> { ["name"] = true }, AnimatorVerbs.Create),
+            ["list"] = new("List the parameters, the states, the transitions and the conditions of an Animator Controller",
+                "<asset>", 1, s_noOptions, AnimatorVerbs.List),
+            ["add-parameter"] = new("Add a parameter at the end. type: Float, Int, Bool or Trigger",
+                "<asset> <name> <type>", 3, new Dictionary<string, bool> { ["default"] = true }, AnimatorVerbs.AddParameter),
+            ["remove-parameter"] = new("Remove a parameter. Fails if a condition or a state speed uses it",
+                "<asset> <name>", 2, s_noOptions, AnimatorVerbs.RemoveParameter),
+            ["set-parameter"] = new("Set the default value of a parameter: a number for Float and Int, true or false for Bool and Trigger",
+                "<asset> <name> <value>", 3, s_noOptions, AnimatorVerbs.SetParameter),
+            ["add-state"] = new("Add a state at the end. The first state becomes the default state",
+                "<asset> <name>", 2, new Dictionary<string, bool> { ["motion"] = true, ["x"] = true, ["y"] = true }, AnimatorVerbs.AddState),
+            ["remove-state"] = new("Remove a state and all transitions from it and to it",
+                "<asset> <name>", 2, s_noOptions, AnimatorVerbs.RemoveState),
+            ["set-state"] = new("Set a field of a state. field: name, motion (path of a .vrma asset), speed, speedParameter (a Float parameter), loop, x or y. An empty value clears motion and speedParameter",
+                "<asset> <name> <field> <value>", 4, s_noOptions, AnimatorVerbs.SetState),
+            ["set-default-state"] = new("Set the default state",
+                "<asset> <name>", 2, s_noOptions, AnimatorVerbs.SetDefaultState),
+            ["add-transition"] = new("Add a transition at the end of its owner. Give one owner (--from, --any or --entry) and one target (--destination or --exit). Entry cannot go to Exit",
+                "<asset>", 1, new Dictionary<string, bool>(s_ownerOptions) { ["destination"] = true, ["exit"] = false }, AnimatorVerbs.AddTransition),
+            ["remove-transition"] = new("Remove a transition. index: 0-based index in its owner. Give one owner (--from, --any or --entry)",
+                "<asset> <index>", 2, s_ownerOptions, AnimatorVerbs.RemoveTransition),
+            ["set-transition"] = new("Set a field of a transition. index: 0-based index in its owner. Give one owner (--from, --any or --entry). field: destination (state name, or empty for Exit), hasExitTime, exitTime, fixedDuration, duration, offset, interruptionSource (None, CurrentState, NextState, CurrentStateThenNextState or NextStateThenCurrentState), orderedInterruption or canTransitionToSelf (--any only). With --entry, only destination, and not Exit",
+                "<asset> <index> <field> <value>", 4, s_ownerOptions, AnimatorVerbs.SetTransition),
+            ["add-condition"] = new("Add a condition at the end of a transition. index: 0-based index of the transition in its owner. Give one owner (--from, --any or --entry). mode: Greater or Less for Float; Greater, Less, Equals or NotEqual for Int; If or IfNot for Bool; If for Trigger",
+                "<asset> <index> <parameter> <mode>", 4, new Dictionary<string, bool>(s_ownerOptions) { ["threshold"] = true }, AnimatorVerbs.AddCondition),
+            ["remove-condition"] = new("Remove a condition from a transition. index: 0-based index of the transition in its owner. condition: 0-based index of the condition. Give one owner (--from, --any or --entry)",
+                "<asset> <index> <condition>", 3, s_ownerOptions, AnimatorVerbs.RemoveCondition),
+        },
     };
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
@@ -153,7 +187,8 @@ public static partial class CliApp
             or SceneYamlException or SceneMigrationException or JsonException or MaterialException
             // 次の 3 つは Volume Profile の文書が投げる（読めない、型情報と合わない値、無いオーバーライドかパラメータ）。
             or VolumeProfileException or ArgumentException or KeyNotFoundException
-            or RenderPipelineAssetException or InputManagerAssetException or EditorBuildSettingsException)
+            or RenderPipelineAssetException or InputManagerAssetException or EditorBuildSettingsException
+            or AnimatorControllerException or AnimatorControllerEditException)
         {
             error.Write(OneLine(e.Message) + "\n");
             return 1;
