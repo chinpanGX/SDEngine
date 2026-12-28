@@ -1,0 +1,50 @@
+<ResourceDictionary x:Class="SDEngine.Editor.Inspector.EditorBuildSettings.EditorBuildSettingsInspectorView"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector.EditorBuildSettings;assembly=Editor.Core">
+    <!-- 書き出すシーンの一覧（EditorBuildSettings.asset）の Inspector。
+         UI 自動化の ID: Inspector.EditorBuildSettings（全体）、.Title、.Add。行の部品は、行の AutomationId のあとに名前を付ける。
+         色はテーマのキーだけを使う。 -->
+    <BooleanToVisibilityConverter x:Key="BuildSceneBoolToVisibility" />
+
+    <DataTemplate DataType="{x:Type vm:BuildSceneRow}">
+        <Grid Margin="0,1,0,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" MinWidth="24" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <CheckBox Grid.Column="0" IsChecked="{Binding Enabled, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,4,0"
+                      AutomationProperties.Name="{Binding Path}" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Enabled}" />
+            <TextBlock Grid.Column="1" Text="{Binding Path, Mode=OneWay}" ToolTip="{Binding Path, Mode=OneWay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Path}" />
+            <TextBlock Grid.Column="2" Text="Missing" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="{DynamicResource SubTextColorBrush}"
+                       Visibility="{Binding IsMissing, Mode=OneWay, Converter={StaticResource BuildSceneBoolToVisibility}}"
+                       AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Missing}" />
+            <TextBlock Grid.Column="3" Text="{Binding BuildIndex, Mode=OneWay}" VerticalAlignment="Center" TextAlignment="Right" Margin="4,0,4,0"
+                       AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Index}" />
+            <Button Grid.Column="4" Content="Up" Style="{DynamicResource ThemedButton}" Padding="6,0" Command="{Binding MoveUpCommand}"
+                    AutomationProperties.Name="Up" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.MoveUp}" />
+            <Button Grid.Column="5" Content="Down" Style="{DynamicResource ThemedButton}" Padding="6,0" Command="{Binding MoveDownCommand}"
+                    AutomationProperties.Name="Down" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.MoveDown}" />
+            <Button Grid.Column="6" Content="Remove" Style="{DynamicResource ThemedButton}" Padding="6,0" Command="{Binding RemoveCommand}"
+                    AutomationProperties.Name="Remove" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Remove}" />
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:EditorBuildSettingsInspectorViewModel}">
+        <!-- 背景が無いと、行の無い所でドロップを受けない。 -->
+        <StackPanel Background="{DynamicResource PanelBackgroundBrush}" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop"
+                    AutomationProperties.AutomationId="Inspector.EditorBuildSettings">
+            <TextBlock Text="{Binding Title}" Margin="8,8,8,4" FontWeight="SemiBold" AutomationProperties.Name="{Binding Title}"
+                       AutomationProperties.AutomationId="Inspector.EditorBuildSettings.Title" />
+            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Margin="8,0,8,0" />
+            <Button Content="Add" Style="{DynamicResource ThemedButton}" Padding="6,0" Margin="8,4,8,8" HorizontalAlignment="Right" Click="OnAddClick"
+                    AutomationProperties.Name="Add" AutomationProperties.AutomationId="Inspector.EditorBuildSettings.Add" />
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

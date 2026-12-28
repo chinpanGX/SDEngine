@@ -41,6 +41,10 @@ public sealed class AssetFactory(AssetDatabase database, SchemaDocument schema)
         {
             return CreateSettings(PhysicsManagerAssetSerializer.FileName, full => new PhysicsManagerAssetDocument(full).Save());
         }
+        if (kind == AssetKind.EditorBuildSettings)
+        {
+            return CreateSettings(EditorBuildSettingsSerializer.FileName, full => new EditorBuildSettingsDocument(full).Save());
+        }
         var unique = AssetNaming.MakeUnique(directory, name ?? defaultName, extension);
         var path = folderPath + "/" + unique + extension;
         var full = database.FullPath(path);

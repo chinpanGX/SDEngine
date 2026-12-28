@@ -16,6 +16,7 @@
 namespace SDEngine::Scene
 {
     class Scene;
+    class SceneManager;
     struct PlayInput;
 
     // 毎フレーム、段階の順にシステムを実行する。並列にはしない。
@@ -49,6 +50,10 @@ namespace SDEngine::Scene
         // に渡す。次の Run から効く。
         void SetPhysicsSettings(const Asset::PhysicsManagerSettings& settings);
 
+        // Run の最初に manager の BeginFrame を呼び、SystemContext::scene_manager としてシステムに渡す。
+        // manager は、この SystemRunner より長く残す。
+        void SetSceneManager(SceneManager* manager) noexcept;
+
         [[nodiscard]] std::array<std::vector<std::string>, FRAME_TIMING_COUNT> GetExecutionOrder() const;
 
       private:
@@ -65,6 +70,7 @@ namespace SDEngine::Scene
         GameClock game_clock;
         FixedStepClock fixed_step_clock;
         Asset::PhysicsManagerSettings physics_settings;
+        SceneManager* scene_manager = nullptr;
         std::chrono::steady_clock::time_point last_run_time;
         bool has_run = false;
     };

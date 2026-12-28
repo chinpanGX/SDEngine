@@ -179,6 +179,12 @@ namespace SDEngine::RenderPipeline
         {
             return this->frame_index;
         }
+        // フレームの番号を、作った直後に戻す。シーンを切り替えたときに、ResetCache と一緒に呼ぶ（番号から決まる
+        // 乱数の列を、そのシーンから始めたときと同じにするため）。
+        void RestartFrameIndex() noexcept
+        {
+            this->frame_index = 0;
+        }
         // 直近の Prepare で詰めた値（Resolve がパッチの表と SH9 の番号、カメラ、クリップマップの大きさを読む）。
         [[nodiscard]] const SurfaceCachePassConstants& GetConstants() const noexcept
         {

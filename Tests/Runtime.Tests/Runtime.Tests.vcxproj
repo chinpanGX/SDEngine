@@ -268,9 +268,11 @@
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
     <ClCompile Include="Asset\PrefabExpanderTests.cpp" />
     <ClCompile Include="Asset\SceneFileTests.cpp" />
+    <ClCompile Include="Asset\SceneGuidRemapTests.cpp" />
     <ClCompile Include="Asset\ScriptReferenceTests.cpp" />
     <ClCompile Include="Asset\MetaFileTests.cpp" />
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
+    <ClCompile Include="Asset\BuildSceneListFileTests.cpp" />
     <ClCompile Include="Asset\InputManagerFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsManagerFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsMaterialFileTests.cpp" />
@@ -348,6 +350,11 @@
     <ClCompile Include="..\..\Runtime\Runtime\App\PlayerConfig.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="Runtime\SceneSwitchHistoryTests.cpp" />
+    <ClCompile Include="Runtime\SceneSwitchImageTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\App\SceneSwitchHistory.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Runtime\PlayerAssetsTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\App\PlayerAssets.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
@@ -388,10 +395,14 @@
     <ClCompile Include="Scene\HierarchyTests.cpp" />
     <ClCompile Include="Scene\TransformSystemTests.cpp" />
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />
+    <ClCompile Include="Scene\SceneManagerTests.cpp" />
+    <ClCompile Include="Scene\DontDestroyOnLoadTests.cpp" />
+    <ClCompile Include="Scene\SceneSwitchStateTests.cpp" />
     <ClCompile Include="Scene\SystemRunnerTests.cpp" />
     <ClCompile Include="Scene\PlayControllerTests.cpp" />
     <ClCompile Include="Scene\FixedStepClockTests.cpp" />
     <ClCompile Include="Scene\FixedUpdateTests.cpp" />
+    <ClCompile Include="Scene\BuildSceneSettingsTests.cpp" />
     <ClCompile Include="Scene\PhysicsSettingsTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
     <ClCompile Include="Scene\InputTests.cpp" />
@@ -552,6 +563,7 @@
     <ClInclude Include="Common\TestGuid.h" />
     <ClInclude Include="Scene\TestComponents.h" />
     <ClInclude Include="Scene\Physics\PhysicsTestScene.h" />
+    <ClInclude Include="Scene\SceneManagerTestScene.h" />
     <ClInclude Include="Scene\SystemTestHelpers.h" />
     <ClInclude Include="Common\GpuTestContext.h" />
     <ClInclude Include="Common\SurfaceCacheMeasurements.h" />

@@ -59,6 +59,7 @@
     <ClCompile Include="ComponentYaml.cpp" />
     <ClCompile Include="PrefabExpander.cpp" />
     <ClCompile Include="SceneFile.cpp" />
+    <ClCompile Include="SceneGuidRemap.cpp" />
     <ClCompile Include="AssetGuid.cpp" />
     <ClCompile Include="AssetRegistry.cpp" />
     <ClCompile Include="AssetCache.cpp" />
@@ -67,6 +68,7 @@
     <ClInclude Include="ComponentYaml.h" />
     <ClInclude Include="PrefabExpander.h" />
     <ClInclude Include="SceneFile.h" />
+    <ClInclude Include="SceneGuidRemap.h" />
     <ClInclude Include="AssetGuid.h" />
     <ClInclude Include="AssetRegistry.h" />
     <ClInclude Include="AssetCache.h" />
@@ -176,6 +178,7 @@
     <ClCompile Include="BuiltinAssets.cpp" />
     <ClCompile Include="BuiltinPrimitives.cpp" />
     <ClCompile Include="MaterialLoader.cpp" />
+    <ClCompile Include="BuildSceneListFile.cpp" />
     <ClCompile Include="InputManagerFile.cpp" />
     <ClCompile Include="PhysicsManagerFile.cpp" />
     <ClCompile Include="PhysicsMaterialFile.cpp" />
@@ -207,6 +210,7 @@
     <ClInclude Include="LitMaterialDesc.h" />
     <ClInclude Include="MaterialLoader.h" />
     <ClInclude Include="RenderPipelineAssetDesc.h" />
+    <ClInclude Include="BuildSceneListFile.h" />
     <ClInclude Include="InputManagerFile.h" />
     <ClInclude Include="PhysicsManagerFile.h" />
     <ClInclude Include="PhysicsMaterialFile.h" />

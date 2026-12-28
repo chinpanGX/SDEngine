@@ -132,6 +132,11 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] Result<std::unique_ptr<ViewRenderState>> CreateViewRenderState(
             RenderHardwareInterface::Format view_output_format);
 
+        // フレームをまたぐ描画の状態（自動露出、SCGI、Reflection Probe、環境キューブ、スキニングの前の頂点）を
+        // 捨てる。シーンを切り替えたフレームに、どの描画よりも前に呼ぶ。view_state は追加のビューの状態で、
+        // その露出も戻す。無ければ nullptr。ビューごとの TemporalHistory は、持ち主が Discard を呼ぶ。
+        void DiscardHistory(ViewRenderState* view_state);
+
         // Reflection Probeを撮り直す。置いた、動かした、数が変わった、大気のパラメータが変わったときだけ、
         // 各プローブの位置から 6 面のカメラで場面（不透明と空）を描き、キューブに写してプリフィルタする。要らないときは
         // 何もしない。面ごとに自分のグラフを作って commands に積む。メインの graph.Reset と Render の前、

@@ -11,6 +11,7 @@ namespace SDEngine::Scene
 {
     class FixedStepClock;
     class Scene;
+    class SceneManager;
     struct PlayInput;
 
     // システムの Update に渡す、そのフレームの情報。
@@ -28,6 +29,8 @@ namespace SDEngine::Scene
         const FixedStepClock* fixed_clock = nullptr;
         // 物理の設定。SystemRunner を通せば、設定を読んでいなくても既定の値を指す。通さずに作ったときは nullptr。
         const Asset::PhysicsManagerSettings* physics_settings = nullptr;
+        // シーンの切り替え。SystemRunner を通せば、実行の入口がつないだものを指す。つないでいなければ nullptr。
+        SceneManager* scene_manager = nullptr;
     };
 
     class ISystem

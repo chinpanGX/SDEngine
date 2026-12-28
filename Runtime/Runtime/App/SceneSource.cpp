@@ -62,6 +62,10 @@ namespace SDEngine::App
                 this->system_runner->SetPhysicsSettings(*settings);
             }
         }
+        if (this->build_scenes_reloader)
+        {
+            static_cast<void>(this->build_scenes_reloader->Update(this->build_scenes));
+        }
     }
 
     void ReloadDefaultVolumeProfile(SceneSource& scene)
@@ -167,7 +171,31 @@ namespace SDEngine::App
                 LogWarning(std::format("物理の設定の監視を始められない（変更を読み直さない）: {}",
                                        DescribeHresult(reloader.error())));
             }
+
+            std::string list_error = Scene::BuildSceneListReloader::Load(*scene.project_directory, scene.build_scenes);
+            if (auto reloader = Scene::BuildSceneListReloader::Create(*scene.project_directory, std::move(list_error));
+                reloader)
+            {
+                scene.build_scenes_reloader = std::move(*reloader);
+            }
+            else
+            {
+                LogWarning(std::format("書き出すシーンの一覧の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(reloader.error())));
+            }
         }
+        // プロジェクトが無いときは、読む元が空のままなので、どのシーンも引けない。
+        Scene::SceneManagerSources sources;
+        if (scene.project_directory)
+        {
+            sources.scenes = Scene::MakeSceneTextSource(*scene.project_directory);
+        }
+        sources.prefabs = scene.prefab_source;
+        sources.scripts = scene.script_source;
+        sources.build_scenes = &scene.build_scenes;
+        scene.scene_manager.SetSources(std::move(sources));
+        scene.system_runner->SetSceneManager(&scene.scene_manager);
+
         ReloadDefaultVolumeProfile(scene);
         scene.applied_pipeline_revision = scene.render_pipeline_asset.GetRevision();
 

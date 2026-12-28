@@ -247,4 +247,17 @@ namespace SDEngine::RenderPipeline
         this->debug_view->AddPass(graph, output, this->data, post, *this->cache, gi.view);
         this->debug_view->AddRayPass(graph, output, this->data, post, *this->cache, gi);
     }
+
+    void DeferredSurfaceCache::DiscardHistory() noexcept
+    {
+        if (this->cache != nullptr)
+        {
+            this->cache->ResetCache();
+            this->cache->RestartFrameIndex();
+        }
+        if (this->resolver != nullptr)
+        {
+            this->resolver->InvalidateHistory();
+        }
+    }
 }
