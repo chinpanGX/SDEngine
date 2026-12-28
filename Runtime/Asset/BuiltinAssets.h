@@ -10,6 +10,7 @@
 
 #include "Asset/AssetGuid.h"
 #include "Asset/ModelData.h"
+#include "Asset/ParticleMaterialDesc.h"
 #include "Core/Reflection/ValueTypes.h"
 
 namespace SDEngine::Asset
@@ -21,6 +22,8 @@ namespace SDEngine::Asset
         Shader,
         Font,
         Texture,
+        // 粒用の材質。Material と分けるのは、Material の行が、白の材質として内蔵のモデルに入るため。
+        ParticleMaterial,
     };
 
     // 内蔵アセット 1 つ。名前は C# の定数名にもなる（BuiltinAssets.g.cs）。
@@ -29,6 +32,8 @@ namespace SDEngine::Asset
         std::string_view name;
         BuiltinAssetKind kind = BuiltinAssetKind::Mesh;
         int64_t file_id = 0;
+        // 画像のファイルがある、同梱するデータの中のフォルダ。画像でなければ空。schema.json には出さない。
+        std::string_view directory;
     };
 
     // 内蔵アセット（プリミティブのメッシュと既定のマテリアル）の、固定の GUID と fileID の定義（C++ の 1
@@ -57,6 +62,12 @@ namespace SDEngine::Asset
         // ファイルがあるかは見ない（読む側が、読めないときの扱いを決める）。
         [[nodiscard]] static std::optional<std::filesystem::path> GetTexturePath(const AssetGuid& guid,
                                                                                  int64_t file_id);
+
+        // 既定の粒の材質の参照。
+        [[nodiscard]] static AssetRef GetDefaultParticleMaterial() noexcept;
+
+        // 既定の粒の材質の値。Alpha、白、既定の絵（丸くぼけた絵）、Emission は黒。
+        [[nodiscard]] static ParticleMaterialDesc CreateParticleMaterial();
 
         // 内蔵のメッシュ 3 つ（表の順）と既定のマテリアル 1 つ（白の基底色）を 1 つのモデルにする。
         // 描く側は、通常のモデルと同じ経路で GPU に載せる。

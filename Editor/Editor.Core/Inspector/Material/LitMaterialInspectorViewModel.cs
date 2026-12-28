@@ -34,7 +34,7 @@ public abstract class MaterialRowViewModel : ObservableObject
     public virtual bool IsVisible => true;
 
     /// <summary>Material の内容が変わった（Undo、Redo を含む）ので、値を読み直す。</summary>
-    internal void Refresh()
+    internal virtual void Refresh()
     {
         OnPropertyChanged(string.Empty);
     }
@@ -43,24 +43,42 @@ public abstract class MaterialRowViewModel : ObservableObject
 /// <summary>Shader の行（ドロップダウン）。選択肢は <see cref="MaterialInspectorRegistry"/> の対応表から作る。</summary>
 public sealed class ShaderRowViewModel : MaterialRowViewModel
 {
-    internal ShaderRowViewModel(MaterialDocument document) : base("Shader", "Shader")
+    private readonly MaterialInspectorViewModelBase _owner;
+
+    internal ShaderRowViewModel(MaterialInspectorViewModelBase owner) : base("Shader", "Shader")
     {
+        _owner = owner;
         Choices = MaterialInspectorRegistry.ShaderNames;
-        SelectedShader = MaterialInspectorRegistry.NameOf(document.ShaderGuid) ?? MaterialInspectorRegistry.ShaderNames[0];
     }
 
     public IReadOnlyList<string> Choices { get; }
 
-    public string SelectedShader { get; }
+    /// <summary>
+    /// いまのシェーダの名前。入れると、Material をそのシェーダへ切り替える（Undo 1 回）。
+    /// .mat を書けないシェーダ（MToon など）を入れても、何も変えない。
+    /// </summary>
+    public string SelectedShader
+    {
+        get => MaterialInspectorRegistry.NameOf(_owner.Document.ShaderGuid) ?? MaterialInspectorRegistry.ShaderNames[0];
+        set
+        {
+            if (value is not null && value != SelectedShader && MaterialInspectorRegistry.ChangeFor(value) is { } change)
+            {
+                _owner.Apply(change);
+            }
+            // 切り替えなかったときに、画面の選択を元の名前へ戻す。
+            OnPropertyChanged();
+        }
+    }
 }
 
 /// <summary>選択肢の行（Surface Type）。値は選択肢の番号。</summary>
 public sealed class MaterialChoiceRowViewModel : MaterialRowViewModel
 {
-    private readonly LitMaterialInspectorViewModel _owner;
+    private readonly MaterialInspectorViewModelBase _owner;
     private readonly string _property;
 
-    internal MaterialChoiceRowViewModel(LitMaterialInspectorViewModel owner, string label, string id, string property, IReadOnlyList<string> choices)
+    internal MaterialChoiceRowViewModel(MaterialInspectorViewModelBase owner, string label, string id, string property, IReadOnlyList<string> choices)
         : base(label, id)
     {
         _owner = owner;
@@ -86,13 +104,13 @@ public sealed class MaterialChoiceRowViewModel : MaterialRowViewModel
 /// <summary>チェックの行（Alpha Clipping、Double Sided）。</summary>
 public sealed class MaterialToggleRowViewModel : MaterialRowViewModel
 {
-    private readonly LitMaterialInspectorViewModel _owner;
+    private readonly MaterialInspectorViewModelBase _owner;
     private readonly string _property;
     private readonly float _onValue;
     private readonly float _offValue;
 
     internal MaterialToggleRowViewModel(
-        LitMaterialInspectorViewModel owner, string label, string id, string property, float onValue = 1f, float offValue = 0f)
+        MaterialInspectorViewModelBase owner, string label, string id, string property, float onValue = 1f, float offValue = 0f)
         : base(label, id)
     {
         _owner = owner;
@@ -124,12 +142,12 @@ public sealed class MaterialToggleRowViewModel : MaterialRowViewModel
 /// <summary>スライダーの行（Smoothness、Threshold）。ドラッグは 1 回の Undo にまとめる。</summary>
 public sealed class MaterialSliderRowViewModel : MaterialRowViewModel
 {
-    private readonly LitMaterialInspectorViewModel _owner;
+    private readonly MaterialInspectorViewModelBase _owner;
     private readonly string _property;
     private readonly Func<bool>? _visible;
 
     internal MaterialSliderRowViewModel(
-        LitMaterialInspectorViewModel owner, string label, string id, string property, float minimum, float maximum, Func<bool>? visible = null)
+        MaterialInspectorViewModelBase owner, string label, string id, string property, float minimum, float maximum, Func<bool>? visible = null)
         : base(label, id)
     {
         _owner = owner;
@@ -169,13 +187,13 @@ public sealed class MaterialSliderRowViewModel : MaterialRowViewModel
 /// </summary>
 public sealed class MaterialTextureRowViewModel : MaterialRowViewModel
 {
-    private readonly LitMaterialInspectorViewModel _owner;
+    private readonly MaterialInspectorViewModelBase _owner;
     private readonly string _textureProperty;
     private readonly string? _scalarProperty;
     private readonly string? _colorProperty;
 
     internal MaterialTextureRowViewModel(
-        LitMaterialInspectorViewModel owner, string label, string id, string textureProperty,
+        MaterialInspectorViewModelBase owner, string label, string id, string textureProperty,
         string? scalarProperty = null, float scalarMinimum = 0f, float scalarMaximum = 1f, string? colorProperty = null, bool isHdr = false)
         : base(label, id)
     {
@@ -314,12 +332,21 @@ public sealed class MaterialSectionViewModel(string title, string id, IReadOnlyL
     public IReadOnlyList<MaterialRowViewModel> Rows { get; } = rows;
 }
 
-/// <summary>Material の Inspector の、シェーダごとの ViewModel の共通部分（ヘッダ）。</summary>
+/// <summary>
+/// Material の Inspector の、シェーダごとの ViewModel の共通部分。ヘッダ、Shader の行、見出しごとの行を持つ。
+/// 値の変更は <see cref="SetMaterialPropertyCommand"/> で、Undo に 1 つ積む。スライダーのドラッグは <see cref="BeginDrag"/> から <see cref="EndDrag"/> までを 1 つにまとめる。
+/// </summary>
 public abstract class MaterialInspectorViewModelBase : ObservableObject, IDisposable
 {
-    protected MaterialInspectorViewModelBase(MaterialDocument document)
+    private readonly UndoStack _undo;
+    private UndoTransaction? _drag;
+
+    protected MaterialInspectorViewModelBase(MaterialDocument document, UndoStack undo, AssetReferenceCatalog? assets)
     {
         Document = document;
+        _undo = undo;
+        Assets = assets;
+        Shader = new ShaderRowViewModel(this);
         document.Changed += OnDocumentChanged;
     }
 
@@ -328,68 +355,20 @@ public abstract class MaterialInspectorViewModelBase : ObservableObject, IDispos
     /// <summary>「Floor_Lit (Material)」。未保存のときは名前のあとに *。</summary>
     public string Header => $"{Document.DisplayName} (Material)";
 
-    public void Dispose()
-    {
-        Document.Changed -= OnDocumentChanged;
-    }
-
-    protected virtual void OnDocumentChanged(object? sender, EventArgs e)
-    {
-        OnPropertyChanged(nameof(Header));
-    }
-}
-
-/// <summary>
-/// URP の Lit の Material の Inspector。Shader、Surface Options（Surface Type、Alpha Clipping、Threshold、Double Sided）、
-/// Surface Inputs（Base Map、Metallic Map、Smoothness、Normal Map、Occlusion Map、Emission）の順。Threshold は Alpha Clipping が有効のときだけ出す（URP と同じ）。
-/// 値の変更は <see cref="SetMaterialPropertyCommand"/> で、Undo に 1 つ積む。スライダーのドラッグは <see cref="BeginDrag"/> から <see cref="EndDrag"/> までを 1 つにまとめる。
-/// </summary>
-public sealed class LitMaterialInspectorViewModel : MaterialInspectorViewModelBase
-{
-    private readonly UndoStack _undo;
-    private UndoTransaction? _drag;
-
-    public LitMaterialInspectorViewModel(MaterialDocument document, UndoStack undo, AssetReferenceCatalog? assets = null) : base(document)
-    {
-        _undo = undo;
-        Assets = assets;
-        Shader = new ShaderRowViewModel(document);
-        var thresholdVisible = () => document.GetFloat(LitMaterialProperties.AlphaClip) > 0.5f;
-        Sections =
-        [
-            new MaterialSectionViewModel("Surface Options", "SurfaceOptions",
-            [
-                new MaterialChoiceRowViewModel(this, "Surface Type", "SurfaceType", LitMaterialProperties.Surface, LitMaterialProperties.SurfaceTypes),
-                new MaterialToggleRowViewModel(this, "Alpha Clipping", "AlphaClipping", LitMaterialProperties.AlphaClip),
-                new MaterialSliderRowViewModel(this, "Threshold", "Threshold", LitMaterialProperties.Cutoff, 0f, 1f, thresholdVisible),
-                new MaterialToggleRowViewModel(
-                    this, "Double Sided", "DoubleSided", LitMaterialProperties.Cull, LitMaterialProperties.CullOff, LitMaterialProperties.CullBack),
-            ]),
-            new MaterialSectionViewModel("Surface Inputs", "SurfaceInputs",
-            [
-                new MaterialTextureRowViewModel(this, "Base Map", "BaseMap", LitMaterialProperties.BaseMap, colorProperty: LitMaterialProperties.BaseColor),
-                new MaterialTextureRowViewModel(
-                    this, "Metallic Map", "MetallicMap", LitMaterialProperties.MetallicGlossMap, LitMaterialProperties.Metallic),
-                new MaterialSliderRowViewModel(this, "Smoothness", "Smoothness", LitMaterialProperties.Smoothness, 0f, 1f),
-                new MaterialTextureRowViewModel(
-                    this, "Normal Map", "NormalMap", LitMaterialProperties.BumpMap, LitMaterialProperties.BumpScale, 0f, 8f),
-                new MaterialTextureRowViewModel(
-                    this, "Occlusion Map", "OcclusionMap", LitMaterialProperties.OcclusionMap, LitMaterialProperties.OcclusionStrength),
-                new MaterialTextureRowViewModel(
-                    this, "Emission", "Emission", LitMaterialProperties.EmissionMap, colorProperty: LitMaterialProperties.EmissionColor, isHdr: true),
-            ]),
-        ];
-    }
-
     internal AssetReferenceCatalog? Assets { get; }
 
     public ShaderRowViewModel Shader { get; }
 
-    public IReadOnlyList<MaterialSectionViewModel> Sections { get; }
+    public IReadOnlyList<MaterialSectionViewModel> Sections { get; protected init; } = [];
 
-    /// <summary>いま出す行（Shader、続いて各まとまりの行）。Threshold は Alpha Clipping が有効のときだけ。</summary>
+    /// <summary>いま出す行（Shader、続いて各まとまりの行）。条件付きの行は、条件のときだけ。</summary>
     public IReadOnlyList<MaterialRowViewModel> VisibleRows =>
         [Shader, .. Sections.SelectMany(section => section.Rows).Where(row => row.IsVisible)];
+
+    public void Dispose()
+    {
+        Document.Changed -= OnDocumentChanged;
+    }
 
     /// <summary>値を変える。ドラッグ中はトランザクションに入れ、そうでなければ Undo に 1 つ積む。</summary>
     internal void Apply(MaterialPropertyChange change)
@@ -418,13 +397,51 @@ public sealed class LitMaterialInspectorViewModel : MaterialInspectorViewModelBa
         drag?.Commit();
     }
 
-    protected override void OnDocumentChanged(object? sender, EventArgs e)
+    protected virtual void OnDocumentChanged(object? sender, EventArgs e)
     {
-        base.OnDocumentChanged(sender, e);
+        OnPropertyChanged(nameof(Header));
+        Shader.Refresh();
         foreach (var row in Sections.SelectMany(section => section.Rows))
         {
             row.Refresh();
         }
         OnPropertyChanged(nameof(VisibleRows));
+    }
+}
+
+/// <summary>
+/// URP の Lit の Material の Inspector。Shader、Surface Options（Surface Type、Alpha Clipping、Threshold、Double Sided）、
+/// Surface Inputs（Base Map、Metallic Map、Smoothness、Normal Map、Occlusion Map、Emission）の順。Threshold は Alpha Clipping が有効のときだけ出す（URP と同じ）。
+/// </summary>
+public sealed class LitMaterialInspectorViewModel : MaterialInspectorViewModelBase
+{
+    public LitMaterialInspectorViewModel(MaterialDocument document, UndoStack undo, AssetReferenceCatalog? assets = null)
+        : base(document, undo, assets)
+    {
+        var thresholdVisible = () => document.GetFloat(LitMaterialProperties.AlphaClip) > 0.5f;
+        Sections =
+        [
+            new MaterialSectionViewModel("Surface Options", "SurfaceOptions",
+            [
+                new MaterialChoiceRowViewModel(this, "Surface Type", "SurfaceType", LitMaterialProperties.Surface, LitMaterialProperties.SurfaceTypes),
+                new MaterialToggleRowViewModel(this, "Alpha Clipping", "AlphaClipping", LitMaterialProperties.AlphaClip),
+                new MaterialSliderRowViewModel(this, "Threshold", "Threshold", LitMaterialProperties.Cutoff, 0f, 1f, thresholdVisible),
+                new MaterialToggleRowViewModel(
+                    this, "Double Sided", "DoubleSided", LitMaterialProperties.Cull, LitMaterialProperties.CullOff, LitMaterialProperties.CullBack),
+            ]),
+            new MaterialSectionViewModel("Surface Inputs", "SurfaceInputs",
+            [
+                new MaterialTextureRowViewModel(this, "Base Map", "BaseMap", LitMaterialProperties.BaseMap, colorProperty: LitMaterialProperties.BaseColor),
+                new MaterialTextureRowViewModel(
+                    this, "Metallic Map", "MetallicMap", LitMaterialProperties.MetallicGlossMap, LitMaterialProperties.Metallic),
+                new MaterialSliderRowViewModel(this, "Smoothness", "Smoothness", LitMaterialProperties.Smoothness, 0f, 1f),
+                new MaterialTextureRowViewModel(
+                    this, "Normal Map", "NormalMap", LitMaterialProperties.BumpMap, LitMaterialProperties.BumpScale, 0f, 8f),
+                new MaterialTextureRowViewModel(
+                    this, "Occlusion Map", "OcclusionMap", LitMaterialProperties.OcclusionMap, LitMaterialProperties.OcclusionStrength),
+                new MaterialTextureRowViewModel(
+                    this, "Emission", "Emission", LitMaterialProperties.EmissionMap, colorProperty: LitMaterialProperties.EmissionColor, isHdr: true),
+            ]),
+        ];
     }
 }

@@ -30,4 +30,10 @@ public static class BuiltinAssets
 
     /// <summary>Texture。</summary>
     public static readonly AssetRef RoundedRect = new(Guid, 10905);
+
+    /// <summary>ParticleMaterial。</summary>
+    public static readonly AssetRef DefaultParticleMaterial = new(Guid, 10308);
+
+    /// <summary>Texture。</summary>
+    public static readonly AssetRef DefaultParticle = new(Guid, 10300);
 }

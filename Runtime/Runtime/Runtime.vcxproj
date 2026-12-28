@@ -130,6 +130,7 @@
     <ClCompile Include="App\SceneSwitchHistory.cpp" />
     <ClCompile Include="App\PlayerAssets.cpp" />
     <ClCompile Include="App\SceneDocumentPatch.cpp" />
+    <ClCompile Include="App\MaterialEdits.cpp" />
     <ClCompile Include="App\PlayerInput.cpp" />
     <ClCompile Include="App\FrameContent.cpp" />
     <ClCompile Include="App\UiRecord.cpp" />
@@ -162,6 +163,7 @@
     <ClInclude Include="App\SceneSwitchHistory.h" />
     <ClInclude Include="App\PlayerAssets.h" />
     <ClInclude Include="App\SceneDocumentPatch.h" />
+    <ClInclude Include="App\MaterialEdits.h" />
     <ClInclude Include="App\PlayerInput.h" />
     <ClInclude Include="App\FrameContent.h" />
     <ClInclude Include="App\UiRecord.h" />

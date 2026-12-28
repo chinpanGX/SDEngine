@@ -30,7 +30,7 @@ public sealed class AssetPickerViewModelTests : IDisposable
         Assert.Equal(["None", "Cube", "Sphere", "Plane", "Hall_Pillar", "Hall_Arch"], picker.Items.Select(item => item.Name));
         Assert.Equal(ReferenceRig.ModelPath, picker.Items.Single(item => item.Name == "Hall_Arch").Detail);
 
-        Assert.Equal(["None", "Rounded Rect", "Brick"], Field("albedo").CreatePicker().Items.Select(item => item.Name));
+        Assert.Equal(["None", "Rounded Rect", "Default Particle", "Brick"], Field("albedo").CreatePicker().Items.Select(item => item.Name));
     }
 
     [Fact]

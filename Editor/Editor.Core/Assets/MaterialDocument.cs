@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using SDEngine.Editor.Core.Commands;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector.Material;
 using SDEngine.Editor.Core.Protocol;
@@ -40,6 +41,8 @@ public sealed class MaterialDocument : ISavableAsset
     private long _savedRevision;
     // 保存した（または読んだ）ときの内容。Undo などで保存した内容へ戻ったとき、未保存の印を消すために比べる。
     private string? _savedText;
+    // 0 より大きい間は、項目を書いても Changed を出さない（途中の形を外へ見せないため）。
+    private int _batch;
 
     internal MaterialDocument(YamlNode body, string? path, long fileId = MainFileId)
     {
@@ -82,7 +85,7 @@ public sealed class MaterialDocument : ISavableAsset
         body.Entries.Add(new("serializedVersion", YamlNode.Scalar("8")));
         body.Entries.Add(new("m_ObjectHideFlags", YamlNode.Scalar("0")));
         body.Entries.Add(new("m_Name", YamlNode.Scalar(name)));
-        body.Entries.Add(new("m_Shader", ShaderNode(BuiltinAssets.Guid, BuiltinAssets.LitShader.FileId)));
+        body.Entries.Add(new("m_Shader", ShaderNode(BuiltinAssets.Guid, BuiltinAssets.LitShader.FileId, 0)));
         body.Entries.Add(new("m_ShaderKeywords", YamlNode.Scalar(string.Empty)));
         var saved = YamlNode.Map(false);
         saved.Entries.Add(new("serializedVersion", YamlNode.Scalar("3")));
@@ -106,6 +109,72 @@ public sealed class MaterialDocument : ISavableAsset
         document._savedRevision = document._revision;
         document._savedText = MaterialSerializer.Write(document);
         return document;
+    }
+
+    /// <summary>粒用の光を受けない材質（Particles/Unlit）を、既定の値で作る。</summary>
+    public static MaterialDocument CreateParticlesUnlit(string name, string? path = null)
+    {
+        var body = YamlNode.Map(false);
+        body.Entries.Add(new("serializedVersion", YamlNode.Scalar("8")));
+        body.Entries.Add(new("m_ObjectHideFlags", YamlNode.Scalar("0")));
+        body.Entries.Add(new("m_Name", YamlNode.Scalar(name)));
+        body.Entries.Add(new("m_ShaderKeywords", YamlNode.Scalar(string.Empty)));
+        var saved = YamlNode.Map(false);
+        saved.Entries.Add(new("serializedVersion", YamlNode.Scalar("3")));
+        saved.Entries.Add(new("m_TexEnvs", YamlNode.Seq(false)));
+        saved.Entries.Add(new("m_Floats", YamlNode.Seq(false)));
+        saved.Entries.Add(new("m_Colors", YamlNode.Seq(false)));
+        body.Entries.Add(new("m_SavedProperties", saved));
+        var document = new MaterialDocument(body, path);
+        document.SetShader(ParticlesUnlitProperties.Change);
+        document._savedRevision = document._revision;
+        document._savedText = MaterialSerializer.Write(document);
+        return document;
+    }
+
+    /// <summary>
+    /// シェーダを切り替える。今ある項目は消さない（両方のシェーダが使う色と画像は、値を引き継ぐ）。
+    /// 全部の項目を書いてから、<see cref="Changed"/> を 1 回だけ出す。項目ごとに出すと、途中の形がランタイムへ送られるため。
+    /// </summary>
+    public void SetShader(ShaderChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        _batch++;
+        try
+        {
+            var shader = ShaderNode(change.Guid, change.FileId, change.Type);
+            var index = _body.Entries.FindIndex(entry => entry.Key == "m_Shader");
+            if (index >= 0)
+            {
+                _body.Entries[index] = new("m_Shader", shader);
+            }
+            else
+            {
+                // m_Name のすぐ後ろ（Unity の並び）。無ければ先頭。
+                _body.Entries.Insert(_body.Entries.FindIndex(entry => entry.Key == "m_Name") + 1, new("m_Shader", shader));
+            }
+            foreach (var name in change.Textures.Where(name => FindItem(Section("m_TexEnvs", create: false), name) is null))
+            {
+                SetTexture(name, MaterialTexture.None);
+            }
+            foreach (var (name, value) in change.FloatDefaults.Where(pair => FindItem(Section("m_Floats", create: false), pair.Key) is null))
+            {
+                SetFloat(name, value);
+            }
+            foreach (var (name, value) in change.ColorDefaults.Where(pair => FindItem(Section("m_Colors", create: false), pair.Key) is null))
+            {
+                SetColor(name, value);
+            }
+            foreach (var (name, value) in change.Floats)
+            {
+                SetFloat(name, value);
+            }
+        }
+        finally
+        {
+            _batch--;
+        }
+        Edited();
     }
 
     /// <summary><c>m_Shader</c> の固定 GUID。無ければ null。</summary>
@@ -258,6 +327,10 @@ public sealed class MaterialDocument : ISavableAsset
 
     private void Edited()
     {
+        if (_batch > 0)
+        {
+            return;
+        }
         var wasDirty = IsDirty;
         _revision++;
         // 保存した内容へ戻ったときは、未保存でなくなる（Undo で戻した、同じ値を入れ直した）。
@@ -305,12 +378,12 @@ public sealed class MaterialDocument : ISavableAsset
         return item;
     }
 
-    private static YamlNode ShaderNode(string guid, long fileId)
+    private static YamlNode ShaderNode(string guid, long fileId, int type)
     {
         var node = YamlNode.Map(true);
         node.Entries.Add(new("fileID", YamlNode.Scalar(fileId.ToString(CultureInfo.InvariantCulture))));
         node.Entries.Add(new("guid", YamlNode.Scalar(guid)));
-        node.Entries.Add(new("type", YamlNode.Scalar("0")));
+        node.Entries.Add(new("type", YamlNode.Scalar(type.ToString(CultureInfo.InvariantCulture))));
         return node;
     }
 

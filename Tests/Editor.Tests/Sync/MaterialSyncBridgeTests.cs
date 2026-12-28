@@ -43,6 +43,43 @@ public class MaterialSyncBridgeTests
     }
 
     [Fact]
+    public void Blend_change_sends_a_doc_patch()
+    {
+        var store = new MaterialStore(RepoFile.Root);
+        var channel = new FakeRuntimeChannel(connected: true);
+        using var bridge = new MaterialSyncBridge(store, channel);
+        var document = store.Open("Tests/Data/Particles/unlit_alpha.mat");
+
+        new UndoStack().Execute(new SetMaterialPropertyCommand(document, new FloatChange("_Blend", 2f)));
+
+        var sent = Assert.Single(channel.SentEnvelopes);
+        Assert.Equal(DocPatch.MessageType, sent.Type);
+        var patch = sent.ReadBody<DocPatch>();
+        Assert.Equal("7f1b0000000000000000000000000001", patch.Guid);
+        Assert.Equal("m_SavedProperties.m_Floats._Blend", patch.Path);
+        Assert.Equal(2f, patch.Value!.GetValue<float>());
+    }
+
+    [Fact]
+    public void Shader_change_sends_one_doc_set()
+    {
+        var store = new MaterialStore(RepoFile.Root);
+        var channel = new FakeRuntimeChannel(connected: true);
+        using var bridge = new MaterialSyncBridge(store, channel);
+        var document = store.Open(FloorLit);
+
+        new UndoStack().Execute(new SetMaterialPropertyCommand(
+            document, SDEngine.Editor.Core.Inspector.Material.MaterialInspectorRegistry.ChangeFor("Particles/Unlit")!));
+
+        var sent = Assert.Single(channel.SentEnvelopes);
+        Assert.Equal(DocSet.MessageType, sent.Type);
+        var set = sent.ReadBody<DocSet>();
+        Assert.Equal(FloorGuid, set.Guid);
+        Assert.Equal(MaterialSerializer.Write(document), set.Body);
+        Assert.Contains("guid: 0406db5a14f94604a8c57ccfbc9f3b46, type: 3", set.Body);
+    }
+
+    [Fact]
     public void Undo_of_several_values_sends_a_doc_set_with_the_file_yaml()
     {
         var store = new MaterialStore(RepoFile.Root);

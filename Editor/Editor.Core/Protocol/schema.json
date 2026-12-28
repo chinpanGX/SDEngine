@@ -1,5 +1,5 @@
 {
-  "schemaHash": "50e86c7508251146",
+  "schemaHash": "ec76a166e0ee71a2",
   "builtinAssets": {
     "assets": [
       {
@@ -36,6 +36,16 @@
         "fileID": 10905,
         "kind": "Texture",
         "name": "RoundedRect"
+      },
+      {
+        "fileID": 10308,
+        "kind": "ParticleMaterial",
+        "name": "DefaultParticleMaterial"
+      },
+      {
+        "fileID": 10300,
+        "kind": "Texture",
+        "name": "DefaultParticle"
       }
     ],
     "guid": "5d3e0000000000000000000000000001"

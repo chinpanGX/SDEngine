@@ -287,6 +287,7 @@
     <ClCompile Include="Asset\ScriptReferenceTests.cpp" />
     <ClCompile Include="Asset\MetaFileTests.cpp" />
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
+    <ClCompile Include="Asset\ParticleMaterialLoaderTests.cpp" />
     <ClCompile Include="Asset\BuildSceneListFileTests.cpp" />
     <ClCompile Include="Asset\InputManagerFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsManagerFileTests.cpp" />
@@ -460,6 +461,11 @@
     <ClCompile Include="RenderPipeline\UiClippingTests.cpp" />
     <ClCompile Include="RenderPipeline\UiGeometryTests.cpp" />
     <ClCompile Include="RenderPipeline\UiRendererTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleMaterialTests.cpp" />
+    <ClCompile Include="Runtime\MaterialEditsTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\App\MaterialEdits.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="RenderPipeline\UiTextRenderTests.cpp" />
     <ClCompile Include="Scene\UiImageTests.cpp" />
     <ClCompile Include="Scene\UiTextTests.cpp" />

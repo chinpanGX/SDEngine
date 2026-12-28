@@ -181,6 +181,8 @@
     <ClCompile Include="BuiltinAssets.cpp" />
     <ClCompile Include="BuiltinPrimitives.cpp" />
     <ClCompile Include="MaterialLoader.cpp" />
+    <ClCompile Include="MaterialYaml.cpp" />
+    <ClCompile Include="ParticleMaterialLoader.cpp" />
     <ClCompile Include="BuildSceneListFile.cpp" />
     <ClCompile Include="InputManagerFile.cpp" />
     <ClCompile Include="PhysicsManagerFile.cpp" />
@@ -216,6 +218,9 @@
     <ClInclude Include="BuiltinPrimitives.h" />
     <ClInclude Include="LitMaterialDesc.h" />
     <ClInclude Include="MaterialLoader.h" />
+    <ClInclude Include="MaterialYaml.h" />
+    <ClInclude Include="ParticleMaterialDesc.h" />
+    <ClInclude Include="ParticleMaterialLoader.h" />
     <ClInclude Include="RenderPipelineAssetDesc.h" />
     <ClInclude Include="BuildSceneListFile.h" />
     <ClInclude Include="InputManagerFile.h" />
