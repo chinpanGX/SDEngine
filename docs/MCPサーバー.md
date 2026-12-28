@@ -78,7 +78,16 @@ claude mcp add sdengine -- "<一式>\Editor.Mcp.exe" --project "$PWD"
 | `test edit` | `test_edit` |
 | `test play` | `test_play` |
 
-ツールの引数は、命令の引数とオプションと同じです。すべてのツールに `out` があります。`out` を指定すると、元のファイルを変えずに、結果をそのファイルに書きます。`build_player` の `out` は、ゲームの一式を作る先のフォルダーで、必須です。命令の一覧と説明は、`Editor.Cli.exe help` で確かめられます。
+ツールの引数は、命令の引数とオプションと同じです。ただし、名前に `|` や `[` がある引数は、AI のクライアントが受け付けないので、次の名前にします。元の書き方は、その引数の説明に入ります。
+
+| ツール | 命令での書き方 | ツールの引数の名前 |
+|---|---|---|
+| `asset_create` | `scene\|volume\|material\|component\|system` | `kind` |
+| `scene_reparent` | `parent-id\|root` | `parent` |
+| `scene_set_field` | `type.field[.index]` | `field` |
+| `volume_active`、`volume_override` | `true\|false` | `value` |
+
+すべてのツールに `out` があります。`out` を指定すると、元のファイルを変えずに、結果をそのファイルに書きます。`build_player` の `out` は、ゲームの一式を作る先のフォルダーで、必須です。命令の一覧と説明は、`Editor.Cli.exe help` で確かめられます。
 
 ## 書き出すシーンの一覧を編集する
 

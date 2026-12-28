@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Cli;
+using SDEngine.Editor.Mcp;
 using Xunit;
 
 namespace SDEngine.Editor.Tests.Mcp;
@@ -86,7 +87,7 @@ public sealed class McpToolListTests
             var expectedRequired = new List<string>();
             foreach (var argument in command["arguments"]!.AsArray())
             {
-                var argumentName = argument!["name"]!.GetValue<string>();
+                var argumentName = ToolNaming.PropertyName(argument!["name"]!.GetValue<string>());
                 expectedTypes.Add(argumentName, argument["variadic"]!.GetValue<bool>() ? "array" : "string");
                 if (argument["required"]!.GetValue<bool>())
                 {
