@@ -1,5 +1,6 @@
 // Bloom のパス。段の数と寸法は PostProcessEffects.cpp の MakeBloomPlan。
-// 出典: Unity Post-processing Stack v1（v1 ブランチ 933df23、MIT License）の Bloom.cginc と Bloom.shader。
+// 出典: Unity Post-processing Stack v1（v1 ブランチ 933df23、MIT License）の Bloom.cginc、Bloom.shader、
+// BloomComponent.cs。Bloom.shader は Kino/Bloom v2（Copyright (C) 2015, 2016 Keijiro Takahashi、MIT License）。
 // 取り入れたのは、4 点の箱の縮小、いちばん明るい成分で決めるしきい値、縮小の連鎖を下から上へ重ねていく組み方。
 // 自前の設計（出典のコードは無い）: しきい値の前の上限、ひざの無いしきい値、上の段と Scatter で混ぜる重ね方、
 // High Quality のときの双三次の引き伸ばし。
@@ -49,6 +50,8 @@ float4 PSPrefilter(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Ta
     const float3 color = min(BoxDownsample(input, uv), clamp_value);
     // いちばん明るい成分がしきい値を超えた分だけを残す。3 成分に同じ倍率を掛けるので、色相は変わらない。
     // 分母の下限は、黒い画素で 0 で割らないため（このとき分子も 0 なので、結果は 0）。
+    // 出典の下限（1e-5）とは違う値にしている。画像テストの基準がこの値で決まっている。
+    // 変えると、しきい値が 1e-4 より小さいときに、暗い画素の出力が動く。
     const float brightness = max(color.r, max(color.g, color.b));
     const float kept = max(brightness - threshold, 0.0) / max(brightness, 1e-4);
     return float4(color * kept, 1.0);
