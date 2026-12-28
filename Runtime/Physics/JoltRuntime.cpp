@@ -10,6 +10,7 @@
 #include <new>
 #include <string_view>
 
+#include "Core/Assert.h"
 #include "Core/Log.h"
 
 #pragma warning(push, 0)
@@ -125,6 +126,17 @@ namespace SDEngine::Physics
         }
     }
 
+    void StepAllocationCache::Reserve(uint64_t size)
+    {
+        for (uint32_t index = 0; index < RESERVED_SLOT_COUNT; ++index)
+        {
+            Slot& slot = this->slots[index];
+            Check(!slot.is_used, "the step allocation cache must be reserved outside a step");
+            ::operator delete(slot.block);
+            slot = Slot{::operator new(size), size, false};
+        }
+    }
+
     void* StepAllocationCache::Allocate(uint64_t size)
     {
         for (Slot& slot : this->slots)
@@ -136,14 +148,19 @@ namespace SDEngine::Physics
             }
         }
         void* const block = ::operator new(size);
+        // いちばん小さい空きに入れる。先に取っておいた大きい塊を、小さい塊で追い出さないため。
+        Slot* smallest = nullptr;
         for (Slot& slot : this->slots)
         {
-            if (!slot.is_used)
+            if (!slot.is_used && (smallest == nullptr || slot.size < smallest->size))
             {
-                ::operator delete(slot.block);
-                slot = Slot{block, size, true};
-                break;
+                smallest = &slot;
             }
+        }
+        if (smallest != nullptr)
+        {
+            ::operator delete(smallest->block);
+            *smallest = Slot{block, size, true};
         }
         return block;
     }

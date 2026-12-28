@@ -961,3 +961,17 @@ TEST_CASE("physics system: values survive saving and loading")
     CHECK(read_capsule.height == capsule.height);
     CHECK(read_capsule.direction == capsule.direction);
 }
+
+TEST_CASE("physics system: looking for physics parts in a scene without them does not allocate")
+{
+    Scene scene;
+
+    // 物理の部品を一度も持たなかったシーンで、初めて調べるときを測る。
+    const uint64_t before = GetThreadAllocationCount();
+    const bool has_any = scene.HasAny<Rigidbody>() || scene.HasAny<BoxCollider>() || scene.HasAny<SphereCollider>() ||
+                         scene.HasAny<CapsuleCollider>();
+    const uint64_t after = GetThreadAllocationCount();
+
+    CHECK_FALSE(has_any);
+    CHECK(after - before == 0);
+}

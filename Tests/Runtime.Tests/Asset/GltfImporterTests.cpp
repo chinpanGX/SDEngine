@@ -461,3 +461,56 @@ TEST_SUITE("RequiresSponza")
                 ")-(", bounds.max.x, ",", bounds.max.y, ",", bounds.max.z, ")");
     }
 }
+
+namespace
+{
+    // 三角形 1 つに、ボーン 4 本のスキンを付けた埋め込みの glTF。JOINTS_0 は、頂点ごとに違う並びにする。
+    constexpr std::array<uint16_t, 12> SKIN_JOINTS = {0, 1, 2, 3, 3, 2, 1, 0, 1, 0, 3, 2};
+
+    std::string MakeSkinnedTriangleGltf()
+    {
+        std::vector<uint8_t> buffer(116, 0);
+        const std::array<float, 9> positions = {0, 0, 1, 1, 0, 1, 0, 1, 1};
+        std::memcpy(buffer.data(), positions.data(), sizeof(positions));
+        const std::array<uint16_t, 3> indices = {0, 1, 2};
+        std::memcpy(buffer.data() + 36, indices.data(), sizeof(indices));
+        std::memcpy(buffer.data() + 44, SKIN_JOINTS.data(), sizeof(SKIN_JOINTS));
+        std::array<float, 12> weights;
+        weights.fill(0.25f);
+        std::memcpy(buffer.data() + 68, weights.data(), sizeof(weights));
+        return R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1,2,3,4]}],)"
+               R"("nodes":[{"mesh":0,"skin":0},{},{},{},{}],"skins":[{"joints":[1,2,3,4]}],)"
+               R"("meshes":[{"primitives":[{"attributes":{"POSITION":0,"JOINTS_0":2,"WEIGHTS_0":3},"indices":1}]}],)"
+               R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,1],"max":[1,1,1]},)"
+               R"({"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"},)"
+               R"({"bufferView":2,"componentType":5123,"count":3,"type":"VEC4"},)"
+               R"({"bufferView":3,"componentType":5126,"count":3,"type":"VEC4"}],)"
+               R"("bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6},)"
+               R"({"buffer":0,"byteOffset":44,"byteLength":24},{"buffer":0,"byteOffset":68,"byteLength":48}],)"
+               R"("buffers":[{"byteLength":116,"uri":"data:application/octet-stream;base64,)" +
+               Base64(buffer) + R"("}]})";
+    }
+}
+
+TEST_CASE("glTF のスキン: JOINTS_0 の 4 つの番号を、頂点ごとにファイルのとおりに読む")
+{
+    SDEngine::Tests::TemporaryDirectory directory;
+    const auto path = directory.GetPath() / "skinned.gltf";
+    SDEngine::Tests::WriteTextFile(path, MakeSkinnedTriangleGltf());
+    const auto u8 = path.generic_u8string();
+    const auto model = SDEngine::Asset::ImportGltf(std::string(u8.begin(), u8.end()));
+    REQUIRE(model.has_value());
+    REQUIRE(model->meshes.size() == 1);
+    const SDEngine::Asset::MeshPrimitive& primitive = model->meshes[0].primitives[0];
+    REQUIRE(primitive.skin_vertices.size() == 3);
+    for (size_t vertex = 0; vertex < 3; ++vertex)
+    {
+        for (size_t k = 0; k < 4; ++k)
+        {
+            CAPTURE(vertex);
+            CAPTURE(k);
+            CHECK(primitive.skin_vertices[vertex].joints[k] == SKIN_JOINTS[vertex * 4 + k]);
+            CHECK(primitive.skin_vertices[vertex].weights[k] == doctest::Approx(0.25f));
+        }
+    }
+}
