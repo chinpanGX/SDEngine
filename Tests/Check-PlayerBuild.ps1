@@ -12,6 +12,7 @@ $NO_CAMERA = 'プレイヤー: 描くカメラが無い'
 $GOT_KEY = 'PlayerCheckSystem got key'
 $KNOWN_PHYSICS = 'PlayerCheckFixedSystem step 0.01 gravity -20'
 $BROKEN_PROFILE_GUID = '5d0e1f2a3b4c4d5e8f9a0b1c2d3e4f70'
+$SWITCHED = 'シーンを切り替えたので、描画の履歴を捨てた: Assets/Scenes/switch_to.scene'
 
 $BinDir = (Resolve-Path $BinDir).Path
 $cli = Join-Path $BinDir 'Editor.Cli.exe'
@@ -122,8 +123,8 @@ function Assert-HasLine([string]$Name, [string[]]$Lines, [string]$Text) {
 }
 
 # Runtime.exe を終わりまで動かし、終了コードを確かめて、ログの行を返す。
-function Invoke-Player([string]$Name, [int]$ExpectedExitCode, [string[]]$Arguments = @('--frames', '30')) {
-    Start-Player $Name $Arguments
+function Invoke-Player([string]$Name, [int]$ExpectedExitCode, [string[]]$Arguments = @('--frames', '30'), [string]$Exe = $runtime) {
+    Start-Player $Name $Arguments $Exe
     if (-not $script:process.WaitForExit($TIMEOUT_SECONDS * 1000)) {
         throw "${Name}: Runtime.exe が $TIMEOUT_SECONDS 秒で終わらない"
     }
@@ -183,6 +184,14 @@ try {
     if ($camera.Count -ne 1) { throw "新しいシーンの Main Camera が $($camera.Count) 個ある" }
     Invoke-Cli delete Assets/Scenes/nocamera.scene $camera[0].id | Out-Null
     Set-Content -Path (Join-Path $project 'Assets\Scenes\broken.scene') -Encoding utf8NoBOM -NoNewline -Value '[broken'
+
+    # シーンの切り替えを確かめる 2 つのシーン。切り替える先は、エンティティの名前で渡す。
+    Invoke-Cli asset create scene Assets/Scenes --name switch_from | Out-Null
+    Invoke-Cli create Assets/Scenes/switch_from.scene Cube | Out-Null
+    $switcher = ((Invoke-Cli create Assets/Scenes/switch_from.scene CreateEmpty) -join "`n" | ConvertFrom-Json).id
+    Invoke-Cli rename Assets/Scenes/switch_from.scene $switcher 'SwitchTo:switch_to' | Out-Null
+    Invoke-Cli asset create scene Assets/Scenes --name switch_to | Out-Null
+    Invoke-Cli create Assets/Scenes/switch_to.scene Sphere | Out-Null
 
     # 再生中だけ動くシステム。シーンを読んだこと、アニメーションの提供者があること、キーが届いたことをログに書く。
     Set-Content -Path (Join-Path $project 'Assets\Scripts\PlayerCheckSystem.cpp') -Encoding utf8NoBOM -Value @'
@@ -260,6 +269,41 @@ namespace PlayerCheck
     };
 
     SDENGINE_SYSTEM(PlayerCheckFixedSystem, SDEngine::FrameTiming::FixedUpdate)
+}
+'@
+    # 名前が SwitchTo:<シーン> のエンティティがあれば、そのシーンへ切り替える。このエンティティの無いシーンでは何もしない。
+    Set-Content -Path (Join-Path $project 'Assets\Scripts\SceneSwitchCheckSystem.cpp') -Encoding utf8NoBOM -Value @'
+#include <string_view>
+
+#include "Core/FrameTiming.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Scene.h"
+#include "Scene/SceneManager.h"
+#include "Scene/System.h"
+#include "Scene/SystemRegistry.h"
+
+namespace PlayerCheck
+{
+    struct SceneSwitchCheckSystem final : SDEngine::Scene::ISystem
+    {
+        void Update(SDEngine::Scene::SystemContext& context) override
+        {
+            constexpr std::string_view PREFIX = "SwitchTo:";
+            if (context.scene_manager == nullptr)
+            {
+                return;
+            }
+            context.scene.ForEach<SDEngine::Scene::EntityInfo>([&context, PREFIX](SDEngine::Scene::Entity entity) {
+                const std::string_view name = entity.Read<SDEngine::Scene::EntityInfo>().name;
+                if (name.starts_with(PREFIX))
+                {
+                    context.scene_manager->LoadScene(name.substr(PREFIX.size()));
+                }
+            });
+        }
+    };
+
+    SDENGINE_SYSTEM(SceneSwitchCheckSystem, SDEngine::FrameTiming::Simulation, .after = {"TransformSystem"})
 }
 '@
     # テスト用のアセンブリ。一式に DLL を置いても、プレイヤーが読まないことを確かめる。
@@ -389,6 +433,33 @@ namespace PlayerCheckTests
         throw "input: 終了コードが $($process.ExitCode)（最後の行: $(($lines | Select-Object -Last 5) -join ' / ')）"
     }
     Assert-LineCount 'input' $lines $GOT_KEY 1
+
+    # シーンの切り替え。一覧を一式を作ったあとに足すのは、build player の結果を変えないため。
+    Invoke-Cli buildscene add Assets/Scenes/switch_from.scene | Out-Null
+    Invoke-Cli buildscene add Assets/Scenes/switch_to.scene | Out-Null
+    Copy-Item (Join-Path $project 'Assets\Settings\EditorBuildSettings.asset*') (Join-Path $package 'Assets\Settings')
+    Set-PlayerJson (@{
+            startScene = 'Assets/Scenes/switch_from.scene'
+            scenes     = @('Assets/Scenes/switch_from.scene', 'Assets/Scenes/switch_to.scene')
+        } | ConvertTo-Json -Compress)
+    $lines = Invoke-Player 'switch' 0
+    Assert-LineCount 'switch' $lines $SWITCHED 1
+
+    # 切り替えた直後の絵が、切り替える先のシーンから始めた絵と同じか。開発用の Runtime.exe を、窓なしで動かす。
+    $devRuntime = Join-Path $BinDir 'Runtime.exe'
+    # --compare は、比べる画像の 1 つ上のフォルダから、許容値を読む。
+    $images = Join-Path $root 'compare\images'
+    New-Item -ItemType Directory -Force $images | Out-Null
+    Copy-Item (Join-Path $PSScriptRoot 'tolerances.json') (Join-Path $root 'compare')
+    $fresh = Join-Path $images 'fresh.png'
+    $headless = @('--project-dir', "`"$project`"", '--fixed-delta', '0.02', '--resolution', '128x128', '--debug-layer')
+    $switchFrom = "`"$(Join-Path $project 'Assets\Scenes\switch_from.scene')`""
+    $switchTo = "`"$(Join-Path $project 'Assets\Scenes\switch_to.scene')`""
+    Invoke-Player 'switch-fresh' 0 (@('--scene', $switchTo, '--frames', '1', '--capture', "`"$fresh`"") + $headless) $devRuntime | Out-Null
+    $lines = Invoke-Player 'switch-headless' 0 (@('--scene', $switchFrom, '--frames', '2', '--compare', "`"$fresh`"") + $headless) $devRuntime
+    Assert-LineCount 'switch-headless' $lines $SWITCHED 1
+    # 2 つのシーンの絵が同じなら、上の比べは何も確かめていない。切り替える前の絵は、合わないこと。
+    Invoke-Player 'switch-differs' 1 (@('--scene', $switchFrom, '--frames', '1', '--compare', "`"$fresh`"") + $headless) $devRuntime | Out-Null
 
     # 書き出すシーンの一覧。player.json の無い、開発用の Runtime.exe で見る。一式を作ったあとに置くのは、build player の結果を変えないため。
     $list = Join-Path $project 'Assets\Settings\EditorBuildSettings.asset'

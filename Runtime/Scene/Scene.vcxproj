@@ -119,6 +119,8 @@
     <ClCompile Include="Input.cpp" />
     <ClCompile Include="PlayInputSystem.cpp" />
     <ClCompile Include="SystemRegistry.cpp" />
+    <ClCompile Include="SceneManager.cpp" />
+    <ClCompile Include="SceneMembership.cpp" />
     <ClCompile Include="SystemRunner.cpp" />
     <ClCompile Include="SystemSchedule.cpp" />
     <ClCompile Include="TransformSystem.cpp" />
@@ -222,6 +224,8 @@
     <ClInclude Include="PlayState.h" />
     <ClInclude Include="System.h" />
     <ClInclude Include="SystemRegistry.h" />
+    <ClInclude Include="SceneManager.h" />
+    <ClInclude Include="SceneMembership.h" />
     <ClInclude Include="SystemRunner.h" />
     <ClInclude Include="SystemSchedule.h" />
     <ClInclude Include="TransformSystem.h" />

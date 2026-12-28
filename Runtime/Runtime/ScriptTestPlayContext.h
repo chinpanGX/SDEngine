@@ -15,6 +15,7 @@
 #include "Scene/SceneLoader.h"
 #include "Scene/ScriptTest.h"
 #include "Scene/SystemRunner.h"
+#include "Scene/SceneManager.h"
 #include "Scene/SystemSchedule.h"
 
 namespace SDEngine
@@ -53,6 +54,9 @@ namespace SDEngine
         std::filesystem::path project_directory;
         const Asset::PrefabTextSource& prefabs;
         const Asset::ScriptTypeSource& scripts;
+        // 作るときに 1 回だけ読む。ファイルの変更は見ない。runner が指すので、それより先に宣言して後に壊す。
+        Asset::BuildSceneList build_scenes;
+        Scene::SceneManager scene_manager;
         Scene::Scene scene;
         Scene::SystemRunner runner;
         // フレームをまたいで同じものを使う。押したままのキーとボタンは、この中の collector が持つ。

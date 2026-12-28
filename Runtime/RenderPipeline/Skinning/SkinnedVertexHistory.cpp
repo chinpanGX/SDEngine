@@ -44,6 +44,12 @@ namespace SDEngine::RenderPipeline
         this->previous = this->current;
     }
 
+    void SkinnedVertexHistory::Discard() noexcept
+    {
+        this->written = false;
+        this->previous = this->current;
+    }
+
     Rhi::Buffer& SkinnedVertexHistory::GetCurrent() const noexcept
     {
         return *this->buffers[this->current];

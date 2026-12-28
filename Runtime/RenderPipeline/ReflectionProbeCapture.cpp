@@ -80,6 +80,14 @@ namespace SDEngine::RenderPipeline
         }
         capture->cube = std::move(*cube);
         capture->prefilter = std::move(*prefilter);
+        auto zero =
+            Rhi::Buffer::Create(device, {.size_bytes = capture->prefilter->GetSize(), .heap = Rhi::BufferHeap::Upload});
+        if (!zero)
+        {
+            return std::unexpected(zero.error());
+        }
+        capture->zero_upload = std::move(*zero);
+        std::ranges::fill(capture->zero_upload->Map(), std::byte{0});
         const auto file = shader_directory / "Environment.hlsl";
         auto p0 = CreatePipeline(device, root, compiler, file, "ProbeFaceCopyMain");
         auto p1 = CreatePipeline(device, root, compiler, file, "PrefilterMain");
@@ -132,6 +140,17 @@ namespace SDEngine::RenderPipeline
         {
             return false;
         }
+        // 作ったままのバッファは 0 なので、最初の撮影では消さない。
+        if (this->clear_requested && this->transitioned)
+        {
+            // CopyBufferToDefaultBuffer は、Common からの遷移を出し、写したあとを読む状態にする。
+            commands.TransitionBuffer(*this->prefilter, Rhi::ResourceState::UnorderedAccess,
+                                      Rhi::ResourceState::Common);
+            commands.CopyBufferToDefaultBuffer(*this->zero_upload, 0, *this->prefilter, this->prefilter->GetSize());
+            commands.TransitionBuffer(*this->prefilter, Rhi::ResourceState::AllShaderResource,
+                                      Rhi::ResourceState::UnorderedAccess);
+        }
+        this->clear_requested = false;
         this->captured_valid = true;
         this->captured_atmosphere = atmosphere_params;
         this->captured_positions.clear();

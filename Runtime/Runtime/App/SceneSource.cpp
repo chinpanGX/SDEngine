@@ -182,6 +182,18 @@ namespace SDEngine::App
                                        DescribeHresult(reloader.error())));
             }
         }
+        // プロジェクトが無いときは、読む元が空のままなので、どのシーンも引けない。
+        Scene::SceneManagerSources sources;
+        if (scene.project_directory)
+        {
+            sources.scenes = Scene::MakeSceneTextSource(*scene.project_directory);
+        }
+        sources.prefabs = scene.prefab_source;
+        sources.scripts = scene.script_source;
+        sources.build_scenes = &scene.build_scenes;
+        scene.scene_manager.SetSources(std::move(sources));
+        scene.system_runner->SetSceneManager(&scene.scene_manager);
+
         ReloadDefaultVolumeProfile(scene);
         scene.applied_pipeline_revision = scene.render_pipeline_asset.GetRevision();
 

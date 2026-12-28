@@ -96,6 +96,16 @@ namespace SDEngine::RenderPipeline
             return this->frame_height;
         }
 
+        // 次の Exposure Prepare のパスで、バッファを作った直後と同じ 0 に戻すように頼む。シーンを切り替えたときに
+        // 呼ぶ（前のシーンの明るさに合わせた露出を、次のシーンの 1 枚目に使わないため）。
+        void RequestReset() noexcept;
+        [[nodiscard]] bool IsResetRequested() const noexcept
+        {
+            return this->reset_requested;
+        }
+        // 頼まれていれば、バッファを 0 で埋める。頼まれていなければ何もしない。このフレームの露出を書く RecordAdapt
+        // より前に呼ぶ（後に呼ぶと、Fixed と Physical Camera で、書いたばかりの露出を消す）。
+        void RecordReset(RenderHardwareInterface::CommandList& commands);
         // バッファを照明が SRV で読める状態にする（フレームの最初に 1 回）。
         void RecordPrepare(RenderHardwareInterface::CommandList& commands);
         // Scene Color の輝度を 128 ビンに数える（ヒストグラムの度数をバッファに足す）。
@@ -118,6 +128,9 @@ namespace SDEngine::RenderPipeline
         void Transition(RenderHardwareInterface::CommandList& commands, RenderHardwareInterface::ResourceState after);
 
         std::unique_ptr<RenderHardwareInterface::Buffer> buffer;
+        // 0 で埋めたアップロードのバッファ。RecordReset が buffer へ写す。
+        std::unique_ptr<RenderHardwareInterface::Buffer> zero_upload;
+        bool reset_requested = false;
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> histogram_pipeline;
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> adapt_pipeline;
         ExposureSettings frame_settings;

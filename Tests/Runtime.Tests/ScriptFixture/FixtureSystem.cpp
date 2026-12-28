@@ -1,4 +1,9 @@
+#include <string_view>
+
 #include "Core/FrameTiming.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Scene.h"
+#include "Scene/SceneManager.h"
 #include "Scene/System.h"
 #include "Scene/SystemRegistry.h"
 
@@ -6,8 +11,22 @@ namespace ScriptFixture
 {
     struct FixtureSystem final : SDEngine::Scene::ISystem
     {
-        void Update(SDEngine::Scene::SystemContext&) override
+        // 名前が FixtureLoadScene:<シーン> のエンティティがあれば、そのシーンへ切り替える。スクリプトの DLL から
+        // シーンの切り替えを呼べることを、テストが確かめるため。
+        void Update(SDEngine::Scene::SystemContext& context) override
         {
+            constexpr std::string_view PREFIX = "FixtureLoadScene:";
+            if (context.scene_manager == nullptr)
+            {
+                return;
+            }
+            context.scene.ForEach<SDEngine::Scene::EntityInfo>([&context, PREFIX](SDEngine::Scene::Entity entity) {
+                const std::string_view name = entity.Read<SDEngine::Scene::EntityInfo>().name;
+                if (name.starts_with(PREFIX))
+                {
+                    context.scene_manager->LoadScene(name.substr(PREFIX.size()));
+                }
+            });
         }
     };
 

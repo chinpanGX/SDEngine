@@ -46,6 +46,7 @@
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/ViewRenderState.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
 namespace SDEngine::Tests
@@ -341,6 +342,23 @@ namespace SDEngine::Tests
             return std::vector<uint32_t>(words.begin() + first, words.begin() + first + 128);
         }
 
+        // シーンを切り替えたときと同じに、フレームをまたぐ描画の状態を捨てる。
+        void DiscardHistory()
+        {
+            this->renderer->DiscardHistory(this->view_state);
+            this->temporal_history.Discard();
+        }
+
+        // 追加のビュー（Game View に当たる）の状態を作る。view_state に入れると、Render がそのビューとして描く。
+        [[nodiscard]] std::unique_ptr<RenderPipeline::ViewRenderState> CreateViewRenderState()
+        {
+            auto created = this->renderer->CreateViewRenderState(RenderHardwareInterface::Format::Rgba8Unorm);
+            REQUIRE(created.has_value());
+            return std::move(*created);
+        }
+
+        // Render が使う追加のビューの状態。nullptr なら、最初のビューとして描く。
+        RenderPipeline::ViewRenderState* view_state = nullptr;
         // Render が使う Volume スタック。nullptr なら既定（Volume 無し）。
         const RenderPipeline::VolumeStack* volume_stack = nullptr;
         // 内蔵のモデルの末尾（内蔵のメッシュの次）に、メッシュ 1 つずつとして足すプリミティブ。最初の Render
@@ -413,7 +431,7 @@ namespace SDEngine::Tests
             view.temporal_history = &this->temporal_history;
             this->renderer->Render(this->graph, scene, view,
                                    std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials,
-                                   output_handle, this->volume_stack);
+                                   output_handle, this->volume_stack, this->view_state);
             const RenderGraph::TextureHandle scene_color = this->renderer->GetSceneColor();
             const RenderGraph::TextureHandle motion = this->renderer->GetGBufferTargets().motion_vectors;
             const RenderGraph::TextureHandle debug_view_handle = this->renderer->GetDebugView();
