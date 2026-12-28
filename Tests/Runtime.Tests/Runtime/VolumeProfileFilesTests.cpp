@@ -179,6 +179,12 @@ TEST_CASE("volume profile files: playing again reads the file again")
     CHECK(frame({PlayState::Paused, PlayState::Playing}) == doctest::Approx(1.5f));
     // 停止してから再生すると、読み直す。
     CHECK(frame({PlayState::Stopped, PlayState::Playing}) == doctest::Approx(4.0f));
+
+    // 停止のフレームでも、残っているシーンを描くために引かれる。そのあとに保存した変更も、次の再生で読む。
+    CHECK(frame({PlayState::Stopped}) == doctest::Approx(4.0f));
+    std::ofstream(project.Settings() / PROFILE_NAME, std::ios::binary | std::ios::trunc) << BloomYamlWithIntensity("6");
+    CHECK(frame({PlayState::Stopped}) == doctest::Approx(4.0f));
+    CHECK(frame({PlayState::Playing}) == doctest::Approx(6.0f));
 }
 
 TEST_CASE("volume profile files: a profile added after the scan is found")

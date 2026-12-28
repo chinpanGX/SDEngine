@@ -38,6 +38,13 @@ namespace SDEngine
     {
         if (advance.restarts_play)
         {
+            this->needs_discard = true;
+        }
+        // 再生の始まりの知らせは、停止したフレームに届く。そのフレームでは、残っているシーンを描くためにまだ引かれる。
+        // そこで捨てると、すぐに読み直して覚えるので、停止中に保存した変更を読めない。進み始めたフレームで捨てる。
+        if (this->needs_discard && advance.run_play_only)
+        {
+            this->needs_discard = false;
             this->profiles.clear();
         }
     }

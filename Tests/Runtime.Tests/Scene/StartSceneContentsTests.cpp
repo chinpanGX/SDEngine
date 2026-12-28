@@ -13,6 +13,7 @@
 #include "EditorLink/Protocol/FrameCodec.h"
 #include "EditorLink/SceneSwitchSyncFixture.h"
 #include "Scene/SceneManagerTestScene.h"
+#include "Scene/VirtualCamera.h"
 
 // エディタの再生で、最初のシーンを読み直すと、再生を始めたときの中身（保存していない変更を含む）になる。
 namespace
@@ -23,6 +24,7 @@ namespace
     using SDEngine::Scene::StartSceneContents;
     using SDEngine::Scene::SystemContext;
     using SDEngine::Scene::Transform;
+    using SDEngine::Scene::VirtualCamera;
     using SDEngine::Tests::GetThreadAllocationCount;
     using SDEngine::Tests::MakeSceneYaml;
     using SDEngine::Tests::SCENE_A_COUNT;
@@ -271,6 +273,20 @@ TEST_CASE("start scene: a prefab instance keeps its guids")
     };
     fixture.AddScene("A", MakeSceneYaml(SCENE_A_ENTITIES) + std::string(BOX_INSTANCE_YAML));
     fixture.Start("A");
+    const auto find_box = [&fixture]() {
+        std::optional<SDEngine::Guid> guid;
+        fixture.scene.ForEach<SDEngine::Scene::EntityInfo>([&guid](SDEngine::Scene::Entity entity) {
+            if (entity.Read<SDEngine::Scene::EntityInfo>().name == "Box")
+            {
+                guid = entity.GetGuid();
+            }
+        });
+        return guid;
+    };
+    // Prefab の中を指す参照。読み直しで中の GUID が変わると、切れる。
+    const std::optional<SDEngine::Guid> box = find_box();
+    REQUIRE(box.has_value());
+    fixture.scene.FindEntity(TestGuid(CUBE))->Add(VirtualCamera{.tracking_target = SDEngine::EntityRef{*box}});
     fixture.manager.SetStartScene(SceneSwitchFixture::PathOf("A"), StartSceneContents::Captured);
     const auto before = SDEngine::Scene::WriteSceneYaml(fixture.scene);
     REQUIRE(before.has_value());
@@ -286,6 +302,12 @@ TEST_CASE("start scene: a prefab instance keeps its guids")
     REQUIRE(after.has_value());
     CHECK(fixture.scene.GetEntityCount() == SCENE_A_COUNT + 1);
     CHECK(*after == *before);
+    CHECK(find_box() == box);
+    REQUIRE(fixture.scene.FindEntity(*box).has_value());
+    const auto cube = fixture.scene.FindEntity(TestGuid(CUBE));
+    REQUIRE(cube.has_value());
+    REQUIRE(cube->Has<VirtualCamera>());
+    CHECK(cube->Read<VirtualCamera>().tracking_target == SDEngine::EntityRef{*box});
 }
 
 TEST_CASE("start scene: a scene outside the list is not captured")

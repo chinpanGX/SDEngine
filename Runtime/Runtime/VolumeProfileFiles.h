@@ -27,7 +27,8 @@ namespace SDEngine
 
         // path は、プロジェクトの根からの / 区切り。読めないものは null。読めなかったことも覚える。
         [[nodiscard]] const RenderPipeline::VolumeProfile* Find(std::string_view path);
-        // advance.restarts_play が真なら、覚えたものを全部捨てる。前に返したポインタは無効になる。
+        // advance.restarts_play が真になったあと、advance.run_play_only が真の最初の呼び出しで、
+        // 覚えたものを全部捨てる。前に返したポインタは無効になる。
         // 前の再生のあとに保存した変更を、次の再生で読むため。
         void BeginFrame(const Scene::FrameAdvance& advance);
 
@@ -38,6 +39,7 @@ namespace SDEngine
         // 毎フレーム引かれるので、読めなかったものも空で覚えて、読み直さない。
         std::unordered_map<std::string, std::optional<RenderPipeline::VolumeProfile>, StringHash, std::equal_to<>>
             profiles;
+        bool needs_discard = false;
     };
 
     // エディタの実行での引き方。先に receiver の FindDocument、無ければ files。

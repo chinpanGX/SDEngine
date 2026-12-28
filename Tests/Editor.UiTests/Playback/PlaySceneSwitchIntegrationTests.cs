@@ -395,6 +395,8 @@ public sealed class PlaySceneSwitchIntegrationTests
 
         // 再生し直すと、ファイルを読み直す。
         await rig.StopAsync(appliedBefore);
+        // 停止しただけでは、読み直さない。読み直すのは、次の再生。
+        Assert.Equal(1, rig.BrokenProfileWarnings);
         await PlayAsync(rig);
         await WaitUntilAsync(() => rig.BrokenProfileWarnings == 2, "壊れた Profile の警告（2 回目の再生）");
     }
