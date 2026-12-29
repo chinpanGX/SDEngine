@@ -5,8 +5,8 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // HDRP の Contact Shadows に当たる Volume のオーバーライド。項目の名前と意味は、HDRP 17 のマニュアルの
-    // Contact Shadows のオーバーライドの項（Enable、Length、Opacity）に合わせる。既定値と範囲の数値は、公開の資料
+    // HDRP の Contact Shadows に当たる Volume のオーバーライド。項目の名前は、HDRP 17 の公開のスクリプト API の
+    // ContactShadows（enable、length、opacity）に合わせる。既定値と範囲の数値は、公開の資料
     // では確かめていない。
     // 対象は Directional ライト 1 つだけ。歩数（16）は固定で、sampleCount、rayBias、thickness などの細かい項目は
     // 持たない。

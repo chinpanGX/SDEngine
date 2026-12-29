@@ -9,7 +9,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // GBuffer と、一緒に作る描画先の形式。GBuffer0 だけが sRGB で、ほかは線形の値を書く。
+    // GBuffer と、遅延シェーディングのほかの描画先の形式。色の描画先で sRGB なのは GBuffer0 だけ。
     inline constexpr RenderHardwareInterface::Format GBUFFER0_FORMAT = RenderHardwareInterface::Format::Rgba8UnormSrgb;
     inline constexpr RenderHardwareInterface::Format GBUFFER1_FORMAT = RenderHardwareInterface::Format::Rgba8Unorm;
     inline constexpr RenderHardwareInterface::Format GBUFFER2_FORMAT = RenderHardwareInterface::Format::Rgba8Unorm;
