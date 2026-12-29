@@ -149,9 +149,13 @@ public partial class RectTransformEditorViewModelTests
         Assert.Equal(
             [$"{Id}.Vertical.Top", $"{Id}.Vertical.Bottom"], h.Editor.Vertical.Components.Select(component => component.AutomationId));
         Assert.Equal("Stretch Center", h.Editor.Preset.PresetName);
+        Assert.Equal("StretchCenter", h.Editor.Preset.Current?.Key);
+        Assert.Equal("center / stretch", h.Editor.Preset.Summary);
 
         h.Undo.Execute(SetFieldsCommand.Create(h.Scene, h.Entity.Id, Rect, ("anchorMin", RectTransformFixture.Vec(0.5f, 0.25f))));
         Assert.Equal("Custom", h.Editor.Preset.PresetName);
+        Assert.Null(h.Editor.Preset.Current);
+        Assert.Equal("custom", h.Editor.Preset.Summary);
     }
 
     [Fact]

@@ -25,6 +25,23 @@ public partial class RectTransformEditor : ResourceDictionary
         }
     }
 
+    // キーボードで選べるように、開いたら一覧にフォーカスを移す。矢印キーと Tab で動き、Enter か Space で選ぶ。
+    // 開く前は、中身がまだ窓に載っていないので、フォーカスを移せない。
+    private void OnPresetPopupOpened(object? sender, EventArgs e)
+    {
+        ((Popup)sender!).Child?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    private void OnPresetPopupKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && PopupOf((DependencyObject)sender) is { } popup)
+        {
+            popup.IsOpen = false;
+            (popup.PlacementTarget as UIElement)?.Focus();
+            e.Handled = true;
+        }
+    }
+
     // Alt を押しながら選ぶと、位置と大きさも親に合わせる。選んだら、ポップアップを閉じる。
     private void OnPresetClick(object sender, RoutedEventArgs e)
     {
