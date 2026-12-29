@@ -11,6 +11,7 @@ DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 - 画像テストは、ビジュアルテスト（`Tests/Images/Visual/`）だけ。
 - 全体のテストと画像テストは、平日 11:00 の定期テストで実行する。マージを止めない。FAIL は、タスクにする。
 - golden の承認は、利用者が行う。
+- Unity の URP、HDRP、core、uGUI（TextMesh Pro を含む）、UnityCsReference のソースを開かない。`Library/PackageCache` と、Unity のインストール先の `BuiltInPackages` も同じ。作業の計画、レビュー、実装、テストのどれにも、元として使わない（D-CNV-11）。Unity と同じ動きにするときは、公開の文書を読むか、Unity を動かして測る。測った記録は `work/notes/` に残す。
 
 ## ルール
 
