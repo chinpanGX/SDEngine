@@ -26,6 +26,8 @@ namespace SDEngine::Scene
         // 初めの押しをダブルクリックにしないために、初めは無限大にする。
         float seconds_since_press = std::numeric_limits<float>::infinity();
         Vector2 press_position;
+        // 時間と距離の条件を満たして続いた押しの数。2 で語を選び、3 からは選択を変えない。
+        uint32_t press_count = 0;
         // 語を選んだあと、離すまでドラッグで選択を変えない。
         bool is_word_press = false;
         // 日本語入力が変換している文字。確定するまで editor に入れない。空なら、変換していない。

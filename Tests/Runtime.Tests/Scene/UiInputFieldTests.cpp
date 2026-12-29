@@ -107,6 +107,39 @@ TEST_CASE("ui input field: double click selects a word")
     CheckRange(fixture.GetSelection(), {6, 11});
 }
 
+TEST_CASE("ui input field: presses after a double click keep the selection")
+{
+    {
+        FieldFixture fixture({.text = "hello world"});
+        fixture.Click(170.0f);
+        fixture.Click(170.0f);
+        fixture.Click(170.0f);
+        CheckRange(fixture.GetSelection(), {6, 11});
+        // 4 回目からも、3 回目と同じ。離すまでドラッグで選択を変えない。
+        fixture.Press(170.0f);
+        fixture.Move(110.0f);
+        CheckRange(fixture.GetSelection(), {6, 11});
+        fixture.Release();
+        // 4 px より離れた押しは、単独の押し。
+        fixture.Click(110.0f);
+        CHECK(fixture.GetSelection().begin == fixture.GetSelection().end);
+    }
+    {
+        FieldFixture fixture({.text = "hello world"});
+        fixture.Click(170.0f);
+        fixture.Click(170.0f);
+        // 3 回目の押しは、2 回目の 0.625 秒あと。
+        fixture.RunFrames(3);
+        fixture.Press(170.0f);
+        CHECK(fixture.GetSelection().begin == fixture.GetSelection().end);
+    }
+    FieldFixture fixture({.text = "hello world", .content_type = InputContentType::Password});
+    fixture.Click(170.0f);
+    fixture.Click(170.0f);
+    fixture.Click(170.0f);
+    CheckRange(fixture.GetSelection(), {0, 11});
+}
+
 TEST_CASE("ui input field: slow or far presses are single")
 {
     {

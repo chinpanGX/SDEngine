@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <string>
 
 #include "Asset/Font/TextLayout.h"
@@ -168,6 +167,11 @@ namespace SDEngine::Scene
             if (!state.is_editing)
             {
                 state.is_editing = true;
+                // 入力を終えると選択が消えるので、入力を始める押しを 3 回目として扱わない。
+                if (state.press_count >= 2)
+                {
+                    state.press_count = 0;
+                }
                 state.original_text = field.text;
                 state.editor.Reset(field.text);
                 input.ui_keyboard.focused = entity.GetGuid();
@@ -185,14 +189,20 @@ namespace SDEngine::Scene
                 ClearComposition(state);
                 CancelWindowComposition(input);
             }
-            const bool is_double_click =
+            const bool is_chained =
                 state.seconds_since_press <= DOUBLE_CLICK_SECONDS &&
                 std::abs(pointer.screen_position.x - state.press_position.x) <= DOUBLE_CLICK_DISTANCE &&
                 std::abs(pointer.screen_position.y - state.press_position.y) <= DOUBLE_CLICK_DISTANCE;
             state.press_position = pointer.screen_position;
-            // 3 回目の押しを、2 回目との組にしない。
-            state.seconds_since_press = is_double_click ? std::numeric_limits<float>::infinity() : 0.0f;
+            state.seconds_since_press = 0.0f;
+            state.press_count = is_chained ? state.press_count + 1 : 1;
             state.is_word_press = false;
+            if (state.press_count >= 3)
+            {
+                // ダブルクリックに続く押しでは、選んだ語を残す。
+                state.is_word_press = true;
+                return;
+            }
 
             const std::optional<Float2> point = FindLayoutPoint(scene, field, pointer.screen_position);
             if (!point)
@@ -201,7 +211,7 @@ namespace SDEngine::Scene
                 return;
             }
             const Asset::TextCaretMap& map = FindCaretMap(scene, field);
-            if (is_double_click)
+            if (state.press_count == 2)
             {
                 // 一番近い字の間で語を探すと、語の最後の字の右半分で、次の語を選んでしまう。
                 state.editor.SelectWord(remap.Map(Asset::FindCharacterAt(map, *point)));
