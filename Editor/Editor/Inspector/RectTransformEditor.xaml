@@ -20,7 +20,7 @@
                            AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
                 <Grid Grid.Column="1" Margin="0,0,4,0">
                     <Button Style="{DynamicResource ThemedButton}" HorizontalContentAlignment="Left" Padding="4,2"
-                            Click="OnPresetButtonClick" ToolTip="{Binding PresetName}" AutomationProperties.Name="{Binding PresetName}"
+                            Click="OnPresetButtonClick" PreviewKeyDown="OnPresetEnterRepeat" ToolTip="{Binding PresetName}" AutomationProperties.Name="{Binding PresetName}"
                             AutomationProperties.AutomationId="{Binding AutomationId}">
                         <StackPanel Orientation="Horizontal">
                             <local:AnchorPresetIcon Width="22" Height="22" Preset="{Binding Current}" />

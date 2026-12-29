@@ -45,14 +45,20 @@ public partial class RectTransformEditor : ResourceDictionary
 
     private void OnPresetPopupKeyDown(object sender, KeyEventArgs e)
     {
-        // 行のボタンを Enter で押して開いたとき、押し続けた Enter の自動リピートで、今の設定を選び直さないようにする。
-        if (e.Key == Key.Enter && e.IsRepeat)
-        {
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape && PopupOf((DependencyObject)sender) is { } popup)
+        OnPresetEnterRepeat(sender, e);
+        if (e.Key == Key.Escape && PopupOf((DependencyObject)sender) is { } popup)
         {
             ClosePresetPopup(popup);
+            e.Handled = true;
+        }
+    }
+
+    // Enter を押し続けたときの自動リピートを捨てる。開くとフォーカスが一覧に移り、選ぶと行のボタンに戻る。
+    // 捨てないと、押し続けた Enter で、開いた直後に今の設定を選び直し、選んだ直後に一覧を開き直す。
+    private void OnPresetEnterRepeat(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.IsRepeat)
+        {
             e.Handled = true;
         }
     }
