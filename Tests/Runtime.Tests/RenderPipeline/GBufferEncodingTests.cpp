@@ -62,12 +62,8 @@ TEST_CASE("the 24 bits go to the RGB bytes of a R8G8B8A8_UNORM texture without l
     CHECK(((through_unorm(red) << 16) | (through_unorm(green) << 8) | through_unorm(blue)) == packed);
 }
 
-TEST_CASE("the Material Flags use the URP bit assignment and fit in one byte")
+TEST_CASE("the Material Flags fit in one byte")
 {
-    CHECK(MATERIAL_FLAG_RECEIVE_SHADOWS_OFF == 1);
-    CHECK(MATERIAL_FLAG_SPECULAR_HIGHLIGHTS_OFF == 2);
-    CHECK(MATERIAL_FLAG_SUBTRACTIVE_MIXED_LIGHTING == 4);
-    CHECK(MATERIAL_FLAG_SPECULAR_SETUP == 8);
-    const uint32_t flags = MATERIAL_FLAG_RECEIVE_SHADOWS_OFF | MATERIAL_FLAG_SPECULAR_SETUP;
+    const uint32_t flags = 9;
     CHECK(UnpackMaterialFlags(PackMaterialFlags(flags)) == flags);
 }

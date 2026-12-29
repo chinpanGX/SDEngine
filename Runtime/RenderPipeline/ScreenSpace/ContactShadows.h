@@ -5,11 +5,11 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // HDRP の Contact Shadows（Volume のオーバーライド、FR-RND-09）。項目の名前、既定値、範囲の出典は HDRP の
-    // ContactShadows（2026-11-29 に取得）。
-    // https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/Shadow/ContactShadows.cs
-    // 対象は Directional ライト 1
-    // つだけ。歩数（16）は固定で、sampleCount、rayBias、thicknessなどの細かい項目は持たない。
+    // HDRP の Contact Shadows に当たる Volume のオーバーライド。項目の名前と意味は、HDRP 17 のマニュアルの
+    // Contact Shadows のオーバーライドの項（Enable、Length、Opacity）に合わせる。既定値と範囲の数値は、公開の資料
+    // では確かめていない。
+    // 対象は Directional ライト 1 つだけ。歩数（16）は固定で、sampleCount、rayBias、thickness などの細かい項目は
+    // 持たない。
     struct ContactShadows : VolumeComponent
     {
         BoolParameter enable{false};
