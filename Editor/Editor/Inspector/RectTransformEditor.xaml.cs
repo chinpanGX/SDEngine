@@ -25,21 +25,43 @@ public partial class RectTransformEditor : ResourceDictionary
         }
     }
 
-    // キーボードで選べるように、開いたら一覧にフォーカスを移す。矢印キーと Tab で動き、Enter か Space で選ぶ。
-    // 開く前は、中身がまだ窓に載っていないので、フォーカスを移せない。
+    // キーボードで選べるように、開いたら今の設定のボタンにフォーカスを移す。どれとも合わなければ、先頭に移す。
+    // 矢印キーと Tab で動き、Enter か Space で選ぶ。開く前は、中身がまだ窓に載っていないので、フォーカスを移せない。
     private void OnPresetPopupOpened(object? sender, EventArgs e)
     {
-        ((Popup)sender!).Child?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        var popup = (Popup)sender!;
+        var current = (popup.DataContext as AnchorPresetRowViewModel)?.Current;
+        var items = ((popup.Child as Decorator)?.Child as Panel)?.Children.OfType<ItemsControl>().FirstOrDefault();
+        if (current is not null && items?.ItemContainerGenerator.ContainerFromItem(current) is { } container
+            && VisualTreeHelper.GetChildrenCount(container) > 0 && VisualTreeHelper.GetChild(container, 0) is UIElement button)
+        {
+            button.Focus();
+        }
+        else
+        {
+            popup.Child?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        }
     }
 
     private void OnPresetPopupKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && PopupOf((DependencyObject)sender) is { } popup)
+        // 行のボタンを Enter で押して開いたとき、押し続けた Enter の自動リピートで、今の設定を選び直さないようにする。
+        if (e.Key == Key.Enter && e.IsRepeat)
         {
-            popup.IsOpen = false;
-            (popup.PlacementTarget as UIElement)?.Focus();
             e.Handled = true;
         }
+        else if (e.Key == Key.Escape && PopupOf((DependencyObject)sender) is { } popup)
+        {
+            ClosePresetPopup(popup);
+            e.Handled = true;
+        }
+    }
+
+    // 閉じたら、行のボタンにフォーカスを戻す。戻さないと、キーボードの操作を続けられない。
+    private static void ClosePresetPopup(Popup popup)
+    {
+        popup.IsOpen = false;
+        popup.PlacementTarget?.Focus();
     }
 
     // Alt を押しながら選ぶと、位置と大きさも親に合わせる。選んだら、ポップアップを閉じる。
@@ -51,7 +73,7 @@ public partial class RectTransformEditor : ResourceDictionary
             return;
         }
         row.Select(preset, Keyboard.Modifiers.HasFlag(ModifierKeys.Alt));
-        popup.IsOpen = false;
+        ClosePresetPopup(popup);
     }
 
     // ポップアップの中身は、別の窓の見た目の木にある。見た目の木の根まで上がると、論理の親がポップアップになる。

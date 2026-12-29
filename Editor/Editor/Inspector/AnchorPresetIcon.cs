@@ -66,9 +66,14 @@ public sealed class AnchorPresetIcon : FrameworkElement
         var x = Span(preset.Min.X, preset.Max.X, left, side);
         var y = Span(1 - preset.Max.Y, 1 - preset.Min.Y, top, side);
         var rect = new Rect(Math.Round(x.Start) + 0.5, Math.Round(y.Start) + 0.5, Math.Round(x.Length), Math.Round(y.Length));
-        context.DrawRectangle(TryFindResource("HoverBackgroundBrush") as Brush, Pen("TextColorBrush", 1), rect);
+        context.DrawRectangle(TryFindResource("HoverBackgroundBrush") as Brush, Pen("SubTextColorBrush", 1), rect);
 
-        var anchor = Pen("AnchorLineBrush", 2);
+        // アンカーの線は、部品の四角の中では描かない。中央のアンカーの線が、同じ所を通る矢印と重ならない。
+        var outside = new CombinedGeometry(
+            GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight)), new RectangleGeometry(rect));
+        outside.Freeze();
+        context.PushClip(outside);
+        var anchor = Pen("TextColorBrush", 2);
         foreach (var value in new[] { preset.Min.X, preset.Max.X }.Distinct())
         {
             var lineX = Math.Round(left + (value * side));
@@ -79,8 +84,9 @@ public sealed class AnchorPresetIcon : FrameworkElement
             var lineY = Math.Round(top + ((1 - value) * side));
             context.DrawLine(anchor, new Point(left - 1, lineY), new Point(left + side + 1, lineY));
         }
+        context.Pop();
 
-        // 矢印は、アンカーの線より後に描く。中央のアンカーの線が矢印と同じ所を通っても、矢印が隠れない。
+        // 矢印は、アンカーの線より細くする。色が同じなので、太さで見分ける。
         var arrow = Pen("TextColorBrush", 1);
         var center = new Point(rect.X + (rect.Width / 2), rect.Y + (rect.Height / 2));
         if (x.Stretch)

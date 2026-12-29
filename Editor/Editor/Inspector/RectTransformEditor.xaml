@@ -29,52 +29,52 @@
                     </Button>
                     <Popup StaysOpen="False" Placement="Bottom" AllowsTransparency="False" Opened="OnPresetPopupOpened">
                         <Border Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}"
-                                BorderThickness="1" Padding="4" KeyDown="OnPresetPopupKeyDown" KeyboardNavigation.DirectionalNavigation="Cycle"
+                                BorderThickness="1" Padding="4" PreviewKeyDown="OnPresetPopupKeyDown" KeyboardNavigation.DirectionalNavigation="Cycle"
                                 TextElement.Foreground="{DynamicResource SubTextColorBrush}" TextElement.FontSize="10">
-                          <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <UniformGrid Grid.Column="1" Rows="1" Margin="0,0,0,2">
-                                <TextBlock Text="left" HorizontalAlignment="Center" />
-                                <TextBlock Text="center" HorizontalAlignment="Center" />
-                                <TextBlock Text="right" HorizontalAlignment="Center" />
-                                <TextBlock Text="stretch" HorizontalAlignment="Center" />
-                            </UniformGrid>
-                            <UniformGrid Grid.Row="1" Columns="1" Margin="2,0,4,0">
-                                <TextBlock Text="top" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                <TextBlock Text="middle" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                <TextBlock Text="bottom" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                <TextBlock Text="stretch" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                            </UniformGrid>
-                            <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Presets}" Focusable="False">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Rows="4" Columns="4" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type core:AnchorPreset}">
-                                        <Button Style="{DynamicResource ThemedButton}" Margin="1" Padding="0" Width="40" Height="40"
-                                                Click="OnPresetClick" AutomationProperties.Name="{Binding Name}"
-                                                AutomationProperties.AutomationId="{Binding Key, StringFormat=Inspector.RectTransform.Preset.{0}}">
-                                            <Button.ToolTip>
-                                                <TextBlock>
-                                                    <Run Text="{Binding Name, Mode=OneWay}" /><LineBreak />Alt: 位置と大きさも親に合わせる
-                                                </TextBlock>
-                                            </Button.ToolTip>
-                                            <local:AnchorPresetIcon Width="38" Height="38" Preset="{Binding}"
-                                                                    Current="{Binding DataContext.Current, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                          </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <UniformGrid Grid.Column="1" Rows="1" Margin="0,0,0,2">
+                                    <TextBlock Text="left" HorizontalAlignment="Center" />
+                                    <TextBlock Text="center" HorizontalAlignment="Center" />
+                                    <TextBlock Text="right" HorizontalAlignment="Center" />
+                                    <TextBlock Text="stretch" HorizontalAlignment="Center" />
+                                </UniformGrid>
+                                <UniformGrid Grid.Row="1" Columns="1" Margin="2,0,4,0">
+                                    <TextBlock Text="top" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    <TextBlock Text="middle" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    <TextBlock Text="bottom" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    <TextBlock Text="stretch" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </UniformGrid>
+                                <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Presets}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="4" Columns="4" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type core:AnchorPreset}">
+                                            <Button Style="{DynamicResource ThemedButton}" Margin="1" Padding="0" Width="40" Height="40"
+                                                    Click="OnPresetClick" AutomationProperties.Name="{Binding Name}"
+                                                    AutomationProperties.AutomationId="{Binding Key, StringFormat=Inspector.RectTransform.Preset.{0}}">
+                                                <Button.ToolTip>
+                                                    <TextBlock>
+                                                        <Run Text="{Binding Name, Mode=OneWay}" /><LineBreak />Alt: 位置と大きさも親に合わせる
+                                                    </TextBlock>
+                                                </Button.ToolTip>
+                                                <local:AnchorPresetIcon Width="38" Height="38" Preset="{Binding}"
+                                                                        Current="{Binding DataContext.Current, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
                         </Border>
                     </Popup>
                 </Grid>
