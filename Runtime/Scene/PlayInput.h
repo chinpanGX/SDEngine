@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "Core/InputCollector.h"
 #include "Core/Math.h"
@@ -44,7 +45,7 @@ namespace SDEngine::Scene
             return this->pressed.Test(key);
         }
 
-        // 入力を空にする。has_focus、play_state、collector、ui_pointer は変えない。
+        // 入力を空にする。has_focus、play_state、collector、ui_pointer、text_input_request は変えない。
         void Clear() noexcept
         {
             this->down.Clear();
@@ -54,6 +55,7 @@ namespace SDEngine::Scene
             this->mouse_delta = {};
             this->wheel_steps = 0.0f;
             this->right_button = false;
+            this->text_events.clear();
             this->gamepad_pressed = {};
             this->gamepad_released = {};
             this->axis_state.Reset();
@@ -74,6 +76,10 @@ namespace SDEngine::Scene
         // このフレームのホイールの量（ノッチの数）。
         float wheel_steps = 0.0f;
         bool right_button = false;
+        // このフレームに届いた KeyDown、KeyRepeat、Text、Composition。届いた順。文字を入力する部品が読む。
+        std::vector<InputEvent> text_events;
+        // 文字を入力する部品が、窓に頼むこと。ランタイムが、システムを回したあとに窓へ渡す。
+        TextInputRequest text_input_request;
         // Game View がキーボードのフォーカスを持っているか（停止中でも入る）。
         bool has_focus = false;
         // 再生の状態。ランタイムが、システムを回す前に書く。

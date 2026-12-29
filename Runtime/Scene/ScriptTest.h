@@ -105,6 +105,11 @@ namespace SDEngine::Testing
         virtual void MoveMouse(int32_t dx, int32_t dy) = 0;
         // 1 目盛りが 1。奥へ回すと正。次の 1 フレームだけに入る。続けて呼ぶと足し合わせる。
         virtual void ScrollWheel(float steps) = 0;
+        // 確定した文字を送る。text は UTF-8。1 字ずつ、次の 1 フレームだけに入る。
+        virtual void TypeText(std::string_view text) = 0;
+        // 日本語入力の変換中の文字を送る。空なら、変換の終わり。target_begin と target_end は、変換している文節の
+        // バイトの位置。カーソルは、文字の終わりに置く。
+        virtual void SetComposition(std::string_view text, uint32_t target_begin = 0, uint32_t target_end = 0) = 0;
     };
 
     using PlayTestFunction = void (*)(PlayContext&);

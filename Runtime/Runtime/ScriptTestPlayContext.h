@@ -41,6 +41,8 @@ namespace SDEngine
         void ReleaseMouseButton(int32_t button, std::source_location location) override;
         void MoveMouse(int32_t dx, int32_t dy) override;
         void ScrollWheel(float steps) override;
+        void TypeText(std::string_view text) override;
+        void SetComposition(std::string_view text, uint32_t target_begin, uint32_t target_end) override;
         // 終わったフレームの数。
         [[nodiscard]] uint32_t GetFrameCount() const;
 

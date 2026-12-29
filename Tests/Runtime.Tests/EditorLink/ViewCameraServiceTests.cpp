@@ -356,3 +356,17 @@ TEST_CASE("focus events in the Scene View queue do not reach the camera or the s
     CHECK(observed == 0);
     CHECK(fixture.Sent(Shortcut::TYPE_NAME).empty());
 }
+
+TEST_CASE("scene view ignores text events")
+{
+    // 窓は、くり返しのキーと文字も積む。Scene View は読み飛ばす（F のくり返しで、何度も寄らないように）。
+    Fixture fixture(false);
+    int observed = 0;
+    fixture.service.SetInputObserver([&observed](const SDEngine::InputEvent&) { ++observed; });
+    fixture.service.GetInputQueue().Push({.type = SDEngine::InputEventType::KeyRepeat, .key = 'F'});
+    fixture.service.GetInputQueue().Push({.type = SDEngine::InputEventType::Text, .text = "f"});
+    fixture.service.GetInputQueue().Push({.type = SDEngine::InputEventType::Composition, .text = "f"});
+    fixture.service.Update(0.0f, Clock::now());
+    CHECK(observed == 0);
+    CHECK(fixture.Sent(Shortcut::TYPE_NAME).empty());
+}

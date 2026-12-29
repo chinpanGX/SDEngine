@@ -125,6 +125,16 @@ SDENGINE_PLAY_TEST(FakeInputKey, "Assets/Scenes/FakeInput.scene")
     ctx.Step(2);
 }
 
+SDENGINE_PLAY_TEST(FakeInputText, "Assets/Scenes/FakeInput.scene")
+{
+    ctx.TypeText("a𠮷");
+    ctx.Step(1);
+    ctx.SetComposition("にほん", 0, 9);
+    ctx.Step(1);
+    ctx.SetComposition("");
+    ctx.Step(1);
+}
+
 SDENGINE_PLAY_TEST(FakeInputShift, "Assets/Scenes/FakeInput.scene")
 {
     ctx.PressKey(KeyCode::LeftShift);
@@ -218,6 +228,27 @@ TEST_SUITE("FakeInput")
             CHECK(input.GetKeyUp(KeyCode::A) == UP[i]);
             CHECK_FALSE(input.GetKey(KeyCode::B));
         }
+    }
+
+    TEST_CASE("fake text and composition reach the play input")
+    {
+        const auto frames = RunFakeInputTest("FakeInputText").frames;
+        REQUIRE(frames.size() == 3);
+        // 文字は、1 字が 1 件。
+        REQUIRE(frames[0].text_events.size() == 2);
+        CHECK(frames[0].text_events[0].type == SDEngine::InputEventType::Text);
+        CHECK(frames[0].text_events[0].text == "a");
+        CHECK(frames[0].text_events[1].type == SDEngine::InputEventType::Text);
+        CHECK(frames[0].text_events[1].text == "𠮷");
+        REQUIRE(frames[1].text_events.size() == 1);
+        CHECK(frames[1].text_events[0].type == SDEngine::InputEventType::Composition);
+        CHECK(frames[1].text_events[0].text == "にほん");
+        CHECK(frames[1].text_events[0].composition_target_begin == 0);
+        CHECK(frames[1].text_events[0].composition_target_end == 9);
+        CHECK(frames[1].text_events[0].composition_cursor == 9);
+        REQUIRE(frames[2].text_events.size() == 1);
+        CHECK(frames[2].text_events[0].type == SDEngine::InputEventType::Composition);
+        CHECK(frames[2].text_events[0].text.empty());
     }
 
     TEST_CASE("a left modifier key is readable through Input")

@@ -536,6 +536,8 @@ namespace PlayerCheckTests
     Wait-PlayerLog 'input' 'PlayerCheckSystem found mesh'
     # 音はワーカーで読むので、決まったフレーム数では待たない。
     Wait-PlayerLog 'input' $FOUND_AUDIO
+    # 文字の入力の頼み（日本語入力を使うか）は、書き出したゲームでは最上位の窓に渡る。
+    Wait-PlayerLog 'input' '文字の入力の頼みを新しい窓に渡した'
     $process.Refresh()
     $window = $process.MainWindowHandle
     if ($window -eq [IntPtr]::Zero) { throw 'input: Runtime.exe の窓が見つからない' }

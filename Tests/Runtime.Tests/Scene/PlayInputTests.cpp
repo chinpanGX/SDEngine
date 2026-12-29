@@ -5,6 +5,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Common/AllocationCounter.h"
 #include "Core/TaskScheduler.h"
 #include "Scene/PlayController.h"
 #include "Scene/PlayInput.h"
@@ -28,6 +29,11 @@ namespace
     InputEvent KeyDown(int32_t key)
     {
         return {.type = InputEventType::KeyDown, .key = key};
+    }
+
+    InputEvent Text(const char* text, uint32_t generation = 0)
+    {
+        return {.type = InputEventType::Text, .text = text, .generation = generation};
     }
 
     InputEvent MouseMoveTo(float x, float y)
@@ -176,4 +182,52 @@ TEST_CASE("systems run without a play input")
     fixture.scheduler.BeginFrame();
     fixture.runner->Run(fixture.scene, fixture.controller.BeginFrame());
     CheckEmpty(fixture.play_input);
+}
+
+TEST_CASE("play input text is empty while stopped, paused, or without focus")
+{
+    for (const auto [state, focus] : {std::pair{PlayState::Stopped, true}, std::pair{PlayState::Paused, true},
+                                      std::pair{PlayState::Playing, false}})
+    {
+        CAPTURE(static_cast<int>(state));
+        PlayInputFixture fixture(state);
+        fixture.Inject({FocusEvent(focus), Text("あ")});
+        fixture.RunPlayInputSystem();
+        CHECK(fixture.play_input.text_events.empty());
+
+        // 読めない間の文字は、再生の初めに流れ込まない。
+        fixture.controller.SetState(PlayState::Playing);
+        fixture.Inject({FocusEvent(true), Text("い")});
+        fixture.RunPlayInputSystem();
+        REQUIRE(fixture.play_input.text_events.size() == 1);
+        CHECK(fixture.play_input.text_events[0].text == "い");
+    }
+}
+
+TEST_CASE("play input drops text of an old generation")
+{
+    PlayInputFixture fixture(PlayState::Playing);
+    fixture.play_input.text_input_request.generation = 2;
+    fixture.Inject({FocusEvent(true), Text("old", 1), Text("key", 0), Text("new", 2)});
+    fixture.RunPlayInputSystem();
+    REQUIRE(fixture.play_input.text_events.size() == 2);
+    CHECK(fixture.play_input.text_events[0].text == "key");
+    CHECK(fixture.play_input.text_events[1].text == "new");
+    // 頼みは、入力を空にしても残る。
+    fixture.play_input.Clear();
+    CHECK(fixture.play_input.text_input_request.generation == 2);
+}
+
+TEST_CASE("play input text does not allocate on quiet frames")
+{
+    PlayInputFixture fixture(PlayState::Playing);
+    fixture.Inject({FocusEvent(true), Text("a")});
+    for (int frame = 0; frame < 4; ++frame)
+    {
+        fixture.RunPlayInputSystem();
+    }
+    const uint64_t before = SDEngine::Tests::GetThreadAllocationCount();
+    fixture.RunPlayInputSystem();
+    CHECK(SDEngine::Tests::GetThreadAllocationCount() - before == 0);
+    CHECK(fixture.play_input.text_events.empty());
 }

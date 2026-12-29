@@ -29,8 +29,12 @@ namespace SDEngine::RenderPipeline
 
         // Game View の入力を振り分ける（play の中身は捨てる）。Ctrl+Backspace で表示を切り替え、切り替えたら true。
         // 表示中は ImGui に渡す分をためる。ImGui が入力を取っているあいだ（前のフレームの WantCaptureKeyboard と
-        // WantCaptureMouse）は、その種類の入力を play に入れない。
+        // WantCaptureMouse）は、その種類の入力を play に入れない。日本語入力から来た文字と変換中の文字は、
+        // いつも play に入れる。
         bool FilterInput(std::span<const InputEvent> events, std::vector<InputEvent>& play);
+
+        // 前のフレームの ImGui が、キーボードを取っているか。真の間は、日本語入力を無効にする。
+        [[nodiscard]] bool WantsKeyboard() const;
 
         // ためた入力を ImGuiIO に渡す（ImGui の NewFrame の前）。
         void BeforeFrame(uint32_t width, uint32_t height) override;

@@ -10,17 +10,18 @@ namespace SDEngine::TestScenes
 {
     namespace
     {
-        constexpr InputEvent FOCUS{.type = InputEventType::FocusGained};
+        // InputEvent は文字（std::string）を持つので、定数式にできない。
+        const InputEvent FOCUS{.type = InputEventType::FocusGained};
         // Button の外。
-        constexpr InputEvent MOVE_OUTSIDE{.type = InputEventType::MouseMove, .x = 10.0f, .y = 10.0f};
+        const InputEvent MOVE_OUTSIDE{.type = InputEventType::MouseMove, .x = 10.0f, .y = 10.0f};
         // Button の中央。
-        constexpr InputEvent MOVE_INSIDE{.type = InputEventType::MouseMove, .x = 320.0f, .y = 180.0f};
-        constexpr InputEvent PRESS_INSIDE{
+        const InputEvent MOVE_INSIDE{.type = InputEventType::MouseMove, .x = 320.0f, .y = 180.0f};
+        const InputEvent PRESS_INSIDE{
             .type = InputEventType::MouseDown, .button = MouseButton::Left, .x = 320.0f, .y = 180.0f};
 
-        constexpr std::array<InputEvent, 2> OUTSIDE_EVENTS = {FOCUS, MOVE_OUTSIDE};
-        constexpr std::array<InputEvent, 2> INSIDE_EVENTS = {FOCUS, MOVE_INSIDE};
-        constexpr std::array<InputEvent, 3> PRESSED_EVENTS = {FOCUS, MOVE_INSIDE, PRESS_INSIDE};
+        const std::array<InputEvent, 2> OUTSIDE_EVENTS = {FOCUS, MOVE_OUTSIDE};
+        const std::array<InputEvent, 2> INSIDE_EVENTS = {FOCUS, MOVE_INSIDE};
+        const std::array<InputEvent, 3> PRESSED_EVENTS = {FOCUS, MOVE_INSIDE, PRESS_INSIDE};
 
         Result<TestSceneImage> RenderButton(Rhi::Device& device, const TestSceneRequest& request,
                                             std::string_view scene_file, std::span<const InputEvent> events)

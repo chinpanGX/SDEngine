@@ -253,6 +253,7 @@
     <ClCompile Include="Core\AtomicFileTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\InputCollectorTests.cpp" />
+    <ClCompile Include="Core\WindowTextInputTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />
     <ClCompile Include="Core\FrameStatsTests.cpp" />
     <ClCompile Include="Core\MathTests.cpp" />
@@ -392,6 +393,10 @@
     </ClCompile>
     <ClCompile Include="Runtime\PlayerInputTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\App\PlayerInput.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Runtime\TextInputBridgeTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\App\TextInputBridge.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Runtime\FrameContentTests.cpp" />

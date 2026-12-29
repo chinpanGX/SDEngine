@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace SDEngine
@@ -21,6 +22,12 @@ namespace SDEngine
         // ウィンドウがキーボードのフォーカスを得た、失った（Game View の入力が使う）。
         FocusGained,
         FocusLost,
+        // 押したままのキーのくり返し。押したキーの集合は変えない。
+        KeyRepeat,
+        // 確定した文字。text に UTF-8 で入る。
+        Text,
+        // 変換中の文字の今の値。text が空なら、変換が終わった。
+        Composition,
     };
 
     enum class MouseButton : uint8_t
@@ -44,6 +51,28 @@ namespace SDEngine
         bool ctrl = false;
         bool shift = false;
         bool alt = false;
+        // Text と Composition の文字（UTF-8）。下の位置は、text のバイトの位置。
+        std::string text;
+        uint32_t composition_cursor = 0;
+        // 変換している文節。begin と end が同じなら、無い。
+        uint32_t composition_target_begin = 0;
+        uint32_t composition_target_end = 0;
+        // 日本語入力から来たものだけに付く。受けたときの TextInputRequest の番号。キーボードの文字は 0。
+        uint32_t generation = 0;
+    };
+
+    // 文字を入力する部品が、窓に頼むこと。
+    struct TextInputRequest
+    {
+        bool ime_enabled = false;
+        // カーソルの左上と高さ。窓のクライアントの px。候補の窓を、ここに重ならないように出す。
+        int32_t caret_x = 0;
+        int32_t caret_y = 0;
+        int32_t caret_height = 0;
+        // 増やすと、窓が変換中の文字を捨てる。古い番号の文字は、PlayInputSystem が捨てる。
+        uint32_t generation = 1;
+
+        [[nodiscard]] bool operator==(const TextInputRequest&) const = default;
     };
 
     // ウィンドウのスレッドで積み、メインスレッドがフレームの先頭で取り出す。並びは 2 本を入れ替えて使い回し、

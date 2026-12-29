@@ -121,6 +121,12 @@ internal static class NativeWindows
         PostMessage(handle, 0x0100, new IntPtr(virtualKey), IntPtr.Zero);
     }
 
+    /// <summary>窓へ WM_CHAR を直接送る（実際のキーボードは使わない）。codeUnit は UTF-16 の 1 単位。サロゲート ペアは、2 回に分けて送る。</summary>
+    public static void PostChar(IntPtr handle, int codeUnit)
+    {
+        PostMessageW(handle, 0x0102, new IntPtr(codeUnit), IntPtr.Zero);
+    }
+
     /// <summary>窓へ WM_KEYUP を直接送る（実際のキーボードは使わない）。</summary>
     public static void PostKeyUp(IntPtr handle, int virtualKey)
     {
@@ -172,6 +178,11 @@ internal static class NativeWindows
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool PostMessage(IntPtr handle, uint message, IntPtr wParam, IntPtr lParam);
+
+    // 文字は、W 版で送る。A 版で送ると、WM_CHAR の文字が ANSI として扱われ、下位の 1 バイトだけが届く。
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PostMessageW(IntPtr handle, uint message, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr h);

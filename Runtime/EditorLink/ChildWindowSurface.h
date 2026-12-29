@@ -39,6 +39,9 @@ namespace SDEngine::EditorLink
         // 今のフレームで描くスワップチェーン。つながっていれば子ウィンドウのもの、そうでなければ fallback。
         [[nodiscard]] RenderHardwareInterface::SwapChain& GetActiveSwapChain() noexcept;
 
+        // 子ウィンドウ。つながっていなければ nullptr。付け直すと、別の値になる。
+        [[nodiscard]] HWND__* GetWindowHandle() const noexcept;
+
       private:
         RenderHardwareInterface::Device& device;
         RenderHardwareInterface::SwapChain& fallback;

@@ -127,6 +127,30 @@ namespace SDEngine
         Send(this->play_input, {.type = InputEventType::MouseWheel, .wheel = steps});
     }
 
+    void RuntimePlayContext::TypeText(std::string_view text)
+    {
+        // 窓は、文字を 1 字ずつ渡す。同じ形にするため、UTF-8 の先頭のバイトで 1 字の長さを決めて分ける。
+        size_t offset = 0;
+        while (offset < text.size())
+        {
+            const auto lead = static_cast<uint8_t>(text[offset]);
+            const size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+            Send(this->play_input, {.type = InputEventType::Text, .text = std::string(text.substr(offset, length))});
+            offset += length;
+        }
+    }
+
+    void RuntimePlayContext::SetComposition(std::string_view text, uint32_t target_begin, uint32_t target_end)
+    {
+        // 番号は、今の頼みに合わせる。古い番号の変換中の文字は、PlayInputSystem が捨てるため。
+        Send(this->play_input, {.type = InputEventType::Composition,
+                                .text = std::string(text),
+                                .composition_cursor = static_cast<uint32_t>(text.size()),
+                                .composition_target_begin = target_begin,
+                                .composition_target_end = target_end,
+                                .generation = this->play_input.text_input_request.generation});
+    }
+
     void RuntimePlayContext::SendKey(std::string_view function, Scene::KeyCode key, InputEventType key_type,
                                      InputEventType button_type, const std::source_location& location)
     {

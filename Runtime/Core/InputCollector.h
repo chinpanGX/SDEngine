@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 #include "Core/Input.h"
 #include "Core/Math.h"
@@ -80,7 +81,8 @@ namespace SDEngine
     }
 
     // InputQueue から取り出した入力を、フレームごとの値にまとめる。
-    // 固定の大きさの状態だけを持ち、確保しない。メインスレッドで使う。
+    // キーと文字の並びのほかは、固定の大きさの状態だけを持つ。文字とキーの無いフレームでは確保しない。
+    // メインスレッドで使う。
     class InputCollector
     {
       public:
@@ -94,12 +96,20 @@ namespace SDEngine
         // 押したままのキー、右ボタン、フォーカスは残す。フレームに 1 回呼ぶ。
         [[nodiscard]] InputFrame TakeFrame() noexcept;
 
+        // KeyDown、KeyRepeat、Text、Composition を、届いた順に返す。out の中身を捨て、たまった並びと入れ替える。
+        // 並びを使い回すので、文字の無いフレームでは確保しない。フレームに 1 回呼ぶ。
+        // KeyDown と KeyRepeat の修飾キーは、押したままのキーも見て決めた値。
+        void TakeTextEvents(std::vector<InputEvent>& out) noexcept;
+
       private:
         void Press(int32_t key) noexcept;
         void Release(int32_t key) noexcept;
         void ReleaseAll() noexcept;
+        // 修飾キーを、押したままのキーからも補って積む。偽の入力は、修飾キーの欄を持たないため。
+        void PushKeyEvent(const InputEvent& event) noexcept;
 
         InputFrame frame;
+        std::vector<InputEvent> text_events;
         Float2 last_position;
         bool has_position = false;
     };
