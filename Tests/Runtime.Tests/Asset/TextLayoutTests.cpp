@@ -588,3 +588,74 @@ TEST_SUITE("TextLayout")
         }
     }
 }
+
+TEST_SUITE("TextLayout")
+{
+    TEST_CASE("text layout: caret stops of one line")
+    {
+        constexpr float CARET_TOLERANCE = 0.05f;
+        TextLayoutDesc desc = Box(200.0f, 30.0f, 20.0f);
+        desc.wrap = false;
+        desc.with_carets = true;
+        const TextLayoutResult result = Layout("田中 ", desc);
+
+        // 終わりの空白を除く実装では、最後の位置が 40 のままになる。
+        constexpr std::array<uint32_t, 4> OFFSETS = {0, 3, 6, 7};
+        constexpr std::array<float, 4> POSITIONS = {0.0f, 20.0f, 40.0f, 44.48f};
+        REQUIRE(result.carets.stops.size() == OFFSETS.size());
+        for (size_t index = 0; index < OFFSETS.size(); ++index)
+        {
+            CAPTURE(index);
+            CHECK(result.carets.stops[index].offset == OFFSETS[index]);
+            CHECK(std::abs(result.carets.stops[index].x - POSITIONS[index]) <= CARET_TOLERANCE);
+        }
+        REQUIRE(result.carets.lines.size() == 1);
+        CHECK(result.carets.lines[0].first == 0);
+        CHECK(result.carets.lines[0].last == 3);
+        CHECK(result.carets.lines[0].top > result.carets.lines[0].bottom);
+    }
+
+    TEST_CASE("text layout: caret stops of wrapped and empty lines")
+    {
+        TextLayoutDesc desc = Box(70.0f, 100.0f, 20.0f);
+        desc.with_carets = true;
+
+        const TextLayoutResult wrapped = Layout("田中一二三", desc);
+        REQUIRE(wrapped.carets.lines.size() == 2);
+        CHECK(wrapped.carets.stops[wrapped.carets.lines[0].first].offset == 0);
+        CHECK(wrapped.carets.stops[wrapped.carets.lines[0].last].offset == 9);
+        CHECK(wrapped.carets.stops[wrapped.carets.lines[1].first].offset == 9);
+        CHECK(wrapped.carets.stops[wrapped.carets.lines[1].first].x == doctest::Approx(0.0f));
+        CHECK(wrapped.carets.stops[wrapped.carets.lines[1].last].offset == 15);
+        CHECK(wrapped.carets.lines[1].top < wrapped.carets.lines[0].top);
+
+        // 改行のあとの行を作らない実装では、1 行になる。
+        const TextLayoutResult newline = Layout("a\n", desc);
+        REQUIRE(newline.carets.lines.size() == 2);
+        CHECK(newline.carets.stops[newline.carets.lines[0].last].offset == 1);
+        CHECK(newline.carets.lines[1].first == newline.carets.lines[1].last);
+        CHECK(newline.carets.stops[newline.carets.lines[1].first].offset == 2);
+
+        const TextLayoutResult empty = Layout("", desc);
+        REQUIRE(empty.carets.lines.size() == 1);
+        REQUIRE(empty.carets.stops.size() == 1);
+        CHECK(empty.carets.stops[0].offset == 0);
+        CHECK(empty.carets.stops[0].x == doctest::Approx(0.0f));
+
+        // 空の行の横の位置は、揃えに従う。
+        desc.horizontal = TextHorizontalAlignment::Right;
+        CHECK(Layout("", desc).carets.stops[0].x == doctest::Approx(70.0f));
+        desc.horizontal = TextHorizontalAlignment::Center;
+        CHECK(Layout("", desc).carets.stops[0].x == doctest::Approx(35.0f));
+
+        desc.font_size = 0.0f;
+        CHECK(Layout("田中", desc).carets.lines.empty());
+    }
+
+    TEST_CASE("text layout: carets are empty by default")
+    {
+        const TextLayoutResult result = Layout("田中", Box(200.0f, 30.0f, 20.0f));
+        CHECK(result.carets.stops.empty());
+        CHECK(result.carets.lines.empty());
+    }
+}

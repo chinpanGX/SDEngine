@@ -3,6 +3,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "Core/InputCollector.h"
@@ -10,6 +13,7 @@
 #include "Scene/InputAxisSettings.h"
 #include "Scene/InputAxisState.h"
 #include "Scene/PlayState.h"
+#include "Scene/UI/UiKeyboard.h"
 #include "Scene/UI/UiPointer.h"
 
 namespace SDEngine::Scene
@@ -45,7 +49,7 @@ namespace SDEngine::Scene
             return this->pressed.Test(key);
         }
 
-        // 入力を空にする。has_focus、play_state、collector、ui_pointer、text_input_request は変えない。
+        // 入力を空にする。has_focus、play_state、collector、ui_pointer、ui_keyboard、text_input_request は変えない。
         void Clear() noexcept
         {
             this->down.Clear();
@@ -99,6 +103,13 @@ namespace SDEngine::Scene
         // UI のシステムだけが使う入力。UiPointerSystem が書く。押し始めたボタンを一時停止のあとまで覚えるので、Clear
         // では変えない。
         UiPointer ui_pointer;
+        // 文字の入力が使っているキーボード。UiInputFieldSystem が書く。入力中の部品と、離すまで隠すキーを
+        // 一時停止のあとまで覚えるので、Clear では変えない。
+        UiKeyboard ui_keyboard;
+        // クリップボードの読み書き。実行の入口がつなぐ。空なら、コピーと貼り付けは何もしない。
+        // テストが、利用者のクリップボードを変えないため。文字は UTF-8。
+        std::function<std::string()> read_clipboard;
+        std::function<void(std::string_view)> write_clipboard;
         // 再生中（コマ送りのフレームを含む）で、Game View にフォーカスがあるか。Input は、真のときだけ読む。
         bool readable = false;
     };

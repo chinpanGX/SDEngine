@@ -5,6 +5,7 @@
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/UI/Button.h"
+#include "Scene/UI/InputField.h"
 #include "Scene/UI/Scrollbar.h"
 #include "Scene/UI/Selectable.h"
 #include "Scene/UI/SelectableState.h"
@@ -124,6 +125,7 @@ namespace SDEngine::Scene
         AddMissingStates<Toggle>(scene);
         AddMissingStates<Slider>(scene);
         AddMissingStates<Scrollbar>(scene);
+        AddMissingStates<InputField>(scene);
 
         UiPointer* pointer = context.play_input != nullptr ? &context.play_input->ui_pointer : nullptr;
         Guid over;

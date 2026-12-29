@@ -12,6 +12,7 @@
 #include "Scene/UI/ScrollMath.h"
 #include "Scene/UI/ScrollRect.h"
 #include "Scene/UI/ScrollRectState.h"
+#include "Scene/UI/InputField.h"
 #include "Scene/UI/Scrollbar.h"
 #include "Scene/UI/Selectable.h"
 #include "Scene/UI/Slider.h"
@@ -38,16 +39,17 @@ namespace SDEngine::Scene
             scene.ForEach<ScrollRectState>([](Entity entity) { EndPress(entity.Get<ScrollRectState>()); });
         }
 
-        // hit から親へたどり、最初に見つかる有効な Scroll Rect。yields_to_bars が真なら、有効な Slider か
-        // Scrollbar が先にあれば空。
-        [[nodiscard]] std::optional<Entity> FindScrollRect(Scene& scene, const Guid& hit, bool yields_to_bars)
+        // hit から親へたどり、最初に見つかる有効な Scroll Rect。yields_to_draggables が真なら、ドラッグを使う
+        // 有効な部品（Slider、Scrollbar、Input Field）が先にあれば空。
+        [[nodiscard]] std::optional<Entity> FindScrollRect(Scene& scene, const Guid& hit, bool yields_to_draggables)
         {
             std::optional<Entity> entity = scene.FindEntity(hit);
             while (entity)
             {
                 // 操作できないものにも譲る（Unity と同じ）。
-                if (yields_to_bars && ((entity->Has<Slider>() && entity->Read<Slider>().enabled) ||
-                                       (entity->Has<Scrollbar>() && entity->Read<Scrollbar>().enabled)))
+                if (yields_to_draggables && ((entity->Has<Slider>() && entity->Read<Slider>().enabled) ||
+                                             (entity->Has<Scrollbar>() && entity->Read<Scrollbar>().enabled) ||
+                                             (entity->Has<InputField>() && entity->Read<InputField>().enabled)))
                 {
                     return std::nullopt;
                 }

@@ -25,6 +25,7 @@
 #include "Scene/Audio/AudioOutput.h"
 #include "Scene/ProjectSettings.h"
 #include "Scene/WorldSwap.h"
+#include "Core/Clipboard.h"
 
 namespace SDEngine::App
 {
@@ -135,6 +136,9 @@ namespace SDEngine::App
                 // 窓は、scene より後に作ったので先に壊れる。壊れた collector に入力を渡すことは無い。
                 ConnectPlayerInput(*(*graphics)->window, (*scene)->play_input.collector);
             }
+            // Game View でも、書き出したゲームでも、Input Field が Windows のクリップボードを使う。
+            (*scene)->play_input.read_clipboard = ReadClipboardText;
+            (*scene)->play_input.write_clipboard = WriteClipboardText;
             auto view_tools = SceneViewTools::Create(options, **scene, **connection, **graphics);
             if (!view_tools)
             {

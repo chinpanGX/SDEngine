@@ -92,6 +92,7 @@
     <ClCompile Include="Thread.cpp" />
     <ClCompile Include="FileWatcher.cpp" />
     <ClCompile Include="Window.cpp" />
+    <ClCompile Include="Clipboard.cpp" />
     <ClCompile Include="WindowTextInput.cpp" />
     <ClCompile Include="Reflection\DigestBytes.cpp" />
     <ClCompile Include="Reflection\FieldJson.cpp" />
@@ -142,6 +143,7 @@
     <ClInclude Include="ThreadPool.h" />
     <ClInclude Include="FileWatcher.h" />
     <ClInclude Include="Window.h" />
+    <ClInclude Include="Clipboard.h" />
     <ClInclude Include="WindowTextInput.h" />
     <ClInclude Include="Reflection\ClassId.h" />
     <ClInclude Include="Reflection\DigestBytes.h" />

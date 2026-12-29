@@ -13,4 +13,12 @@ namespace SDEngine::TestScenes
     Result<TestSceneImage> RenderUiButtonHighlighted(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderUiButtonPressed(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderUiButtonDisabled(Rhi::Device& device, const TestSceneRequest& request);
+
+    // Input Field。空（Placeholder が出る）、文字、全部を選んだ入力中、Password、複数行。
+    // 選択とカーソルは、再生と入力が無いと出ないので、入力を渡して撮る。
+    Result<TestSceneImage> RenderUiInputFieldEmpty(Rhi::Device& device, const TestSceneRequest& request);
+    Result<TestSceneImage> RenderUiInputFieldText(Rhi::Device& device, const TestSceneRequest& request);
+    Result<TestSceneImage> RenderUiInputFieldSelection(Rhi::Device& device, const TestSceneRequest& request);
+    Result<TestSceneImage> RenderUiInputFieldPassword(Rhi::Device& device, const TestSceneRequest& request);
+    Result<TestSceneImage> RenderUiInputFieldMultiLine(Rhi::Device& device, const TestSceneRequest& request);
 }

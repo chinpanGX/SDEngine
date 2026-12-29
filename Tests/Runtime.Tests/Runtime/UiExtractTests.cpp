@@ -21,6 +21,7 @@
 #include "Scene/UI/CanvasScaler.h"
 #include "Scene/UI/Image.h"
 #include "Scene/UI/RectMask2D.h"
+#include "Scene/UI/UiInputFieldDraw.h"
 #include "Scene/UI/RectTransform.h"
 #include "Scene/UI/Text.h"
 #include "Scene/UI/UiGraphicTint.h"
@@ -554,4 +555,195 @@ TEST_CASE("ui extract: clipped text is not laid out again")
             CHECK(mask.fixture.extract.GetTextLayoutCount() == 1);
         }
     }
+}
+
+namespace
+{
+    using SDEngine::Scene::UiInputFieldDraw;
+    using SDEngine::Scene::UiRect;
+
+    constexpr float FIELD_TOLERANCE = 0.01f;
+
+    // 内蔵のフォント、大きさ 20 で、200 × 40 の枠に並べる。
+    std::shared_ptr<const SDEngine::Asset::TextLayoutResult> MakeFieldLayout(UiExtractFixture& fixture,
+                                                                             std::string_view text)
+    {
+        SDEngine::Asset::TextLayouter layouter;
+        const auto font = fixture.fonts.Resolve(SDEngine::AssetRef{});
+        REQUIRE(font != nullptr);
+        auto result = layouter.Layout(text, {.font = font,
+                                             .fallback_font = font,
+                                             .font_size = 20.0f,
+                                             .width = 200.0f,
+                                             .height = 40.0f,
+                                             .horizontal = SDEngine::Asset::TextHorizontalAlignment::Center,
+                                             .vertical = SDEngine::Asset::TextVerticalAlignment::Middle,
+                                             .wrap = false});
+        REQUIRE(result.has_value());
+        return std::make_shared<const SDEngine::Asset::TextLayoutResult>(std::move(*result));
+    }
+
+    // 選択 1 つ、字、カーソルを持つ。四角は、どれも枠の中央の近く。
+    UiInputFieldDraw MakeFieldDraw(UiExtractFixture& fixture)
+    {
+        UiInputFieldDraw draw;
+        draw.layout = MakeFieldLayout(fixture, "田中");
+        draw.clip = UiRect{.min = {-100.0f, -20.0f}, .size = {200.0f, 40.0f}};
+        draw.selections = {UiRect{.min = {-20.0f, -10.0f}, .size = {20.0f, 20.0f}}};
+        draw.caret = UiRect{.min = {0.0f, -10.0f}, .size = {2.0f, 20.0f}};
+        return draw;
+    }
+
+    void CheckFieldClip(const SDEngine::RenderPipeline::UiClip& clip, Float2 min, Float2 max)
+    {
+        CHECK(clip.enabled);
+        CHECK(std::abs(clip.min.x - min.x) <= FIELD_TOLERANCE);
+        CHECK(std::abs(clip.min.y - min.y) <= FIELD_TOLERANCE);
+        CHECK(std::abs(clip.max.x - max.x) <= FIELD_TOLERANCE);
+        CHECK(std::abs(clip.max.y - max.y) <= FIELD_TOLERANCE);
+    }
+}
+
+TEST_CASE("ui extract: input field parts are drawn in order")
+{
+    UiExtractFixture fixture;
+    // 先に作った Canvas を手前にする。
+    const Entity front = fixture.MakeCanvas(1);
+    const Entity back = fixture.MakeCanvas(0);
+    fixture.MakeImage(front, {600.0f, 600.0f}, {40.0f, 40.0f}, 0.5f);
+    Entity field = fixture.MakeText(back, {200.0f, 120.0f}, {200.0f, 40.0f}, "");
+    field.Add(Image{.color = {1.0f, 0.0f, 0.0f, 1.0f}});
+    UiInputFieldDraw draw = MakeFieldDraw(fixture);
+    draw.selections.push_back(UiRect{.min = {10.0f, -10.0f}, .size = {20.0f, 20.0f}});
+    field.Add(draw);
+    fixture.Update();
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+
+    // 種類で並べる実装では、選択とカーソルが、どちらも字の奥になる。
+    constexpr UiDrawKind KINDS[] = {UiDrawKind::Image, UiDrawKind::Image, UiDrawKind::Image,
+                                    UiDrawKind::Text,  UiDrawKind::Image, UiDrawKind::Image};
+    REQUIRE(ui.order.size() == std::size(KINDS));
+    for (size_t index = 0; index < std::size(KINDS); ++index)
+    {
+        CAPTURE(index);
+        CHECK(ui.order[index].kind == KINDS[index]);
+    }
+    const auto image_at = [&ui](size_t index) -> const UiImageItem& { return ui.images[ui.order[index].index]; };
+    // 赤い Image、選択、選択、字、カーソル、手前の Image。
+    CHECK(image_at(0).color.x == 1.0f);
+    CHECK(image_at(0).rect_size.x == 200.0f);
+    for (const size_t index : {size_t{1}, size_t{2}})
+    {
+        CHECK(image_at(index).color.z == 1.0f);
+        CHECK(image_at(index).color.w == doctest::Approx(0.752941f));
+        CHECK(image_at(index).rect_size.x == 20.0f);
+    }
+    CHECK(image_at(4).rect_size.x == 2.0f);
+    CHECK(image_at(5).color.x == 0.5f);
+    // 選択、字、カーソルは、Text Component の四角で切り取る。px は Y が下向き。
+    REQUIRE(ui.texts.size() == 1);
+    for (const SDEngine::RenderPipeline::UiClip& clip :
+         {image_at(1).clip, image_at(2).clip, ui.texts[0].clip, image_at(4).clip})
+    {
+        CheckFieldClip(clip, {100.0f, 940.0f}, {300.0f, 980.0f});
+    }
+    CHECK(!image_at(0).clip.enabled);
+}
+
+TEST_CASE("ui extract: input field caret is drawn without glyphs")
+{
+    for (const bool has_layout : {true, false})
+    {
+        CAPTURE(has_layout);
+        UiExtractFixture fixture;
+        const Entity canvas = fixture.MakeCanvas(0);
+        Entity field = fixture.MakeText(canvas, {200.0f, 120.0f}, {200.0f, 40.0f}, "");
+        field.Get<Text>().color = {0.25f, 0.5f, 0.75f, 1.0f};
+        UiInputFieldDraw draw;
+        if (has_layout)
+        {
+            draw.layout = MakeFieldLayout(fixture, "");
+            REQUIRE(draw.layout->glyphs.empty());
+        }
+        draw.offset = {3.0f, 0.0f};
+        draw.clip = UiRect{.min = {-100.0f, -20.0f}, .size = {200.0f, 40.0f}};
+        draw.caret = UiRect{.min = {-100.0f, -10.0f}, .size = {2.0f, 20.0f}};
+        field.Add(draw);
+        fixture.Update();
+        const auto& ui = SDEngine::GetRenderExtractContext().ui;
+
+        // 字が無いと抜ける実装では、カーソルも出ない。
+        REQUIRE(ui.order.size() == 1);
+        REQUIRE(ui.images.size() == 1);
+        CHECK(ui.texts.empty());
+        CheckFloat2(ui.images[0].rect_min, {-97.0f, -10.0f});
+        CheckFloat2(ui.images[0].rect_size, {2.0f, 20.0f});
+        CHECK(ui.images[0].color.x == 0.25f);
+        CHECK(ui.images[0].color.y == 0.5f);
+        CHECK(ui.images[0].color.z == 0.75f);
+        CHECK(ui.images[0].color.w == 1.0f);
+
+        // カーソルも選択も無ければ、何も入れない（カメラの無い画面で「UI がある」と判定されるため）。
+        field.Get<UiInputFieldDraw>().caret.reset();
+        fixture.Update();
+        CHECK(ui.order.empty());
+        CHECK(ui.images.empty());
+    }
+}
+
+TEST_CASE("ui extract: input field clip meets the parent mask")
+{
+    UiExtractFixture fixture;
+    const Entity canvas = fixture.MakeCanvas(0);
+    // 枠は X 150〜250、Y 0〜300。Text Component は X 100〜300、Y 100〜140。
+    Entity mask = fixture.Make(&canvas);
+    mask.Add(RectTransform{.anchor_min = {0.0f, 0.0f},
+                           .anchor_max = {0.0f, 0.0f},
+                           .anchored_position = {200.0f, 150.0f},
+                           .size_delta = {100.0f, 300.0f}});
+    mask.Add(SDEngine::Scene::RectMask2D{});
+    Entity field = fixture.MakeText(mask, {50.0f, 120.0f}, {200.0f, 40.0f}, "");
+    field.Add(MakeFieldDraw(fixture));
+    fixture.Update();
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+
+    REQUIRE(ui.images.size() == 2);
+    REQUIRE(ui.texts.size() == 1);
+    // 親の枠を見ない実装では、X が 100〜300 になる。
+    for (const SDEngine::RenderPipeline::UiClip& clip : {ui.images[0].clip, ui.images[1].clip, ui.texts[0].clip})
+    {
+        CheckFieldClip(clip, {150.0f, 940.0f}, {250.0f, 980.0f});
+    }
+}
+
+TEST_CASE("ui extract: rotated input field clip uses two corners")
+{
+    {
+        UiExtractFixture fixture;
+        const Entity canvas = fixture.MakeCanvas(0);
+        Entity field = fixture.MakeText(canvas, {200.0f, 120.0f}, {200.0f, 40.0f}, "");
+        // Z に 30 度。
+        field.Get<SDEngine::Scene::Transform>().local_rotation = {0.0f, 0.0f, 0.25881905f, 0.96592583f};
+        field.Add(MakeFieldDraw(fixture));
+        fixture.Update();
+        const auto& ui = SDEngine::GetRenderExtractContext().ui;
+
+        REQUIRE(ui.images.size() == 2);
+        REQUIRE(ui.texts.size() == 1);
+        // 四隅の最小と最大で作る実装では、X が 103.40〜296.60 になる。Canvas の Y は 52.68〜187.32。
+        for (const SDEngine::RenderPipeline::UiClip& clip : {ui.images[0].clip, ui.images[1].clip, ui.texts[0].clip})
+        {
+            CheckFieldClip(clip, {123.40f, 892.68f}, {276.60f, 1027.32f});
+        }
+    }
+    UiExtractFixture fixture;
+    const Entity canvas = fixture.MakeCanvas(0);
+    Entity field = fixture.MakeText(canvas, {200.0f, 120.0f}, {200.0f, 40.0f}, "");
+    // Z に 90 度。2 つの角の左右が入れ替わるので、全部が切り取られる。
+    field.Get<SDEngine::Scene::Transform>().local_rotation = {0.0f, 0.0f, 0.70710678f, 0.70710678f};
+    field.Add(MakeFieldDraw(fixture));
+    fixture.Update();
+    CHECK(SDEngine::GetRenderExtractContext().ui.order.empty());
+    CHECK(SDEngine::GetRenderExtractContext().ui.images.empty());
+    CHECK(SDEngine::GetRenderExtractContext().ui.texts.empty());
 }

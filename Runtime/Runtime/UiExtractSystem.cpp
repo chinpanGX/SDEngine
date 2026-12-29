@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <ranges>
 #include <utility>
 
@@ -14,6 +15,7 @@
 #include "Scene/UI/Image.h"
 #include "Scene/UI/Text.h"
 #include "Scene/UI/UiGraphicTint.h"
+#include "Scene/UI/UiInputFieldDraw.h"
 #include "Scene/UI/UiLayoutResult.h"
 
 namespace SDEngine
@@ -43,6 +45,95 @@ namespace SDEngine
             return {.enabled = true,
                     .min = {scale * clip.min.x, screen_height - scale * (clip.min.y + clip.size.y)},
                     .max = {scale * (clip.min.x + clip.size.x), screen_height - scale * clip.min.y}};
+        }
+
+        // 同じ draw_order の中の順。
+        constexpr uint32_t SUB_ORDER_IMAGE = 0;
+        constexpr uint32_t SUB_ORDER_SELECTION = 1;
+        constexpr uint32_t SUB_ORDER_GLYPHS = 2;
+        constexpr uint32_t SUB_ORDER_CARET = 4;
+        // リニア。Unity の既定の選択の色（168, 206, 255, 192）。
+        constexpr Float4 SELECTION_COLOR{0.391573f, 0.617207f, 1.0f, 0.752941f};
+
+        // Input Field の枠を px の切り取りにする。全部が切り取られるなら空。
+        // 枠の左下と右上の 2 つの角だけを移す（Rect Mask 2D と同じ形）。回転した枠では、見える範囲が枠より狭くなる。
+        std::optional<RenderPipeline::UiClip> MakeFieldClip(const Scene::UiLayoutResult& layout,
+                                                            const Scene::UiRect& frame, float screen_height)
+        {
+            const DirectX::XMFLOAT4X4& world = layout.world;
+            const auto to_canvas = [&world](float x, float y) {
+                return Float2{x * world._11 + y * world._21 + world._41, x * world._12 + y * world._22 + world._42};
+            };
+            Float2 min = to_canvas(frame.min.x, frame.min.y);
+            Float2 max = to_canvas(frame.min.x + frame.size.x, frame.min.y + frame.size.y);
+            if (layout.has_clip)
+            {
+                min = {std::max(min.x, layout.clip.min.x), std::max(min.y, layout.clip.min.y)};
+                max = {std::min(max.x, layout.clip.min.x + layout.clip.size.x),
+                       std::min(max.y, layout.clip.min.y + layout.clip.size.y)};
+            }
+            if (!(max.x > min.x) || !(max.y > min.y))
+            {
+                return std::nullopt;
+            }
+            const float scale = layout.scale_factor;
+            return RenderPipeline::UiClip{.enabled = true,
+                                          .min = {scale * min.x, screen_height - scale * max.y},
+                                          .max = {scale * max.x, screen_height - scale * min.y}};
+        }
+    }
+
+    void UiExtractSystem::AddInputField(const Scene::UiInputFieldDraw& draw, const Scene::UiLayoutResult& layout,
+                                        Float4 color, float screen_height)
+    {
+        RenderPipeline::UiDrawList& out = GetRenderExtractContext().ui;
+        const std::optional<RenderPipeline::UiClip> clip = MakeFieldClip(layout, draw.clip, screen_height);
+        if (!clip)
+        {
+            return;
+        }
+        const RenderPipeline::UiPixelTransform to_pixel = MakePixelTransform(layout, screen_height);
+        // 選択とカーソルは、Image の並べ替えと鍵を作ったあとに足す。draw_order の配列には入れない。
+        const auto add_rect = [&](const Scene::UiRect& rect, Float4 rect_color, uint32_t sub_order) {
+            const Float2 rect_min{rect.min.x + draw.offset.x, rect.min.y + draw.offset.y};
+            const Float2 rect_size{rect.size.x, rect.size.y};
+            if (!RenderPipeline::OverlapsUiClip(to_pixel, rect_min,
+                                                {rect_min.x + rect_size.x, rect_min.y + rect_size.y}, *clip))
+            {
+                return;
+            }
+            this->keys.push_back(
+                {.draw_order = layout.draw_order,
+                 .sub_order = sub_order,
+                 .item = {RenderPipeline::UiDrawKind::Image, static_cast<uint32_t>(out.images.size())}});
+            out.images.push_back(RenderPipeline::UiImageItem{.rect_min = rect_min,
+                                                             .rect_size = rect_size,
+                                                             .to_pixel = to_pixel,
+                                                             .color = rect_color,
+                                                             .clip = *clip});
+        };
+        for (const Scene::UiRect& selection : draw.selections)
+        {
+            add_rect(selection, SELECTION_COLOR, SUB_ORDER_SELECTION);
+        }
+        const Float2 text_min{layout.rect.min.x + draw.offset.x, layout.rect.min.y + draw.offset.y};
+        const bool has_visible_glyph =
+            draw.layout && std::ranges::any_of(draw.layout->glyphs, [&](const Asset::PositionedGlyph& glyph) {
+                return RenderPipeline::OverlapsUiClip(
+                    to_pixel, {text_min.x + glyph.ink_min.x, text_min.y + glyph.ink_min.y},
+                    {text_min.x + glyph.ink_max.x, text_min.y + glyph.ink_max.y}, *clip);
+            });
+        if (has_visible_glyph)
+        {
+            this->keys.push_back({.draw_order = layout.draw_order,
+                                  .sub_order = SUB_ORDER_GLYPHS,
+                                  .item = {RenderPipeline::UiDrawKind::Text, static_cast<uint32_t>(out.texts.size())}});
+            out.texts.push_back(RenderPipeline::UiTextItem{
+                .rect_min = text_min, .to_pixel = to_pixel, .color = color, .layout = draw.layout, .clip = *clip});
+        }
+        if (draw.caret)
+        {
+            add_rect(*draw.caret, color, SUB_ORDER_CARET);
         }
     }
 
@@ -114,12 +205,13 @@ namespace SDEngine
         this->keys.clear();
         for (const auto& [index, draw_order] : std::views::enumerate(this->order))
         {
-            this->keys.push_back(
-                {.draw_order = draw_order, .item = {RenderPipeline::UiDrawKind::Image, static_cast<uint32_t>(index)}});
+            this->keys.push_back({.draw_order = draw_order,
+                                  .sub_order = SUB_ORDER_IMAGE,
+                                  .item = {RenderPipeline::UiDrawKind::Image, static_cast<uint32_t>(index)}});
         }
         GetRenderExtractContext().text_cache.BeginFrame();
-        if (Asset::FontLibrary* fonts = GetRenderExtractContext().fonts; fonts != nullptr)
         {
+            Asset::FontLibrary* fonts = GetRenderExtractContext().fonts;
             scene.ForEach<Scene::Text>([&](Scene::Entity entity) {
                 const Scene::Text& text = entity.Read<Scene::Text>();
                 if (!text.enabled || !entity.Has<Scene::UiLayoutResult>())
@@ -134,6 +226,19 @@ namespace SDEngine
                 const Scene::UiGraphicTint tint =
                     entity.Has<Scene::UiGraphicTint>() ? entity.Read<Scene::UiGraphicTint>() : Scene::UiGraphicTint{};
                 if (tint.is_hidden)
+                {
+                    return;
+                }
+                if (entity.Has<Scene::UiInputFieldDraw>())
+                {
+                    // Input Field の字は、もう並べてある。Text::text は使わない。
+                    this->AddInputField(entity.Read<Scene::UiInputFieldDraw>(), layout,
+                                        {text.color.r * tint.color.r, text.color.g * tint.color.g,
+                                         text.color.b * tint.color.b, text.color.a * tint.color.a},
+                                        screen_height);
+                    return;
+                }
+                if (fonts == nullptr)
                 {
                     return;
                 }
@@ -162,6 +267,7 @@ namespace SDEngine
                 }
                 this->keys.push_back(
                     {.draw_order = layout.draw_order,
+                     .sub_order = SUB_ORDER_GLYPHS,
                      .item = {RenderPipeline::UiDrawKind::Text, static_cast<uint32_t>(out.texts.size())}});
                 out.texts.push_back(RenderPipeline::UiTextItem{
                     .rect_min = rect_min,
@@ -174,10 +280,11 @@ namespace SDEngine
             });
         }
         GetRenderExtractContext().text_cache.EndFrame();
-        // 同じエンティティ（同じ draw_order）では、Image を奥にする。文字が手前になる。
+        // 同じエンティティ（同じ draw_order）では、Image、選択、字、カーソルの順に奥から並べる。
+        // 種類では比べない。選択とカーソルは Image だが、字の前後に分かれるため。
         std::ranges::sort(this->keys, [](const DrawKey& left, const DrawKey& right) {
             return left.draw_order != right.draw_order ? left.draw_order < right.draw_order
-                                                       : left.item.kind < right.item.kind;
+                                                       : left.sub_order < right.sub_order;
         });
         for (const DrawKey& key : this->keys)
         {
@@ -190,6 +297,6 @@ namespace SDEngine
         return GetRenderExtractContext().text_cache.GetLayoutCount();
     }
 
-    SDENGINE_SYSTEM(UiExtractSystem, FrameTiming::Presentation, .after = {"UiLayoutSystem"},
+    SDENGINE_SYSTEM(UiExtractSystem, FrameTiming::Presentation, .after = {"UiLayoutSystem", "UiInputFieldLayoutSystem"},
                     .run_mode = Scene::SystemRunMode::Always)
 }

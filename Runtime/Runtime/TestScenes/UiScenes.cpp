@@ -22,9 +22,17 @@ namespace SDEngine::TestScenes
         const std::array<InputEvent, 2> OUTSIDE_EVENTS = {FOCUS, MOVE_OUTSIDE};
         const std::array<InputEvent, 2> INSIDE_EVENTS = {FOCUS, MOVE_INSIDE};
         const std::array<InputEvent, 3> PRESSED_EVENTS = {FOCUS, MOVE_INSIDE, PRESS_INSIDE};
+        // Input Field を押して離し、Ctrl+A で全部を選ぶ。キーは Windows の仮想キーコード（0x11 は Ctrl）。
+        const std::array<InputEvent, 6> SELECT_ALL_EVENTS = {
+            FOCUS,
+            MOVE_INSIDE,
+            PRESS_INSIDE,
+            InputEvent{.type = InputEventType::MouseUp, .button = MouseButton::Left, .x = 320.0f, .y = 180.0f},
+            InputEvent{.type = InputEventType::KeyDown, .key = 0x11},
+            InputEvent{.type = InputEventType::KeyDown, .key = 'A'}};
 
-        Result<TestSceneImage> RenderButton(Rhi::Device& device, const TestSceneRequest& request,
-                                            std::string_view scene_file, std::span<const InputEvent> events)
+        Result<TestSceneImage> RenderControl(Rhi::Device& device, const TestSceneRequest& request,
+                                             std::string_view scene_file, std::span<const InputEvent> events)
         {
             return RenderEcsScene(device, request,
                                   {.scene_file = scene_file, .width = 640, .height = 360, .play_events = events});
@@ -33,21 +41,46 @@ namespace SDEngine::TestScenes
 
     Result<TestSceneImage> RenderUiButtonNormal(Rhi::Device& device, const TestSceneRequest& request)
     {
-        return RenderButton(device, request, "test_ui_button.scene", OUTSIDE_EVENTS);
+        return RenderControl(device, request, "test_ui_button.scene", OUTSIDE_EVENTS);
     }
 
     Result<TestSceneImage> RenderUiButtonHighlighted(Rhi::Device& device, const TestSceneRequest& request)
     {
-        return RenderButton(device, request, "test_ui_button.scene", INSIDE_EVENTS);
+        return RenderControl(device, request, "test_ui_button.scene", INSIDE_EVENTS);
     }
 
     Result<TestSceneImage> RenderUiButtonPressed(Rhi::Device& device, const TestSceneRequest& request)
     {
-        return RenderButton(device, request, "test_ui_button.scene", PRESSED_EVENTS);
+        return RenderControl(device, request, "test_ui_button.scene", PRESSED_EVENTS);
     }
 
     Result<TestSceneImage> RenderUiButtonDisabled(Rhi::Device& device, const TestSceneRequest& request)
     {
-        return RenderButton(device, request, "test_ui_button_disabled.scene", INSIDE_EVENTS);
+        return RenderControl(device, request, "test_ui_button_disabled.scene", INSIDE_EVENTS);
+    }
+
+    Result<TestSceneImage> RenderUiInputFieldEmpty(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        return RenderControl(device, request, "test_ui_input_field_empty.scene", OUTSIDE_EVENTS);
+    }
+
+    Result<TestSceneImage> RenderUiInputFieldText(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        return RenderControl(device, request, "test_ui_input_field.scene", OUTSIDE_EVENTS);
+    }
+
+    Result<TestSceneImage> RenderUiInputFieldSelection(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        return RenderControl(device, request, "test_ui_input_field.scene", SELECT_ALL_EVENTS);
+    }
+
+    Result<TestSceneImage> RenderUiInputFieldPassword(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        return RenderControl(device, request, "test_ui_input_field_password.scene", OUTSIDE_EVENTS);
+    }
+
+    Result<TestSceneImage> RenderUiInputFieldMultiLine(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        return RenderControl(device, request, "test_ui_input_field_multi_line.scene", OUTSIDE_EVENTS);
     }
 }

@@ -1,0 +1,44 @@
+#pragma once
+
+#include <limits>
+#include <string>
+
+#include "Core/Reflection/ValueTypes.h"
+#include "Scene/Entity.h"
+#include "Scene/UI/TextEditor.h"
+
+namespace SDEngine::Scene
+{
+    // Input Field の状態（ランタイム専用。保存しない、エディタに送らない）。UiInputFieldSystem が付けて、消す。
+    struct InputFieldState
+    {
+        static constexpr bool DIGEST_UNTRACKED = true;
+
+        TextEditor editor;
+        // 入力を始める前の文字。Escape で戻す。
+        std::string original_text;
+        bool is_editing = false;
+        // このフレームに確定した。1 フレームだけ真。
+        bool is_submitted = false;
+        // 秒。Time Scale を掛けない。
+        float blink_seconds = 0.0f;
+        // 初めの押しをダブルクリックにしないために、初めは無限大にする。
+        float seconds_since_press = std::numeric_limits<float>::infinity();
+        Vector2 press_position;
+        // 語を選んだあと、離すまでドラッグで選択を変えない。
+        bool is_word_press = false;
+    };
+
+    // 入力中か。部品でないエンティティでは偽（Entity::Read は、持っていないと止まるため）。
+    // 変わったかは、WasChangedByUser で読む。読むシステムは、登録に .after = {"PlayInputSystem"} を付ける。
+    [[nodiscard]] inline bool IsEditing(Entity entity)
+    {
+        return entity.IsValid() && entity.Has<InputFieldState>() && entity.Read<InputFieldState>().is_editing;
+    }
+
+    // このフレームに確定したか。Escape で終えたときは偽。
+    [[nodiscard]] inline bool WasSubmitted(Entity entity)
+    {
+        return entity.IsValid() && entity.Has<InputFieldState>() && entity.Read<InputFieldState>().is_submitted;
+    }
+}

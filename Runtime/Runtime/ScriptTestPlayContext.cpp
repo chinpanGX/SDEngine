@@ -47,6 +47,8 @@ namespace SDEngine
         : project_directory(std::move(project_directory)), prefabs(prefabs), scripts(scripts), runner(schedule)
     {
         this->play_input.play_state = Scene::PlayState::Playing;
+        this->play_input.read_clipboard = [this]() { return this->clipboard; };
+        this->play_input.write_clipboard = [this](std::string_view text) { this->clipboard = text; };
         this->play_input.axis_settings = Scene::LoadInputAxisSettings(this->project_directory);
         this->runner.SetPhysicsSettings(Scene::LoadPhysicsSettings(this->project_directory));
         (void)Scene::BuildSceneListReloader::Load(this->project_directory, this->build_scenes);

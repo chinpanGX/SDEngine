@@ -103,7 +103,7 @@ namespace SDEngine::RenderPipeline
     // 1 つのビューに重ねる UI。持ち主は呼ぶ側で、グラフの実行の終わりまで変えない。
     struct UiDrawList
     {
-        // 奥から手前の順。
+        // 並びの順は決めない。描く順は、order だけで決まる。
         std::vector<UiImageItem> images;
         std::vector<UiTextItem> texts;
         // 描く順（奥から手前）。images と texts は、ここから指されたものだけを描く。

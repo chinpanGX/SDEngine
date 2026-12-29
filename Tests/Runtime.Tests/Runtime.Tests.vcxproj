@@ -459,6 +459,7 @@
     <ClCompile Include="Scene\UiRectMaskTests.cpp" />
     <ClCompile Include="Scene\UiContentSizeTests.cpp" />
     <ClCompile Include="Scene\UiButtonTests.cpp" />
+    <ClCompile Include="Scene\UiInputFieldTests.cpp" />
     <ClCompile Include="Scene\UiSliderTests.cpp" />
     <ClCompile Include="Scene\UiToggleTests.cpp" />
     <ClCompile Include="Scene\UiPointerTests.cpp" />

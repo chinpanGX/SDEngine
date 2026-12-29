@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <source_location>
+#include <string>
 #include <string_view>
 
 #include "Asset/SceneFile.h"
@@ -61,6 +62,9 @@ namespace SDEngine
         Scene::SceneManager scene_manager;
         Scene::Scene scene;
         Scene::SystemRunner runner;
+        // テストの中だけのクリップボード。利用者のクリップボードを変えないため。テストごとに空から始まる。
+        // play_input の関数が指すので、それより先に宣言して後に壊す。
+        std::string clipboard;
         // フレームをまたいで同じものを使う。押したままのキーとボタンは、この中の collector が持つ。
         Scene::PlayInput play_input;
         // MouseMove は絶対の位置で渡すので、移動量を足した位置を持つ。

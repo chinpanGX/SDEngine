@@ -14,6 +14,7 @@
 #include "RenderPipeline/RenderPipelineAsset.h"
 #include "Scene/Animator.h"
 #include "Scene/AnimatorSystem.h"
+#include "Scene/UI/UiFonts.h"
 
 namespace SDEngine::TestScenes
 {
@@ -47,6 +48,7 @@ namespace SDEngine::TestScenes
         this->extract.models = &*this->library;
         this->font_library.emplace(this->registry, this->project_root);
         this->extract.fonts = &*this->font_library;
+        Scene::SetUiFonts(&*this->font_library);
         this->ui_content.emplace(this->registry, this->project_root, *this->font_library, this->extract.text_cache);
         Scene::SetUiContentProvider(&*this->ui_content);
         this->audio_clip_library.emplace(this->registry, this->project_root);

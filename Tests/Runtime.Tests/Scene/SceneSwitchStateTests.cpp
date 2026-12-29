@@ -34,6 +34,8 @@
 #include "Scene/SceneManagerTestScene.h"
 #include "Scene/SceneWriter.h"
 #include "Scene/UI/Button.h"
+#include "Scene/UI/InputField.h"
+#include "Scene/UI/InputFieldState.h"
 #include "Scene/UI/ScrollRect.h"
 #include "Scene/UI/ScrollRectState.h"
 #include "Scene/UI/SelectableState.h"
@@ -527,6 +529,52 @@ TEST_CASE("scene switch: pressed, dragged and focused parts are released")
             CHECK_FALSE(read_state().is_dragging);
             CHECK(read_state().offset == SDEngine::Vector2{});
         }
+    }
+    SUBCASE("input field")
+    {
+        // 画面は 400 × 300。中央に 200 × 30 の Input Field。読み直すと、同じ GUID の Input Field ができる。
+        SDEngine::Tests::UiSceneFixture ui;
+        const auto canvas = ui.MakeCanvas();
+        auto field = ui.MakeImage(canvas, {.anchor_min = {0.0f, 0.0f},
+                                           .anchor_max = {0.0f, 0.0f},
+                                           .anchored_position = {200.0f, 150.0f},
+                                           .size_delta = {200.0f, 30.0f}});
+        SDEngine::Scene::InputField settings;
+        settings.target_graphic = {field.GetGuid()};
+        settings.text = "abc";
+        field.Add(settings);
+        const SDEngine::Guid field_guid = field.GetGuid();
+        const auto text = SDEngine::Scene::WriteSceneYaml(ui.scene);
+        REQUIRE(text.has_value());
+
+        SceneSwitchFixture fixture(true);
+        fixture.AddScene("A", *text);
+        fixture.Start("A");
+        fixture.scene.SetUiScreenSize({400, 300});
+        SDEngine::Scene::PlayInput input;
+        fixture.play_input = &input;
+        input.collector.Collect(std::initializer_list<InputEvent>{
+            {.type = InputEventType::FocusGained}, {.type = InputEventType::MouseMove, .x = 10.0f, .y = 10.0f}});
+        fixture.RunFrame();
+
+        // 押して入力を始めたフレームに、同じシーンを読み直す。
+        input.collector.Collect(std::initializer_list<InputEvent>{
+            {.type = InputEventType::MouseMove, .x = 200.0f, .y = 150.0f},
+            {.type = InputEventType::MouseDown, .button = SDEngine::MouseButton::Left}});
+        fixture.on_stage[SIMULATION] = LoadOnce("A");
+        fixture.RunFrame();
+        REQUIRE(input.ui_keyboard.focused == field_guid);
+
+        // GUID だけで入力が続いているとみなす実装では、B が隠れたままになる。
+        input.collector.Collect(std::initializer_list<InputEvent>{{.type = InputEventType::KeyDown, .key = 'B'}});
+        fixture.RunFrame();
+        REQUIRE(fixture.manager.GetSwitchCount() == 1);
+        CHECK(input.ui_keyboard.focused == SDEngine::Guid{});
+        CHECK(input.pressed.Test('B'));
+        const auto rebuilt = fixture.scene.FindEntity(field_guid);
+        REQUIRE(rebuilt.has_value());
+        CHECK_FALSE(SDEngine::Scene::IsEditing(*rebuilt));
+        CHECK_FALSE(SDEngine::Scene::WasSubmitted(*rebuilt));
     }
 }
 

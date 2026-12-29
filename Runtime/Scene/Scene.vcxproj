@@ -139,6 +139,12 @@
     <ClCompile Include="UI\Image.cpp" />
     <ClCompile Include="UI\Text.cpp" />
     <ClCompile Include="UI\TextEditor.cpp" />
+    <ClCompile Include="UI\InputField.cpp" />
+    <ClCompile Include="UI\UiKeyboard.cpp" />
+    <ClCompile Include="UI\UiFonts.cpp" />
+    <ClCompile Include="UI\UiInputFieldSystem.cpp" />
+    <ClCompile Include="UI\UiInputFieldVisualSystem.cpp" />
+    <ClCompile Include="UI\UiInputFieldLayoutSystem.cpp" />
     <ClCompile Include="UI\RectTransform.cpp" />
     <ClCompile Include="UI\UiHitTest.cpp" />
     <ClCompile Include="UI\UiLayoutMath.cpp" />
@@ -303,6 +309,14 @@
     <ClInclude Include="UI\Image.h" />
     <ClInclude Include="UI\Text.h" />
     <ClInclude Include="UI\TextEditor.h" />
+    <ClInclude Include="UI\InputField.h" />
+    <ClInclude Include="UI\InputFieldState.h" />
+    <ClInclude Include="UI\UiInputFieldDraw.h" />
+    <ClInclude Include="UI\UiKeyboard.h" />
+    <ClInclude Include="UI\UiFonts.h" />
+    <ClInclude Include="UI\UiInputFieldSystem.h" />
+    <ClInclude Include="UI\UiInputFieldVisualSystem.h" />
+    <ClInclude Include="UI\UiInputFieldLayoutSystem.h" />
     <ClInclude Include="UI\RectTransform.h" />
     <ClInclude Include="UI\UiHitTest.h" />
     <ClInclude Include="UI\UiInputRect.h" />

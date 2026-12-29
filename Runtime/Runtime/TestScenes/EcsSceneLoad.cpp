@@ -24,6 +24,7 @@
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemSchedule.h"
 #include "Scene/TransformSystem.h"
+#include "Scene/UI/UiFonts.h"
 
 namespace SDEngine::TestScenes
 {
@@ -73,6 +74,7 @@ namespace SDEngine::TestScenes
         // 呼び出し元に残さないよう、どの終わり方でも外す。途中の段で失敗して終わるときも、ここを通る。
         this->extract.models = nullptr;
         this->extract.fonts = nullptr;
+        Scene::SetUiFonts(nullptr);
         Scene::SetUiContentProvider(nullptr);
         // 控えを、次のシーンに残さない。
         this->extract.text_cache = {};
