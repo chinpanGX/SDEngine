@@ -489,13 +489,13 @@ namespace SDEngine::Asset
         {
             std::vector<uint32_t> offsets;
             offsets.reserve(text.size() + 1);
-            for (size_t index = 0; index < text.size();)
+            const auto size = static_cast<uint32_t>(text.size());
+            for (uint32_t index = 0; index < size;)
             {
-                const auto lead = static_cast<unsigned char>(text[index]);
-                const size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+                const uint32_t end = FindCodePointEnd(text, index);
                 // 4 バイトの字だけが、UTF-16 で 2 単位になる。
-                offsets.insert(offsets.end(), length == 4 ? 2 : 1, static_cast<uint32_t>(index));
-                index += length;
+                offsets.insert(offsets.end(), end - index == 4 ? 2 : 1, index);
+                index = end;
             }
             offsets.push_back(static_cast<uint32_t>(text.size()));
             return offsets;

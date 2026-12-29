@@ -15,6 +15,7 @@
 #include "Scene/UI/Image.h"
 #include "Scene/UI/Text.h"
 #include "Scene/UI/UiGraphicTint.h"
+#include "Scene/UI/UiHitTest.h"
 #include "Scene/UI/UiInputFieldDraw.h"
 #include "Scene/UI/UiLayoutResult.h"
 
@@ -61,12 +62,8 @@ namespace SDEngine
         std::optional<RenderPipeline::UiClip> MakeFieldClip(const Scene::UiLayoutResult& layout,
                                                             const Scene::UiRect& frame, float screen_height)
         {
-            const DirectX::XMFLOAT4X4& world = layout.world;
-            const auto to_canvas = [&world](float x, float y) {
-                return Float2{x * world._11 + y * world._21 + world._41, x * world._12 + y * world._22 + world._42};
-            };
-            Float2 min = to_canvas(frame.min.x, frame.min.y);
-            Float2 max = to_canvas(frame.min.x + frame.size.x, frame.min.y + frame.size.y);
+            Vector2 min = Scene::LocalToCanvas(layout, frame.min);
+            Vector2 max = Scene::LocalToCanvas(layout, {frame.min.x + frame.size.x, frame.min.y + frame.size.y});
             if (layout.has_clip)
             {
                 min = {std::max(min.x, layout.clip.min.x), std::max(min.y, layout.clip.min.y)};

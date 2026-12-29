@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "Core/TaskScheduler.h"
+#include "Core/TextBoundary.h"
 #include "Scene/BuildSceneSettings.h"
 #include "Scene/InputAxisSettings.h"
 #include "Scene/PhysicsSettings.h"
@@ -131,15 +132,15 @@ namespace SDEngine
 
     void RuntimePlayContext::TypeText(std::string_view text)
     {
-        // 窓は、文字を 1 字ずつ渡す。同じ形にするため、UTF-8 の先頭のバイトで 1 字の長さを決めて分ける。
-        const auto size = static_cast<uint64_t>(text.size());
-        uint64_t offset = 0;
+        // 窓は、文字を 1 字ずつ渡す。同じ形にするため、Unicode の 1 文字ごとに分ける。
+        const auto size = static_cast<uint32_t>(text.size());
+        uint32_t offset = 0;
         while (offset < size)
         {
-            const auto lead = static_cast<uint8_t>(text[offset]);
-            const uint64_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
-            Send(this->play_input, {.type = InputEventType::Text, .text = std::string(text.substr(offset, length))});
-            offset += length;
+            const uint32_t end = FindCodePointEnd(text, offset);
+            Send(this->play_input,
+                 {.type = InputEventType::Text, .text = std::string(text.substr(offset, end - offset))});
+            offset = end;
         }
     }
 
