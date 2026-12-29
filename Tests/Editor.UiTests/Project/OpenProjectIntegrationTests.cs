@@ -64,7 +64,7 @@ public sealed class OpenProjectIntegrationTests : IDisposable
         Assert.NotNull(root);
         var folders = root.FindAllChildren(cf => cf.ByControlType(ControlType.TreeItem));
         Assert.Equal(
-            ["Characters", "Environment", "Motions", "Scenes", "Scripts", "Settings", "Tests", "VisualTests"],
+            ["Audio", "Characters", "Environment", "Motions", "Scenes", "Scripts", "Settings", "Tests", "VisualTests"],
             folders.Select(folder => folder.Name).Order(StringComparer.Ordinal));
         folders.Single(folder => folder.Name == "Scenes").Patterns.SelectionItem.Pattern.Select();
         WaitFor(editor, "Project_Item:Assets/Scenes/demo_outdoor.scene");
