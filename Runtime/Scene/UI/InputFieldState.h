@@ -34,6 +34,8 @@ namespace SDEngine::Scene
         uint32_t composition_cursor = 0;
         // 変換している文節。composition のバイトの位置。空なら、無い。
         TextRange composition_target;
+        // 変換中の文字を受けた。文字とカーソルが前と同じでも、点滅を 0 秒に戻すために使う。並べる側が読んで消す。
+        bool is_composition_received = false;
         // 一時停止中に文字が変わった。スクリプトが読めるように、再開したフレームで「変わった」にする。
         bool is_change_pending = false;
     };

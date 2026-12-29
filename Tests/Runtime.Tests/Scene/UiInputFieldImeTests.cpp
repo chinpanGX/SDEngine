@@ -408,6 +408,21 @@ TEST_CASE("ui ime: composition restarts the blink")
     CHECK(!fixture.GetDraw().caret.has_value());
 }
 
+TEST_CASE("ui ime: composition with the same text and cursor restarts the blink")
+{
+    ImeFixture fixture(MakeOptions(), false);
+    fixture.Press(250.0f);
+    fixture.Compose("にほん", AT_END, {0, 3});
+    // 文節だけが変わる場合と、同じ内容をもう一度受ける場合。
+    for (const TextRange target : {TextRange{3, 9}, TextRange{3, 9}})
+    {
+        fixture.RunFrames(4);
+        CHECK(!fixture.GetDraw().caret.has_value());
+        fixture.Compose("にほん", AT_END, target);
+        CHECK(fixture.GetDraw().caret.has_value());
+    }
+}
+
 TEST_CASE("ui ime: press outside keeps the composition")
 {
     ImeFixture fixture;

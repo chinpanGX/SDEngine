@@ -359,6 +359,7 @@ namespace SDEngine::Scene
                     }
                     const auto size = static_cast<uint32_t>(event.text.size());
                     state.composition = event.text;
+                    state.is_composition_received = true;
                     state.composition_cursor = std::min(event.composition_cursor, size);
                     state.composition_target = {.begin = std::min(event.composition_target_begin, size),
                                                 .end = std::min(event.composition_target_end, size)};

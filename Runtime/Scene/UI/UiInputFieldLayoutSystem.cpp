@@ -248,7 +248,8 @@ namespace SDEngine::Scene
                           .end = replaced.begin + state.composition_target.end};
             }
             const bool restarts = !draw.was_editing || is_text_changed || caret_position != draw.previous_caret ||
-                                  selection != draw.previous_selection;
+                                  selection != draw.previous_selection || state.is_composition_received;
+            state.is_composition_received = false;
             state.blink_seconds = restarts ? 0.0f : state.blink_seconds + unscaled_delta_seconds;
             blink_seconds = state.blink_seconds;
             draw.previous_caret = caret_position;
