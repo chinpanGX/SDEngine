@@ -12,7 +12,8 @@ namespace SDEngine::Scene
 {
     class Scene;
 
-    // 押せる部品（Button、Toggle、Slider、Scrollbar）に共通の項目。部品の型の基底にする。単独では登録しない。
+    // 押せる部品（Button、Toggle、Slider、Scrollbar、Input
+    // Field）に共通の項目。部品の型の基底にする。単独では登録しない。
     // 保存は構造体の入れ子に対応していないので、部品の型のフィールドとして 1 段に並べる。
     struct SelectableSettings
     {

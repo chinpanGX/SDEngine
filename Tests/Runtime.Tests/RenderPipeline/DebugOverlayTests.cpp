@@ -228,3 +228,50 @@ TEST_CASE("overlay changes an enum through the keyboard and the registry")
 
     CHECK(g_choice == "On");
 }
+
+TEST_CASE("overlay keeps text while it wants the keyboard")
+{
+    ImGuiScope scope;
+    const std::vector<SDEngine::DebugPanelEntry> entries = {SDEngine::MakeDebugPanelEntry<ChoicePanel>()};
+    SDEngine::DebugPanels panels(entries);
+    DebugOverlay overlay(panels);
+    overlay.SetVisible(true);
+    RunFrame(overlay);
+    RunFrame(overlay);
+    REQUIRE(overlay.WantsKeyboard());
+
+    std::vector<InputEvent> play;
+    const std::array<InputEvent, 2> events = {InputEvent{.type = InputEventType::Text, .text = "あ"},
+                                              Key(InputEventType::KeyRepeat, 'A')};
+    overlay.FilterInput(events, play);
+    CHECK(play.empty());
+}
+
+TEST_CASE("overlay passes the end of a composition")
+{
+    ImGuiScope scope;
+    const std::vector<SDEngine::DebugPanelEntry> entries = {SDEngine::MakeDebugPanelEntry<ChoicePanel>()};
+    SDEngine::DebugPanels panels(entries);
+    DebugOverlay overlay(panels);
+    overlay.SetVisible(true);
+    RunFrame(overlay);
+    RunFrame(overlay);
+    REQUIRE(overlay.WantsKeyboard());
+
+    // オーバーレイがキーを取ると、窓は変換中の文字を確定させる。その文字と変換の終わりは、欄に届ける。
+    std::vector<InputEvent> play;
+    const std::array<InputEvent, 3> events = {
+        Key(InputEventType::KeyDown, 'A'),
+        InputEvent{.type = InputEventType::Text, .text = "日本", .generation = 3},
+        InputEvent{.type = InputEventType::Composition, .generation = 3},
+    };
+    overlay.FilterInput(events, play);
+    REQUIRE(play.size() == 2);
+    CHECK(play[0].type == InputEventType::Text);
+    CHECK(play[0].text == "日本");
+    CHECK(play[1].type == InputEventType::Composition);
+    CHECK(play[1].text.empty());
+
+    overlay.SetVisible(false);
+    CHECK_FALSE(overlay.WantsKeyboard());
+}

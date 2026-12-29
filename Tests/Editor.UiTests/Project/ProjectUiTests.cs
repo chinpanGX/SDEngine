@@ -47,7 +47,7 @@ public class ProjectUiTests
             [
                 "AnimatorController",
                 "Material", "PhysicsMaterial", "PhysicsMaterial",
-                "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene",
+                "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene", "Scene",
                 "VolumeProfile",
             ],
             sceneIcons.Order());

@@ -202,6 +202,11 @@ namespace SDEngine::EditorLink
         this->parent_handle = nullptr;
     }
 
+    HWND__* ChildWindowSurface::GetWindowHandle() const noexcept
+    {
+        return this->child_handle;
+    }
+
     Result<void> ChildWindowSurface::Resize(uint32_t width, uint32_t height)
     {
         Check(this->swap_chain != nullptr, "つながっていない描画先の大きさを変えようとした");

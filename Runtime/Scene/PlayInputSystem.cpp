@@ -18,6 +18,8 @@ namespace SDEngine::Scene
         // 停止中と一時停止中も取り出す（たまった入力が、再生を始めたフレームに流れ込まないように）。
         const InputFrame frame = input.collector.TakeFrame();
         input.has_focus = frame.has_focus;
+        // 読めないフレームの文字も取り出して捨てる（再生を始めたフレームに流れ込まないように）。
+        input.collector.TakeTextEvents(input.text_events);
         // 読めないフレームも前の状態を写す（読めるようになったフレームに、押したままのボタンを押したと数えないため）。
         for (size_t pad = 0; pad < GAMEPAD_COUNT; ++pad)
         {
@@ -41,6 +43,10 @@ namespace SDEngine::Scene
         input.mouse_delta = frame.mouse_delta;
         input.wheel_steps = frame.wheel_steps;
         input.right_button = frame.right_button;
+        // 番号を増やす前の日本語入力の文字は、別の欄に向けたもの。キーボードの文字（番号 0）は残す。
+        std::erase_if(input.text_events, [&input](const InputEvent& event) {
+            return event.generation != 0 && event.generation != input.text_input_request.generation;
+        });
         input.axis_state.Update(input, context.time.delta_seconds);
     }
 }

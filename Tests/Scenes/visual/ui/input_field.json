@@ -1,0 +1,16 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "width": 640,
+  "height": 360,
+  "variants": [
+    {"name": "empty", "builtin_scene": "test_ui_input_field_empty"},
+    {"name": "text", "builtin_scene": "test_ui_input_field_text"},
+    {"name": "selection", "builtin_scene": "test_ui_input_field_selection"},
+    {"name": "password", "builtin_scene": "test_ui_input_field_password"},
+    {"name": "multi_line", "builtin_scene": "test_ui_input_field_multi_line"}
+  ],
+  "responses": [
+    {"region": "text_area", "metric": "luminance_mean", "order": ["empty", "text", "selection"]},
+    {"region": "outside", "metric": "luminance_mean", "order": ["empty", "text", "selection", "password", "multi_line"], "expect": "unchanged"}
+  ]
+}

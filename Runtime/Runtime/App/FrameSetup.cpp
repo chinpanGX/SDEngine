@@ -351,4 +351,19 @@ namespace SDEngine::App
         render.scene_view->depth = std::move(*depth);
         return std::nullopt;
     }
+
+    void SendTextInput(FrameContext& context)
+    {
+        const Scene::PlayInput& play_input = context.scene.play_input;
+        HWND__* game_view_window =
+            context.view_tools.game_surface ? context.view_tools.game_surface->GetWindowHandle() : nullptr;
+        HWND__* player_window = context.graphics.window ? context.graphics.window->GetHandle() : nullptr;
+        UpdateTextInput(context.text_input_bridge,
+                        ChooseTextInputWindow(context.is_player, player_window, game_view_window),
+                        play_input.text_input_request, context.debug.debug_overlay.WantsKeyboard());
+        if (context.options.test_mode)
+        {
+            LogTextEvents(play_input.text_events);
+        }
+    }
 } // namespace SDEngine::App

@@ -13,6 +13,7 @@ namespace SDEngine
             {
             case InputEventType::KeyDown:
                 this->Press(event.key);
+                this->PushKeyEvent(event);
                 break;
             case InputEventType::KeyUp:
                 this->Release(event.key);
@@ -57,6 +58,14 @@ namespace SDEngine
             case InputEventType::Advance:
                 // カメラの時間を進めるテスト用の入力。再生中の入力には関係しない。
                 break;
+            case InputEventType::KeyRepeat:
+                // 押したキーの集合は変えない。
+                this->PushKeyEvent(event);
+                break;
+            case InputEventType::Text:
+            case InputEventType::Composition:
+                this->text_events.push_back(event);
+                break;
             }
         }
     }
@@ -69,6 +78,24 @@ namespace SDEngine
         this->frame.mouse_delta = {};
         this->frame.wheel_steps = 0.0f;
         return result;
+    }
+
+    void InputCollector::TakeTextEvents(std::vector<InputEvent>& out) noexcept
+    {
+        out.clear();
+        std::swap(out, this->text_events);
+    }
+
+    void InputCollector::PushKeyEvent(const InputEvent& event) noexcept
+    {
+        InputEvent& added = this->text_events.emplace_back(event);
+        // 左右を分けたキーコード（0xA0〜0xA5）で届くこともある。
+        added.shift =
+            added.shift || this->frame.down.Test(0x10) || this->frame.down.Test(0xA0) || this->frame.down.Test(0xA1);
+        added.ctrl =
+            added.ctrl || this->frame.down.Test(0x11) || this->frame.down.Test(0xA2) || this->frame.down.Test(0xA3);
+        added.alt =
+            added.alt || this->frame.down.Test(0x12) || this->frame.down.Test(0xA4) || this->frame.down.Test(0xA5);
     }
 
     void InputCollector::Press(int32_t key) noexcept

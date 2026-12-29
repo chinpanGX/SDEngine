@@ -5,6 +5,7 @@
 #include <windowsx.h>
 
 #include "Core/Assert.h"
+#include "Core/Log.h"
 #include "Core/StringConversion.h"
 
 namespace SDEngine
@@ -48,6 +49,39 @@ namespace SDEngine
             return GetKeyState(key) < 0;
         }
 
+        // 子ウィンドウだけを作るスレッドには、既定の IME の窓が出来ず、日本語入力が動かない。
+        // そのため、表示しない最上位の窓を、スレッドごとに 1 つ持つ。メッセージ専用の窓では足りない。
+        // 数は、そのスレッドで生きている子ウィンドウの数。0 に戻ったら、同じスレッドで壊す。
+        // 先に壊すと、既定の IME の窓も消える。
+        thread_local HWND ime_owner_window = nullptr;
+        thread_local int32_t ime_owner_users = 0;
+
+        void AcquireImeOwner()
+        {
+            if (ime_owner_users++ == 0)
+            {
+                // WS_VISIBLE を付けない。フォーカスを取らず、タスクバーにも出さない。
+                ime_owner_window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"Static", L"", WS_POPUP, 0, 0,
+                                                   1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+                if (ime_owner_window == nullptr)
+                {
+                    // 子ウィンドウは使えるので、作るのは止めない。日本語入力だけが動かない。
+                    LogWarning("Window", std::format("日本語入力のための表示しない窓を作れなかった（GetLastError={}）。"
+                                                     "この窓では日本語入力が動かない",
+                                                     GetLastError()));
+                }
+            }
+        }
+
+        void ReleaseImeOwner()
+        {
+            if (--ime_owner_users == 0 && ime_owner_window != nullptr)
+            {
+                DestroyWindow(ime_owner_window);
+                ime_owner_window = nullptr;
+            }
+        }
+
         // ウィンドウクラスはプロセスで 1 回だけ登録する（同じ名前の 2 回目の登録は失敗するため）。
         Result<void> RegisterWindowClass(WNDPROC procedure)
         {
@@ -86,6 +120,10 @@ namespace SDEngine
             SetWindowLongPtrW(this->handle, GWLP_USERDATA, 0);
             DestroyWindow(this->handle);
         }
+        if (this->is_child)
+        {
+            ReleaseImeOwner();
+        }
     }
 
     Result<std::unique_ptr<Window>> Window::Create(std::string_view title, uint32_t width, uint32_t height,
@@ -112,6 +150,7 @@ namespace SDEngine
             return std::unexpected(HRESULT_FROM_WIN32(GetLastError()));
         }
         window->handle = handle;
+        WindowTextInput::DisableIme(handle);
         // エディタに埋め込むときの最上位の窓は、見せない（出たあとで隠すと、一瞬ちらつくため）。
         if (visible)
         {
@@ -135,6 +174,7 @@ namespace SDEngine
 
         std::unique_ptr<Window> window(new Window(width, height));
         window->is_child = true;
+        AcquireImeOwner();
         // WS_CLIPSIBLINGS と WS_CLIPCHILDREN は、親や兄弟（エディタ側の窓）の上に描かないため。
         constexpr DWORD STYLE = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
         HWND handle =
@@ -145,6 +185,7 @@ namespace SDEngine
             return std::unexpected(HRESULT_FROM_WIN32(GetLastError()));
         }
         window->handle = handle;
+        WindowTextInput::DisableIme(handle);
         return window;
     }
 
@@ -173,6 +214,11 @@ namespace SDEngine
         // は、ウィンドウを持つスレッドの返事を待たない（待つと、そのスレッドが止まっているとき道連れになる）。
         SetWindowPos(handle, nullptr, 0, 0, static_cast<int>(width), static_cast<int>(height),
                      SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE | SWP_ASYNCWINDOWPOS);
+    }
+
+    void Window::SetTextInput(HWND__* handle, const TextInputRequest& request)
+    {
+        WindowTextInput::PostRequest(handle, request);
     }
 
     void Window::SetEvents(WindowEvents new_events)
@@ -215,6 +261,15 @@ namespace SDEngine
             // 描画のループが終わってから、スワップチェーンより後にウィンドウを壊すため。
             window->closed = true;
             return 0;
+        }
+        if (window != nullptr)
+        {
+            intptr_t result = 0;
+            if (window->text_input.HandleMessage(handle, message, wparam, lparam, window->events.on_input,
+                                                 window->events.read_composition, result))
+            {
+                return result;
+            }
         }
         // 最上位の窓は、入力の受け手を設定したとき（プレイヤー）だけ、子ウィンドウと同じ入力を知らせる。
         if (window != nullptr && (window->is_child || window->events.on_input))
@@ -287,7 +342,8 @@ namespace SDEngine
                 break;
             case WM_SYSKEYDOWN:
                 // 30 ビット目は、押しっぱなしの繰り返し。カメラの操作には 1 回目だけ渡す。
-                if ((lparam & (1 << 30)) == 0)
+                // VK_PROCESSKEY は、日本語入力が取ったキー。離すときは元のキーで届くので、積むと押したまま残る。
+                if ((lparam & (1 << 30)) == 0 && wparam != VK_PROCESSKEY)
                 {
                     PushInput(window->events, {.type = InputEventType::KeyDown, .key = static_cast<int32_t>(wparam)});
                 }
@@ -322,9 +378,12 @@ namespace SDEngine
             case WM_KEYDOWN:
                 // ショートカットかどうかは、ここでは見ない。入力として積み、EditorLink の ShortcutFilter
                 // が分ける。
-                if ((lparam & (1 << 30)) == 0)
+                // 押したままのくり返しは、別の種類で渡す。文字を入力する部品が、Backspace や矢印をくり返すため。
+                if (wparam != VK_PROCESSKEY)
                 {
-                    PushInput(window->events, {.type = InputEventType::KeyDown, .key = static_cast<int32_t>(wparam)});
+                    PushInput(window->events,
+                              {.type = (lparam & (1 << 30)) == 0 ? InputEventType::KeyDown : InputEventType::KeyRepeat,
+                               .key = static_cast<int32_t>(wparam)});
                 }
                 break;
             default:

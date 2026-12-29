@@ -14,6 +14,7 @@
 #include "Asset/Font/GlyphRunCollector.h"
 #include "Core/Log.h"
 #include "Core/StringConversion.h"
+#include "Core/TextBoundary.h"
 
 namespace SDEngine::Asset
 {
@@ -66,6 +67,9 @@ namespace SDEngine::Asset
         {
             float width = 0.0f;
             bool is_whitespace = false;
+            bool is_newline = false;
+            // UTF-16 の単位の数。
+            uint32_t length = 0;
         };
 
         // [begin, end) は clusters の添字。
@@ -269,8 +273,10 @@ namespace SDEngine::Asset
             {
                 measurement.cluster_of_unit.insert(measurement.cluster_of_unit.end(), cluster.length,
                                                    static_cast<uint32_t>(measurement.clusters.size()));
-                measurement.clusters.push_back(
-                    {.width = cluster.width, .is_whitespace = cluster.isWhitespace || cluster.isNewline});
+                measurement.clusters.push_back({.width = cluster.width,
+                                                .is_whitespace = cluster.isWhitespace || cluster.isNewline,
+                                                .is_newline = cluster.isNewline != 0,
+                                                .length = cluster.length});
             }
             uint32_t begin = 0;
             for (const DWRITE_LINE_METRICS& line : lines)
@@ -477,6 +483,79 @@ namespace SDEngine::Asset
             }
             return placement;
         }
+
+        // UTF-16 の単位ごとの、UTF-8 のバイトの位置。最後に、文字列の終わりを入れる。
+        std::vector<uint32_t> MapUnitsToBytes(std::string_view text)
+        {
+            std::vector<uint32_t> offsets;
+            offsets.reserve(text.size() + 1);
+            const auto size = static_cast<uint32_t>(text.size());
+            for (uint32_t index = 0; index < size;)
+            {
+                const uint32_t end = FindCodePointEnd(text, index);
+                // 4 バイトの字だけが、UTF-16 で 2 単位になる。
+                offsets.insert(offsets.end(), end - index == 4 ? 2 : 1, index);
+                index = end;
+            }
+            offsets.push_back(static_cast<uint32_t>(text.size()));
+            return offsets;
+        }
+
+        TextCaretMap BuildCarets(std::string_view text, const Measurement& measurement, const Placement& placement,
+                                 const TextLayoutDesc& desc)
+        {
+            TextCaretMap map;
+            const std::vector<uint32_t> bytes = MapUnitsToBytes(text);
+            // 壊れた UTF-8 では単位の数が合わないので、終わりで止める。
+            const auto byte_at = [&bytes](uint32_t unit) { return bytes[std::min<size_t>(unit, bytes.size() - 1)]; };
+            std::vector<uint32_t> boundaries;
+            FindCharacterBoundaries(text, boundaries);
+            const LineSpacing spacing(desc);
+            size_t boundary = 0;
+            uint32_t unit = 0;
+            for (size_t index = 0; index < placement.lines.size(); ++index)
+            {
+                const Line& line = measurement.lines[index];
+                const Float2& origin = placement.lines[index].position;
+                const float top = origin.y + spacing.ascent;
+                TextCaretLine caret_line = {
+                    .first = static_cast<uint32_t>(map.stops.size()), .top = top, .bottom = top - spacing.height};
+                float x = origin.x;
+                map.stops.push_back({.offset = byte_at(unit), .x = x});
+                for (uint32_t cluster_index = line.begin; cluster_index < line.end; ++cluster_index)
+                {
+                    const Cluster& cluster = measurement.clusters[cluster_index];
+                    unit += cluster.length;
+                    // 改行のあとの位置は、次の行の頭になる。
+                    if (cluster.is_newline)
+                    {
+                        continue;
+                    }
+                    const uint32_t end = byte_at(unit);
+                    while (boundary < boundaries.size() && boundaries[boundary] <= map.stops.back().offset)
+                    {
+                        ++boundary;
+                    }
+                    size_t last = boundary;
+                    while (last < boundaries.size() && boundaries[last] <= end)
+                    {
+                        ++last;
+                    }
+                    // 1 つの組に字が 2 つ以上あれば、幅を等分する。DirectWrite は、組の中の字の幅を返さないため。
+                    const auto count = static_cast<float>(last - boundary);
+                    for (size_t stop = boundary; stop < last; ++stop)
+                    {
+                        map.stops.push_back({.offset = boundaries[stop],
+                                             .x = x + cluster.width * static_cast<float>(stop - boundary + 1) / count});
+                    }
+                    boundary = last;
+                    x += cluster.width;
+                }
+                caret_line.last = static_cast<uint32_t>(map.stops.size() - 1);
+                map.lines.push_back(caret_line);
+            }
+            return map;
+        }
     }
 
     Result<TextLayoutResult> TextLayouter::Layout(std::string_view text, const TextLayoutDesc& source)
@@ -527,6 +606,10 @@ namespace SDEngine::Asset
         result.line_count = static_cast<uint32_t>(measurement->lines.size());
         result.preferred_size.y = LineSpacing(desc).GetTextHeight(result.line_count);
         const Placement placement = PlaceLines(*measurement, desc);
+        if (desc.with_carets)
+        {
+            result.carets = BuildCarets(text, *measurement, placement, desc);
+        }
 
         const auto collector = Microsoft::WRL::Make<GlyphRunCollector>();
         if (const HRESULT draw_result = (*layout)->Draw(nullptr, collector.Get(), 0.0f, 0.0f); FAILED(draw_result))

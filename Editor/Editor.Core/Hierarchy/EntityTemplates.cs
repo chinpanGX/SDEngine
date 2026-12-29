@@ -113,6 +113,20 @@ public static class EntityTemplates
                 new("", "ScrollRect", "horizontalScrollbar", HorizontalBar), new("", "ScrollRect", "verticalScrollbar", VerticalBar),
                 .. BarReferences(HorizontalBar), .. BarReferences(VerticalBar),
             ]),
+        // 文字の枠の上下の余白は 3 ずつ。これより広げると、既定の大きさの文字の行が枠に入らず切れる。
+        new("InputField", "Input Field",
+            schema => [.. Rect(schema, "Input Field", Half, Half, Zero, new(160, 30)), RoundedImage(schema, 1f), ComponentData.CreateDefault(schema, "InputField")],
+            IsUi: true, NeedsCanvas: true,
+            Children:
+            [
+                Part("Placeholder", schema => [.. Rect(schema, "Placeholder", Zero, One, Zero, new(-20, -6)), InputLabel(schema, "Enter text...", 0.5f)]),
+                Part("Text", schema => [.. Rect(schema, "Text", Zero, One, Zero, new(-20, -6)), InputLabel(schema, "", 1f)]),
+            ],
+            References:
+            [
+                new("", "InputField", "targetGraphic", ""), new("", "InputField", "textComponent", "Text"),
+                new("", "InputField", "placeholder", "Placeholder"),
+            ]),
     ];
 
     public static IReadOnlyList<EntityTemplate> All => Templates;
@@ -255,6 +269,14 @@ public static class EntityTemplates
             text.Set("horizontalAlignment", JsonValue.Create("Center"));
             text.Set("verticalAlignment", JsonValue.Create("Middle"));
         }
+        return text;
+    }
+
+    private static ComponentData InputLabel(SchemaDocument schema, string content, float alpha)
+    {
+        var text = Label(schema, content, centered: false);
+        text.Set("color", new JsonArray(Dark, Dark, Dark, alpha));
+        text.Set("verticalAlignment", JsonValue.Create("Middle"));
         return text;
     }
 

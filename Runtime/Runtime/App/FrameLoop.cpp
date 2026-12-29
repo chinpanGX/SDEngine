@@ -260,7 +260,6 @@ namespace SDEngine::App
                 sender->Update(FrameClock::now(), clock->GetGuid(), *time);
             }
         }
-
     } // namespace
 
     void UpdateScene(FrameContext& context)
@@ -302,6 +301,7 @@ namespace SDEngine::App
         {
             scene.system_runner->Run(scene.scene_holder.Get(), advance, &scene.play_input);
         }
+        SendTextInput(context);
         if (context.view_tools.audio_preview)
         {
             context.view_tools.audio_preview->Update();

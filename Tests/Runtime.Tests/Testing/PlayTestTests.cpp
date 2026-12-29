@@ -18,6 +18,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Asset/AssetGuid.h"
+#include "Asset/Font/TextLayout.h"
 #include "Common/TestFiles.h"
 #include "Common/TestGuid.h"
 #include "Core/Async.h"
@@ -28,6 +29,7 @@
 #include "Core/Reflection/Reflect.h"
 #include "Core/TaskScheduler.h"
 #include "Core/TaskVoid.h"
+#include "EditorLink/UiSceneFixture.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ScriptTestRunner.h"
 #include "Scene/ComponentRegistration.h"
@@ -44,6 +46,10 @@
 #include "Scene/System.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/Transform.h"
+#include "Scene/UI/InputField.h"
+#include "Scene/UI/Text.h"
+#include "Scene/UI/UiFonts.h"
+#include "Scene/UI/UiInputFieldDraw.h"
 
 struct PlayTestCounter
 {
@@ -305,6 +311,47 @@ namespace
         SDENGINE_CHECK_EQ(CountByName(ctx.GetScene(), "PlayTestSpawned"), 0);
     }
 
+    // Input Field は TestGuid(2)、その Text Component は TestGuid(3)。
+    SDENGINE_PLAY_TEST(PlayTestInputField, "Assets/InputField.scene")
+    {
+        using SDEngine::Scene::KeyCode;
+        ctx.Step(1);
+        ctx.MoveMouse(960, 540);
+        ctx.PressMouseButton(0);
+        ctx.Step(1);
+        ctx.ReleaseMouseButton(0);
+        ctx.Step(1);
+        ctx.PressKey(KeyCode::LeftControl);
+        ctx.PressKey(KeyCode::A);
+        ctx.Step(1);
+        ctx.ReleaseKey(KeyCode::A);
+        ctx.PressKey(KeyCode::C);
+        ctx.Step(1);
+        ctx.ReleaseKey(KeyCode::C);
+        ctx.ReleaseKey(KeyCode::LeftControl);
+        ctx.PressKey(KeyCode::End);
+        ctx.Step(1);
+        ctx.ReleaseKey(KeyCode::End);
+        ctx.PressKey(KeyCode::LeftControl);
+        ctx.PressKey(KeyCode::V);
+        ctx.Step(1);
+
+        const auto field = ctx.GetScene().FindEntity(TestGuid(2));
+        const auto text = ctx.GetScene().FindEntity(TestGuid(3));
+        const bool has_draw = field && text && text->Has<SDEngine::Scene::UiInputFieldDraw>();
+        SDENGINE_CHECK(has_draw);
+        // Read は、コンポーネントが無いとプロセスを止める。
+        if (!has_draw)
+        {
+            return;
+        }
+        // クリップボードがつながっていないと、貼り付けで増えない。
+        SDENGINE_CHECK(field->Read<SDEngine::Scene::InputField>().text == "田中田中");
+        // フォントがつながっていないと、字を並べられない。
+        const auto& layout = text->Read<SDEngine::Scene::UiInputFieldDraw>().layout;
+        SDENGINE_CHECK_EQ(layout ? layout->glyphs.size() : size_t{0}, size_t{4});
+    }
+
     constexpr std::string_view SLIPPERY_MATERIAL_GUID = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
 
     // 床は TestGuid(1)、箱は TestGuid(2)。箱の Material は、2 つの摩擦が 0 で Minimum のアセット。
@@ -402,6 +449,24 @@ namespace
         return *text;
     }
 
+    // 1920 × 1080 の画面の中央に、400 × 60 の Input Field が 1 つのシーン。
+    std::string InputFieldSceneText()
+    {
+        SDEngine::Tests::UiSceneFixture ui;
+        SDEngine::Scene::Entity field = ui.MakeImage(ui.MakeCanvas(), {.size_delta = {400.0f, 60.0f}});
+        SDEngine::Scene::Entity text =
+            ui.MakeRect(field, {.anchor_min = {0.0f, 0.0f}, .anchor_max = {1.0f, 1.0f}, .size_delta = {0.0f, 0.0f}});
+        text.Add(SDEngine::Scene::Text{.font_size = 32.0f});
+        SDEngine::Scene::InputField component;
+        component.target_graphic = {field.GetGuid()};
+        component.text_component = {text.GetGuid()};
+        component.text = "田中";
+        field.Add(component);
+        const auto yaml = SDEngine::Scene::WriteSceneYaml(ui.scene);
+        REQUIRE(yaml.has_value());
+        return *yaml;
+    }
+
     // Counter のシーンと GUID が重ならないエンティティが 1 つのシーン。
     std::string SwitcherSceneText()
     {
@@ -443,6 +508,7 @@ namespace
                         "  - enabled: 1\n    path: Assets/Switcher.scene\n    guid: a1000000000000000000000000000001\n"
                         "  - enabled: 1\n    path: Assets/Counter.scene\n    guid: a1000000000000000000000000000002\n");
             this->Write("Assets/PhysicsMaterial.scene", PhysicsMaterialSceneText());
+            this->Write("Assets/InputField.scene", InputFieldSceneText());
             this->Write("Assets/Slippery.physicMaterial",
                         "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!134 &13400000\nPhysicsMaterial:\n"
                         "  m_DynamicFriction: 0\n  m_StaticFriction: 0\n  m_FrictionCombine: 2\n");
@@ -788,4 +854,19 @@ TEST_CASE("PlayTest: スクリプトがシーンを切り替えられる")
     REQUIRE(run.results["tests"].size() == 1);
     CHECK(run.results["tests"][0]["passed"] == true);
     CHECK(run.results["tests"][0]["frames"] == 2);
+}
+
+TEST_CASE("PlayTest: Input Field にフォントとクリップボードがつながる")
+{
+    const TemporaryProject project;
+
+    const TestRun run = RunTests(project.root, SDEngine::ScriptTestMode::Play, "PlayTestInputField");
+
+    INFO(Dump(run));
+    CHECK(run.exit_code == SDEngine::ExitCode::PASS);
+    REQUIRE(run.results["tests"].size() == 1);
+    CHECK(run.results["tests"][0]["passed"] == true);
+    CHECK(run.results["tests"][0]["failures"].empty());
+    // 実行のあとに、消えた FontLibrary を指したままにしない。
+    CHECK(SDEngine::Scene::GetUiFonts() == nullptr);
 }

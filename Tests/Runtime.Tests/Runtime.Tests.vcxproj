@@ -139,6 +139,7 @@
     <ClCompile Include="Asset\FontLibraryTests.cpp" />
     <ClCompile Include="Asset\GlyphSdfTests.cpp" />
     <ClCompile Include="Asset\TextLayoutTests.cpp" />
+    <ClCompile Include="Asset\TextCaretMapTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
     <ClCompile Include="Common\BurleyReference.cpp" />
     <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
@@ -246,11 +247,13 @@
     <ClCompile Include="Core\CoreResultTests.cpp" />
     <ClCompile Include="Core\ExitedProcessFoldersTests.cpp" />
     <ClCompile Include="Core\CoreStringTests.cpp" />
+    <ClCompile Include="Core\TextBoundaryTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreAllocationCountingTests.cpp" />
     <ClCompile Include="Core\AtomicFileTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\InputCollectorTests.cpp" />
+    <ClCompile Include="Core\WindowTextInputTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />
     <ClCompile Include="Core\FrameStatsTests.cpp" />
     <ClCompile Include="Core\MathTests.cpp" />
@@ -392,6 +395,10 @@
     <ClCompile Include="..\..\Runtime\Runtime\App\PlayerInput.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="Runtime\TextInputBridgeTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\App\TextInputBridge.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Runtime\FrameContentTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\App\FrameContent.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
@@ -444,6 +451,7 @@
     <ClCompile Include="Demo\PhysicsSceneTests.cpp" />
     <ClCompile Include="Scene\PrimitiveColliderTests.cpp" />
     <ClCompile Include="Demo\UiControlsDemoSystemTests.cpp" />
+    <ClCompile Include="Demo\UiInputDemoSystemTests.cpp" />
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
     <ClCompile Include="Scene\CameraBrainTests.cpp" />
     <ClCompile Include="Scene\UiLayoutTests.cpp" />
@@ -452,6 +460,8 @@
     <ClCompile Include="Scene\UiRectMaskTests.cpp" />
     <ClCompile Include="Scene\UiContentSizeTests.cpp" />
     <ClCompile Include="Scene\UiButtonTests.cpp" />
+    <ClCompile Include="Scene\UiInputFieldTests.cpp" />
+    <ClCompile Include="Scene\UiInputFieldImeTests.cpp" />
     <ClCompile Include="Scene\UiSliderTests.cpp" />
     <ClCompile Include="Scene\UiToggleTests.cpp" />
     <ClCompile Include="Scene\UiPointerTests.cpp" />
@@ -472,6 +482,7 @@
     <ClCompile Include="RenderPipeline\UiTextRenderTests.cpp" />
     <ClCompile Include="Scene\UiImageTests.cpp" />
     <ClCompile Include="Scene\UiTextTests.cpp" />
+    <ClCompile Include="Scene\TextEditorTests.cpp" />
     <ClCompile Include="Scene\CameraMotionTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
@@ -534,6 +545,12 @@
       <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\UiControlsDemoSystem.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\UiInputDemo.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\UiInputDemoSystem.cpp">
       <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDay.cpp">
@@ -618,6 +635,7 @@
     <ClInclude Include="RenderPipeline\PathTracerTestScene.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
     <ClInclude Include="EditorLink\UiSceneFixture.h" />
+    <ClInclude Include="Scene\UiInputFieldFixture.h" />
     <ClInclude Include="Common\RaytracingSupport.h" />
     <ClInclude Include="Common\OrbitReference.h" />
     <ClInclude Include="Common\ChildProcess.h" />
@@ -628,6 +646,7 @@
     <ClInclude Include="Common\TestData.h" />
     <ClInclude Include="Common\BurleyReference.h" />
     <ClInclude Include="Common\TexturedQuadRenderer.h" />
+    <ClInclude Include="Common\TestCaretMaps.h" />
     <ClInclude Include="Common\TemporaryDirectory.h" />
     <ClInclude Include="Common\PersistentDataGuard.h" />
     <ClInclude Include="Common\PlayerPrefsGuard.h" />

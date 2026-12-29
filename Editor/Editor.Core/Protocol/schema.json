@@ -1,5 +1,5 @@
 {
-  "schemaHash": "30b5d1a38446c3cc",
+  "schemaHash": "ad5a22a49c5ad4aa",
   "builtinAssets": {
     "assets": [
       {
@@ -1061,6 +1061,151 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Image"
+    },
+    {
+      "category": "UI",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "interactable"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "targetGraphic",
+          "ref": {
+            "kind": "entity"
+          }
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "normalColor"
+        },
+        {
+          "default": [
+            0.913098991,
+            0.913098991,
+            0.913098991,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "highlightedColor"
+        },
+        {
+          "default": [
+            0.577579975,
+            0.577579975,
+            0.577579975,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "pressedColor"
+        },
+        {
+          "default": [
+            0.577579975,
+            0.577579975,
+            0.577579975,
+            0.501960993
+          ],
+          "ftype": "color",
+          "meta": {
+            "showAlpha": true
+          },
+          "name": "disabledColor"
+        },
+        {
+          "default": 0.100000001,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "fadeDuration"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "textComponent",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "Text"
+            ]
+          }
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "placeholder",
+          "ref": {
+            "kind": "entity"
+          }
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "text"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "characterLimit"
+        },
+        {
+          "default": "Standard",
+          "enum": "InputContentType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "contentType"
+        },
+        {
+          "default": "SingleLine",
+          "enum": "InputLineType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "lineType"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "readOnly"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "InputField"
     },
     {
       "category": "UI",
@@ -3874,6 +4019,27 @@
       ]
     },
     {
+      "name": "InputContentType",
+      "values": [
+        {
+          "name": "Standard",
+          "value": 0
+        },
+        {
+          "name": "Integer",
+          "value": 2
+        },
+        {
+          "name": "Decimal",
+          "value": 3
+        },
+        {
+          "name": "Password",
+          "value": 7
+        }
+      ]
+    },
+    {
       "name": "InputEventKind",
       "values": [
         {
@@ -3907,6 +4073,19 @@
         {
           "name": "Advance",
           "value": 7
+        }
+      ]
+    },
+    {
+      "name": "InputLineType",
+      "values": [
+        {
+          "name": "SingleLine",
+          "value": 0
+        },
+        {
+          "name": "MultiLine",
+          "value": 2
         }
       ]
     },

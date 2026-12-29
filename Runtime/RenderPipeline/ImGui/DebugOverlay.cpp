@@ -80,7 +80,11 @@ namespace SDEngine::RenderPipeline
 
         bool IsKeyboard(const InputEvent& event)
         {
-            return event.type == InputEventType::KeyDown || event.type == InputEventType::KeyUp;
+            // キーボードから来た文字は、番号が 0。日本語入力から来た文字と変換中の文字は、キーボードとみなさない。
+            // オーバーレイがキーを取ったときに窓が確定させた文字を、ゲームの欄に届けるため。
+            return event.type == InputEventType::KeyDown || event.type == InputEventType::KeyUp ||
+                   event.type == InputEventType::KeyRepeat ||
+                   (event.type == InputEventType::Text && event.generation == 0);
         }
 
         bool IsMouse(const InputEvent& event)
@@ -390,6 +394,11 @@ namespace SDEngine::RenderPipeline
             this->want_keyboard = false;
             this->want_mouse = false;
         }
+    }
+
+    bool DebugOverlay::WantsKeyboard() const
+    {
+        return this->want_keyboard;
     }
 
     bool DebugOverlay::FilterInput(std::span<const InputEvent> events, std::vector<InputEvent>& play)

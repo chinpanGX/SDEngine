@@ -6,6 +6,7 @@
 #include "Scene/PlayInput.h"
 #include "Scene/Scene.h"
 #include "Scene/UI/Button.h"
+#include "Scene/UI/InputField.h"
 #include "Scene/UI/Scrollbar.h"
 #include "Scene/UI/SelectableState.h"
 #include "Scene/UI/Slider.h"
@@ -39,7 +40,11 @@ namespace SDEngine::Scene
         {
             return slider;
         }
-        return FindEnabled<Scrollbar>(entity);
+        if (const SelectableSettings* scrollbar = FindEnabled<Scrollbar>(entity))
+        {
+            return scrollbar;
+        }
+        return FindEnabled<InputField>(entity);
     }
 
     Guid FindSelectableAncestor(Scene& scene, const Guid& entity)

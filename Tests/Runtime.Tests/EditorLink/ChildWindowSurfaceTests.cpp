@@ -218,3 +218,24 @@ TEST_CASE("attaching again to the same parent replaces the child window")
     CHECK(fixture.SentTypes() == std::vector<std::string>{"ViewReady", "ViewReady"});
     CHECK(fixture.device->GetDebugMessageCount() == 0);
 }
+
+TEST_CASE("child window surface returns the current child window")
+{
+    Fixture fixture;
+    const HWND parent = reinterpret_cast<HWND>(static_cast<uintptr_t>(fixture.parent.GetHandle()));
+    CHECK(fixture.surface->GetWindowHandle() == nullptr);
+
+    REQUIRE(fixture.surface->Attach(fixture.parent.GetHandle(), 400, 300).has_value());
+    const HWND first = FindWindowExW(parent, nullptr, nullptr, nullptr);
+    REQUIRE(first != nullptr);
+    CHECK(fixture.surface->GetWindowHandle() == first);
+
+    fixture.surface->Detach();
+    CHECK(fixture.surface->GetWindowHandle() == nullptr);
+
+    REQUIRE(fixture.surface->Attach(fixture.parent.GetHandle(), 400, 300).has_value());
+    const HWND second = FindWindowExW(parent, nullptr, nullptr, nullptr);
+    REQUIRE(second != nullptr);
+    CHECK(fixture.surface->GetWindowHandle() == second);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}

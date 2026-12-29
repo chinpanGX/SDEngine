@@ -22,6 +22,7 @@
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemSchedule.h"
+#include "Scene/UI/UiFonts.h"
 
 namespace SDEngine::App
 {
@@ -47,6 +48,7 @@ namespace SDEngine::App
         RenderExtractContext& context = GetRenderExtractContext();
         context.models = nullptr;
         context.fonts = nullptr;
+        Scene::SetUiFonts(nullptr);
         Scene::SetUiContentProvider(nullptr);
         // 控えを、次のシーンに残さない。
         context.text_cache = {};
@@ -350,6 +352,7 @@ namespace SDEngine::App
                                       *scene.project_directory);
             GetRenderExtractContext().models = &render.scene_view->library;
             GetRenderExtractContext().fonts = scene.font_library ? &*scene.font_library : nullptr;
+            Scene::SetUiFonts(GetRenderExtractContext().fonts);
             Scene::SetUiContentProvider(scene.ui_content ? &*scene.ui_content : nullptr);
             view_tools.gizmo_models = &render.scene_view->library;
             GetRenderExtractContext().scene.ambient = {0.25f, 0.27f, 0.32f};

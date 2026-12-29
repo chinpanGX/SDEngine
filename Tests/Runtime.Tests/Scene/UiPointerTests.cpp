@@ -19,6 +19,7 @@
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
 #include "Scene/SystemTestHelpers.h"
+#include "Scene/UI/UiHitTest.h"
 #include "Scene/UI/Text.h"
 #include "Scene/UI/UiInputRect.h"
 
@@ -692,4 +693,38 @@ TEST_CASE("ui pointer: scripts run after the ui")
     REQUIRE(reader != order.end());
     CHECK(input < pointer);
     CHECK(pointer < reader);
+}
+
+TEST_CASE("ui pointer: conversions round trip")
+{
+    namespace Ui = SDEngine::Scene;
+    Ui::UiLayoutResult layout;
+    // 回転 30 度、拡大 2。
+    DirectX::XMStoreFloat4x4(&layout.world, DirectX::XMMatrixScaling(2.0f, 2.0f, 1.0f) *
+                                                DirectX::XMMatrixRotationZ(DirectX::XMConvertToRadians(30.0f)) *
+                                                DirectX::XMMatrixTranslation(320.0f, 240.0f, 0.0f));
+    layout.scale_factor = 1.5f;
+    const Ui::UiScreenSize screen{1280, 720};
+    const Ui::UiInputRect rect{100.0f, 50.0f, 640.0f, 360.0f};
+
+    // 画面の px の (150, 420) は、半分の大きさの表示で (175, 260)。
+    const SDEngine::Vector2 screen_point = Ui::CanvasToScreen({100.0f, 200.0f}, screen, layout.scale_factor);
+    CHECK(std::abs(screen_point.x - 150.0f) <= 0.01f);
+    CHECK(std::abs(screen_point.y - 420.0f) <= 0.01f);
+    const SDEngine::Float2 shown = Ui::ScreenToInput(screen_point, rect, screen);
+    CHECK(std::abs(shown.x - 175.0f) <= 0.01f);
+    CHECK(std::abs(shown.y - 260.0f) <= 0.01f);
+    // 表示の四角が無ければ、画面の px のまま。
+    const SDEngine::Float2 raw = Ui::ScreenToInput(screen_point, Ui::UiInputRect{}, screen);
+    CHECK(raw.x == screen_point.x);
+    CHECK(raw.y == screen_point.y);
+
+    const SDEngine::Vector2 local{12.0f, -7.0f};
+    const SDEngine::Float2 input = Ui::ScreenToInput(
+        Ui::CanvasToScreen(Ui::LocalToCanvas(layout, local), screen, layout.scale_factor), rect, screen);
+    const std::optional<SDEngine::Vector2> back =
+        Ui::ScreenToLocal(layout, Ui::InputToScreen(input, rect, screen), screen);
+    REQUIRE(back.has_value());
+    CHECK(std::abs(back->x - local.x) <= 0.01f);
+    CHECK(std::abs(back->y - local.y) <= 0.01f);
 }

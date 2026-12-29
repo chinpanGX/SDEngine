@@ -3,12 +3,17 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "Core/InputCollector.h"
 #include "Core/Math.h"
 #include "Scene/InputAxisSettings.h"
 #include "Scene/InputAxisState.h"
 #include "Scene/PlayState.h"
+#include "Scene/UI/UiKeyboard.h"
 #include "Scene/UI/UiPointer.h"
 
 namespace SDEngine::Scene
@@ -44,7 +49,7 @@ namespace SDEngine::Scene
             return this->pressed.Test(key);
         }
 
-        // 入力を空にする。has_focus、play_state、collector、ui_pointer は変えない。
+        // 入力を空にする。has_focus、play_state、collector、ui_pointer、ui_keyboard、text_input_request は変えない。
         void Clear() noexcept
         {
             this->down.Clear();
@@ -54,6 +59,7 @@ namespace SDEngine::Scene
             this->mouse_delta = {};
             this->wheel_steps = 0.0f;
             this->right_button = false;
+            this->text_events.clear();
             this->gamepad_pressed = {};
             this->gamepad_released = {};
             this->axis_state.Reset();
@@ -74,6 +80,10 @@ namespace SDEngine::Scene
         // このフレームのホイールの量（ノッチの数）。
         float wheel_steps = 0.0f;
         bool right_button = false;
+        // このフレームに届いた KeyDown、KeyRepeat、Text、Composition。届いた順。文字を入力する部品が読む。
+        std::vector<InputEvent> text_events;
+        // 文字を入力する部品が、窓に頼むこと。ランタイムが、システムを回したあとに窓へ渡す。
+        TextInputRequest text_input_request;
         // Game View がキーボードのフォーカスを持っているか（停止中でも入る）。
         bool has_focus = false;
         // 再生の状態。ランタイムが、システムを回す前に書く。
@@ -93,6 +103,13 @@ namespace SDEngine::Scene
         // UI のシステムだけが使う入力。UiPointerSystem が書く。押し始めたボタンを一時停止のあとまで覚えるので、Clear
         // では変えない。
         UiPointer ui_pointer;
+        // 文字の入力が使っているキーボード。UiInputFieldSystem が書く。入力中の部品と、離すまで隠すキーを
+        // 一時停止のあとまで覚えるので、Clear では変えない。
+        UiKeyboard ui_keyboard;
+        // クリップボードの読み書き。実行の入口がつなぐ。空なら、コピーと貼り付けは何もしない。
+        // テストが、利用者のクリップボードを変えないため。文字は UTF-8。
+        std::function<std::string()> read_clipboard;
+        std::function<void(std::string_view)> write_clipboard;
         // 再生中（コマ送りのフレームを含む）で、Game View にフォーカスがあるか。Input は、真のときだけ読む。
         bool readable = false;
     };

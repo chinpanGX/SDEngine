@@ -26,6 +26,8 @@
 #include "Runtime/ScriptTestPlayContext.h"
 #include "Scene/Animation/AnimationProvider.h"
 #include "Scene/SystemSchedule.h"
+#include "Scene/UI/UiFonts.h"
+#include "Asset/Font/FontLibrary.h"
 
 namespace SDEngine
 {
@@ -162,6 +164,9 @@ namespace SDEngine
         // Animator Controller とクリップも同じ。
         AnimationLibrary animations(registry, request.project_directory);
         Scene::SetAnimationProvider(&animations);
+        // Play mode のテストの Input Field が、字を並べられるようにする。
+        Asset::FontLibrary fonts(registry, request.project_directory);
+        Scene::SetUiFonts(&fonts);
 
         std::vector<ScriptTestResult> results;
         results.reserve(edit_tests->size() + play_tests->size());
@@ -182,6 +187,7 @@ namespace SDEngine
             results.push_back(RunPlayTest(test, request, *schedule, prefabs, scripts));
         }
         Scene::SetAnimationProvider(nullptr);
+        Scene::SetUiFonts(nullptr);
         return results;
     }
 

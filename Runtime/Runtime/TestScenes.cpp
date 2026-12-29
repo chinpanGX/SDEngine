@@ -25,7 +25,7 @@ namespace SDEngine::TestScenes
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 40> TEST_SCENES = {
+        constexpr std::array<TestScene, 48> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_triangle_off", &RenderTriangleOff},
              {"test_triangle_adjust", &RenderTriangleAdjust},
@@ -65,7 +65,15 @@ namespace SDEngine::TestScenes
              {"test_ui_button_normal", &RenderUiButtonNormal},
              {"test_ui_button_highlighted", &RenderUiButtonHighlighted},
              {"test_ui_button_pressed", &RenderUiButtonPressed},
-             {"test_ui_button_disabled", &RenderUiButtonDisabled}}};
+             {"test_ui_button_disabled", &RenderUiButtonDisabled},
+             {"test_ui_input_field_empty", &RenderUiInputFieldEmpty},
+             {"test_ui_input_field_text", &RenderUiInputFieldText},
+             {"test_ui_input_field_selection", &RenderUiInputFieldSelection},
+             {"test_ui_input_field_password", &RenderUiInputFieldPassword},
+             {"test_ui_input_field_multi_line", &RenderUiInputFieldMultiLine},
+             {"test_ui_input_field_ime_off", &RenderUiInputFieldImeOff},
+             {"test_ui_input_field_ime_typing", &RenderUiInputFieldImeTyping},
+             {"test_ui_input_field_ime_converting", &RenderUiInputFieldImeConverting}}};
 
         // 要素の数を多く書くと、名前が空で関数が無い要素が黙って残る。
         static_assert(std::ranges::none_of(TEST_SCENES, [](const TestScene& scene) { return scene.name.empty(); }));

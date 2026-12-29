@@ -133,6 +133,7 @@
     <ClCompile Include="App\SceneDocumentPatch.cpp" />
     <ClCompile Include="App\MaterialEdits.cpp" />
     <ClCompile Include="App\PlayerInput.cpp" />
+    <ClCompile Include="App\TextInputBridge.cpp" />
     <ClCompile Include="App\FrameContent.cpp" />
     <ClCompile Include="App\UiRecord.cpp" />
     <ClCompile Include="App\SceneViewTools.cpp" />
@@ -166,6 +167,7 @@
     <ClInclude Include="App\SceneDocumentPatch.h" />
     <ClInclude Include="App\MaterialEdits.h" />
     <ClInclude Include="App\PlayerInput.h" />
+    <ClInclude Include="App\TextInputBridge.h" />
     <ClInclude Include="App\FrameContent.h" />
     <ClInclude Include="App\UiRecord.h" />
     <ClInclude Include="App\SceneViewTools.h" />

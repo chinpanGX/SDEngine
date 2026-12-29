@@ -7,6 +7,7 @@
 
 #include "Core/Input.h"
 #include "Core/Result.h"
+#include "Core/WindowTextInput.h"
 
 struct HWND__;
 
@@ -36,6 +37,8 @@ namespace SDEngine
         // マウスとキーの入力（カメラ操作）。座標は子ウィンドウの画素。修飾キーは get_modifiers（無ければ
         // GetKeyState）の値。
         std::function<void(const InputEvent& event)> on_input;
+        // 日本語入力の文字の読み方。空なら IMM32 から読む。テストが、日本語入力を使わずにメッセージを試すため。
+        std::function<CompositionSnapshot(uint32_t flags)> read_composition;
     };
 
     // WindowEvents::on_test_input に渡す WM_COPYDATA の dwData（"SDTI"）。
@@ -69,6 +72,10 @@ namespace SDEngine
         // オブジェクトではなく HWND を受ける。
         static void SetChildClientSize(HWND__* handle, uint32_t width, uint32_t height);
 
+        // 日本語入力を有効にするかと、候補の窓の位置を頼む。別のスレッドからも呼べる（待たずに投げる）。
+        // 窓を作った直後は、無効。
+        static void SetTextInput(HWND__* handle, const TextInputRequest& request);
+
         void SetEvents(WindowEvents new_events);
 
         [[nodiscard]] HWND__* GetHandle() const noexcept;
@@ -87,5 +94,6 @@ namespace SDEngine
         bool closed = false;
         bool is_child = false;
         WindowEvents events;
+        WindowTextInput text_input;
     };
 }

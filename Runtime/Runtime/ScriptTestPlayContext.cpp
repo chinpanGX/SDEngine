@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "Core/TaskScheduler.h"
+#include "Core/TextBoundary.h"
 #include "Scene/BuildSceneSettings.h"
 #include "Scene/InputAxisSettings.h"
 #include "Scene/PhysicsSettings.h"
@@ -47,6 +48,8 @@ namespace SDEngine
         : project_directory(std::move(project_directory)), prefabs(prefabs), scripts(scripts), runner(schedule)
     {
         this->play_input.play_state = Scene::PlayState::Playing;
+        this->play_input.read_clipboard = [this]() { return this->clipboard; };
+        this->play_input.write_clipboard = [this](std::string_view text) { this->clipboard = text; };
         this->play_input.axis_settings = Scene::LoadInputAxisSettings(this->project_directory);
         this->runner.SetPhysicsSettings(Scene::LoadPhysicsSettings(this->project_directory));
         (void)Scene::BuildSceneListReloader::Load(this->project_directory, this->build_scenes);
@@ -125,6 +128,31 @@ namespace SDEngine
     void RuntimePlayContext::ScrollWheel(float steps)
     {
         Send(this->play_input, {.type = InputEventType::MouseWheel, .wheel = steps});
+    }
+
+    void RuntimePlayContext::TypeText(std::string_view text)
+    {
+        // 窓は、文字を 1 字ずつ渡す。同じ形にするため、Unicode の 1 文字ごとに分ける。
+        const auto size = static_cast<uint32_t>(text.size());
+        uint32_t offset = 0;
+        while (offset < size)
+        {
+            const uint32_t end = FindCodePointEnd(text, offset);
+            Send(this->play_input,
+                 {.type = InputEventType::Text, .text = std::string(text.substr(offset, end - offset))});
+            offset = end;
+        }
+    }
+
+    void RuntimePlayContext::SetComposition(std::string_view text, uint32_t target_begin, uint32_t target_end)
+    {
+        // 番号は、今の頼みに合わせる。古い番号の変換中の文字は、PlayInputSystem が捨てるため。
+        Send(this->play_input, {.type = InputEventType::Composition,
+                                .text = std::string(text),
+                                .composition_cursor = static_cast<uint32_t>(text.size()),
+                                .composition_target_begin = target_begin,
+                                .composition_target_end = target_end,
+                                .generation = this->play_input.text_input_request.generation});
     }
 
     void RuntimePlayContext::SendKey(std::string_view function, Scene::KeyCode key, InputEventType key_type,

@@ -16,6 +16,7 @@
 #include "Runtime/App/GraphicsContext.h"
 #include "Runtime/App/SceneSource.h"
 #include "Runtime/App/SceneViewTools.h"
+#include "Runtime/App/TextInputBridge.h"
 #include "Runtime/CommandLine.h"
 #include "Scene/UI/UiScreenSize.h"
 
@@ -53,6 +54,8 @@ namespace SDEngine::App
         Scene::UiScreenSize ui_screen_size;
         // 描画の履歴を最後に捨てたときの、シーンの切り替えの回数。
         uint32_t seen_switch_count = 0;
+        // 文字の入力の頼みを、最後に渡した窓と、その頼み。
+        TextInputBridge text_input_bridge;
 
         RenderHardwareInterface::SwapChain& ActiveSwapChain()
         {
@@ -73,6 +76,9 @@ namespace SDEngine::App
     // 値があれば、その終了コードで終える。FrameSetup.cpp。
     std::optional<int32_t> CreateSceneRenderer(FrameContext& context, RenderHardwareInterface::Texture& back_buffer);
 
+    // 文字を入力する部品の頼み（日本語入力を使うか、候補の窓の位置）を、ゲームを見せている窓に渡す。
+    // 部品がこのフレームに書いた頼みを渡すので、システムを回したあとに呼ぶ。FrameSetup.cpp。
+    void SendTextInput(FrameContext& context);
     // システムの実行と、Scene View のカメラの取り出し。
     void UpdateScene(FrameContext& context);
 

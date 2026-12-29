@@ -77,6 +77,7 @@
     <ClCompile Include="Math.cpp" />
     <ClCompile Include="ProcessMemory.cpp" />
     <ClCompile Include="StringConversion.cpp" />
+    <ClCompile Include="TextBoundary.cpp" />
     <ClCompile Include="ExitedProcessFolders.cpp" />
     <ClCompile Include="SyncWait.cpp" />
     <ClCompile Include="TaskScheduler.cpp" />
@@ -91,6 +92,8 @@
     <ClCompile Include="Thread.cpp" />
     <ClCompile Include="FileWatcher.cpp" />
     <ClCompile Include="Window.cpp" />
+    <ClCompile Include="Clipboard.cpp" />
+    <ClCompile Include="WindowTextInput.cpp" />
     <ClCompile Include="Reflection\DigestBytes.cpp" />
     <ClCompile Include="Reflection\FieldJson.cpp" />
     <ClCompile Include="Reflection\SchemaWriter.cpp" />
@@ -123,6 +126,7 @@
     <ClInclude Include="Result.h" />
     <ClInclude Include="StandardHeaders.h" />
     <ClInclude Include="StringConversion.h" />
+    <ClInclude Include="TextBoundary.h" />
     <ClInclude Include="ExitedProcessFolders.h" />
     <ClInclude Include="StringHash.h" />
     <ClInclude Include="OperationCanceledException.h" />
@@ -139,6 +143,8 @@
     <ClInclude Include="ThreadPool.h" />
     <ClInclude Include="FileWatcher.h" />
     <ClInclude Include="Window.h" />
+    <ClInclude Include="Clipboard.h" />
+    <ClInclude Include="WindowTextInput.h" />
     <ClInclude Include="Reflection\ClassId.h" />
     <ClInclude Include="Reflection\DigestBytes.h" />
     <ClInclude Include="Reflection\FieldJson.h" />

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Asset/Font/FontFace.h"
+#include "Asset/Font/TextCaretMap.h"
 #include "Core/Math.h"
 #include "Core/Result.h"
 
@@ -49,6 +50,8 @@ namespace SDEngine::Asset
         bool wrap = true;
         TextOverflow overflow = TextOverflow::Overflow;
         float line_spacing = 1.0f;
+        // 真のときだけ、TextLayoutResult::carets を作る。字を出すだけの呼び出しで、使わない一覧を作らないため。
+        bool with_carets = false;
     };
 
     struct PositionedGlyph
@@ -74,6 +77,8 @@ namespace SDEngine::Asset
         uint32_t line_count = 0;
         // 折り返さないときの幅と、今の幅で折り返したときの高さ。
         Float2 preferred_size;
+        // 字の間の位置。枠で切り捨てた行は入れない。offset は、渡した text の位置。
+        TextCaretMap carets;
     };
 
     // 警告を出した組を覚える。作ったスレッドだけで使う。

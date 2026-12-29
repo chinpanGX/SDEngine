@@ -168,6 +168,12 @@ namespace SDEngine::EditorLink
             {
                 continue;
             }
+            // くり返しのキーと文字は、文字を入力する部品のためのもの。Scene View の操作は、1 回目のキーだけを使う。
+            if (event.type == InputEventType::KeyRepeat || event.type == InputEventType::Text ||
+                event.type == InputEventType::Composition)
+            {
+                continue;
+            }
             if (this->input_observer)
             {
                 this->input_observer(event);

@@ -147,3 +147,17 @@ TEST_CASE("つないでいない最上位の窓は、入力を渡さない")
     fixture.Send(WM_KEYDOWN, 'A');
     CHECK_FALSE(fixture.play_input.collector.TakeFrame().has_focus);
 }
+
+TEST_CASE("最上位の窓の文字が、再生中の入力に届く")
+{
+    PlayerInputFixture fixture(true);
+    fixture.Send(WM_SETFOCUS);
+    fixture.Send(WM_CHAR, L'あ');
+    fixture.RunFrame();
+    REQUIRE(fixture.play_input.text_events.size() == 1);
+    CHECK(fixture.play_input.text_events[0].type == SDEngine::InputEventType::Text);
+    CHECK(fixture.play_input.text_events[0].text == "あ");
+
+    fixture.RunFrame();
+    CHECK(fixture.play_input.text_events.empty());
+}
