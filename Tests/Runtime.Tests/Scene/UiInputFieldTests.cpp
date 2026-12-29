@@ -140,6 +140,22 @@ TEST_CASE("ui input field: presses after a double click keep the selection")
     CheckRange(fixture.GetSelection(), {0, 11});
 }
 
+TEST_CASE("ui input field: press after the selected word is replaced is single")
+{
+    FieldFixture fixture({.text = "hello world"});
+    fixture.Click(170.0f);
+    fixture.Press(170.0f);
+    CheckRange(fixture.GetSelection(), {6, 11});
+    // 3 回目の押しを 2 回目の 0.5 秒以内にするために、離すフレームで文字を打つ。
+    fixture.Send(
+        {{.type = InputEventType::MouseUp, .button = MouseButton::Left}, {.type = InputEventType::Text, .text = "a"}});
+    CHECK(fixture.GetText() == "hello a");
+    fixture.Press(170.0f);
+    CHECK(fixture.GetCaret().offset == 7);
+    fixture.Move(101.0f);
+    CheckRange(fixture.GetSelection(), {0, 7});
+}
+
 TEST_CASE("ui input field: slow or far presses are single")
 {
     {

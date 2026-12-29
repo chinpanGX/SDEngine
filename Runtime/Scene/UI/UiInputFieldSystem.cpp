@@ -199,9 +199,15 @@ namespace SDEngine::Scene
             state.is_word_press = false;
             if (state.press_count >= 3)
             {
-                // ダブルクリックに続く押しでは、選んだ語を残す。
-                state.is_word_press = true;
-                return;
+                const TextRange selection = state.editor.GetSelection();
+                if (selection.begin != selection.end)
+                {
+                    // ダブルクリックに続く押しでは、選んだ語を残す。
+                    state.is_word_press = true;
+                    return;
+                }
+                // 選んだ語が入力で置き換わったあとは、残す選択が無いので、単独の押しにする。
+                state.press_count = 1;
             }
 
             const std::optional<Float2> point = FindLayoutPoint(scene, field, pointer.screen_position);
