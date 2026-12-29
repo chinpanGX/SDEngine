@@ -676,7 +676,8 @@ TEST_CASE("ui extract: input field caret is drawn without glyphs")
         REQUIRE(ui.order.size() == 1);
         REQUIRE(ui.images.size() == 1);
         CHECK(ui.texts.empty());
-        CheckFloat2(ui.images[0].rect_min, {-97.0f, -10.0f});
+        // 四角は、ずらす量を足したあとの値で渡される。もう一度足す実装では、-97 になる。
+        CheckFloat2(ui.images[0].rect_min, {-100.0f, -10.0f});
         CheckFloat2(ui.images[0].rect_size, {2.0f, 20.0f});
         CHECK(ui.images[0].color.x == 0.25f);
         CHECK(ui.images[0].color.y == 0.5f);
@@ -746,4 +747,56 @@ TEST_CASE("ui extract: rotated input field clip uses two corners")
     CHECK(SDEngine::GetRenderExtractContext().ui.order.empty());
     CHECK(SDEngine::GetRenderExtractContext().ui.images.empty());
     CHECK(SDEngine::GetRenderExtractContext().ui.texts.empty());
+}
+
+TEST_CASE("ui extract: input field underlines are drawn between the text and the caret")
+{
+    UiExtractFixture fixture;
+    const Entity canvas = fixture.MakeCanvas(0);
+    // 枠は X 150〜250、Y 0〜300。Text Component は X 100〜300、Y 100〜140。
+    Entity mask = fixture.Make(&canvas);
+    mask.Add(RectTransform{.anchor_min = {0.0f, 0.0f},
+                           .anchor_max = {0.0f, 0.0f},
+                           .anchored_position = {200.0f, 150.0f},
+                           .size_delta = {100.0f, 300.0f}});
+    mask.Add(SDEngine::Scene::RectMask2D{});
+    Entity field = fixture.MakeText(mask, {50.0f, 120.0f}, {200.0f, 40.0f}, "");
+    field.Get<Text>().color = {0.2f, 0.4f, 0.6f, 1.0f};
+    UiInputFieldDraw draw = MakeFieldDraw(fixture);
+    draw.offset = {10.0f, 0.0f};
+    // 2 本目は、親の枠の右の辺（局所座標の X 50）をまたぐ。
+    draw.underlines = {UiRect{.min = {-10.0f, -12.0f}, .size = {20.0f, 1.0f}},
+                       UiRect{.min = {40.0f, -12.0f}, .size = {30.0f, 2.0f}}};
+    field.Add(draw);
+    fixture.Update();
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+
+    // 下線を字の奥か、カーソルの手前より後ろに描く実装では、順が変わる。
+    constexpr UiDrawKind KINDS[] = {UiDrawKind::Image, UiDrawKind::Text, UiDrawKind::Image, UiDrawKind::Image,
+                                    UiDrawKind::Image};
+    REQUIRE(ui.order.size() == std::size(KINDS));
+    for (size_t index = 0; index < std::size(KINDS); ++index)
+    {
+        CAPTURE(index);
+        CHECK(ui.order[index].kind == KINDS[index]);
+    }
+    const auto image_at = [&ui](size_t index) -> const UiImageItem& { return ui.images[ui.order[index].index]; };
+    // 四角は、ずらす量を足したあとの値で渡される。もう一度足さない。
+    CheckFloat2(image_at(0).rect_min, {-20.0f, -10.0f});
+    CheckFloat2(image_at(2).rect_min, {-10.0f, -12.0f});
+    CheckFloat2(image_at(2).rect_size, {20.0f, 1.0f});
+    CheckFloat2(image_at(3).rect_min, {40.0f, -12.0f});
+    CheckFloat2(image_at(3).rect_size, {30.0f, 2.0f});
+    CheckFloat2(image_at(4).rect_min, {0.0f, -10.0f});
+    CheckFloat2(image_at(4).rect_size, {2.0f, 20.0f});
+    for (const size_t index : {size_t{2}, size_t{3}})
+    {
+        CAPTURE(index);
+        // 選択の色ではなく、字の色。
+        CHECK(image_at(index).color.x == 0.2f);
+        CHECK(image_at(index).color.y == 0.4f);
+        CHECK(image_at(index).color.z == 0.6f);
+        CHECK(image_at(index).color.w == 1.0f);
+        CheckFieldClip(image_at(index).clip, {150.0f, 940.0f}, {250.0f, 980.0f});
+    }
 }

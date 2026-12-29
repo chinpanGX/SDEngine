@@ -51,6 +51,7 @@ namespace SDEngine
         constexpr uint32_t SUB_ORDER_IMAGE = 0;
         constexpr uint32_t SUB_ORDER_SELECTION = 1;
         constexpr uint32_t SUB_ORDER_GLYPHS = 2;
+        constexpr uint32_t SUB_ORDER_UNDERLINE = 3;
         constexpr uint32_t SUB_ORDER_CARET = 4;
         // リニア。Unity の既定の選択の色（168, 206, 255, 192）。
         constexpr Float4 SELECTION_COLOR{0.391573f, 0.617207f, 1.0f, 0.752941f};
@@ -93,9 +94,10 @@ namespace SDEngine
             return;
         }
         const RenderPipeline::UiPixelTransform to_pixel = MakePixelTransform(layout, screen_height);
-        // 選択とカーソルは、Image の並べ替えと鍵を作ったあとに足す。draw_order の配列には入れない。
+        // 選択、下線、カーソルは、Image の並べ替えと鍵を作ったあとに足す。draw_order の配列には入れない。
+        // 四角は、ずらす量を足したあとの値で届く。
         const auto add_rect = [&](const Scene::UiRect& rect, Float4 rect_color, uint32_t sub_order) {
-            const Float2 rect_min{rect.min.x + draw.offset.x, rect.min.y + draw.offset.y};
+            const Float2 rect_min{rect.min.x, rect.min.y};
             const Float2 rect_size{rect.size.x, rect.size.y};
             if (!RenderPipeline::OverlapsUiClip(to_pixel, rect_min,
                                                 {rect_min.x + rect_size.x, rect_min.y + rect_size.y}, *clip))
@@ -130,6 +132,10 @@ namespace SDEngine
                                   .item = {RenderPipeline::UiDrawKind::Text, static_cast<uint32_t>(out.texts.size())}});
             out.texts.push_back(RenderPipeline::UiTextItem{
                 .rect_min = text_min, .to_pixel = to_pixel, .color = color, .layout = draw.layout, .clip = *clip});
+        }
+        for (const Scene::UiRect& underline : draw.underlines)
+        {
+            add_rect(underline, color, SUB_ORDER_UNDERLINE);
         }
         if (draw.caret)
         {

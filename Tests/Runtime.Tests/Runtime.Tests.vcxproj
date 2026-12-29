@@ -460,6 +460,7 @@
     <ClCompile Include="Scene\UiContentSizeTests.cpp" />
     <ClCompile Include="Scene\UiButtonTests.cpp" />
     <ClCompile Include="Scene\UiInputFieldTests.cpp" />
+    <ClCompile Include="Scene\UiInputFieldImeTests.cpp" />
     <ClCompile Include="Scene\UiSliderTests.cpp" />
     <ClCompile Include="Scene\UiToggleTests.cpp" />
     <ClCompile Include="Scene\UiPointerTests.cpp" />
@@ -627,6 +628,7 @@
     <ClInclude Include="RenderPipeline\PathTracerTestScene.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
     <ClInclude Include="EditorLink\UiSceneFixture.h" />
+    <ClInclude Include="Scene\UiInputFieldFixture.h" />
     <ClInclude Include="Common\RaytracingSupport.h" />
     <ClInclude Include="Common\OrbitReference.h" />
     <ClInclude Include="Common\ChildProcess.h" />

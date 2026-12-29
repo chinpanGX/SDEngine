@@ -17,6 +17,7 @@
 #include "Scene/UI/InputFieldState.h"
 #include "Scene/UI/Text.h"
 #include "Scene/UI/UiFonts.h"
+#include "Scene/UI/UiHitTest.h"
 #include "Scene/UI/UiInputFieldDraw.h"
 #include "Scene/UI/UiLayoutResult.h"
 
@@ -29,6 +30,10 @@ namespace SDEngine::Scene
         // 秒。出ている時間と消えている時間は同じ。
         constexpr float BLINK_HALF_SECONDS = 0.5f;
         constexpr std::string_view BULLET = "●";
+        // 変換中の文字の下線の太さ。字の大きさに掛ける。1 より細くしない。
+        constexpr float UNDERLINE_THICKNESS_RATIO = 0.05f;
+        // 変換している文節の下線は、ほかの何倍の太さにするか。
+        constexpr float TARGET_UNDERLINE_SCALE = 2.0f;
 
         // NaN どうしも同じとみなす（== で比べると、NaN の値で毎フレーム並べ直すため）。
         [[nodiscard]] bool IsSameBits(float left, float right) noexcept
@@ -46,9 +51,10 @@ namespace SDEngine::Scene
             return std::clamp(offset, frame - content_max, -content_min);
         }
 
-        // 選択の四角を、行ごとに 1 つ作る。origin は、Text Component の四角の左下。
-        void AddSelections(std::vector<UiRect>& selections, const Asset::TextCaretMap& map, TextRange selection,
-                           Vector2 origin)
+        // 文字の範囲の四角を、行ごとに 1 つ作る。origin は、ずらしたあとの、字の並びの原点。
+        // height が 0 以下なら行の高さ。0 より大きければ、行の下端からその高さ（下線）。
+        void AddLineRects(std::vector<UiRect>& selections, const Asset::TextCaretMap& map, TextRange selection,
+                          Vector2 origin, float height)
         {
             for (const Asset::TextCaretLine& line : map.lines)
             {
@@ -73,7 +79,7 @@ namespace SDEngine::Scene
                 if (end > begin)
                 {
                     selections.push_back({.min = {origin.x + begin, origin.y + line.bottom},
-                                          .size = {end - begin, line.top - line.bottom}});
+                                          .size = {end - begin, height > 0.0f ? height : line.top - line.bottom}});
                 }
             }
         }
@@ -83,7 +89,7 @@ namespace SDEngine::Scene
                     .run_mode = SystemRunMode::Always)
 
     bool UiInputFieldLayoutSystem::UpdateLayout(UiInputFieldDraw& draw, const InputField& field, const Text& text,
-                                                Vector2 size)
+                                                Vector2 size, std::string_view composition, TextRange replaced)
     {
         Asset::FontLibrary* fonts = GetUiFonts();
         // 毎フレーム引く。差し替わったフォントは番号が変わるので、下の比べで並べ直しになる。
@@ -97,7 +103,9 @@ namespace SDEngine::Scene
         }
         const bool is_password = field.content_type == InputContentType::Password;
         const bool wraps = field.line_type == InputLineType::MultiLine;
-        const bool is_text_changed = !draw.layout_inputs || draw.layout_inputs->text != field.text;
+        const bool is_text_changed = !draw.layout_inputs || draw.layout_inputs->text != field.text ||
+                                     draw.layout_inputs->composition != composition ||
+                                     (!composition.empty() && draw.layout_inputs->replaced != replaced);
         if (draw.layout_inputs)
         {
             const UiInputFieldDraw::LayoutInputs& previous = *draw.layout_inputs;
@@ -116,6 +124,8 @@ namespace SDEngine::Scene
         }
         UiInputFieldDraw::LayoutInputs& inputs = *draw.layout_inputs;
         inputs.text = field.text;
+        inputs.composition = composition;
+        inputs.replaced = replaced;
         inputs.is_password = is_password;
         inputs.font_id = font->GetId();
         inputs.fallback_id = fallback->GetId();
@@ -127,9 +137,20 @@ namespace SDEngine::Scene
         inputs.line_spacing = text.line_spacing;
 
         std::string_view shown = field.text;
+        if (!composition.empty())
+        {
+            // 選択の文字は、表示だけから除く。スクリプトが同じフレームに文字を短くしていても、外を読まない。
+            const size_t begin = std::min<size_t>(replaced.begin, field.text.size());
+            const size_t end = std::clamp<size_t>(replaced.end, begin, field.text.size());
+            this->composed.assign(field.text, 0, begin);
+            this->composed.append(composition);
+            this->composed.append(field.text, end);
+            shown = this->composed;
+        }
         if (is_password)
         {
-            FindCharacterBoundaries(field.text, this->boundaries);
+            // 変換中の文字も伏せる。つないだあとの全体を、見た目の 1 字に 1 つの「●」に替える。
+            FindCharacterBoundaries(shown, this->boundaries);
             this->masked.clear();
             for (size_t index = 1; index < this->boundaries.size(); ++index)
             {
@@ -175,7 +196,7 @@ namespace SDEngine::Scene
     }
 
     void UiInputFieldLayoutSystem::UpdateField(Scene& scene, Entity entity, bool shows_caret,
-                                               float unscaled_delta_seconds)
+                                               float unscaled_delta_seconds, TextInputRequest* request)
     {
         const InputField& field = entity.Read<InputField>();
         if (!field.enabled)
@@ -193,18 +214,39 @@ namespace SDEngine::Scene
         draw.visited = true;
         draw.clip = rect;
         draw.selections.clear();
+        draw.underlines.clear();
         draw.caret.reset();
-        const bool is_text_changed = this->UpdateLayout(draw, field, text_entity->Read<Text>(), rect.size);
-
         const bool is_editing = IsEditing(entity);
+        // 変換中は、選択の所に変換中の文字を出す。並びの位置は、選択の前 + 変換中の文字 + 選択の後ろの位置。
+        std::string_view composition;
+        TextRange replaced;
+        if (is_editing)
+        {
+            const InputFieldState& state = entity.Read<InputFieldState>();
+            composition = state.composition;
+            replaced = composition.empty() ? TextRange{} : state.editor.GetSelection();
+        }
+        const Text& text = text_entity->Read<Text>();
+        const bool is_text_changed = this->UpdateLayout(draw, field, text, rect.size, composition, replaced);
+
         Asset::TextCaretPosition caret_position;
         TextRange selection;
+        TextRange target;
         float blink_seconds = 0.0f;
         if (is_editing)
         {
             InputFieldState& state = entity.Get<InputFieldState>();
-            caret_position = state.editor.GetCaret();
-            selection = state.editor.GetSelection();
+            if (composition.empty())
+            {
+                caret_position = state.editor.GetCaret();
+                selection = state.editor.GetSelection();
+            }
+            else
+            {
+                caret_position = {.offset = replaced.begin + state.composition_cursor};
+                target = {.begin = replaced.begin + state.composition_target.begin,
+                          .end = replaced.begin + state.composition_target.end};
+            }
             const bool restarts = !draw.was_editing || is_text_changed || caret_position != draw.previous_caret ||
                                   selection != draw.previous_selection;
             state.blink_seconds = restarts ? 0.0f : state.blink_seconds + unscaled_delta_seconds;
@@ -266,16 +308,50 @@ namespace SDEngine::Scene
         {
             return;
         }
+        const Vector2 origin{rect.min.x + draw.offset.x, rect.min.y + draw.offset.y};
         if (selection.begin < selection.end)
         {
-            AddSelections(draw.selections, map, selection, rect.min);
+            AddLineRects(draw.selections, map, selection, origin, 0.0f);
         }
+        if (!composition.empty())
+        {
+            const float thin = std::max(1.0f, text.font_size * UNDERLINE_THICKNESS_RATIO);
+            const uint32_t begin = replaced.begin;
+            const uint32_t end = begin + static_cast<uint32_t>(composition.size());
+            if (target.begin < target.end)
+            {
+                AddLineRects(draw.underlines, map, {begin, target.begin}, origin, thin);
+                AddLineRects(draw.underlines, map, target, origin, thin * TARGET_UNDERLINE_SCALE);
+                AddLineRects(draw.underlines, map, {target.end, end}, origin, thin);
+            }
+            else
+            {
+                AddLineRects(draw.underlines, map, {begin, end}, origin, thin);
+            }
+        }
+        // 右揃えの短い文字と空の欄では、カーソルが枠の右端の外に出るので、四角だけを枠の中に戻す。
+        const float x = fits_width ? std::min(caret.x, rect.size.x - CARET_WIDTH) : caret.x;
+        const UiRect caret_rect{.min = {origin.x + x, origin.y + caret.bottom},
+                                .size = {CARET_WIDTH, caret.top - caret.bottom}};
         if (shows_caret && std::fmod(blink_seconds, BLINK_HALF_SECONDS * 2.0f) < BLINK_HALF_SECONDS)
         {
-            // 右揃えの短い文字と空の欄では、カーソルが枠の右端の外に出るので、四角だけを枠の中に戻す。
-            const float x = fits_width ? std::min(caret.x, rect.size.x - CARET_WIDTH) : caret.x;
-            draw.caret = UiRect{.min = {rect.min.x + x, rect.min.y + caret.bottom},
-                                .size = {CARET_WIDTH, caret.top - caret.bottom}};
+            draw.caret = caret_rect;
+        }
+        if (request != nullptr)
+        {
+            // 候補の窓は Windows が描く。点滅で消えている間も、カーソルの所に出す。
+            const UiLayoutResult& layout = text_entity->Read<UiLayoutResult>();
+            const UiScreenSize screen = scene.GetUiScreenSize();
+            const UiInputRect input_rect = scene.GetUiInputRect();
+            const auto to_input = [&](Vector2 local) {
+                return ScreenToInput(CanvasToScreen(LocalToCanvas(layout, local), screen, layout.scale_factor),
+                                     input_rect, screen);
+            };
+            const Float2 top = to_input({caret_rect.min.x, caret_rect.min.y + caret_rect.size.y});
+            const Float2 bottom = to_input(caret_rect.min);
+            request->caret_x = static_cast<int32_t>(std::lround(top.x));
+            request->caret_y = static_cast<int32_t>(std::lround(top.y));
+            request->caret_height = static_cast<int32_t>(std::lround(std::hypot(bottom.x - top.x, bottom.y - top.y)));
         }
     }
 
@@ -305,8 +381,9 @@ namespace SDEngine::Scene
 
         const bool shows_caret = context.play_input != nullptr && context.play_input->readable;
         const float unscaled_delta_seconds = context.time.unscaled_delta_seconds;
-        scene.ForEach<InputField>([this, &scene, shows_caret, unscaled_delta_seconds](Entity entity) {
-            this->UpdateField(scene, entity, shows_caret, unscaled_delta_seconds);
+        TextInputRequest* request = context.play_input != nullptr ? &context.play_input->text_input_request : nullptr;
+        scene.ForEach<InputField>([this, &scene, shows_caret, unscaled_delta_seconds, request](Entity entity) {
+            this->UpdateField(scene, entity, shows_caret, unscaled_delta_seconds, request);
         });
 
         this->changed.clear();

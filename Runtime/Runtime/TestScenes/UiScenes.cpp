@@ -2,6 +2,8 @@
 
 #include <array>
 #include <span>
+#include <string>
+#include <utility>
 
 #include "Core/InputCollector.h"
 #include "Runtime/TestScenes/EcsSceneRun.h"
@@ -30,6 +32,24 @@ namespace SDEngine::TestScenes
             InputEvent{.type = InputEventType::MouseUp, .button = MouseButton::Left, .x = 320.0f, .y = 180.0f},
             InputEvent{.type = InputEventType::KeyDown, .key = 0x11},
             InputEvent{.type = InputEventType::KeyDown, .key = 'A'}};
+
+        // 変換中の文字。カーソルは終わり。番号は、窓に頼む番号の初めの値。
+        InputEvent MakeComposition(std::string text, uint32_t target_begin, uint32_t target_end)
+        {
+            InputEvent event{.type = InputEventType::Composition};
+            event.composition_cursor = static_cast<uint32_t>(text.size());
+            event.composition_target_begin = target_begin;
+            event.composition_target_end = target_end;
+            event.generation = TextInputRequest{}.generation;
+            event.text = std::move(text);
+            return event;
+        }
+
+        // Input Field を押したまま、日本語入力で打つ。2 つ目は、終わりの 2 字（「入力」）を変換している。
+        const std::array<InputEvent, 4> IME_TYPING_EVENTS = {FOCUS, MOVE_INSIDE, PRESS_INSIDE,
+                                                             MakeComposition("にほんご", 0, 0)};
+        const std::array<InputEvent, 4> IME_CONVERTING_EVENTS = {FOCUS, MOVE_INSIDE, PRESS_INSIDE,
+                                                                 MakeComposition("日本語入力", 9, 15)};
 
         Result<TestSceneImage> RenderControl(Rhi::Device& device, const TestSceneRequest& request,
                                              std::string_view scene_file, std::span<const InputEvent> events)
@@ -82,5 +102,20 @@ namespace SDEngine::TestScenes
     Result<TestSceneImage> RenderUiInputFieldMultiLine(Rhi::Device& device, const TestSceneRequest& request)
     {
         return RenderControl(device, request, "test_ui_input_field_multi_line.scene", OUTSIDE_EVENTS);
+    }
+
+    Result<TestSceneImage> RenderUiInputFieldImeOff(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        return RenderControl(device, request, "test_ui_input_field_ime.scene", PRESSED_EVENTS);
+    }
+
+    Result<TestSceneImage> RenderUiInputFieldImeTyping(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        return RenderControl(device, request, "test_ui_input_field_ime.scene", IME_TYPING_EVENTS);
+    }
+
+    Result<TestSceneImage> RenderUiInputFieldImeConverting(Rhi::Device& device, const TestSceneRequest& request)
+    {
+        return RenderControl(device, request, "test_ui_input_field_ime.scene", IME_CONVERTING_EVENTS);
     }
 }

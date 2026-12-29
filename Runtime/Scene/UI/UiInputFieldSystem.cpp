@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Scene/UI/UiInputFieldSystem.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <string>
@@ -58,23 +59,44 @@ namespace SDEngine::Scene
             return is_editing ? entity : std::nullopt;
         }
 
+        void ClearComposition(InputFieldState& state) noexcept
+        {
+            state.composition.clear();
+            state.composition_cursor = 0;
+            state.composition_target = {};
+        }
+
+        // 窓に、変換中の文字を捨てさせる。捨てる前に窓が確定した文字は、古い番号で届くので、入らない。
+        void CancelWindowComposition(PlayInput& input) noexcept
+        {
+            ++input.text_input_request.generation;
+        }
+
         void EndAll(Scene& scene)
         {
             scene.ForEach<InputFieldState>([](Entity entity) {
-                if (entity.Read<InputFieldState>().is_editing)
+                const InputFieldState& state = entity.Read<InputFieldState>();
+                if (state.is_editing || !state.composition.empty() || state.is_change_pending)
                 {
-                    entity.Get<InputFieldState>().is_editing = false;
+                    InputFieldState& writable = entity.Get<InputFieldState>();
+                    writable.is_editing = false;
+                    writable.is_change_pending = false;
+                    ClearComposition(writable);
                 }
             });
         }
 
-        void Finish(Entity entity, UiKeyboard& keyboard, bool is_submitted)
+        // 変換中でなくても、窓の変換を捨てさせる。部品が消えたときは、変換中だったかを調べられないので、
+        // 入力を終えるときは、いつも同じにする。
+        void Finish(Entity entity, PlayInput& input, bool is_submitted)
         {
             InputFieldState& state = entity.Get<InputFieldState>();
             state.is_editing = false;
             state.is_submitted = is_submitted;
             state.is_word_press = false;
-            keyboard.focused = Guid{};
+            ClearComposition(state);
+            input.ui_keyboard.focused = Guid{};
+            CancelWindowComposition(input);
         }
 
         // 前のフレームの字の並び。Text Component か並びが無ければ、空の並び。
@@ -113,8 +135,34 @@ namespace SDEngine::Scene
                           .y = local->y - layout.rect.min.y - draw.offset.y};
         }
 
-        void Press(Scene& scene, Entity entity, UiKeyboard& keyboard, const UiPointer& pointer)
+        // 変換中の文字を入れる前の並び（選択の前 + 変換中の文字 + 選択の後ろ）の位置を、入れたあとの
+        // 文字列の位置に直す。
+        struct CompositionRemap
         {
+            // 選択の頭。
+            uint32_t begin = 0;
+            // 変換中の文字の長さ。
+            uint32_t composed = 0;
+            // 入れたあとに、選択の頭と選択の後ろの間にある長さ。全部の文字が落ちたら、選択の長さ。
+            uint32_t inserted = 0;
+
+            [[nodiscard]] uint32_t Map(uint32_t offset) const noexcept
+            {
+                if (offset <= this->begin)
+                {
+                    return offset;
+                }
+                if (offset < this->begin + this->composed)
+                {
+                    return this->inserted == this->composed ? offset : this->begin + this->inserted;
+                }
+                return offset - this->composed + this->inserted;
+            }
+        };
+
+        void Press(Scene& scene, Entity entity, PlayInput& input)
+        {
+            const UiPointer& pointer = input.ui_pointer;
             const InputField& field = entity.Read<InputField>();
             InputFieldState& state = entity.Get<InputFieldState>();
             if (!state.is_editing)
@@ -122,7 +170,20 @@ namespace SDEngine::Scene
                 state.is_editing = true;
                 state.original_text = field.text;
                 state.editor.Reset(field.text);
-                keyboard.focused = entity.GetGuid();
+                input.ui_keyboard.focused = entity.GetGuid();
+            }
+            // 押した位置は、前のフレームの並びの位置で求まる。変換中の文字を入れると、文字列の位置とずれる。
+            CompositionRemap remap;
+            if (!state.composition.empty())
+            {
+                const TextRange selection = state.editor.GetSelection();
+                const size_t outside = state.editor.GetText().size() - (selection.end - selection.begin);
+                remap.begin = selection.begin;
+                remap.composed = static_cast<uint32_t>(state.composition.size());
+                state.editor.Insert(state.composition);
+                remap.inserted = static_cast<uint32_t>(state.editor.GetText().size() - outside);
+                ClearComposition(state);
+                CancelWindowComposition(input);
             }
             const bool is_double_click =
                 state.seconds_since_press <= DOUBLE_CLICK_SECONDS &&
@@ -143,11 +204,15 @@ namespace SDEngine::Scene
             if (is_double_click)
             {
                 // 一番近い字の間で語を探すと、語の最後の字の右半分で、次の語を選んでしまう。
-                state.editor.SelectWord(Asset::FindCharacterAt(map, *point));
+                state.editor.SelectWord(remap.Map(Asset::FindCharacterAt(map, *point)));
                 state.is_word_press = true;
                 return;
             }
-            state.editor.MoveTo(Asset::FindNearestCaret(map, *point), false);
+            Asset::TextCaretPosition position = Asset::FindNearestCaret(map, *point);
+            position.offset = remap.Map(position.offset);
+            // 落ちた文字があると折り返しが変わるので、前の行の終わりとは限らない。
+            position.at_line_end = position.at_line_end && remap.inserted == remap.composed;
+            state.editor.MoveTo(position, false);
         }
 
         void Drag(Scene& scene, Entity entity, const UiPointer& pointer)
@@ -254,7 +319,7 @@ namespace SDEngine::Scene
                     editor.Insert("\n");
                     break;
                 }
-                Finish(entity, input.ui_keyboard, true);
+                Finish(entity, input, true);
                 return false;
             case KEY_ESCAPE:
                 if (is_repeat)
@@ -262,7 +327,7 @@ namespace SDEngine::Scene
                     break;
                 }
                 editor.Reset(state.original_text);
-                Finish(entity, input.ui_keyboard, false);
+                Finish(entity, input, false);
                 return false;
             default:
                 break;
@@ -274,43 +339,120 @@ namespace SDEngine::Scene
         {
             for (const InputEvent& event : input.text_events)
             {
+                // 入力の受け口が番号を比べるのは、このシステムが番号を増やす前。同じフレームに届いた、
+                // 捨てた変換の文字は、ここで捨てる。キーボードの文字（番号 0）は残す。
+                if (event.generation != 0 && event.generation != input.text_input_request.generation)
+                {
+                    continue;
+                }
+                InputFieldState& state = entity.Get<InputFieldState>();
                 if (event.type == InputEventType::Text)
                 {
-                    entity.Get<InputFieldState>().editor.Insert(event.text);
+                    state.editor.Insert(event.text);
                 }
-                else if ((event.type == InputEventType::KeyDown || event.type == InputEventType::KeyRepeat) &&
-                         !HandleKey(scene, entity, event, input))
+                else if (event.type == InputEventType::Composition)
                 {
-                    // 終えたあとのキーは、次の欄にも渡さない。
-                    return;
+                    // Read Only では、確定しても入らないので、変換中の文字も出さない。
+                    if (entity.Read<InputField>().read_only)
+                    {
+                        continue;
+                    }
+                    const auto size = static_cast<uint32_t>(event.text.size());
+                    state.composition = event.text;
+                    state.composition_cursor = std::min(event.composition_cursor, size);
+                    state.composition_target = {.begin = std::min(event.composition_target_begin, size),
+                                                .end = std::min(event.composition_target_end, size)};
+                    if (size > 0)
+                    {
+                        // 並びの位置が文字列の位置とずれる。取り消したら選択を戻すので、離すまで、
+                        // ドラッグで選択を変えない。
+                        state.is_word_press = true;
+                    }
+                }
+                else if (event.type == InputEventType::KeyDown || event.type == InputEventType::KeyRepeat)
+                {
+                    // 変換中のキーは、日本語入力だけが使う。
+                    if (!state.composition.empty())
+                    {
+                        continue;
+                    }
+                    if (!HandleKey(scene, entity, event, input))
+                    {
+                        // 終えたあとのキーは、次の欄にも渡さない。
+                        return;
+                    }
                 }
             }
         }
 
-        // 編集した文字を部品に写す。規則で全部の文字が落ちたときは、変わらないので印も立てない。
-        void WriteText(Entity entity)
+        // 編集した文字を部品に写す。写したら真。規則で全部の文字が落ちたときは、変わらないので印も立てない。
+        bool WriteText(Entity entity, bool marks_change)
         {
             if (!entity.Has<InputField>() || !entity.Has<InputFieldState>())
             {
-                return;
+                return false;
             }
             const std::string& edited = entity.Read<InputFieldState>().editor.GetText();
             if (edited == entity.Read<InputField>().text)
             {
-                return;
+                return false;
             }
             entity.Get<InputField>().text = edited;
-            if (entity.Has<SelectableState>())
+            if (marks_change && entity.Has<SelectableState>())
             {
                 entity.Get<SelectableState>().is_changed_by_user = true;
             }
+            return true;
+        }
+
+        // 入力を読めないフレーム（フォーカスが無い、一時停止）で、変換を片付ける。入力は終えない。
+        void CleanUpUnreadable(Scene& scene, PlayInput& input, bool is_playing)
+        {
+            const std::optional<Entity> entity = scene.FindEntity(input.ui_keyboard.focused);
+            if (!entity || !entity->Has<InputFieldState>() || entity->Read<InputFieldState>().composition.empty())
+            {
+                return;
+            }
+            CancelWindowComposition(input);
+            InputFieldState& state = entity->Get<InputFieldState>();
+            // 入力を続けられない部品と Read Only では、文字を変えない。入力を終えるのは、読めるフレームに戻ってから。
+            if (!FindEditing(scene, input.ui_keyboard.focused) || entity->Read<InputField>().read_only)
+            {
+                ClearComposition(state);
+                return;
+            }
+            state.editor.Insert(state.composition);
+            ClearComposition(state);
+            // 部品に写さないと、戻ったフレームで、スクリプトの書き換えとみなして消してしまう。
+            if (!WriteText(*entity, false))
+            {
+                return;
+            }
+            if (!is_playing)
+            {
+                // 一時停止中はスクリプトが動かないので、再開するまで残す。
+                state.is_change_pending = true;
+            }
+            else if (entity->Has<SelectableState>())
+            {
+                entity->Get<SelectableState>().is_changed_by_user = true;
+            }
+        }
+
+        // Content Type は見ない。数や Password の欄でも、日本語入力を使える。
+        void UpdateImeEnabled(Scene& scene, PlayInput& input)
+        {
+            const Guid& focused = input.ui_keyboard.focused;
+            const std::optional<Entity> entity = focused != Guid{} ? scene.FindEntity(focused) : std::nullopt;
+            input.text_input_request.ime_enabled =
+                entity && entity->Has<InputField>() && !entity->Read<InputField>().read_only;
         }
     }
 
     SDENGINE_SYSTEM(UiInputFieldSystem, FrameTiming::Initialization, .after = {"UiSelectableSystem"},
                     .run_mode = SystemRunMode::Always, .runs_first = true)
 
-    void UiInputFieldSystem::SyncStates(Scene& scene, float unscaled_delta_seconds)
+    bool UiInputFieldSystem::SyncStates(Scene& scene, float unscaled_delta_seconds, bool is_playing)
     {
         // 回している途中で付け外しすると並びが変わるので、集めてから変える。
         this->changed.clear();
@@ -336,10 +478,19 @@ namespace SDEngine::Scene
             scene.FindEntity(guid)->Add(InputFieldState{});
         }
 
-        scene.ForEach<InputField>([unscaled_delta_seconds](Entity entity) {
+        bool is_composition_dropped = false;
+        scene.ForEach<InputField>([unscaled_delta_seconds, is_playing, &is_composition_dropped](Entity entity) {
             const InputField& field = entity.Read<InputField>();
             InputFieldState& state = entity.Get<InputFieldState>();
             state.is_submitted = false;
+            if (state.is_change_pending && is_playing)
+            {
+                state.is_change_pending = false;
+                if (entity.Has<SelectableState>())
+                {
+                    entity.Get<SelectableState>().is_changed_by_user = true;
+                }
+            }
             state.seconds_since_press += unscaled_delta_seconds;
             // 毎フレーム渡すので、入力中にスクリプトが変えた規則は、次の入力から効く。
             state.editor.SetRules({.character_limit = field.character_limit,
@@ -350,14 +501,22 @@ namespace SDEngine::Scene
             if (field.text != state.editor.GetText())
             {
                 state.editor.Reset(field.text);
+                // 前の変換を、新しい文字に付けない。
+                if (!state.composition.empty())
+                {
+                    ClearComposition(state);
+                    is_composition_dropped = true;
+                }
             }
         });
+        return is_composition_dropped;
     }
 
     void UiInputFieldSystem::Update(SystemContext& context)
     {
         Scene& scene = context.scene;
-        this->SyncStates(scene, context.time.unscaled_delta_seconds);
+        const bool is_composition_dropped =
+            this->SyncStates(scene, context.time.unscaled_delta_seconds, context.is_playing);
         if (context.play_input == nullptr)
         {
             EndAll(scene);
@@ -365,10 +524,20 @@ namespace SDEngine::Scene
         }
         PlayInput& input = *context.play_input;
         UiKeyboard& keyboard = input.ui_keyboard;
+        if (is_composition_dropped)
+        {
+            CancelWindowComposition(input);
+        }
         if (GetUiPlayMode(context) == UiPlayMode::Stopped)
         {
+            // 停止中に毎フレーム増やさないように、入力中だったときだけ捨てさせる。
+            if (keyboard.focused != Guid{})
+            {
+                CancelWindowComposition(input);
+            }
             EndAll(scene);
             keyboard = {};
+            input.text_input_request.ime_enabled = false;
             return;
         }
         if (!input.readable)
@@ -378,6 +547,8 @@ namespace SDEngine::Scene
             {
                 keyboard.captured.Clear();
             }
+            CleanUpUnreadable(scene, input, context.is_playing);
+            UpdateImeEnabled(scene, input);
             return;
         }
 
@@ -387,9 +558,18 @@ namespace SDEngine::Scene
             const std::optional<Entity> lost = scene.FindEntity(keyboard.focused);
             if (lost && lost->Has<InputFieldState>())
             {
-                lost->Get<InputFieldState>().is_editing = false;
+                InputFieldState& state = lost->Get<InputFieldState>();
+                state.is_editing = false;
+                ClearComposition(state);
             }
             keyboard.focused = Guid{};
+            CancelWindowComposition(input);
+        }
+        // Read Only では文字を変えないので、変わったときに変換中だった文字は捨てる。
+        if (focused && focused->Read<InputField>().read_only && !focused->Read<InputFieldState>().composition.empty())
+        {
+            ClearComposition(focused->Get<InputFieldState>());
+            CancelWindowComposition(input);
         }
         // ここで終えただけのフレームは、キーを欄が使わないので、隠さない。
         const bool was_editing = focused.has_value();
@@ -398,7 +578,14 @@ namespace SDEngine::Scene
         const Guid pressed = pointer.has_press_started ? pointer.active_selectable : Guid{};
         if (focused && pointer.left_pressed && pressed != keyboard.focused)
         {
-            Finish(*focused, keyboard, true);
+            // 欄の外を押したら、変換中の文字を今の形で入れてから確定する。
+            if (!focused->Read<InputFieldState>().composition.empty())
+            {
+                InputFieldState& state = focused->Get<InputFieldState>();
+                state.editor.Insert(state.composition);
+            }
+            WriteText(*focused, true);
+            Finish(*focused, input, true);
             focused.reset();
         }
         if (pointer.has_press_started)
@@ -406,7 +593,7 @@ namespace SDEngine::Scene
             const std::optional<Entity> target = scene.FindEntity(pressed);
             if (target && IsUsable(*target))
             {
-                Press(scene, *target, keyboard, pointer);
+                Press(scene, *target, input);
                 focused = target;
             }
         }
@@ -422,8 +609,9 @@ namespace SDEngine::Scene
         if (focused)
         {
             HandleEvents(scene, *focused, input);
-            WriteText(*focused);
+            WriteText(*focused, true);
         }
         HideKeyboard(input, was_editing || keyboard.focused != Guid{}, context.time.delta_seconds);
+        UpdateImeEnabled(scene, input);
     }
 }

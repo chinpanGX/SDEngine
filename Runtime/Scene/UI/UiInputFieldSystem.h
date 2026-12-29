@@ -16,7 +16,8 @@ namespace SDEngine::Scene
         void Update(SystemContext& context) override;
 
       private:
-        void SyncStates(Scene& scene, float unscaled_delta_seconds);
+        // スクリプトが文字を書き換えて、変換中の文字を捨てたら真。
+        bool SyncStates(Scene& scene, float unscaled_delta_seconds, bool is_playing);
 
         // 毎フレーム確保しないように、使い回す。
         std::vector<Guid> changed;

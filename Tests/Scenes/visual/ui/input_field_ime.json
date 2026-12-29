@@ -1,0 +1,14 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "width": 640,
+  "height": 360,
+  "variants": [
+    {"name": "off", "builtin_scene": "test_ui_input_field_ime_off"},
+    {"name": "typing", "builtin_scene": "test_ui_input_field_ime_typing"},
+    {"name": "converting", "builtin_scene": "test_ui_input_field_ime_converting"}
+  ],
+  "responses": [
+    {"region": "ime_underline", "metric": "luminance_mean", "order": ["off", "typing"]},
+    {"region": "ime_target_underline", "metric": "luminance_mean", "order": ["typing", "converting"]}
+  ]
+}

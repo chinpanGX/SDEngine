@@ -72,6 +72,28 @@ namespace SDEngine::Scene
         return Vector2{(x * world._22 - y * world._21) / determinant, (y * world._11 - x * world._12) / determinant};
     }
 
+    Vector2 LocalToCanvas(const UiLayoutResult& layout, Vector2 local) noexcept
+    {
+        const DirectX::XMFLOAT4X4& world = layout.world;
+        return {local.x * world._11 + local.y * world._21 + world._41,
+                local.x * world._12 + local.y * world._22 + world._42};
+    }
+
+    Vector2 CanvasToScreen(Vector2 canvas_point, UiScreenSize screen, float scale_factor) noexcept
+    {
+        return {canvas_point.x * scale_factor, static_cast<float>(screen.height) - canvas_point.y * scale_factor};
+    }
+
+    Float2 ScreenToInput(Vector2 screen_point, const UiInputRect& rect, UiScreenSize screen) noexcept
+    {
+        if (!(rect.width > 0.0f) || !(rect.height > 0.0f))
+        {
+            return {screen_point.x, screen_point.y};
+        }
+        return {screen_point.x * rect.width / static_cast<float>(screen.width) + rect.x,
+                screen_point.y * rect.height / static_cast<float>(screen.height) + rect.y};
+    }
+
     std::optional<Vector2> ScreenToLocal(const UiLayoutResult& layout, Vector2 screen_point,
                                          UiScreenSize screen) noexcept
     {

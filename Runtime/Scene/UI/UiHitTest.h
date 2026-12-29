@@ -28,6 +28,12 @@ namespace SDEngine::Scene
     [[nodiscard]] std::optional<Vector2> ScreenToLocal(const UiLayoutResult& layout, Vector2 screen_point,
                                                        UiScreenSize screen) noexcept;
 
+    // 上の 3 つの逆。要素の局所座標から、入力の座標（窓のクライアントの px）までを順に直す。
+    [[nodiscard]] Vector2 LocalToCanvas(const UiLayoutResult& layout, Vector2 local) noexcept;
+    [[nodiscard]] Vector2 CanvasToScreen(Vector2 canvas_point, UiScreenSize screen, float scale_factor) noexcept;
+    // rect の幅か高さが 0 以下なら、画面の px をそのまま返す（InputToScreen と同じ扱い）。
+    [[nodiscard]] Float2 ScreenToInput(Vector2 screen_point, const UiInputRect& rect, UiScreenSize screen) noexcept;
+
     // 画面の px では、上と左の辺を含み、下と右の辺を含まない（隣り合う四角の境で、どちらか 1 つだけに当てるため）。
     // 大きさが 0 以下の四角では偽。
     [[nodiscard]] bool Contains(const UiRect& rect, Vector2 local) noexcept;

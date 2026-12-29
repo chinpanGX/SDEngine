@@ -4,6 +4,7 @@
 #include <string>
 
 #include "Core/Reflection/ValueTypes.h"
+#include "Core/TextBoundary.h"
 #include "Scene/Entity.h"
 #include "Scene/UI/TextEditor.h"
 
@@ -27,6 +28,14 @@ namespace SDEngine::Scene
         Vector2 press_position;
         // 語を選んだあと、離すまでドラッグで選択を変えない。
         bool is_word_press = false;
+        // 日本語入力が変換している文字。確定するまで editor に入れない。空なら、変換していない。
+        std::string composition;
+        // composition のバイトの位置。
+        uint32_t composition_cursor = 0;
+        // 変換している文節。composition のバイトの位置。空なら、無い。
+        TextRange composition_target;
+        // 一時停止中に文字が変わった。スクリプトが読めるように、再開したフレームで「変わった」にする。
+        bool is_change_pending = false;
     };
 
     // 入力中か。部品でないエンティティでは偽（Entity::Read は、持っていないと止まるため）。
