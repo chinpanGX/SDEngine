@@ -138,6 +138,7 @@
     <ClCompile Include="UI\ContentSizeFitter.cpp" />
     <ClCompile Include="UI\Image.cpp" />
     <ClCompile Include="UI\Text.cpp" />
+    <ClCompile Include="UI\TextEditor.cpp" />
     <ClCompile Include="UI\RectTransform.cpp" />
     <ClCompile Include="UI\UiHitTest.cpp" />
     <ClCompile Include="UI\UiLayoutMath.cpp" />
@@ -301,6 +302,7 @@
     <ClInclude Include="UI\ContentSizeFitter.h" />
     <ClInclude Include="UI\Image.h" />
     <ClInclude Include="UI\Text.h" />
+    <ClInclude Include="UI\TextEditor.h" />
     <ClInclude Include="UI\RectTransform.h" />
     <ClInclude Include="UI\UiHitTest.h" />
     <ClInclude Include="UI\UiInputRect.h" />

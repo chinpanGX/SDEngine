@@ -139,6 +139,7 @@
     <ClCompile Include="Asset\FontLibraryTests.cpp" />
     <ClCompile Include="Asset\GlyphSdfTests.cpp" />
     <ClCompile Include="Asset\TextLayoutTests.cpp" />
+    <ClCompile Include="Asset\TextCaretMapTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
     <ClCompile Include="Common\BurleyReference.cpp" />
     <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
@@ -246,6 +247,7 @@
     <ClCompile Include="Core\CoreResultTests.cpp" />
     <ClCompile Include="Core\ExitedProcessFoldersTests.cpp" />
     <ClCompile Include="Core\CoreStringTests.cpp" />
+    <ClCompile Include="Core\TextBoundaryTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreAllocationCountingTests.cpp" />
     <ClCompile Include="Core\AtomicFileTests.cpp" />
@@ -472,6 +474,7 @@
     <ClCompile Include="RenderPipeline\UiTextRenderTests.cpp" />
     <ClCompile Include="Scene\UiImageTests.cpp" />
     <ClCompile Include="Scene\UiTextTests.cpp" />
+    <ClCompile Include="Scene\TextEditorTests.cpp" />
     <ClCompile Include="Scene\CameraMotionTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
@@ -628,6 +631,7 @@
     <ClInclude Include="Common\TestData.h" />
     <ClInclude Include="Common\BurleyReference.h" />
     <ClInclude Include="Common\TexturedQuadRenderer.h" />
+    <ClInclude Include="Common\TestCaretMaps.h" />
     <ClInclude Include="Common\TemporaryDirectory.h" />
     <ClInclude Include="Common\PersistentDataGuard.h" />
     <ClInclude Include="Common\PlayerPrefsGuard.h" />
