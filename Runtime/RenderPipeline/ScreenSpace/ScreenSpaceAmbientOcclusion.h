@@ -14,9 +14,9 @@ namespace SDEngine::RenderPipeline
         Gtao = 1,
     };
 
-    // URP の Screen Space Ambient Occlusion（Volume のオーバーライド）。項目、既定値、範囲の出典は URP の
-    // ScreenSpaceAmbientOcclusionVolumeOverride（2026-11-29 に取得）。
-    // https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/ScreenSpaceAmbientOcclusionVolumeOverride.cs
+    // URP の Screen Space Ambient Occlusion に当たる Volume のオーバーライド。項目の名前と意味は、Unity 6 の
+    // マニュアルの SSAO の Renderer Feature の項（Intensity、Radius、Falloff Distance、Direct Lighting Strength）
+    // に合わせる。既定値と範囲の数値は、公開の資料では確かめていない。
     // 品質の段（quality）と、サンプル数、ぼかし、時間方向のフィルタなどの細かい項目は、まだ持たない（GTAO の
     // 方向と段の数は固定）。
     struct ScreenSpaceAmbientOcclusion : VolumeComponent

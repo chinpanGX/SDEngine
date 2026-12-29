@@ -11,14 +11,6 @@ namespace SDEngine::RenderPipeline
     // GBuffer の詰め方の CPU 版。Shaders/GBufferEncoding.hlsli と同じ式を写してあり、往復の確かめと、読み戻した値の
     // 解釈に使う。
 
-    // Material Flags（GBuffer0 の A）のビット。URP の GBufferCommon.hlsl の kMaterialFlag* と同じ割り当て。
-    // 取得: 2026-11-23、Unity-Technologies/Graphics の master の Packages/com.unity.render-pipelines.universal/
-    // ShaderLibrary/GBufferCommon.hlsl（版の印は無い。UnityGBuffer.hlsl は 6.1 で非推奨になり、これを include する）。
-    constexpr uint32_t MATERIAL_FLAG_RECEIVE_SHADOWS_OFF = 1;
-    constexpr uint32_t MATERIAL_FLAG_SPECULAR_HIGHLIGHTS_OFF = 2;
-    constexpr uint32_t MATERIAL_FLAG_SUBTRACTIVE_MIXED_LIGHTING = 4;
-    constexpr uint32_t MATERIAL_FLAG_SPECULAR_SETUP = 8;
-
     // 法線の八面体の写像の説明と出典は、Shaders/GBufferEncoding.hlsli にある。
     // 八面体エンコードの 1 軸あたりのビット数。2 軸で 24bit にして、R8G8B8A8_UNORM の RGB に詰める。
     constexpr uint32_t NORMAL_OCT_BITS = 12;

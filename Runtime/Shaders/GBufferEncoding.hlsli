@@ -2,14 +2,6 @@
 #ifndef GBUFFER_ENCODING_HLSLI
 #define GBUFFER_ENCODING_HLSLI
 
-// Material Flags（GBuffer0 の A）のビット。URP の GBufferCommon.hlsl の kMaterialFlag* と同じ割り当て。
-// 取得: 2026-11-23、Unity-Technologies/Graphics の master の
-// Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferCommon.hlsl。
-static const uint MATERIAL_FLAG_RECEIVE_SHADOWS_OFF = 1;
-static const uint MATERIAL_FLAG_SPECULAR_HIGHLIGHTS_OFF = 2;
-static const uint MATERIAL_FLAG_SUBTRACTIVE_MIXED_LIGHTING = 4;
-static const uint MATERIAL_FLAG_SPECULAR_SETUP = 8;
-
 // 法線は、八面体の写像で 2 つの値にする。単位ベクトルを |x| + |y| + |z| で割ると八面体の面に乗り、上半分（z >= 0）は
 // xy がそのまま菱形 |x| + |y| <= 1 に入る。下半分は、菱形の外の 4 つの三角形へ折り返す（菱形の辺で鏡に映す）。
 // 戻すときは z = 1 - |x| - |y| で、z が負なら同じ折り返しをもう一度行う（折り返しは、2 回で元に戻る）。

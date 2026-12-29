@@ -42,6 +42,14 @@ public class AnchorPresetsTests
         Assert.Same(preset, AnchorPresets.Find(preset.Min, preset.Max));
     }
 
+    // 横と縦の名前は、Name（縦、横の順）の 2 語と同じ。図の一覧の見出しに合わせて、小文字にする。
+    [Fact]
+    public void HorizontalAndVerticalNamesFollowTheName()
+    {
+        Assert.All(AnchorPresets.All, preset => Assert.Equal(preset.Name.ToLowerInvariant(), $"{preset.Vertical} {preset.Horizontal}"));
+        Assert.Equal(("stretch", "top"), (AnchorPresets.All[3].Horizontal, AnchorPresets.All[3].Vertical));
+    }
+
     [Fact]
     public void FindReturnsNullForOtherAnchors()
     {

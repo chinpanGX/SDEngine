@@ -5,7 +5,14 @@ namespace SDEngine.Editor.Core.Inspector;
 /// <summary>アンカーのプリセット 1 つ。</summary>
 /// <param name="Key">UI 自動化の ID に使う名前（<c>TopLeft</c> など）。</param>
 /// <param name="Name">画面に出す名前（<c>Top Left</c> など）。</param>
-public sealed record AnchorPreset(string Key, string Name, Vector2 Min, Vector2 Max);
+public sealed record AnchorPreset(string Key, string Name, Vector2 Min, Vector2 Max)
+{
+    /// <summary>横の名前（<c>left</c>、<c>center</c>、<c>right</c>、<c>stretch</c>）。一覧の列の見出しと同じ。</summary>
+    public string Horizontal { get; init; } = "";
+
+    /// <summary>縦の名前（<c>top</c>、<c>middle</c>、<c>bottom</c>、<c>stretch</c>）。一覧の行の見出しと同じ。</summary>
+    public string Vertical { get; init; } = "";
+}
 
 /// <summary>アンカーの 16 個のプリセット。値は Unity と同じ。</summary>
 public static class AnchorPresets
@@ -21,7 +28,11 @@ public static class AnchorPresets
     public static IReadOnlyList<AnchorPreset> All { get; } =
     [
         .. Vertical.SelectMany(v => Horizontal.Select(h => new AnchorPreset(
-            v.Name + h.Name, $"{v.Name} {h.Name}", new Vector2(h.Min, v.Min), new Vector2(h.Max, v.Max)))),
+            v.Name + h.Name, $"{v.Name} {h.Name}", new Vector2(h.Min, v.Min), new Vector2(h.Max, v.Max))
+        {
+            Horizontal = h.Name.ToLowerInvariant(),
+            Vertical = v.Name.ToLowerInvariant(),
+        })),
     ];
 
     /// <summary>アンカーが同じプリセット。どれとも違えば null。</summary>

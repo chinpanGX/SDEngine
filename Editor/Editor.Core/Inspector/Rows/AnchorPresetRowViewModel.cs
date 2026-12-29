@@ -1,7 +1,7 @@
 namespace SDEngine.Editor.Core.Inspector.Rows;
 
 /// <summary>
-/// Rect Transform のアンカーのプリセットの行。ボタンに今のプリセットの名前を出し、押すと 16 個から選べる。
+/// Rect Transform のアンカーのプリセットの行。ボタンに今のプリセットの図と横と縦の名前を出し、押すと 16 個から選べる。
 /// 値の読み書きは <see cref="RectTransformEditorViewModel"/> が行う。
 /// </summary>
 public sealed class AnchorPresetRowViewModel : InspectorRowViewModel
@@ -26,6 +26,12 @@ public sealed class AnchorPresetRowViewModel : InspectorRowViewModel
     /// <summary>今のアンカーと同じプリセットの名前。どれとも違えば <c>Custom</c>。</summary>
     public string PresetName => _presetName();
 
+    /// <summary>今のアンカーと同じプリセット。どれとも違えば null。</summary>
+    public AnchorPreset? Current => Presets.FirstOrDefault(preset => preset.Name == PresetName);
+
+    /// <summary>ボタンに出す、横と縦の名前。どれとも違えば <c>custom</c>。</summary>
+    public string Summary => Current is { } preset ? $"{preset.Horizontal} / {preset.Vertical}" : "custom";
+
     public IReadOnlyList<AnchorPreset> Presets => AnchorPresets.All;
 
     /// <summary>偽のとき、プリセットは選べない。</summary>
@@ -46,5 +52,7 @@ public sealed class AnchorPresetRowViewModel : InspectorRowViewModel
     internal void NotifyChanged()
     {
         OnPropertyChanged(nameof(PresetName));
+        OnPropertyChanged(nameof(Current));
+        OnPropertyChanged(nameof(Summary));
     }
 }

@@ -149,7 +149,8 @@ namespace SDEngine::Scene
         const Track columns = MakeTrack(grid, 0);
         UiAxisSizes total;
         total.min = Extent(columns, min_columns);
-        total.preferred = std::max(Extent(columns, preferred_columns), total.min);
+        // 最小より小さくてもそのまま返す。Unity は、子が無い Flexible の Grid で、最小より小さい値を返す。
+        total.preferred = Extent(columns, preferred_columns);
         return total;
     }
 

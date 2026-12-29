@@ -19,6 +19,7 @@
 #include "Scene/SceneWriter.h"
 #include "Scene/Transform.h"
 #include "Scene/UI/Canvas.h"
+#include "Scene/UI/ContentSizeFitter.h"
 #include "Scene/UI/GridLayoutMath.h"
 #include "Scene/UI/LayoutElement.h"
 #include "Scene/UI/LayoutGroup.h"
@@ -33,6 +34,8 @@ namespace
     using SDEngine::Vector2;
     using SDEngine::Scene::Canvas;
     using SDEngine::Scene::ComputeGridCells;
+    using SDEngine::Scene::ContentFitMode;
+    using SDEngine::Scene::ContentSizeFitter;
     using SDEngine::Scene::Entity;
     using SDEngine::Scene::EntityInfo;
     using SDEngine::Scene::GetGridCellOffset;
@@ -399,7 +402,7 @@ TEST_CASE("ui grid: totals follow the constraint")
         {GridConstraint::FixedColumnCount, 2, 5, 120, 120, 170},
         {GridConstraint::FixedRowCount, 2, 5, 170, 170, 135},
         {GridConstraint::FixedRowCount, 3, 5, 120, 120, 170},
-        {GridConstraint::Flexible, 2, 0, 70, 70, 70},
+        {GridConstraint::Flexible, 2, 0, 70, 20, 70},
         {GridConstraint::FixedColumnCount, 2, 0, 120, 120, 65},
         {GridConstraint::FixedRowCount, 2, 0, 20, 20, 135},
     }};
@@ -454,7 +457,7 @@ TEST_CASE("ui grid: invalid values follow the rules")
     {
         GridLayoutGroup grid = DefaultGrid();
         grid.spacing.x = -50.0f;
-        check(grid, {70, 70, 240, {5, 1}, {{{10, 30}, {0, 30}, {-10, 30}, {-20, 30}, {-30, 30}}}});
+        check(grid, {70, 50, 240, {5, 1}, {{{10, 30}, {0, 30}, {-10, 30}, {-20, 30}, {-30, 30}}}});
     }
     SUBCASE("vertical pitch is zero")
     {
@@ -537,6 +540,36 @@ TEST_CASE("ui grid: negative total counts as zero")
     fixture.Update();
     CHECK(IsNear(GetBox(inner, parent).height, 0.0f));
     CHECK(IsNear(GetBox(next, parent).top, 5.0f));
+}
+
+// 条件と期待値は、Unity で測った組と同じ。Min の幅は 3 + 4 + 40 = 47、Preferred の幅は 3 + 4 - 5 = 2。
+TEST_CASE("ui grid: empty flexible grid fitted to the preferred width")
+{
+    GridLayoutGroup grid;
+    grid.padding_left = 3;
+    grid.padding_right = 4;
+    grid.padding_top = 5;
+    grid.padding_bottom = 6;
+    grid.cell_size = {40.0f, 30.0f};
+    grid.spacing = {5.0f, 7.0f};
+
+    SUBCASE("without a layout element, the width rises to the min width")
+    {
+        GridFixture fixture;
+        const GridScene scene = MakeGrid(fixture, grid, 0);
+        scene.parent.Add(ContentSizeFitter{.horizontal_fit = ContentFitMode::PreferredSize});
+        fixture.Update();
+        CHECK(IsNear(scene.parent.Read<UiLayoutResult>().rect.size.x, 47.0f));
+    }
+    SUBCASE("a layout element with min width 0 lets the width fall below the grid's min width")
+    {
+        GridFixture fixture;
+        const GridScene scene = MakeGrid(fixture, grid, 0);
+        scene.parent.Add(LayoutElement{.min_width = 0.0f});
+        scene.parent.Add(ContentSizeFitter{.horizontal_fit = ContentFitMode::PreferredSize});
+        fixture.Update();
+        CHECK(IsNear(scene.parent.Read<UiLayoutResult>().rect.size.x, 2.0f));
+    }
 }
 
 TEST_CASE("ui grid: sits inside a vertical group")
