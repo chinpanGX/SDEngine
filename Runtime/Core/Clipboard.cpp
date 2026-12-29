@@ -15,7 +15,7 @@ namespace SDEngine
         class ClipboardLock
         {
           public:
-            ClipboardLock() : is_open(OpenClipboard(nullptr) != FALSE)
+            explicit ClipboardLock(HWND owner) : is_open(OpenClipboard(owner) != FALSE)
             {
             }
 
@@ -38,11 +38,41 @@ namespace SDEngine
           private:
             bool is_open;
         };
+
+        // 所有者が無いまま開いて空にすると、そのあとの書き込みが失敗する。
+        // 描画の窓を持たない所（テストの実行など）からも書けるように、書くあいだだけの窓を作る。
+        class ClipboardOwnerWindow
+        {
+          public:
+            ClipboardOwnerWindow()
+                : handle(CreateWindowExW(0, L"STATIC", nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr))
+            {
+            }
+
+            ~ClipboardOwnerWindow()
+            {
+                if (this->handle != nullptr)
+                {
+                    DestroyWindow(this->handle);
+                }
+            }
+
+            ClipboardOwnerWindow(const ClipboardOwnerWindow&) = delete;
+            ClipboardOwnerWindow& operator=(const ClipboardOwnerWindow&) = delete;
+
+            [[nodiscard]] HWND GetHandle() const noexcept
+            {
+                return this->handle;
+            }
+
+          private:
+            HWND handle;
+        };
     }
 
     std::string ReadClipboardText()
     {
-        const ClipboardLock lock;
+        const ClipboardLock lock(nullptr);
         if (!lock.IsOpen())
         {
             return {};
@@ -80,7 +110,14 @@ namespace SDEngine
         const std::wstring wide = ToWide(with_returns);
         const size_t byte_count = (wide.size() + 1) * sizeof(wchar_t);
 
-        const ClipboardLock lock;
+        // 窓は、クリップボードを閉じたあとに壊す。そのため、先に作る。
+        const ClipboardOwnerWindow owner;
+        if (owner.GetHandle() == nullptr)
+        {
+            // 所有者が無いと、空にしたあとの書き込みが失敗して、前の中身だけを失う。
+            return false;
+        }
+        const ClipboardLock lock(owner.GetHandle());
         if (!lock.IsOpen())
         {
             return false;

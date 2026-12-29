@@ -21,6 +21,7 @@
 #include "Scene/KeyCode.h"
 #include "Scene/PlayController.h"
 #include "Scene/PlayInput.h"
+#include "Scene/SceneLoader.h"
 #include "Scene/SceneWriter.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemRunner.h"
@@ -1233,6 +1234,10 @@ TEST_CASE("ui input field: fields round trip")
     field.enabled = false;
     field.interactable = false;
     field.target_graphic = {guid};
+    field.normal_color = {0.125f, 0.25f, 0.375f, 0.5f};
+    field.highlighted_color = {0.25f, 0.375f, 0.5f, 0.625f};
+    field.pressed_color = {0.375f, 0.5f, 0.625f, 0.75f};
+    field.disabled_color = {0.5f, 0.625f, 0.75f, 0.875f};
     field.fade_duration = 0.25f;
     field.text = "一\n二";
     field.text_component = {guid};
@@ -1253,4 +1258,28 @@ TEST_CASE("ui input field: fields round trip")
         CAPTURE(name);
         CHECK(text->find(name) != std::string::npos);
     }
+
+    SDEngine::Scene::Scene loaded;
+    const auto result = SDEngine::Scene::LoadSceneYaml(loaded, *text);
+    INFO((result.has_value() ? std::string() : result.error().message));
+    REQUIRE(result.has_value());
+    const auto loaded_entity = loaded.FindEntity(guid);
+    REQUIRE(loaded_entity.has_value());
+    REQUIRE(loaded_entity->Has<InputField>());
+    const InputField& read = loaded_entity->Read<InputField>();
+    CHECK(read.enabled == field.enabled);
+    CHECK(read.interactable == field.interactable);
+    CHECK(read.target_graphic == field.target_graphic);
+    CHECK(read.normal_color == field.normal_color);
+    CHECK(read.highlighted_color == field.highlighted_color);
+    CHECK(read.pressed_color == field.pressed_color);
+    CHECK(read.disabled_color == field.disabled_color);
+    CHECK(read.fade_duration == field.fade_duration);
+    CHECK(read.text == field.text);
+    CHECK(read.text_component == field.text_component);
+    CHECK(read.placeholder == field.placeholder);
+    CHECK(read.character_limit == field.character_limit);
+    CHECK(read.content_type == field.content_type);
+    CHECK(read.line_type == field.line_type);
+    CHECK(read.read_only == field.read_only);
 }
