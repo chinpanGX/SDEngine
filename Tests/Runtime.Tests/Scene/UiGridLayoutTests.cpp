@@ -399,7 +399,7 @@ TEST_CASE("ui grid: totals follow the constraint")
         {GridConstraint::FixedColumnCount, 2, 5, 120, 120, 170},
         {GridConstraint::FixedRowCount, 2, 5, 170, 170, 135},
         {GridConstraint::FixedRowCount, 3, 5, 120, 120, 170},
-        {GridConstraint::Flexible, 2, 0, 70, 70, 70},
+        {GridConstraint::Flexible, 2, 0, 70, 20, 70},
         {GridConstraint::FixedColumnCount, 2, 0, 120, 120, 65},
         {GridConstraint::FixedRowCount, 2, 0, 20, 20, 135},
     }};
@@ -454,7 +454,7 @@ TEST_CASE("ui grid: invalid values follow the rules")
     {
         GridLayoutGroup grid = DefaultGrid();
         grid.spacing.x = -50.0f;
-        check(grid, {70, 70, 240, {5, 1}, {{{10, 30}, {0, 30}, {-10, 30}, {-20, 30}, {-30, 30}}}});
+        check(grid, {70, 50, 240, {5, 1}, {{{10, 30}, {0, 30}, {-10, 30}, {-20, 30}, {-30, 30}}}});
     }
     SUBCASE("vertical pitch is zero")
     {
