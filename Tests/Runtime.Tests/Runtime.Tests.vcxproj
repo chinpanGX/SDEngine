@@ -451,6 +451,7 @@
     <ClCompile Include="Demo\PhysicsSceneTests.cpp" />
     <ClCompile Include="Scene\PrimitiveColliderTests.cpp" />
     <ClCompile Include="Demo\UiControlsDemoSystemTests.cpp" />
+    <ClCompile Include="Demo\UiInputDemoSystemTests.cpp" />
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
     <ClCompile Include="Scene\CameraBrainTests.cpp" />
     <ClCompile Include="Scene\UiLayoutTests.cpp" />
@@ -544,6 +545,12 @@
       <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\UiControlsDemoSystem.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\UiInputDemo.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\UiInputDemoSystem.cpp">
       <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\TimeOfDay.cpp">
