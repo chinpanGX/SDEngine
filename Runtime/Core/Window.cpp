@@ -5,6 +5,7 @@
 #include <windowsx.h>
 
 #include "Core/Assert.h"
+#include "Core/Log.h"
 #include "Core/StringConversion.h"
 
 namespace SDEngine
@@ -62,6 +63,13 @@ namespace SDEngine
                 // WS_VISIBLE を付けない。フォーカスを取らず、タスクバーにも出さない。
                 ime_owner_window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"Static", L"", WS_POPUP, 0, 0,
                                                    1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+                if (ime_owner_window == nullptr)
+                {
+                    // 子ウィンドウは使えるので、作るのは止めない。日本語入力だけが動かない。
+                    LogWarning("Window", std::format("日本語入力のための表示しない窓を作れなかった（GetLastError={}）。"
+                                                     "この窓では日本語入力が動かない",
+                                                     GetLastError()));
+                }
             }
         }
 

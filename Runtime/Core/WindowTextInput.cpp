@@ -15,9 +15,9 @@ namespace SDEngine
         // 頼みを運ぶメッセージ。WPARAM に番号（下位 32 ビット）、高さ（16 ビット）、有効か（1 ビット）を詰める。
         // LPARAM に位置を詰める（下位 32 ビットが x、上位が y）。
         constexpr UINT TEXT_INPUT_REQUEST_MESSAGE = WM_APP + 1;
-        constexpr int HEIGHT_SHIFT = 32;
-        constexpr int ENABLED_SHIFT = 48;
-        constexpr int Y_SHIFT = 32;
+        constexpr uint32_t HEIGHT_SHIFT = 32;
+        constexpr uint32_t ENABLED_SHIFT = 48;
+        constexpr uint32_t Y_SHIFT = 32;
 
         [[nodiscard]] bool IsHighSurrogate(wchar_t unit) noexcept
         {
@@ -193,13 +193,14 @@ namespace SDEngine
             return;
         }
         const std::wstring_view composition = snapshot.composition;
-        size_t target_begin = 0;
-        while (target_begin < snapshot.attributes.size() && !IsTargetClause(snapshot.attributes[target_begin]))
+        const auto attribute_count = static_cast<uint32_t>(snapshot.attributes.size());
+        uint32_t target_begin = 0;
+        while (target_begin < attribute_count && !IsTargetClause(snapshot.attributes[target_begin]))
         {
             ++target_begin;
         }
-        size_t target_end = target_begin;
-        while (target_end < snapshot.attributes.size() && IsTargetClause(snapshot.attributes[target_end]))
+        uint32_t target_end = target_begin;
+        while (target_end < attribute_count && IsTargetClause(snapshot.attributes[target_end]))
         {
             ++target_end;
         }

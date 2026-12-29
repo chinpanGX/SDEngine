@@ -130,11 +130,12 @@ namespace SDEngine
     void RuntimePlayContext::TypeText(std::string_view text)
     {
         // 窓は、文字を 1 字ずつ渡す。同じ形にするため、UTF-8 の先頭のバイトで 1 字の長さを決めて分ける。
-        size_t offset = 0;
-        while (offset < text.size())
+        const auto size = static_cast<uint64_t>(text.size());
+        uint64_t offset = 0;
+        while (offset < size)
         {
             const auto lead = static_cast<uint8_t>(text[offset]);
-            const size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+            const uint64_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
             Send(this->play_input, {.type = InputEventType::Text, .text = std::string(text.substr(offset, length))});
             offset += length;
         }
