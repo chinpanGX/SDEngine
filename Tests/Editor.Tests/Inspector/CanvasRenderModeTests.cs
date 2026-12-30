@@ -7,6 +7,7 @@ using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Inspector.Fields;
 using SDEngine.Editor.Core.Inspector.Rows;
 using SDEngine.Editor.Core.Undo;
+using SDEngine.Editor.Tests.PrefabFiles;
 using Xunit;
 
 namespace SDEngine.Editor.Tests;
@@ -249,6 +250,49 @@ public class CanvasRenderModeTests
         rig.Undo.Undo();
         Assert.Equal(start, scene.RectValues(canvas.Id));
         Assert.Equal(new Vector3(0, 0, 4), rig.TransformValues.LocalPosition);
+    }
+
+    // 欄は LostFocus で確定する。World Space かが変わらない変更で値を知らせると、入力の途中の文字が消える。
+    [Fact]
+    public void UnrelatedChangesDoNotNotifyValues()
+    {
+        var scene = new SceneDocument();
+        var root = scene.AddUi("Root", null, RectTransformFixture.Rect(), CanvasOf(Overlay));
+        var child = scene.AddUi("Child", root.Id, RectTransformFixture.Rect(sizeDelta: new Vector2(100, 50)), CanvasOf(Overlay), RectTransformFixture.Component(Scaler));
+        var other = scene.AddUi("Other", null, RectTransformFixture.Rect());
+        var rig = Open(scene, child);
+        var values = 0;
+        foreach (var component in rig.Rect.Rows.OfType<TransformVectorRowViewModel>().SelectMany(row => row.Components))
+        {
+            component.PropertyChanged += (_, e) => values += e.PropertyName == nameof(VectorComponentViewModel.Value) ? 1 : 0;
+        }
+
+        rig.Undo.Execute(SetFieldsCommand.Create(scene, child.Id, Canvas, ("sortingOrder", JsonValue.Create(3))));
+        rig.Undo.Execute(new ReparentCommand(scene, other.Id, root.Id, 0));
+
+        Assert.Equal(0, values);
+    }
+
+    // Position の上書きの道筋は、Z だけのとき localPosition.z、3 つの成分のとき localPosition。
+    [Fact]
+    public void SwitchingNotifiesThePositionOverride()
+    {
+        using var ctx = PrefabTestContext.WithInstance("Box", null, RectTransformFixture.Rect(), CanvasOf(Overlay));
+        ctx.Edit("Box", Transform, "localPosition.0", 3f);
+        var box = ctx.Entity("Box");
+        using var transform = new TransformEditorViewModel(
+            box.FindComponent(Transform)!, new ComponentEditContext(ctx.Scene, box.Id, ctx.Undo, null));
+        Assert.False(transform.Position.IsPrefabOverridden);
+
+        var toWorld = Count(transform.Position, nameof(InspectorRowViewModel.IsPrefabOverridden), () => ctx.Edit("Box", Canvas, "renderMode", World));
+
+        Assert.True(toWorld > 0);
+        Assert.True(transform.Position.IsPrefabOverridden);
+
+        var toOverlay = Count(transform.Position, nameof(InspectorRowViewModel.IsPrefabOverridden), () => ctx.Edit("Box", Canvas, "renderMode", Overlay));
+
+        Assert.True(toOverlay > 0);
+        Assert.False(transform.Position.IsPrefabOverridden);
     }
 
     [Fact]

@@ -94,6 +94,8 @@ public sealed class TransformVectorRowViewModel : InspectorRowViewModel
         }
         _components = components;
         OnPropertyChanged(nameof(Components));
+        // 成分の組が変わると、上書きを見る道筋も変わることがある。
+        OnPropertyChanged(nameof(IsPrefabOverridden));
     }
 
     internal void NotifyChanged()

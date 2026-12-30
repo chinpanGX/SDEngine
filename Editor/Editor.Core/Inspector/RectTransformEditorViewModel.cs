@@ -52,6 +52,7 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
 
     private UiDrivenFields _driven = UiDrivenFields.None;
     private IReadOnlyList<string> _drivenSources = [];
+    private bool _isWorldSpaceRoot;
 
     public RectTransformEditorViewModel(ComponentData data, ComponentEditContext? context)
     {
@@ -103,6 +104,7 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         _vectorRows = [Horizontal, Vertical, AnchorMin, AnchorMax, Pivot];
         Rows = [Preset, .. _vectorRows, Driven];
         UpdateDriven();
+        _isWorldSpaceRoot = IsWorldSpaceRoot();
         ShowAxisModes();
         UpdateEnabled();
         if (_context is not null)
@@ -439,9 +441,14 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
                 or ComponentAdded { TypeName: CanvasType } or ComponentRemoved { TypeName: CanvasType }
                 || (change is FieldsChanged { TypeName: CanvasType } fields && fields.Id == context.Entity)))
         {
-            // World Space かは、自分の Canvas の値で決まる。
+            // World Space かは、自分の Canvas の値で決まる。変わったときだけ値を知らせる（入力の途中の文字を消さないため）。
+            var isWorldSpaceRoot = IsWorldSpaceRoot();
             UpdateEnabled();
-            NotifyAll();
+            if (isWorldSpaceRoot != _isWorldSpaceRoot)
+            {
+                _isWorldSpaceRoot = isWorldSpaceRoot;
+                NotifyAll();
+            }
         }
         // 決められる値は、親の付け替え、親の部品の値と増減、アクティブの切り替え、祖先の Canvas の増減で変わる。
         // きっかけを並べると落とすので、変更の種類を見ずに求め直す。結果が同じなら知らせない（入力の途中の文字を消さないため）。
