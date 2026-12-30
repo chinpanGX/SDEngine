@@ -1,0 +1,16 @@
+{
+  "regions": "Tests/Scenes/visual/ui/ui.regions.json",
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/ui/world_space.off.scene"},
+    {"name": "on", "scene": "Assets/VisualTests/ui/world_space.on.scene"}
+  ],
+  "responses": [
+    {"region": "world_visible", "metric": "green_mean", "order": ["off", "on"]},
+    {"region": "world_near_corner", "metric": "red_mean", "order": ["off", "on"]},
+    {"region": "world_far_inside", "metric": "red_mean", "order": ["off", "on"]},
+    {"region": "world_rotated_left", "metric": "green_mean", "order": ["off", "on"]},
+    {"region": "world_overlap", "metric": "blue_mean", "order": ["off", "on"]},
+    {"region": "world_overlap_far", "metric": "red_mean", "order": ["off", "on"]}
+  ]
+}

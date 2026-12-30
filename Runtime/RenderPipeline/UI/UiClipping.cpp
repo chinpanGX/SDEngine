@@ -49,6 +49,8 @@ namespace SDEngine::RenderPipeline
             vertex.position = {from.position.x + (to.position.x - from.position.x) * ratio,
                                from.position.y + (to.position.y - from.position.y) * ratio};
             vertex.uv = {from.uv.x + (to.uv.x - from.uv.x) * ratio, from.uv.y + (to.uv.y - from.uv.y) * ratio};
+            // 傾いた要素を切っても、3D 空間の面からずれないようにする。
+            vertex.depth = from.depth + (to.depth - from.depth) * ratio;
             // 補間の丸めで、辺の外の画素に掛からないようにする。
             (edge.axis == 0 ? vertex.position.x : vertex.position.y) = edge.bound;
             return vertex;

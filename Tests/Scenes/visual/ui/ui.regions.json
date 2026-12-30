@@ -111,5 +111,11 @@
   "handle_horizontal": {"x": 205, "y": 282, "width": 210, "height": 16},
   "view_top": {"x": 210, "y": 65, "width": 200, "height": 50},
   "above": {"x": 205, "y": 10, "width": 200, "height": 40},
-  "below": {"x": 205, "y": 304, "width": 210, "height": 40}
+  "below": {"x": 205, "y": 304, "width": 210, "height": 40},
+  "world_visible": {"x": 146, "y": 100, "width": 18, "height": 40},
+  "world_near_corner": {"x": 258, "y": 73, "width": 12, "height": 12},
+  "world_far_inside": {"x": 400, "y": 102, "width": 20, "height": 20},
+  "world_rotated_left": {"x": 80, "y": 280, "width": 16, "height": 30},
+  "world_overlap": {"x": 470, "y": 250, "width": 24, "height": 40},
+  "world_overlap_far": {"x": 446, "y": 250, "width": 12, "height": 40}
 }

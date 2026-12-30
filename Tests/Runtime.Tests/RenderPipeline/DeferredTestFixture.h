@@ -50,6 +50,8 @@
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/UI/GlyphAtlas.h"
+#include "RenderPipeline/UI/UiDrawList.h"
 #include "RenderPipeline/ViewRenderState.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
@@ -392,6 +394,11 @@ namespace SDEngine::Tests
         {
             namespace Rhi = RenderHardwareInterface;
             REQUIRE(this->frames->BeginFrame().has_value());
+            if (this->ui != nullptr)
+            {
+                // 字がそろうまで待つ（読み戻す絵に、字の欠けを残さないため）。
+                REQUIRE(this->renderer->PrepareUiGlyphs(*this->ui, RenderPipeline::GlyphWait::All).has_value());
+            }
             Rhi::CommandList& commands = this->PrepareFrame(scene);
             // 作ったままの描画先は、使う前にクリアで中身を決める（D3D12 の約束。Debug Layer のエラーになる）。
             commands.ClearRenderTarget(*this->output, {0.0f, 0.0f, 0.0f, 1.0f});
@@ -412,6 +419,8 @@ namespace SDEngine::Tests
             view.skip_render_features = this->skip_render_features;
             view.temporal_history = &this->temporal_history;
             view.particle_materials = this->use_particle_materials ? this->particle_materials.get() : nullptr;
+            view.ui = this->ui;
+            view.draw_world_ui = this->ui != nullptr;
             this->renderer->Render(this->graph, scene, view,
                                    std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials,
                                    output_handle, this->volume_stack, this->view_state);
@@ -864,6 +873,9 @@ namespace SDEngine::Tests
         std::unique_ptr<RenderPipeline::ParticleMaterialCache> particle_materials;
         // false なら、メインのビューの RenderView::particle_materials を nullptr にする。
         bool use_particle_materials = true;
+        // Render のメインのビューの RenderView::ui に渡す一覧。nullptr でなければ、World Space の UI も描く
+        // （draw_world_ui を真にする）。持ち主は呼ぶ側。
+        const RenderPipeline::UiDrawList* ui = nullptr;
 
       private:
         std::unique_ptr<RenderPipeline::DeferredRenderer> renderer;

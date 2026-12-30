@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "Core/Math.h"
@@ -14,12 +15,14 @@
 
 namespace SDEngine::RenderHardwareInterface
 {
+    class CommandList;
     class DescriptorHeap;
     class Device;
     class FrameResources;
     class GraphicsPipelineState;
     class RootSignature;
     class ShaderCompiler;
+    class Texture;
 }
 
 namespace SDEngine::RenderPipeline
@@ -36,12 +39,15 @@ namespace SDEngine::RenderPipeline
     class MaterialCache;
 
     // ゲーム内 UI を、トーンマップのあとのリニアの絵（Rgba16Float）に重ねる。
+    // World Space の UI は、Transparent のパスの中で、Scene Color に露出を掛けずに描く。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。定常状態では、ヒープを確保しない。
     class UiRenderer
     {
       public:
         // 1 つのビューに描ける頂点の数。超えた要素から先は描かない（アップロードのリングを使い切らないため）。
         static constexpr uint32_t MAX_VERTEX_COUNT = 262144;
+        // 1 つのビューの World Space の UI に使える頂点の数。超えた要素から先は描かない。
+        static constexpr uint32_t MAX_WORLD_VERTEX_COUNT = 65536;
 
         // root は、呼ぶ側が持つ。この UiRenderer より長く生かす。
         [[nodiscard]] static Result<std::unique_ptr<UiRenderer>> Create(
@@ -50,10 +56,11 @@ namespace SDEngine::RenderPipeline
             RenderHardwareInterface::ShaderCompiler& compiler, const std::filesystem::path& shader_directory);
         ~UiRenderer();
 
-        // list の Text が使う字を、アトラスに用意する。1 フレームに 1 回、どのビューの AddPass よりも前に、
-        // FrameResources::BeginFrame と EndFrame のあいだで呼ぶ。texts が空でも呼ぶ（できた字を受け取るため）。
-        // All は、字がそろうまで待つ（画像を撮るとき）。None で間に合わなかった字は、そのフレームは描かない。
-        // 失敗したときは、文字だけが描かれない。ログは 1 回だけ出す。TaskScheduler のあるスレッドで呼ぶ。
+        // list の Text（画面の UI と World Space の両方）が使う字を、アトラスに用意する。1 フレームに 1
+        // 回、どのビューの AddPass よりも前に、 FrameResources::BeginFrame と EndFrame のあいだで呼ぶ。texts
+        // が空でも呼ぶ（できた字を受け取るため）。 All は、字がそろうまで待つ（画像を撮るとき）。None
+        // で間に合わなかった字は、そのフレームは描かない。 失敗したときは、文字だけが描かれない。ログは 1
+        // 回だけ出す。TaskScheduler のあるスレッドで呼ぶ。
         [[nodiscard]] Result<void> PrepareGlyphs(const UiDrawList& list, GlyphWait wait);
         // 用意した字を全部捨てる。次の PrepareGlyphs で作り直す。
         void ClearGlyphs();
@@ -66,6 +73,20 @@ namespace SDEngine::RenderPipeline
                      RenderGraph::TextureHandle target, uint32_t width, uint32_t height,
                      const Matrix4x4* pixel_to_clip = nullptr);
 
+        // list.world_canvases の頂点をリングへ写し、Canvas ごとの描画の範囲を覚える。1 回の Render に 1 回、
+        // FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
+        // list.world_canvases[0] の番号を返す。i 番目の Canvas は、返した値 + i で HasWorldDraws と
+        // DrawWorldCanvas に渡す（同じフレームに 2 つ以上のビューが描いても、番号が重ならないため）。
+        [[nodiscard]] uint32_t PrepareWorldCanvases(const UiDrawList& list, MaterialCache& materials);
+        // 描くものが無い Canvas は偽。
+        [[nodiscard]] bool HasWorldDraws(uint32_t canvas) const noexcept;
+        // Transparent のパスの中で、Canvas を 1 枚描く。ビューポートとディスクリプタヒープは呼ぶ側が決める。
+        // frame_offset は、リングの中のフレームの定数の場所（ジッターの掛かった行列を読む）。
+        // 深度は depth と比べ、書かない。呼んだあとは、PSO とルート定数が UI のものになっている。
+        void DrawWorldCanvas(RenderHardwareInterface::CommandList& commands, uint32_t canvas, uint32_t frame_offset,
+                             RenderHardwareInterface::Texture& scene_color,
+                             RenderHardwareInterface::Texture& depth) const;
+
       private:
         // 同じ画像（文字は、同じアトラス）が続く要素を、1 回の描画にまとめたもの。
         struct Batch
@@ -76,14 +97,33 @@ namespace SDEngine::RenderPipeline
             uint32_t vertex_count = 0;
         };
 
+        // World Space の Canvas 1 枚の描画。
+        struct WorldCanvasDraw
+        {
+            Matrix4x4 pixel_to_world;
+            // world_batches の中の範囲。first_vertex は、ring_offset からの頂点の番号。
+            uint32_t first_batch = 0;
+            uint32_t batch_count = 0;
+            uint32_t ring_offset = 0;
+        };
+
         UiRenderer(RenderHardwareInterface::DescriptorHeap& heap, RenderHardwareInterface::FrameResources& frames,
                    const RenderHardwareInterface::RootSignature& root);
+        // order の項目の頂点を this->vertices の終わりに、描画を target の終わりに足す。画面の UI と World Space
+        // の UI で同じ処理を使う。first_batch より前の描画には、まとめない。
+        // 頂点が max_vertex_count を超えたら、超えた項目から先を足さずに偽を返す。
+        [[nodiscard]] bool AppendItems(std::span<const UiDrawItem> order, std::span<const UiImageItem> images,
+                                       std::span<const UiTextItem> texts, MaterialCache& materials,
+                                       std::vector<Batch>& target, size_t first_batch, uint32_t max_vertex_count);
 
         RenderHardwareInterface::DescriptorHeap& heap;
         RenderHardwareInterface::FrameResources& frames;
         const RenderHardwareInterface::RootSignature& root;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> pipeline;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> text_pipeline;
+        // World Space 用。描く先が Scene Color で、深度を比べる。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> world_pipeline;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> world_text_pipeline;
         uint32_t ring_srv_index = 0;
         std::unique_ptr<GlyphAtlas> glyphs;
         bool glyph_error_logged = false;
@@ -95,5 +135,10 @@ namespace SDEngine::RenderPipeline
         std::vector<Matrix4x4> pass_matrices;
         uint64_t batch_frame = 0;
         bool limit_warned = false;
+        // このフレームに用意した World Space の描画。フレームが変わったら空にする。
+        std::vector<Batch> world_batches;
+        std::vector<WorldCanvasDraw> world_canvases;
+        uint64_t world_frame = 0;
+        bool world_limit_warned = false;
     };
 }

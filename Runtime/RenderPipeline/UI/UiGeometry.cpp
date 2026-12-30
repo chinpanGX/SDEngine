@@ -33,7 +33,8 @@ namespace SDEngine::RenderPipeline
             vertices.push_back({.position = {x * t.x_axis.x + y * t.y_axis.x + t.origin.x,
                                              x * t.x_axis.y + y * t.y_axis.y + t.origin.y},
                                 .uv = {u, v},
-                                .color = item.color});
+                                .color = item.color,
+                                .depth = x * t.to_depth.x + y * t.to_depth.y + t.to_depth.z});
         }
 
         void AppendQuad(const UiImageItem& item, const Quad& q, std::vector<UiVertex>& vertices)
@@ -244,7 +245,8 @@ namespace SDEngine::RenderPipeline
                                 .uv = {vertex_u, vertex_v},
                                 .color = item.color,
                                 .cell = cell,
-                                .cell_size = cell_size});
+                                .cell_size = cell_size,
+                                .depth = x * t.to_depth.x + y * t.to_depth.y + t.to_depth.z});
         };
         append(left, bottom, 0.0f, v);
         append(left, top, 0.0f, 0.0f);

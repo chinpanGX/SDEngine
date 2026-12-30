@@ -13,6 +13,7 @@
 #include "Scene/UI/UiGraphicTint.h"
 #include "Scene/UI/UiHitTest.h"
 #include "Scene/UI/UiLayoutResult.h"
+#include "Scene/UI/UiWorldCanvas.h"
 
 namespace SDEngine::EditorLink
 {
@@ -109,6 +110,11 @@ namespace SDEngine::EditorLink
             const std::optional<Float2> local = CanvasToLocal(layout, *canvas_point);
             if (!local || local->x < rect.min.x || local->y < rect.min.y || local->x > rect.min.x + rect.size.x ||
                 local->y > rect.min.y + rect.size.y)
+            {
+                return;
+            }
+            // World Space の要素は、板の上には無い。板の上の UI として選ぶと、見えない位置で選ばれる。
+            if (Scene::IsWorldSpaceUi(scene, layout))
             {
                 return;
             }

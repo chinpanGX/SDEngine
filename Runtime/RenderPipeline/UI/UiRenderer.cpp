@@ -19,6 +19,7 @@
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderHardwareInterface/UploadRingBuffer.h"
+#include "RenderPipeline/GBuffer.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/PostProcess/UberPass.h"
 
@@ -67,6 +68,30 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(text_pipeline.error());
         }
         renderer->text_pipeline = std::move(*text_pipeline);
+        const auto world_vertex =
+            compiler.Compile(shader_directory / "UI.hlsl", "VSWorldMain", Rhi::ShaderStage::Vertex);
+        if (!world_vertex)
+        {
+            LogError(world_vertex.error().message);
+            return std::unexpected(E_FAIL);
+        }
+        // シーンの深度と比べて、手前の物に隠れた画素を描かない。深度は書かない（半透明のメッシュと同じ）。
+        // 裏から見た Canvas も描くので、カリングはしない。
+        Rhi::GraphicsPipelineOptions world_options = options;
+        world_options.depth_format = DEPTH_FORMAT;
+        world_options.depth_write = false;
+        auto world_pipeline =
+            Rhi::GraphicsPipelineState::Create(device, root, *world_vertex, *pixel, SCENE_COLOR_FORMAT, world_options);
+        auto world_text_pipeline = Rhi::GraphicsPipelineState::Create(device, root, *world_vertex, *text_pixel,
+                                                                      SCENE_COLOR_FORMAT, world_options);
+        if (!world_pipeline || !world_text_pipeline)
+        {
+            const HRESULT error = !world_pipeline ? world_pipeline.error() : world_text_pipeline.error();
+            LogError(std::format("World Space の UI 用の PSO を作れない: 0x{:08X}", static_cast<uint32_t>(error)));
+            return std::unexpected(error);
+        }
+        renderer->world_pipeline = std::move(*world_pipeline);
+        renderer->world_text_pipeline = std::move(*world_text_pipeline);
         const auto ring_srv = frames.GetUploadRing().GetOrCreateSrv(heap);
         if (!ring_srv)
         {
@@ -86,17 +111,20 @@ namespace SDEngine::RenderPipeline
 
     Result<void> UiRenderer::PrepareGlyphs(const UiDrawList& list, GlyphWait wait)
     {
-        for (const UiTextItem& item : list.texts)
+        for (const std::vector<UiTextItem>* texts : {&list.texts, &list.world_texts})
         {
-            if (!item.layout)
+            for (const UiTextItem& item : *texts)
             {
-                continue;
-            }
-            for (const Asset::PositionedGlyph& glyph : item.layout->glyphs)
-            {
-                if (glyph.font_index < item.layout->fonts.size())
+                if (!item.layout)
                 {
-                    this->glyphs->Request(item.layout->fonts[glyph.font_index], glyph.glyph_index);
+                    continue;
+                }
+                for (const Asset::PositionedGlyph& glyph : item.layout->glyphs)
+                {
+                    if (glyph.font_index < item.layout->fonts.size())
+                    {
+                        this->glyphs->Request(item.layout->fonts[glyph.font_index], glyph.glyph_index);
+                    }
                 }
             }
         }
@@ -115,51 +143,35 @@ namespace SDEngine::RenderPipeline
         this->glyphs->Clear();
     }
 
-    void UiRenderer::AddPass(RenderGraph::RenderGraph& graph, const UiDrawList& list, MaterialCache& materials,
-                             RenderGraph::TextureHandle target, uint32_t width, uint32_t height,
-                             const Matrix4x4* pixel_to_clip)
+    bool UiRenderer::AppendItems(std::span<const UiDrawItem> order, std::span<const UiImageItem> images,
+                                 std::span<const UiTextItem> texts, MaterialCache& materials,
+                                 std::vector<Batch>& target, size_t first_batch, uint32_t max_vertex_count)
     {
-        if (const uint64_t frame = this->frames.GetFrameFenceValue(); frame != this->batch_frame)
-        {
-            this->batch_frame = frame;
-            this->batches.clear();
-            this->pass_matrices.clear();
-        }
-        this->vertices.clear();
-        const auto first_batch = static_cast<uint32_t>(this->batches.size());
-        const auto warn_limit = [this] {
-            if (!this->limit_warned)
-            {
-                this->limit_warned = true;
-                LogWarning("UI",
-                           std::format("UI の頂点が上限の {} を超えた。超えた要素から先は描かない", MAX_VERTEX_COUNT));
-            }
-        };
         // 順番は入れ替えない。続く要素の画像（文字は、アトラス）が同じときだけ、まとめる。
-        const auto add_batch = [this, first_batch](uint32_t texture_index, bool is_text, uint32_t before) {
+        const auto add_batch = [this, &target, first_batch](uint32_t texture_index, bool is_text, uint32_t before) {
             const uint32_t added = static_cast<uint32_t>(this->vertices.size()) - before;
             if (added == 0)
             {
                 return;
             }
-            if (this->batches.size() > first_batch && this->batches.back().texture_index == texture_index &&
-                this->batches.back().is_text == is_text)
+            if (target.size() > first_batch && target.back().texture_index == texture_index &&
+                target.back().is_text == is_text)
             {
-                this->batches.back().vertex_count += added;
+                target.back().vertex_count += added;
             }
             else
             {
-                this->batches.push_back({.texture_index = texture_index,
-                                         .is_text = is_text,
-                                         .first_vertex = before,
-                                         .vertex_count = added});
+                target.push_back({.texture_index = texture_index,
+                                  .is_text = is_text,
+                                  .first_vertex = before,
+                                  .vertex_count = added});
             }
         };
-        for (const UiDrawItem& draw : list.order)
+        for (const UiDrawItem& draw : order)
         {
             if (draw.kind == UiDrawKind::Text)
             {
-                const UiTextItem& text = list.texts[draw.index];
+                const UiTextItem& text = texts[draw.index];
                 if (!text.layout)
                 {
                     continue;
@@ -181,7 +193,7 @@ namespace SDEngine::RenderPipeline
                     const auto before = static_cast<uint32_t>(this->vertices.size());
                     AppendUiGlyph(text, glyph, *entry, this->vertices);
                     // 切り取った字は、頂点が 6 より多くなる。足す前には数が分からないので、足したあとで比べて戻す。
-                    if (this->vertices.size() > MAX_VERTEX_COUNT)
+                    if (this->vertices.size() > max_vertex_count)
                     {
                         this->vertices.resize(before);
                         is_full = true;
@@ -191,12 +203,11 @@ namespace SDEngine::RenderPipeline
                 }
                 if (is_full)
                 {
-                    warn_limit();
-                    break;
+                    return false;
                 }
                 continue;
             }
-            const UiImageItem& item = list.images[draw.index];
+            const UiImageItem& item = images[draw.index];
             // 読めない画像は白が返り、情報は空になる。Color だけで塗る。
             const uint32_t texture_index = materials.LoadTexture(item.texture, true);
             const auto info = materials.GetTextureInfo(item.texture, true);
@@ -204,13 +215,35 @@ namespace SDEngine::RenderPipeline
                 info ? Float2{static_cast<float>(info->width), static_cast<float>(info->height)} : Float2{};
             const auto before = static_cast<uint32_t>(this->vertices.size());
             AppendUiImage(item, texture_size, this->vertices);
-            if (this->vertices.size() > MAX_VERTEX_COUNT)
+            if (this->vertices.size() > max_vertex_count)
             {
                 this->vertices.resize(before);
-                warn_limit();
-                break;
+                return false;
             }
             add_batch(texture_index, false, before);
+        }
+        return true;
+    }
+
+    void UiRenderer::AddPass(RenderGraph::RenderGraph& graph, const UiDrawList& list, MaterialCache& materials,
+                             RenderGraph::TextureHandle target, uint32_t width, uint32_t height,
+                             const Matrix4x4* pixel_to_clip)
+    {
+        if (const uint64_t frame = this->frames.GetFrameFenceValue(); frame != this->batch_frame)
+        {
+            this->batch_frame = frame;
+            this->batches.clear();
+            this->pass_matrices.clear();
+        }
+        this->vertices.clear();
+        const auto first_batch = static_cast<uint32_t>(this->batches.size());
+        if (!this->AppendItems(list.order, list.images, list.texts, materials, this->batches, first_batch,
+                               MAX_VERTEX_COUNT) &&
+            !this->limit_warned)
+        {
+            this->limit_warned = true;
+            LogWarning("UI",
+                       std::format("UI の頂点が上限の {} を超えた。超えた要素から先は描かない", MAX_VERTEX_COUNT));
         }
         if (this->vertices.empty())
         {
@@ -271,6 +304,92 @@ namespace SDEngine::RenderPipeline
                     commands.Draw(batch.vertex_count);
                 }
             });
+    }
+
+    uint32_t UiRenderer::PrepareWorldCanvases(const UiDrawList& list, MaterialCache& materials)
+    {
+        if (const uint64_t frame = this->frames.GetFrameFenceValue(); frame != this->world_frame)
+        {
+            this->world_frame = frame;
+            this->world_batches.clear();
+            this->world_canvases.clear();
+        }
+        const auto first_canvas = static_cast<uint32_t>(this->world_canvases.size());
+        this->vertices.clear();
+        bool is_full = false;
+        for (const UiWorldCanvasItem& canvas : list.world_canvases)
+        {
+            WorldCanvasDraw draw{.pixel_to_world = canvas.pixel_to_world,
+                                 .first_batch = static_cast<uint32_t>(this->world_batches.size())};
+            const bool is_in_range = static_cast<uint64_t>(canvas.first) + canvas.count <= list.world_order.size();
+            if (!is_full && is_in_range)
+            {
+                is_full = !this->AppendItems(std::span(list.world_order).subspan(canvas.first, canvas.count),
+                                             list.world_images, list.world_texts, materials, this->world_batches,
+                                             draw.first_batch, MAX_WORLD_VERTEX_COUNT);
+            }
+            draw.batch_count = static_cast<uint32_t>(this->world_batches.size()) - draw.first_batch;
+            this->world_canvases.push_back(draw);
+        }
+        if (is_full && !this->world_limit_warned)
+        {
+            this->world_limit_warned = true;
+            LogWarning("UI", std::format("World Space の UI の頂点が上限の {} を超えた。超えた要素から先は描かない",
+                                         MAX_WORLD_VERTEX_COUNT));
+        }
+        if (this->vertices.empty())
+        {
+            return first_canvas;
+        }
+        const size_t bytes = this->vertices.size() * sizeof(UiVertex);
+        const auto allocation = this->frames.GetUploadRing().Allocate(bytes);
+        Check(allocation.has_value(), "World Space の UI の頂点をリングから取れない");
+        Check(allocation->offset + bytes <= UINT32_MAX, "リングのオフセットが 32 ビットに入らない");
+        std::memcpy(allocation->data.data(), this->vertices.data(), bytes);
+        for (size_t index = first_canvas; index < this->world_canvases.size(); ++index)
+        {
+            this->world_canvases[index].ring_offset = static_cast<uint32_t>(allocation->offset);
+        }
+        return first_canvas;
+    }
+
+    bool UiRenderer::HasWorldDraws(uint32_t canvas) const noexcept
+    {
+        return canvas < this->world_canvases.size() && this->world_canvases[canvas].batch_count > 0;
+    }
+
+    void UiRenderer::DrawWorldCanvas(Rhi::CommandList& commands, uint32_t canvas, uint32_t frame_offset,
+                                     Rhi::Texture& scene_color, Rhi::Texture& depth) const
+    {
+        Check(canvas < this->world_canvases.size(), "用意していない World Space の Canvas を描こうとした");
+        const WorldCanvasDraw& draw = this->world_canvases[canvas];
+        // 並びは画面の UI と同じ。行列の所に、px からワールドへの行列を入れる。カメラの行列は、シェーダーが
+        // フレームの定数から読む（ジッターを、半透明のメッシュと同じにするため）。
+        constexpr size_t FRAME_OFFSET_SLOT = 4 + sizeof(Matrix4x4) / sizeof(uint32_t);
+        static_assert(FRAME_OFFSET_SLOT < Rhi::RootSignature::CONSTANT_COUNT);
+        std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> constants{};
+        constants[0] = this->ring_srv_index;
+        constants[3] = Rhi::LINEAR_SAMPLER_INDEX;
+        std::memcpy(&constants[4], &draw.pixel_to_world, sizeof(Matrix4x4));
+        constants[FRAME_OFFSET_SLOT] = frame_offset;
+        // 最初の描画で、必ず PSO を設定する。
+        bool is_first = true;
+        bool is_text = false;
+        for (uint32_t index = 0; index < draw.batch_count; ++index)
+        {
+            const Batch& batch = this->world_batches[draw.first_batch + index];
+            if (is_first || batch.is_text != is_text)
+            {
+                is_first = false;
+                is_text = batch.is_text;
+                commands.SetPipeline(this->root, is_text ? *this->world_text_pipeline : *this->world_pipeline,
+                                     scene_color, depth);
+            }
+            constants[1] = draw.ring_offset + batch.first_vertex * static_cast<uint32_t>(sizeof(UiVertex));
+            constants[2] = batch.texture_index;
+            commands.SetRootConstants(std::span<const uint32_t>(constants));
+            commands.Draw(batch.vertex_count);
+        }
     }
 
     Matrix4x4 MakeUiBoardMatrix(const Camera& camera, uint32_t width, uint32_t height, uint32_t ui_height)

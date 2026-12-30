@@ -6,6 +6,7 @@
 #include "EditorLink/UiPicking.h"
 #include "EditorLink/UiSceneFixture.h"
 #include "Scene/UI/RectMask2D.h"
+#include "Scene/TransformSystem.h"
 #include "Scene/UI/Text.h"
 #include "Scene/UI/UiGraphicTint.h"
 
@@ -266,4 +267,23 @@ TEST_CASE("ui picking: visible ui outside a rotated mask is picked")
 
     // ビューの y 465 は、板の y 335。回した枠の外だが、切り取られずに見えている。
     CHECK(PickAt(fixture, 400.0f, 465.0f) == child.GetGuid());
+}
+
+TEST_CASE("ui picking: world ui is not on the board")
+{
+    UiSceneFixture fixture;
+    const Entity world = fixture.MakeCanvas(Canvas{.render_mode = SDEngine::Scene::CanvasRenderMode::WorldSpace});
+    world.Add(RectTransform{.size_delta = {800.0f, 800.0f}});
+    fixture.MakeImage(world);
+    // World Space の配置は LocalToWorld を読む。
+    SDEngine::Scene::UpdateTransforms(fixture.scene);
+    fixture.Update();
+    CHECK_FALSE(PickAt(fixture, 400.0f, 400.0f).has_value());
+
+    // World Space の Canvas があっても、画面の UI は選べる。
+    const Entity overlay = fixture.MakeCanvas();
+    const Entity on_overlay = fixture.MakeImage(overlay);
+    SDEngine::Scene::UpdateTransforms(fixture.scene);
+    fixture.Update();
+    CHECK(PickAt(fixture, 400.0f, 400.0f) == on_overlay.GetGuid());
 }

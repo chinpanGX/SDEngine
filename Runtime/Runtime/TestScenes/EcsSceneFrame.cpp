@@ -14,6 +14,7 @@
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/UI/UiRenderer.h"
+#include "Runtime/App/FrameContent.h"
 #include "Runtime/DemoRunStats.h"
 #include "Runtime/ScriptTimeOfDayFields.h"
 #include "Runtime/TestScenes/UiHandlesClient.h"
@@ -28,6 +29,14 @@ namespace SDEngine::TestScenes
 {
     namespace
     {
+        // 板の絵は Scene View と同じなので、World Space の UI は描かない。
+        void SetUi(RenderPipeline::RenderView& view, const RenderPipeline::UiDrawList& ui,
+                   const std::optional<RenderPipeline::RenderCamera>& camera, bool is_board)
+        {
+            view.ui = &ui;
+            view.draw_world_ui = App::ShouldDrawWorldUi(camera, is_board);
+        }
+
         // --camera-motion。描くカメラ（RenderExtractSystem と同じ選び方: Tag が MainCamera のカメラ、
         // 無ければ最初の有効でアクティブなカメラ）の位置に motion を足す。
         // ローカルの位置に足すので、親の無いカメラでだけ世界の移動量と一致する。親付きのカメラを動かす
@@ -206,7 +215,7 @@ namespace SDEngine::TestScenes
         render_view.draw_mode = this->request.draw_mode;
         render_view.debug_view_mode = this->request.debug_view_mode;
         render_view.overlay_exposure_histogram = true; // ヘッドレスの最終出力にも重ねる
-        render_view.ui = &this->extract.ui;
+        SetUi(render_view, this->extract.ui, scene_pointer->camera, this->options.ui_as_board);
         render_view.particle_materials = this->particle_materials.get();
         Matrix4x4 ui_board;
         if (this->options.ui_as_board && render_view.camera)

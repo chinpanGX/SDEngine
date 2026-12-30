@@ -140,3 +140,19 @@ TEST_CASE("game view state: is sent when the name or the size changes")
     CHECK(NeedsGameViewState(true, "", "Main Camera", {1280, 720}, sent));
     CHECK(NeedsGameViewState(false, "Main Camera", "Main Camera", {1280, 720}, sent));
 }
+
+TEST_CASE("ui world mode: needs the main camera")
+{
+    using SDEngine::App::ShouldDrawWorldUi;
+    using SDEngine::RenderPipeline::RenderCamera;
+    RenderCamera main_camera;
+    main_camera.is_main = true;
+    RenderCamera fallback_camera;
+    fallback_camera.is_main = false;
+
+    CHECK_FALSE(ShouldDrawWorldUi(std::nullopt, false));
+    // Main Camera が無いときに、代わりに描く最初のカメラ。
+    CHECK_FALSE(ShouldDrawWorldUi(fallback_camera, false));
+    CHECK(ShouldDrawWorldUi(main_camera, false));
+    CHECK_FALSE(ShouldDrawWorldUi(main_camera, true));
+}

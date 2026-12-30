@@ -10,6 +10,7 @@
 #include "Scene/UI/RectMask2D.h"
 #include "Scene/UI/Text.h"
 #include "Scene/UI/UiGraphicTint.h"
+#include "Scene/UI/UiWorldCanvas.h"
 
 namespace SDEngine::Scene
 {
@@ -171,6 +172,12 @@ namespace SDEngine::Scene
             const Vector2 canvas_point = ScreenToCanvas(screen_point, screen, layout.scale_factor);
             const std::optional<Vector2> local = CanvasToLocal(layout, canvas_point);
             if (!local || !Contains(layout.rect, *local))
+            {
+                return;
+            }
+            // World Space の要素の world は、画面の点への行列ではない。画面の UI として当てると、
+            // 見えない位置で当たる。根の Canvas を引くので、四角の中と分かったあとで調べる。
+            if (IsWorldSpaceUi(scene, layout))
             {
                 return;
             }

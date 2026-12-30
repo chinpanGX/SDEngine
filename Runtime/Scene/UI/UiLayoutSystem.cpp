@@ -9,6 +9,7 @@
 #include "Scene/ComponentRegistration.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/LocalToWorld.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/Transform.h"
@@ -22,6 +23,7 @@
 #include "Scene/UI/RectTransform.h"
 #include "Scene/UI/UiDrivenAnchors.h"
 #include "Scene/UI/UiLayoutMath.h"
+#include "Scene/UI/UiWorldCanvas.h"
 
 namespace SDEngine::Scene
 {
@@ -174,7 +176,12 @@ namespace SDEngine::Scene
 
         this->CollectRootCanvases(scene);
         // stable_sort はヒープを確保する。Hierarchy の番号が重ならないので、sort でも順番は決まる。
+        // World Space の Canvas を先にする。画面の UI は、どの World Space の UI よりも手前に描くため。
         std::ranges::sort(this->root_canvases, [](const RootCanvas& a, const RootCanvas& b) {
+            if (a.is_world != b.is_world)
+            {
+                return a.is_world;
+            }
             return a.sorting_order != b.sorting_order ? a.sorting_order < b.sorting_order
                                                       : a.hierarchy_index < b.hierarchy_index;
         });
@@ -204,8 +211,10 @@ namespace SDEngine::Scene
             if (entity.Has<Canvas>())
             {
                 // この下の Canvas は、この Canvas の一部として LayoutCanvas が回る。
-                this->root_canvases.push_back(
-                    RootCanvas{node.guid, entity.Read<Canvas>().sorting_order, hierarchy_index++, node.parents_active});
+                const Canvas& canvas = entity.Read<Canvas>();
+                this->root_canvases.push_back(RootCanvas{node.guid, canvas.sorting_order, hierarchy_index++,
+                                                         node.parents_active,
+                                                         canvas.render_mode == CanvasRenderMode::WorldSpace});
                 continue;
             }
             const bool is_active = node.parents_active && IsSelfActive(entity);
@@ -218,21 +227,38 @@ namespace SDEngine::Scene
     {
         const Entity canvas_entity = FindExisting(scene, root.guid);
         const bool is_canvas_enabled = canvas_entity.Read<Canvas>().enabled;
-        const UiScreenSize screen = scene.GetUiScreenSize();
-        const float scale = ComputeCanvasScale(
-            canvas_entity.Has<CanvasScaler>() ? &canvas_entity.Read<CanvasScaler>() : nullptr, screen);
-
-        // 根の Canvas は画面全体。自分の Transform と Rect Transform は使わない（Unity の Overlay と同じ）。
-        const Vector2 size{static_cast<float>(screen.width) / scale, static_cast<float>(screen.height) / scale};
-        const UiRect canvas_rect{{-size.x * 0.5f, -size.y * 0.5f}, size};
+        float scale = 1.0f;
+        Vector2 size;
+        Vector2 pivot{0.5f, 0.5f};
+        if (root.is_world)
+        {
+            // 大きさは Rect Transform の値そのもの。3D 空間での大きさは Transform の拡大が決めるので、
+            // Canvas Scaler、画面の大きさ、アンカーは使わない。
+            const RectTransform value =
+                canvas_entity.Has<RectTransform>() ? canvas_entity.Read<RectTransform>() : RectTransform{};
+            size = value.size_delta;
+            pivot = value.pivot;
+        }
+        else
+        {
+            // 画面の UI の根の Canvas は画面全体。自分の Transform と Rect Transform は使わない
+            // （Unity の Overlay と同じ）。
+            const UiScreenSize screen = scene.GetUiScreenSize();
+            scale = ComputeCanvasScale(
+                canvas_entity.Has<CanvasScaler>() ? &canvas_entity.Read<CanvasScaler>() : nullptr, screen);
+            size = {static_cast<float>(screen.width) / scale, static_cast<float>(screen.height) / scale};
+        }
+        // world は、どちらの Canvas でも、左下が原点の Canvas の点への行列にする。子の計算を同じにするため。
+        const Vector2 pivot_offset{size.x * pivot.x, size.y * pivot.y};
+        const UiRect canvas_rect{{-pivot_offset.x, -pivot_offset.y}, size};
         const DirectX::XMFLOAT4X4 canvas_world =
-            ComposeLocalMatrix(Vector3{1.0f, 1.0f, 1.0f}, Quaternion{}, Vector3{size.x * 0.5f, size.y * 0.5f, 0.0f});
+            ComposeLocalMatrix(Vector3{1.0f, 1.0f, 1.0f}, Quaternion{}, Vector3{pivot_offset.x, pivot_offset.y, 0.0f});
         const bool is_canvas_active = root.parents_active && IsSelfActive(canvas_entity);
 
         this->current_canvas = root.guid;
         this->nodes.clear();
         UiLayoutNode root_node{.entity = canvas_entity};
-        // 根の Canvas は Rect Transform が無くても、画面全体の四角で子を並べる。
+        // 根の Canvas は Rect Transform が無くても、決めた四角で子を並べる。
         root_node.has_rect = true;
         root_node.is_self_active = IsSelfActive(canvas_entity);
         root_node.is_active = is_canvas_active;
@@ -258,6 +284,7 @@ namespace SDEngine::Scene
 
         this->WriteResult(canvas_entity,
                           LayoutValues{canvas_rect, canvas_world, scale, is_canvas_active && is_canvas_enabled});
+        this->WriteWorldCanvas(canvas_entity, root.is_world, size, pivot_offset);
         // 根の Canvas の値は、部品が決めない。前に子だったときの値を残さない。
         WriteDrivenValues(this->nodes[0], UiRect{});
         SetChildClip(this->nodes[0], false, UiRect{});
@@ -427,6 +454,43 @@ namespace SDEngine::Scene
         result.layout_id = this->next_layout_id++;
     }
 
+    void UiLayoutSystem::WriteWorldCanvas(Entity canvas_entity, bool is_world, const Vector2& size,
+                                          const Vector2& pivot_offset)
+    {
+        if (!is_world)
+        {
+            if (canvas_entity.Has<UiWorldCanvas>())
+            {
+                canvas_entity.Remove<UiWorldCanvas>();
+            }
+            return;
+        }
+        // Transform の無いエンティティは、原点に置く。LocalToWorld が無いので、親の行列も入らない。
+        const DirectX::XMFLOAT4X4 local_to_world =
+            canvas_entity.Has<LocalToWorld>() ? canvas_entity.Read<LocalToWorld>().matrix : LocalToWorld{}.matrix;
+        UiWorldCanvas value;
+        // Transform の位置に pivot が来るように、Canvas の点を pivot の分だけ戻してから移す。
+        value.canvas_to_world = MultiplyMatrices(ComposeLocalMatrix(Vector3{1.0f, 1.0f, 1.0f}, Quaternion{},
+                                                                    Vector3{-pivot_offset.x, -pivot_offset.y, 0.0f}),
+                                                 local_to_world);
+        value.size = size;
+        const DirectX::XMFLOAT4X4& matrix = value.canvas_to_world;
+        const Vector2 middle{size.x * 0.5f, size.y * 0.5f};
+        value.center = {middle.x * matrix._11 + middle.y * matrix._21 + matrix._41,
+                        middle.x * matrix._12 + middle.y * matrix._22 + matrix._42,
+                        middle.x * matrix._13 + middle.y * matrix._23 + matrix._43};
+        if (!canvas_entity.Has<UiWorldCanvas>())
+        {
+            canvas_entity.Add(value);
+            return;
+        }
+        // 止まっている Canvas では書かない。
+        if (!HasSameBits(canvas_entity.Read<UiWorldCanvas>(), value))
+        {
+            canvas_entity.Get<UiWorldCanvas>() = value;
+        }
+    }
+
     void UiLayoutSystem::RemoveStaleResults(Scene& scene)
     {
         // ForEach の中では消せないので、集めてから消す。
@@ -444,6 +508,23 @@ namespace SDEngine::Scene
         for (const Guid& guid : this->stale)
         {
             FindExisting(scene, guid).Remove<UiLayoutResult>();
+        }
+
+        // Canvas を消したエンティティと、ほかの Canvas の子になった Canvas は、LayoutCanvas が根として回らない。
+        // 残すと、その下の要素が World Space の UI として扱われ続ける。
+        this->stale.clear();
+        scene.ForEach<UiWorldCanvas>([this](Entity entity) {
+            const bool is_world_root =
+                entity.Has<Canvas>() && entity.Read<Canvas>().render_mode == CanvasRenderMode::WorldSpace &&
+                entity.Has<UiLayoutResult>() && entity.Read<UiLayoutResult>().canvas == entity.GetGuid();
+            if (!is_world_root)
+            {
+                this->stale.push_back(entity.GetGuid());
+            }
+        });
+        for (const Guid& guid : this->stale)
+        {
+            FindExisting(scene, guid).Remove<UiWorldCanvas>();
         }
     }
 

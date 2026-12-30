@@ -66,9 +66,11 @@ namespace SDEngine::App
             if (context.connection.editor == nullptr)
             {
                 render_view.ui = &GetRenderExtractContext().ui;
+                render_view.draw_world_ui = ShouldDrawWorldUi(render_scene.camera, false);
             }
             else if (render_scene.camera)
             {
+                render_view.draw_world_ui = ShouldDrawWorldUi(render_scene.camera, true);
                 ui_board = RenderPipeline::MakeUiBoardMatrix(render_scene.camera->camera, back_buffer.GetWidth(),
                                                              back_buffer.GetHeight(), context.ui_screen_size.height);
                 render_view.ui = &GetRenderExtractContext().ui;

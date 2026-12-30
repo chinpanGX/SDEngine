@@ -149,6 +149,7 @@
     <ClCompile Include="UI\UiHitTest.cpp" />
     <ClCompile Include="UI\UiLayoutMath.cpp" />
     <ClCompile Include="UI\UiLayoutSystem.cpp" />
+    <ClCompile Include="UI\UiWorldCanvas.cpp" />
     <ClCompile Include="UI\LayoutGroup.cpp" />
     <ClCompile Include="UI\LayoutElement.cpp" />
     <ClCompile Include="UI\RectMask2D.cpp" />
@@ -322,6 +323,7 @@
     <ClInclude Include="UI\UiInputRect.h" />
     <ClInclude Include="UI\UiLayoutMath.h" />
     <ClInclude Include="UI\UiLayoutSystem.h" />
+    <ClInclude Include="UI\UiWorldCanvas.h" />
     <ClInclude Include="UI\LayoutGroup.h" />
     <ClInclude Include="UI\LayoutElement.h" />
     <ClInclude Include="UI\RectMask2D.h" />

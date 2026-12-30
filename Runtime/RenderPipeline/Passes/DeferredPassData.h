@@ -38,6 +38,7 @@ namespace SDEngine::RenderPipeline
     class AtmosphereLuts;
     class ClusteredLightCuller;
     class ParticleRenderer;
+    class UiRenderer;
     class SurfaceCache;
     struct SurfaceCacheGraphResources;
 
@@ -98,6 +99,13 @@ namespace SDEngine::RenderPipeline
         bool depth_write = false;
         // 値があれば、粒の部品（draw.object_offset は部品の定数の場所、draw.index_count は 6 x 粒の数）。
         std::optional<ParticleBlendMode> particle_blend;
+
+        static constexpr uint32_t NO_UI_CANVAS = UINT32_MAX;
+        // Canvas の Sort Order。小さいほど先に描く。メッシュと粒は 0。
+        int32_t sorting_order = 0;
+        // UiRenderer::DrawWorldCanvas に渡す Canvas の番号。メッシュと粒は NO_UI_CANVAS。
+        // 値があれば、draw は使わない。
+        uint32_t ui_canvas = NO_UI_CANVAS;
     };
 
     // DeferredRenderer が持ち、パスの execute が、ポインタで読む（execute のキャプチャを PassFunction
@@ -180,6 +188,8 @@ namespace SDEngine::RenderPipeline
 
         // 粒のパイプラインの持ち主（DeferredRenderer が持つ）。
         ParticleRenderer* particle_renderer = nullptr;
+        // World Space の UI を描くもの（DeferredRenderer が持つ）。
+        UiRenderer* ui_renderer = nullptr;
 
         std::vector<DeferredDrawItem> draws;
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。

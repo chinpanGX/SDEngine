@@ -39,6 +39,10 @@ namespace SDEngine::RenderPipeline
         Float2 x_axis{1.0f, 0.0f};
         Float2 y_axis{0.0f, 1.0f};
         Float2 origin;
+        // Canvas の面からの奥行き。p.x * to_depth.x + p.y * to_depth.y + to_depth.z。
+        // World Space の UI だけが使う（傾けた要素と Z のある要素を、3D 空間の正しい位置に出すため）。
+        // 画面の UI では 0 のままにする。
+        Float3 to_depth;
     };
 
     // 項目を切り取る、軸に平行な四角。描く大きさの px（左上が原点、Y が下）。to_pixel は掛けない。
@@ -100,15 +104,37 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] bool operator==(const UiDrawItem&) const = default;
     };
 
-    // 1 つのビューに重ねる UI。持ち主は呼ぶ側で、グラフの実行の終わりまで変えない。
+    // World Space の Canvas 1 枚。3D 空間の半透明の物と一緒に並べて描く。
+    struct UiWorldCanvasItem
+    {
+        // Canvas の px（左上が原点、Y が下）と奥行きからワールドへ。行ベクトル。
+        Matrix4x4 pixel_to_world;
+        // 四角の中心のワールド座標。カメラからの距離で並べるために使う。
+        Float3 center;
+        int32_t sorting_order = 0;
+        // UiDrawList::world_order の中の範囲。
+        uint32_t first = 0;
+        uint32_t count = 0;
+    };
+
+    // 1 つのビューの UI。持ち主は呼ぶ側で、グラフの実行の終わりまで変えない。
     struct UiDrawList
     {
-        // 並びの順は決めない。描く順は、order だけで決まる。
+        // 画面に重ねる UI。並びの順は決めない。描く順は、order だけで決まる。
         std::vector<UiImageItem> images;
         std::vector<UiTextItem> texts;
         // 描く順（奥から手前）。images と texts は、ここから指されたものだけを描く。
         std::vector<UiDrawItem> order;
 
+        // World Space の UI。形は上の 3 つと同じで、to_pixel は Canvas の px（倍率 1）へ移す。
+        // world_order は world_images と world_texts を指し、world_canvases が Canvas ごとの範囲を持つ。
+        std::vector<UiImageItem> world_images;
+        std::vector<UiTextItem> world_texts;
+        std::vector<UiDrawItem> world_order;
+        std::vector<UiWorldCanvasItem> world_canvases;
+
+        // 画面に重ねる UI が無いか。World Space の UI は見ない（World Space の Canvas だけのシーンで、
+        // Main Camera が無いときの表示を、UI だけの画面に変えないため）。
         [[nodiscard]] bool IsEmpty() const noexcept
         {
             return this->order.empty();
@@ -120,6 +146,10 @@ namespace SDEngine::RenderPipeline
             this->images.clear();
             this->texts.clear();
             this->order.clear();
+            this->world_images.clear();
+            this->world_texts.clear();
+            this->world_order.clear();
+            this->world_canvases.clear();
         }
     };
 }
