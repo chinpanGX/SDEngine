@@ -43,13 +43,17 @@ namespace SDEngine
     // 入力 1 件が持つ文字（UTF-8）。空のときは、作っても写してもヒープを確保しない。
     // std::string を直接持たせない。MSVC の Debug では、空の std::string も作るたびにヒープを確保する。
     // そのため、文字の無い入力（マウスの移動など）を毎フレーム作るだけで、確保が起きる。
+    // std::optional<std::string> にしない。空の文字列を入れたときも「無い」の 1 つにそろえ、読む側が std::string
+    // と同じ書き方で読めるようにする。
     class InputText
     {
       public:
         InputText() = default;
 
         // explicit にしない。文字列をそのまま代入できるようにする。
-        template <std::convertible_to<std::string_view> T> InputText(const T& value_)
+        template <typename T>
+            requires std::convertible_to<const T&, std::string_view>
+        InputText(const T& value_)
         {
             const std::string_view view = value_;
             if (!view.empty())
