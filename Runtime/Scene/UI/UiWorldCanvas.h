@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <optional>
 
 #include <DirectXMath.h>
 
 #include "Core/Reflection/ValueTypes.h"
+#include "Scene/Entity.h"
 #include "Scene/UI/UiLayoutResult.h"
 
 namespace SDEngine::Scene
@@ -26,10 +28,19 @@ namespace SDEngine::Scene
         Vector3 center;
     };
 
+    // 要素の局所の点（原点は Pivot、UI の単位）のワールド座標。
+    // canvas_to_world は、layout の属する根の Canvas の UiWorldCanvas の値。
+    [[nodiscard]] Vector3 UiLocalToWorld(const UiLayoutResult& layout, const DirectX::XMFLOAT4X4& canvas_to_world,
+                                         Vector2 local) noexcept;
+
     // 要素の四角の四隅のワールド座標。左下、左上、右上、右下の順。
     // canvas_to_world は、layout の属する根の Canvas の UiWorldCanvas の値。
     [[nodiscard]] std::array<Vector3, 4> ComputeUiWorldCorners(const UiLayoutResult& layout,
                                                                const DirectX::XMFLOAT4X4& canvas_to_world) noexcept;
+
+    // layout の属する根の Canvas（UiLayoutResult::canvas）が UiWorldCanvas を持てば、その Canvas。
+    // 画面の UI と、根が見つからないときは空。
+    [[nodiscard]] std::optional<Entity> FindWorldCanvas(Scene& scene, const UiLayoutResult& layout);
 
     // layout の属する根の Canvas（UiLayoutResult::canvas）が UiWorldCanvas を持つか。根が見つからなければ偽。
     // 真の要素の UiLayoutResult::world は画面の点への行列ではないので、画面の UI として調べてはいけない。

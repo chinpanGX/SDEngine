@@ -84,12 +84,8 @@ namespace SDEngine::EditorLink
 
     CanvasToWorld FindCanvasToWorld(Scene::Scene& scene, const Scene::UiLayoutResult& layout)
     {
-        const auto root = scene.FindEntity(layout.canvas);
-        if (!root || !root->Has<Scene::UiWorldCanvas>())
-        {
-            return std::nullopt;
-        }
-        return root->Read<Scene::UiWorldCanvas>().canvas_to_world;
+        const std::optional<Scene::Entity> root = Scene::FindWorldCanvas(scene, layout);
+        return root ? CanvasToWorld(root->Read<Scene::UiWorldCanvas>().canvas_to_world) : std::nullopt;
     }
 
     std::optional<Float2> ScreenToUiLocal(const Scene::UiLayoutResult& layout, const CanvasToWorld& canvas_to_world,
@@ -119,10 +115,7 @@ namespace SDEngine::EditorLink
             const Float2 point = LocalToCanvas(layout, local);
             return {point.x, point.y, 0.0f};
         }
-        DirectX::XMFLOAT3 world;
-        DirectX::XMStoreFloat3(&world,
-                               DirectX::XMVector3TransformCoord(DirectX::XMVectorSet(local.x, local.y, 0.0f, 1.0f),
-                                                                LocalToWorldMatrix(layout, *canvas_to_world)));
+        const Vector3 world = Scene::UiLocalToWorld(layout, *canvas_to_world, Vector2{local.x, local.y});
         return {world.x, world.y, world.z};
     }
 

@@ -11,22 +11,32 @@ namespace SDEngine::Scene
     // 保存と digest の対象外。
     SDENGINE_RUNTIME_ONLY_COMPONENT(UiWorldCanvas, ClassId::Script)
 
+    Vector3 UiLocalToWorld(const UiLayoutResult& layout, const DirectX::XMFLOAT4X4& canvas_to_world,
+                           Vector2 local) noexcept
+    {
+        const DirectX::XMFLOAT4X4 matrix = MultiplyMatrices(layout.world, canvas_to_world);
+        return {local.x * matrix._11 + local.y * matrix._21 + matrix._41,
+                local.x * matrix._12 + local.y * matrix._22 + matrix._42,
+                local.x * matrix._13 + local.y * matrix._23 + matrix._43};
+    }
+
     std::array<Vector3, 4> ComputeUiWorldCorners(const UiLayoutResult& layout,
                                                  const DirectX::XMFLOAT4X4& canvas_to_world) noexcept
     {
-        const DirectX::XMFLOAT4X4 matrix = MultiplyMatrices(layout.world, canvas_to_world);
-        const auto move = [&matrix](float x, float y) {
-            return Vector3{x * matrix._11 + y * matrix._21 + matrix._41, x * matrix._12 + y * matrix._22 + matrix._42,
-                           x * matrix._13 + y * matrix._23 + matrix._43};
-        };
         const Vector2 min = layout.rect.min;
         const Vector2 max{min.x + layout.rect.size.x, min.y + layout.rect.size.y};
-        return {move(min.x, min.y), move(min.x, max.y), move(max.x, max.y), move(max.x, min.y)};
+        return {UiLocalToWorld(layout, canvas_to_world, min), UiLocalToWorld(layout, canvas_to_world, {min.x, max.y}),
+                UiLocalToWorld(layout, canvas_to_world, max), UiLocalToWorld(layout, canvas_to_world, {max.x, min.y})};
+    }
+
+    std::optional<Entity> FindWorldCanvas(Scene& scene, const UiLayoutResult& layout)
+    {
+        const std::optional<Entity> canvas = scene.FindEntity(layout.canvas);
+        return canvas && canvas->Has<UiWorldCanvas>() ? canvas : std::nullopt;
     }
 
     bool IsWorldSpaceUi(Scene& scene, const UiLayoutResult& layout)
     {
-        const std::optional<Entity> canvas = scene.FindEntity(layout.canvas);
-        return canvas && canvas->Has<UiWorldCanvas>();
+        return FindWorldCanvas(scene, layout).has_value();
     }
 }

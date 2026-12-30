@@ -46,13 +46,6 @@ namespace SDEngine::Scene
             return false;
         }
 
-        // layout の属する根の Canvas が World Space なら、その Canvas。
-        [[nodiscard]] std::optional<Entity> FindWorldCanvas(Scene& scene, const UiLayoutResult& layout)
-        {
-            const std::optional<Entity> canvas = scene.FindEntity(layout.canvas);
-            return canvas && canvas->Has<UiWorldCanvas>() ? canvas : std::nullopt;
-        }
-
         // 画面の UI だけの換算。
         [[nodiscard]] std::optional<Vector2> OverlayScreenToLocal(const UiLayoutResult& layout, Vector2 screen_point,
                                                                   UiScreenSize screen) noexcept
@@ -217,11 +210,7 @@ namespace SDEngine::Scene
         {
             return CanvasToScreen(LocalToCanvas(layout, local), scene.GetUiScreenSize(), layout.scale_factor);
         }
-        const DirectX::XMFLOAT4X4 matrix =
-            MultiplyMatrices(layout.world, canvas->Read<UiWorldCanvas>().canvas_to_world);
-        return WorldToScreen(scene, {local.x * matrix._11 + local.y * matrix._21 + matrix._41,
-                                     local.x * matrix._12 + local.y * matrix._22 + matrix._42,
-                                     local.x * matrix._13 + local.y * matrix._23 + matrix._43});
+        return WorldToScreen(scene, UiLocalToWorld(layout, canvas->Read<UiWorldCanvas>().canvas_to_world, local));
     }
 
     bool Contains(const UiRect& rect, Vector2 local) noexcept
