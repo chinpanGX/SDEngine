@@ -116,11 +116,8 @@ namespace SDEngine::RenderPipeline
         DeferredPassData& d = this->data;
         PrepareLensTextures(stack, materials, *this->active_post, this->render_counter);
         this->active_post->delta_seconds = scene.delta_seconds;
-        // 背景の色は、露出とトーンマップ（Uber）のあとの Final が塗る。
-        this->active_post->fill_background = d.fill_background;
-        this->active_post->background_color[0] = d.background_color.x;
-        this->active_post->background_color[1] = d.background_color.y;
-        this->active_post->background_color[2] = d.background_color.z;
+        // 間接拡散だけの測定（4）は Sky のパスを足さないので、背景は塗られていない。
+        this->active_post->fill_background = d.fill_background && d.lighting_debug != 4u;
         this->active_post->background_depth = d.targets.depth;
         this->active_post->taa_inputs.motion_vectors = d.targets.motion_vectors;
         this->active_post->taa_inputs.depth = d.targets.depth;

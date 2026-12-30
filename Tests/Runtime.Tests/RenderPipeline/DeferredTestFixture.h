@@ -342,7 +342,7 @@ namespace SDEngine::Tests
             RenderPipeline::ExposureSettings settings;
             settings.metering_mode = metering_mode;
             (*state)->RecordHistogram(commands, **root, uploaded->GetSrvIndex(), texture_width, texture_height,
-                                      settings);
+                                      settings, std::nullopt);
             (*state)->RecordCopyToReadback(commands, **readback);
             REQUIRE(this->frames->EndFrame().has_value());
             REQUIRE(this->frames->WaitIdle().has_value());

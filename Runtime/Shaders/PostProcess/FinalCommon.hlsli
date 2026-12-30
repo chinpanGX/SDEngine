@@ -4,7 +4,6 @@
 //   3 Film Grain のテクスチャの SRV  4 強さ（0 なら掛けない）  5 応答  6-7 テクスチャの UV の起点（フレームごと）
 //   8-9 出力に書く範囲の左上（画素）  10-11 出力の 1 画素あたりの入力の画素の数（1 なら等倍）
 //   12 Paper White（nit）  13 Min Nits  14 Max Nits（12-14 は HDR 出力のときだけ使う）
-//   15 深度の SRV  16 背景の色を塗るか（0 か 1）  17-19 背景の色（リニア RGB）
 //
 // HDR 出力（HDR10 と scRGB）は、入力の 1.0 を Paper White の nit にし、Min / Max Nits で切ってから
 // 符号化する。SDR のように 0 〜 1 に切らない。
@@ -37,11 +36,6 @@ cbuffer FinalConstants : register(b0)
     float paper_white;
     float min_nits;
     float max_nits;
-    uint background_depth_index;
-    uint fill_background;
-    float background_color_r;
-    float background_color_g;
-    float background_color_b;
 };
 
 float4 VSMain(uint id : SV_VertexID) : SV_Position

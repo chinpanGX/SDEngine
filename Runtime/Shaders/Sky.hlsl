@@ -1,11 +1,13 @@
 // 空のパス。Deferred Lighting のあと、Transparent の前に、深度 0（Reverse-Z で何も描かれていない）の画素へ
 // Sky-View LUT を引いた放射輝度と、太陽円盤（見かけの直径 0.53 度）を Scene Color へ書く。それ以外の画素は書かない。
+// カメラの背景の色を塗るときは、空の代わりにその色を書く。半透明の段の前なので、半透明の物が背景の上に重なる。
 // LUT の式は AtmosphereCommon.hlsli にある（Hillaire 2020 "A Scalable and Production Ready Sky and Atmosphere
 // Rendering Technique"）。このファイルの中身（視線の向きの求め方、太陽円盤）は、自前の設計（出典のコードは無い）。
 // 太陽円盤の放射輝度は、太陽の照度を円盤の立体角で割った値にする。円盤を積分すると、ライトの照度に戻るため。
 //
 // ルート定数: 0 リングの番号  1 フレームの定数のオフセット  2 深度の SRV の番号  3 大気パラメータの SRV の番号
-//             4 Sky-View の UAV の番号  5 Transmittance の UAV の番号
+//             4 Sky-View の UAV の番号  5 Transmittance の UAV の番号  6 背景の色を塗るか（0 か 1）
+//             7-9 背景の色（リニア RGB）
 #include "AtmosphereCommon.hlsli"
 #include "Exposure.hlsli"
 
@@ -17,6 +19,10 @@ cbuffer SkyConstants : register(b0)
     uint params_index;
     uint sky_view_index;
     uint transmittance_index;
+    uint fill_background;
+    float background_color_r;
+    float background_color_g;
+    float background_color_b;
 };
 
 static const uint FRAME_INVERSE_VIEW_PROJ = 128;
@@ -37,6 +43,11 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
     if (depth_texture.Load(int3(int2(position.xy), 0)) > 0.0)
     {
         discard;
+    }
+    if (fill_background != 0)
+    {
+        // Scene Color は露出を掛けた値を持つ。掛けずに書くと、表示の明るさが露出で変わらない。
+        return float4(background_color_r, background_color_g, background_color_b, 1.0);
     }
     ByteAddressBuffer ring = ResourceDescriptorHeap[frame_ring_index];
     const float4x4 inverse_view_projection = float4x4(

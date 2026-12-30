@@ -4,9 +4,6 @@
 //
 // ルート定数と、出力の符号化は FinalCommon.hlsli（FXAA のパスと共有する）。
 //
-// D-EDT-39: カメラの背景の色を塗るときは、何も描かれていない画素（深度 0。Reverse-Z）を、その色で置き換える。
-// 露出とトーンマップ（Uber）のあとなので、どちらも通らない。Film Grain も掛けない。
-//
 // FR-GV-01: Game View は、Res の大きさで描いた絵を、パネルの中の範囲に伸縮して書く。
 //
 // FXAA のときは、このパスが中間のテクスチャ（Rgba16Float）に書き、FinalFxaa.hlsl が FXAA を掛けて符号化する。
@@ -50,25 +47,6 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
         const float darkness = 1.0f - sqrt(luminance);
         const float response = lerp(1.0f, darkness, grain_response);
         color += color * grain * grain_intensity * response;
-    }
-    if (fill_background != 0)
-    {
-        // shortcut: 深度を書かない透明の物体、Bloom のにじみ、レンズの歪みは、背景の画素では上書きされて見えない、
-        // 問題になったら、背景を透明のパスの前に Scene Color へ書いて、露出とトーンマップの逆変換を掛ける形に直す。
-        Texture2D<float> depth_texture = ResourceDescriptorHeap[background_depth_index];
-        // アップスケール中（FR-RND-08）は深度が内部解像度なので、画素の位置を深度の大きさに合わせる。等倍なら同じ位置。
-        uint depth_width, depth_height, color_width, color_height;
-        depth_texture.GetDimensions(depth_width, depth_height);
-        input.GetDimensions(color_width, color_height);
-        float2 depth_source = source;
-        if (depth_width != color_width || depth_height != color_height)
-        {
-            depth_source = source * float2(depth_width, depth_height) / float2(color_width, color_height);
-        }
-        if (depth_texture.Load(int3(int2(depth_source), 0)) <= 0.0f)
-        {
-            color = float3(background_color_r, background_color_g, background_color_b);
-        }
     }
     if (output_encoding == OUTPUT_ENCODING_LINEAR_HDR)
     {

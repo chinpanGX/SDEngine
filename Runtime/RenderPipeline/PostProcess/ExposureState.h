@@ -109,10 +109,13 @@ namespace SDEngine::RenderPipeline
         // バッファを照明が SRV で読める状態にする（フレームの最初に 1 回）。
         void RecordPrepare(RenderHardwareInterface::CommandList& commands);
         // Scene Color の輝度を 128 ビンに数える（ヒストグラムの度数をバッファに足す）。
+        // background_depth_srv に値があれば、その深度が 0 の画素（カメラの背景の色で塗った画素）を数えない。
+        // 深度は Scene Color と同じ大きさにする。
         void RecordHistogram(RenderHardwareInterface::CommandList& commands,
                              const RenderHardwareInterface::RootSignature& root,
                              RenderHardwareInterface::DescriptorIndex scene_color_srv, uint32_t width, uint32_t height,
-                             const ExposureSettings& settings);
+                             const ExposureSettings& settings,
+                             std::optional<RenderHardwareInterface::DescriptorIndex> background_depth_srv);
         // 露出を決めて、バッファに書く。ヒストグラムは 0 に戻す。
         void RecordAdapt(RenderHardwareInterface::CommandList& commands,
                          const RenderHardwareInterface::RootSignature& root, const ExposureSettings& settings);
@@ -152,10 +155,12 @@ namespace SDEngine::RenderPipeline
                                 const RenderHardwareInterface::RootSignature& root);
 
     // ヒストグラム（Automatic のときだけ）と適応のパスを足す。Uber の前。
+    // background_depth が有効なら、その深度が 0 の画素を数えない。背景の色を塗らないフレームは、無効のハンドルを渡す。
     void AddExposurePasses(RenderGraph::RenderGraph& graph, ExposureState& exposure,
                            RenderHardwareInterface::DescriptorHeap& heap,
                            const RenderHardwareInterface::RootSignature& root, const ExposureSettings& settings,
-                           uint32_t width, uint32_t height, RenderGraph::TextureHandle scene_color);
+                           uint32_t width, uint32_t height, RenderGraph::TextureHandle scene_color,
+                           RenderGraph::TextureHandle background_depth);
 
     // 適応のあとに現在の EV を読み戻すパス。読めたフレームだけ ev100 に書く（デバッグの表示用）。
     void AddExposureEvReadbackPass(RenderGraph::RenderGraph& graph, ExposureState& exposure, float& ev100);

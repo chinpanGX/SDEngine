@@ -201,8 +201,8 @@ namespace SDEngine::RenderPipeline
         bool dither = false; // 描くカメラの Dithering
         // カメラの EV100（Render ごとに絞り・シャッター速度・ISO から求める）。露出の入力。
         float camera_ev100 = 0.0f;
-        // 背景の色。fill_background が true なら、Final のパスが、何も描かれていない画素（深度 0）を
-        // background_color（リニア RGB。露出とトーンマップを通さない）で塗る。Render ごとに決める。
+        // 背景の色。fill_background が true なら、Sky のパスが、何も描かれていない画素（深度 0）を
+        // background_color（リニア RGB。露出は掛けない。ポストプロセスは掛かる）で塗る。Render ごとに決める。
         bool fill_background = false;
         Float3 background_color = {0, 0, 0};
         // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割、3

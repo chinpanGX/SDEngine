@@ -64,13 +64,23 @@ cbuffer AdaptConstants : register(b0)
             }
             target = weight > 0.0f ? weighted_ev / weight : fallback_ev;
         }
-        target = clamp(target, limit_min, limit_max) - compensation;
-        ev = target;
-        display_target = target;
-        if (initialized && adaptation_mode == 1)
+        if (total <= 0.0f && initialized)
         {
-            const float speed = target > previous_ev ? speed_dark_to_light : speed_light_to_dark;
-            ev = previous_ev + (target - previous_ev) * (1.0f - exp(-delta_seconds * speed));
+            // 数える画素が無い（全部の画素が背景の色）。previous_ev は Compensation を引いたあとの値なので、
+            // もう一度 Limit と Compensation を通すと、毎フレーム EV が動く。前の EV をそのまま保つ。
+            ev = previous_ev;
+            display_target = previous_ev;
+        }
+        else
+        {
+            target = clamp(target, limit_min, limit_max) - compensation;
+            ev = target;
+            display_target = target;
+            if (initialized && adaptation_mode == 1)
+            {
+                const float speed = target > previous_ev ? speed_dark_to_light : speed_light_to_dark;
+                ev = previous_ev + (target - previous_ev) * (1.0f - exp(-delta_seconds * speed));
+            }
         }
         // 次のフレームのために、ヒストグラムを 0 に戻す。0 に戻す前に、表示用の領域へ写す（ヒストグラムの表示が読む）。
         for (uint k = 0; k < EXPOSURE_HISTOGRAM_BIN_COUNT; ++k)

@@ -85,7 +85,8 @@ namespace SDEngine::TestScenes
     // 露出のバッファと最後のフレームの Scene Color（Rgba16Float）から、自動露出の報告を作る。
     // 度数は Shaders/PostProcess/ExposureHistogram.hlsl
     // と同じ式で数える（掛けてあった露出係数で割って放射輝度に戻す）。 バイト数が足りないときは、is_valid
-    // が偽のまま返す。
+    // が偽のまま返す。深度を読まないので、カメラの背景の色で塗った画素も数える。背景の色を塗るシーンでは、
+    // GPU の度数と合わない。
     ExposureReport MakeExposureReport(const std::vector<uint8_t>& state, const std::vector<uint8_t>& color,
                                       uint32_t width, uint32_t height, const RenderPipeline::ExposureSettings& settings)
     {

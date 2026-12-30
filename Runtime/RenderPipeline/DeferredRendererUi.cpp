@@ -46,14 +46,13 @@ namespace SDEngine::RenderPipeline
         const VolumeStack& stack = volume_stack != nullptr ? *volume_stack : *this->default_volume;
         s->width = view.IsUpscaling() ? view.output_width : view.width;
         s->height = view.IsUpscaling() ? view.output_height : view.height;
-        // 前に同じ state でカメラのあるフレームを描いていても、Film Grain、ディザ、背景の塗りを残さない。
+        // 前に同じ state でカメラのあるフレームを描いていても、Film Grain、ディザを残さない。
         // ディザはカメラの設定なので、カメラが無ければ掛けない。
         s->final_constants = {};
         FillOutputConstants(stack, s->final_constants);
         s->grain_index = 0;
         s->dither = false;
         s->fxaa = false;
-        s->fill_background = false;
 
         graph.AddPass(
             "UI Clear",

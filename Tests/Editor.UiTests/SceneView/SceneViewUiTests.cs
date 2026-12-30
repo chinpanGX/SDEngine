@@ -33,7 +33,7 @@ public sealed class SceneViewUiTests
         Assert.InRange(Math.Abs(childRect.Bottom - (panel.Bottom - frame)), 0, 1);
         Assert.True(childRect.Width > 100 && childRect.Height > 100, $"子ウィンドウが小さすぎる: {childRect}");
 
-        // ランタイムの絵が Scene View に出ている証拠。クリアの色（0.25, 0.5, 0.75 → 64, 128, 191）の画素が、子ウィンドウの右下の隅（左上は Stats 窓、ギズモが重なる）にある。
+        // ランタイムの絵が Scene View に出ている証拠。背景の色（sRGB で 64, 128, 191）に既定のトーンマップ（PBR Neutral）が掛かった色（36, 119, 186）の画素が、子ウィンドウの右下の隅（左上は Stats 窓、ギズモが重なる）にある。
         // 画面全体も、画像として残す（Build/TestResults/scene-view.png）。
         var corner = FlaUI.Core.Capturing.Capture.Rectangle(new System.Drawing.Rectangle(childRect.Right - 12, childRect.Bottom - 12, 8, 8));
         var pixel = corner.Bitmap.GetPixel(4, 4);
@@ -41,9 +41,9 @@ public sealed class SceneViewUiTests
         Directory.CreateDirectory(directory);
         FlaUI.Core.Capturing.Capture.Rectangle(new System.Drawing.Rectangle(panel.Left, panel.Top, panel.Width, panel.Height))
             .ToFile(Path.Combine(directory, "scene-view.png"));
-        Assert.InRange(pixel.R, 56, 72);
-        Assert.InRange(pixel.G, 120, 136);
-        Assert.InRange(pixel.B, 183, 199);
+        Assert.InRange(pixel.R, 28, 44);
+        Assert.InRange(pixel.G, 111, 127);
+        Assert.InRange(pixel.B, 178, 194);
         app.CloseNormally();
     }
 

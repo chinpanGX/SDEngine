@@ -170,9 +170,10 @@ namespace SDEngine::RenderPipeline
                              ? ComputeEv100(scene.camera->aperture, scene.camera->shutter_speed, scene.camera->iso)
                              : ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO);
         d.dither = scene.camera && scene.camera->dithering;
-        // 背景の色。値があれば、Final のパスが、何も描かれていない画素をこの色で塗る。
+        // 背景の色。値があれば、Sky のパスが、何も描かれていない画素をこの色で塗る。
+        // 反射プローブの撮影は、同じカメラの設定で呼ばれる。塗るとプローブに背景の色が写るので、塗らない。
         const std::optional<Float3> background = ResolveBackgroundColor(scene);
-        d.fill_background = background.has_value();
+        d.fill_background = background.has_value() && !view.skip_exposure_and_post;
         d.background_color = background.value_or(Float3{0, 0, 0});
         this->skinning->Prepare(scene, models);
         const VolumeStack& screen_space_stack = volume_stack != nullptr ? *volume_stack : *default_volume;

@@ -3,6 +3,7 @@
 #include "RenderPipeline/Passes/SkyPass.h"
 
 #include <array>
+#include <bit>
 #include <cstring>
 #include <string_view>
 #include <tuple>
@@ -97,7 +98,11 @@ namespace SDEngine::RenderPipeline
                     depth.GetSrvIndex(),
                     d.atmosphere_buffer->GetSrvIndex(),
                     d.atmosphere_luts->GetSkyView().GetUavIndex(),
-                    d.atmosphere_luts->GetTransmittance().GetUavIndex()};
+                    d.atmosphere_luts->GetTransmittance().GetUavIndex(),
+                    d.fill_background ? 1u : 0u,
+                    std::bit_cast<uint32_t>(d.background_color.x),
+                    std::bit_cast<uint32_t>(d.background_color.y),
+                    std::bit_cast<uint32_t>(d.background_color.z)};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });
