@@ -38,6 +38,7 @@ namespace SDEngine::RenderPipeline
     class AtmosphereLuts;
     class ClusteredLightCuller;
     class ParticleRenderer;
+    class UiRenderer;
     class SurfaceCache;
     struct SurfaceCacheGraphResources;
 
@@ -98,6 +99,13 @@ namespace SDEngine::RenderPipeline
         bool depth_write = false;
         // 値があれば、粒の部品（draw.object_offset は部品の定数の場所、draw.index_count は 6 x 粒の数）。
         std::optional<ParticleBlendMode> particle_blend;
+
+        static constexpr uint32_t NO_UI_CANVAS = UINT32_MAX;
+        // Canvas の Sort Order。小さいほど先に描く。メッシュと粒は 0。
+        int32_t sorting_order = 0;
+        // UiRenderer::DrawWorldCanvas に渡す Canvas の番号。メッシュと粒は NO_UI_CANVAS。
+        // 値があれば、draw は使わない。
+        uint32_t ui_canvas = NO_UI_CANVAS;
     };
 
     // DeferredRenderer が持ち、パスの execute が、ポインタで読む（execute のキャプチャを PassFunction
@@ -180,6 +188,8 @@ namespace SDEngine::RenderPipeline
 
         // 粒のパイプラインの持ち主（DeferredRenderer が持つ）。
         ParticleRenderer* particle_renderer = nullptr;
+        // World Space の UI を描くもの（DeferredRenderer が持つ）。
+        UiRenderer* ui_renderer = nullptr;
 
         std::vector<DeferredDrawItem> draws;
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。
@@ -201,8 +211,8 @@ namespace SDEngine::RenderPipeline
         bool dither = false; // 描くカメラの Dithering
         // カメラの EV100（Render ごとに絞り・シャッター速度・ISO から求める）。露出の入力。
         float camera_ev100 = 0.0f;
-        // 背景の色。fill_background が true なら、Final のパスが、何も描かれていない画素（深度 0）を
-        // background_color（リニア RGB。露出とトーンマップを通さない）で塗る。Render ごとに決める。
+        // 背景の色。fill_background が true なら、Sky のパスが、何も描かれていない画素（深度 0）を
+        // background_color（リニア RGB。露出は掛けない。ポストプロセスは掛かる）で塗る。Render ごとに決める。
         bool fill_background = false;
         Float3 background_color = {0, 0, 0};
         // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割、3

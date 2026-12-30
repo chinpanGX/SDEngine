@@ -23,6 +23,7 @@ public sealed class UiRectDragIntegrationTests
     private static readonly TimeSpan s_connectedWithin = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(20);
     private static readonly EntityId s_image = EntityId.Parse("35900000000000000000000000000012");
+    private static readonly EntityId s_canvas = EntityId.Parse("35900000000000000000000000000011");
 
     // Image の中で、つまみと枠から離れた画素。
     private static readonly (int X, int Y) s_insideImage = (450, 420);
@@ -37,6 +38,7 @@ public sealed class UiRectDragIntegrationTests
         private readonly RuntimeConnectionManager _manager =
             RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", "--test-mode"]);
         private readonly SyncSession _session;
+        private readonly SchemaDocument _schema;
 
         public SceneDocument Scene { get; } = new();
         public RuntimeQueryClient Client { get; }
@@ -45,7 +47,7 @@ public sealed class UiRectDragIntegrationTests
 
         public Rig()
         {
-            var schema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(
+            var schema = _schema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(
                 BuildOutput.RepositoryRoot, "Editor", "Editor.Core", "Protocol", "schema.json")));
             Scene.ReplaceAll(SceneYaml.Read(File.ReadAllText(Path.Combine(
                 BuildOutput.RepositoryRoot, "Tests", "Scenes", "ui_rect_drag.scene")), schema));
@@ -53,6 +55,45 @@ public sealed class UiRectDragIntegrationTests
             _manager.AttachSync(_session);
             Client = new RuntimeQueryClient(_manager.Channel);
             Gizmo = new GizmoSession(Scene, Stack, _session);
+        }
+
+        // Canvas を、画面の UI の板と同じ所に出る World Space の Canvas にする。StartAsync の前に呼ぶ。
+        // つまみと画素の位置は、画面の UI のときと同じになる。履歴には積まない。
+        public void MakeCanvasWorldSpace()
+        {
+            Scene.AddComponent(s_canvas, ComponentData.CreateDefault(_schema, RectTransformView.TypeName));
+            Scene.SetFields(s_canvas, "Canvas", [("renderMode", JsonValue.Create("WorldSpace"))]);
+            Scene.SetFields(s_canvas, RectTransformView.TypeName,
+            [
+                (RectTransformView.SizeDeltaField, JsonNode.Parse("[800,800]")),
+                (RectTransformView.PivotField, JsonNode.Parse("[0.5,0.5]")),
+            ]);
+            Scene.SetFields(s_canvas, "Transform", [("localPosition", JsonNode.Parse("[400,400,0]"))]);
+        }
+
+        public void SetRenderMode(DrawMode draw, DebugViewMode debug) =>
+            Client.Send(EnvelopeKind.Command, SetViewOptions.MessageType, new SetViewOptions
+            {
+                RenderMode = new RenderMode { DrawMode = draw, DebugViewMode = debug },
+            });
+
+        // 枠とつまみを入れずに撮った絵の、Image の中の画素 (350, 380) の色。
+        public async Task<(byte R, byte G, byte B)> CaptureImagePixelAsync()
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"sd_ui_world_pick_{Guid.NewGuid():N}.png");
+            try
+            {
+                var result = await Client.AskAsync<CaptureFrame, CaptureFrameResult>(
+                    CaptureFrame.MessageType,
+                    new CaptureFrame { ViewId = 0, Path = path, EditorOverlay = false, SettleFrames = 18 },
+                    s_wait);
+                Assert.True(result.Written, result.Error);
+                return Pixel(PngDiff.Decode(path), 350, 380);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
         }
 
         public async Task StartAsync()
@@ -271,6 +312,64 @@ public sealed class UiRectDragIntegrationTests
         }
 
         SetRenderMode(DrawMode.Shaded, DebugViewMode.None);
+        await rig.WaitForImagePickAsync();
+        await rig.AssertNoDebugLayerErrorsAsync();
+    }
+
+    // World Space の UI は、Scene View が描く表示（Shaded で、デバッグ表示なし）でだけ、描いて選ぶ。
+    // 選んである UI の枠とつまみは残り、ドラッグはできる。Main Camera の無いシーンでも描く。
+    [GpuDesktopFact]
+    public async Task WorldUi_IsPickedOnlyInShaded()
+    {
+        using var rig = new Rig();
+        rig.MakeCanvasWorldSpace();
+        await rig.StartAsync();
+
+        var shadedWithImage = await rig.CaptureImagePixelAsync();
+        rig.SetRenderMode(DrawMode.ShadedWireframe, DebugViewMode.None);
+        var wireframeWithImage = await rig.CaptureImagePixelAsync();
+
+        rig.SetRenderMode(DrawMode.Shaded, DebugViewMode.None);
+        rig.Scene.SetFields(s_image, "Image", [("enabled", JsonValue.Create(false))]);
+        var deadline = DateTime.UtcNow + s_wait;
+        while ((await rig.PickAtAsync()).Hit)
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Image を無効にしても PickAt が当たる");
+            await Task.Delay(100);
+        }
+        var shadedWithoutImage = await rig.CaptureImagePixelAsync();
+        rig.SetRenderMode(DrawMode.ShadedWireframe, DebugViewMode.None);
+        var wireframeWithoutImage = await rig.CaptureImagePixelAsync();
+
+        Assert.True(MaxDifference(shadedWithImage, shadedWithoutImage) > 8,
+            $"Shaded で World Space の UI が描かれていない: {shadedWithImage} / {shadedWithoutImage}");
+        Assert.True(MaxDifference(wireframeWithImage, wireframeWithoutImage) <= 8,
+            $"Shaded Wireframe で World Space の UI が描かれた: {wireframeWithImage} / {wireframeWithoutImage}");
+
+        rig.SetRenderMode(DrawMode.Shaded, DebugViewMode.None);
+        rig.Scene.SetFields(s_image, "Image", [("enabled", JsonValue.Create(true))]);
+        await rig.WaitForImagePickAsync();
+
+        foreach (var (draw, debug) in new[]
+        {
+            (DrawMode.Wireframe, DebugViewMode.None),
+            (DrawMode.ShadedWireframe, DebugViewMode.None),
+            (DrawMode.Shaded, DebugViewMode.Albedo),
+        })
+        {
+            rig.SetRenderMode(draw, debug);
+            var pick = await rig.PickAtAsync();
+            Assert.False(pick.Hit, $"{draw} / {debug} で World Space の UI が選ばれた: {pick.Guid}");
+
+            var begin = await rig.DragRightEdgeAsync();
+            Assert.Single(begin.Rects);
+            Assert.Empty(begin.Entities);
+            // 次の表示でも同じつまみを引けるように、四角を戻す。
+            rig.Stack.Undo();
+            Assert.Equal((200.0, 100.0), rig.Field(RectTransformView.SizeDeltaField));
+        }
+
+        rig.SetRenderMode(DrawMode.Shaded, DebugViewMode.None);
         await rig.WaitForImagePickAsync();
         await rig.AssertNoDebugLayerErrorsAsync();
     }

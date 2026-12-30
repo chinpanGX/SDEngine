@@ -153,6 +153,9 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     /// <summary>有効チェックを表すフィールドの名前（bool。Unity の Behaviour.enabled と同じ）。</summary>
     public const string EnabledFieldName = "enabled";
 
+    private const string CanvasScalerType = "CanvasScaler";
+    private const string UnusedScalerNotice = "World Space の Canvas では使いません";
+
     private readonly ComponentSchema _schema;
     private readonly ComponentData _data;
     private readonly ComponentEditContext? _context;
@@ -162,6 +165,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     private readonly Dictionary<string, FieldRowViewModel> _rowsByName = [];
     private readonly Uri? _helpUrl;
     private bool _isExpanded = true;
+    private bool _isUnusedScaler;
 
     /// <param name="allowCustomEditor">偽のとき、手書きの Inspector を探さない（手書きの Inspector が、中で型情報からの自動表示を使うとき）。</param>
     /// <param name="sink">編集を、シーンのコンポーネントでなく別の入れ物（Volume Profile）に書くとき。無ければシーンに書く。</param>
@@ -186,6 +190,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
             _fieldsByName[field.Name] = row;
         }
         Fields = fields;
+        _isUnusedScaler = IsUnusedScaler();
         HasEnabledToggle = _fieldsByName.TryGetValue(EnabledFieldName, out var enabled) && enabled.Schema.FieldType == "bool";
         // 手書きの Inspector（Transform など）があれば、その行を使う。無ければ、型情報から自動で作る。
         CustomEditor = allowCustomEditor ? CustomEditorFactory.TryCreate(schema.TypeName, data, context) : null;
@@ -396,11 +401,17 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     public bool IsAddedToPrefab => _context is { } context && context.Scene.Find(context.Entity) is { } entity
         && PrefabOverrides.IsAddedComponent(entity, TypeName);
 
+    /// <summary>
+    /// 見出しと行の間に出す注意の文。無ければ空。
+    /// World Space の Canvas は Canvas Scaler を使わないので、その Canvas Scaler で文を返す。
+    /// </summary>
+    public string Notice => _isUnusedScaler ? UnusedScalerNotice : "";
+
     /// <summary>行の編集を受け付けるか。履歴につないでいないときは常に可。つないでいるときは、データに値があるときだけ。</summary>
     internal bool CanEdit(FieldViewModel field)
     {
         // Volume のオーバーライドは、override のチェックが外れた行を編集できない。
-        return _sink is not null ? _sink.CanEdit && (!field.HasOverride || field.IsOverridden) : _context is null || field.IsStored;
+        return _sink is not null ? _sink.CanEdit && (!field.HasOverride || field.IsOverridden) : _context is null || (field.IsStored && !_isUnusedScaler);
     }
 
     internal FieldDragSession BeginFieldDrag(FieldViewModel field)
@@ -533,12 +544,36 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     private void OnSceneChanged(object? sender, SceneChangedEventArgs e)
     {
         var context = _context!;
+        UpdateUnusedScaler();
         if (!e.Changes.OfType<FieldsChanged>().Any(change => change.Id == context.Entity && change.TypeName == TypeName))
         {
             return;
         }
         NotifyDataReplaced();
         OnPropertyChanged(nameof(IsEnabled));
+    }
+
+    private bool IsUnusedScaler()
+    {
+        return TypeName == CanvasScalerType && _context is { } context && UiParentSize.IsWorldSpaceRoot(context.Scene, context.Entity);
+    }
+
+    // 使われるかは、自分の Canvas の Render Mode、自分と祖先の Canvas の増減、親の付け替えで変わる。
+    // きっかけを並べると落とすので、変更の種類を見ずに求め直す。
+    // 結果が同じなら知らせない。値も知らせない（入力の途中の文字を消さないため）。
+    private void UpdateUnusedScaler()
+    {
+        var isUnused = IsUnusedScaler();
+        if (isUnused == _isUnusedScaler)
+        {
+            return;
+        }
+        _isUnusedScaler = isUnused;
+        OnPropertyChanged(nameof(Notice));
+        foreach (var row in _rowsByName.Values)
+        {
+            row.NotifyIsEnabledChanged();
+        }
     }
 
     // 条件が比べるのは値そのもの。Volume のフィールドは、override ではなく value を比べる。

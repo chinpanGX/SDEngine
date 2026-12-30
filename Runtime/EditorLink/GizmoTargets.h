@@ -27,8 +27,11 @@ namespace SDEngine::EditorLink
         Matrix4x4 world;
         // 親のワールド行列の逆（根は単位）。ドラッグの開始に決める。
         Matrix4x4 parent_inverse;
-        // UI（配置を持つエンティティ）。world は板の上の行列で、ドラッグで位置を変えない。
+        // UI（配置を持つエンティティ）。world は UI の行列で、ドラッグで位置を変えない。
+        // 根の World Space の Canvas は、Transform がそのまま置き場所なので、UI にせず 3D の物として扱う。
         bool is_ui = false;
+        // World Space の Canvas の下の UI。world は Canvas の実際の位置の行列で、板の平面（z = 0）に寄せない。
+        bool is_world_ui = false;
         // ドラッグの開始のローカル Transform。
         Vector3 start_position;
         Quaternion start_rotation;
@@ -50,9 +53,13 @@ namespace SDEngine::EditorLink
         // ワールド行列。LocalToWorld が無ければ、Transform を親へたどって求める（システムが回る前）。
         [[nodiscard]] static Matrix4x4 GetWorld(Scene::Scene& scene, const Scene::Entity& entity, int32_t depth = 0);
         // Scene View の板の上の行列（左下が原点の px）。配置があれば、その行列に Canvas の倍率を掛ける。
+        // World Space の Canvas の下では、Canvas の実際の位置の行列も掛ける。
         // 無ければ、Transform を親へたどって、UI の配置と同じ積み方で求める。
         // LocalToWorld を使わないのは、UI の位置が Rect Transform から決まり、LocalToWorld に入らないため。
         [[nodiscard]] static Matrix4x4 GetUiWorld(Scene::Scene& scene, const Scene::Entity& entity, int32_t depth = 0);
+
+        // 根の World Space の Canvas か（自分が根の Canvas で、UiWorldCanvas を持つ）。
+        [[nodiscard]] static bool IsWorldRootCanvas(const Scene::Entity& entity);
 
         // 選択から、ドラッグの対象（ほかの選択の子孫でないもの）を集める。1 つも無ければ false。
         [[nodiscard]] bool CollectTargets(Scene::Scene& scene, std::span<const Guid> selection);

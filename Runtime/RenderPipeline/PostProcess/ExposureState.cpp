@@ -192,7 +192,8 @@ namespace SDEngine::RenderPipeline
 
     void ExposureState::RecordHistogram(Rhi::CommandList& commands, const Rhi::RootSignature& root,
                                         Rhi::DescriptorIndex scene_color_srv, uint32_t width, uint32_t height,
-                                        const ExposureSettings& settings)
+                                        const ExposureSettings& settings,
+                                        std::optional<Rhi::DescriptorIndex> background_depth_srv)
     {
         this->Transition(commands, Rhi::ResourceState::UnorderedAccess);
         Constants values = {};
@@ -203,6 +204,8 @@ namespace SDEngine::RenderPipeline
         values[4] = Bits(EXPOSURE_HISTOGRAM_EV_MIN);
         values[5] = Bits(EXPOSURE_HISTOGRAM_EV_MAX);
         values[6] = static_cast<uint32_t>(settings.metering_mode);
+        values[7] = background_depth_srv.value_or(0);
+        values[8] = background_depth_srv.has_value() ? 1u : 0u;
         commands.SetComputePipeline(root, *this->histogram_pipeline);
         commands.SetComputeRootConstants(values);
         commands.Dispatch((width + 15) / 16, (height + 15) / 16, 1);
@@ -312,7 +315,8 @@ namespace SDEngine::RenderPipeline
 
     void AddExposurePasses(RenderGraph::RenderGraph& graph, ExposureState& exposure, Rhi::DescriptorHeap& heap,
                            const Rhi::RootSignature& root, const ExposureSettings& settings, uint32_t width,
-                           uint32_t height, RenderGraph::TextureHandle scene_color)
+                           uint32_t height, RenderGraph::TextureHandle scene_color,
+                           RenderGraph::TextureHandle background_depth)
     {
         ExposureState* state = &exposure;
         Rhi::DescriptorHeap* heap_pointer = &heap;
@@ -322,14 +326,23 @@ namespace SDEngine::RenderPipeline
         {
             graph.AddPass(
                 "Exposure Histogram",
-                [scene_color](RenderGraph::RenderGraphBuilder& builder) {
+                [scene_color, background_depth](RenderGraph::RenderGraphBuilder& builder) {
                     builder.Read(scene_color, RenderGraph::Access::ComputeShaderRead);
+                    if (background_depth.IsValid())
+                    {
+                        builder.Read(background_depth, RenderGraph::Access::ComputeShaderRead);
+                    }
                     builder.AllowPassCulling(false);
                 },
-                [state, heap_pointer, root_pointer, scene_color](RenderGraph::RenderGraphContext& context) {
+                [state, heap_pointer, root_pointer, scene_color,
+                 background_depth](RenderGraph::RenderGraphContext& context) {
                     context.GetCommandList().SetDescriptorHeaps(*heap_pointer);
+                    const std::optional<Rhi::DescriptorIndex> background_depth_srv =
+                        background_depth.IsValid() ? std::optional(context.GetSrvIndex(background_depth))
+                                                   : std::nullopt;
                     state->RecordHistogram(context.GetCommandList(), *root_pointer, context.GetSrvIndex(scene_color),
-                                           state->GetWidth(), state->GetHeight(), state->GetSettings());
+                                           state->GetWidth(), state->GetHeight(), state->GetSettings(),
+                                           background_depth_srv);
                 });
         }
         graph.AddPass(

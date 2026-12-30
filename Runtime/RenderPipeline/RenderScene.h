@@ -109,6 +109,7 @@ namespace SDEngine::RenderPipeline
         bool is_main = false;
         // 背景。solid_background が true なら、空があっても background_color（リニア RGB）で塗る。
         // false（Skybox）なら、空が無いときだけ塗る。Scene::Camera から RenderExtractSystem が写す。
+        // 半透明の段の前に Scene Color へ書く。露出は掛けない。トーンマップなどのポストプロセスは掛かる。
         bool solid_background = false;
         Float3 background_color = {DEFAULT_CAMERA_BACKGROUND_R, DEFAULT_CAMERA_BACKGROUND_G,
                                    DEFAULT_CAMERA_BACKGROUND_B};

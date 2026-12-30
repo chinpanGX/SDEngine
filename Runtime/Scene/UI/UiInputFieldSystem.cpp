@@ -125,7 +125,7 @@ namespace SDEngine::Scene
                 return std::nullopt;
             }
             const UiLayoutResult& layout = text->Read<UiLayoutResult>();
-            const std::optional<Vector2> local = ScreenToLocal(layout, screen_position, scene.GetUiScreenSize());
+            const std::optional<Vector2> local = ScreenToLocal(scene, layout, screen_position);
             if (!local)
             {
                 return std::nullopt;

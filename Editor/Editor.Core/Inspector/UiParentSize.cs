@@ -14,9 +14,12 @@ public static class UiParentSize
     private const string CanvasType = "Canvas";
     private const string CanvasScalerType = "CanvasScaler";
     private const string ScaleWithScreenSize = "ScaleWithScreenSize";
+    private const string RenderModeField = "renderMode";
+    private const string WorldSpace = "WorldSpace";
 
     /// <summary>
     /// entity の親の四角の大きさ。根の Canvas は、画面の大きさ ÷ 倍率。途中の親は、根の Canvas から順に求める。
+    /// World Space の根の Canvas は、画面と Canvas Scaler を見ずに、Size Delta をそのまま大きさにする。
     /// 親が無い、または親が Rect Transform を持たないときは (0, 0)。
     /// </summary>
     public static Vector2 Compute(SceneDocument scene, EntityId entity, Vector2 screen)
@@ -41,6 +44,16 @@ public static class UiParentSize
         return true;
     }
 
+    /// <summary>
+    /// 根の Canvas で、Render Mode が World Space なら真。
+    /// Render Mode がデータに無い（古いシーン、古いランタイムの型情報）ときは、画面の UI として扱う。
+    /// </summary>
+    public static bool IsWorldSpaceRoot(SceneDocument scene, EntityId entity)
+    {
+        return IsRootCanvas(scene, entity)
+            && ReadString(scene.Find(entity)!.FindComponent(CanvasType)!, RenderModeField) == WorldSpace;
+    }
+
     private static Vector2 RectSize(SceneDocument scene, EntityId entity, Vector2 screen)
     {
         if (scene.Find(entity) is not { } data)
@@ -49,7 +62,11 @@ public static class UiParentSize
         }
         if (IsRootCanvas(scene, entity))
         {
-            return screen / CanvasScale(data, screen);
+            if (!IsWorldSpaceRoot(scene, entity))
+            {
+                return screen / CanvasScale(data, screen);
+            }
+            return data.FindComponent(RectTransformView.TypeName) is { } root ? new RectTransformView(root).Values.SizeDelta : Vector2.Zero;
         }
         if (data.FindComponent(RectTransformView.TypeName) is not { } rect)
         {

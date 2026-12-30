@@ -1,5 +1,5 @@
 // Final のあとの FXAA。Final.hlsl が中間のテクスチャに書いた色に FXAA を掛け、Final と同じ符号化をして出力へ書く。
-// ルート定数は Final と同じ（FinalConstants）。Film Grain と背景の色は Final で済んでいる。
+// ルート定数は Final と同じ（FinalConstants）。Film Grain は Final で済んでいる。
 #include "FinalCommon.hlsli"
 #include "Fxaa.hlsli"
 

@@ -167,7 +167,7 @@ namespace SDEngine::App
                        SDEngine::RenderHardwareInterface::FrameResources& frames,
                        const SDEngine::RenderPipeline::RenderScene& scene, uint64_t scene_id,
                        const SDEngine::RenderHardwareInterface::Texture& back_buffer, float pivot_distance,
-                       bool draw_icons)
+                       bool draw_icons, const SDEngine::RenderPipeline::UiDrawList* ui)
     {
         if (!picking.HasPending())
         {
@@ -193,7 +193,7 @@ namespace SDEngine::App
             view.pick_readback = std::make_unique<SDEngine::RenderPipeline::PickReadback>(device, frames);
         }
         if (!view.id_pass->Render(scene, view.library.GetGpuModels(), *view.renderer, back_buffer.GetWidth(),
-                                  back_buffer.GetHeight(), draw_icons))
+                                  back_buffer.GetHeight(), draw_icons, ui))
         {
             CancelPendingPicks(picking);
             return;

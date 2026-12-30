@@ -8,7 +8,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // UI.hlsl が 40 バイトで読む。position は描く大きさの px。
+    // UI.hlsl が 44 バイトで読む。position は描く大きさの px。
     struct UiVertex
     {
         Float2 position;
@@ -18,8 +18,10 @@ namespace SDEngine::RenderPipeline
         // 字のとき、uv は画像の左上からのテクセルの位置。Image では 0 のまま。
         uint32_t cell = 0;
         uint32_t cell_size = 0;
+        // Canvas の面からの奥行き（Canvas の px と同じ単位）。World Space の UI だけが使う。画面の UI では 0。
+        float depth = 0.0f;
     };
-    static_assert(sizeof(UiVertex) == 40, "UI.hlsl は頂点を 40 バイトで読む");
+    static_assert(sizeof(UiVertex) == 44, "UI.hlsl は頂点を 44 バイトで読む");
 
     // item の三角形（3 頂点ずつ）を vertices の終わりに足す。GPU を使わない。
     // texture_size は画像の大きさ（px）。0 なら、画像なしとして扱う（Preserve Aspect と Sliced が効かない）。

@@ -4,6 +4,7 @@
 #include <optional>
 #include <span>
 
+#include "EditorLink/UiPicking.h"
 #include "Core/Guid.h"
 #include "Core/Math.h"
 #include "EditorLink/UiRectDrag.h"
@@ -45,6 +46,8 @@ namespace SDEngine::EditorLink
         const Scene::UiLayoutResult* parent = nullptr;
         // 必ず入れる。
         const Scene::RectTransform* value = nullptr;
+        // element と parent の属する根の Canvas の行列。画面の UI では空。
+        CanvasToWorld canvas_to_world;
     };
 
     // guid の UI のつまみに要るものを Scene から集める。配置（UiLayoutResult）か Rect Transform が無ければ空。
@@ -52,7 +55,7 @@ namespace SDEngine::EditorLink
     [[nodiscard]] std::optional<UiHandleView> MakeUiHandleView(Scene::Scene& scene, const Guid& guid);
 
     // 画素 (x, y) にあるつまみ。上から順に調べる: 角、アンカーの印、辺、内側。
-    // 板の上で要素がつぶれているとき、角がカメラの後ろにあるときは None。
+    // 要素がつぶれているとき（IsUiFlat）、角がカメラの後ろにあるときは None。
     [[nodiscard]] UiHandle HitTestUiHandles(const UiHandleView& view, const RenderPipeline::Camera& camera,
                                             uint32_t width, uint32_t height, float x, float y);
 
@@ -61,7 +64,7 @@ namespace SDEngine::EditorLink
                        uint32_t width, uint32_t height);
 
     // 四角の枠。カメラの後ろへ回る線は、手前の面で切る。
-    void DrawUiOutline(ImDrawList& draw_list, const Scene::UiLayoutResult& result,
+    void DrawUiOutline(ImDrawList& draw_list, const Scene::UiLayoutResult& result, const CanvasToWorld& canvas_to_world,
                        const RenderPipeline::OverlayColor8& color, float thickness,
                        const RenderPipeline::Camera& camera, uint32_t width, uint32_t height);
 

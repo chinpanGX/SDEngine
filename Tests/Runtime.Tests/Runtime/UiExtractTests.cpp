@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <numbers>
 #include <string>
 #include <vector>
@@ -11,12 +12,14 @@
 #include "Asset/Font/FontLibrary.h"
 #include "Common/TestGuid.h"
 #include "RenderPipeline/UI/UiDrawList.h"
+#include "RenderPipeline/UI/UiGeometry.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/UiExtractSystem.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/Scene.h"
 #include "Scene/Transform.h"
+#include "Scene/TransformSystem.h"
 #include "Scene/UI/Canvas.h"
 #include "Scene/UI/CanvasScaler.h"
 #include "Scene/UI/Image.h"
@@ -120,6 +123,8 @@ namespace
 
         const std::vector<UiImageItem>& Update()
         {
+            // World Space の Canvas の配置は LocalToWorld を読む。
+            SDEngine::Scene::UpdateTransforms(this->scene);
             this->layout.Update(this->scene);
             SDEngine::Scene::SystemContext context{this->scene, {}};
             this->extract.Update(context);
@@ -799,4 +804,281 @@ TEST_CASE("ui extract: input field underlines are drawn between the text and the
         CHECK(image_at(index).color.w == 1.0f);
         CheckFieldClip(image_at(index).clip, {150.0f, 940.0f}, {250.0f, 980.0f});
     }
+}
+
+// World Space の Canvas の一覧。期待値は、Transform の式を手で計算した値。
+namespace
+{
+    constexpr float WORLD_TOLERANCE = 0.001f;
+
+    // 400 x 200、pivot は中央、位置 (1, 2, 5)、Y に 90 度、拡大 0.01。
+    Entity MakeTurnedWorldCanvas(UiExtractFixture& fixture)
+    {
+        Entity canvas = fixture.Make();
+        canvas.Get<SDEngine::Scene::Transform>() = {.local_position = {1.0f, 2.0f, 5.0f},
+                                                    .local_rotation = {0.0f, 0.70710678f, 0.0f, 0.70710678f},
+                                                    .local_scale = {0.01f, 0.01f, 0.01f}};
+        canvas.Add(RectTransform{.size_delta = {400.0f, 200.0f}});
+        canvas.Add(Canvas{.render_mode = SDEngine::Scene::CanvasRenderMode::WorldSpace});
+        return canvas;
+    }
+
+    SDEngine::Float3 MovePixel(const SDEngine::Matrix4x4& matrix, float x, float y)
+    {
+        return {x * matrix.m[0][0] + y * matrix.m[1][0] + matrix.m[3][0],
+                x * matrix.m[0][1] + y * matrix.m[1][1] + matrix.m[3][1],
+                x * matrix.m[0][2] + y * matrix.m[1][2] + matrix.m[3][2]};
+    }
+
+    void CheckFloat3(const SDEngine::Float3& actual, const SDEngine::Float3& expected)
+    {
+        CHECK(std::abs(actual.x - expected.x) <= WORLD_TOLERANCE);
+        CHECK(std::abs(actual.y - expected.y) <= WORLD_TOLERANCE);
+        CHECK(std::abs(actual.z - expected.z) <= WORLD_TOLERANCE);
+    }
+}
+
+TEST_CASE("ui world extract: pixel to world")
+{
+    UiExtractFixture fixture;
+    const Entity canvas = MakeTurnedWorldCanvas(fixture);
+    fixture.MakeImage(canvas, {200.0f, 100.0f}, {400.0f, 200.0f}, 1.0f);
+    fixture.Update();
+
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+    REQUIRE(ui.world_canvases.size() == 1);
+    const SDEngine::Matrix4x4& matrix = ui.world_canvases[0].pixel_to_world;
+    // px は左上が原点。Canvas の左上と右下。
+    CheckFloat3(MovePixel(matrix, 0.0f, 0.0f), {1.0f, 3.0f, 7.0f});
+    CheckFloat3(MovePixel(matrix, 400.0f, 200.0f), {1.0f, 1.0f, 3.0f});
+    CheckFloat3(ui.world_canvases[0].center, {1.0f, 2.0f, 5.0f});
+}
+
+TEST_CASE("ui world extract: tilted child has depth")
+{
+    UiExtractFixture fixture;
+    const Entity canvas = MakeTurnedWorldCanvas(fixture);
+    const Entity image = fixture.MakeImage(canvas, {200.0f, 100.0f}, {100.0f, 50.0f}, 1.0f);
+    // X に 90 度。要素の上（+Y）が、Canvas の奥（+Z）を向く。
+    image.Get<SDEngine::Scene::Transform>().local_rotation = {0.70710678f, 0.0f, 0.0f, 0.70710678f};
+    fixture.Update();
+
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+    REQUIRE(ui.world_images.size() == 1);
+    std::vector<SDEngine::RenderPipeline::UiVertex> vertices;
+    SDEngine::RenderPipeline::AppendUiImage(ui.world_images[0], {}, vertices);
+    // 左下、左上、右上、左下、右上、右下の順。
+    REQUIRE(vertices.size() == 6);
+    const float expected[] = {-25.0f, 25.0f, 25.0f, -25.0f, 25.0f, -25.0f};
+    for (size_t index = 0; index < vertices.size(); ++index)
+    {
+        CAPTURE(index);
+        CHECK(std::abs(vertices[index].depth - expected[index]) <= WORLD_TOLERANCE);
+    }
+}
+
+TEST_CASE("ui world extract: clipped vertices keep the depth")
+{
+    UiExtractFixture fixture;
+    const Entity canvas = MakeTurnedWorldCanvas(fixture);
+    const Entity mask = fixture.Make(&canvas);
+    mask.Add(RectTransform{.size_delta = {100.0f, 12.5f}});
+    mask.Add(SDEngine::Scene::RectMask2D{});
+    const Entity image = fixture.Make(&mask);
+    image.Add(RectTransform{.size_delta = {100.0f, 50.0f}});
+    image.Add(Image{});
+    // X に 60 度。Canvas の面では高さ 25 に見え、奥行きは上下の辺で ±21.65。
+    image.Get<SDEngine::Scene::Transform>().local_rotation = {0.5f, 0.0f, 0.0f, 0.8660254f};
+    fixture.Update();
+
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+    REQUIRE(ui.world_images.size() == 1);
+    REQUIRE(ui.world_images[0].clip.enabled);
+    std::vector<SDEngine::RenderPipeline::UiVertex> vertices;
+    SDEngine::RenderPipeline::AppendUiImage(ui.world_images[0], {}, vertices);
+    REQUIRE(vertices.size() >= 6);
+    // 枠は Canvas の px の y 93.75〜106.25。切った辺の奥行きは、6.25 / cos(60°) * sin(60°) = 10.825。
+    for (const auto& vertex : vertices)
+    {
+        CAPTURE(vertex.position.y);
+        const bool is_top = std::abs(vertex.position.y - 93.75f) <= PIXEL_TOLERANCE;
+        const bool is_bottom = std::abs(vertex.position.y - 106.25f) <= PIXEL_TOLERANCE;
+        REQUIRE((is_top || is_bottom));
+        CHECK(std::abs(vertex.depth - (is_top ? 10.825f : -10.825f)) <= WORLD_TOLERANCE);
+    }
+}
+
+TEST_CASE("ui world extract: lists are separate")
+{
+    UiExtractFixture fixture;
+    const Entity overlay = fixture.MakeCanvas(0);
+    fixture.MakeImage(overlay, {100.0f, 100.0f}, {50.0f, 50.0f}, 0.25f);
+    const Entity world = MakeTurnedWorldCanvas(fixture);
+    world.Get<Canvas>().sorting_order = 7;
+    fixture.MakeImage(world, {200.0f, 100.0f}, {50.0f, 50.0f}, 0.75f);
+    const auto& images = fixture.Update();
+
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+    REQUIRE(images.size() == 1);
+    CHECK(images[0].color.x == 0.25f);
+    CHECK(ui.order.size() == 1);
+    // 画面の UI は奥行きを持たない。
+    CHECK(images[0].to_pixel.to_depth == SDEngine::Float3{});
+    REQUIRE(ui.world_images.size() == 1);
+    CHECK(ui.world_images[0].color.x == 0.75f);
+    REQUIRE(ui.world_canvases.size() == 1);
+    CHECK(ui.world_canvases[0].first == 0);
+    CHECK(ui.world_canvases[0].count == 1);
+    CHECK(ui.world_canvases[0].sorting_order == 7);
+    REQUIRE(ui.world_order.size() == 1);
+    CHECK(ui.world_order[0] == SDEngine::RenderPipeline::UiDrawItem{SDEngine::RenderPipeline::UiDrawKind::Image, 0});
+    // Canvas の px。高さ 200 の Canvas の中央。
+    CheckFloat2(ui.world_images[0].to_pixel.origin, {200.0f, 100.0f});
+}
+
+TEST_CASE("ui world extract: world only is not screen ui")
+{
+    UiExtractFixture fixture;
+    const Entity world = MakeTurnedWorldCanvas(fixture);
+    fixture.MakeImage(world, {200.0f, 100.0f}, {50.0f, 50.0f}, 1.0f);
+    fixture.MakeText(world, {200.0f, 100.0f}, {200.0f, 50.0f}, "A");
+    fixture.Update();
+
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+    CHECK(ui.world_canvases.size() == 1);
+    CHECK(ui.world_canvases[0].count == 2);
+    CHECK(ui.world_texts.size() == 1);
+    // Main Camera の無い窓が、UI だけの画面に切り替わらない（App::HasUi は、この IsEmpty だけで決める）。
+    CHECK(ui.IsEmpty());
+}
+
+TEST_CASE("ui world extract: canvas with a broken matrix is left out")
+{
+    UiExtractFixture fixture;
+    const Entity world = MakeTurnedWorldCanvas(fixture);
+    world.Get<SDEngine::Scene::Transform>().local_scale.x = std::numeric_limits<float>::infinity();
+    fixture.MakeImage(world, {200.0f, 100.0f}, {50.0f, 50.0f}, 1.0f);
+    const auto& images = fixture.Update();
+
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+    CHECK(images.empty());
+    CHECK(ui.world_images.empty());
+    CHECK(ui.world_canvases.empty());
+}
+
+namespace
+{
+    // 400 x 200、pivot は中央、回転なし、拡大 0.01。位置は (0, 0, z)。
+    Entity MakeFacingWorldCanvas(UiExtractFixture& fixture, float z)
+    {
+        Entity canvas = fixture.Make();
+        canvas.Get<SDEngine::Scene::Transform>().local_position = {0.0f, 0.0f, z};
+        canvas.Get<SDEngine::Scene::Transform>().local_scale = {0.01f, 0.01f, 0.01f};
+        canvas.Add(RectTransform{.size_delta = {400.0f, 200.0f}});
+        canvas.Add(Canvas{.render_mode = SDEngine::Scene::CanvasRenderMode::WorldSpace});
+        return canvas;
+    }
+
+    void CheckPicked(UiExtractFixture& fixture, const SDEngine::RenderPipeline::UiPickItem& item,
+                     const Entity& expected)
+    {
+        const auto found = fixture.scene.FindEntityByPickId(item.entity_id);
+        REQUIRE(found.has_value());
+        CHECK(found->GetGuid() == expected.GetGuid());
+    }
+}
+
+TEST_CASE("ui world extract: pick items carry the entity")
+{
+    UiExtractFixture fixture;
+    const Entity canvas = MakeTurnedWorldCanvas(fixture);
+    const Entity image = fixture.MakeImage(canvas, {100.0f, 150.0f}, {50.0f, 50.0f}, 1.0f);
+    const Entity text = fixture.MakeText(canvas, {300.0f, 150.0f}, {100.0f, 50.0f}, "A");
+    const Entity inactive = fixture.MakeImage(canvas, {100.0f, 50.0f}, {50.0f, 50.0f}, 1.0f);
+    inactive.Get<EntityInfo>().is_active = false;
+    const Entity hidden = fixture.MakeImage(canvas, {200.0f, 50.0f}, {50.0f, 50.0f}, 1.0f);
+    SDEngine::Scene::UiGraphicTint tint;
+    tint.is_hidden = true;
+    hidden.Add(tint);
+    Entity plain = fixture.Make(&canvas);
+    plain.Add(RectTransform{.size_delta = {50.0f, 50.0f}});
+    fixture.Update();
+
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+    REQUIRE(ui.world_pick_items.size() == 2);
+    CheckPicked(fixture, ui.world_pick_items[0], image);
+    CheckPicked(fixture, ui.world_pick_items[1], text);
+    REQUIRE(ui.world_pick_canvases.size() == 1);
+    CHECK(ui.world_pick_canvases[0].first == 0);
+    CHECK(ui.world_pick_canvases[0].count == 2);
+}
+
+TEST_CASE("ui world extract: empty text keeps its canvas")
+{
+    UiExtractFixture fixture;
+    MakeFacingWorldCanvas(fixture, 1.0f);
+    const Entity b = MakeFacingWorldCanvas(fixture, 2.0f);
+    const Entity c = MakeFacingWorldCanvas(fixture, 3.0f);
+    const Entity text = fixture.MakeText(b, {200.0f, 100.0f}, {100.0f, 50.0f}, "");
+    const Entity image = fixture.MakeImage(c, {200.0f, 100.0f}, {100.0f, 50.0f}, 1.0f);
+    fixture.Update();
+
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+    REQUIRE(ui.world_canvases.size() == 1);
+    CHECK(std::abs(ui.world_canvases[0].center.z - 3.0f) <= WORLD_TOLERANCE);
+    REQUIRE(ui.world_pick_canvases.size() == 2);
+    CHECK(std::abs(ui.world_pick_canvases[0].center.z - 2.0f) <= WORLD_TOLERANCE);
+    CHECK(std::abs(ui.world_pick_canvases[1].center.z - 3.0f) <= WORLD_TOLERANCE);
+    CHECK(ui.world_pick_canvases[0].first == 0);
+    CHECK(ui.world_pick_canvases[0].count == 1);
+    CHECK(ui.world_pick_canvases[1].first == 1);
+    CHECK(ui.world_pick_canvases[1].count == 1);
+    REQUIRE(ui.world_pick_items.size() == 2);
+    CheckPicked(fixture, ui.world_pick_items[0], text);
+    CheckPicked(fixture, ui.world_pick_items[1], image);
+}
+
+TEST_CASE("ui world extract: pick corners and clip")
+{
+    UiExtractFixture fixture;
+    const Entity canvas = MakeTurnedWorldCanvas(fixture);
+    fixture.MakeImage(canvas, {150.0f, 80.0f}, {100.0f, 50.0f}, 1.0f);
+    const Entity tilted = fixture.MakeImage(canvas, {200.0f, 100.0f}, {100.0f, 50.0f}, 1.0f);
+    // X に 90 度。要素の上（+Y）が、Canvas の奥（+Z）を向く。
+    tilted.Get<SDEngine::Scene::Transform>().local_rotation = {0.70710678f, 0.0f, 0.0f, 0.70710678f};
+    Entity mask = fixture.Make(&canvas);
+    mask.Add(RectTransform{.anchor_min = {0.5f, 0.5f},
+                           .anchor_max = {0.5f, 0.5f},
+                           .anchored_position = {0.0f, 20.0f},
+                           .size_delta = {100.0f, 60.0f}});
+    mask.Add(SDEngine::Scene::RectMask2D{});
+    Entity masked = fixture.Make(&mask);
+    masked.Add(RectTransform{.anchor_min = {0.5f, 0.5f}, .anchor_max = {0.5f, 0.5f}, .size_delta = {100.0f, 100.0f}});
+    masked.Add(Image{});
+    fixture.Update();
+
+    const auto& ui = SDEngine::GetRenderExtractContext().ui;
+    REQUIRE(ui.world_pick_items.size() == 3);
+    // 左下、左上、右上、右下の順。
+    const SDEngine::Float3 expected[3][4] = {
+        {{100.0f, 145.0f, 0.0f}, {100.0f, 95.0f, 0.0f}, {200.0f, 95.0f, 0.0f}, {200.0f, 145.0f, 0.0f}},
+        {{150.0f, 100.0f, -25.0f}, {150.0f, 100.0f, 25.0f}, {250.0f, 100.0f, 25.0f}, {250.0f, 100.0f, -25.0f}},
+        {{150.0f, 130.0f, 0.0f}, {150.0f, 30.0f, 0.0f}, {250.0f, 30.0f, 0.0f}, {250.0f, 130.0f, 0.0f}}};
+    for (size_t item = 0; item < 3; ++item)
+    {
+        for (size_t corner = 0; corner < 4; ++corner)
+        {
+            CAPTURE(item);
+            CAPTURE(corner);
+            const SDEngine::Float3& actual = ui.world_pick_items[item].corners[corner];
+            CHECK(std::abs(actual.x - expected[item][corner].x) <= PIXEL_TOLERANCE);
+            CHECK(std::abs(actual.y - expected[item][corner].y) <= PIXEL_TOLERANCE);
+            CHECK(std::abs(actual.z - expected[item][corner].z) <= PIXEL_TOLERANCE);
+        }
+    }
+    CHECK_FALSE(ui.world_pick_items[0].clip.enabled);
+    CHECK_FALSE(ui.world_pick_items[1].clip.enabled);
+    REQUIRE(ui.world_pick_items[2].clip.enabled);
+    CheckFloat2(ui.world_pick_items[2].clip.min, {150.0f, 50.0f});
+    CheckFloat2(ui.world_pick_items[2].clip.max, {250.0f, 110.0f});
 }

@@ -448,6 +448,7 @@
     <ClCompile Include="Scene\InputTests.cpp" />
     <ClCompile Include="Scene\GamepadInputTests.cpp" />
     <ClCompile Include="Demo\DemoSceneTests.cpp" />
+    <ClCompile Include="Demo\FaceMainCameraTests.cpp" />
     <ClCompile Include="Demo\PhysicsSceneTests.cpp" />
     <ClCompile Include="Scene\PrimitiveColliderTests.cpp" />
     <ClCompile Include="Demo\UiControlsDemoSystemTests.cpp" />
@@ -455,6 +456,8 @@
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
     <ClCompile Include="Scene\CameraBrainTests.cpp" />
     <ClCompile Include="Scene\UiLayoutTests.cpp" />
+    <ClCompile Include="Scene\UiWorldCanvasTests.cpp" />
+    <ClCompile Include="Scene\UiWorldPointerTests.cpp" />
     <ClCompile Include="Scene\UiGridLayoutTests.cpp" />
     <ClCompile Include="Scene\UiLayoutGroupTests.cpp" />
     <ClCompile Include="Scene\UiRectMaskTests.cpp" />
@@ -471,6 +474,7 @@
     <ClCompile Include="RenderPipeline\UiClippingTests.cpp" />
     <ClCompile Include="RenderPipeline\UiGeometryTests.cpp" />
     <ClCompile Include="RenderPipeline\UiRendererTests.cpp" />
+    <ClCompile Include="RenderPipeline\UiWorldRendererTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleMaterialTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleRendererBlendTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleRendererTests.cpp" />
@@ -530,6 +534,12 @@
       <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\ClipKeyInputSystem.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\FaceMainCamera.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\FaceMainCameraSystem.cpp">
       <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCamera.cpp">

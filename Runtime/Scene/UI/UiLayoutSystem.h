@@ -18,6 +18,8 @@ namespace SDEngine::Scene
     class Scene;
 
     // Canvas、Canvas Scaler、Rect Transform、Layout Group から、UI の四角とワールド行列を求めて UiLayoutResult に書く。
+    // World Space の根の Canvas には、3D 空間への行列（UiWorldCanvas）も書く。LocalToWorld を読むので、
+    // TransformSystem のあとに動かす。
     // Layout Group の結果も UiLayoutResult だけに書く。Rect Transform は変えない。
     // Scroll Rect の中身のずれは、ScrollRectState に持つ。
     // Transform は変えない。画面の大きさは Scene::GetUiScreenSize を読む。
@@ -43,6 +45,8 @@ namespace SDEngine::Scene
             int32_t sorting_order = 0;
             uint32_t hierarchy_index = 0;
             bool parents_active = true;
+            // World Space の Canvas か。根の Canvas の値だけを見る。
+            bool is_world = false;
         };
 
         struct PendingNode
@@ -69,6 +73,9 @@ namespace SDEngine::Scene
         // があれば）真。
         bool CollectNodes(Scene& scene, Entity canvas_entity);
         void WriteResult(Entity entity, const LayoutValues& values);
+        // 根の Canvas の UiWorldCanvas を、World Space なら付けるか書き換え、画面の UI なら消す。
+        // pivot_offset は、四角の左下から pivot まで。
+        void WriteWorldCanvas(Entity canvas_entity, bool is_world, const Vector2& size, const Vector2& pivot_offset);
         void RemoveStaleResults(Scene& scene);
 
         std::vector<WalkNode> walk_stack;

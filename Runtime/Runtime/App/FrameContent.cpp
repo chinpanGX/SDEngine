@@ -43,6 +43,16 @@ namespace SDEngine::App
                 static_cast<float>(game_view->viewport_width), static_cast<float>(game_view->viewport_height)};
     }
 
+    bool ShouldDrawWorldUi(const std::optional<RenderPipeline::RenderCamera>& camera, bool is_scene_view)
+    {
+        return camera.has_value() && camera->is_main && !is_scene_view;
+    }
+
+    bool IsSceneUiShown(RenderPipeline::DrawMode draw_mode, RenderPipeline::DebugViewMode debug_view_mode)
+    {
+        return draw_mode == RenderPipeline::DrawMode::Shaded && debug_view_mode == RenderPipeline::DebugViewMode::None;
+    }
+
     bool NeedsGameViewState(bool sent, std::string_view name, std::string_view sent_name, Scene::UiScreenSize screen,
                             Scene::UiScreenSize sent_screen)
     {

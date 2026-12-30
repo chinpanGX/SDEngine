@@ -3,6 +3,7 @@
 #include "RenderPipeline/EditorPasses/IdBufferPass.h"
 
 #include <array>
+#include <cstddef>
 #include <cstring>
 
 #include "Core/Log.h"
@@ -16,6 +17,11 @@
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/EditorOverlay/IconRenderer.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
+#include "RenderPipeline/Passes/DeferredPassData.h"
+#include "RenderPipeline/Passes/TransparentPass.h"
+#include "RenderPipeline/UI/UiClipping.h"
+#include "RenderPipeline/UI/UiDrawList.h"
+#include "RenderPipeline/UI/UiGeometry.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -34,6 +40,20 @@ namespace SDEngine::RenderPipeline
             uint32_t padding[Rhi::RootSignature::CONSTANT_COUNT - 8];
         };
         static_assert(sizeof(IconConstants) == Rhi::RootSignature::CONSTANT_COUNT * 4);
+
+        // World Space の UI の三角形 1 つ。番号の位置は IconConstants と同じ（ピクセルシェーダーを共用するため）。
+        struct UiTriangleConstants
+        {
+            float unused_icon[5];
+            uint32_t entity_id;
+            uint32_t unused[2];
+            // クリップ空間の 3 点。w で割らない（カメラの後ろの切り取りを GPU に任せるため）。
+            float points[3][4];
+            uint32_t padding[Rhi::RootSignature::CONSTANT_COUNT - 20];
+        };
+        static_assert(sizeof(UiTriangleConstants) == Rhi::RootSignature::CONSTANT_COUNT * 4);
+        static_assert(offsetof(UiTriangleConstants, entity_id) == offsetof(IconConstants, entity_id));
+        static_assert(offsetof(UiTriangleConstants, points) == 32, "EditorId.hlsl の ui_points の場所");
 
         constexpr std::array<float, 4> ID_CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 0.0f};
         // IconRenderer と同じ。視点からこれより近い点（ビュー空間の奥行き）は描かない。
@@ -90,6 +110,22 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(pipeline.error());
         }
         pass->icon_pipeline = std::move(*pipeline);
+        const auto ui_vertex = compiler.Compile(*directory / "EditorId.hlsl", "VSUiMain", Rhi::ShaderStage::Vertex);
+        if (!ui_vertex)
+        {
+            LogError(ui_vertex.error().message);
+            return std::unexpected(E_FAIL);
+        }
+        // 深度は比べるだけで書かない。裏からも選べるように、両面を描く。
+        options.depth_write = false;
+        auto ui_pipeline = Report(
+            Rhi::GraphicsPipelineState::Create(device, *pass->root, *ui_vertex, *pixel, Rhi::Format::R32Uint, options),
+            "ID バッファの UI 用の PSO を作れない");
+        if (!ui_pipeline)
+        {
+            return std::unexpected(ui_pipeline.error());
+        }
+        pass->ui_pipeline = std::move(*ui_pipeline);
         return pass;
     }
 
@@ -177,8 +213,75 @@ namespace SDEngine::RenderPipeline
         commands.Draw(6);
     }
 
+    void IdBufferPass::DrawWorldUi(const RenderScene& scene, const UiDrawList& ui, uint32_t width, uint32_t height)
+    {
+        if (ui.world_pick_canvases.empty())
+        {
+            return;
+        }
+        // Scene View の絵と同じ順にする。Sort Order の小さい順、同じなら遠い順。
+        this->ui_draws.clear();
+        const Float3& eye = scene.camera->camera.position;
+        for (uint32_t index = 0; index < ui.world_pick_canvases.size(); ++index)
+        {
+            this->ui_draws.push_back(MakeUiCanvasDrawItem(ui.world_pick_canvases[index], index, eye, index));
+        }
+        SortTransparentBackToFront(this->ui_draws);
+
+        Rhi::CommandList& commands = this->frames.GetCommandList();
+        commands.SetDescriptorHeaps(this->heap);
+        commands.SetPipeline(*this->root, *this->ui_pipeline, *this->id_texture, *this->depth_texture);
+        commands.SetViewportAndScissor(width, height);
+        const float aspect = static_cast<float>(width) / static_cast<float>(height);
+        const Matrix4x4 view_projection = scene.camera->camera.GetViewProjectionMatrix(aspect);
+        for (const TransparentDrawItem& draw : this->ui_draws)
+        {
+            const UiWorldCanvasItem& canvas = ui.world_pick_canvases[draw.ui_canvas];
+            const auto& m = Multiply(canvas.pixel_to_world, view_projection).m;
+            for (uint32_t index = canvas.first; index < canvas.first + canvas.count; ++index)
+            {
+                const UiPickItem& item = ui.world_pick_items[index];
+                // 左下、左上、右上と、左下、右上、右下の 2 つの三角形。
+                this->ui_vertices.clear();
+                for (const uint32_t corner : {0u, 1u, 2u, 0u, 2u, 3u})
+                {
+                    const Float3& point = item.corners[corner];
+                    this->ui_vertices.push_back({.position = {point.x, point.y}, .depth = point.z});
+                }
+                // 切り取られた所は見えないので、選ばせない。
+                if (item.clip.enabled)
+                {
+                    ClipUiTriangles(this->ui_vertices, 0, item.clip);
+                }
+                UiTriangleConstants constants = {};
+                constants.entity_id = item.entity_id;
+                for (size_t first = 0; first + 3 <= this->ui_vertices.size(); first += 3)
+                {
+                    for (size_t point = 0; point < 3; ++point)
+                    {
+                        const UiVertex& vertex = this->ui_vertices[first + point];
+                        const float x = vertex.position.x;
+                        const float y = vertex.position.y;
+                        const float z = vertex.depth;
+                        // 行ベクトル: clip = (x, y, z, 1) * pixel_to_world * ViewProj。
+                        for (size_t column = 0; column < 4; ++column)
+                        {
+                            constants.points[point][column] =
+                                x * m[0][column] + y * m[1][column] + z * m[2][column] + m[3][column];
+                        }
+                    }
+                    std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values;
+                    std::memcpy(values.data(), &constants, sizeof(constants));
+                    commands.SetRootConstants(std::span<const uint32_t>(values));
+                    commands.Draw(3);
+                }
+            }
+        }
+    }
+
     bool IdBufferPass::Render(const RenderScene& scene, std::span<const GpuModel> models,
-                              EditorMeshRenderer& mesh_renderer, uint32_t width, uint32_t height, bool draw_icons)
+                              EditorMeshRenderer& mesh_renderer, uint32_t width, uint32_t height, bool draw_icons,
+                              const UiDrawList* ui)
     {
         this->Collect();
         if (width == 0 || height == 0 || !this->EnsureTextures(width, height))
@@ -193,6 +296,11 @@ namespace SDEngine::RenderPipeline
             return true;
         }
         static_cast<void>(mesh_renderer.RenderIds(scene, models, *this->id_texture, *this->depth_texture));
+        // アイコンより前に描く。Editor Overlay が UI のあとにアイコンを描くので、選択もアイコンを上にする。
+        if (ui != nullptr)
+        {
+            this->DrawWorldUi(scene, *ui, width, height);
+        }
 
         if (!draw_icons)
         {

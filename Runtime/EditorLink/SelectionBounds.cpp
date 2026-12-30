@@ -53,16 +53,17 @@ namespace SDEngine::EditorLink
             }
             if (entity->Has<Scene::UiLayoutResult>())
             {
-                // UI は、Scene View の板（z=0）に出る四角で囲む。LocalToWorld は、板の上の位置を表さないため。
+                // UI は、Scene View に出る四角で囲む。画面の UI は板（z=0）の上、World Space の UI は実際の位置。
+                // LocalToWorld は、UI の四角の位置を表さないため。
                 const Scene::UiLayoutResult& layout = entity->Read<Scene::UiLayoutResult>();
+                const CanvasToWorld canvas_to_world = FindCanvasToWorld(scene, layout);
                 const Scene::UiRect& rect = layout.rect;
                 for (const Float2& corner :
                      {Float2{rect.min.x, rect.min.y}, Float2{rect.min.x + rect.size.x, rect.min.y},
                       Float2{rect.min.x, rect.min.y + rect.size.y},
                       Float2{rect.min.x + rect.size.x, rect.min.y + rect.size.y}})
                 {
-                    const Float2 point = LocalToCanvas(layout, corner);
-                    result.Expand(Float3{point.x, point.y, 0.0f});
+                    result.Expand(UiLocalToWorld(layout, canvas_to_world, corner));
                 }
                 continue;
             }

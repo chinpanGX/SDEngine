@@ -1,5 +1,5 @@
 {
-  "schemaHash": "ad5a22a49c5ad4aa",
+  "schemaHash": "6325a166d94f77ad",
   "builtinAssets": {
     "assets": [
       {
@@ -503,6 +503,13 @@
           "ftype": "bool",
           "meta": {},
           "name": "enabled"
+        },
+        {
+          "default": "ScreenSpaceOverlay",
+          "enum": "CanvasRenderMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "renderMode"
         },
         {
           "default": 0,
@@ -3550,6 +3557,19 @@
         {
           "name": "Orthographic",
           "value": 1
+        }
+      ]
+    },
+    {
+      "name": "CanvasRenderMode",
+      "values": [
+        {
+          "name": "ScreenSpaceOverlay",
+          "value": 0
+        },
+        {
+          "name": "WorldSpace",
+          "value": 2
         }
       ]
     },

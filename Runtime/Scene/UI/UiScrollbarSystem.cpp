@@ -27,7 +27,6 @@ namespace SDEngine::Scene
         {
             Entity handle;
             Entity container;
-            UiScreenSize screen;
             int32_t axis = 0;
 
             // つまみの上の点なら、つまみの中心からの差。外なら 0。つまみの局所座標が求まらなければ空。
@@ -37,10 +36,10 @@ namespace SDEngine::Scene
                 float offset = 0.0f;
             };
 
-            [[nodiscard]] std::optional<Grab> FindGrab(Vector2 press_cursor) const
+            [[nodiscard]] std::optional<Grab> FindGrab(Scene& scene, Vector2 press_cursor) const
             {
                 const UiLayoutResult& layout = this->handle.Read<UiLayoutResult>();
-                const std::optional<Vector2> press = ScreenToLocal(layout, press_cursor, this->screen);
+                const std::optional<Vector2> press = ScreenToLocal(scene, layout, press_cursor);
                 if (!press)
                 {
                     return std::nullopt;
@@ -53,11 +52,11 @@ namespace SDEngine::Scene
                 return Grab{true, AxisOf(*press, this->axis) - center};
             }
 
-            [[nodiscard]] std::optional<float> FindValue(const Scrollbar& scrollbar, float shown_size, Vector2 cursor,
-                                                         float grab_offset) const
+            [[nodiscard]] std::optional<float> FindValue(Scene& scene, const Scrollbar& scrollbar, float shown_size,
+                                                         Vector2 cursor, float grab_offset) const
             {
                 const UiLayoutResult& layout = this->container.Read<UiLayoutResult>();
-                const std::optional<Vector2> local = ScreenToLocal(layout, cursor, this->screen);
+                const std::optional<Vector2> local = ScreenToLocal(scene, layout, cursor);
                 if (!local)
                 {
                     return std::nullopt;
@@ -83,7 +82,7 @@ namespace SDEngine::Scene
             {
                 return std::nullopt;
             }
-            return HandlePlace{*handle, *container, scene.GetUiScreenSize(), IsVertical(direction) ? 1 : 0};
+            return HandlePlace{*handle, *container, IsVertical(direction) ? 1 : 0};
         }
 
         void SetValue(Entity entity, std::optional<float> value)
@@ -121,7 +120,7 @@ namespace SDEngine::Scene
             }
             else
             {
-                const std::optional<HandlePlace::Grab> grab = place->FindGrab(state.press_cursor);
+                const std::optional<HandlePlace::Grab> grab = place->FindGrab(scene, state.press_cursor);
                 if (!grab)
                 {
                     return;
@@ -131,13 +130,14 @@ namespace SDEngine::Scene
                     // 押したままつまみが離れたら、押した所へ戻す。そのため、押したフレームのあとも見る。
                     if (!grab->is_on_handle)
                     {
-                        SetValue(entity, place->FindValue(scrollbar, state.shown_size, cursor, 0.0f));
+                        SetValue(entity, place->FindValue(scene, scrollbar, state.shown_size, cursor, 0.0f));
                     }
                     return;
                 }
                 state.grab_offset = grab->offset;
             }
-            const std::optional<float> value = place->FindValue(scrollbar, state.shown_size, cursor, state.grab_offset);
+            const std::optional<float> value =
+                place->FindValue(scene, scrollbar, state.shown_size, cursor, state.grab_offset);
             if (!value)
             {
                 return;

@@ -342,17 +342,21 @@ namespace SDEngine::Scene
         {
             // 候補の窓は Windows が描く。点滅で消えている間も、カーソルの所に出す。
             const UiLayoutResult& layout = text_entity->Read<UiLayoutResult>();
-            const UiScreenSize screen = scene.GetUiScreenSize();
-            const UiInputRect input_rect = scene.GetUiInputRect();
-            const auto to_input = [&](Vector2 local) {
-                return ScreenToInput(CanvasToScreen(LocalToCanvas(layout, local), screen, layout.scale_factor),
-                                     input_rect, screen);
-            };
-            const Float2 top = to_input({caret_rect.min.x, caret_rect.min.y + caret_rect.size.y});
-            const Float2 bottom = to_input(caret_rect.min);
-            request->caret_x = static_cast<int32_t>(std::lround(top.x));
-            request->caret_y = static_cast<int32_t>(std::lround(top.y));
-            request->caret_height = static_cast<int32_t>(std::lround(std::hypot(bottom.x - top.x, bottom.y - top.y)));
+            const std::optional<Vector2> screen_top =
+                LocalToScreen(scene, layout, {caret_rect.min.x, caret_rect.min.y + caret_rect.size.y});
+            const std::optional<Vector2> screen_bottom = LocalToScreen(scene, layout, caret_rect.min);
+            // カメラに映らないときは、窓が画面の端へ飛ばないように、前の位置のままにする。
+            if (screen_top && screen_bottom)
+            {
+                const UiScreenSize screen = scene.GetUiScreenSize();
+                const UiInputRect input_rect = scene.GetUiInputRect();
+                const Float2 top = ScreenToInput(*screen_top, input_rect, screen);
+                const Float2 bottom = ScreenToInput(*screen_bottom, input_rect, screen);
+                request->caret_x = static_cast<int32_t>(std::lround(top.x));
+                request->caret_y = static_cast<int32_t>(std::lround(top.y));
+                request->caret_height =
+                    static_cast<int32_t>(std::lround(std::hypot(bottom.x - top.x, bottom.y - top.y)));
+            }
         }
     }
 

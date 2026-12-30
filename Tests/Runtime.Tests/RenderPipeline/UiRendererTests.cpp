@@ -960,3 +960,34 @@ TEST_CASE("ui renderer: outside pixels are untouched")
     CHECK(wrong_inside == 0);
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
+
+TEST_CASE("ui world renderer: main camera is required")
+{
+    // このビューは draw_world_ui を入れない（Main Camera のビューではない）。
+    UiFixture fixture(64, 64);
+    const UiDrawList empty;
+    UiDrawList ui;
+    ui.world_order.push_back({.kind = UiDrawKind::Image, .index = 0});
+    ui.world_images.push_back(MakeRect(0.0f, 0.0f, 100.0f, 100.0f, UI_COLOR));
+    UiWorldCanvasItem canvas;
+    // 描けば、画面の 16〜48 px に出る。
+    canvas.pixel_to_world = Multiply(MakeTranslation({-50.0f, -50.0f, 0.0f}), MakeScaling({0.08f, -0.08f, 0.08f}));
+    canvas.count = 1;
+    ui.world_canvases.push_back(canvas);
+    const RenderScene scene = MakeCameraScene({0.0f, 0.0f, 0.0f});
+    for (const bool with_camera : {true, false})
+    {
+        CAPTURE(with_camera);
+        const RenderScene* scene_pointer = with_camera ? &scene : nullptr;
+        // Color Grading の LUT を作るパスは最初のフレームだけにあるので、1 フレーム先に描く。
+        (void)fixture.Render({.scene = scene_pointer, .ui = &empty});
+        const Image base = fixture.Render({.scene = scene_pointer, .ui = &empty});
+        const std::vector<std::string> base_names = fixture.GetPassNames();
+        const Image image = fixture.Render({.scene = scene_pointer, .ui = &ui});
+        CheckPixel(image, 32, 32, BLACK);
+        CHECK(image.values == base.values);
+        CHECK(fixture.GetPassNames() == base_names);
+        CHECK_FALSE(fixture.HasPass("Transparent"));
+    }
+    CHECK(fixture.GetDebugMessageCount() == 0);
+}

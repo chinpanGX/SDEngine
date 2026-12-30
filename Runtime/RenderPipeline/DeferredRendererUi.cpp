@@ -4,6 +4,7 @@
 
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/Passes/TransparentPass.h"
 #include "RenderPipeline/PostProcess/FinalPass.h"
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
 #include "RenderPipeline/PostProcess/PostProcessViewState.h"
@@ -20,6 +21,26 @@ namespace SDEngine::RenderPipeline
     Result<void> DeferredRenderer::PrepareUiGlyphs(const UiDrawList& list, GlyphWait wait)
     {
         return this->ui_renderer->PrepareGlyphs(list, wait);
+    }
+
+    void DeferredRenderer::AppendWorldUi(const RenderView& view, MaterialCache& materials)
+    {
+        if (!view.draw_world_ui || view.ui == nullptr || view.ui->world_canvases.empty() || !view.camera)
+        {
+            return;
+        }
+        std::vector<TransparentDrawItem>& draws = this->data.transparent_draws;
+        const uint32_t first_canvas = this->ui_renderer->PrepareWorldCanvases(*view.ui, materials);
+        for (uint32_t index = 0; index < view.ui->world_canvases.size(); ++index)
+        {
+            // 描くものが無い Canvas のために、Transparent のパスを足さない。
+            if (!this->ui_renderer->HasWorldDraws(first_canvas + index))
+            {
+                continue;
+            }
+            draws.push_back(MakeUiCanvasDrawItem(view.ui->world_canvases[index], first_canvas + index,
+                                                 view.camera->position, static_cast<uint32_t>(draws.size())));
+        }
     }
 
     void DeferredRenderer::ClearUiGlyphs()
@@ -46,14 +67,13 @@ namespace SDEngine::RenderPipeline
         const VolumeStack& stack = volume_stack != nullptr ? *volume_stack : *this->default_volume;
         s->width = view.IsUpscaling() ? view.output_width : view.width;
         s->height = view.IsUpscaling() ? view.output_height : view.height;
-        // 前に同じ state でカメラのあるフレームを描いていても、Film Grain、ディザ、背景の塗りを残さない。
+        // 前に同じ state でカメラのあるフレームを描いていても、Film Grain、ディザを残さない。
         // ディザはカメラの設定なので、カメラが無ければ掛けない。
         s->final_constants = {};
         FillOutputConstants(stack, s->final_constants);
         s->grain_index = 0;
         s->dither = false;
         s->fxaa = false;
-        s->fill_background = false;
 
         graph.AddPass(
             "UI Clear",

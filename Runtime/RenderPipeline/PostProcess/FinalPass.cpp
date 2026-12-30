@@ -65,17 +65,12 @@ namespace SDEngine::RenderPipeline
     void AddFinalPass(RenderGraph::RenderGraph& graph, PostProcessViewState& state, RenderGraph::TextureHandle output)
     {
         PostProcessViewState* s = &state;
-        // FXAA のときは、Final は中間のテクスチャに等倍で書く（Film Grain、ディザ、背景まで。仕様の順）。
+        // FXAA のときは、Final は中間のテクスチャに等倍で書く（Film Grain、ディザまで。仕様の順）。
         const bool fxaa = s->fxaa;
         graph.AddPass(
             "Final",
             [output, s, fxaa](RenderGraph::RenderGraphBuilder& builder) {
                 builder.Read(s->final_input);
-                if (s->fill_background)
-                {
-                    // 背景の色を塗る画素（深度 0）を決めるために、深度を読む。
-                    builder.Read(s->background_depth);
-                }
                 if (fxaa)
                 {
                     s->fxaa_input = builder.Create(
@@ -109,12 +104,6 @@ namespace SDEngine::RenderPipeline
                     SetOutputViewport(commands, *s, constants);
                 }
                 constants.input_index = context.GetSrvIndex(s->final_input);
-                constants.fill_background = s->fill_background ? 1u : 0u;
-                if (s->fill_background)
-                {
-                    constants.background_depth_index = context.GetSrvIndex(s->background_depth);
-                    std::memcpy(constants.background_color, s->background_color, sizeof(constants.background_color));
-                }
                 SetConstants(commands, constants);
                 commands.Draw(3);
             });
@@ -136,10 +125,9 @@ namespace SDEngine::RenderPipeline
                 SetOutputViewport(commands, *s, constants);
                 constants.input_index = context.GetSrvIndex(s->fxaa_input);
                 constants.output_encoding = static_cast<uint32_t>(s->output_encoding);
-                // Film Grain と背景は Final で済んでいる。ディザは PQ の符号の値に足すものだけが残る。
+                // Film Grain は Final で済んでいる。ディザは PQ の符号の値に足すものだけが残る。
                 constants.dither = s->output_encoding == OutputEncoding::Pq && s->dither ? 1u : 0u;
                 constants.grain_intensity = 0.0f;
-                constants.fill_background = 0;
                 SetConstants(commands, constants);
                 commands.Draw(3);
             });
@@ -156,10 +144,6 @@ namespace SDEngine::RenderPipeline
             "Final",
             [s, fxaa, intermediate](RenderGraph::RenderGraphBuilder& builder) {
                 builder.Read(s->final_input);
-                if (s->fill_background)
-                {
-                    builder.Read(s->background_depth);
-                }
                 if (fxaa)
                 {
                     s->fxaa_input = builder.Create("FXAA Input", intermediate);
@@ -183,12 +167,6 @@ namespace SDEngine::RenderPipeline
                     static_cast<uint32_t>(hdr ? OutputEncoding::LinearHdr : OutputEncoding::None);
                 constants.dither = !hdr && s->dither ? 1u : 0u;
                 constants.input_index = context.GetSrvIndex(s->final_input);
-                constants.fill_background = s->fill_background ? 1u : 0u;
-                if (s->fill_background)
-                {
-                    constants.background_depth_index = context.GetSrvIndex(s->background_depth);
-                    std::memcpy(constants.background_color, s->background_color, sizeof(constants.background_color));
-                }
                 SetConstants(commands, constants);
                 commands.Draw(3);
             });
@@ -215,7 +193,6 @@ namespace SDEngine::RenderPipeline
                     IsHdrOutput(s->output_encoding) ? OutputEncoding::LinearHdr : OutputEncoding::None);
                 constants.dither = 0;
                 constants.grain_intensity = 0.0f;
-                constants.fill_background = 0;
                 SetConstants(commands, constants);
                 commands.Draw(3);
             });
@@ -240,10 +217,9 @@ namespace SDEngine::RenderPipeline
                 SetOutputViewport(commands, *s, constants);
                 constants.input_index = context.GetSrvIndex(ui_target);
                 constants.output_encoding = static_cast<uint32_t>(s->output_encoding);
-                // Film Grain、背景、SDR のディザは、UI を重ねる前に済んでいる。PQ の符号の値に足すディザだけが残る。
+                // Film Grain、SDR のディザは、UI を重ねる前に済んでいる。PQ の符号の値に足すディザだけが残る。
                 constants.dither = s->output_encoding == OutputEncoding::Pq && s->dither ? 1u : 0u;
                 constants.grain_intensity = 0.0f;
-                constants.fill_background = 0;
                 SetConstants(commands, constants);
                 commands.Draw(3);
             });

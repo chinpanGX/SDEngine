@@ -224,6 +224,7 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(ui_renderer.error());
         }
         renderer->ui_renderer = std::move(*ui_renderer);
+        data.ui_renderer = renderer->ui_renderer.get();
         auto particle_renderer =
             Report(ParticleRenderer::Create(device, heap, frames, *data.root, compiler, *directory),
                    "粒の描画の準備ができない");

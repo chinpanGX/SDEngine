@@ -70,6 +70,8 @@ namespace SDEngine::RenderPipeline
         this->AppendLitDraws(scene, view, models, materials, ring);
         this->AppendToonDraws(scene, view, models, toon_light, ring);
         this->particle_renderer->AppendDraws(scene, view, d.transparent_draws);
+        // メッシュと粒のあとに足す。同じ距離なら、Canvas が粒の上に出る。
+        this->AppendWorldUi(view, materials);
         SortTransparentBackToFront(d.transparent_draws);
         this->PrepareShadows(scene, view, aspect, this->WriteClusterConstants(scene, view));
     }

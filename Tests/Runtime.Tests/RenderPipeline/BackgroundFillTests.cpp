@@ -1,74 +1,439 @@
+#include <bit>
 #include <cmath>
+#include <cstdint>
+#include <numbers>
+#include <optional>
+#include <span>
+#include <vector>
 
 #include <doctest/doctest.h>
 
+#include "Core/PhysicalCamera.h"
+#include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/DeferredTestFixture.h"
+#include "RenderPipeline/Exposure.h"
+#include "RenderPipeline/ParticleMaterialTestFixture.h"
+#include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/PostProcess/Overrides/ExposureOverride.h"
+#include "RenderPipeline/PostProcess/Overrides/LensDistortion.h"
+#include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
+// カメラの背景の色は、半透明の段の前に Scene Color へ書く。露出は掛けず、ポストプロセスは掛かる。
+// 自動露出は、背景の色で塗った画素を数えない。
 namespace
 {
     using namespace SDEngine;
     using namespace SDEngine::RenderPipeline;
+    using SDEngine::Tests::DeferredFixture;
+    using SDEngine::Tests::DeferredFrame;
+    using SDEngine::Tests::FloatImage;
 
-    // 何も置かない場面を、Solid Color の背景と Fixed の露出（compensation）で描き、出力の中央の画素を返す。
-    Tests::FloatImage RenderSolidBackground(Float3 color, float compensation, uint32_t& debug_messages)
+    constexpr Float3 COLOR = {0.2f, 0.4f, 0.6f};
+    constexpr Float3 BLACK = {0.0f, 0.0f, 0.0f};
+    // 8 ビットの出力の 1 段。
+    constexpr float STEP = 1.0f / 255.0f;
+    // アルファ 0.4 のガラスと、白く飛ぶ強さで光る材質。
+    constexpr const char* GLASS_GUID = "6a000000000000000000000000000c01";
+    constexpr const char* EMISSION_GUID = "7b02000000000000000000000000000c";
+
+    enum class Background
     {
-        Tests::DeferredFixture fixture(32, 32);
+        // Solid Color。一様な黒の空があっても塗る。
+        Solid,
+        // Skybox で、空（太陽も一様な環境も）が無い。
+        NoSky,
+    };
+
+    Camera MakeCamera()
+    {
+        Camera camera = Camera::LookAt({0, 0, -8}, {0, 0, 0}, {0, 1, 0});
+        // 距離 8 で画面の半分が 8 になり、板（±4）が画面の中央の半分を覆う。
+        camera.fov_y = std::numbers::pi_v<float> / 2.0f;
+        return camera;
+    }
+
+    RenderScene MakeScene(Background background, Float3 color, AntiAliasingMode anti_aliasing = AntiAliasingMode::None)
+    {
         RenderScene scene;
-        // 空があっても、Solid Color なら背景の色で塗る。
-        scene.uniform_environment = Float3{1.0f, 1.0f, 1.0f};
-        scene.camera = RenderCamera{.camera = Camera::LookAt({0, 0, -8}, {0, 0, 0}, {0, 1, 0}),
-                                    .solid_background = true,
-                                    .background_color = color};
-        VolumeProfile profile;
-        auto& exposure = profile.Add<Exposure>();
-        exposure.mode.value = ExposureMode::Fixed;
-        exposure.mode.override_state = true;
-        exposure.adaptation_mode.value = ExposureAdaptationMode::Fixed;
-        exposure.adaptation_mode.override_state = true;
-        exposure.compensation.value = compensation;
-        exposure.compensation.override_state = true;
-        VolumeInput input;
-        input.mode = VolumeMode::Global;
-        input.profile = &profile;
-        VolumeStack stack;
-        VolumeManager manager;
-        manager.Update(stack, std::span<const VolumeInput>(&input, 1), Vector3{0.0f, 0.0f, 0.0f}, LayerMask{});
-        fixture.volume_stack = &stack;
-        Tests::FloatImage image;
-        for (int i = 0; i < 3; ++i)
+        const bool solid = background == Background::Solid;
+        if (solid)
         {
-            image = fixture.Render(scene).output;
+            scene.uniform_environment = BLACK;
         }
-        debug_messages = fixture.GetDebugMessageCount();
-        return image;
+        const Camera camera = MakeCamera();
+        scene.camera = RenderCamera{.camera = camera,
+                                    .previous_camera = camera,
+                                    .anti_aliasing = anti_aliasing,
+                                    .solid_background = solid,
+                                    .background_color = color};
+        return scene;
+    }
+
+    // 原点に、画面の中央の半分（64 x 64 なら 16 〜 48）を覆う薄い板を置く。
+    void AddBoard(RenderScene& scene, const char* material)
+    {
+        scene.materials.push_back({.asset = Tests::MaterialFileRef(material)});
+        RenderMeshItem item;
+        item.world = MakeScaling({8.0f, 8.0f, 0.1f});
+        item.previous_world = item.world;
+        item.model = DeferredFixture::BUILTIN_MODEL;
+        item.mesh = DeferredFixture::CUBE_MESH;
+        item.material_first = static_cast<uint32_t>(scene.materials.size() - 1);
+        item.material_count = 1;
+        scene.meshes.push_back(item);
+    }
+
+    // Volume の設定。描くあいだ生かしておく。トーンマップは None にして、出力を Scene Color の符号化だけにする。
+    struct Settings
+    {
+        VolumeProfile profile;
+        VolumeStack stack;
+
+        // limit_max は、Automatic の EV の上限。空なら既定の値のまま。
+        Settings(ExposureMode mode, ExposureAdaptationMode adaptation, float compensation,
+                 std::optional<float> limit_max = std::nullopt)
+        {
+            Exposure& exposure = this->profile.Add<Exposure>();
+            if (limit_max)
+            {
+                exposure.limit_max.value = *limit_max;
+                exposure.limit_max.override_state = true;
+            }
+            Tonemapping& tonemapping = this->profile.Add<Tonemapping>();
+            tonemapping.mode.value = TonemappingMode::None;
+            tonemapping.mode.override_state = true;
+            exposure.mode.value = mode;
+            exposure.mode.override_state = true;
+            exposure.adaptation_mode.value = adaptation;
+            exposure.adaptation_mode.override_state = true;
+            exposure.compensation.value = compensation;
+            exposure.compensation.override_state = true;
+        }
+
+        void Apply(DeferredFixture& fixture)
+        {
+            VolumeInput input;
+            input.mode = VolumeMode::Global;
+            input.profile = &this->profile;
+            VolumeManager manager;
+            manager.Update(this->stack, std::span<const VolumeInput>(&input, 1), Vector3{0.0f, 0.0f, 0.0f},
+                           LayerMask{});
+            fixture.volume_stack = &this->stack;
+        }
+    };
+
+    Settings MakeFixed(float compensation = 0.0f)
+    {
+        return Settings(ExposureMode::Fixed, ExposureAdaptationMode::Fixed, compensation);
+    }
+
+    // Automatic の露出。Limit Max を上げて、カメラの EV100（約 14.6）が上限で切られないようにする。
+    Settings MakeAutomatic(ExposureAdaptationMode adaptation, float compensation)
+    {
+        return Settings(ExposureMode::Automatic, adaptation, compensation, 20.0f);
+    }
+
+    DeferredFrame RenderFrames(DeferredFixture& fixture, const RenderScene& scene, int count)
+    {
+        DeferredFrame frame;
+        for (int i = 0; i < count; ++i)
+        {
+            frame = fixture.Render(scene);
+        }
+        return frame;
     }
 
     float EncodeSrgb(float linear)
     {
         return linear <= 0.0031308f ? linear * 12.92f : 1.055f * std::pow(linear, 1.0f / 2.4f) - 0.055f;
     }
+
+    float Channel(Float3 color, uint32_t channel)
+    {
+        return channel == 0 ? color.x : channel == 1 ? color.y : color.z;
+    }
+
+    // 画素の RGB が、expected と相対誤差 2% 以内か。
+    bool IsNear(const FloatImage& image, uint32_t x, uint32_t y, Float3 expected)
+    {
+        for (uint32_t c = 0; c < 3; ++c)
+        {
+            const float value = Channel(expected, c);
+            if (std::abs(image.At(x, y, c) - value) > value * 0.02f)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // 出力の画素が、expected（リニア）を sRGB にした値と、2/255 以内か。
+    bool IsNearEncoded(const FloatImage& image, uint32_t x, uint32_t y, Float3 expected)
+    {
+        for (uint32_t c = 0; c < 3; ++c)
+        {
+            if (std::abs(image.At(x, y, c) - EncodeSrgb(Channel(expected, c))) > 2.0f * STEP)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    uint32_t ReadWord(const std::vector<uint32_t>& words, uint32_t offset)
+    {
+        return words[offset / sizeof(uint32_t)];
+    }
+
+    uint64_t SumDisplayBins(const std::vector<uint32_t>& words)
+    {
+        uint64_t total = 0;
+        for (uint32_t i = 0; i < EXPOSURE_HISTOGRAM_BIN_COUNT; ++i)
+        {
+            total += ReadWord(words, EXPOSURE_OFFSET_DISPLAY_BINS + i * sizeof(uint32_t));
+        }
+        return total;
+    }
+
+    float ToFloat(uint32_t bits)
+    {
+        return std::bit_cast<float>(bits);
+    }
 }
 
-// Solid Color の背景は、露出とトーンマップを通さずに、指定した色（リニア）を出力の符号化だけ掛けて塗る。
-TEST_CASE("Background: Solid Color の背景は露出とトーンマップを受けない")
+TEST_CASE("background fill: keeps the color at any exposure")
 {
-    const Float3 color = {0.2f, 0.4f, 0.6f};
-    // 8 ビットの出力の 1 段。
-    constexpr float STEP = 1.0f / 255.0f;
-    for (const float compensation : {0.0f, 3.0f})
+    for (const Background background : {Background::Solid, Background::NoSky})
     {
-        uint32_t debug_messages = 0;
-        const Tests::FloatImage image = RenderSolidBackground(color, compensation, debug_messages);
-        CAPTURE(compensation);
-        CHECK(debug_messages == 0);
-        CHECK(std::abs(image.At(16, 16, 0) - EncodeSrgb(color.x)) <= STEP);
-        CHECK(std::abs(image.At(16, 16, 1) - EncodeSrgb(color.y)) <= STEP);
-        CHECK(std::abs(image.At(16, 16, 2) - EncodeSrgb(color.z)) <= STEP);
-        CHECK(std::abs(image.At(0, 31, 0) - EncodeSrgb(color.x)) <= STEP);
+        for (const float compensation : {0.0f, 3.0f})
+        {
+            CAPTURE(static_cast<int>(background));
+            CAPTURE(compensation);
+            DeferredFixture fixture(64, 64);
+            Settings settings = MakeFixed(compensation);
+            settings.Apply(fixture);
+            const DeferredFrame frame = RenderFrames(fixture, MakeScene(background, COLOR), 3);
+            CHECK(IsNear(frame.scene_color, 32, 32, COLOR));
+            CHECK(IsNear(frame.scene_color, 0, 63, COLOR));
+            CHECK(IsNearEncoded(frame.output, 32, 32, COLOR));
+            CHECK(IsNearEncoded(frame.output, 0, 63, COLOR));
+            CHECK(fixture.GetDebugMessageCount() == 0);
+        }
     }
+}
+
+TEST_CASE("background fill: glass is visible over the background")
+{
+    for (const Background background : {Background::Solid, Background::NoSky})
+    {
+        CAPTURE(static_cast<int>(background));
+        DeferredFixture fixture(64, 64);
+        Settings settings = MakeFixed();
+        settings.Apply(fixture);
+        RenderScene scene = MakeScene(background, COLOR);
+        AddBoard(scene, GLASS_GUID);
+        const DeferredFrame frame = RenderFrames(fixture, scene, 3);
+        // 光が無いのでガラスの色は 0。アルファ 0.4 の下に、背景が 0.6 倍で残る。
+        CHECK(IsNear(frame.scene_color, 32, 32, {COLOR.x * 0.6f, COLOR.y * 0.6f, COLOR.z * 0.6f}));
+        CHECK(IsNear(frame.scene_color, 4, 32, COLOR));
+        for (uint32_t c = 0; c < 3; ++c)
+        {
+            CAPTURE(c);
+            CHECK(std::abs(frame.output.At(32, 32, c) - frame.output.At(4, 32, c)) >= 10.0f * STEP);
+        }
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+}
+
+TEST_CASE("background fill: opaque pixels are not painted")
+{
+    std::vector<FloatImage> images;
+    for (const Float3 color : {COLOR, BLACK})
+    {
+        DeferredFixture fixture(64, 64);
+        Settings settings = MakeFixed();
+        settings.Apply(fixture);
+        RenderScene scene = MakeScene(Background::Solid, color);
+        AddBoard(scene, EMISSION_GUID);
+        images.push_back(RenderFrames(fixture, scene, 3).scene_color);
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+    for (uint32_t c = 0; c < 3; ++c)
+    {
+        CAPTURE(c);
+        CHECK(images[0].At(32, 32, c) > 0.0f);
+        CHECK(images[0].At(32, 32, c) == images[1].At(32, 32, c));
+    }
+}
+
+TEST_CASE("background fill: lens distortion leaves no gap")
+{
+    for (const float intensity : {0.5f, -0.5f})
+    {
+        CAPTURE(intensity);
+        DeferredFixture fixture(256, 256);
+        Settings settings = MakeFixed();
+        LensDistortion& distortion = settings.profile.Add<LensDistortion>();
+        distortion.intensity.value = intensity;
+        distortion.intensity.override_state = true;
+        settings.Apply(fixture);
+        RenderScene scene = MakeScene(Background::Solid, COLOR);
+        AddBoard(scene, EMISSION_GUID);
+        const FloatImage output = RenderFrames(fixture, scene, 3).output;
+        // 板は白、背景は COLOR。境目に、どちらよりも暗い画素が無いこと。
+        uint32_t dark = 0;
+        for (uint32_t y = 0; y < output.height; ++y)
+        {
+            for (uint32_t x = 0; x < output.width; ++x)
+            {
+                for (uint32_t c = 0; c < 3; ++c)
+                {
+                    if (output.At(x, y, c) < EncodeSrgb(Channel(COLOR, c)) - 2.0f * STEP)
+                    {
+                        ++dark;
+                    }
+                }
+            }
+        }
+        CHECK(dark == 0);
+        CHECK(output.At(128, 128, 0) >= 1.0f - STEP);
+        CHECK(IsNearEncoded(output, 128, 4, COLOR));
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+}
+
+TEST_CASE("background fill: taa keeps the background")
+{
+    DeferredFixture fixture(64, 64);
+    Settings settings = MakeFixed();
+    settings.Apply(fixture);
+    RenderScene scene = MakeScene(Background::Solid, COLOR, AntiAliasingMode::TemporalAntiAliasing);
+    AddBoard(scene, EMISSION_GUID);
+    for (int frame = 0; frame < 8; ++frame)
+    {
+        CAPTURE(frame);
+        const FloatImage output = fixture.Render(scene).output;
+        CHECK(IsNearEncoded(output, 4, 32, COLOR));
+    }
+    CHECK(fixture.GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("background fill: reflection probe ignores it")
+{
+    std::vector<std::vector<float>> cubes;
+    for (const bool solid : {true, false})
+    {
+        DeferredFixture fixture(64, 64);
+        RenderScene scene;
+        scene.uniform_environment = Float3{1.0f, 1.0f, 1.0f};
+        scene.camera = RenderCamera{.camera = MakeCamera(), .solid_background = solid, .background_color = COLOR};
+        scene.reflection_probes.push_back(
+            {.box_center = {0, 0, 0}, .box_size = {40, 40, 40}, .capture_position = {0, 0, 0}});
+        (void)fixture.Render(scene);
+        cubes.push_back(fixture.ReadProbeCube(EnvironmentSizes::CUBE_TEXELS));
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+    REQUIRE(cubes[0].size() == size_t{EnvironmentSizes::CUBE_TEXELS} * 4);
+    // 撮影が空を写していること（0 どうしの比べにしない）。
+    CHECK(cubes[1][0] > 0.0f);
+    CHECK(cubes[0] == cubes[1]);
+}
+
+TEST_CASE("background fill: no camera paints nothing")
+{
+    DeferredFixture fixture(64, 64);
+    const RenderScene scene;
+    const Tests::FixtureView view = {.camera = MakeCamera(), .width = 64, .height = 64};
+    const std::vector<DeferredFrame> frames = fixture.RenderViews(scene, std::span<const Tests::FixtureView>(&view, 1));
+    REQUIRE(frames.size() == 1);
+    for (uint32_t c = 0; c < 3; ++c)
+    {
+        CAPTURE(c);
+        CHECK(frames[0].scene_color.At(32, 32, c) == 0.0f);
+    }
+    CHECK(fixture.GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("background fill: metering ignores the background")
+{
+    std::vector<uint32_t> evs;
+    for (const Float3 color : {COLOR, BLACK})
+    {
+        DeferredFixture fixture(64, 64);
+        Settings settings = MakeAutomatic(ExposureAdaptationMode::Fixed, 0.0f);
+        settings.Apply(fixture);
+        RenderScene scene = MakeScene(Background::Solid, color);
+        AddBoard(scene, EMISSION_GUID);
+        (void)RenderFrames(fixture, scene, 3);
+        const std::vector<uint32_t> words = fixture.ReadExposureWords();
+        CHECK(SumDisplayBins(words) > 0);
+        evs.push_back(ReadWord(words, EXPOSURE_OFFSET_EV));
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+    CHECK(evs[0] == evs[1]);
+}
+
+TEST_CASE("background fill: exposure holds when only the background is visible")
+{
+    for (const ExposureAdaptationMode adaptation : {ExposureAdaptationMode::Fixed, ExposureAdaptationMode::Progressive})
+    {
+        CAPTURE(static_cast<int>(adaptation));
+        DeferredFixture fixture(64, 64);
+        Settings settings = MakeAutomatic(adaptation, 1.0f);
+        settings.Apply(fixture);
+        RenderScene scene = MakeScene(Background::Solid, COLOR);
+        AddBoard(scene, EMISSION_GUID);
+        (void)RenderFrames(fixture, scene, 3);
+        const std::vector<uint32_t> before = fixture.ReadExposureWords();
+        CHECK(SumDisplayBins(before) > 0);
+        const uint32_t ev = ReadWord(before, EXPOSURE_OFFSET_EV);
+
+        scene.meshes.clear();
+        scene.materials.clear();
+        (void)RenderFrames(fixture, scene, 10);
+        const std::vector<uint32_t> after = fixture.ReadExposureWords();
+        CHECK(SumDisplayBins(after) == 0);
+        CHECK(ReadWord(after, EXPOSURE_OFFSET_EV) == ev);
+        CHECK(ReadWord(after, EXPOSURE_OFFSET_TARGET_EV) == ev);
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+}
+
+TEST_CASE("background fill: exposure starts from the camera when only the background is visible")
+{
+    DeferredFixture fixture(64, 64);
+    Settings settings = MakeAutomatic(ExposureAdaptationMode::Progressive, 1.0f);
+    settings.Apply(fixture);
+    const RenderScene scene = MakeScene(Background::Solid, COLOR);
+    (void)fixture.Render(scene);
+    const uint32_t first = ReadWord(fixture.ReadExposureWords(), EXPOSURE_OFFSET_EV);
+    const float camera_ev = ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO);
+    CHECK(std::abs(ToFloat(first) - (camera_ev - 1.0f)) <= 0.001f);
+
+    (void)RenderFrames(fixture, scene, 10);
+    const std::vector<uint32_t> words = fixture.ReadExposureWords();
+    CHECK(SumDisplayBins(words) == 0);
+    CHECK(ReadWord(words, EXPOSURE_OFFSET_EV) == first);
+    CHECK(fixture.GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("background fill: sky is not replaced")
+{
+    std::vector<FloatImage> images;
+    for (const Float3 color : {COLOR, BLACK})
+    {
+        DeferredFixture fixture(64, 64);
+        Settings settings = MakeFixed();
+        settings.Apply(fixture);
+        RenderScene scene = MakeScene(Background::NoSky, color);
+        scene.uniform_environment = Float3{1.0f, 1.0f, 1.0f};
+        images.push_back(RenderFrames(fixture, scene, 3).scene_color);
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+    CHECK(images[0].At(32, 32, 0) > 0.0f);
+    CHECK(images[0].values == images[1].values);
 }

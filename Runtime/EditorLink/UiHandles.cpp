@@ -56,9 +56,9 @@ namespace SDEngine::EditorLink
                 this->aspect = this->height > 0.0f ? this->width / this->height : 1.0f;
             }
 
-            [[nodiscard]] Float3 ToView(const Float2& canvas_point) const
+            [[nodiscard]] Float3 ToView(const Float3& world_point) const
             {
-                return TransformPoint(Float3{canvas_point.x, canvas_point.y, 0.0f}, this->view);
+                return TransformPoint(world_point, this->view);
             }
 
             // near より手前の点だけに使う。
@@ -68,9 +68,9 @@ namespace SDEngine::EditorLink
                         (0.5f - view_point.y / (view_point.z * this->tan_half) * 0.5f) * this->height};
             }
 
-            [[nodiscard]] std::optional<Float2> Project(const Float2& canvas_point) const
+            [[nodiscard]] std::optional<Float2> Project(const Float3& world_point) const
             {
-                const Float3 view_point = this->ToView(canvas_point);
+                const Float3 view_point = this->ToView(world_point);
                 if (!(view_point.z > this->near_plane))
                 {
                     return std::nullopt;
@@ -79,7 +79,7 @@ namespace SDEngine::EditorLink
             }
 
             // 線分を、カメラの手前の面で切ってから px に直す。全部が後ろなら false。
-            [[nodiscard]] bool ProjectSegment(const Float2& from, const Float2& to, Float2& from_pixel,
+            [[nodiscard]] bool ProjectSegment(const Float3& from, const Float3& to, Float2& from_pixel,
                                               Float2& to_pixel) const
             {
                 Float3 a = this->ToView(from);
@@ -110,16 +110,19 @@ namespace SDEngine::EditorLink
             float aspect = 1.0f;
         };
 
-        // 板の上の、四角の 4 つの角（Canvas の px）。
-        [[nodiscard]] std::array<Float2, CORNER_COUNT> GetCanvasCorners(const Scene::UiLayoutResult& layout)
+        // 四角の 4 つの角（Scene View のワールド）。
+        [[nodiscard]] std::array<Float3, CORNER_COUNT> GetWorldCorners(const Scene::UiLayoutResult& layout,
+                                                                       const CanvasToWorld& canvas_to_world)
         {
             const Scene::UiRect& rect = layout.rect;
             const float left = rect.min.x;
             const float bottom = rect.min.y;
             const float right = rect.min.x + rect.size.x;
             const float top = rect.min.y + rect.size.y;
-            return {LocalToCanvas(layout, {left, bottom}), LocalToCanvas(layout, {right, bottom}),
-                    LocalToCanvas(layout, {left, top}), LocalToCanvas(layout, {right, top})};
+            return {UiLocalToWorld(layout, canvas_to_world, {left, bottom}),
+                    UiLocalToWorld(layout, canvas_to_world, {right, bottom}),
+                    UiLocalToWorld(layout, canvas_to_world, {left, top}),
+                    UiLocalToWorld(layout, canvas_to_world, {right, top})};
         }
 
         // 判定と描画が共有する、ビューの px の点。
@@ -138,12 +141,13 @@ namespace SDEngine::EditorLink
         [[nodiscard]] HandlePoints ComputeHandlePoints(const UiHandleView& view, const ViewProjector& projector)
         {
             HandlePoints points;
-            // 板の上でつぶれている要素は、局所座標に戻せないので、つかませない。
-            if (!CanvasToLocal(*view.element, LocalToCanvas(*view.element, {0.0f, 0.0f})))
+            // つぶれている要素は、局所座標に戻せないので、つかませない。
+            if (IsUiFlat(*view.element, view.canvas_to_world))
             {
                 return points;
             }
-            const std::array<Float2, CORNER_COUNT> canvas_corners = GetCanvasCorners(*view.element);
+            const std::array<Float3, CORNER_COUNT> canvas_corners =
+                GetWorldCorners(*view.element, view.canvas_to_world);
             for (uint32_t index = 0; index < CORNER_COUNT; ++index)
             {
                 const std::optional<Float2> pixel = projector.Project(canvas_corners[index]);
@@ -171,7 +175,7 @@ namespace SDEngine::EditorLink
                 const uint32_t x_index = index % 2;
                 const uint32_t y_index = index / 2;
                 const std::optional<Float2> pixel =
-                    projector.Project(LocalToCanvas(*view.parent, {xs[x_index], ys[y_index]}));
+                    projector.Project(UiLocalToWorld(*view.parent, view.canvas_to_world, {xs[x_index], ys[y_index]}));
                 if (!pixel)
                 {
                     return points;
@@ -228,6 +232,7 @@ namespace SDEngine::EditorLink
         UiHandleView view;
         view.element = &entity->Read<Scene::UiLayoutResult>();
         view.value = &entity->Read<Scene::RectTransform>();
+        view.canvas_to_world = FindCanvasToWorld(scene, *view.element);
         if (entity->Has<Scene::Parent>())
         {
             const auto parent = scene.FindEntity(entity->Read<Scene::Parent>().parent);
@@ -284,8 +289,8 @@ namespace SDEngine::EditorLink
                 return edge.handle;
             }
         }
-        const std::optional<Float2> canvas_point = IntersectCanvasPlane(ComputeViewRay(camera, width, height, x, y));
-        const std::optional<Float2> local = canvas_point ? CanvasToLocal(*view.element, *canvas_point) : std::nullopt;
+        const std::optional<Float2> local =
+            ScreenToUiLocal(*view.element, view.canvas_to_world, camera, width, height, x, y);
         const Scene::UiRect& rect = view.element->rect;
         if (IsUiHandleShown(UiHandle::Inside, view.element->driven) && local && local->x >= rect.min.x &&
             local->y >= rect.min.y && local->x <= rect.min.x + rect.size.x && local->y <= rect.min.y + rect.size.y)
@@ -340,12 +345,12 @@ namespace SDEngine::EditorLink
         }
     }
 
-    void DrawUiOutline(ImDrawList& draw_list, const Scene::UiLayoutResult& result,
+    void DrawUiOutline(ImDrawList& draw_list, const Scene::UiLayoutResult& result, const CanvasToWorld& canvas_to_world,
                        const RenderPipeline::OverlayColor8& color, float thickness,
                        const RenderPipeline::Camera& camera, uint32_t width, uint32_t height)
     {
         const ViewProjector projector(camera, width, height);
-        const std::array<Float2, CORNER_COUNT> corners = GetCanvasCorners(result);
+        const std::array<Float3, CORNER_COUNT> corners = GetWorldCorners(result, canvas_to_world);
         const ImU32 line_color = ToImColor(color);
         for (const Edge& edge : EDGES)
         {
@@ -375,7 +380,8 @@ namespace SDEngine::EditorLink
             // 入れ子の Canvas は、板を持たない。
             if (layout.canvas == entity.GetGuid())
             {
-                DrawUiOutline(draw_list, layout, RenderPipeline::UI_CANVAS_OUTLINE_COLOR, 1.0f, camera, width, height);
+                DrawUiOutline(draw_list, layout, FindCanvasToWorld(scene, layout),
+                              RenderPipeline::UI_CANVAS_OUTLINE_COLOR, 1.0f, camera, width, height);
             }
         });
         for (const Guid& guid : selection)
@@ -383,8 +389,9 @@ namespace SDEngine::EditorLink
             const auto entity = scene.FindEntity(guid);
             if (entity && entity->Has<Scene::UiLayoutResult>())
             {
-                DrawUiOutline(draw_list, entity->Read<Scene::UiLayoutResult>(), RenderPipeline::SELECTION_OUTLINE_COLOR,
-                              2.0f, camera, width, height);
+                const Scene::UiLayoutResult& layout = entity->Read<Scene::UiLayoutResult>();
+                DrawUiOutline(draw_list, layout, FindCanvasToWorld(scene, layout),
+                              RenderPipeline::SELECTION_OUTLINE_COLOR, 2.0f, camera, width, height);
             }
         }
         if (handle_target)

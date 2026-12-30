@@ -35,7 +35,7 @@ namespace SDEngine::Scene
     struct Camera
     {
         bool enabled = true;
-        // 背景。background_color はリニアで持つ。露出とトーンマップを通さない表示色として塗る。
+        // 背景。background_color はリニアで持つ。露出は掛けない。トーンマップは掛かる。
         CameraBackgroundType background_type = CameraBackgroundType::Skybox;
         Color background_color = {DEFAULT_CAMERA_BACKGROUND_R, DEFAULT_CAMERA_BACKGROUND_G, DEFAULT_CAMERA_BACKGROUND_B,
                                   1.0f};

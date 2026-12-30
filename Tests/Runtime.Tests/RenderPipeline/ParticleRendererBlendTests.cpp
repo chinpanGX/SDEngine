@@ -103,8 +103,7 @@ namespace
                                                      nlohmann::json::array({emission, emission, emission, 1.0f})));
     }
 
-    // 粒の奥に、Scene Color が target（リニア）になる板を置いたシーン。カメラの背景の色は、深度の無い画素を最後に
-    // 塗って粒を消すので、使わない。
+    // 粒の奥に、Scene Color が target（リニア）になる板を置いたシーン。カメラの背景の色は、空があるので塗られない。
     RenderScene MakeBoardScene(DeferredFixture& fixture, float target)
     {
         RenderScene scene = MakeScene();

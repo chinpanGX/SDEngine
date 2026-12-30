@@ -95,11 +95,12 @@ namespace SDEngine::App
 
     // クリック選択の GPU の仕事。PollPicking は、GPU が終えた読み戻しを Picking に返す（毎フレーム）。
     // RenderPicking は、頼みがあれば ID バッファを描いて 1 画素ずつ読み戻す（シーンを描いたあと、Editor Overlay
-    // より前）。
+    // より前）。ui が nullptr なら、World Space の UI を選ばせない。
     void PollPicking(EditorLink::Picking& picking, SceneView& view);
     void CancelPendingPicks(EditorLink::Picking& picking);
     void RenderPicking(EditorLink::Picking& picking, SceneView& view, RenderHardwareInterface::Device& device,
                        RenderHardwareInterface::DescriptorHeap& heap, RenderHardwareInterface::FrameResources& frames,
                        const RenderPipeline::RenderScene& scene, uint64_t scene_id,
-                       const RenderHardwareInterface::Texture& back_buffer, float pivot_distance, bool draw_icons);
+                       const RenderHardwareInterface::Texture& back_buffer, float pivot_distance, bool draw_icons,
+                       const RenderPipeline::UiDrawList* ui);
 } // namespace SDEngine::App

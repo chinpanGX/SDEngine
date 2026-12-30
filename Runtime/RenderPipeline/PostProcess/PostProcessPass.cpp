@@ -57,7 +57,8 @@ namespace SDEngine::RenderPipeline
         AddExposurePasses(graph, *state.exposure_state, *state.heap, *state.root,
                           MakeExposureSettings(stack, camera_ev100, state.delta_seconds,
                                                state.parameters.post_exposure_scale, state.exposure_warned),
-                          scene_width, scene_height, scene_color);
+                          scene_width, scene_height, scene_color,
+                          state.fill_background ? state.background_depth : RenderGraph::TextureHandle{});
         // TAA。Exposure の計測のあと、DoF の前。以降は TAA の出力を Scene Color として読む。
         // アップスケールするときは、TAA の代わりにアップスケーラが出力の大きさにする（FR-RND-08）。
         if (upscaling)
