@@ -145,7 +145,7 @@ namespace SDEngine::RenderPipeline
 
     bool UiRenderer::AppendItems(std::span<const UiDrawItem> order, std::span<const UiImageItem> images,
                                  std::span<const UiTextItem> texts, MaterialCache& materials,
-                                 std::vector<Batch>& target, size_t first_batch, uint32_t max_vertex_count)
+                                 std::vector<Batch>& target, uint32_t first_batch, uint32_t max_vertex_count)
     {
         // 順番は入れ替えない。続く要素の画像（文字は、アトラス）が同じときだけ、まとめる。
         const auto add_batch = [this, &target, first_batch](uint32_t texture_index, bool is_text, uint32_t before) {
@@ -346,7 +346,8 @@ namespace SDEngine::RenderPipeline
         Check(allocation.has_value(), "World Space の UI の頂点をリングから取れない");
         Check(allocation->offset + bytes <= UINT32_MAX, "リングのオフセットが 32 ビットに入らない");
         std::memcpy(allocation->data.data(), this->vertices.data(), bytes);
-        for (size_t index = first_canvas; index < this->world_canvases.size(); ++index)
+        const auto canvas_count = static_cast<uint32_t>(this->world_canvases.size());
+        for (uint32_t index = first_canvas; index < canvas_count; ++index)
         {
             this->world_canvases[index].ring_offset = static_cast<uint32_t>(allocation->offset);
         }

@@ -48,7 +48,7 @@ namespace SDEngine
         [[nodiscard]] bool IsFinite(const Scene::UiWorldCanvas& canvas) noexcept
         {
             const float* values = &canvas.canvas_to_world._11;
-            for (int index = 0; index < 16; ++index)
+            for (uint32_t index = 0; index < 16; ++index)
             {
                 if (!std::isfinite(values[index]))
                 {

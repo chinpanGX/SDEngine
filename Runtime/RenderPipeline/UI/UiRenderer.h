@@ -114,7 +114,7 @@ namespace SDEngine::RenderPipeline
         // 頂点が max_vertex_count を超えたら、超えた項目から先を足さずに偽を返す。
         [[nodiscard]] bool AppendItems(std::span<const UiDrawItem> order, std::span<const UiImageItem> images,
                                        std::span<const UiTextItem> texts, MaterialCache& materials,
-                                       std::vector<Batch>& target, size_t first_batch, uint32_t max_vertex_count);
+                                       std::vector<Batch>& target, uint32_t first_batch, uint32_t max_vertex_count);
 
         RenderHardwareInterface::DescriptorHeap& heap;
         RenderHardwareInterface::FrameResources& frames;

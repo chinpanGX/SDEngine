@@ -258,8 +258,9 @@ namespace
         const std::array<float, 3> channels = {expected.x, expected.y, expected.z};
         for (uint32_t channel = 0; channel < 3; ++channel)
         {
-            // 相対誤差 2%。0 との比べのために、half の丸めの分だけ足す。
-            if (std::abs(image.At(x, y, channel) - channels[channel]) > 0.02f * std::abs(channels[channel]) + 0.0005f)
+            // 相対誤差 2%。期待値が 0 のチャンネルは相対誤差で比べられないので、half の丸めの分だけを許す。
+            const float tolerance = channels[channel] == 0.0f ? 0.0005f : 0.02f * std::abs(channels[channel]);
+            if (std::abs(image.At(x, y, channel) - channels[channel]) > tolerance)
             {
                 return false;
             }

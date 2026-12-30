@@ -211,10 +211,10 @@ namespace SDEngine::RenderPipeline
         void AppendLitDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
                             MaterialCache& materials, ObjectConstantsRing& ring);
         // MToon の描画項目を data に入れ、物体の定数を ring に書く。light は WriteFrameConstants が返した光。
-        // view の World Space の Canvas を、transparent_draws に足す。view.draw_world_ui が偽なら足さない。
-        void AppendWorldUi(const RenderView& view, MaterialCache& materials);
         void AppendToonDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
                              const MToonLight& light, ObjectConstantsRing& ring);
+        // view の World Space の Canvas を、transparent_draws に足す。view.draw_world_ui が偽なら足さない。
+        void AppendWorldUi(const RenderView& view, MaterialCache& materials);
         // クラスタの定数と Point、Spot のライトをリングへ書く。書いたライトの並びを返す（PrepareShadows に渡す）。
         [[nodiscard]] std::span<PunctualLightGpu> WriteClusterConstants(const RenderScene& scene,
                                                                         const RenderView& view);
