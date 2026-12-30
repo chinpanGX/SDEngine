@@ -45,7 +45,7 @@ namespace SDEngine::App
         {
             if (event.type == InputEventType::Text)
             {
-                LogInfo(std::format("[Input] text: {}", event.text));
+                LogInfo(std::format("[Input] text: {}", std::string_view(event.text)));
             }
         }
     }
