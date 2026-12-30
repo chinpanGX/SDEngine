@@ -192,7 +192,7 @@ namespace
     uint64_t SumDisplayBins(const std::vector<uint32_t>& words)
     {
         uint64_t total = 0;
-        for (uint32_t i = 0; i < 128; ++i)
+        for (uint32_t i = 0; i < EXPOSURE_HISTOGRAM_BIN_COUNT; ++i)
         {
             total += ReadWord(words, EXPOSURE_OFFSET_DISPLAY_BINS + i * sizeof(uint32_t));
         }
