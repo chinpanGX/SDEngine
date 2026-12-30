@@ -27,6 +27,8 @@ namespace SDEngine
     // World Space の Canvas（UiWorldCanvas を持つ根の Canvas）の下の要素は、画面の UI とは別の一覧
     // （world_images、world_texts、world_order）に入れ、Canvas ごとの範囲と行列を world_canvases に入れる。
     // 行列に有限でない値がある Canvas の要素は、どちらの一覧にも入れない。
+    // World Space の Canvas の下の、見えている Image か Text を持つ要素は、クリックで選ぶ四角
+    // （world_pick_items、world_pick_canvases）にも入れる。字の無い Text も入れる。1 つの要素から 1 つだけ作る。
     // 一覧は使い回し、定常状態ではヒープを確保しない。
     class UiExtractSystem final : public Scene::ISystem
     {
@@ -70,7 +72,18 @@ namespace SDEngine
             bool is_world = false;
         };
 
+        // 選ぶ四角を、draw_order の順に並べるための控え。
+        struct PickKey
+        {
+            uint32_t draw_order = 0;
+            // world_roots の番号。
+            uint32_t canvas = 0;
+            RenderPipeline::UiPickItem item;
+        };
+
         void CollectWorldRoots(Scene::Scene& scene);
+        // World Space の UI の、選ぶ四角の一覧を作る。CollectWorldRoots のあとに呼ぶ。
+        void CollectPickItems(Scene::Scene& scene);
         // 描かない要素（行列が有限でない World Space の Canvas の下）では空。
         [[nodiscard]] std::optional<Target> FindTarget(const Scene::UiLayoutResult& layout, float screen_height);
         // color は、字とカーソルの色（Text の色に、部品の色を掛けた値）。
@@ -83,5 +96,6 @@ namespace SDEngine
         std::vector<DrawKey> keys;
         std::vector<DrawKey> world_keys;
         std::vector<WorldRoot> world_roots;
+        std::vector<PickKey> pick_keys;
     };
 }

@@ -136,6 +136,16 @@ namespace SDEngine::Scene
         }
     }
 
+    bool IsUiGraphicShown(const Entity& entity)
+    {
+        if (entity.Has<UiGraphicTint>() && entity.Read<UiGraphicTint>().is_hidden)
+        {
+            return false;
+        }
+        return (entity.Has<Image>() && entity.Read<Image>().enabled) ||
+               (entity.Has<Text>() && entity.Read<Text>().enabled);
+    }
+
     Vector2 InputToScreen(Float2 mouse, const UiInputRect& rect, UiScreenSize screen) noexcept
     {
         if (!(rect.width > 0.0f) || !(rect.height > 0.0f))

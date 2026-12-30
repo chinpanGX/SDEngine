@@ -98,6 +98,7 @@
 #include "Asset/RenderPipelineAssetLoader.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
+#include "Runtime/App/FrameContent.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/CommandLine.h"
@@ -217,8 +218,8 @@ namespace SDEngine::App
                 // UI を描くのは、Shaded でデバッグ表示が無いときだけ。見えていない UI は選ばない。
                 // 描画に渡す値と同じ設定を読む。
                 const auto& settings = view_tools.camera_service->GetDebugViewSettings();
-                if (settings.GetDrawMode(EditorLink::SCENE_VIEW_ID) != RenderPipeline::DrawMode::Shaded ||
-                    settings.GetDebugViewMode(EditorLink::SCENE_VIEW_ID) != RenderPipeline::DebugViewMode::None)
+                if (!IsSceneUiShown(settings.GetDrawMode(EditorLink::SCENE_VIEW_ID),
+                                    settings.GetDebugViewMode(EditorLink::SCENE_VIEW_ID)))
                 {
                     return std::nullopt;
                 }

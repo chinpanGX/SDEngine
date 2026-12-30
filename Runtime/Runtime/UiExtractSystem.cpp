@@ -148,6 +148,55 @@ namespace SDEngine
         return Target{&out.images, &out.texts, &this->keys, screen_height, 0, false};
     }
 
+    void UiExtractSystem::CollectPickItems(Scene::Scene& scene)
+    {
+        RenderPipeline::UiDrawList& out = GetRenderExtractContext().ui;
+        this->pick_keys.clear();
+        // 選ぶのは、四角の全体。画像の透明な所と、字の無い Text も当たる（板の UI の選び方と同じ）。
+        scene.ForEach<Scene::UiLayoutResult>([&](Scene::Entity entity) {
+            const Scene::UiLayoutResult& layout = entity.Read<Scene::UiLayoutResult>();
+            const Scene::UiRect& rect = layout.rect;
+            if (!layout.visible || !(rect.size.x > 0.0f) || !(rect.size.y > 0.0f) || !Scene::IsUiGraphicShown(entity))
+            {
+                return;
+            }
+            const std::optional<Target> target = this->FindTarget(layout, 0.0f);
+            if (!target || !target->is_world)
+            {
+                return;
+            }
+            const RenderPipeline::UiPixelTransform to_pixel = MakePixelTransform(layout, target->height, true);
+            const auto corner = [&](float x, float y) {
+                return Float3{to_pixel.origin.x + x * to_pixel.x_axis.x + y * to_pixel.y_axis.x,
+                              to_pixel.origin.y + x * to_pixel.x_axis.y + y * to_pixel.y_axis.y,
+                              x * to_pixel.to_depth.x + y * to_pixel.to_depth.y + to_pixel.to_depth.z};
+            };
+            const float right = rect.min.x + rect.size.x;
+            const float top = rect.min.y + rect.size.y;
+            this->pick_keys.push_back({.draw_order = layout.draw_order,
+                                       .canvas = target->canvas,
+                                       .item = {.corners = {corner(rect.min.x, rect.min.y), corner(rect.min.x, top),
+                                                            corner(right, top), corner(right, rect.min.y)},
+                                                .clip = MakeClip(layout, target->height),
+                                                .entity_id = entity.GetPickId()}});
+        });
+        // draw_order は Canvas ごとに続きの番号なので、並べると Canvas ごとにまとまる（world_canvases と同じ作り方）。
+        std::ranges::sort(this->pick_keys, {}, &PickKey::draw_order);
+        uint32_t current_canvas = 0;
+        for (const PickKey& key : this->pick_keys)
+        {
+            if (out.world_pick_canvases.empty() || key.canvas != current_canvas)
+            {
+                RenderPipeline::UiWorldCanvasItem item = this->world_roots[key.canvas].item;
+                item.first = static_cast<uint32_t>(out.world_pick_items.size());
+                out.world_pick_canvases.push_back(item);
+                current_canvas = key.canvas;
+            }
+            out.world_pick_items.push_back(key.item);
+            ++out.world_pick_canvases.back().count;
+        }
+    }
+
     void UiExtractSystem::AddInputField(const Scene::UiInputFieldDraw& draw, const Scene::UiLayoutResult& layout,
                                         Float4 color, const Target& target)
     {
@@ -379,6 +428,7 @@ namespace SDEngine
             });
         }
         GetRenderExtractContext().text_cache.EndFrame();
+        this->CollectPickItems(scene);
         // 同じエンティティ（同じ draw_order）では、Image、選択、字、カーソルの順に奥から並べる。
         // 種類では比べない。選択とカーソルは Image だが、字の前後に分かれるため。
         const auto is_behind = [](const DrawKey& left, const DrawKey& right) {

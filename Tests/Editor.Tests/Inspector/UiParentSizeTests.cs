@@ -105,4 +105,21 @@ public class UiParentSizeTests
         Assert.False(UiParentSize.IsRootCanvas(scene, entity.Id));
         Assert.Equal(Vector2.Zero, UiParentSize.Compute(scene, entity.Id, Screen));
     }
+
+    [Fact]
+    public void ParentSizeOfWorldSpaceRoot()
+    {
+        // 画面 1920×1080 に基準 960×540 なので、画面の UI なら倍率は 2 になる。
+        var scaler = RectTransformFixture.Component(
+            "CanvasScaler", ("uiScaleMode", JsonValue.Create("ScaleWithScreenSize")),
+            ("referenceResolution", RectTransformFixture.Vec(960, 540)), ("matchWidthOrHeight", JsonValue.Create(0.0)));
+        var scene = new SceneDocument();
+        var canvas = scene.AddUi(
+            "Canvas", null, RectTransformFixture.Rect(sizeDelta: new Vector2(400, 200)),
+            RectTransformFixture.Component("Canvas", ("renderMode", JsonValue.Create("WorldSpace"))), scaler);
+        var child = scene.AddUi("Child", canvas.Id, RectTransformFixture.Rect());
+
+        Assert.True(UiParentSize.IsWorldSpaceRoot(scene, canvas.Id));
+        Assert.Equal(new Vector2(400, 200), UiParentSize.Compute(scene, child.Id, new Vector2(1920, 1080)));
+    }
 }

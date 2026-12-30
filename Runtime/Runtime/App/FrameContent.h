@@ -4,6 +4,7 @@
 #include <optional>
 #include <string_view>
 
+#include "RenderPipeline/Debug/DrawMode.h"
 #include "RenderPipeline/GameViewLayout.h"
 #include "Scene/UI/UiInputRect.h"
 #include "RenderPipeline/RenderScene.h"
@@ -59,6 +60,11 @@ namespace SDEngine::App
     // Main Camera で描くゲームの絵だけ真。カメラが無いとき、Main Camera の代わりのカメラのとき、
     // Scene View のときは偽。
     [[nodiscard]] bool ShouldDrawWorldUi(const std::optional<RenderPipeline::RenderCamera>& camera, bool is_scene_view);
+
+    // Scene View に UI を描き、クリックで選ばせる表示か。Shaded でデバッグ表示が無いときだけ真。
+    // ほかの表示では UI が見えないので、選ばせない。
+    [[nodiscard]] bool IsSceneUiShown(RenderPipeline::DrawMode draw_mode,
+                                      RenderPipeline::DebugViewMode debug_view_mode);
 
     // Game View の状態（メインカメラの名前と、UI を置く画面の大きさ）を、エディタに送り直すか。
     // sent が偽（まだ送っていない、子ウィンドウが付け直された）か、送った値と違えば真。

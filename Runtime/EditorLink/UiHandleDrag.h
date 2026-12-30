@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "EditorLink/UiPicking.h"
 #include "Core/Guid.h"
 #include "Core/Input.h"
 #include "Core/Math.h"
@@ -62,8 +63,10 @@ namespace SDEngine::EditorLink
         Float2 press;
         // 最後の点（ビューの px）。
         Float2 current;
-        // 押した点と板の交点。押した時点のカメラで求める。
-        Float2 press_canvas;
+        // 押した点の局所座標。押した時点のカメラと配置で求める。アンカーの印では親の、ほかでは要素の局所座標。
+        Float2 press_local;
+        // 押した時点の、根の Canvas の行列。離すまで使う（途中で Canvas が動いても、量が変わらないようにするため）。
+        CanvasToWorld start_canvas_to_world;
         UiDragStart start;
         Scene::UiLayoutResult start_layout;
         std::optional<Scene::UiLayoutResult> start_parent_layout;

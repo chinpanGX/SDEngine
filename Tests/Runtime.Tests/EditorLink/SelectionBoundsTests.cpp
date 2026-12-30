@@ -157,3 +157,29 @@ TEST_CASE("ui: selection bounds cover the rect")
     CHECK(std::abs(bounds.max.y - 450.0f) <= 0.01f);
     CHECK(std::abs(bounds.max.z) <= 0.01f);
 }
+
+TEST_CASE("selection bounds: world ui")
+{
+    // Canvas は 400 x 200、位置 (0, 0, 4)、Y に 60 度、拡大 0.02。要素は 100 x 50 で、Canvas の中心から横に 50。
+    SDEngine::Tests::UiSceneFixture fixture;
+    SDEngine::Scene::Entity canvas = fixture.Make(std::nullopt, {.local_position = {0.0f, 0.0f, 4.0f},
+                                                                 .local_rotation = {0.0f, 0.5f, 0.0f, 0.8660254f},
+                                                                 .local_scale = {0.02f, 0.02f, 0.02f}});
+    canvas.Add(SDEngine::Scene::RectTransform{.size_delta = {400.0f, 200.0f}});
+    canvas.Add(SDEngine::Scene::Canvas{.render_mode = SDEngine::Scene::CanvasRenderMode::WorldSpace});
+    const SDEngine::Scene::Entity element = fixture.MakeImage(
+        canvas, SDEngine::Scene::RectTransform{.anchored_position = {50.0f, 0.0f}, .size_delta = {100.0f, 50.0f}});
+    SDEngine::Scene::UpdateTransforms(fixture.scene);
+    fixture.Update();
+
+    const auto bounds =
+        SDEngine::EditorLink::ComputeSelectionBounds(fixture.scene, std::vector<SDEngine::Guid>{element.GetGuid()}, {});
+
+    constexpr float WORLD_TOLERANCE = 0.001f;
+    CHECK(std::abs(bounds.min.x - 0.0f) <= WORLD_TOLERANCE);
+    CHECK(std::abs(bounds.min.y + 0.5f) <= WORLD_TOLERANCE);
+    CHECK(std::abs(bounds.min.z - 2.26795f) <= WORLD_TOLERANCE);
+    CHECK(std::abs(bounds.max.x - 1.0f) <= WORLD_TOLERANCE);
+    CHECK(std::abs(bounds.max.y - 0.5f) <= WORLD_TOLERANCE);
+    CHECK(std::abs(bounds.max.z - 4.0f) <= WORLD_TOLERANCE);
+}

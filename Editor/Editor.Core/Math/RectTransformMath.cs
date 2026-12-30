@@ -55,9 +55,17 @@ public static class RectTransformMath
     {
         var delta = pivot - v.Pivot;
         var moved = delta * Size(v, parent);
-        var world = Vector3.Transform(new Vector3(moved.X, moved.Y, 0) * scale, rotation);
+        var world = PivotMove(moved, rotation, scale);
         var anchored = v.AnchoredPosition + new Vector2(world.X, world.Y) - parent * (v.AnchorMax - v.AnchorMin) * delta;
         return v with { Pivot = pivot, AnchoredPosition = anchored };
+    }
+
+    /// <summary>
+    /// Pivot を四角の上で moved だけ動かしたときに、四角を保つために位置へ足す量。親の座標で返す。
+    /// </summary>
+    public static Vector3 PivotMove(Vector2 moved, Quaternion rotation, Vector3 scale)
+    {
+        return Vector3.Transform(new Vector3(moved.X, moved.Y, 0) * scale, rotation);
     }
 
     /// <summary>

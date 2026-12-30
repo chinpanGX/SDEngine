@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Inspector.Fields;
 using SDEngine.Editor.Core.Inspector.Rows;
 using SDEngine.Editor.Core.Mathematics;
 using SDEngine.Editor.Core.Prefab;
@@ -38,6 +39,8 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
     private readonly TransformView _view;
     private readonly ComponentData _data;
     private readonly ComponentEditContext? _context;
+    private readonly IReadOnlyList<VectorComponentViewModel> _positionAll;
+    private readonly IReadOnlyList<VectorComponentViewModel> _positionZ;
     private Vector3? _typedEuler;
 
     public TransformEditorViewModel(ComponentData data, ComponentEditContext? context)
@@ -45,13 +48,12 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
         _data = data;
         _view = new TransformView(data);
         _context = context;
-        // Rect Transform があるとき、X と Y は Rect Transform の行が出す。Position の行は Z だけにし、上書きも Z だけで見る。
-        // Rect Transform の増減では、Inspector がこの ViewModel を作り直す。
-        var hasRectTransform = context?.Scene.Find(context.Entity)?.FindComponent(RectTransformView.TypeName) is not null;
-        var positionPath = hasRectTransform ? PositionField + ".z" : PositionField;
         Position = new TransformVectorRowViewModel(
             "Position", PositionField, () => _view.LocalPosition, (axis, value) => CommitVector(PositionField, _view.LocalPosition, axis, value),
-            () => IsOverridden(positionPath), apply => ChangeOverride(positionPath, apply), hasRectTransform ? 2 : 0);
+            () => IsOverridden(PositionPath()), apply => ChangeOverride(PositionPath(), apply));
+        _positionAll = Position.Components;
+        _positionZ = [Position.Z];
+        ShowPositionAxes();
         Rotation = new TransformVectorRowViewModel(
             "Rotation", RotationField, CurrentEuler, CommitEuler, () => IsOverridden(RotationField), apply => ChangeOverride(RotationField, apply));
         Scale = new TransformVectorRowViewModel(
@@ -79,6 +81,24 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
         {
             _context.Scene.Changed -= OnSceneChanged;
         }
+    }
+
+    // Rect Transform があるとき、X と Y は Rect Transform の行が出す。Position の行は Z だけにし、上書きも Z だけで見る。
+    // World Space の根の Canvas は、Transform の位置がそのまま置き場所になるので、3 つの成分を出す。
+    private bool IsPositionZOnly()
+    {
+        return _context is { } context && context.Scene.Find(context.Entity)?.FindComponent(RectTransformView.TypeName) is not null
+            && !UiParentSize.IsWorldSpaceRoot(context.Scene, context.Entity);
+    }
+
+    private string PositionPath()
+    {
+        return IsPositionZOnly() ? PositionField + ".z" : PositionField;
+    }
+
+    private void ShowPositionAxes()
+    {
+        Position.ShowComponents(IsPositionZOnly() ? _positionZ : _positionAll);
     }
 
     /// <summary>
@@ -186,6 +206,8 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
     private void OnSceneChanged(object? sender, SceneChangedEventArgs e)
     {
         var context = _context!;
+        // 出す成分は、Canvas の Render Mode、Canvas の増減、親の付け替えで変わる。同じ組なら何も起きないので、毎回選び直す。
+        ShowPositionAxes();
         if (e.Changes.OfType<FieldsChanged>().Any(change => change.Id == context.Entity && change.TypeName == TypeName))
         {
             NotifyAll();

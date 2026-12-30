@@ -190,7 +190,8 @@ namespace SDEngine::EditorLink
         for (const Guid& guid : this->selection)
         {
             const auto entity = scene.FindEntity(guid);
-            if (entity && entity->Has<Scene::UiLayoutResult>())
+            // 根の World Space の Canvas は、Transform で動くので、3D の物として数える。
+            if (entity && entity->Has<Scene::UiLayoutResult>() && !GizmoTargets::IsWorldRootCanvas(*entity))
             {
                 has_ui = true;
                 // 根の Canvas の配置は、画面の大きさから決まる。Transform を変えても動かない。

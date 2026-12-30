@@ -107,6 +107,21 @@
             </Grid>
         </Border>
 
+        <!-- 行を編集できない理由。文が無いコンポーネントでは、場所を取らない -->
+        <TextBlock Text="{Binding Notice}" Margin="8,4,8,0" TextWrapping="Wrap" FontStyle="Italic"
+                   AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Notice}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Notice}" Value="">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
         <local:InspectorRows ItemsSource="{Binding Rows}" Margin="0,4,0,6" Focusable="False"
                       Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}"
                       AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Rows}" />

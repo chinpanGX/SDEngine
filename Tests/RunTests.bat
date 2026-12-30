@@ -468,6 +468,9 @@ call :record "L2 demo UI list (demo_ui_list.scene, 10 frames, no Debug Layer err
 >> "%LOG%" echo ===== L2 demo UI input =====
 "%BUILD%\bin\%CONFIG%\Runtime.exe" --scene Assets/Scenes/demo_ui_input.scene --resolution 1920x1080 --frames 10 --debug-layer >> "%LOG%" 2>&1
 call :record "L2 demo UI input (demo_ui_input.scene, 10 frames, no Debug Layer errors or warnings)"
+>> "%LOG%" echo ===== L2 demo UI world =====
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene Assets/Scenes/demo_ui_world.scene --resolution 1920x1080 --frames 10 --debug-layer >> "%LOG%" 2>&1
+call :record "L2 demo UI world (demo_ui_world.scene, 10 frames, no Debug Layer errors or warnings)"
 rem Editor.Cli render in a temporary project: exit code 0 and a PNG of the requested size (FR-CLI-11). No golden.
 rem A Debug Layer message makes the Debug Runtime.exe exit with non-zero, which fails render.
 >> "%LOG%" echo ===== L2 Editor.Cli render =====

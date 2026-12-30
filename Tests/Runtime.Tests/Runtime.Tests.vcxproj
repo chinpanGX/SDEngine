@@ -448,6 +448,7 @@
     <ClCompile Include="Scene\InputTests.cpp" />
     <ClCompile Include="Scene\GamepadInputTests.cpp" />
     <ClCompile Include="Demo\DemoSceneTests.cpp" />
+    <ClCompile Include="Demo\FaceMainCameraTests.cpp" />
     <ClCompile Include="Demo\PhysicsSceneTests.cpp" />
     <ClCompile Include="Scene\PrimitiveColliderTests.cpp" />
     <ClCompile Include="Demo\UiControlsDemoSystemTests.cpp" />
@@ -533,6 +534,12 @@
       <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\ClipKeyInputSystem.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\FaceMainCamera.cpp">
+      <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\FaceMainCameraSystem.cpp">
       <ObjectFileName>$(IntDir)DemoScripts\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Samples\Demo\Assets\Scripts\OrbitCamera.cpp">

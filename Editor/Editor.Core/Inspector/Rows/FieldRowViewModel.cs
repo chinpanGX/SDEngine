@@ -66,6 +66,12 @@ public class FieldRowViewModel : InspectorRowViewModel
         OnDetach();
     }
 
+    /// <summary>値は変わらず、編集できるかだけが変わったときに呼ぶ。値を知らせると、入力の途中の文字が消える。</summary>
+    internal void NotifyIsEnabledChanged()
+    {
+        OnPropertyChanged(nameof(IsEnabled));
+    }
+
     /// <summary>派生クラスが足した購読を外す。</summary>
     private protected virtual void OnDetach()
     {

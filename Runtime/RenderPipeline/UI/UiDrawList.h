@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -117,6 +118,16 @@ namespace SDEngine::RenderPipeline
         uint32_t count = 0;
     };
 
+    // World Space の UI の、クリックで選ぶ四角 1 つ。エディタの ID バッファだけが使う。
+    struct UiPickItem
+    {
+        // 左下、左上、右上、右下。xy は Canvas の px（左上が原点、Y が下）、z は Canvas の面からの奥行き。
+        std::array<Float3, 4> corners;
+        UiClip clip;
+        // Entity::GetPickId の番号。
+        uint32_t entity_id = 0;
+    };
+
     // 1 つのビューの UI。持ち主は呼ぶ側で、グラフの実行の終わりまで変えない。
     struct UiDrawList
     {
@@ -132,6 +143,11 @@ namespace SDEngine::RenderPipeline
         std::vector<UiTextItem> world_texts;
         std::vector<UiDrawItem> world_order;
         std::vector<UiWorldCanvasItem> world_canvases;
+
+        // World Space の UI の、選ぶ四角（奥から手前）と、Canvas ごとの範囲（first と count は world_pick_items
+        // の中）。 world_canvases とは別に持つ。字の無い Text だけの Canvas は、描く項目が無くても選べるため。
+        std::vector<UiPickItem> world_pick_items;
+        std::vector<UiWorldCanvasItem> world_pick_canvases;
 
         // 画面に重ねる UI が無いか。World Space の UI は見ない（World Space の Canvas だけのシーンで、
         // Main Camera が無いときの表示を、UI だけの画面に変えないため）。
@@ -150,6 +166,8 @@ namespace SDEngine::RenderPipeline
             this->world_texts.clear();
             this->world_order.clear();
             this->world_canvases.clear();
+            this->world_pick_items.clear();
+            this->world_pick_canvases.clear();
         }
     };
 }

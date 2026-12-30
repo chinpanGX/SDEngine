@@ -131,9 +131,13 @@ namespace SDEngine::EditorLink
             return false;
         }
         const UiHandle hit = HitTestUiHandles(*view, camera, width, height, event.x, event.y);
-        const std::optional<Float2> canvas_point =
-            IntersectCanvasPlane(ComputeViewRay(camera, width, height, event.x, event.y));
-        if (hit == UiHandle::None || !canvas_point)
+        // アンカーは親の中の割合なので、親の局所座標で測る。
+        const Scene::UiLayoutResult* press_layout = hit >= UiHandle::AnchorMinMin ? view->parent : view->element;
+        const std::optional<Float2> local =
+            hit != UiHandle::None && press_layout != nullptr
+                ? ScreenToUiLocal(*press_layout, view->canvas_to_world, camera, width, height, event.x, event.y)
+                : std::nullopt;
+        if (!local)
         {
             return false;
         }
@@ -142,7 +146,8 @@ namespace SDEngine::EditorLink
         this->handle = hit;
         this->press = {event.x, event.y};
         this->current = this->press;
-        this->press_canvas = *canvas_point;
+        this->press_local = *local;
+        this->start_canvas_to_world = view->canvas_to_world;
         this->start = UiDragStart{};
         this->start.value = *view->value;
         this->start.size = {view->element->rect.size.x, view->element->rect.size.y};
@@ -220,22 +225,21 @@ namespace SDEngine::EditorLink
             this->begun = true;
         }
 
-        // 交点が無いとき（光線が板と平行、交点がカメラの後ろ）は、直前の値のままにする。
+        // 交点が無いとき（光線が面と平行、交点がカメラの後ろ）は、直前の値のままにする。
         Scene::RectTransform value = entity->Read<Scene::RectTransform>();
         // アンカーは親の中の割合なので、親の局所座標で測る。どちらも、開始の配置で測る（途中の結果に足さないため）。
         const bool is_anchor = this->handle >= UiHandle::AnchorMinMin;
         const Scene::UiLayoutResult* space_layout =
             is_anchor ? (this->start_parent_layout ? &*this->start_parent_layout : nullptr) : &this->start_layout;
-        const std::optional<Float2> canvas_point =
-            IntersectCanvasPlane(ComputeViewRay(camera, width, height, this->current.x, this->current.y));
-        if (space_layout != nullptr && canvas_point)
+        if (space_layout != nullptr)
         {
-            const std::optional<Float2> from = CanvasToLocal(*space_layout, this->press_canvas);
-            const std::optional<Float2> to = CanvasToLocal(*space_layout, *canvas_point);
-            if (from && to)
+            const std::optional<Float2> to = ScreenToUiLocal(*space_layout, this->start_canvas_to_world, camera, width,
+                                                             height, this->current.x, this->current.y);
+            if (to)
             {
                 // 押した時点の印を、終わりまで使う（ほかの値も、開始の配置から計算するため）。
-                value = ApplyUiDrag(this->start, this->handle, Float2{to->x - from->x, to->y - from->y},
+                value = ApplyUiDrag(this->start, this->handle,
+                                    Float2{to->x - this->press_local.x, to->y - this->press_local.y},
                                     this->start_layout.driven);
             }
         }

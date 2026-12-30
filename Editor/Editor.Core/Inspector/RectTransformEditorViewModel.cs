@@ -19,6 +19,7 @@ namespace SDEngine.Editor.Core.Inspector;
 /// </summary>
 /// <remarks>
 /// 根の Canvas（祖先に Canvas の無い Canvas）の Rect Transform は、配置に値を使わないので、編集できないようにする。
+/// ただし、World Space の根の Canvas は、Width、Height、Pivot を編集できる。位置は Transform の Position で決める。
 /// 再生中の値は表示しない（Transform の欄と同じ）。編集は、いつもデータの値を元にする。
 /// 並べる部品（親の Layout Group、自分の Content Size Fitter）が決める値の欄は、編集できないようにして、ランタイムが決めた値を出す。
 /// どの欄を止めるかは、シーンのデータから決める（切断中も止めるため）。値がまだ届いていなければ、保存した値を出す。
@@ -31,6 +32,8 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
     private const string CanvasType = "Canvas";
     private static readonly string[] HorizontalPaths = ["anchoredPosition.x", "sizeDelta.x"];
     private static readonly string[] VerticalPaths = ["anchoredPosition.y", "sizeDelta.y"];
+    private static readonly string[] WidthPaths = ["sizeDelta.x"];
+    private static readonly string[] HeightPaths = ["sizeDelta.y"];
 
     private readonly ComponentData _data;
     private readonly RectTransformView _view;
@@ -42,6 +45,10 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
     private readonly VectorComponentViewModel[] _horizontalOffsets;
     private readonly VectorComponentViewModel[] _verticalPosition;
     private readonly VectorComponentViewModel[] _verticalOffsets;
+
+    // World Space の根の Canvas で出す組。アンカーを配置に使わず、Size Delta がそのまま大きさになるので、大きさだけを出す。
+    private readonly VectorComponentViewModel[] _horizontalSize;
+    private readonly VectorComponentViewModel[] _verticalSize;
 
     private UiDrivenFields _driven = UiDrivenFields.None;
     private IReadOnlyList<string> _drivenSources = [];
@@ -73,15 +80,17 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
             Field("Top", $"{id}.Vertical.Top", v => RectTransformMath.Offsets(v).Top, (v, y) => WithOffsetsY(v, o => o with { Top = y })),
             Field("Bottom", $"{id}.Vertical.Bottom", v => RectTransformMath.Offsets(v).Bottom, (v, y) => WithOffsetsY(v, o => o with { Bottom = y })),
         ];
+        _horizontalSize = [_horizontalPosition[1]];
+        _verticalSize = [_verticalPosition[1]];
 
         Preset = new AnchorPresetRowViewModel(
             () => AnchorPresets.Find(Shown().AnchorMin, Shown().AnchorMax)?.Name ?? "Custom", SelectPreset);
         Horizontal = new TransformVectorRowViewModel(
             "Horizontal", "Horizontal", $"{id}.Horizontal", _horizontalPosition,
-            () => IsOverridden(HorizontalPaths), apply => _context?.ChangePrefabOverrides(TypeName, HorizontalPaths, apply));
+            () => IsOverridden(HorizontalOverridePaths()), apply => _context?.ChangePrefabOverrides(TypeName, HorizontalOverridePaths(), apply));
         Vertical = new TransformVectorRowViewModel(
             "Vertical", "Vertical", $"{id}.Vertical", _verticalPosition,
-            () => IsOverridden(VerticalPaths), apply => _context?.ChangePrefabOverrides(TypeName, VerticalPaths, apply));
+            () => IsOverridden(VerticalOverridePaths()), apply => _context?.ChangePrefabOverrides(TypeName, VerticalOverridePaths(), apply));
         AnchorMin = AxisRow(
             "Anchor Min", RectTransformView.AnchorMinField, v => v.AnchorMin,
             (v, min) => RectTransformMath.WithAnchors(v, Vector2.Min(Clamp01(min), v.AnchorMax), v.AnchorMax, ParentSize()));
@@ -200,6 +209,11 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
 
     private RectTransformValues WithPivot(RectTransformValues v, Vector2 pivot)
     {
+        // World Space の根の位置は Transform が決める。四角を保つ分は、Write が Transform の位置に足す。
+        if (IsWorldSpaceRoot())
+        {
+            return v with { Pivot = Clamp01(pivot) };
+        }
         var rotation = Quaternion.Identity;
         var scale = Vector3.One;
         if (_context?.Scene.Find(_context.Entity)?.FindComponent(TransformView.TypeName) is { } transform)
@@ -326,15 +340,54 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         return _context is not null && UiParentSize.IsRootCanvas(_context.Scene, _context.Entity);
     }
 
+    private bool IsWorldSpaceRoot()
+    {
+        return _context is not null && UiParentSize.IsWorldSpaceRoot(_context.Scene, _context.Entity);
+    }
+
+    private string[] HorizontalOverridePaths()
+    {
+        return IsWorldSpaceRoot() ? WidthPaths : HorizontalPaths;
+    }
+
+    private string[] VerticalOverridePaths()
+    {
+        return IsWorldSpaceRoot() ? HeightPaths : VerticalPaths;
+    }
+
+    // World Space の根の Pivot を替えたときに、四角を保つために Transform の位置を動かすコマンド。動かさなくてよければ null。
+    private static SetFieldsCommand? MoveForPivot(ComponentEditContext context, RectTransformValues current, RectTransformValues next)
+    {
+        if (current.Pivot == next.Pivot || context.Scene.Find(context.Entity)?.FindComponent(TransformView.TypeName) is not { } transform)
+        {
+            return null;
+        }
+        var view = new TransformView(transform);
+        var position = view.LocalPosition
+            + RectTransformMath.PivotMove((next.Pivot - current.Pivot) * current.SizeDelta, view.LocalRotation, view.LocalScale);
+        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
+        {
+            return null;
+        }
+        return SetFieldsCommand.Create(
+            context.Scene, context.Entity, TransformView.TypeName, ("localPosition", JsonVectors.Write(position.X, position.Y, position.Z)));
+    }
+
     // 変わったフィールドだけを、1 つのコマンドで書く。変化が無ければ、Undo に積まない。
     private void Write(RectTransformValues next)
     {
-        if (IsRootCanvas())
+        var isWorldSpaceRoot = IsWorldSpaceRoot();
+        if (IsRootCanvas() && !isWorldSpaceRoot)
         {
             return;
         }
         var current = _view.Values;
         next = KeepDriven(next, current);
+        if (isWorldSpaceRoot)
+        {
+            // アンカーと位置は配置に使わないので、書かない。
+            next = current with { Pivot = next.Pivot, SizeDelta = next.SizeDelta };
+        }
         var fields = new List<(string Path, JsonNode? Value)>();
         void Add(string field, Vector2 before, Vector2 after)
         {
@@ -366,7 +419,11 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
             NotifyAll();
             return;
         }
-        _context.Undo.Execute(SetFieldsCommand.Create(_context.Scene, _context.Entity, TypeName, [.. fields]));
+        var command = SetFieldsCommand.Create(_context.Scene, _context.Entity, TypeName, [.. fields]);
+        // Pivot と位置は、2 つのコンポーネントにまたがる。まとめて、Undo の 1 件にする。
+        _context.Undo.Execute(isWorldSpaceRoot && MoveForPivot(_context, current, next) is { } move
+            ? new CompositeCommand(command.Name, [command, move])
+            : command);
     }
 
     private void OnSceneChanged(object? sender, SceneChangedEventArgs e)
@@ -379,9 +436,12 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         }
         // 根の Canvas かは、祖先の Canvas で決まる。祖先かどうかは調べず、親子と Canvas の増減のたびに判定し直す。
         if (e.Changes.Any(change => change is EntityReparented
-                or ComponentAdded { TypeName: CanvasType } or ComponentRemoved { TypeName: CanvasType }))
+                or ComponentAdded { TypeName: CanvasType } or ComponentRemoved { TypeName: CanvasType }
+                || (change is FieldsChanged { TypeName: CanvasType } fields && fields.Id == context.Entity)))
         {
+            // World Space かは、自分の Canvas の値で決まる。
             UpdateEnabled();
+            NotifyAll();
         }
         // 決められる値は、親の付け替え、親の部品の値と増減、アクティブの切り替え、祖先の Canvas の増減で変わる。
         // きっかけを並べると落とすので、変更の種類を見ずに求め直す。結果が同じなら知らせない（入力の途中の文字を消さないため）。
@@ -406,6 +466,12 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
 
     private void ShowAxisModes()
     {
+        if (IsWorldSpaceRoot())
+        {
+            Horizontal.ShowComponents(_horizontalSize);
+            Vertical.ShowComponents(_verticalSize);
+            return;
+        }
         var values = Shown();
         Horizontal.ShowComponents(values.AnchorMin.X != values.AnchorMax.X ? _horizontalOffsets : _horizontalPosition);
         Vertical.ShowComponents(values.AnchorMin.Y != values.AnchorMax.Y ? _verticalOffsets : _verticalPosition);
@@ -413,9 +479,11 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
 
     private void UpdateEnabled()
     {
-        var enabled = !IsRootCanvas();
+        var isWorldSpaceRoot = IsWorldSpaceRoot();
+        var enabled = isWorldSpaceRoot || !IsRootCanvas();
         // 位置は、両方の軸がいつもいっしょに決まる。位置が決められると、アンカーも使われない。
-        var isPositionDriven = (_driven & (UiDrivenFields.PositionX | UiDrivenFields.PositionY)) != UiDrivenFields.None;
+        // World Space の根も、アンカーを使わない。
+        var isPositionDriven = isWorldSpaceRoot || (_driven & (UiDrivenFields.PositionX | UiDrivenFields.PositionY)) != UiDrivenFields.None;
         Preset.IsEnabled = enabled && !isPositionDriven;
         foreach (var row in _vectorRows)
         {

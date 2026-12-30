@@ -287,3 +287,27 @@ TEST_CASE("ui picking: world ui is not on the board")
     fixture.Update();
     CHECK(PickAt(fixture, 400.0f, 400.0f) == on_overlay.GetGuid());
 }
+
+TEST_CASE("ui picking: world ui is left to the id buffer")
+{
+    UiSceneFixture fixture;
+    // 板のカメラ (400, 400, -400) の 4 m 前に、Y に 60 度回した 400 x 200 の Canvas。
+    // 要素（100 x 50、横に 50）は、ビューの x 500〜576、y 400 に出る。
+    const Entity world = fixture.Make(std::nullopt, {.local_position = {400.0f, 400.0f, -396.0f},
+                                                     .local_rotation = {0.0f, 0.5f, 0.0f, 0.8660254f},
+                                                     .local_scale = {0.02f, 0.02f, 0.02f}});
+    world.Add(RectTransform{.size_delta = {400.0f, 200.0f}});
+    world.Add(Canvas{.render_mode = SDEngine::Scene::CanvasRenderMode::WorldSpace});
+    fixture.MakeImage(world, RectTransform{.anchored_position = {50.0f, 0.0f}, .size_delta = {100.0f, 50.0f}});
+    SDEngine::Scene::UpdateTransforms(fixture.scene);
+    fixture.Update();
+    // 3D の物に隠れるかは深度で決まるので、ここでは選ばない。
+    CHECK_FALSE(PickAt(fixture, 560.0f, 400.0f).has_value());
+
+    // 同じ点に出る板の UI（ビューの x 200〜600）。
+    const Entity overlay = fixture.MakeCanvas();
+    const Entity on_overlay = fixture.MakeImage(overlay, RectTransform{.size_delta = {400.0f, 100.0f}});
+    SDEngine::Scene::UpdateTransforms(fixture.scene);
+    fixture.Update();
+    CHECK(PickAt(fixture, 560.0f, 400.0f) == on_overlay.GetGuid());
+}

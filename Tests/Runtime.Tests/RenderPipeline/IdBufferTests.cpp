@@ -7,7 +7,9 @@
 
 #include <doctest/doctest.h>
 
+#include "Asset/BuiltinPrimitives.h"
 #include "Asset/ModelData.h"
+#include "Common/TestGuid.h"
 #include "Core/Math.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -23,6 +25,19 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/UI/UiDrawList.h"
+#include "Runtime/RenderExtractSystem.h"
+#include "Runtime/UiExtractSystem.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Hierarchy.h"
+#include "Scene/Scene.h"
+#include "Scene/Transform.h"
+#include "Scene/TransformSystem.h"
+#include "Scene/UI/Canvas.h"
+#include "Scene/UI/Image.h"
+#include "Scene/UI/RectMask2D.h"
+#include "Scene/UI/RectTransform.h"
+#include "Scene/UI/UiLayoutSystem.h"
 
 // クリック選択（ID バッファ）の GPU の部分。メッシュとアイコンの番号、深度での前後、読み戻し。
 namespace
@@ -80,8 +95,11 @@ namespace
 
         // 1 フレームで、model を載せ、scene の ID バッファを width x height で描き、points
         // の画素を読み戻して、値を返す。
+        // ui があれば、World Space の UI も描く。depths があれば、同じ画素の深度も読み戻して入れる。
         std::vector<uint32_t> Probe(const Asset::ModelData& model, const RenderPipeline::RenderScene& scene,
-                                    uint32_t width, uint32_t height, std::span<const IdPoint> points)
+                                    uint32_t width, uint32_t height, std::span<const IdPoint> points,
+                                    const RenderPipeline::UiDrawList* ui = nullptr,
+                                    std::vector<float>* depths = nullptr)
         {
             REQUIRE(this->frames->BeginFrame().has_value());
             this->textures->Collect();
@@ -89,7 +107,7 @@ namespace
             auto uploaded = this->models->Upload(model);
             REQUIRE(uploaded.has_value());
             const std::span<const RenderPipeline::GpuModel> gpu_models(&*uploaded, 1);
-            REQUIRE(this->pass->Render(scene, gpu_models, *this->renderer, width, height));
+            REQUIRE(this->pass->Render(scene, gpu_models, *this->renderer, width, height, true, ui));
             REQUIRE(this->pass->GetTexture() != nullptr);
             CHECK(this->pass->GetTexture()->GetWidth() == width);
             CHECK(this->pass->GetTexture()->GetHeight() == height);
@@ -99,11 +117,24 @@ namespace
             {
                 REQUIRE(this->readback->Request(*this->pass->GetTexture(), point.x, point.y, tag++, SCENE_ID));
             }
+            if (depths != nullptr)
+            {
+                for (const IdPoint& point : points)
+                {
+                    REQUIRE(this->readback->RequestDepth(*this->pass->GetDepthTexture(), point.x, point.y, tag++));
+                }
+            }
             REQUIRE(this->frames->EndFrame().has_value());
             REQUIRE(this->frames->WaitIdle().has_value());
             std::vector<uint32_t> values;
             while (const auto result = this->readback->Poll())
             {
+                if (result->is_depth)
+                {
+                    REQUIRE(depths != nullptr);
+                    depths->push_back(result->depth);
+                    continue;
+                }
                 CHECK(result->tag == values.size());
                 values.push_back(result->value);
             }
@@ -309,4 +340,300 @@ TEST_CASE("a readback outside the id buffer is refused, and results come back in
     CHECK(fixture.readback->GetPendingCount() == 0);
     CHECK(fixture.device->GetDebugMessageCount() == 0);
     fixture.models->Release(std::move(*uploaded));
+}
+
+// World Space の UI。UiDrawList は、本番と同じに、ECS のシーンから UiExtractSystem で作る。
+namespace
+{
+    namespace Scene = SDEngine::Scene;
+    using SDEngine::Float2;
+    using SDEngine::Float4;
+
+    constexpr uint32_t VIEW_SIZE = 800;
+    // UI の GetPickId と重ならない、物の番号。
+    constexpr uint32_t CUBE_ID = 0x00F00000;
+    // Y に 60 度。
+    constexpr Float4 TURNED_60{0.0f, 0.5f, 0.0f, 0.8660254f};
+    // Y に 240 度。Canvas の裏がカメラを向く。
+    constexpr Float4 TURNED_240{0.0f, 0.8660254f, 0.0f, -0.5f};
+    constexpr Float4 NOT_TURNED{0.0f, 0.0f, 0.0f, 1.0f};
+
+    struct WorldUiScene
+    {
+        WorldUiScene()
+        {
+            this->scene.SetUiScreenSize({VIEW_SIZE, VIEW_SIZE});
+        }
+
+        ~WorldUiScene()
+        {
+            SDEngine::GetRenderExtractContext().ui.Clear();
+        }
+
+        WorldUiScene(const WorldUiScene&) = delete;
+        WorldUiScene& operator=(const WorldUiScene&) = delete;
+
+        Scene::Entity Make(const Scene::Entity* parent = nullptr)
+        {
+            Scene::Entity entity = *this->scene.CreateEntity(SDEngine::Tests::TestGuid(this->next_id++));
+            entity.Add(Scene::EntityInfo{});
+            entity.Add(Scene::Transform{});
+            if (parent != nullptr)
+            {
+                const uint32_t index = parent->Has<Scene::Children>()
+                                           ? static_cast<uint32_t>(parent->Read<Scene::Children>().children.size())
+                                           : 0;
+                REQUIRE(this->scene.SetParent(entity, *parent, index).has_value());
+            }
+            return entity;
+        }
+
+        // 400 x 200、pivot は中央、拡大 0.02（8 m x 4 m）。
+        Scene::Entity MakeCanvas(const Float3& position, const Float4& rotation, int32_t sorting_order = 0)
+        {
+            Scene::Entity canvas = this->Make();
+            canvas.Get<Scene::Transform>() = {.local_position = {position.x, position.y, position.z},
+                                              .local_rotation = {rotation.x, rotation.y, rotation.z, rotation.w},
+                                              .local_scale = {0.02f, 0.02f, 0.02f}};
+            canvas.Add(Scene::RectTransform{.size_delta = {400.0f, 200.0f}});
+            canvas.Add(
+                Scene::Canvas{.render_mode = Scene::CanvasRenderMode::WorldSpace, .sorting_order = sorting_order});
+            return canvas;
+        }
+
+        // アンカーも pivot も中央。
+        Scene::Entity MakeRect(const Scene::Entity& parent, Float2 position, Float2 size)
+        {
+            Scene::Entity entity = this->Make(&parent);
+            entity.Add(Scene::RectTransform{.anchor_min = {0.5f, 0.5f},
+                                            .anchor_max = {0.5f, 0.5f},
+                                            .anchored_position = {position.x, position.y},
+                                            .size_delta = {size.x, size.y}});
+            return entity;
+        }
+
+        Scene::Entity MakeImage(const Scene::Entity& parent, Float2 position, Float2 size)
+        {
+            Scene::Entity entity = this->MakeRect(parent, position, size);
+            entity.Add(Scene::Image{});
+            return entity;
+        }
+
+        const RenderPipeline::UiDrawList& Update()
+        {
+            // World Space の Canvas の配置は LocalToWorld を読む。
+            Scene::UpdateTransforms(this->scene);
+            this->layout.Update(this->scene);
+            Scene::SystemContext context{this->scene, {}};
+            this->extract.Update(context);
+            return SDEngine::GetRenderExtractContext().ui;
+        }
+
+        Scene::Scene scene;
+        Scene::UiLayoutSystem layout;
+        SDEngine::UiExtractSystem extract;
+        uint32_t next_id = 1;
+    };
+
+    // 準備 S。Canvas は位置 (0, 0, 4)、Y に 60 度。要素は 100 x 50 で、Canvas の中心から横に 50。
+    // 画面の (x, 400) の、Canvas の中心からの横の位置は 4r / (0.5 + 0.8660254r) / 0.02、r = (x - 400) / 400。
+    // 要素は横の位置 0 から 100 なので、x が 400 から 576 に出る。
+    Scene::Entity MakeTurnedSetup(WorldUiScene& world, const Float4& rotation = TURNED_60,
+                                  Float2 position = {50.0f, 0.0f})
+    {
+        const Scene::Entity canvas = world.MakeCanvas({0.0f, 0.0f, 4.0f}, rotation);
+        return world.MakeImage(canvas, position, {100.0f, 50.0f});
+    }
+
+    // 原点から +Z を見る、縦の画角 90 度のカメラ。meshes は空。
+    RenderPipeline::RenderScene MakeFrontScene()
+    {
+        RenderPipeline::Camera camera;
+        camera.fov_y = 1.5707963f;
+        RenderPipeline::RenderScene scene;
+        scene.camera = RenderPipeline::RenderCamera{.camera = camera};
+        return scene;
+    }
+
+    // 1 辺 1 の立方体。
+    Asset::ModelData MakeCubeModel()
+    {
+        Asset::ModelData model;
+        model.materials.push_back({});
+        model.meshes.push_back(Asset::CreateCubeMesh());
+        model.nodes.push_back({.parent = -1, .local = {}, .mesh = 0});
+        return model;
+    }
+
+    RenderPipeline::RenderMeshItem MakeCube(const Float3& center, float scale)
+    {
+        return {.world = Multiply(MakeScaling({scale, scale, scale}), MakeTranslation(center)),
+                .model = 0,
+                .mesh = 0,
+                .entity_index = CUBE_ID};
+    }
+}
+
+TEST_CASE("id buffer: world ui is picked where it is drawn")
+{
+    IdFixture fixture;
+    WorldUiScene world;
+    const Scene::Entity element = MakeTurnedSetup(world);
+    const std::array<IdPoint, 2> points = {{{560, 400}, {590, 400}}};
+
+    const std::vector<uint32_t> ids =
+        fixture.Probe(MakeCubeModel(), MakeFrontScene(), VIEW_SIZE, VIEW_SIZE, points, &world.Update());
+
+    REQUIRE(ids.size() == 2);
+    CHECK(ids[0] == element.GetPickId());
+    CHECK(ids[1] == 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("id buffer: object in front hides world ui")
+{
+    IdFixture fixture;
+    WorldUiScene world;
+    const Scene::Entity element = MakeTurnedSetup(world);
+    REQUIRE(element.GetPickId() != CUBE_ID);
+    RenderPipeline::RenderScene scene = MakeFrontScene();
+    // x が 533 から 622 に出る。
+    scene.meshes.push_back(MakeCube({0.4f, 0.0f, 1.0f}, 0.2f));
+    const std::array<IdPoint, 2> points = {{{560, 400}, {480, 400}}};
+
+    const std::vector<uint32_t> ids =
+        fixture.Probe(MakeCubeModel(), scene, VIEW_SIZE, VIEW_SIZE, points, &world.Update());
+
+    REQUIRE(ids.size() == 2);
+    CHECK(ids[0] == CUBE_ID);
+    CHECK(ids[1] == element.GetPickId());
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("id buffer: world ui in front hides the object")
+{
+    IdFixture fixture;
+    WorldUiScene world;
+    const Scene::Entity element = MakeTurnedSetup(world);
+    REQUIRE(element.GetPickId() != CUBE_ID);
+    RenderPipeline::RenderScene scene = MakeFrontScene();
+    // UI の奥行きは 2.363、立方体の手前の面は 3。
+    scene.meshes.push_back(MakeCube({1.4f, 0.0f, 3.5f}, 1.0f));
+    const std::array<IdPoint, 1> points = {{{560, 400}}};
+
+    const std::vector<uint32_t> ids =
+        fixture.Probe(MakeCubeModel(), scene, VIEW_SIZE, VIEW_SIZE, points, &world.Update());
+
+    REQUIRE(ids.size() == 1);
+    CHECK(ids[0] == element.GetPickId());
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("id buffer: hidden front canvas gives way to a visible one")
+{
+    IdFixture fixture;
+    WorldUiScene world;
+    // A は奥で Sort Order が大きい（あとに描く）。B は手前で Sort Order が小さい。
+    const Scene::Entity canvas_a = world.MakeCanvas({0.0f, 0.0f, 4.0f}, NOT_TURNED, 10);
+    const Scene::Entity canvas_b = world.MakeCanvas({0.0f, 0.0f, 2.0f}, NOT_TURNED, 0);
+    const Scene::Entity a = world.MakeImage(canvas_a, {0.0f, 0.0f}, {100.0f, 50.0f});
+    const Scene::Entity b = world.MakeImage(canvas_b, {0.0f, 0.0f}, {100.0f, 50.0f});
+    REQUIRE(a.GetPickId() != CUBE_ID);
+    REQUIRE(b.GetPickId() != CUBE_ID);
+    const RenderPipeline::UiDrawList& ui = world.Update();
+    RenderPipeline::RenderScene scene = MakeFrontScene();
+    // 手前の面は z = 2.5。B の後ろ、A の前。
+    scene.meshes.push_back(MakeCube({0.0f, 0.0f, 3.0f}, 1.0f));
+    const std::array<IdPoint, 1> points = {{{400, 400}}};
+
+    const std::vector<uint32_t> covered = fixture.Probe(MakeCubeModel(), scene, VIEW_SIZE, VIEW_SIZE, points, &ui);
+    scene.meshes.clear();
+    const std::vector<uint32_t> open = fixture.Probe(MakeCubeModel(), scene, VIEW_SIZE, VIEW_SIZE, points, &ui);
+
+    REQUIRE(covered.size() == 1);
+    CHECK(covered[0] == b.GetPickId());
+    REQUIRE(open.size() == 1);
+    CHECK(open[0] == a.GetPickId());
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("id buffer: no ui list leaves the object behind pickable")
+{
+    IdFixture fixture;
+    WorldUiScene world;
+    MakeTurnedSetup(world);
+    world.Update();
+    RenderPipeline::RenderScene scene = MakeFrontScene();
+    scene.meshes.push_back(MakeCube({1.4f, 0.0f, 3.5f}, 1.0f));
+    const std::array<IdPoint, 1> points = {{{560, 400}}};
+
+    const std::vector<uint32_t> ids = fixture.Probe(MakeCubeModel(), scene, VIEW_SIZE, VIEW_SIZE, points, nullptr);
+
+    REQUIRE(ids.size() == 1);
+    CHECK(ids[0] == CUBE_ID);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("id buffer: clipped world ui is not picked")
+{
+    IdFixture fixture;
+    WorldUiScene world;
+    const Scene::Entity canvas = world.MakeCanvas({0.0f, 0.0f, 4.0f}, NOT_TURNED);
+    // 枠は高さ 60（画面で中心から上下に 60 px）。子は高さ 200 で、枠の外にはみ出す。
+    const Scene::Entity mask = world.MakeRect(canvas, {0.0f, 0.0f}, {100.0f, 60.0f});
+    mask.Add(Scene::RectMask2D{});
+    const Scene::Entity child = world.MakeImage(mask, {0.0f, 0.0f}, {100.0f, 200.0f});
+    const std::array<IdPoint, 2> points = {{{400, 300}, {400, 400}}};
+
+    const std::vector<uint32_t> ids =
+        fixture.Probe(MakeCubeModel(), MakeFrontScene(), VIEW_SIZE, VIEW_SIZE, points, &world.Update());
+
+    REQUIRE(ids.size() == 2);
+    CHECK(ids[0] == 0);
+    CHECK(ids[1] == child.GetPickId());
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("id buffer: world ui keeps the depth")
+{
+    IdFixture fixture;
+    WorldUiScene world;
+    const Scene::Entity element = MakeTurnedSetup(world);
+    const RenderPipeline::UiDrawList& ui = world.Update();
+    RenderPipeline::RenderScene scene = MakeFrontScene();
+    // UI の後ろ。x = 480 には出ない。
+    scene.meshes.push_back(MakeCube({1.4f, 0.0f, 3.5f}, 1.0f));
+    const std::array<IdPoint, 2> points = {{{560, 400}, {480, 400}}};
+
+    std::vector<float> with_ui;
+    std::vector<float> without_ui;
+    const std::vector<uint32_t> ids =
+        fixture.Probe(MakeCubeModel(), scene, VIEW_SIZE, VIEW_SIZE, points, &ui, &with_ui);
+    static_cast<void>(fixture.Probe(MakeCubeModel(), scene, VIEW_SIZE, VIEW_SIZE, points, nullptr, &without_ui));
+
+    REQUIRE(ids.size() == 2);
+    CHECK(ids[0] == element.GetPickId());
+    CHECK(ids[1] == element.GetPickId());
+    REQUIRE(with_ui.size() == 2);
+    REQUIRE(without_ui.size() == 2);
+    CHECK(with_ui[0] == without_ui[0]);
+    CHECK(with_ui[1] == without_ui[1]);
+    CHECK(with_ui[0] > 0.0f);
+    CHECK(with_ui[1] == 0.0f);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("id buffer: world ui is picked from behind")
+{
+    IdFixture fixture;
+    WorldUiScene world;
+    const Scene::Entity element = MakeTurnedSetup(world, TURNED_240, {0.0f, 0.0f});
+    const std::array<IdPoint, 1> points = {{{400, 400}}};
+
+    const std::vector<uint32_t> ids =
+        fixture.Probe(MakeCubeModel(), MakeFrontScene(), VIEW_SIZE, VIEW_SIZE, points, &world.Update());
+
+    REQUIRE(ids.size() == 1);
+    CHECK(ids[0] == element.GetPickId());
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
 }

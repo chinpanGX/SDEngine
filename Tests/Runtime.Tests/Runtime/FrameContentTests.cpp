@@ -156,3 +156,15 @@ TEST_CASE("ui world mode: needs the main camera")
     CHECK(ShouldDrawWorldUi(main_camera, false));
     CHECK_FALSE(ShouldDrawWorldUi(main_camera, true));
 }
+
+TEST_CASE("scene ui: shown only in shaded without a debug view")
+{
+    using SDEngine::App::IsSceneUiShown;
+    using SDEngine::RenderPipeline::DebugViewMode;
+    using SDEngine::RenderPipeline::DrawMode;
+
+    CHECK(IsSceneUiShown(DrawMode::Shaded, DebugViewMode::None));
+    CHECK_FALSE(IsSceneUiShown(DrawMode::Wireframe, DebugViewMode::None));
+    CHECK_FALSE(IsSceneUiShown(DrawMode::ShadedWireframe, DebugViewMode::None));
+    CHECK_FALSE(IsSceneUiShown(DrawMode::Shaded, DebugViewMode::Albedo));
+}

@@ -15,6 +15,10 @@ namespace SDEngine::Scene
 {
     class Scene;
 
+    // 有効な Image か Text を持ち、UiGraphicTint::is_hidden が偽なら真。
+    // 隠れた要素（Toggle の印など）が、奥の見える要素の選択をさえぎらないようにするために使う。
+    [[nodiscard]] bool IsUiGraphicShown(const Entity& entity);
+
     // 画面の px（左上が原点、Y が下）。絵の外（余白）の点も、端に寄せずにそのまま返す。
     [[nodiscard]] Vector2 InputToScreen(Float2 mouse, const UiInputRect& rect, UiScreenSize screen) noexcept;
 

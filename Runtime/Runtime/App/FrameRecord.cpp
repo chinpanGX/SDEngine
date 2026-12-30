@@ -70,7 +70,6 @@ namespace SDEngine::App
             }
             else if (render_scene.camera)
             {
-                render_view.draw_world_ui = ShouldDrawWorldUi(render_scene.camera, true);
                 ui_board = RenderPipeline::MakeUiBoardMatrix(render_scene.camera->camera, back_buffer.GetWidth(),
                                                              back_buffer.GetHeight(), context.ui_screen_size.height);
                 render_view.ui = &GetRenderExtractContext().ui;
@@ -82,6 +81,12 @@ namespace SDEngine::App
                 const auto& settings = context.view_tools.camera_service->GetDebugViewSettings();
                 render_view.draw_mode = settings.GetDrawMode(EditorLink::SCENE_VIEW_ID);
                 render_view.debug_view_mode = settings.GetDebugViewMode(EditorLink::SCENE_VIEW_ID);
+            }
+            // Scene View は、World Space の UI を実際の位置に描く。編集のため、Main Camera が無くても描く。
+            // 半透明のパスは Shaded でなくても動くことがあるので、パスの有無に任せずに、ここで決める。
+            if (context.connection.editor != nullptr && render_scene.camera)
+            {
+                render_view.draw_world_ui = IsSceneUiShown(render_view.draw_mode, render_view.debug_view_mode);
             }
             render.scene_view->deferred->Render(scene_graph, render_scene, render_view,
                                                 render.scene_view->library.GetGpuModels(),
@@ -167,10 +172,21 @@ namespace SDEngine::App
             // クリック選択の ID バッファ。Editor Overlay より前。頼みがあるフレームだけ描く。
             if (view_tools.picking)
             {
+                // UI を描かない表示では、UI を選ばせない。後ろに見えているメッシュが選べる。
+                const RenderPipeline::UiDrawList* pick_ui = nullptr;
+                if (view_tools.camera_service)
+                {
+                    const auto& settings = view_tools.camera_service->GetDebugViewSettings();
+                    if (IsSceneUiShown(settings.GetDrawMode(EditorLink::SCENE_VIEW_ID),
+                                       settings.GetDebugViewMode(EditorLink::SCENE_VIEW_ID)))
+                    {
+                        pick_ui = &GetRenderExtractContext().ui;
+                    }
+                }
                 RenderPicking(*view_tools.picking, *render.scene_view, *graphics.device, *graphics.heap,
                               *graphics.frames, extract, context.scene.scene_holder.Get().GetId(), back_buffer,
                               view_tools.camera_service ? view_tools.camera_service->GetCamera().GetDistance() : 10.0f,
-                              view_options.show_icons);
+                              view_options.show_icons, pick_ui);
             }
             // エディタのビューには、グリッド、選択アウトライン、アイコン、Stats を足す。
             // CaptureFrame の editorOverlay が false

@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "EditorLink/GizmoMath.h"
+#include "EditorLink/UiPicking.h"
 #include "Scene/Entity.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/LocalToWorld.h"
@@ -13,6 +14,7 @@
 #include "Scene/Transform.h"
 #include "Scene/TransformMath.h"
 #include "Scene/UI/UiLayoutResult.h"
+#include "Scene/UI/UiWorldCanvas.h"
 
 namespace SDEngine::EditorLink
 {
@@ -72,7 +74,9 @@ namespace SDEngine::EditorLink
         {
             const Scene::UiLayoutResult& layout = entity.Read<Scene::UiLayoutResult>();
             const float factor = layout.scale_factor;
-            return Multiply(FromXm(layout.world), MakeScaling({factor, factor, factor}));
+            const Matrix4x4 on_canvas = Multiply(FromXm(layout.world), MakeScaling({factor, factor, factor}));
+            const CanvasToWorld canvas_to_world = FindCanvasToWorld(scene, layout);
+            return canvas_to_world ? Multiply(on_canvas, FromXm(*canvas_to_world)) : on_canvas;
         }
         Matrix4x4 local;
         if (entity.Has<Scene::Transform>())
@@ -89,6 +93,12 @@ namespace SDEngine::EditorLink
             }
         }
         return local;
+    }
+
+    bool GizmoTargets::IsWorldRootCanvas(const Scene::Entity& entity)
+    {
+        return entity.Has<Scene::UiWorldCanvas>() && entity.Has<Scene::UiLayoutResult>() &&
+               entity.Read<Scene::UiLayoutResult>().canvas == entity.GetGuid();
     }
 
     bool GizmoTargets::CollectTargets(Scene::Scene& scene, std::span<const Guid> selection)
@@ -125,7 +135,9 @@ namespace SDEngine::EditorLink
             }
             GizmoTarget target;
             target.guid = guid;
-            target.is_ui = entity->Has<Scene::UiLayoutResult>();
+            target.is_ui = entity->Has<Scene::UiLayoutResult>() && !IsWorldRootCanvas(*entity);
+            target.is_world_ui =
+                target.is_ui && FindCanvasToWorld(scene, entity->Read<Scene::UiLayoutResult>()).has_value();
             target.world = target.is_ui ? GetUiWorld(scene, *entity) : GetWorld(scene, *entity);
             this->targets.push_back(target);
         }
@@ -152,8 +164,11 @@ namespace SDEngine::EditorLink
         Float3 position = Row(main_target->world, 3);
         if (main_target->is_ui)
         {
-            // UI は、いつも Pivot の位置に、板の平面（z=0）の上に出す。
-            position.z = 0.0f;
+            // UI は、いつも Pivot の位置に出す。画面の UI は、板の平面（z=0）の上に出す。
+            if (!main_target->is_world_ui)
+            {
+                position.z = 0.0f;
+            }
         }
         else if (pivot == GizmoPivot::Center)
         {
