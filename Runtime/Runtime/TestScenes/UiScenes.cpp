@@ -12,7 +12,7 @@ namespace SDEngine::TestScenes
 {
     namespace
     {
-        // InputEvent は文字（std::string）を持つので、定数式にできない。
+        // InputEvent は文字（InputText。中身は std::shared_ptr）を持つので、定数式にできない。
         const InputEvent FOCUS{.type = InputEventType::FocusGained};
         // Button の外。
         const InputEvent MOVE_OUTSIDE{.type = InputEventType::MouseMove, .x = 10.0f, .y = 10.0f};

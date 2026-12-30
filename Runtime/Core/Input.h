@@ -1,8 +1,11 @@
 #pragma once
 
+#include <concepts>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace SDEngine
@@ -37,6 +40,54 @@ namespace SDEngine
         Middle,
     };
 
+    // 入力 1 件が持つ文字（UTF-8）。空のときは、作っても写してもヒープを確保しない。
+    // std::string を直接持たせない。MSVC の Debug では、空の std::string も作るたびにヒープを確保する。
+    // そのため、文字の無い入力（マウスの移動など）を毎フレーム作るだけで、確保が起きる。
+    // std::optional<std::string> にしない。空の文字列を入れたときも「無い」の 1 つにそろえ、読む側が std::string
+    // と同じ書き方で読めるようにする。
+    class InputText
+    {
+      public:
+        InputText() = default;
+
+        // explicit にしない。文字列をそのまま代入できるようにする。
+        template <typename T>
+            requires std::convertible_to<const T&, std::string_view>
+        InputText(const T& value_)
+        {
+            const std::string_view view = value_;
+            if (!view.empty())
+            {
+                this->value = std::make_shared<const std::string>(view);
+            }
+        }
+
+        operator std::string_view() const noexcept
+        {
+            return this->value ? std::string_view(*this->value) : std::string_view();
+        }
+
+        // empty と size は、std::string と同じ名前にする。std::string を読む書き方のまま使えるようにする。
+        [[nodiscard]] bool empty() const noexcept
+        {
+            return !this->value;
+        }
+
+        [[nodiscard]] size_t size() const noexcept
+        {
+            return this->value ? this->value->size() : 0;
+        }
+
+        [[nodiscard]] bool operator==(std::string_view other) const noexcept
+        {
+            return std::string_view(*this) == other;
+        }
+
+      private:
+        // 入力は、窓のスレッドからメインスレッドへ、並びを移しながら何度も写す。中身は変えないので、共有する。
+        std::shared_ptr<const std::string> value;
+    };
+
     // 入力 1 件。座標は、描画先の画素（左上が原点）。key は Windows の仮想キーコード（W は 'W'、Alt は VK_MENU）。
     // wheel は 1 目盛りを 1 とした値（奥へ回すと正。WM_MOUSEWHEEL と同じ向き）。修飾キーは、その入力の時点の状態。
     struct InputEvent
@@ -52,7 +103,7 @@ namespace SDEngine
         bool shift = false;
         bool alt = false;
         // Text と Composition の文字（UTF-8）。下の位置は、text のバイトの位置。
-        std::string text;
+        InputText text;
         uint32_t composition_cursor = 0;
         // 変換している文節。begin と end が同じなら、無い。
         uint32_t composition_target_begin = 0;
