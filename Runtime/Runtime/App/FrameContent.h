@@ -56,9 +56,10 @@ namespace SDEngine::App
     // Game View が無いとき（プレイヤー、ヘッドレス）は 0 で、入力の座標が画面の px と同じになる。
     [[nodiscard]] Scene::UiInputRect ChooseUiInputRect(const std::optional<RenderPipeline::GameViewLayout>& game_view);
 
-    // World Space の UI を、そのビューに描くか。camera は、そのビューを描くカメラ。
-    // Main Camera で描くゲームの絵だけ真。カメラが無いとき、Main Camera の代わりのカメラのとき、
-    // Scene View のときは偽。
+    // World Space の UI を、ゲームの絵に描くか。camera は、その絵を描くカメラ。
+    // Main Camera で描く絵だけ真。カメラが無いとき、Main Camera の代わりのカメラのときは偽。
+    // is_scene_view は、UI を板として出す検証の絵のとき真で、結果は偽。エディタの Scene View は IsSceneUiShown
+    // で決める。
     [[nodiscard]] bool ShouldDrawWorldUi(const std::optional<RenderPipeline::RenderCamera>& camera, bool is_scene_view);
 
     // Scene View に UI を描き、クリックで選ばせる表示か。Shaded でデバッグ表示が無いときだけ真。

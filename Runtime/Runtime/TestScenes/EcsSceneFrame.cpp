@@ -29,7 +29,7 @@ namespace SDEngine::TestScenes
 {
     namespace
     {
-        // 板の絵は Scene View と同じなので、World Space の UI は描かない。
+        // 板の絵には、World Space の UI を入れない。
         void SetUi(RenderPipeline::RenderView& view, const RenderPipeline::UiDrawList& ui,
                    const std::optional<RenderPipeline::RenderCamera>& camera, bool is_board)
         {
