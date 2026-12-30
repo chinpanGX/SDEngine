@@ -34,6 +34,7 @@
 #include "Scene/SystemRegistry.h"
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
+#include "Scene/UI/UiRay.h"
 #include "Scene/Volume.h"
 
 using SDEngine::Tests::TestGuid;
@@ -675,4 +676,74 @@ TEST_CASE("ModelLibrary resolves the builtin meshes and the default material wit
 
     // 内蔵の GUID で、表に無い fileID は引けない。
     CHECK_FALSE(models.FindMesh({.guid = guid, .file_id = 1}).has_value());
+}
+
+TEST_CASE("ui world pointer: ray matches the drawn camera")
+{
+    // 拡大 (2, 1, 1) では回転の行が直交せず、描画の行列の逆とレイが少しずれる。
+    struct Case
+    {
+        SDEngine::Vector3 parent_scale;
+        SDEngine::Float3 position;
+        float pixel_tolerance;
+    };
+    const Case cases[] = {{{2.0f, 1.0f, 1.0f}, {12.0f, 2.0f, 3.0f}, 4.0f},
+                          {{2.0f, 2.0f, 2.0f}, {12.0f, 4.0f, 6.0f}, 0.05f}};
+    for (const Case& test : cases)
+    {
+        CAPTURE(test.parent_scale.y);
+        ExtractFixture fixture;
+        fixture.scene.SetUiScreenSize({1600, 800});
+        const auto make_camera = [&fixture](uint32_t id, const SDEngine::Scene::Transform& transform, const char* tag) {
+            auto entity = *fixture.scene.CreateEntity(TestGuid(id));
+            entity.Add(SDEngine::Scene::EntityInfo{.tag_string = tag});
+            entity.Add(transform);
+            entity.Add(
+                SDEngine::Scene::Camera{.field_of_view = 60.0f, .near_clip_plane = 0.5f, .far_clip_plane = 50.0f});
+            return entity;
+        };
+        make_camera(1, {.local_position = {9.0f, 9.0f, 9.0f}}, "Untagged");
+        auto parent = *fixture.scene.CreateEntity(TestGuid(2));
+        parent.Add(SDEngine::Scene::EntityInfo{});
+        parent.Add(SDEngine::Scene::Transform{.local_position = {10.0f, 0.0f, 0.0f}, .local_scale = test.parent_scale});
+        const float half = 3.14159265f / 12.0f;
+        auto main_camera = make_camera(
+            3, {.local_position = {1.0f, 2.0f, 3.0f}, .local_rotation = {0.0f, std::sin(half), 0.0f, std::cos(half)}},
+            "MainCamera");
+        REQUIRE(fixture.scene.SetParent(main_camera, parent, 0).has_value());
+        make_camera(4, {.local_position = {-5.0f, 0.0f, 0.0f}}, "MainCamera");
+
+        fixture.Run();
+
+        REQUIRE(fixture.Output().camera.has_value());
+        CHECK(fixture.Output().camera->is_main);
+        const auto& camera = fixture.Output().camera->camera;
+        const SDEngine::Matrix4x4 matrix = camera.GetViewProjectionMatrix(2.0f);
+        for (const SDEngine::Vector2 point :
+             {SDEngine::Vector2{800.0f, 400.0f}, SDEngine::Vector2{1600.0f, 0.0f}, SDEngine::Vector2{200.0f, 700.0f}})
+        {
+            CAPTURE(point.x);
+            const auto ray = SDEngine::Scene::ScreenToRay(fixture.scene, point);
+            REQUIRE(ray.has_value());
+            CHECK(std::abs(camera.position.x - test.position.x) <= 0.0001f);
+            CHECK(std::abs(ray->origin.x - test.position.x) <= 0.0001f);
+            CHECK(std::abs(ray->origin.y - test.position.y) <= 0.0001f);
+            CHECK(std::abs(ray->origin.z - test.position.z) <= 0.0001f);
+            CHECK(ray->near_depth == camera.near_plane);
+            CHECK(ray->far_depth == camera.far_plane);
+            const std::array<float, 4> world = {ray->origin.x + ray->direction.x * 5.0f,
+                                                ray->origin.y + ray->direction.y * 5.0f,
+                                                ray->origin.z + ray->direction.z * 5.0f, 1.0f};
+            std::array<float, 4> clip{};
+            for (int32_t row = 0; row < 4; ++row)
+            {
+                for (int32_t column = 0; column < 4; ++column)
+                {
+                    clip[column] += world[row] * matrix.m[row][column];
+                }
+            }
+            CHECK(std::abs((clip[0] / clip[3] + 1.0f) * 800.0f - point.x) <= test.pixel_tolerance);
+            CHECK(std::abs((1.0f - clip[1] / clip[3]) * 400.0f - point.y) <= test.pixel_tolerance);
+        }
+    }
 }

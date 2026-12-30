@@ -100,7 +100,7 @@ namespace SDEngine::Scene
             {
                 return std::nullopt;
             }
-            return ScreenToLocal(view->Read<UiLayoutResult>(), screen_position, scene.GetUiScreenSize());
+            return ScreenToLocal(scene, view->Read<UiLayoutResult>(), screen_position);
         }
 
         void Drag(const ScrollRect& scroll, ScrollRectState& state, Vector2 cursor)

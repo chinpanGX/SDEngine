@@ -24,11 +24,17 @@ namespace SDEngine::Scene
     // 要素の局所座標（pivot が原点）。Canvas の点は UI の単位。行列がつぶれていれば空。
     [[nodiscard]] std::optional<Vector2> CanvasToLocal(const UiLayoutResult& layout, Vector2 canvas_point) noexcept;
 
-    // 画面の px を、要素の局所座標にする。倍率が 0 以下か有限でないときと、行列がつぶれているときは空。
-    [[nodiscard]] std::optional<Vector2> ScreenToLocal(const UiLayoutResult& layout, Vector2 screen_point,
-                                                       UiScreenSize screen) noexcept;
+    // 画面の px を、要素の局所座標にする。World Space の UI では、Main Camera を通るレイと面の交点。
+    // 四角の中か、表か裏かは見ない（ドラッグは、外や裏へ出ても続くため）。
+    // 倍率が 0 以下か有限でないとき、行列がつぶれているとき、交点が無いときは空。
+    [[nodiscard]] std::optional<Vector2> ScreenToLocal(Scene& scene, const UiLayoutResult& layout,
+                                                       Vector2 screen_point);
 
-    // 上の 3 つの逆。要素の局所座標から、入力の座標（窓のクライアントの px）までを順に直す。
+    // ScreenToLocal の逆。空になるのは World Space だけで、条件は WorldToScreen と同じ。
+    [[nodiscard]] std::optional<Vector2> LocalToScreen(Scene& scene, const UiLayoutResult& layout, Vector2 local);
+
+    // InputToScreen、ScreenToCanvas、CanvasToLocal の逆。要素の局所座標から、入力の座標（窓のクライアントの px）
+    // までを順に直す。
     [[nodiscard]] Vector2 LocalToCanvas(const UiLayoutResult& layout, Vector2 local) noexcept;
     [[nodiscard]] Vector2 CanvasToScreen(Vector2 canvas_point, UiScreenSize screen, float scale_factor) noexcept;
     // rect の幅か高さが 0 以下なら、画面の px をそのまま返す（InputToScreen と同じ扱い）。
@@ -46,7 +52,7 @@ namespace SDEngine::Scene
     // 回転した枠では、切り取る四角が枠の外にはみ出す。そこは見えていても押せないので、枠の形で比べる。
     [[nodiscard]] bool IsInsideRectMasks(Scene& scene, Entity entity, Vector2 canvas_point);
 
-    // 一番手前の Raycast Target。切り取られた所と、Rect Mask 2D
-    // の枠の外では当たらない。無いときと、画面の外の点では、空の Guid。
+    // 一番手前の Raycast Target。画面の UI を先に探し、無ければ World Space の UI の表を探す。間の 3D の物は
+    // さえぎらない。切り取られた所と、Rect Mask 2D の枠の外では当たらない。無いときと、画面の外の点では、空の Guid。
     [[nodiscard]] Guid FindTopRaycastTarget(Scene& scene, Vector2 screen_point);
 }

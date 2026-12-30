@@ -46,8 +46,7 @@ namespace SDEngine::Scene
                 return std::nullopt;
             }
             const UiLayoutResult& layout = area->Read<UiLayoutResult>();
-            const std::optional<Vector2> local =
-                CanvasToLocal(layout, ScreenToCanvas(screen_position, scene.GetUiScreenSize(), layout.scale_factor));
+            const std::optional<Vector2> local = ScreenToLocal(scene, layout, screen_position);
             return local ? GetPointerRatio(layout.rect, *local, slider.direction) : std::nullopt;
         }
 

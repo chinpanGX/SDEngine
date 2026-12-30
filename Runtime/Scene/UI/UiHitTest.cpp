@@ -6,10 +6,13 @@
 #include "Scene/Entity.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/Scene.h"
+#include "Scene/TransformMath.h"
+#include "Scene/UI/Canvas.h"
 #include "Scene/UI/Image.h"
 #include "Scene/UI/RectMask2D.h"
 #include "Scene/UI/Text.h"
 #include "Scene/UI/UiGraphicTint.h"
+#include "Scene/UI/UiRay.h"
 #include "Scene/UI/UiWorldCanvas.h"
 
 namespace SDEngine::Scene
@@ -41,6 +44,95 @@ namespace SDEngine::Scene
                 return text.enabled && text.raycast_target;
             }
             return false;
+        }
+
+        // layout の属する根の Canvas が World Space なら、その Canvas。
+        [[nodiscard]] std::optional<Entity> FindWorldCanvas(Scene& scene, const UiLayoutResult& layout)
+        {
+            const std::optional<Entity> canvas = scene.FindEntity(layout.canvas);
+            return canvas && canvas->Has<UiWorldCanvas>() ? canvas : std::nullopt;
+        }
+
+        // 画面の UI だけの換算。
+        [[nodiscard]] std::optional<Vector2> OverlayScreenToLocal(const UiLayoutResult& layout, Vector2 screen_point,
+                                                                  UiScreenSize screen) noexcept
+        {
+            if (!std::isfinite(layout.scale_factor) || !(layout.scale_factor > 0.0f))
+            {
+                return std::nullopt;
+            }
+            return CanvasToLocal(layout, ScreenToCanvas(screen_point, screen, layout.scale_factor));
+        }
+
+        // World Space の UI の手前の順。描く順と同じ鍵で比べる。交点の奥行きで比べると、傾いた Canvas で、
+        // 見えている方と押せる方が違ってしまう。
+        struct WorldOrder
+        {
+            int32_t sorting_order = 0;
+            // カメラから、Canvas の中心まで。
+            float distance = 0.0f;
+            uint32_t draw_order = 0;
+
+            [[nodiscard]] bool IsInFrontOf(const WorldOrder& other) const noexcept
+            {
+                if (this->sorting_order != other.sorting_order)
+                {
+                    return this->sorting_order > other.sorting_order;
+                }
+                if (this->distance != other.distance)
+                {
+                    return this->distance < other.distance;
+                }
+                return this->draw_order > other.draw_order;
+            }
+        };
+
+        [[nodiscard]] Guid FindTopWorldTarget(Scene& scene, Vector2 screen_point)
+        {
+            bool has_world_canvas = false;
+            scene.ForEach<UiWorldCanvas>([&has_world_canvas](Entity) { has_world_canvas = true; });
+            const std::optional<UiRay> ray = has_world_canvas ? ScreenToRay(scene, screen_point) : std::nullopt;
+            if (!ray)
+            {
+                return {};
+            }
+            Guid top;
+            std::optional<WorldOrder> top_order;
+            scene.ForEach<UiLayoutResult>([&](Entity entity) {
+                const UiLayoutResult& layout = entity.Read<UiLayoutResult>();
+                if (!layout.visible || !IsRaycastTarget(entity))
+                {
+                    return;
+                }
+                const std::optional<Entity> canvas = FindWorldCanvas(scene, layout);
+                if (!canvas)
+                {
+                    return;
+                }
+                const UiWorldCanvas& world_canvas = canvas->Read<UiWorldCanvas>();
+                const std::optional<UiPlaneHit> hit = IntersectUiPlane(layout, world_canvas.canvas_to_world, *ray);
+                if (!hit || !hit->is_front || !Contains(layout.rect, hit->local))
+                {
+                    return;
+                }
+                const Vector3& center = world_canvas.center;
+                const WorldOrder order{
+                    .sorting_order = canvas->Has<Canvas>() ? canvas->Read<Canvas>().sorting_order : 0,
+                    .distance = Length({center.x - ray->origin.x, center.y - ray->origin.y, center.z - ray->origin.z}),
+                    .draw_order = layout.draw_order};
+                if (top_order && !order.IsInFrontOf(*top_order))
+                {
+                    return;
+                }
+                const Vector2 canvas_point = LocalToCanvas(layout, hit->local);
+                if (!IsInsideClip(layout, canvas_point) || !IsInsideRectMasks(scene, entity, canvas_point))
+                {
+                    return;
+                }
+                top = entity.GetGuid();
+                top_order = order;
+            });
+            return top;
         }
     }
 
@@ -95,14 +187,31 @@ namespace SDEngine::Scene
                 screen_point.y * rect.height / static_cast<float>(screen.height) + rect.y};
     }
 
-    std::optional<Vector2> ScreenToLocal(const UiLayoutResult& layout, Vector2 screen_point,
-                                         UiScreenSize screen) noexcept
+    std::optional<Vector2> ScreenToLocal(Scene& scene, const UiLayoutResult& layout, Vector2 screen_point)
     {
-        if (!std::isfinite(layout.scale_factor) || !(layout.scale_factor > 0.0f))
+        const std::optional<Entity> canvas = FindWorldCanvas(scene, layout);
+        if (!canvas)
         {
-            return std::nullopt;
+            return OverlayScreenToLocal(layout, screen_point, scene.GetUiScreenSize());
         }
-        return CanvasToLocal(layout, ScreenToCanvas(screen_point, screen, layout.scale_factor));
+        const std::optional<UiRay> ray = ScreenToRay(scene, screen_point);
+        const std::optional<UiPlaneHit> hit =
+            ray ? IntersectUiPlane(layout, canvas->Read<UiWorldCanvas>().canvas_to_world, *ray) : std::nullopt;
+        return hit ? std::optional(hit->local) : std::nullopt;
+    }
+
+    std::optional<Vector2> LocalToScreen(Scene& scene, const UiLayoutResult& layout, Vector2 local)
+    {
+        const std::optional<Entity> canvas = FindWorldCanvas(scene, layout);
+        if (!canvas)
+        {
+            return CanvasToScreen(LocalToCanvas(layout, local), scene.GetUiScreenSize(), layout.scale_factor);
+        }
+        const DirectX::XMFLOAT4X4 matrix =
+            MultiplyMatrices(layout.world, canvas->Read<UiWorldCanvas>().canvas_to_world);
+        return WorldToScreen(scene, {local.x * matrix._11 + local.y * matrix._21 + matrix._41,
+                                     local.x * matrix._12 + local.y * matrix._22 + matrix._42,
+                                     local.x * matrix._13 + local.y * matrix._23 + matrix._43});
     }
 
     bool Contains(const UiRect& rect, Vector2 local) noexcept
@@ -190,6 +299,6 @@ namespace SDEngine::Scene
             top_order = layout.draw_order;
             found = true;
         });
-        return top;
+        return found ? top : FindTopWorldTarget(scene, screen_point);
     }
 }

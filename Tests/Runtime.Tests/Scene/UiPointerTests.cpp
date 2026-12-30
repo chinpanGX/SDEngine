@@ -722,8 +722,10 @@ TEST_CASE("ui pointer: conversions round trip")
     const SDEngine::Vector2 local{12.0f, -7.0f};
     const SDEngine::Float2 input = Ui::ScreenToInput(
         Ui::CanvasToScreen(Ui::LocalToCanvas(layout, local), screen, layout.scale_factor), rect, screen);
+    Ui::Scene scene;
+    scene.SetUiScreenSize(screen);
     const std::optional<SDEngine::Vector2> back =
-        Ui::ScreenToLocal(layout, Ui::InputToScreen(input, rect, screen), screen);
+        Ui::ScreenToLocal(scene, layout, Ui::InputToScreen(input, rect, screen));
     REQUIRE(back.has_value());
     CHECK(std::abs(back->x - local.x) <= 0.01f);
     CHECK(std::abs(back->y - local.y) <= 0.01f);

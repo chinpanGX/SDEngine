@@ -456,6 +456,7 @@
     <ClCompile Include="Scene\CameraBrainTests.cpp" />
     <ClCompile Include="Scene\UiLayoutTests.cpp" />
     <ClCompile Include="Scene\UiWorldCanvasTests.cpp" />
+    <ClCompile Include="Scene\UiWorldPointerTests.cpp" />
     <ClCompile Include="Scene\UiGridLayoutTests.cpp" />
     <ClCompile Include="Scene\UiLayoutGroupTests.cpp" />
     <ClCompile Include="Scene\UiRectMaskTests.cpp" />
