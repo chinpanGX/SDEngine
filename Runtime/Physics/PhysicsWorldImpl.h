@@ -254,5 +254,6 @@ namespace SDEngine::Physics
         // 上限のエラーは、種類ごとに 1 回だけログに出す。毎刻み出すと、文字列の確保が続くため。
         bool is_body_limit_reported = false;
         uint32_t reported_step_errors = 0;
+        bool is_contact_drop_reported = false;
     };
 }

@@ -360,6 +360,43 @@ TEST_CASE("physics world: running out of contacts does not crash")
     }
 }
 
+TEST_CASE("physics world: queried contacts do not take the room of solver contacts")
+{
+    constexpr uint32_t MAX_CONTACTS = 16;
+    PhysicsErrorCounter errors;
+    PhysicsWorldDesc world_desc;
+    world_desc.max_contacts = MAX_CONTACTS;
+    PhysicsWorld world{world_desc};
+    AddFloor(world);
+    const BodyId box = Add(world, BodyMotion::Dynamic, {0.0f, 0.5f, 0.0f}, MakeBox({0.5f, 0.5f, 0.5f}));
+    // 調べて見つける組だけで、上限と同じ数にする。床と箱からは離す。
+    ShapeDesc trigger = MakeBox({20.0f, 0.5f, 0.5f});
+    trigger.is_trigger = true;
+    Add(world, BodyMotion::Kinematic, {0.0f, 50.0f, 0.0f}, trigger);
+    for (uint32_t i = 0; i < MAX_CONTACTS; ++i)
+    {
+        Add(world, BodyMotion::Static, {static_cast<float>(i) * 2.0f - 15.0f, 50.0f, 0.0f},
+            MakeBox({0.25f, 0.25f, 0.25f}));
+    }
+
+    for (uint32_t step = 0; step < 3; ++step)
+    {
+        world.Step(STEP_SECONDS);
+        uint32_t trigger_count = 0;
+        uint32_t box_count = 0;
+        for (const ContactInfo& contact : world.GetContacts())
+        {
+            trigger_count += contact.is_trigger ? 1 : 0;
+            box_count +=
+                !contact.is_trigger && (contact.body_a.value == box.value || contact.body_b.value == box.value) ? 1 : 0;
+        }
+        CAPTURE(step);
+        CHECK(trigger_count == MAX_CONTACTS);
+        CHECK(box_count == 1);
+    }
+    CHECK(errors.count == 0);
+}
+
 TEST_CASE("physics world: moving boxes do not allocate")
 {
     PhysicsWorld world{PhysicsWorldDesc{}};

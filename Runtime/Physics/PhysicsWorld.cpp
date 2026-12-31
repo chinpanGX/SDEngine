@@ -607,6 +607,8 @@ namespace SDEngine::Physics
         // 体を動かす前に調べる。Jolt の接触も、刻みの始めの位置で決まるため。
         this->impl->contact_collector.Clear();
         this->impl->CollectQueriedContacts();
+        // 調べた組が、Jolt の接触の置き場を使わないようにする。使うと、触れたままの組が抜けて、離れたことになる。
+        this->impl->contact_collector.ReserveForListener();
         this->impl->ApplyCommands(delta_seconds);
         JPH::EPhysicsUpdateError errors = JPH::EPhysicsUpdateError::None;
         {
@@ -616,5 +618,10 @@ namespace SDEngine::Physics
         }
         this->impl->FinishCommands();
         this->impl->ReportStepErrors(errors);
+        if (this->impl->contact_collector.HasDropped() && !this->impl->is_contact_drop_reported)
+        {
+            this->impl->is_contact_drop_reported = true;
+            LogError("Physics", "The list of contacts is full. Some contact events were lost.");
+        }
     }
 }

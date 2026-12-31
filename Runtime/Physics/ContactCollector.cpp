@@ -30,14 +30,20 @@ namespace SDEngine::Physics
         constexpr JPH::uint MAX_CONTACT_POINTS = 4;
     }
 
-    ContactCollector::ContactCollector(uint32_t capacity)
+    ContactCollector::ContactCollector(uint32_t listener_capacity) : listener_capacity(listener_capacity)
     {
-        this->contacts.reserve(capacity);
+        this->contacts.reserve(listener_capacity);
     }
 
     void ContactCollector::Clear()
     {
         this->contacts.clear();
+        this->has_dropped = false;
+    }
+
+    void ContactCollector::ReserveForListener()
+    {
+        this->contacts.reserve(this->contacts.size() + this->listener_capacity);
     }
 
     void ContactCollector::AddManifold(const JPH::Body& body_a, const JPH::Body& body_b,
@@ -45,6 +51,7 @@ namespace SDEngine::Physics
     {
         if (this->contacts.size() == this->contacts.capacity())
         {
+            this->has_dropped = true;
             return;
         }
         ContactInfo contact;
@@ -69,6 +76,11 @@ namespace SDEngine::Physics
     std::span<const ContactInfo> ContactCollector::GetContacts() const
     {
         return this->contacts;
+    }
+
+    bool ContactCollector::HasDropped() const
+    {
+        return this->has_dropped;
     }
 
     void SetContactPoints(ContactInfo& contact, JPH::RVec3Arg offset, const JPH::ContactPoints& points_on_a,
