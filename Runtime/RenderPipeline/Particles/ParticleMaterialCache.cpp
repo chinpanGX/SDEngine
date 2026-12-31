@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "RenderPipeline/Particles/ParticleMaterialCache.h"
 
+#include <algorithm>
 #include <format>
 
 #include <nlohmann/json.hpp>
@@ -133,10 +134,10 @@ namespace SDEngine::RenderPipeline
         }
         const Asset::AssetGuid guid(reference.guid);
         const bool is_builtin = guid == Asset::BuiltinAssets::GetGuid();
-        const Key key{.guid = guid, .file_id = is_builtin ? reference.file_id : 0};
+        const Key key = MakeKey(reference);
         if (const auto known = this->materials.find(key); known != this->materials.end())
         {
-            return known->second ? &*known->second : nullptr;
+            return known->second.gpu ? &*known->second.gpu : nullptr;
         }
         std::optional<ParticleMaterialDesc> desc;
         if (!is_builtin)
@@ -157,8 +158,44 @@ namespace SDEngine::RenderPipeline
         {
             return nullptr;
         }
-        stored = this->BuildGpu(*desc);
-        return &*stored;
+        stored.gpu = this->BuildGpu(*desc);
+        stored.textures = ListTextures(*desc);
+        return &*stored.gpu;
+    }
+
+    ParticleMaterialCache::Key ParticleMaterialCache::MakeKey(const AssetRef& reference)
+    {
+        const Asset::AssetGuid guid(reference.guid);
+        return {.guid = guid, .file_id = guid == Asset::BuiltinAssets::GetGuid() ? reference.file_id : 0};
+    }
+
+    bool ParticleMaterialCache::Contains(const AssetRef& reference) const
+    {
+        const Key key = MakeKey(reference);
+        if (const auto row = this->materials.find(key); row != this->materials.end() && row->second.gpu)
+        {
+            return true;
+        }
+        const auto received = this->received_documents.find(key.guid);
+        return this->edits.contains(key.guid) || (received != this->received_documents.end() && received->second);
+    }
+
+    void ParticleMaterialCache::ReleaseUnused(std::span<const AssetRef> used,
+                                              std::vector<MaterialTextureUse>& kept_textures)
+    {
+        const auto is_used = [used](const Key& key) {
+            return std::ranges::any_of(used, [&key](const AssetRef& reference) { return MakeKey(reference) == key; });
+        };
+        // 受け取った控えも消す。残すと HasDocument が真のままで、次の裏の読み込みがその材質の画像を読まない。
+        std::erase_if(this->received_documents, [&](const auto& entry) {
+            return entry.second.has_value() && !is_used(Key{.guid = entry.first});
+        });
+        std::erase_if(this->materials,
+                      [&](const auto& entry) { return entry.second.gpu.has_value() && !is_used(entry.first); });
+        for (const auto& [key, row] : this->materials)
+        {
+            kept_textures.insert(kept_textures.end(), row.textures.begin(), row.textures.end());
+        }
     }
 
     bool ParticleMaterialCache::IsParticleMaterial(const Asset::AssetGuid& guid)

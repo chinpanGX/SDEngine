@@ -27,6 +27,7 @@
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/SceneAssetLoader.h"
+#include "Runtime/UnusedAssetRelease.h"
 
 namespace SDEngine::App
 {
@@ -52,6 +53,7 @@ namespace SDEngine::App
         std::unique_ptr<SDEngine::RenderPipeline::ParticleMaterialCache> particle_materials;
         // 裏で読むシーンのアセット。2 つの材質の表を指すので、そのあとに宣言して、先に壊す。
         SDEngine::SceneAssetLoader asset_loader;
+        SDEngine::UnusedAssetRelease unused_assets;
         std::unique_ptr<SDEngine::RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<SDEngine::RenderGraph::TransientResourcePool> graph_pool;
         // Game View のグラフの一時リソース。Scene View とパスの並びが違うので、プールを分ける

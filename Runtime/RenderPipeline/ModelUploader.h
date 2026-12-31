@@ -35,6 +35,9 @@ namespace SDEngine::RenderPipeline
         uint32_t index_count = 0;
         // GpuModel::materials の番号。マテリアルの無いプリミティブは、最後の既定のマテリアル。
         uint32_t material = 0;
+        // GPU に載せるたびに変わる番号。0 は、アップローダを通さずに作った物。モデルを解放して載せ直すと、
+        // バッファのアドレスが同じになることがある。BLAS と変形後の頂点を持つ側は、この番号も比べる。
+        uint64_t upload_id = 0;
     };
 
     struct GpuMesh

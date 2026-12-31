@@ -123,6 +123,11 @@ namespace SDEngine::Scene
         // SystemRunner が、フレームの先頭で、どのシステムよりも先に呼ぶ。
         // 読めないシーンは、エラーをログに出して、今のシーンを変えない。std::bad_alloc だけは外へ投げる。
         void BeginFrame(Scene& scene, const FrameAdvance& advance);
+        // 待っている LoadSceneAsync の依頼があるか。
+        [[nodiscard]] bool HasPendingLoad() const noexcept
+        {
+            return !this->pending.empty();
+        }
         // 起動してからの、成功した切り替えの回数。描画の側が、履歴を捨てるかを決めるために比べる。
         [[nodiscard]] uint32_t GetSwitchCount() const noexcept;
 

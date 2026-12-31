@@ -22,6 +22,7 @@ $PRODUCT_NAME = 'プレイヤー確認'
 $DATA_PATH = 'PlayerCheckSystem data path '
 $CHOSEN_DATA_PATH = '保存のフォルダ: '
 $SWITCHED = 'シーンを切り替えたので、描画の履歴を捨てた: Assets/Scenes/switch_to.scene'
+$RELEASED_UNUSED = '使わないモデルとテクスチャを捨てた: モデル 1、テクスチャ 0'
 $SWITCHED_ASYNC = 'シーンを切り替えたので、描画の履歴を捨てた: Assets/Scenes/switch_async_to.scene'
 $PRELOADED = 'シーンのアセットを裏で読んだ: モデル 0、画像 1'
 
@@ -232,6 +233,14 @@ try {
     # シーンの切り替えを確かめる 2 つのシーン。切り替える先は、エンティティの名前で渡す。
     Invoke-Cli asset create scene Assets/Scenes --name switch_from | Out-Null
     Invoke-Cli create Assets/Scenes/switch_from.scene Cube | Out-Null
+    # 切り替える前のシーンだけが使うモデル。切り替えたあとに、使わないモデルとして捨てられる。
+    $models = Join-Path $project 'Assets\Models'
+    New-Item -ItemType Directory -Force -Path $models | Out-Null
+    foreach ($name in 'barrel.gltf', 'barrel.gltf.meta', 'barrel.bin', 'hexagons_medieval.png') {
+        Copy-Item (Join-Path $PSScriptRoot "Data\Placement\$name") $models
+    }
+    $barrel = ((Invoke-Cli create Assets/Scenes/switch_from.scene Cube) -join "`n" | ConvertFrom-Json).id
+    Invoke-Cli set-field Assets/Scenes/switch_from.scene $barrel MeshFilter.mesh '{"guid":"b4a11e10000000000000000000000001","fileID":4300000}' | Out-Null
     $switcher = ((Invoke-Cli create Assets/Scenes/switch_from.scene CreateEmpty) -join "`n" | ConvertFrom-Json).id
     Invoke-Cli rename Assets/Scenes/switch_from.scene $switcher 'SwitchTo:switch_to' | Out-Null
     Invoke-Cli asset create scene Assets/Scenes --name switch_to | Out-Null
@@ -607,6 +616,8 @@ namespace PlayerCheckTests
     Set-PlayerJson ($playerConfig | ConvertTo-Json -Compress)
     $lines = Invoke-Player 'switch' 0
     Assert-LineCount 'switch' $lines $SWITCHED 1
+    # 窓の入口が、使わないモデルを捨てる。樽の画像はモデルが持つので、テクスチャの数に入らない。
+    Assert-LineCount 'switch' $lines $RELEASED_UNUSED 1
     Assert-LineCount 'switch' $lines '[ERROR]' 0
 
     # 裏で読む切り替え。読み終わるフレームは決まらないので、切り替えたログを待ってから窓を閉じる。
@@ -642,6 +653,7 @@ namespace PlayerCheckTests
     if (Test-Path -LiteralPath $dataPath) { throw "switch-fresh: 一時の保存のフォルダが残っている: $dataPath" }
     $lines = Invoke-Player 'switch-headless' 0 (@('--scene', $switchFrom, '--frames', '2', '--compare', "`"$fresh`"") + $headless) $devRuntime
     Assert-LineCount 'switch-headless' $lines $SWITCHED 1
+    Assert-LineCount 'switch-headless' $lines $RELEASED_UNUSED 1
     # 2 つのシーンの絵が同じなら、上の比べは何も確かめていない。切り替える前の絵は、合わないこと。
     Invoke-Player 'switch-differs' 1 (@('--scene', $switchFrom, '--frames', '1', '--compare', "`"$fresh`"") + $headless) $devRuntime | Out-Null
 

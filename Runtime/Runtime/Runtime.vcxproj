@@ -88,6 +88,7 @@
     <ClCompile Include="TestScenes\BasicScenes.cpp" />
     <ClCompile Include="TestScenes\UiGlyphScene.cpp" />
     <ClCompile Include="TestScenes\UiScenes.cpp" />
+    <ClCompile Include="TestScenes\EcsSceneAdvance.cpp" />
     <ClCompile Include="TestScenes\EcsSceneFrame.cpp" />
     <ClCompile Include="TestScenes\EcsSceneLoad.cpp" />
     <ClCompile Include="TestScenes\EcsSceneResult.cpp" />
@@ -104,6 +105,7 @@
     <ClCompile Include="PhysicsMaterialLibrary.cpp" />
     <ClCompile Include="ModelLibrary.cpp" />
     <ClCompile Include="SceneAssetLoader.cpp" />
+    <ClCompile Include="UnusedAssetRelease.cpp" />
     <ClCompile Include="LatencyMeasurement.cpp" />
     <ClCompile Include="ColliderGizmoExtract.cpp" />
     <ClCompile Include="ParticleExtract.cpp" />
@@ -196,6 +198,7 @@
     <ClInclude Include="VolumeInputBuilder.h" />
     <ClInclude Include="VolumeProfileFiles.h" />
     <ClInclude Include="SceneAssetLoader.h" />
+    <ClInclude Include="UnusedAssetRelease.h" />
     <ClInclude Include="AnimationLibrary.h" />
     <ClInclude Include="AudioClipLibrary.h" />
     <ClInclude Include="PhysicsMaterialLibrary.h" />

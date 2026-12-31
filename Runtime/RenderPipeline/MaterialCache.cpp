@@ -2,6 +2,7 @@
 
 #include "RenderPipeline/MaterialCache.h"
 
+#include <algorithm>
 #include <format>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -400,17 +401,71 @@ namespace SDEngine::RenderPipeline
         const Asset::AssetGuid guid(reference.guid);
         if (const auto known = this->materials.find(guid); known != this->materials.end())
         {
-            return known->second ? &*known->second : nullptr;
+            return known->second.gpu ? &*known->second.gpu : nullptr;
         }
         // 読めなかったことも覚える（警告は最初の 1 回だけ）。
-        this->materials[guid] = std::nullopt;
+        this->materials[guid] = {};
         const auto desc = this->ResolveDesc(guid);
         if (!desc)
         {
             return nullptr;
         }
         auto& stored = this->materials[guid];
-        stored = this->BuildGpu(*desc);
-        return &*stored;
+        stored.gpu = this->BuildGpu(*desc);
+        stored.textures = ListTextures(*desc);
+        return &*stored.gpu;
+    }
+
+    bool MaterialCache::Contains(const AssetRef& reference) const
+    {
+        const Asset::AssetGuid guid(reference.guid);
+        if (const auto row = this->materials.find(guid); row != this->materials.end() && row->second.gpu)
+        {
+            return true;
+        }
+        const auto received = this->received_documents.find(guid);
+        return this->edits.contains(guid) || (received != this->received_documents.end() && received->second);
+    }
+
+    uint32_t MaterialCache::ReleaseUnused(std::span<const AssetRef> used_materials,
+                                          std::span<const MaterialTextureUse> used_textures)
+    {
+        const auto is_used_material = [used_materials](const Asset::AssetGuid& guid) {
+            return std::ranges::any_of(used_materials, [&guid](const AssetRef& reference) {
+                return Asset::AssetGuid(reference.guid) == guid;
+            });
+        };
+        // 受け取った控えも消す。残すと HasDocument が真のままで、次の裏の読み込みがその材質の画像を読まない。
+        std::erase_if(this->received_documents,
+                      [&](const auto& entry) { return entry.second.has_value() && !is_used_material(entry.first); });
+        std::erase_if(this->materials, [&](const auto& entry) {
+            return entry.second.gpu.has_value() && !is_used_material(entry.first);
+        });
+
+        std::array<std::unordered_set<TextureKey, TextureKeyHash>, 2> kept;
+        const auto keep = [&kept](const MaterialTextureUse& use) {
+            kept[use.is_srgb ? 1 : 0].insert(MakeTextureKey(use.reference));
+        };
+        std::ranges::for_each(used_textures, keep);
+        for (const auto& [guid, row] : this->materials)
+        {
+            std::ranges::for_each(row.textures, keep);
+        }
+        uint32_t released = 0;
+        for (size_t srgb = 0; srgb < this->textures.size(); ++srgb)
+        {
+            std::erase_if(this->textures[srgb], [&](auto& entry) {
+                // 読めなかった記録（空）は残す。消すと、次に引いたときに警告をもう 1 回出す。
+                if (!entry.second.IsValid() || kept[srgb].contains(entry.first))
+                {
+                    return false;
+                }
+                this->uploader.Release(std::move(entry.second));
+                this->texture_infos[srgb].erase(entry.first);
+                ++released;
+                return true;
+            });
+        }
+        return released;
     }
 }

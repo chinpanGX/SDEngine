@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -97,6 +98,16 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] bool HasTexture(const AssetRef& reference, bool srgb) const;
         // 読もうとした材質か、編集があるか、AddDocument で受け取った材質か。
         [[nodiscard]] bool HasDocument(const Asset::AssetGuid& guid) const;
+        // 作った材質、編集、AddDocument で受け取った成功の控えのどれかがあるか。ファイルは読まない。
+        // HasDocument と違い、読めなかった記録と失敗の控えでは偽（AddDocument は、メッシュ用と粒用の両方の表に
+        // 渡され、使わない方の表には失敗が入るため）。
+        [[nodiscard]] bool Contains(const AssetRef& reference) const;
+        // used_materials に無い材質と、残した材質にも used_textures にも無い画像を捨てる。返す値は、捨てた画像の数。
+        // 画像は TextureUploader::Release に渡す（GPU が使い終わってから解放される）。捨てた物は、次に引いたときに
+        // 読み直す。保存していない編集、読めなかった記録、白のテクスチャ、エンジンの画像は捨てない。
+        // Find が返したポインタは、捨てた材質の分だけ使えなくなる。そのフレームのどの描画よりも前に呼ぶ。
+        uint32_t ReleaseUnused(std::span<const AssetRef> used_materials,
+                               std::span<const MaterialTextureUse> used_textures);
         // 保存していない編集があれば、編集後の内容。無ければ nullptr。次の編集か Clear までだけ使える。
         // ファイルを読まない。
         [[nodiscard]] const Asset::LitMaterialDesc* FindEditedDesc(const Asset::AssetGuid& guid) const;
@@ -135,11 +146,19 @@ namespace SDEngine::RenderPipeline
         };
         [[nodiscard]] static TextureKey MakeTextureKey(const AssetRef& reference);
 
+        // 材質 1 つ。gpu が空の行は、読めなかった記録。
+        struct MaterialRow
+        {
+            std::optional<LitMaterialGpu> gpu;
+            // gpu が番号を持つ画像。捨てる画像を決めるときに、ファイルを読み直さずに済ませる。
+            std::vector<MaterialTextureUse> textures;
+        };
+
         TextureUploader& uploader;
         const Asset::AssetRegistry& registry;
         std::filesystem::path project_root;
         GpuTexture white;
-        std::unordered_map<Asset::AssetGuid, std::optional<LitMaterialGpu>, Asset::AssetGuidHash> materials;
+        std::unordered_map<Asset::AssetGuid, MaterialRow, Asset::AssetGuidHash> materials;
         // 同じ画像でも、線形で読んだものと sRGB で読んだものは色が違うので、別に控える。添え字は srgb（0 が線形）。
         std::array<std::unordered_map<TextureKey, GpuTexture, TextureKeyHash>, 2> textures;
         std::array<std::unordered_map<TextureKey, LookupTextureInfo, TextureKeyHash>, 2> texture_infos;

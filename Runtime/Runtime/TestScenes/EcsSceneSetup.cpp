@@ -24,6 +24,17 @@ namespace SDEngine::TestScenes
         {
             this->asset_loader->Update();
         }
+        // 裏の読み込みが受け取りを終えたあと、モデルを載せる前に捨てる。裏の読み込みが動いていないフレームでも呼ぶ。
+        if (this->library && this->uploader)
+        {
+            (void)this->unused_assets.Update(
+                this->scene_manager, this->scene, this->extract,
+                {.models = *this->library,
+                 .uploader = *this->uploader,
+                 .materials = this->material_cache.get(),
+                 .particle_materials = this->particle_materials.get(),
+                 .default_profile = this->volume_profile ? &*this->volume_profile : nullptr});
+        }
     }
 
     Result<void> EcsSceneRun::CreateRenderer()

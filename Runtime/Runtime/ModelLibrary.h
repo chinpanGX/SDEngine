@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json_fwd.hpp>
@@ -108,13 +109,24 @@ namespace SDEngine
         // 載せたモデルを uploader に渡して捨てる。
         void ReleaseAll(RenderPipeline::ModelUploader& uploader);
 
+        // used（使っているモデルの番号）に無いモデルの中身を捨てる。返す値は、捨てたモデルの数。
+        // GPU の物は uploader に渡す（GPU が使い終わってから解放される）。内蔵のモデルは捨てない。
+        // 番号とパスは残り、ほかのモデルに使い回さない。捨てたモデルは、次に FindMesh か FindMaterial で
+        // 引いたときに読み直し、同じ番号に入る。ApplyVrmMaterialPatch で当てた値も、読み直しのあとに当て直す。
+        uint32_t ReleaseUnused(std::span<const uint32_t> used, RenderPipeline::ModelUploader& uploader);
+        // 中身のあるモデルか。ReleaseUnused で捨てた番号は偽。
+        [[nodiscard]] bool IsLoaded(uint32_t model) const;
+        // 参照が指すモデルの番号。モデルの中のメッシュと材質のどちらを指す参照でもよい。まだ読んでいない、
+        // 捨てた、読めなかったモデルは std::nullopt。読み込みはせず、警告も出さない。
+        [[nodiscard]] std::optional<uint32_t> FindLoadedModel(const AssetRef& reference) const;
+
         // 番号はモデルの番号。載せていないモデルは meshes が空。
         [[nodiscard]] std::span<const RenderPipeline::GpuModel> GetGpuModels() const noexcept;
 
         // 載せたモデルか。
         [[nodiscard]] bool IsUploaded(uint32_t model) const;
 
-        // 読んだか、読もうとしたパスか。読めなかったパスも真。
+        // 中身を持っているか、読もうとして読めなかったパスか。ReleaseUnused で捨てたパスは偽。
         [[nodiscard]] bool IsKnown(std::string_view path) const;
         // ほかのスレッドで読んで載せたモデルを受け取る。知っているパスなら何も受け取らず、引数を動かさずに偽
         // （呼ぶ側が gpu を ModelUploader::Release に渡す）。
@@ -129,6 +141,11 @@ namespace SDEngine
       private:
         struct Model : LoadedModel
         {
+            // 中身が入っている。ReleaseUnused で捨てると偽になり、path と vrm_edits だけが残る。
+            bool is_loaded = false;
+            // ApplyVrmMaterialPatch で当てた値（経路と、JSON の文字列）。同じ経路は、新しい値で置き換える。
+            // 保存していない編集なので、中身を捨てても残し、読み直したときに当て直す。
+            std::vector<std::pair<std::string, std::string>> vrm_edits;
             bool uploaded = false;
             bool upload_failed = false;
             // テクスチャの上書きで中身が変わった。載せていれば、次の UploadPending で載せ直す。
@@ -176,6 +193,8 @@ namespace SDEngine
         // が空なら、上書きを外して元の テクスチャへ戻す。引けない、画像（.png、.dds）でないときは警告を書いて false。
         [[nodiscard]] bool ApplyTextureOverride(Model& model, size_t material, std::string_view key,
                                                 const std::string& guid);
+        // ApplyVrmMaterialPatch の本体。中身のあるモデルに当てる。
+        [[nodiscard]] bool ApplyVrmEdit(uint32_t index, std::string_view doc_path, const nlohmann::json& value);
 
         const Asset::AssetRegistry& registry;
         std::filesystem::path project_root;

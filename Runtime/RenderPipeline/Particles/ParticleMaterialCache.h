@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -61,6 +62,13 @@ namespace SDEngine::RenderPipeline
 
         // ここから下は、ほかのスレッドで読んだ材質を受け取る入口。意味は MaterialCache の同じ名前の関数と同じ。
         [[nodiscard]] bool HasDocument(const Asset::AssetGuid& guid) const;
+        // 作った材質、編集、AddDocument で受け取った成功の控えのどれかがあるか。ファイルは読まない。
+        // HasDocument と違い、読めなかった記録と失敗の控えでは偽。
+        [[nodiscard]] bool Contains(const AssetRef& reference) const;
+        // used に無い材質を捨て、残した材質の画像を kept_textures の後ろに足す。画像そのものは捨てない
+        // （MaterialCache が持つので、kept_textures を MaterialCache::ReleaseUnused に渡す）。
+        // 保存していない編集と、読めなかった記録は捨てない。そのフレームのどの描画よりも前に呼ぶ。
+        void ReleaseUnused(std::span<const AssetRef> used, std::vector<MaterialTextureUse>& kept_textures);
         [[nodiscard]] const ParticleMaterialDesc* FindEditedDesc(const Asset::AssetGuid& guid) const;
         // 失敗の値は、警告に出す文。Find が引いたときにだけ出す（メッシュ用の .mat は、粒用としては読めないため）。
         void AddDocument(const Asset::AssetGuid& guid, Result<ParticleMaterialDesc, std::string> desc);
@@ -90,7 +98,14 @@ namespace SDEngine::RenderPipeline
         const Asset::AssetRegistry& registry;
         std::filesystem::path project_root;
         // 引けなかったことも控える（警告は最初の 1 回だけ）。
-        std::unordered_map<Key, std::optional<ParticleMaterialGpu>, KeyHash> materials;
+        [[nodiscard]] static Key MakeKey(const AssetRef& reference);
+        // 材質 1 つ。gpu が空の行は、読めなかった記録。textures は、gpu が番号を持つ画像。
+        struct Row
+        {
+            std::optional<ParticleMaterialGpu> gpu;
+            std::vector<MaterialTextureUse> textures;
+        };
+        std::unordered_map<Key, Row, KeyHash> materials;
         // エディタから受けた、保存していない編集の内容。ファイルより先に使う。
         std::unordered_map<Asset::AssetGuid, ParticleMaterialDesc, Asset::AssetGuidHash> edits;
         // 保存していない編集で、Particles/Unlit でなくなった GUID。

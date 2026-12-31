@@ -215,6 +215,13 @@ TEST_CASE("skinning does not dispatch again while the bone matrices stay the sam
     CHECK(frame(false) == 0);
     scene.bone_matrices = MakeBones(0.9f);
     CHECK(frame(false) == 1);
+    // 解放して載せ直したモデルが、同じ番号になった形。姿勢が同じでも、中身が別なので変形し直す。
+    for (GpuPrimitive& primitive : model->meshes[0].primitives)
+    {
+        primitive.upload_id += 1000;
+    }
+    CHECK(frame(false) == 1);
+    CHECK(frame(false) == 0);
     REQUIRE((*frames)->WaitIdle().has_value());
     uploader.Release(std::move(*model));
 }

@@ -136,7 +136,12 @@ namespace SDEngine::RenderPipeline
             const SkinnedBlas* skinned = nullptr;
             if (const auto found = this->skinned_blases.find(item_index);
                 item.bone_count > 0 && found != this->skinned_blases.end() && found->second.model == item.model &&
-                found->second.mesh == item.mesh)
+                found->second.mesh == item.mesh &&
+                // 載せ直したモデルの古い BLAS は使わない。次の UpdateSkinnedBlas が作り直すまで、バインド姿勢にする。
+                std::ranges::all_of(found->second.geometries, [&primitives](const SkinnedGeometry& geometry) {
+                    return geometry.primitive < primitives.size() &&
+                           primitives[geometry.primitive].upload_id == geometry.upload_id;
+                }))
             {
                 const uint32_t geometry_count = static_cast<uint32_t>(found->second.geometries.size());
                 if (row_count + geometry_count > this->max_instances)
@@ -182,9 +187,11 @@ namespace SDEngine::RenderPipeline
                 }
                 auto found = this->blases.find(primitive.indices.get());
                 if (found != this->blases.end() && (found->second.vertices != primitive.vertices.get() ||
-                                                    found->second.index_count != primitive.index_count))
+                                                    found->second.index_count != primitive.index_count ||
+                                                    found->second.upload_id != primitive.upload_id))
                 {
-                    // アドレスが再利用された古い BLAS。
+                    // アドレスが再利用された古い BLAS。前のフレームの TLAS が指しているので、すぐには消さない。
+                    this->retired_blases.emplace_back(this->update_count, std::move(found->second.blas));
                     this->blases.erase(found);
                     found = this->blases.end();
                 }
@@ -202,10 +209,12 @@ namespace SDEngine::RenderPipeline
                         return std::unexpected(blas.error());
                     }
                     commands.BuildBottomLevelAS(**blas);
-                    found = this->blases
-                                .emplace(primitive.indices.get(), BlasEntry{std::move(*blas), primitive.vertices.get(),
-                                                                            primitive.index_count, 0})
-                                .first;
+                    ++this->static_blas_build_count;
+                    found =
+                        this->blases
+                            .emplace(primitive.indices.get(), BlasEntry{std::move(*blas), primitive.vertices.get(),
+                                                                        primitive.index_count, primitive.upload_id, 0})
+                            .first;
                 }
 
                 const uint32_t row = row_count++;
@@ -231,7 +240,7 @@ namespace SDEngine::RenderPipeline
         std::erase_if(this->skinned_blases, [this](const auto& entry) {
             return entry.second.last_used + this->keep_frames < this->update_count;
         });
-        std::erase_if(this->retired_skinned,
+        std::erase_if(this->retired_blases,
                       [this](const auto& entry) { return entry.first + this->keep_frames < this->update_count; });
         this->tlas->SetInstances(slot, this->instances);
         commands.BuildTopLevelAS(*this->tlas, slot);
@@ -297,6 +306,7 @@ namespace SDEngine::RenderPipeline
                 }
                 geometry.indices = primitive.indices.get();
                 geometry.index_count = primitive.index_count;
+                geometry.upload_id = primitive.upload_id;
                 this->skinned_scratch.push_back(geometry);
             }
             if (this->skinned_scratch.empty())
@@ -311,7 +321,8 @@ namespace SDEngine::RenderPipeline
                               std::ranges::equal(found->second.geometries, this->skinned_scratch,
                                                  [](const SkinnedGeometry& a, const SkinnedGeometry& b) {
                                                      return a.primitive == b.primitive && a.indices == b.indices &&
-                                                            a.index_count == b.index_count;
+                                                            a.index_count == b.index_count &&
+                                                            a.upload_id == b.upload_id;
                                                  });
             // ポーズの版の番号で比べるので、BLAS を更新しないあいだ（SCGI が無効のフレーム）に変わったポーズも、
             // 次に呼ばれたときに拾う。同じフレームの 2 回目の呼び出しは、番号が同じなので何もしない。
@@ -358,7 +369,7 @@ namespace SDEngine::RenderPipeline
                 commands->BuildBottomLevelAS(**blas);
                 if (entry.blas)
                 {
-                    this->retired_skinned.emplace_back(frame, std::move(entry.blas));
+                    this->retired_blases.emplace_back(frame, std::move(entry.blas));
                 }
                 entry.blas = std::move(*blas);
                 entry.model = item.model;

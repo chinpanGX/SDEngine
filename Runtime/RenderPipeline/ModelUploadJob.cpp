@@ -2,6 +2,7 @@
 
 #include "RenderPipeline/ModelUploadJob.h"
 
+#include <atomic>
 #include <unordered_map>
 
 #include "Core/Assert.h"
@@ -24,6 +25,9 @@ namespace SDEngine::RenderPipeline
             image.mips.push_back({.width = 1, .height = 1, .pixels = {255, 255, 255, 255}});
             return image;
         }
+
+        // 載せたプリミティブに振る番号。裏のスレッドのジョブと同時に振っても重ならないように、atomic にする。
+        std::atomic<uint64_t> next_upload_id{1};
     }
 
     UploadBudget::UploadBudget(uint64_t limit_bytes_) noexcept : limit_bytes(limit_bytes_)
@@ -280,6 +284,7 @@ namespace SDEngine::RenderPipeline
             this->primitive.index_count = static_cast<uint32_t>(from.indices.size());
             this->primitive.vertex_count = static_cast<uint32_t>(from.vertices.size());
             this->primitive.material = from.material < this->source.materials.size() ? from.material : default_material;
+            this->primitive.upload_id = next_upload_id.fetch_add(1, std::memory_order_relaxed);
             this->model.meshes[this->mesh_cursor].primitives.push_back(std::move(this->primitive));
             this->primitive = {};
             this->stage = BufferStage::Vertices;
