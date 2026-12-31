@@ -45,6 +45,8 @@ namespace
     // アルファ 0.4 のガラスと、白く飛ぶ強さで光る材質。
     constexpr const char* GLASS_GUID = "6a000000000000000000000000000c01";
     constexpr const char* EMISSION_GUID = "7b02000000000000000000000000000c";
+    // 光らない灰色の材質。光が無いので、Scene Color は 0。
+    constexpr const char* GRAY_GUID = "7b02000000000000000000000000000a";
     // アルファで重ねる、絵の無い粒の材質。
     constexpr const char* PARTICLE_GUID = "7b0200000000000000000000000002a5";
 
@@ -134,10 +136,15 @@ namespace
         }
     };
 
-    // 板の上（画面の 32 x 8 のあたり。板とは重ならない）に、ガラスだけの細い板を置く。
+    // 板の上（画面の 32 x 8 のあたり。板とは重ならない）の細い板の置き方。
+    Matrix4x4 MakeStripWorld()
+    {
+        return Multiply(MakeScaling({8.0f, 2.0f, 0.1f}), MakeTranslation({0.0f, 5.5f, 0.0f}));
+    }
+
     void AddGlassStrip(RenderScene& scene)
     {
-        AddBoard(scene, GLASS_GUID, Multiply(MakeScaling({8.0f, 2.0f, 0.1f}), MakeTranslation({0.0f, 5.5f, 0.0f})));
+        AddBoard(scene, GLASS_GUID, MakeStripWorld());
     }
 
     Settings MakeFixed(float compensation = 0.0f)
@@ -214,6 +221,24 @@ namespace
             CHECK(IsNearEncoded(output, 4, 32, COLOR));
         }
         CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+
+    // 白く飛んだ画素（3 色とも 254/255 以上）の数。
+    uint32_t CountWhitePixels(const FloatImage& image, uint32_t size)
+    {
+        uint32_t count = 0;
+        for (uint32_t y = 0; y < size; ++y)
+        {
+            for (uint32_t x = 0; x < size; ++x)
+            {
+                if (image.At(x, y, 0) >= 254.0f * STEP && image.At(x, y, 1) >= 254.0f * STEP &&
+                    image.At(x, y, 2) >= 254.0f * STEP)
+                {
+                    ++count;
+                }
+            }
+        }
+        return count;
     }
 
     uint32_t ReadWord(const std::vector<uint32_t>& words, uint32_t offset)
@@ -641,6 +666,120 @@ TEST_CASE("background fill: automatic exposure keeps lens flare streaks the same
         }
     }
     CHECK(fixture.GetDebugMessageCount() == 0);
+}
+
+// 太陽の円盤の画素は、Scene Color（半精度）に入らない明るさになる（GPU によって、上限の値か無限大）。Bloom
+// の上限が、露出の比が 1 でないフレームでも
+// 有限に戻すこと。太陽から離れた画素が、落ち着いたあとと大きく違わないかで見る（無限大が Bloom に入ると、
+// 画面の全体が白か黒になる）。画面を 65 x 65 にして、中央の画素の中心を太陽の向きに合わせる。
+TEST_CASE("background fill: bloom stays finite with the sun in view while the exposure ratio is not one")
+{
+    DeferredFixture fixture(65, 65);
+    Settings settings = MakeAutomatic(ExposureAdaptationMode::Fixed, 1.0f);
+    Bloom& bloom = settings.profile.Add<Bloom>();
+    bloom.intensity.value = 0.02f;
+    bloom.intensity.override_state = true;
+    settings.Apply(fixture);
+    RenderScene scene = MakeScene(Background::NoSky, COLOR);
+    const float diagonal = std::numbers::sqrt2_v<float> / 2.0f;
+    scene.sun = RenderSun{.to_light = {0.0f, diagonal, diagonal}, .color = {1.0f, 1.0f, 1.0f}, .intensity = 100000.0f};
+    Camera camera = Camera::LookAt({0, 0, 0}, {0, 8, 8}, {0, 1, 0});
+    camera.fov_y = std::numbers::pi_v<float> / 2.0f;
+    scene.camera->camera = camera;
+    scene.camera->previous_camera = camera;
+
+    const DeferredFrame first_frame = fixture.Render(scene);
+    // 太陽の円盤が中央の画素に入っていて、半精度に入らない明るさになっている。
+    CAPTURE(first_frame.scene_color.At(32, 32, 0));
+    CHECK(first_frame.scene_color.At(32, 32, 0) > 60000.0f);
+    const FloatImage first = first_frame.output;
+    const FloatImage settled = RenderFrames(fixture, scene, 8).output;
+    // Compensation を下げると、露出が下がる向きに比が 1 から外れる（上限に掛ける倍率が 1 を超える）。
+    Settings darker = MakeAutomatic(ExposureAdaptationMode::Fixed, -1.0f);
+    Bloom& darker_bloom = darker.profile.Add<Bloom>();
+    darker_bloom.intensity.value = 0.02f;
+    darker_bloom.intensity.override_state = true;
+    darker.Apply(fixture);
+    const FloatImage changed = fixture.Render(scene).output;
+    const FloatImage changed_settled = RenderFrames(fixture, scene, 8).output;
+    // Bloom に無限大が入ると、Bloom が届く範囲の全部が白く飛ぶ。上限が効いていれば、比が 1 でないフレームの
+    // 太陽のにじみは、落ち着いたあとより広くならない。
+    const uint32_t first_white = CountWhitePixels(first, 65);
+    const uint32_t settled_white = CountWhitePixels(settled, 65);
+    const uint32_t changed_white = CountWhitePixels(changed, 65);
+    const uint32_t changed_settled_white = CountWhitePixels(changed_settled, 65);
+    CAPTURE(first_white);
+    CAPTURE(settled_white);
+    CAPTURE(changed_white);
+    CAPTURE(changed_settled_white);
+    CHECK(first_white <= settled_white + 4);
+    CHECK(changed_white <= changed_settled_white + 4);
+    for (const uint32_t y : {4u, 60u})
+    {
+        for (uint32_t c = 0; c < 3; ++c)
+        {
+            CAPTURE(y);
+            CAPTURE(c);
+            CAPTURE(first.At(4, y, c) * 255.0f);
+            CAPTURE(settled.At(4, y, c) * 255.0f);
+            CAPTURE(changed.At(4, y, c) * 255.0f);
+            CAPTURE(changed_settled.At(4, y, c) * 255.0f);
+            CHECK(std::abs(first.At(4, y, c) - settled.At(4, y, c)) <= 16.0f * STEP);
+            CHECK(std::abs(changed.At(4, y, c) - changed_settled.At(4, y, c)) <= 16.0f * STEP);
+        }
+    }
+    CHECK(fixture.GetDebugMessageCount() == 0);
+}
+
+// 不透明の物を描くパス（Deferred Lighting と MToon）は、Scene Color のアルファに 0 を書く。1 のままだと、背景の色の
+// 補正が物の画素にも足される。光る板で露出を上げ（比を 1 から外し）、光らない細い板の画素が、背景の色を変えても
+// 同じかを見る。
+TEST_CASE("background fill: opaque pixels do not take the background correction on the first frame")
+{
+    for (const bool mtoon : {false, true})
+    {
+        CAPTURE(mtoon);
+        std::vector<FloatImage> outputs;
+        for (const Float3 color : {COLOR, BLACK})
+        {
+            DeferredFixture fixture(64, 64);
+            Settings settings = MakeAutomatic(ExposureAdaptationMode::Fixed, 1.0f);
+            settings.Apply(fixture);
+            RenderScene scene = MakeScene(Background::Solid, color);
+            AddBoard(scene, EMISSION_GUID);
+            if (mtoon)
+            {
+                MToonMaterialGpu toon;
+                toon.base_color = {0.0f, 0.0f, 0.0f, 1.0f};
+                const uint32_t toon_index = fixture.AddToonMaterial(toon);
+                scene.materials.push_back(
+                    {.model = DeferredFixture::BUILTIN_MODEL, .material = toon_index, .mtoon = true});
+                RenderMeshItem item;
+                item.world = MakeStripWorld();
+                item.previous_world = item.world;
+                item.model = DeferredFixture::BUILTIN_MODEL;
+                item.mesh = DeferredFixture::CUBE_MESH;
+                item.material_first = static_cast<uint32_t>(scene.materials.size() - 1);
+                item.material_count = 1;
+                scene.meshes.push_back(item);
+            }
+            else
+            {
+                AddBoard(scene, GRAY_GUID, MakeStripWorld());
+            }
+            outputs.push_back(fixture.Render(scene).output);
+            CHECK(fixture.GetDebugMessageCount() == 0);
+        }
+        for (uint32_t c = 0; c < 3; ++c)
+        {
+            CAPTURE(c);
+            CAPTURE(outputs[0].At(32, 8, c) * 255.0f);
+            CAPTURE(outputs[1].At(32, 8, c) * 255.0f);
+            CHECK(std::abs(outputs[0].At(32, 8, c) - outputs[1].At(32, 8, c)) <= STEP);
+            // 背景の画素は、色のとおりに違う（細い板の外を見ていないことの確認）。
+            CHECK(std::abs(outputs[0].At(4, 32, c) - outputs[1].At(4, 32, c)) >= 10.0f * STEP);
+        }
+    }
 }
 
 TEST_CASE("background fill: reflection probe ignores it")

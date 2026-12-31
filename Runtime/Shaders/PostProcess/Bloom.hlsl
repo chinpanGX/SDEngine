@@ -24,6 +24,9 @@ cbuffer BloomConstants : register(b0)
     uint exposure_index;
 };
 
+// 半精度の上限（65504）の少し下。Bloom の段（半精度）に書いても、無限大にならない値。Clamp の既定値と同じ。
+static const float HALF_FLOAT_SAFE_MAX = 65472.0;
+
 // しきい値と上限を、Scene Color の尺度に直す倍率。しきい値と上限は、Uber が露出の比（今フレームの露出 / 照明が掛けた
 // 露出）を掛けたあとの明るさで決めた値。Scene Color は比を掛ける前なので、比で割ってから比べる。直さないと、比が 1 で
 // ないフレーム（最初のフレームと、適応の途中）だけ、Bloom に入る量が変わる。比が 1 のフレームは、ちょうど 1 を返す。
@@ -65,7 +68,9 @@ float4 PSPrefilter(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Ta
     Texture2D<float4> input = ResourceDescriptorHeap[input_index];
     // 上限は、しきい値の前にかける。極端に明るい 1 画素が、すべての段へ広がって画面を白くするのを防ぐため。
     const float scale = ThresholdScale();
-    const float3 color = min(BoxDownsample(input, uv), clamp_value * scale);
+    // 倍率を掛けた上限は、半精度に入る値までにする。超えると、無限大の画素（太陽の円盤など）を有限に戻せず、
+    // Bloom の段に無限大が入る。
+    const float3 color = min(BoxDownsample(input, uv), min(clamp_value * scale, HALF_FLOAT_SAFE_MAX));
     // いちばん明るい成分がしきい値を超えた分だけを残す。3 成分に同じ倍率を掛けるので、色相は変わらない。
     // 分母の下限は、黒い画素で 0 で割らないため（このとき分子も 0 なので、結果は 0）。
     // 出典の下限（1e-5）より大きい。しきい値が 1e-4 より小さいときに、とても暗い画素が強く残るのを防ぐ。
