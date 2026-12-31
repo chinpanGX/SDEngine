@@ -427,7 +427,7 @@ namespace SDEngine::Scene
                     CharacterHit{target->entity, target->collider, contact.point, contact.normal}, contact.side});
             }
         }
-        std::sort(this->sided_hits.begin(), this->sided_hits.end(), [](const SidedHit& a, const SidedHit& b) {
+        std::ranges::sort(this->sided_hits, [](const SidedHit& a, const SidedHit& b) {
             return std::tie(a.hit.entity, a.hit.collider, a.side) < std::tie(b.hit.entity, b.hit.collider, b.side);
         });
         for (const SidedHit& sided : this->sided_hits)

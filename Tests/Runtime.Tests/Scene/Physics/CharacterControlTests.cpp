@@ -1479,22 +1479,22 @@ TEST_CASE("character control: a step pushes an own dynamic child")
                     RunCollisionFrame(walk, player.GetGuid(), box.GetGuid(), [&](SystemContext& context) {
                         if (moves)
                         {
-                            static_cast<void>(CharacterControl(context.scene, player).Move({0.01f, 0.0f, 0.0f}));
+                            // 箱のずれと直交する向きに歩く。箱に押し返されると、x が動く。
+                            static_cast<void>(CharacterControl(context.scene, player).Move({0.0f, 0.0f, 0.01f}));
                         }
                     });
                 total.enter += counts.enter;
                 if (frame == 0)
                 {
-                    // 自分の子でも、刻みでは体どうしとして押す。重なりは位置で直るので、速度は付かない。
+                    // 自分の子でも、刻みでは体どうしとして押す。
                     CHECK(walk.test.World(box).x > 0.4f);
+                    CHECK(walk.test.GetVelocity(box).linear.x > 0.0f);
                 }
             }
             CHECK(total.enter == 1);
-            if (place != Place::Apart || !moves)
-            {
-                // 子孫でない箱は、Move を止める。自分と子孫の箱は止めない。
-                CHECK(IsNear(walk.test.World(player).x, moves ? 0.1f : 0.0f, 0.001f));
-            }
+            // 重なった Dynamic の箱は、キャラクターを押し返さない。
+            CHECK(IsNear(walk.test.World(player).x, 0.0f, 0.001f));
+            CHECK(IsNear(walk.test.World(player).z, moves ? 0.1f : 0.0f, 0.001f));
             CHECK(IsNear(walk.test.World(player).y, 1.0f, 0.001f));
             (place == Place::Child        ? child_end
              : place == Place::Grandchild ? grandchild_end
@@ -1505,6 +1505,62 @@ TEST_CASE("character control: a step pushes an own dynamic child")
             CHECK(IsNear(child_end, apart_end, 0.001f));
             CHECK(IsNear(grandchild_end, apart_end, 0.001f));
         }
+    }
+}
+
+TEST_CASE("character control: a stopped dynamic box blocks the move")
+{
+    // Dynamic の体は、0.8 倍のカプセルに当たって止まる。その面は、Move が調べる元の大きさの内側にある。
+    SUBCASE("at the side")
+    {
+        WalkScene walk;
+        const Entity player = walk.AddCharacter("Player", {0.0f, 1.0f, 0.0f});
+        const Entity box = walk.test.Create("Box", {2.0f, 1.0f, 0.0f});
+        BoxCollider collider;
+        collider.size = {0.5f, 0.5f, 0.5f};
+        box.Add(collider);
+        box.Add(MakeBody(false));
+        walk.test.Step();
+        walk.test.SetVelocity(box, {-1.0f, 0.0f, 0.0f});
+        walk.test.Step(100);
+        const Vector3 stopped = walk.test.World(box);
+        // 箱の面は、中心から 0.4。
+        REQUIRE(IsNear(stopped.x, 0.65f, 0.03f));
+        for (int frame = 0; frame < 25; ++frame)
+        {
+            const CollisionSides sides = walk.MoveOnce(player, {0.04f, 0.0f, 0.0f});
+            CAPTURE(frame);
+            CHECK(sides.sides);
+            CHECK(HasHit(walk.GetHits(player), box.GetGuid()));
+        }
+        CHECK(IsNear(walk.test.World(box), stopped, 0.001f));
+        CHECK(IsNear(walk.test.World(player).x, 0.0f, 0.001f));
+    }
+    SUBCASE("under the feet")
+    {
+        WalkScene walk;
+        const Entity player = walk.AddCharacter("Player", {0.0f, 1.0f, 0.0f});
+        const Entity floor = walk.test.Create("Floor", {0.0f, -1.0f, 0.0f});
+        BoxCollider collider;
+        collider.size = {4.0f, 0.5f, 4.0f};
+        floor.Add(collider);
+        floor.Add(MakeBody(false));
+        walk.test.Step();
+        walk.test.SetVelocity(floor, {0.0f, 1.0f, 0.0f});
+        walk.test.Step(100);
+        const Vector3 stopped = walk.test.World(floor);
+        // 床の上の面は、中心から 0.8 下。
+        REQUIRE(IsNear(stopped.y, -0.05f, 0.03f));
+        for (int frame = 0; frame < 25; ++frame)
+        {
+            // 横の動きでは床を外す。そのあとの下の動きで、床を通り抜けない。
+            const CollisionSides sides = walk.MoveOnce(player, {frame % 2 == 0 ? 0.0f : 0.01f, -0.06f, 0.0f});
+            CAPTURE(frame);
+            CHECK(sides.below);
+            CHECK(HasHit(walk.GetHits(player), floor.GetGuid()));
+        }
+        CHECK(IsNear(walk.test.World(floor), stopped, 0.001f));
+        CHECK(IsNear(walk.test.World(player).y, 1.0f, 0.001f));
     }
 }
 

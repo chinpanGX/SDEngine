@@ -317,6 +317,8 @@ namespace SDEngine::Scene
         void ApplyEarlyPose(const BodyRecord& record, EarlyMotion& motion);
         void ApplyEarlyForces(const BodyRecord& record, const EarlyMotion& motion);
         void WriteTransforms();
+        // 刻みのすぐあとに呼ぶ。キャラクターの体に深く重なった Dynamic の体に、押し出された分の速度を付ける。
+        void AddPushOutVelocity(float delta_seconds);
         // 刻みのあとの Transform の値を、補間の比べる元として覚える。
         void RecordStepTransforms();
         // このフレームに見せるワールドの姿勢。最後の刻みの姿勢のままなら nullopt。
