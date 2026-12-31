@@ -1127,6 +1127,122 @@ namespace
         extract.models = nullptr;
         extract.scene = {};
     }
+
+    // A（model_a を置く）と B（樽を置く）を 100 回切り替え、1 回ごとに 3 フレームを描く。2 回目と 100 回目のあとで、
+    // GPU のメモリが増えていないこと。描画器の持ち物（BLAS、変形後の頂点）の残りも、ここで見える。
+    void CheckDrawnSwitches(std::string_view model_a, const std::function<void(const std::filesystem::path&)>& write_a,
+                            bool has_shadow, bool is_skinned)
+    {
+        namespace Rhi = SDEngine::RenderHardwareInterface;
+        const SDEngine::Tests::TemporaryDirectory directory;
+        const std::filesystem::path assets = directory.GetPath() / "Assets";
+        WriteBarrel(assets / "Floor", BARREL_FLOOR);
+        WriteBarrel(assets / "BarrelB", BARREL_B);
+        write_a(assets);
+        SDEngine::Asset::AssetRegistry registry;
+        registry.Scan(directory.GetPath());
+        SDEngine::ModelLibrary models(registry, directory.GetPath());
+        SDEngine::RenderExtractContext& extract = SDEngine::GetRenderExtractContext();
+        extract.models = &models;
+        extract.volume_profiles = nullptr;
+        extract.selection.clear();
+        extract.scene = {};
+        {
+            SDEngine::Tests::DeferredFixture gpu(IMAGE_SIZE, IMAGE_SIZE);
+            if (!has_shadow || !gpu.SkipWithoutRaytracing())
+            {
+                const FixedExposureVolume volume;
+                gpu.volume_stack = &volume.stack;
+                SDEngine::Tests::SceneSwitchFixture scenes(true);
+                SDEngine::UnusedAssetRelease release;
+                uint32_t releases = 0;
+                gpu.on_frame_begin = [&]() {
+                    releases += release.Update(scenes.manager, scenes.scene, extract,
+                                               {.models = models,
+                                                .uploader = gpu.GetModelUploader(),
+                                                .materials = &gpu.GetMaterialCache(),
+                                                .particle_materials = gpu.particle_materials.get()})
+                                    ? 1
+                                    : 0;
+                    REQUIRE(models.UploadPending(gpu.GetModelUploader()).has_value());
+                };
+                gpu.model_source = [&models]() { return models.GetGpuModels(); };
+                scenes.AddScene("A", MakeImageSceneYaml(MeshRef(model_a), has_shadow, is_skinned));
+                scenes.AddScene("B", MakeImageSceneYaml(MeshRef(BARREL_B), has_shadow, false));
+                scenes.Start("A");
+
+                struct Measured
+                {
+                    Rhi::MemoryStatistics memory;
+                    size_t models = 0;
+                    uint32_t descriptors = 0;
+                };
+                const auto measure = [&]() {
+                    gpu.CollectAll();
+                    return Measured{.memory = gpu.GetDevice().GetMemoryAllocator().GetStatistics(),
+                                    .models = models.GetGpuModels().size(),
+                                    .descriptors = gpu.GetHeap().GetLiveResourceIndexCount()};
+                };
+                const auto draw = [&]() {
+                    for (uint32_t frame = 0; frame < FRAMES_PER_SCENE; ++frame)
+                    {
+                        scenes.RunFrame();
+                        SDEngine::RenderPipeline::RenderScene scene = extract.scene;
+                        REQUIRE(scene.camera.has_value());
+                        scene.uniform_environment = SDEngine::Float3{0.0f, 0.0f, 0.0f};
+                        (void)gpu.Render(scene);
+                    }
+                };
+                // 最初の A を描いて、model_a を載せておく（1 回目の切り替えで捨てる物を作る）。
+                draw();
+                constexpr uint32_t SWITCHES = 100;
+                Measured second;
+                for (uint32_t index = 1; index <= SWITCHES; ++index)
+                {
+                    // 奇数回は B、偶数回は A。測る 2 回目と 100 回目は、どちらも A。
+                    scenes.manager.LoadScene(index % 2 == 1 ? "B" : "A");
+                    draw();
+                    if (index == 2)
+                    {
+                        second = measure();
+                    }
+                }
+                const Measured last = measure();
+                CHECK(releases == SWITCHES);
+                const auto loaded = models.FindLoadedModel(MeshRef(model_a));
+                REQUIRE(loaded.has_value());
+                CHECK(models.IsUploaded(*loaded));
+                CHECK_FALSE(models.FindLoadedModel(MeshRef(BARREL_B)).has_value());
+                CHECK(last.memory.allocation_count <= second.memory.allocation_count);
+                CHECK(last.memory.allocation_bytes <= second.memory.allocation_bytes);
+                CHECK(last.models == second.models);
+                CHECK(last.descriptors <= second.descriptors);
+                CHECK(gpu.GetDebugMessageCount() == 0);
+                gpu.on_frame_begin = {};
+                gpu.model_source = {};
+            }
+            models.ReleaseAll(gpu.GetModelUploader());
+        }
+        extract.models = nullptr;
+        extract.scene = {};
+    }
+}
+
+TEST_CASE("unused assets: one hundred drawn switches do not grow GPU memory")
+{
+    const auto write_barrel = [](const std::filesystem::path& assets) { WriteBarrel(assets / "BarrelA", BARREL_A); };
+    SUBCASE("a glTF model")
+    {
+        CheckDrawnSwitches(BARREL_A, write_barrel, false, false);
+    }
+    SUBCASE("a skinned model")
+    {
+        CheckDrawnSwitches(SKINNED_GUID, WriteSkinned, false, true);
+    }
+    SUBCASE("ray traced shadows")
+    {
+        CheckDrawnSwitches(BARREL_A, write_barrel, true, false);
+    }
 }
 
 TEST_CASE("unused assets: returning to a released scene gives the same image")

@@ -881,6 +881,27 @@ namespace SDEngine::Tests
         {
             return *this->materials;
         }
+        // GPU のメモリと、記述子の数を測るための口。
+        [[nodiscard]] RenderHardwareInterface::Device& GetDevice() noexcept
+        {
+            return *this->device;
+        }
+        [[nodiscard]] RenderHardwareInterface::DescriptorHeap& GetHeap() noexcept
+        {
+            return *this->heap;
+        }
+        // GPU が終わるのを待って、解放の列を空にする（描かない。測る前に呼ぶ）。
+        void CollectAll()
+        {
+            REQUIRE(this->frames->WaitIdle().has_value());
+            REQUIRE(this->frames->BeginFrame().has_value());
+            this->textures->Collect();
+            this->models->Collect();
+            // 組み直しで外れた中間の描画先。Render は終わりに GPU を待つので、ここで捨ててよい。
+            this->pool->Collect(this->frames->GetCompletedFenceValue());
+            REQUIRE(this->frames->EndFrame().has_value());
+            REQUIRE(this->frames->WaitIdle().has_value());
+        }
         // Render が、フレームを始めた直後に呼ぶ（転送を、描画の記録と同じフレームに入れるため）。
         std::function<void()> on_frame_begin;
         // 置くと、Render（最初のビュー）は内蔵のモデルの代わりに、これが返すモデルを描く。RenderScene の model の
