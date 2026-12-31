@@ -77,6 +77,8 @@ float4 VSMain(uint id : SV_VertexID, out float2 uv : TEXCOORD0) : SV_Position
     return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
 }
 
+// Scene Color のアルファは、その画素に背景の色が残っている割合（Sky のパスが背景を塗る画素に 1 を書き、
+// BackgroundExposure.hlsl が読む）。ここで描く画素に背景は無いので、どの出力も 0 を書く。
 float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 {
     const int3 pixel = int3(int2(position.xy), 0);
@@ -87,14 +89,14 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
         // 間接拡散だけの表示では、空は面が無いので 0（パストレーサの正解も外れた光線は 0）。
         if (lighting_debug == LIGHTING_DEBUG_INDIRECT_DIFFUSE_MEASURE)
         {
-            return float4(0, 0, 0, 1);
+            return float4(0, 0, 0, 0);
         }
-        return float4(SampleIblSpecular(prefilter_index, float3(0, 1, 0), 0.0), 1.0);
+        return float4(SampleIblSpecular(prefilter_index, float3(0, 1, 0), 0.0), 0.0);
     }
     Texture2D<uint2> stencil_texture = ResourceDescriptorHeap[stencil_index];
     if (stencil_texture.Load(pixel).y != 0)
     {
-        return float4(0, 0, 0, 1);
+        return float4(0, 0, 0, 0);
     }
 
     ByteAddressBuffer ring = ResourceDescriptorHeap[frame_ring_index];
@@ -159,7 +161,7 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
     const float3 indirect_diffuse = diffuse_color * (1.0 - specular_reflectance) * ambient_diffuse * occlusion;
     if (lighting_debug == LIGHTING_DEBUG_INDIRECT_DIFFUSE || lighting_debug == LIGHTING_DEBUG_INDIRECT_DIFFUSE_MEASURE)
     {
-        return float4(indirect_diffuse * GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE)), 1.0);
+        return float4(indirect_diffuse * GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE)), 0.0);
     }
     float3 color = indirect_diffuse;
     color += specular_reflectance * SampleIblSpecularProbes(probe_index, prefilter_index, world_position, reflection, perceptual_roughness) * reflection_intensity *
@@ -203,5 +205,5 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
         const uint cascade = SelectCascade(ring, shadow_ring_offset, world_position);
         color *= cascade == NO_SHADOW_INDEX ? float3(1, 1, 1) : CASCADE_TINTS[cascade];
     }
-    return float4(color * GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE)), 1.0);
+    return float4(color * GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE)), 0.0);
 }

@@ -12,6 +12,7 @@
 //   source_index: 読むテクスチャ（Bloom の段、ストリークの 1 つ前、PSWrite では Bloom の結果）
 //   second_index: PSComposition ではストリーク（0 なら足さない）、PSWrite ではフレア
 #include "Sampling.hlsli"
+#include "../Exposure.hlsli"
 #include "ScreenSpaceLensFlare.h"
 
 cbuffer LensFlareConstants : register(b0)
@@ -91,7 +92,17 @@ float4 PSStreakPrefilter(float4 position : SV_Position, float2 uv : TEXCOORD0) :
     float3 color = 0.5 * (SampleBilinear(bloom, uv - swapped_step).rgb + SampleBilinear(bloom, uv + swapped_step).rgb);
     // いちばん明るい成分からしきい値を引き、色合いを変えずに暗くする。
     const float brightest = max(color.r, max(color.g, color.b));
-    color *= max(brightest - streaks_threshold, 0.0) / max(brightest, 1e-4);
+    // しきい値は、Uber が露出の比を掛けたあとの明るさで決めた値。Bloom は比を掛ける前の尺度なので、比で割ってから
+    // 比べる（Bloom.hlsl の Prefilter と同じ）。このパスは second_index を使わないので、露出のバッファの番号を受け取る。
+    float threshold = streaks_threshold;
+    if (second_index != 0)
+    {
+        ByteAddressBuffer exposure = ResourceDescriptorHeap[second_index];
+        const float current = asfloat(exposure.Load(EXPOSURE_OFFSET_CURRENT));
+        const float used = asfloat(exposure.Load(EXPOSURE_OFFSET_USED));
+        threshold *= current > 0.0 && used > 0.0 ? used / current : 1.0;
+    }
+    color *= max(brightest - threshold, 0.0) / max(brightest, 1e-4);
     return float4(color, 1.0);
 }
 

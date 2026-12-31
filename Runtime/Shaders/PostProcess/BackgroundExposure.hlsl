@@ -6,14 +6,14 @@
 //
 // Scene Color のアルファは、その画素に残っている背景の割合（Sky のパスが 1 を書き、半透明の物が 1 - アルファを掛ける）。
 // 色は src * dst.a + dst で重ねる（PSO のブレンド）ので、出すのは「背景の色 * (1 / 比 - 1)」。比が 1 なら 0 で、
-// Scene Color は変わらない。深度が 0 でない画素（物がある）は、アルファが背景の割合ではないので捨てる。
+// Scene Color は変わらない。不透明の物を描くパス（Deferred Lighting、MToon、アウトライン）はアルファに 0 を書くので、
+// 物がある画素は変わらない。
 //
-// ルート定数: 0 深度の SRV  1 露出のバッファの SRV  2〜4 背景の色 RGB（float のビット）
+// ルート定数: 0 露出のバッファの SRV  1〜3 背景の色 RGB（float のビット）
 #include "../Exposure.hlsli"
 
 cbuffer BackgroundExposureConstants : register(b0)
 {
-    uint depth_index;
     uint exposure_index;
     float background_color_r;
     float background_color_g;
@@ -31,11 +31,6 @@ float4 VSMain(uint id : SV_VertexID) : SV_Position
 
 float4 PSMain(float4 position : SV_Position) : SV_Target
 {
-    Texture2D<float> depth_texture = ResourceDescriptorHeap[depth_index];
-    if (depth_texture.Load(int3(int2(position.xy), 0)) > 0.0)
-    {
-        discard;
-    }
     ByteAddressBuffer exposure = ResourceDescriptorHeap[exposure_index];
     const float current = asfloat(exposure.Load(EXPOSURE_OFFSET_CURRENT));
     const float used = asfloat(exposure.Load(EXPOSURE_OFFSET_USED));

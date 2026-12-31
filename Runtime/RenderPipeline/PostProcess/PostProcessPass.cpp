@@ -37,21 +37,17 @@ namespace SDEngine::RenderPipeline
             PostProcessViewState* s = &state;
             graph.AddPass(
                 "Background Exposure",
-                [s, scene_color](RenderGraph::RenderGraphBuilder& builder) {
-                    builder.Read(s->background_depth);
-                    builder.Write(scene_color);
-                },
+                [s, scene_color](RenderGraph::RenderGraphBuilder& builder) { builder.Write(scene_color); },
                 [s, scene_color, width, height](RenderGraph::RenderGraphContext& context) {
                     Rhi::CommandList& commands = context.GetCommandList();
                     commands.SetDescriptorHeaps(*s->heap);
                     commands.SetPipeline(*s->root, *s->background_exposure, context.GetTexture(scene_color));
                     commands.SetViewportAndScissor(width, height);
                     std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values{};
-                    values[0] = context.GetSrvIndex(s->background_depth);
-                    values[1] = s->exposure_state->GetSrvIndex();
-                    values[2] = std::bit_cast<uint32_t>(s->background_color[0]);
-                    values[3] = std::bit_cast<uint32_t>(s->background_color[1]);
-                    values[4] = std::bit_cast<uint32_t>(s->background_color[2]);
+                    values[0] = s->exposure_state->GetSrvIndex();
+                    values[1] = std::bit_cast<uint32_t>(s->background_color[0]);
+                    values[2] = std::bit_cast<uint32_t>(s->background_color[1]);
+                    values[3] = std::bit_cast<uint32_t>(s->background_color[2]);
                     commands.SetRootConstants(std::span<const uint32_t>(values));
                     commands.Draw(3);
                 });

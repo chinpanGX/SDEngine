@@ -14,6 +14,7 @@
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/ParticleMaterialTestFixture.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
+#include "RenderPipeline/PostProcess/Overrides/Bloom.h"
 #include "RenderPipeline/PostProcess/Overrides/DepthOfField.h"
 #include "RenderPipeline/PostProcess/Overrides/ExposureOverride.h"
 #include "RenderPipeline/PostProcess/Overrides/LensDistortion.h"
@@ -461,6 +462,39 @@ TEST_CASE("background fill: automatic exposure keeps the color after a reset and
         {
             // 板があるときは、露出が実際に動いている。
             CHECK(ReadWord(fixture.ReadExposureWords(), EXPOSURE_OFFSET_EV) != before);
+        }
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+}
+
+// Bloom のしきい値（既定の 0.9）は、背景の色より明るい。最初のフレームは、照明が掛けた露出が 1 で、Scene Color の
+// 背景の値が大きくなる。しきい値を同じ尺度に直さないと、背景がそのまま Bloom に入って明るくなる。
+TEST_CASE("background fill: automatic exposure keeps the background out of bloom from the first frame")
+{
+    for (const bool board : {false, true})
+    {
+        CAPTURE(board);
+        DeferredFixture fixture(64, 64);
+        Settings settings = MakeAutomatic(ExposureAdaptationMode::Fixed, 1.0f);
+        Bloom& bloom = settings.profile.Add<Bloom>();
+        bloom.intensity.value = 0.5f;
+        bloom.intensity.override_state = true;
+        settings.Apply(fixture);
+        RenderScene scene = MakeScene(Background::Solid, COLOR);
+        if (board)
+        {
+            AddBoard(scene, GLASS_GUID);
+        }
+        const FloatImage first = fixture.Render(scene).output;
+        const FloatImage settled = RenderFrames(fixture, scene, 6).output;
+        CHECK(IsNearEncoded(settled, 4, 32, COLOR));
+        for (uint32_t c = 0; c < 3; ++c)
+        {
+            CAPTURE(c);
+            CAPTURE(first.At(4, 32, c) * 255.0f);
+            CAPTURE(settled.At(4, 32, c) * 255.0f);
+            CHECK(std::abs(first.At(4, 32, c) - settled.At(4, 32, c)) <= 2.0f * STEP);
+            CHECK(std::abs(first.At(32, 32, c) - settled.At(32, 32, c)) <= 2.0f * STEP);
         }
         CHECK(fixture.GetDebugMessageCount() == 0);
     }
