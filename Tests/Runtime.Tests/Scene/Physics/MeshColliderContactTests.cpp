@@ -5,11 +5,15 @@
 #include <numbers>
 #include <span>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
 
+#include "Common/TestGuid.h"
 #include "Physics/MeshShape.h"
+#include "Physics/PhysicsContact.h"
 #include "Scene/Physics/MeshCollider.h"
 #include "Scene/Physics/PhysicsEvents.h"
 #include "Scene/Physics/PhysicsMeshProvider.h"
@@ -184,6 +188,67 @@ namespace
             }
         }
         return true;
+    }
+
+    constexpr uint32_t FLOOR_GUID = 50;
+    struct Part
+    {
+        uint32_t guid;
+        Vector3 position;
+    };
+    // 知らせごとの、2 つの Entity と、点と法線の並び。
+    using Numbers = std::vector<float>;
+    using Row = std::tuple<SDEngine::Guid, SDEngine::Guid, Numbers>;
+
+    // parts を、この順か逆の順で作って、step_count 回刻む。刻みごとの知らせを返す。FLOOR_GUID は Mesh Collider の床、
+    // ほかは箱になる。場面は、同時に 1 つしか作れないので、呼ぶたびに作って壊す。
+    std::vector<std::vector<Row>> RunParts(std::span<const Part> parts, bool has_second_collider, bool is_reversed,
+                                           int step_count)
+    {
+        PhysicsTestScene test;
+        for (size_t index = 0; index < parts.size(); ++index)
+        {
+            const Part& part = parts[is_reversed ? parts.size() - 1 - index : index];
+            const auto entity = test.GetScene().CreateEntity(TestGuid(part.guid));
+            REQUIRE(entity.has_value());
+            entity->Add(EntityInfo{});
+            entity->Add(Transform{part.position, {}, {1.0f, 1.0f, 1.0f}});
+            if (part.guid == FLOOR_GUID)
+            {
+                MeshCollider collider;
+                collider.mesh.file_id = 1;
+                entity->Add(collider);
+                if (has_second_collider)
+                {
+                    BoxCollider far_box;
+                    far_box.center = {0.0f, -50.0f, 0.0f};
+                    entity->Add(far_box);
+                }
+            }
+            else
+            {
+                entity->Add(BoxCollider{});
+                entity->Add(MakeRigidbody(false));
+            }
+        }
+        std::vector<std::vector<Row>> steps;
+        for (int step = 0; step < step_count; ++step)
+        {
+            test.Step(1);
+            std::vector<Row> rows;
+            for (const CollisionEvent& event : GetCollisionEvents(test.GetScene()))
+            {
+                Numbers numbers;
+                for (const ContactPoint& contact : event.contacts)
+                {
+                    numbers.insert(numbers.end(), {contact.point.x, contact.point.y, contact.point.z, contact.normal.x,
+                                                   contact.normal.y, contact.normal.z});
+                }
+                rows.emplace_back(event.entity_a, event.entity_b, numbers);
+            }
+            steps.push_back(rows);
+        }
+        return steps;
     }
 }
 
@@ -410,5 +475,103 @@ TEST_CASE("mesh collider contacts: faces of a valley are grouped by the normal")
             CHECK(normals.size() == valley.normal_count);
             CHECK(contacts.size() <= 4 * valley.normal_count);
         }
+    }
+}
+
+TEST_CASE("mesh collider contacts: the order of the points does not depend on the creation order")
+{
+    // 角の箱は、床と壁に同じ深さで触れる。2 つの面の組は、深さも、位置の順でいちばん小さい点も同じになる。
+    // ほかの箱で接触を 33 件より多くする。少ないと、並べ替えが入力の順を保って、順の違いが出ないため。
+    constexpr uint32_t CORNER_GUID = 10;
+    constexpr uint32_t OTHER_COUNT = 34;
+    std::vector<Part> parts{{FLOOR_GUID, {0.0f, 0.0f, 0.0f}}, {CORNER_GUID, {0.5f - DEPTH, 0.5f - DEPTH, 0.0f}}};
+    for (uint32_t index = 0; index < OTHER_COUNT; ++index)
+    {
+        parts.push_back({CORNER_GUID + 1 + index, {2.0f + 2.0f * static_cast<float>(index), 0.5f - DEPTH, 0.0f}});
+    }
+    Triangles triangles;
+    AddFloor(triangles, 0.0f, -5.0f, 80.0f, 5.0f);
+    AddWallX(triangles);
+    const MeshProvider provider(triangles);
+
+    const std::vector<std::vector<Row>> forward = RunParts(parts, false, false, 2);
+    const std::vector<std::vector<Row>> backward = RunParts(parts, false, true, 2);
+    for (size_t step = 0; step < forward.size(); ++step)
+    {
+        CAPTURE(step);
+        REQUIRE(forward[step].size() == OTHER_COUNT + 1);
+        // 角の箱は、GUID がいちばん小さいので、先頭に来る。点は、床の 4 つと壁の 4 つ。
+        CHECK(std::get<2>(forward[step][0]).size() == 8 * 6);
+        CHECK(forward[step] == backward[step]);
+    }
+}
+
+TEST_CASE("mesh collider contacts: the normal of a symmetric valley does not depend on the creation order")
+{
+    // 谷の真ん中の箱は、両側の面に同じ深さで触れる。法線の差が 5 度より小さいので、2 つの面は 1 つの組になる。
+    // 組の法線は、先頭の面のもの。体を作る順を逆にすると、世界の中で 2 つの体が入れ替わり、法線の向きも
+    // 逆になる。形が 2 つの床は、世界が面をまとめずに渡すので、先頭の面をこちらで決める。
+    const std::vector<Part> parts{{FLOOR_GUID, {0.0f, 0.0f, 0.0f}}, {10, {0.0f, 0.5f, 0.0f}}};
+    const MeshProvider provider(MakeValley(4.0f));
+
+    // 1 回だけ刻む。体が入れ替わると、世界の解く順が変わって、箱が左右の逆の側へわずかに動く。
+    // 2 回目からは、深い面が実際に入れ替わる。
+    const std::vector<std::vector<Row>> forward = RunParts(parts, true, false, 1);
+    const std::vector<std::vector<Row>> backward = RunParts(parts, true, true, 1);
+
+    REQUIRE(forward[0].size() == 1);
+    REQUIRE(backward[0].size() == 1);
+    CHECK(std::get<0>(forward[0][0]) == std::get<0>(backward[0][0]));
+    CHECK(std::get<1>(forward[0][0]) == std::get<1>(backward[0][0]));
+    const Numbers& forward_numbers = std::get<2>(forward[0][0]);
+    const Numbers& backward_numbers = std::get<2>(backward[0][0]);
+    REQUIRE(!forward_numbers.empty());
+    REQUIRE(forward_numbers.size() == backward_numbers.size());
+    // 体が入れ替わると、世界が点を別の体の座標で計算するので、最後の桁は変わる。2 つの面の法線の差は 0.07。
+    for (size_t index = 0; index < forward_numbers.size(); ++index)
+    {
+        CAPTURE(index);
+        CHECK(std::abs(forward_numbers[index] - backward_numbers[index]) <= TOLERANCE);
+    }
+}
+
+TEST_CASE("mesh collider contacts: the order of two faces does not change when the two bodies are swapped")
+{
+    using SDEngine::Physics::ContactInfo;
+    using SDEngine::Physics::IsContactBefore;
+    // 世界は、先に作った体を a にする。体を作る順を逆にすると、どの接触も、2 つの面の点が入れ替わり、
+    // 法線が逆を向く。実際の谷では、2 つの面の深さが最後の桁で違うので、同じ深さの接触を手で作る。
+    const auto make = [](float normal_x, float min_x, float max_x) {
+        ContactInfo contact;
+        contact.point_count = 4;
+        contact.points_on_a = {
+            Vector3{min_x, 0.0f, -0.5f}, {min_x, 0.0f, 0.5f}, {max_x, 0.0f, 0.5f}, {max_x, 0.0f, -0.5f}};
+        contact.points_on_b = contact.points_on_a;
+        for (Vector3& point : contact.points_on_b)
+        {
+            point.y = 0.25f;
+        }
+        contact.normal = {normal_x, std::sqrt(1.0f - normal_x * normal_x), 0.0f};
+        contact.penetration_depth = 0.01f;
+        return contact;
+    };
+    const auto swap_bodies = [](ContactInfo contact) {
+        std::swap(contact.points_on_a, contact.points_on_b);
+        contact.normal = {-contact.normal.x, -contact.normal.y, -contact.normal.z};
+        return contact;
+    };
+    struct Case
+    {
+        ContactInfo left;
+        ContactInfo right;
+    };
+    // 4 度の谷の 2 つの面。次は、点も同じで、法線だけが違う 2 つの接触。
+    for (const Case& faces : {Case{make(0.0349f, -0.5f, 0.0f), make(-0.0349f, 0.0f, 0.5f)},
+                              Case{make(0.0349f, -0.5f, 0.5f), make(-0.0349f, -0.5f, 0.5f)}})
+    {
+        const bool is_left_before = IsContactBefore(faces.left, faces.right);
+        CHECK(is_left_before != IsContactBefore(faces.right, faces.left));
+        CHECK(IsContactBefore(swap_bodies(faces.left), swap_bodies(faces.right)) == is_left_before);
+        CHECK(IsContactBefore(swap_bodies(faces.right), swap_bodies(faces.left)) != is_left_before);
     }
 }

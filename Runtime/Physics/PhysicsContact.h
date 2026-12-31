@@ -30,4 +30,8 @@ namespace SDEngine::Physics
         // めり込みの深さ。離れていれば負。
         float penetration_depth = 0.0f;
     };
+
+    // 同じ形の組の接触を並べる順。a が b より前か。深いほうが前。
+    // 入力の順でも、2 つの接触の a と b をそろって入れ替えても、結果は変わらない。
+    [[nodiscard]] bool IsContactBefore(const ContactInfo& a, const ContactInfo& b);
 }

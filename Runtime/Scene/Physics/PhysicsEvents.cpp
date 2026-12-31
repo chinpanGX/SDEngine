@@ -231,7 +231,13 @@ namespace SDEngine::Scene
             {
                 return a.penetration_depth > b.penetration_depth;
             }
-            return IsPointLess(a.points[0], b.points[0]);
+            // 角に同じ深さで触れた形は、2 つの面の先頭の点が同じ辺の上に来る。std::sort は、同じとみなした
+            // ものの順を保たないので、法線まで比べる。
+            if (IsPointLess(a.points[0], b.points[0]) || IsPointLess(b.points[0], a.points[0]))
+            {
+                return IsPointLess(a.points[0], b.points[0]);
+            }
+            return IsPointLess(a.normal, b.normal);
         });
         const auto is_same_pair = [&is_pair_less](const Touch& a, const Touch& b) {
             return !is_pair_less(a.pair, b.pair) && !is_pair_less(b.pair, a.pair);

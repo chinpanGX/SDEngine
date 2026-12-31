@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <span>
 #include <tuple>
@@ -46,6 +47,30 @@ namespace SDEngine::Physics
         {
             return a.is_trigger == b.is_trigger && a.body_a.value == b.body_a.value &&
                    a.body_b.value == b.body_b.value && a.shape_a == b.shape_a && a.shape_b == b.shape_b;
+        }
+
+        using PointKey = std::tuple<float, float, float>;
+
+        // a の面の上の点と b の面の上の点の中点を、位置の順に並べたもの。point_count 個だけが有効。
+        // 点の並びは、Jolt の出す順なので使わない。中点にするのは、a と b が入れ替わっても変わらないため。
+        [[nodiscard]] std::array<PointKey, 4> FindSortedMidpoints(const ContactInfo& contact)
+        {
+            std::array<PointKey, 4> midpoints{};
+            for (uint32_t i = 0; i < contact.point_count; ++i)
+            {
+                const Vector3& on_a = contact.points_on_a[i];
+                const Vector3& on_b = contact.points_on_b[i];
+                midpoints[i] = {(on_a.x + on_b.x) * 0.5f, (on_a.y + on_b.y) * 0.5f, (on_a.z + on_b.z) * 0.5f};
+            }
+            std::sort(midpoints.begin(), midpoints.begin() + contact.point_count);
+            return midpoints;
+        }
+
+        // 法線を、0 でない最初の成分が正になる向きにそろえたもの。a と b が入れ替わると、法線は逆を向くため。
+        [[nodiscard]] PointKey GetUnsignedNormal(const Vector3& normal)
+        {
+            const float sign = PointKey{normal.x, normal.y, normal.z} < PointKey{} ? -1.0f : 1.0f;
+            return {normal.x * sign, normal.y * sign, normal.z * sign};
         }
 
         // faces の点を、いちばん深い faces[0] に集める。点は、offset からの相対の位置にして減らす。
@@ -131,6 +156,27 @@ namespace SDEngine::Physics
         }
     }
 
+    // 深さが同じなら、点の位置、次に法線で決める。床と壁の角に同じ深さで触れた形は、深さだけでは、
+    // どちらの面が前かが Jolt の出す順で変わるため。
+    // どの鍵も、a と b を入れ替えても変わらない。Jolt は、ID の小さい体を a にする。ID は作る順で決まるので、
+    // a と b の向きに寄る鍵では、体を作る順で前後が変わる。
+    [[nodiscard]] bool IsContactBefore(const ContactInfo& a, const ContactInfo& b)
+    {
+        if (a.penetration_depth != b.penetration_depth)
+        {
+            return a.penetration_depth > b.penetration_depth;
+        }
+        const std::array<PointKey, 4> midpoints_a = FindSortedMidpoints(a);
+        const std::array<PointKey, 4> midpoints_b = FindSortedMidpoints(b);
+        const std::span<const PointKey> span_a(midpoints_a.data(), a.point_count);
+        const std::span<const PointKey> span_b(midpoints_b.data(), b.point_count);
+        if (!std::ranges::equal(span_a, span_b))
+        {
+            return std::ranges::lexicographical_compare(span_a, span_b);
+        }
+        return GetUnsignedNormal(a.normal) < GetUnsignedNormal(b.normal);
+    }
+
     ContactCollector::ContactCollector(uint32_t listener_capacity, const ShapeDataTable& shape_data)
         : shape_data(shape_data), listener_capacity(listener_capacity)
     {
@@ -185,13 +231,12 @@ namespace SDEngine::Physics
     void ContactCollector::MergeFaces(const JPH::PhysicsSystem& system, float cos_max_delta)
     {
         // 同じ形の組を並べる。std::stable_sort は、ヒープを確保するので使わない。
+        // 組の中も並べる。点を集める順で、重なった点のどれを残すかと、減らしたあとの点が変わるため。
         std::sort(this->contacts.begin(), this->contacts.end(), [](const ContactInfo& a, const ContactInfo& b) {
-            return std::tie(a.is_trigger, a.body_a.value, a.body_b.value, a.shape_a, a.shape_b) <
-                   std::tie(b.is_trigger, b.body_a.value, b.body_b.value, b.shape_a, b.shape_b);
+            const auto pair_a = std::tie(a.is_trigger, a.body_a.value, a.body_b.value, a.shape_a, a.shape_b);
+            const auto pair_b = std::tie(b.is_trigger, b.body_a.value, b.body_b.value, b.shape_a, b.shape_b);
+            return pair_a != pair_b ? pair_a < pair_b : IsContactBefore(a, b);
         });
-        const auto is_shallower = [](const ContactInfo& a, const ContactInfo& b) {
-            return a.penetration_depth < b.penetration_depth;
-        };
         // まとめた接触は、読み終えた場所に前から詰める。
         auto out = this->contacts.begin();
         auto first = this->contacts.begin();
@@ -211,13 +256,15 @@ namespace SDEngine::Physics
             const JPH::RVec3 offset = body != nullptr ? body->GetCenterOfMassPosition() : JPH::RVec3::sZero();
             while (first != pair_end)
             {
-                // いちばん深い接触の法線に近いものを、1 つの組にする。
-                std::iter_swap(first, std::max_element(first, pair_end, is_shallower));
+                // いちばん深い接触（並べてあるので、先頭）の法線に近いものを、1 つの組にする。
                 const Vector3 normal = first->normal;
                 const auto group_end =
                     std::partition(first + 1, pair_end, [&normal, cos_max_delta](const ContactInfo& contact) {
                         return Dot(contact.normal, normal) >= cos_max_delta;
                     });
+                // std::partition は順を保たないので、並べ直す。
+                std::sort(first + 1, group_end, IsContactBefore);
+                std::sort(group_end, pair_end, IsContactBefore);
                 *out = MergeGroup(std::span<const ContactInfo>(first, group_end), offset);
                 ++out;
                 first = group_end;
