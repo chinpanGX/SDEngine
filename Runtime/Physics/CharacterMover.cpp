@@ -39,8 +39,8 @@ namespace SDEngine::Physics
     {
         // 覚える接触の上限。Jolt が 1 回の動きで集める数の上限と同じ。
         constexpr size_t MAX_CONTACTS = 256;
-        // 1 つの向きの動きで、重なりを見逃す Dynamic の体の上限。超えた分は、ふつうの当たりとして扱う。
-        constexpr size_t MAX_PASSED_BODIES = 16;
+        // 1 つの向きの動きで、重なりを見逃す Dynamic の体の形の上限。超えた分は、ふつうの当たりとして扱う。
+        constexpr size_t MAX_PASSED_SHAPES = 16;
         // これ以下の half_height は球にする。検索の形と同じ決まり。
         constexpr float MIN_CAPSULE_HALF_HEIGHT = 1.0e-5f;
         // Jolt の既定の 0.001 では、0.001 以下の下の動きで床を見つけず、床へ少しずつ沈む。
@@ -69,23 +69,6 @@ namespace SDEngine::Physics
                    180.0f;
         }
 
-        // 重なっていた Dynamic の体を、当たりから外す。
-        class PassedBodyFilter final : public JPH::BodyFilter
-        {
-          public:
-            explicit PassedBodyFilter(const std::vector<JPH::BodyID>& passed) : passed(passed)
-            {
-            }
-
-            [[nodiscard]] bool ShouldCollide(const JPH::BodyID& body) const override
-            {
-                return !std::ranges::contains(this->passed, body);
-            }
-
-          private:
-            const std::vector<JPH::BodyID>& passed;
-        };
-
         [[nodiscard]] bool IsOpposing(const JPH::CharacterContact& contact, JPH::Vec3Arg direction)
         {
             return contact.mHadCollision && !contact.mWasDiscarded &&
@@ -100,7 +83,7 @@ namespace SDEngine::Physics
         {
             this->contacts.reserve(MAX_CONTACTS);
             this->horizontal_contacts.reserve(MAX_CONTACTS);
-            this->passed_bodies.reserve(MAX_PASSED_BODIES);
+            this->passed_shapes.reserve(MAX_PASSED_SHAPES);
             this->other_characters.mCharacters.reserve(MAX_CONTACTS);
         }
 
@@ -120,7 +103,7 @@ namespace SDEngine::Physics
         {
             settings.mCanReceiveImpulses = false;
             settings.mCanPushCharacter = contact.mMotionTypeB != JPH::EMotionType::Dynamic;
-            this->NotePassedBody(contact);
+            this->NotePassedShape(contact);
         }
 
         void OnContactPersisted(const JPH::CharacterVirtual*, const JPH::CharacterContact& contact,
@@ -128,7 +111,7 @@ namespace SDEngine::Physics
         {
             settings.mCanReceiveImpulses = false;
             settings.mCanPushCharacter = contact.mMotionTypeB != JPH::EMotionType::Dynamic;
-            this->NotePassedBody(contact);
+            this->NotePassedShape(contact);
         }
 
         void OnCharacterContactAdded(const JPH::CharacterVirtual*, const JPH::CharacterContact&,
@@ -144,20 +127,36 @@ namespace SDEngine::Physics
         }
 
         // Dynamic の体は、近づく動きだけを止める。Skin Width の中まで来ていて、今の動きに逆らわない Dynamic の
-        // 体を覚える。Move は、覚えた体を外して動きをやり直す。外さないと、押し返さない体のめり込みが残り、
+        // 体の形を覚える。Move は、覚えた形を外して動きをやり直す。外さないと、押し返さない体のめり込みが残り、
         // 離れる動きと沿う動きまで止まるか、直交する向きへずれる。
-        // 動きに逆らう体は外さない。外すと、止まった箱へ歩いたときに通り抜けて、箱を押し続ける。Dynamic の体は
+        // 動きに逆らう形は外さない。外すと、止まった箱へ歩いたときに通り抜けて、箱を押し続ける。Dynamic の体は
         // キャラクターより小さい体に当たって止まるので、その面はいつもキャラクターの形の内側にある。
-        void NotePassedBody(const JPH::CharacterContact& contact)
+        // 体ごとではなく、形ごとに外す。床と壁を 1 つの体に持つ台車で、足元の床が逆らわない横の動きのときに、
+        // 壁まで通り抜けないため。
+        void NotePassedShape(const JPH::CharacterContact& contact)
         {
             // Jolt の距離は、Skin Width の分だけ引いてある。
             const bool is_overlapping = contact.mDistance < 0.0f;
             const bool is_opposing = this->move_direction.Dot(contact.mContactNormal) < OPPOSING_DOT;
-            if (contact.mMotionTypeB == JPH::EMotionType::Dynamic && !contact.mIsSensorB && is_overlapping &&
-                !is_opposing && this->passed_bodies.size() < MAX_PASSED_BODIES &&
-                !std::ranges::contains(this->passed_bodies, contact.mBodyB))
+            if (contact.mMotionTypeB != JPH::EMotionType::Dynamic || contact.mIsSensorB || !is_overlapping ||
+                is_opposing || this->passed_shapes.size() >= MAX_PASSED_SHAPES)
             {
-                this->passed_bodies.push_back(contact.mBodyB);
+                return;
+            }
+            const JPH::Body* const body =
+                this->world.physics_system->GetBodyLockInterfaceNoLock().TryGetBody(contact.mBodyB);
+            if (body == nullptr)
+            {
+                return;
+            }
+            const IgnoredShape shape{BodyId{contact.mBodyB.GetIndexAndSequenceNumber()},
+                                     GetShapeIndex(this->world.shape_data, *body, contact.mSubShapeIDB)};
+            const auto is_same = [&shape](const IgnoredShape& passed) {
+                return passed.body.value == shape.body.value && passed.shape_index == shape.shape_index;
+            };
+            if (!std::ranges::any_of(this->passed_shapes, is_same))
+            {
+                this->passed_shapes.push_back(shape);
             }
         }
 
@@ -273,8 +272,8 @@ namespace SDEngine::Physics
         std::vector<CharacterContact> contacts;
         // 横の動きの接触。段を上ったら捨てるので、分けて持つ。
         std::vector<CharacterContact> horizontal_contacts;
-        // 今の向きの動きのあいだ、当たりから外す Dynamic の体。
-        std::vector<JPH::BodyID> passed_bodies;
+        // 今の向きの動きのあいだ、当たりから外す Dynamic の体の形。
+        std::vector<IgnoredShape> passed_shapes;
         // 今の動きの向き（長さ 1）。
         JPH::Vec3 move_direction = JPH::Vec3::sZero();
     };
@@ -309,7 +308,7 @@ namespace SDEngine::Physics
         Check(self.character != nullptr, "SetDesc must be called before Move");
         self.contacts.clear();
         self.horizontal_contacts.clear();
-        self.passed_bodies.clear();
+        self.passed_shapes.clear();
 
         QueryFilter query_filter;
         query_filter.hits_triggers = false;
@@ -322,10 +321,10 @@ namespace SDEngine::Physics
             }
         }
         const JPH::PhysicsSystem& system = *self.world.physics_system;
-        const LeafFilter shape_filter(system, self.world.shape_data, query_filter, ignored_shapes);
+        const LeafFilter shape_filter(system, self.world.shape_data, query_filter, ignored_shapes, &self.passed_shapes);
         const JPH::BroadPhaseLayerFilter broad_phase_filter;
         const JPH::ObjectLayerFilter object_filter;
-        const PassedBodyFilter body_filter(self.passed_bodies);
+        const JPH::BodyFilter body_filter;
         JPH::TempAllocator& allocator = *self.world.temp_allocator;
 
         self.other_characters.mCharacters.clear();
@@ -349,22 +348,22 @@ namespace SDEngine::Physics
         // 動かす量を、時間 1 の速度として渡す。動きのたびに 0 に戻し、次の動きへ持ち越さない。
         const auto update = [&](JPH::Vec3Arg velocity) {
             const JPH::RVec3 start = character.GetPosition();
-            // 重なっていた Dynamic の体が見つかったら、その体を外してやり直す。覚える数に上限があるので、終わる。
+            // 重なっていた Dynamic の体の形が見つかったら、その形を外してやり直す。覚える数に上限があるので、終わる。
             size_t passed_count = 0;
             do
             {
-                passed_count = self.passed_bodies.size();
+                passed_count = self.passed_shapes.size();
                 character.SetPosition(start);
                 character.SetLinearVelocity(velocity);
                 character.Update(1.0f, JPH::Vec3::sZero(), broad_phase_filter, object_filter, body_filter, shape_filter,
                                  allocator);
                 character.SetLinearVelocity(JPH::Vec3::sZero());
-            } while (self.passed_bodies.size() != passed_count);
+            } while (self.passed_shapes.size() != passed_count);
         };
         const JPH::Vec3 up = JPH::Vec3::sAxisY();
-        // 外す体は、動きの向きごとに決め直す。横の動きで外した足元の体を、下の動きで通り抜けないため。
+        // 外す形は、動きの向きごとに決め直す。横の動きで外した足元の形を、下の動きで通り抜けないため。
         const auto begin = [&](JPH::Vec3Arg direction) {
-            self.passed_bodies.clear();
+            self.passed_shapes.clear();
             self.move_direction = direction;
         };
 

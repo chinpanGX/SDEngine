@@ -366,6 +366,8 @@ namespace SDEngine::Scene
         constexpr float PUSH_OUT_SPEED = 1.2f;
         // 刻みの始めの速度で、1 刻みにこれより近づく体を、近づいて当たったとみなす。
         constexpr float MIN_APPROACH = 1.0e-4f;
+        // これより短い押し出しは、位置を書かない。
+        constexpr float MIN_PUSH = 1.0e-5f;
         for (const Physics::ContactInfo& contact : this->world.GetContacts())
         {
             if (contact.is_trigger)
@@ -414,12 +416,23 @@ namespace SDEngine::Scene
                                       pose.position.y - previous.y - velocity.linear.y * delta_seconds,
                                       pose.position.z - previous.z - velocity.linear.z * delta_seconds});
             const float push = std::min(contact.penetration_depth, MAX_PUSH_SPEED * delta_seconds) - pushed;
-            if (push > 0.0f)
+            // 位置を直接書くので、Freeze Position の軸は、ここで消す。
+            const std::array<bool, 3>& frozen = record.desc.freeze_position;
+            const Vector3 offset{frozen[0] ? 0.0f : away.x * push, frozen[1] ? 0.0f : away.y * push,
+                                 frozen[2] ? 0.0f : away.z * push};
+            const float length = std::sqrt(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
+            if (push > 0.0f && length > MIN_PUSH)
             {
-                pose.position.x += away.x * push;
-                pose.position.y += away.y * push;
-                pose.position.z += away.z * push;
-                this->world.SetBodyPose(body, pose);
+                // 押し出す先に Static か Kinematic の体があれば、手前で止める。位置を書くと、床や壁の中へ入るため。
+                const Vector3 direction{offset.x / length, offset.y / length, offset.z / length};
+                const float free = this->world.GetFreeDistance(body, direction, length);
+                if (free > MIN_PUSH)
+                {
+                    pose.position.x += direction.x * free;
+                    pose.position.y += direction.y * free;
+                    pose.position.z += direction.z * free;
+                    this->world.SetBodyPose(body, pose);
+                }
             }
             // 足さずに、下限にする。重なっているあいだ、刻みのたびに速くならないようにするため。
             const float added = PUSH_OUT_SPEED - dot(velocity.linear);

@@ -1696,6 +1696,153 @@ TEST_CASE("character control: an overlapping dynamic box leaves as measured")
     }
 }
 
+TEST_CASE("character control: a frozen position is not pushed out")
+{
+    enum class Frozen
+    {
+        X,
+        XAside,
+        All,
+    };
+    for (const Frozen frozen : {Frozen::X, Frozen::XAside, Frozen::All})
+    {
+        CAPTURE(static_cast<int>(frozen));
+        WalkScene walk;
+        const Entity player = walk.AddCharacter("Player", {0.0f, 1.0f, 0.0f});
+        const Vector3 start = frozen == Frozen::XAside ? Vector3{0.3f, 1.0f, 0.3f} : Vector3{0.4f, 1.0f, 0.0f};
+        const Entity box = walk.test.Create("Box", start);
+        BoxCollider collider;
+        collider.size = {0.5f, 0.5f, 0.5f};
+        box.Add(collider);
+        Rigidbody rigidbody = MakeBody(false);
+        rigidbody.freeze_position_x = true;
+        if (frozen == Frozen::All)
+        {
+            rigidbody.freeze_position_y = true;
+            rigidbody.freeze_position_z = true;
+            rigidbody.freeze_rotation_x = true;
+            rigidbody.freeze_rotation_y = true;
+            rigidbody.freeze_rotation_z = true;
+        }
+        box.Add(rigidbody);
+        for (int frame = 0; frame < 10; ++frame)
+        {
+            walk.test.Step();
+            CAPTURE(frame);
+            REQUIRE(IsNear(walk.test.World(box).x, start.x, 0.001f));
+            if (frozen == Frozen::All)
+            {
+                REQUIRE(IsNear(walk.test.World(box), start, 0.001f));
+            }
+        }
+        if (frozen == Frozen::XAside)
+        {
+            // 固定していない軸には、押し出される。
+            CHECK(walk.test.World(box).z > start.z + 0.1f);
+        }
+        CHECK(IsNear(walk.test.World(player), Vector3{0.0f, 1.0f, 0.0f}, 0.001f));
+    }
+}
+
+TEST_CASE("character control: a pushed out body does not enter a static body")
+{
+    SUBCASE("a small ball on a thin floor")
+    {
+        WalkScene walk;
+        static_cast<void>(walk.AddStaticBox("Floor", {0.0f, -0.05f, 0.0f}, {20.0f, 0.1f, 20.0f}));
+        const Entity player = walk.AddCharacter("Player", {0.0f, 5.0f, 0.0f});
+        const Entity ball = walk.test.Create("Ball", {0.0f, 0.1f, 0.0f});
+        SphereCollider collider;
+        collider.radius = 0.1f;
+        ball.Add(collider);
+        ball.Add(Rigidbody{});
+        walk.test.Step(20);
+        REQUIRE(IsNear(walk.test.World(ball).y, 0.1f, 0.03f));
+        // キャラクターの体の下の端を、球の中心に重ねる。押し出す向きは下になる。
+        walk.test.Local(player).local_position = {0.0f, 0.9f, 0.0f};
+        for (int frame = 0; frame < 50; ++frame)
+        {
+            walk.test.Step();
+            CAPTURE(frame);
+            // 球の中心が、床の面より下へ入らない。
+            REQUIRE(walk.test.World(ball).y > 0.05f);
+        }
+    }
+    SUBCASE("a box next to a thin wall")
+    {
+        WalkScene walk;
+        // 壁の面は x = 0.8。箱との間は 0.05。
+        static_cast<void>(walk.AddStaticBox("Wall", {0.85f, 1.0f, 0.0f}, {0.1f, 2.0f, 2.0f}));
+        static_cast<void>(walk.AddCharacter("Player", {0.0f, 1.0f, 0.0f}));
+        const Entity box = walk.test.Create("Box", {0.5f, 1.0f, 0.0f});
+        BoxCollider collider;
+        collider.size = {0.5f, 0.5f, 0.5f};
+        box.Add(collider);
+        box.Add(MakeBody(false));
+        for (int frame = 0; frame < 50; ++frame)
+        {
+            walk.test.Step();
+            CAPTURE(frame);
+            // はさまれた箱は、Jolt がキャラクターと壁の両方へ少しずつめり込ませる。箱の面は、壁の厚みの
+            // 半分（x = 0.85）を越えない。
+            REQUIRE(walk.test.World(box).x < 0.6f);
+        }
+    }
+    SUBCASE("a box on a floor is pushed along the floor")
+    {
+        WalkScene walk;
+        static_cast<void>(walk.test.AddFloor());
+        static_cast<void>(walk.AddCharacter("Player", {0.0f, 1.0f, 0.0f}));
+        const Entity box = walk.test.Create("Box", {3.0f, 0.75f, 0.0f});
+        BoxCollider collider;
+        collider.size = {0.5f, 1.5f, 0.5f};
+        box.Add(collider);
+        box.Add(Rigidbody{});
+        walk.test.Step(20);
+        walk.test.Local(box).local_position.x = 0.4f;
+        walk.test.Step();
+        CHECK(IsNear(walk.test.World(box).x, 0.6f, 0.01f));
+        CHECK(IsNear(walk.test.World(box).y, 0.75f, 0.03f));
+    }
+}
+
+TEST_CASE("character control: one dynamic body with a floor and a wall holds on both")
+{
+    WalkScene walk;
+    // 床の上の面は y = 0、壁の面は x = 1。どちらも 1 つの Dynamic の体にある。
+    const Entity cart = walk.test.Create("Cart", {0.0f, 0.0f, 0.0f});
+    BoxCollider floor;
+    floor.center = {0.0f, -0.1f, 0.0f};
+    floor.size = {4.0f, 0.2f, 4.0f};
+    cart.Add(floor);
+    cart.Add(MakeBody(false));
+    const Entity wall = walk.test.CreateChild(cart, "Wall", {1.5f, 1.0f, 0.0f});
+    BoxCollider wall_collider;
+    wall_collider.size = {1.0f, 2.0f, 4.0f};
+    wall.Add(wall_collider);
+    const Entity player = walk.AddCharacter("Player", {0.0f, 3.0f, 0.0f});
+    walk.test.Step();
+    static_cast<void>(walk.MoveOnce(player, {0.0f, -5.0f, 0.0f}));
+    static_cast<void>(walk.MoveOnce(player, {2.0f, 0.0f, 0.0f}));
+    const Vector3 stopped = walk.test.World(player);
+    REQUIRE(IsNear(stopped, Vector3{1.0f - 0.58f, STANDING_Y, 0.0f}, 0.01f));
+    // 床と壁を、Skin Width の内側へ 0.03 入れる。
+    walk.test.Local(cart).local_position = {-0.03f, 0.03f, 0.0f};
+    walk.test.Step();
+    REQUIRE(IsNear(walk.test.World(cart), Vector3{-0.03f, 0.03f, 0.0f}, 0.001f));
+    for (const Vector3& motion : {Vector3{0.0f, -0.5f, 0.0f}, Vector3{0.5f, -0.5f, 0.0f}, Vector3{0.5f, 0.0f, 0.0f},
+                                  Vector3{0.0f, -0.5f, 0.0f}})
+    {
+        CAPTURE(motion.x);
+        CAPTURE(motion.y);
+        const CollisionSides sides = walk.MoveOnce(player, motion);
+        CHECK(sides.below == (motion.y < 0.0f));
+        CHECK(sides.sides == (motion.x > 0.0f));
+        REQUIRE(IsNear(walk.test.World(player), stopped, 0.01f));
+        CHECK(IsNear(walk.test.World(cart), Vector3{-0.03f, 0.03f, 0.0f}, 0.001f));
+    }
+}
+
 TEST_CASE("character control: own triggers report every step")
 {
     for (const Place place : {Place::Child, Place::KinematicChild, Place::Grandchild, Place::Same, Place::Apart})

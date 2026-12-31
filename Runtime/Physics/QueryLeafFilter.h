@@ -3,8 +3,10 @@
 // Jolt の型を使う。このヘッダは Jolt を include しない。読む .cpp が、先に Jolt のヘッダを include する。
 // Jolt を読むファイルを、この層の .cpp だけにするため。
 
+#include <algorithm>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 #include "Physics/CharacterMover.h"
 #include "Physics/PhysicsQuery.h"
@@ -16,10 +18,12 @@ namespace SDEngine::Physics
     class LeafFilter final : public JPH::ShapeFilter
     {
       public:
-        // どの引数も、このクラスより長く生きていること。
+        // どの引数も、このクラスより長く生きていること。more_ignored_shapes は、検索の途中で伸びてよい。
         LeafFilter(const JPH::PhysicsSystem& system, const ShapeDataTable& shape_data, const QueryFilter& filter,
-                   std::span<const IgnoredShape> ignored_shapes = {})
-            : system(system), shape_data(shape_data), filter(filter), ignored_shapes(ignored_shapes)
+                   std::span<const IgnoredShape> ignored_shapes = {},
+                   const std::vector<IgnoredShape>* more_ignored_shapes = nullptr)
+            : system(system), shape_data(shape_data), filter(filter), ignored_shapes(ignored_shapes),
+              more_ignored_shapes(more_ignored_shapes)
         {
         }
 
@@ -60,20 +64,18 @@ namespace SDEngine::Physics
             }
             const uint32_t body_value = this->mBodyID2.GetIndexAndSequenceNumber();
             const uint32_t shape_index = static_cast<uint32_t>(full_data >> 32);
-            for (const IgnoredShape& ignored : this->ignored_shapes)
-            {
-                if (ignored.body.value == body_value && ignored.shape_index == shape_index)
-                {
-                    return false;
-                }
-            }
-            return true;
+            const auto is_same = [&](const IgnoredShape& ignored) {
+                return ignored.body.value == body_value && ignored.shape_index == shape_index;
+            };
+            return !std::ranges::any_of(this->ignored_shapes, is_same) &&
+                   (this->more_ignored_shapes == nullptr || !std::ranges::any_of(*this->more_ignored_shapes, is_same));
         }
 
         const JPH::PhysicsSystem& system;
         const ShapeDataTable& shape_data;
         const QueryFilter& filter;
         std::span<const IgnoredShape> ignored_shapes;
+        const std::vector<IgnoredShape>* more_ignored_shapes;
     };
 
     [[nodiscard]] inline uint32_t GetShapeIndex(const ShapeDataTable& shape_data, const JPH::Body& body,
