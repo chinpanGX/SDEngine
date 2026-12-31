@@ -121,6 +121,7 @@ namespace SDEngine::Physics
         this->matrix.fill(0xffffffffu);
         this->records.resize(desc.max_bodies);
         this->active_records.reserve(desc.max_bodies);
+        this->wake_hits.reserve(desc.max_bodies);
         this->surfaces.resize(desc.max_bodies);
         this->shape_data.resize(desc.max_bodies);
         this->contact_listener =
@@ -161,9 +162,33 @@ namespace SDEngine::Physics
 
     void PhysicsWorld::Impl::WakeAround(JPH::AABox box)
     {
+        // 見つけた体は、検索が終わってから起こす。検索のあいだは、広域の木を読んでいるため。
+        class Collector final : public JPH::CollideShapeBodyCollector
+        {
+          public:
+            explicit Collector(std::vector<JPH::BodyID>& hits) : hits(hits)
+            {
+            }
+
+            void AddHit(const JPH::BodyID& body) override
+            {
+                // 並びは体の数の上限まで取ってあるので、伸びない。
+                if (this->hits.size() < this->hits.capacity())
+                {
+                    this->hits.push_back(body);
+                }
+            }
+
+          private:
+            std::vector<JPH::BodyID>& hits;
+        };
         box.ExpandBy(JPH::Vec3::sReplicate(WAKE_MARGIN));
-        this->physics_system->GetBodyInterfaceNoLock().ActivateBodiesInAABox(box, JPH::BroadPhaseLayerFilter(),
-                                                                             JPH::ObjectLayerFilter());
+        this->wake_hits.clear();
+        Collector collector(this->wake_hits);
+        this->physics_system->GetBroadPhaseQuery().CollideAABox(box, collector, JPH::BroadPhaseLayerFilter(),
+                                                                JPH::ObjectLayerFilter());
+        this->physics_system->GetBodyInterfaceNoLock().ActivateBodies(this->wake_hits.data(),
+                                                                      static_cast<int>(this->wake_hits.size()));
     }
 
     void PhysicsWorld::Impl::WakeAllMoving()
@@ -638,6 +663,9 @@ namespace SDEngine::Physics
                                                         this->impl->job_system.get());
         }
         this->impl->FinishCommands();
+        this->impl->contact_collector.MergeFaces(
+            *this->impl->physics_system,
+            this->impl->physics_system->GetPhysicsSettings().mContactNormalCosMaxDeltaRotation);
         this->impl->ReportStepErrors(errors);
         if (this->impl->contact_collector.HasDropped() && !this->impl->is_contact_drop_reported)
         {

@@ -15,6 +15,7 @@
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Geometry/AABox.h>
 #include <Jolt/Physics/Body/Body.h>
+#include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Body/BodyLockInterface.h>
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayer.h>
 #include <Jolt/Physics/Collision/CastResult.h>
@@ -35,6 +36,7 @@
 #pragma warning(pop)
 
 #include "Physics/PhysicsWorldImpl.h"
+#include "Physics/QueryLeafFilter.h"
 
 namespace SDEngine::Physics
 {
@@ -131,61 +133,6 @@ namespace SDEngine::Physics
             return limit < static_cast<double>(max_distance) ? static_cast<float>(limit) : max_distance;
         }
 
-        // レイヤーと Trigger を、末端の形ごとに見る。1 つの体に、違うレイヤーの形が混ざるため。
-        class LeafFilter final : public JPH::ShapeFilter
-        {
-          public:
-            LeafFilter(const JPH::PhysicsSystem& system, const ShapeDataTable& shape_data, const QueryFilter& filter)
-                : system(system), shape_data(shape_data), filter(filter)
-            {
-            }
-
-            bool ShouldCollide(const JPH::Shape* shape, const JPH::SubShapeID& sub_shape) const override
-            {
-                return this->Passes(shape, sub_shape);
-            }
-
-            bool ShouldCollide(const JPH::Shape*, const JPH::SubShapeID&, const JPH::Shape* shape,
-                               const JPH::SubShapeID& sub_shape) const override
-            {
-                return this->Passes(shape, sub_shape);
-            }
-
-          private:
-            [[nodiscard]] bool Passes(const JPH::Shape* shape, const JPH::SubShapeID& sub_shape) const
-            {
-                // Jolt が、形を調べる前に、相手の体の番号を mBodyID2 に入れる。
-                const JPH::Body* const body = this->system.GetBodyLockInterfaceNoLock().TryGetBody(this->mBodyID2);
-                if (body == nullptr)
-                {
-                    return false;
-                }
-                const uint32_t data =
-                    static_cast<uint32_t>(FindShapeData(this->shape_data, *body, shape->GetUserData(), sub_shape));
-                // 形をまとめる形。末端の形で、もう一度呼ばれる。
-                if (data == 0)
-                {
-                    return true;
-                }
-                if ((data & SHAPE_TRIGGER_FLAG) != 0 && !this->filter.hits_triggers)
-                {
-                    return false;
-                }
-                return ((this->filter.layer_mask >> ((data & SHAPE_LAYER_MASK) - 1)) & 1u) != 0;
-            }
-
-            const JPH::PhysicsSystem& system;
-            const ShapeDataTable& shape_data;
-            const QueryFilter& filter;
-        };
-
-        [[nodiscard]] uint32_t GetShapeIndex(const ShapeDataTable& shape_data, const JPH::Body& body,
-                                             const JPH::SubShapeID& sub_shape)
-        {
-            return static_cast<uint32_t>(
-                FindShapeData(shape_data, body, body.GetShape()->GetSubShapeUserData(sub_shape), sub_shape) >> 32);
-        }
-
         // 途中で打ち切らずに、全部を集める。Jolt が返す順は決まっていないので、近いものを選ぶのは呼ぶ側が並べてから。
         class RayCollector final : public JPH::CastRayCollector
         {
@@ -259,6 +206,73 @@ namespace SDEngine::Physics
             JPH::Vec3 fallback_normal;
             float length;
             std::vector<QueryHit>& hits;
+        };
+
+        // 動かす体の形と、相手の形の組を、刻みの当たりと同じ決まり（レイヤーと Trigger）で見る。
+        class BodyCastFilter final : public JPH::ShapeFilter
+        {
+          public:
+            BodyCastFilter(const JPH::PhysicsSystem& system, const JPH::SimShapeFilter& pair_filter,
+                           const JPH::Body& moved)
+                : system(system), pair_filter(pair_filter), moved(moved)
+            {
+            }
+
+            bool ShouldCollide(const JPH::Shape*, const JPH::SubShapeID&) const override
+            {
+                return true;
+            }
+
+            bool ShouldCollide(const JPH::Shape* moved_shape, const JPH::SubShapeID& moved_sub_shape,
+                               const JPH::Shape* shape, const JPH::SubShapeID& sub_shape) const override
+            {
+                const JPH::Body* const body = this->system.GetBodyLockInterfaceNoLock().TryGetBody(this->mBodyID2);
+                return body != nullptr && this->pair_filter.ShouldCollide(this->moved, moved_shape, moved_sub_shape,
+                                                                          *body, shape, sub_shape);
+            }
+
+          private:
+            const JPH::PhysicsSystem& system;
+            const JPH::SimShapeFilter& pair_filter;
+            const JPH::Body& moved;
+        };
+
+        // Dynamic でない体の、動きに逆らう面のうち、いちばん手前の割合を覚える。
+        class BlockingCastCollector final : public JPH::CastShapeCollector
+        {
+          public:
+            BlockingCastCollector(const JPH::PhysicsSystem& system, JPH::Vec3Arg direction)
+                : system(system), direction(FromJolt(direction))
+            {
+            }
+
+            void AddHit(const JPH::ShapeCastResult& result) override
+            {
+                const JPH::Body* const body = this->system.GetBodyLockInterfaceNoLock().TryGetBody(result.mBodyID2);
+                // mPenetrationAxis は、動かす形から相手へ向く。沿う面と、離れる面は止めない。床に置いた体を、
+                // 床に沿って動かせるようにするため。
+                if (body == nullptr || body->IsDynamic() ||
+                    ToJolt(this->direction).Dot(result.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero())) <
+                        MIN_BLOCKING_DOT)
+                {
+                    return;
+                }
+                this->fraction = std::min(this->fraction, result.mFraction);
+            }
+
+            [[nodiscard]] float GetFraction() const
+            {
+                return this->fraction;
+            }
+
+          private:
+            // 動きの向きと、相手へ向く軸の内積が、これ以上の面を「逆らう」とする。
+            static constexpr float MIN_BLOCKING_DOT = 0.01f;
+
+            const JPH::PhysicsSystem& system;
+            // Jolt の Vec3 で持つと、16 バイトの境界のために型が詰め物を持つ。
+            Vector3 direction;
+            float fraction = 1.0f;
         };
 
         class OverlapCollector final : public JPH::CollideShapeCollector
@@ -363,6 +377,28 @@ namespace SDEngine::Physics
                                                          JPH::BroadPhaseLayerFilter(), JPH::ObjectLayerFilter(),
                                                          JPH::BodyFilter(), shape_filter);
         });
+    }
+
+    float PhysicsWorld::GetFreeDistance(BodyId body, const Vector3& direction, float max_distance) const
+    {
+        Check(IsFinite(direction) && IsUnit(direction), "the direction of a body cast must have the length 1");
+        Check(max_distance > 0.0f, "the distance of a body cast must be greater than 0");
+        const JPH::BodyID id = this->impl->Resolve(body);
+        const JPH::Body& jolt_body = this->impl->GetBody(id);
+        const JPH::PhysicsSystem& system = *this->impl->physics_system;
+        const JPH::Vec3 jolt_direction = ToJolt(direction);
+        const JPH::RShapeCast cast =
+            JPH::RShapeCast::sFromWorldTransform(jolt_body.GetShape(), JPH::Vec3::sReplicate(1.0f),
+                                                 jolt_body.GetCenterOfMassTransform(), jolt_direction * max_distance);
+        JPH::ShapeCastSettings settings;
+        // 始めから重なる相手の向きを、正しく取る。
+        settings.mReturnDeepestPoint = true;
+        const BodyCastFilter shape_filter(system, this->impl->shape_pair_filter, jolt_body);
+        BlockingCastCollector collector(system, jolt_direction);
+        system.GetNarrowPhaseQueryNoLock().CastShape(cast, settings, JPH::RVec3::sZero(), collector,
+                                                     JPH::BroadPhaseLayerFilter(), JPH::ObjectLayerFilter(),
+                                                     JPH::IgnoreSingleBodyFilter(id), shape_filter);
+        return collector.GetFraction() * max_distance;
     }
 
     void PhysicsWorld::OverlapShape(const ShapeDesc& shape, const QueryFilter& filter,

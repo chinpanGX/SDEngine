@@ -228,11 +228,14 @@ namespace SDEngine::Physics
         [[nodiscard]] bool BuildTriangles(MeshShape::Impl& impl, std::span<const Float3> vertices,
                                           std::span<const uint32_t> indices, const Vector3& scale)
         {
+            // 同じ位置の頂点を 1 つにしてから渡す。Jolt は、頂点の番号で辺の共有を調べる。面ごとに頂点を分けた
+            // メッシュをそのまま渡すと、平らな面の中の辺も角とみなし、辺の近くで斜めの法線の接触を出す。
+            std::vector<Float3> positions;
+            const std::vector<uint32_t> ids = Weld(vertices, scale, positions);
             JPH::VertexList jolt_vertices;
-            jolt_vertices.reserve(vertices.size());
-            for (const Float3& vertex : vertices)
+            jolt_vertices.reserve(positions.size());
+            for (const Float3& position : positions)
             {
-                const Float3 position = ScaleVertex(vertex, scale);
                 jolt_vertices.push_back(JPH::Float3(position.x, position.y, position.z));
             }
             // 鏡写しでは、表と裏が逆になる。添字の順を入れ替えて、表を保つ。
@@ -241,8 +244,8 @@ namespace SDEngine::Physics
             triangles.reserve(indices.size() / 3);
             for (size_t i = 0; i + 2 < indices.size(); i += 3)
             {
-                triangles.push_back(JPH::IndexedTriangle(indices[i], indices[i + (is_mirrored ? 2 : 1)],
-                                                         indices[i + (is_mirrored ? 1 : 2)], 0));
+                triangles.push_back(JPH::IndexedTriangle(ids[indices[i]], ids[indices[i + (is_mirrored ? 2 : 1)]],
+                                                         ids[indices[i + (is_mirrored ? 1 : 2)]], 0));
             }
             // つぶれた三角形は、ここで Jolt が除く。
             JPH::MeshShapeSettings settings(std::move(jolt_vertices), std::move(triangles));
@@ -260,8 +263,6 @@ namespace SDEngine::Physics
             impl.shape = result.Get();
             impl.bounds = ToBounds(*impl.shape);
 
-            std::vector<Float3> positions;
-            const std::vector<uint32_t> ids = Weld(vertices, scale, positions);
             std::set<std::pair<uint32_t, uint32_t>> edges;
             for (size_t i = 0; i + 2 < indices.size(); i += 3)
             {

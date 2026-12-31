@@ -99,6 +99,7 @@
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
     <ClCompile Include="Asset\ImageFileTests.cpp" />
     <ClCompile Include="Asset\VisualManifestTests.cpp" />
+    <ClCompile Include="Physics\CharacterMoverTests.cpp" />
     <ClCompile Include="Physics\MeshShapeTests.cpp" />
     <ClCompile Include="Physics\PhysicsWorldTests.cpp" />
     <ClCompile Include="Physics\SurfaceMaterialTests.cpp" />
@@ -452,6 +453,7 @@
     <ClCompile Include="Scene\GamepadInputTests.cpp" />
     <ClCompile Include="Demo\DemoSceneTests.cpp" />
     <ClCompile Include="Demo\FaceMainCameraTests.cpp" />
+    <ClCompile Include="Demo\CharacterControllerSceneTests.cpp" />
     <ClCompile Include="Demo\PhysicsSceneTests.cpp" />
     <ClCompile Include="Scene\PrimitiveColliderTests.cpp" />
     <ClCompile Include="Demo\UiControlsDemoSystemTests.cpp" />
@@ -494,11 +496,13 @@
     <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
     <ClCompile Include="Scene\Physics\ColliderShapeTests.cpp" />
+    <ClCompile Include="Scene\Physics\MeshColliderContactTests.cpp" />
     <ClCompile Include="Scene\Physics\MeshColliderTests.cpp" />
     <ClCompile Include="Scene\Physics\PhysicsEventsTests.cpp" />
     <ClCompile Include="Scene\Physics\PhysicsQueriesTests.cpp" />
     <ClCompile Include="Scene\Physics\PhysicsSystemTests.cpp" />
     <ClCompile Include="Scene\Physics\PhysicsTransformTests.cpp" />
+    <ClCompile Include="Scene\Physics\CharacterControlTests.cpp" />
     <ClCompile Include="Scene\Physics\RigidbodyControlTests.cpp" />
     <ClCompile Include="Scene\Physics\RigidbodyInterpolationTests.cpp" />
     <ClCompile Include="Scene\PlayStopTests.cpp" />

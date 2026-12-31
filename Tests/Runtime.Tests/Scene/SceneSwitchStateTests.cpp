@@ -28,6 +28,8 @@
 #include "Scene/MeshRenderer.h"
 #include "Scene/NamedFieldAccess.h"
 #include "Scene/Physics/BoxCollider.h"
+#include "Scene/Physics/CharacterControl.h"
+#include "Scene/Physics/CharacterController.h"
 #include "Scene/Physics/PhysicsScene.h"
 #include "Scene/Physics/PhysicsTestScene.h"
 #include "Scene/Physics/Rigidbody.h"
@@ -758,4 +760,58 @@ TEST_CASE("scene switch: a fixed time of day applies to the next scene")
         CHECK(std::abs(forward.y + sun.y) <= TOLERANCE);
         CHECK(std::abs(forward.z + sun.z) <= TOLERANCE);
     }
+}
+
+TEST_CASE("scene switch: a character starts again")
+{
+    using SDEngine::Scene::CharacterControl;
+    using SDEngine::Scene::CharacterController;
+    PhysicsSwitchFixture fixture;
+    // A1 は (1, 0, 0)。A2 の床の上の面を、A1 の足元の 0.02 下に置く。1 回目の SimpleMove では、まだ着かない。
+    fixture.test.AddScene("A", MakeSceneYaml(SCENE_A_ENTITIES, {}, [](Scene& scene) {
+                              scene.FindEntity(TestGuid(101))->Add(CharacterController{});
+                              BoxCollider floor;
+                              floor.center = {-1.0f, -1.6f, 0.0f};
+                              floor.size = {20.0f, 1.0f, 20.0f};
+                              scene.FindEntity(TestGuid(102))->Add(floor);
+                          }));
+    fixture.test.Start("A");
+    const auto control = [&](Scene& scene) { return CharacterControl(scene, *scene.FindEntity(TestGuid(101))); };
+
+    // 1 回の SimpleMove で落ちた量を返す。
+    float fall = 0.0f;
+    const SceneSwitchFixture::Callback simple_move = [&](SystemContext& context) {
+        const float before = fixture.test.PositionOf(101).y;
+        static_cast<void>(control(context.scene).SimpleMove({0.0f, 0.0f, 0.0f}));
+        fall = before - fixture.test.PositionOf(101).y;
+    };
+    fixture.test.on_stage[SIMULATION] = simple_move;
+    fixture.test.RunFrame();
+    const float first_fall = fall;
+    REQUIRE(first_fall > 0.0f);
+    for (int frame = 1; frame < 10; ++frame)
+    {
+        fixture.test.RunFrame();
+    }
+    REQUIRE(control(fixture.test.scene).IsGrounded());
+    REQUIRE_FALSE(control(fixture.test.scene).GetHits().empty());
+    const uint32_t body_count = fixture.World().GetBodyCount();
+
+    fixture.test.on_stage[SIMULATION] = LoadOnce("A");
+    fixture.test.RunFrame();
+    bool was_grounded = true;
+    bool had_hits = true;
+    fixture.test.on_stage[SIMULATION] = [&](SystemContext& context) {
+        // 読み直したシーンでは、Move の前に、印も一覧も残らない。
+        was_grounded = control(context.scene).IsGrounded();
+        had_hits = !control(context.scene).GetHits().empty();
+        simple_move(context);
+    };
+    fixture.test.RunFrame();
+    REQUIRE(fixture.test.manager.GetSwitchCount() == 1);
+    CHECK_FALSE(was_grounded);
+    CHECK_FALSE(had_hits);
+    // 縦の速さを残さない。初めてのシーンと同じだけ落ちる。
+    CHECK(std::abs(fall - first_fall) <= TOLERANCE);
+    CHECK(fixture.World().GetBodyCount() == body_count);
 }

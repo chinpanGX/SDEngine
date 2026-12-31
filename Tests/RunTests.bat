@@ -480,6 +480,10 @@ rem The physics sample scene passes validate and plays 300 frames without any wa
 >> "%LOG%" echo ===== L2 physics demo =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-DemoScene.ps1" -Scene Assets/Scenes/Physics.scene -Name Physics -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L2 physics sample scene validates and plays 300 frames without warnings"
+rem The Character Controller sample scene passes validate and plays 300 frames without any warning or error.
+>> "%LOG%" echo ===== L2 character controller demo =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-DemoScene.ps1" -Scene Assets/Scenes/CharacterController.scene -Name CharacterController -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L2 character controller sample scene validates and plays 300 frames without warnings"
 rem The audio sample scene passes validate and plays 300 frames without any warning, error or opened audio device.
 >> "%LOG%" echo ===== L2 audio demo =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-DemoScene.ps1" -Scene Assets/Scenes/Audio.scene -Name Audio -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1

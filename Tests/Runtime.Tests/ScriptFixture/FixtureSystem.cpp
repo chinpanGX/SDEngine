@@ -7,6 +7,7 @@
 #include "Scene/Audio/AudioSource.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Particles/ParticleControl.h"
+#include "Scene/Physics/CharacterControl.h"
 #include "Scene/Physics/PhysicsEvents.h"
 #include "Scene/Physics/PhysicsQueries.h"
 #include "Scene/Physics/RigidbodyControl.h"
@@ -44,6 +45,11 @@ namespace ScriptFixture
                 {
                     SDEngine::Scene::RigidbodyControl(context.scene, entity)
                         .AddForce({5.0f, 0.0f, 0.0f}, SDEngine::Scene::ForceMode::VelocityChange);
+                }
+                // スクリプトの DLL から Character Controller の関数を呼べることを、テストが確かめるため。
+                if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureCharacter")
+                {
+                    SDEngine::Scene::CharacterControl(context.scene, entity).Move({0.5f, 0.0f, 0.0f});
                 }
                 // スクリプトの DLL から物理の検索を呼べることを、テストが確かめるため。
                 if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureRaycast" &&

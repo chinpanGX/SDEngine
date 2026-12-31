@@ -101,6 +101,10 @@ namespace SDEngine::Physics
         void CastShape(const ShapeDesc& shape, const Vector3& direction, float max_distance, const QueryFilter& filter,
                        std::vector<QueryHit>& hits) const;
         void OverlapShape(const ShapeDesc& shape, const QueryFilter& filter, std::vector<OverlapHit>& hits) const;
+        // body を direction（長さ 1）へ動かしたときに、Static か Kinematic の体の、動きに逆らう面に当たるまでの
+        // 長さを返す。当たらなければ max_distance を返す。始めから重なっていて、動きに逆らう相手があれば 0 を返す。
+        // Trigger と、レイヤーが当たらない形は見ない。Dynamic の体も見ない。体は動かさない。ヒープを確保しない。
+        [[nodiscard]] float GetFreeDistance(BodyId body, const Vector3& direction, float max_distance) const;
 
         void SetGravity(const Vector3& gravity);
         // matrix[a] の b ビット目か、matrix[b] の a ビット目が 0 なら、レイヤー a と b は当たらない。
@@ -110,6 +114,8 @@ namespace SDEngine::Physics
         void Step(float delta_seconds);
 
       private:
+        // キャラクターを動かす計算が、同じ Jolt の世界を読むため。
+        friend class CharacterMover;
         class Impl;
         std::unique_ptr<Impl> impl;
     };

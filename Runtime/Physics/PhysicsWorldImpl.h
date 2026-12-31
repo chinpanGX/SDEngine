@@ -267,6 +267,8 @@ namespace SDEngine::Physics
         std::vector<BodyRecord> records;
         // 力、行き先、起きている残りの刻みのどれかを持つ体の番号。
         std::vector<uint32_t> active_records;
+        // WakeAround が見つけた体。Jolt の ActivateBodiesInAABox は呼ぶたびに並びを確保するので、ここで使い回す。
+        std::vector<JPH::BodyID> wake_hits;
         uint32_t max_bodies = 0;
         // 上限のエラーは、種類ごとに 1 回だけログに出す。毎刻み出すと、文字列の確保が続くため。
         bool is_body_limit_reported = false;
