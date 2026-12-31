@@ -13,12 +13,16 @@
 #include "RenderPipeline/DeferredTestFixture.h"
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/ParticleMaterialTestFixture.h"
+#include "RenderPipeline/Particles/ParticleDraw.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/PostProcess/Overrides/Bloom.h"
 #include "RenderPipeline/PostProcess/Overrides/DepthOfField.h"
 #include "RenderPipeline/PostProcess/Overrides/ExposureOverride.h"
 #include "RenderPipeline/PostProcess/Overrides/LensDistortion.h"
+#include "RenderPipeline/PostProcess/Overrides/ScreenSpaceLensFlare.h"
 #include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
+#include "RenderPipeline/Toon/MToonMaterialGpu.h"
+#include "RenderPipeline/UI/UiDrawList.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
@@ -41,6 +45,8 @@ namespace
     // アルファ 0.4 のガラスと、白く飛ぶ強さで光る材質。
     constexpr const char* GLASS_GUID = "6a000000000000000000000000000c01";
     constexpr const char* EMISSION_GUID = "7b02000000000000000000000000000c";
+    // アルファで重ねる、絵の無い粒の材質。
+    constexpr const char* PARTICLE_GUID = "7b0200000000000000000000000002a5";
 
     enum class Background
     {
@@ -76,11 +82,11 @@ namespace
     }
 
     // 原点に、画面の中央の半分（64 x 64 なら 16 〜 48）を覆う薄い板を置く。
-    void AddBoard(RenderScene& scene, const char* material)
+    void AddBoard(RenderScene& scene, const char* material, const Matrix4x4& world = MakeScaling({8.0f, 8.0f, 0.1f}))
     {
         scene.materials.push_back({.asset = Tests::MaterialFileRef(material)});
         RenderMeshItem item;
-        item.world = MakeScaling({8.0f, 8.0f, 0.1f});
+        item.world = world;
         item.previous_world = item.world;
         item.model = DeferredFixture::BUILTIN_MODEL;
         item.mesh = DeferredFixture::CUBE_MESH;
@@ -127,6 +133,12 @@ namespace
             fixture.volume_stack = &this->stack;
         }
     };
+
+    // 板の上（画面の 32 x 8 のあたり。板とは重ならない）に、ガラスだけの細い板を置く。
+    void AddGlassStrip(RenderScene& scene)
+    {
+        AddBoard(scene, GLASS_GUID, Multiply(MakeScaling({8.0f, 2.0f, 0.1f}), MakeTranslation({0.0f, 5.5f, 0.0f})));
+    }
 
     Settings MakeFixed(float compensation = 0.0f)
     {
@@ -184,6 +196,24 @@ namespace
             }
         }
         return true;
+    }
+
+    // 画面の中央に、色を出さない（黒の）半透明の物を置いた scene を、最初のフレームから 6 フレーム描く。
+    // 中央の画素は、背景の remain 倍だけでできている。その成分と、物の外の背景が、どのフレームも同じ色か。
+    void CheckBackgroundUnderBlack(DeferredFixture& fixture, const RenderScene& scene, float remain)
+    {
+        const Float3 under = {COLOR.x * remain, COLOR.y * remain, COLOR.z * remain};
+        for (int frame = 0; frame < 6; ++frame)
+        {
+            CAPTURE(frame);
+            const FloatImage output = fixture.Render(scene).output;
+            CAPTURE(output.At(32, 32, 0) * 255.0f);
+            CAPTURE(output.At(32, 32, 1) * 255.0f);
+            CAPTURE(output.At(32, 32, 2) * 255.0f);
+            CHECK(IsNearEncoded(output, 32, 32, under));
+            CHECK(IsNearEncoded(output, 4, 32, COLOR));
+        }
+        CHECK(fixture.GetDebugMessageCount() == 0);
     }
 
     uint32_t ReadWord(const std::vector<uint32_t>& words, uint32_t offset)
@@ -437,6 +467,8 @@ TEST_CASE("background fill: automatic exposure keeps the color after a reset and
         Settings settings = MakeAutomatic(ExposureAdaptationMode::Progressive, 1.0f);
         settings.Apply(fixture);
         RenderScene scene = MakeScene(Background::Solid, COLOR);
+        const Float3 under = {COLOR.x * 0.6f, COLOR.y * 0.6f, COLOR.z * 0.6f};
+        AddGlassStrip(scene);
         if (board)
         {
             AddBoard(scene, GLASS_GUID);
@@ -447,7 +479,9 @@ TEST_CASE("background fill: automatic exposure keeps the color after a reset and
         for (int frame = 0; frame < 3; ++frame)
         {
             CAPTURE(frame);
-            CHECK(IsNearEncoded(fixture.Render(scene).output, 4, 32, COLOR));
+            const FloatImage output = fixture.Render(scene).output;
+            CHECK(IsNearEncoded(output, 4, 32, COLOR));
+            CHECK(IsNearEncoded(output, 32, 8, under));
         }
         const uint32_t before = ReadWord(fixture.ReadExposureWords(), EXPOSURE_OFFSET_EV);
 
@@ -456,7 +490,10 @@ TEST_CASE("background fill: automatic exposure keeps the color after a reset and
         for (int frame = 0; frame < 4; ++frame)
         {
             CAPTURE(frame);
-            CHECK(IsNearEncoded(fixture.Render(scene).output, 4, 32, COLOR));
+            const FloatImage output = fixture.Render(scene).output;
+            CHECK(IsNearEncoded(output, 4, 32, COLOR));
+            // ガラスだけが重なった背景（アルファ 0.4 の下に、背景が 0.6 倍で残る）。
+            CHECK(IsNearEncoded(output, 32, 8, under));
         }
         if (board)
         {
@@ -498,6 +535,112 @@ TEST_CASE("background fill: automatic exposure keeps the background out of bloom
         }
         CHECK(fixture.GetDebugMessageCount() == 0);
     }
+}
+
+// 色が黒で、アルファ 0.5 の粒。粒の下の画素は、背景の 0.5 倍だけでできている。
+TEST_CASE("background fill: automatic exposure keeps the background under a particle from the first frame")
+{
+    DeferredFixture fixture(64, 64);
+    Settings settings = MakeAutomatic(ExposureAdaptationMode::Fixed, 1.0f);
+    settings.Apply(fixture);
+    RenderScene scene = MakeScene(Background::Solid, COLOR);
+    ParticleDrawData particle;
+    particle.position = {0.0f, 0.0f, 0.0f};
+    particle.width = 8.0f;
+    particle.height = 8.0f;
+    particle.color = {0.0f, 0.0f, 0.0f, 0.5f};
+    ParticleBatch batch;
+    batch.first_particle = 0;
+    batch.particle_count = 1;
+    batch.material = Tests::MaterialFileRef(PARTICLE_GUID);
+    batch.max_screen_size = 1.0f;
+    batch.center = particle.position;
+    scene.particles.push_back(particle);
+    scene.particle_batches.push_back(batch);
+    CheckBackgroundUnderBlack(fixture, scene, 0.5f);
+}
+
+// 色が黒で、アルファ 0.5 の Image を置いた World Space の Canvas（画面の 16〜48 px）。
+TEST_CASE("background fill: automatic exposure keeps the background under world space ui from the first frame")
+{
+    DeferredFixture fixture(64, 64);
+    Settings settings = MakeAutomatic(ExposureAdaptationMode::Fixed, 1.0f);
+    settings.Apply(fixture);
+    const RenderScene scene = MakeScene(Background::Solid, COLOR);
+    UiDrawList ui;
+    UiWorldCanvasItem canvas;
+    // 100 x 100 px の Canvas を、原点に 8 x 8 の大きさで置く。Canvas の px は Y が下向きなので、Y の拡大を負にする。
+    canvas.pixel_to_world = Multiply(MakeTranslation({-50.0f, -50.0f, 0.0f}), MakeScaling({0.08f, -0.08f, 0.08f}));
+    canvas.center = {0.0f, 0.0f, 0.0f};
+    canvas.first = 0;
+    canvas.count = 1;
+    ui.world_canvases.push_back(canvas);
+    UiImageItem image;
+    image.rect_size = {100.0f, 100.0f};
+    image.to_pixel = {.x_axis = {1.0f, 0.0f}, .y_axis = {0.0f, -1.0f}, .origin = {0.0f, 100.0f}};
+    image.color = {0.0f, 0.0f, 0.0f, 0.5f};
+    ui.world_order.push_back({.kind = UiDrawKind::Image, .index = 0});
+    ui.world_images.push_back(image);
+    fixture.ui = &ui;
+    CheckBackgroundUnderBlack(fixture, scene, 0.5f);
+}
+
+// 深度を書く MToon の半透明（色が黒で、アルファ 0.5）。物の深度が入っても、下の背景の成分は同じに扱う。
+TEST_CASE("background fill: automatic exposure keeps the background under mtoon with depth write from the first frame")
+{
+    DeferredFixture fixture(64, 64);
+    Settings settings = MakeAutomatic(ExposureAdaptationMode::Fixed, 1.0f);
+    settings.Apply(fixture);
+    MToonMaterialGpu toon;
+    toon.base_color = {0.0f, 0.0f, 0.0f, 0.5f};
+    toon.blend = true;
+    toon.transparent_with_z_write = true;
+    const uint32_t toon_index = fixture.AddToonMaterial(toon);
+    RenderScene scene = MakeScene(Background::Solid, COLOR);
+    scene.materials.push_back({.model = DeferredFixture::BUILTIN_MODEL, .material = toon_index, .mtoon = true});
+    RenderMeshItem item;
+    item.world = MakeScaling({8.0f, 8.0f, 0.1f});
+    item.previous_world = item.world;
+    item.model = DeferredFixture::BUILTIN_MODEL;
+    item.mesh = DeferredFixture::CUBE_MESH;
+    item.material_first = 0;
+    item.material_count = 1;
+    scene.meshes.push_back(item);
+    CheckBackgroundUnderBlack(fixture, scene, 0.5f);
+}
+
+// Lens Flare のストリークは、Bloom の段をしきい値と比べる。Bloom のしきい値を下げて背景を Bloom に入れ、
+// ストリークのしきい値（既定の 0.25）が、最初のフレームと落ち着いたあとで同じ量を残すかを見る。
+TEST_CASE("background fill: automatic exposure keeps lens flare streaks the same from the first frame")
+{
+    DeferredFixture fixture(64, 64);
+    Settings settings = MakeAutomatic(ExposureAdaptationMode::Fixed, 1.0f);
+    Bloom& bloom = settings.profile.Add<Bloom>();
+    bloom.intensity.value = 0.5f;
+    bloom.intensity.override_state = true;
+    bloom.threshold.value = 0.1f;
+    bloom.threshold.override_state = true;
+    ScreenSpaceLensFlare& flare = settings.profile.Add<ScreenSpaceLensFlare>();
+    flare.intensity.value = 1.0f;
+    flare.intensity.override_state = true;
+    flare.streaks_intensity.value = 1.0f;
+    flare.streaks_intensity.override_state = true;
+    settings.Apply(fixture);
+    const RenderScene scene = MakeScene(Background::Solid, COLOR);
+    const FloatImage first = fixture.Render(scene).output;
+    const FloatImage settled = RenderFrames(fixture, scene, 6).output;
+    for (const uint32_t x : {4u, 32u})
+    {
+        for (uint32_t c = 0; c < 3; ++c)
+        {
+            CAPTURE(x);
+            CAPTURE(c);
+            CAPTURE(first.At(x, 32, c) * 255.0f);
+            CAPTURE(settled.At(x, 32, c) * 255.0f);
+            CHECK(std::abs(first.At(x, 32, c) - settled.At(x, 32, c)) <= 2.0f * STEP);
+        }
+    }
+    CHECK(fixture.GetDebugMessageCount() == 0);
 }
 
 TEST_CASE("background fill: reflection probe ignores it")
