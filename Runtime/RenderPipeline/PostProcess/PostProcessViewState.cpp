@@ -7,6 +7,7 @@
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/GBuffer.h"
 #include "RenderPipeline/PostProcess/BloomPass.h"
 #include "RenderPipeline/PostProcess/DepthOfFieldPasses.h"
 #include "RenderPipeline/PostProcess/MotionBlurPass.h"
@@ -97,6 +98,25 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(color_lookup.error());
         }
         state->color_lookup = std::move(*color_lookup);
+        {
+            const auto path = shader_directory / "PostProcess" / "BackgroundExposure.hlsl";
+            const auto vertex = compiler.Compile(path, "VSMain", Rhi::ShaderStage::Vertex);
+            const auto pixel = compiler.Compile(path, "PSMain", Rhi::ShaderStage::Pixel);
+            if (!vertex || !pixel)
+            {
+                return std::unexpected(E_FAIL); // 詳細はコンパイラのログ
+            }
+            Rhi::GraphicsPipelineOptions options;
+            options.double_sided = true; // フルスクリーンの三角形は、裏表を見ない
+            options.destination_alpha_additive = true;
+            auto background_exposure =
+                Rhi::GraphicsPipelineState::Create(device, root, *vertex, *pixel, SCENE_COLOR_FORMAT, options);
+            if (!background_exposure)
+            {
+                return std::unexpected(background_exposure.error());
+            }
+            state->background_exposure = std::move(*background_exposure);
+        }
         if (auto flare = CreateScreenSpaceLensFlarePipelines(device, root, compiler, shader_directory, *state); !flare)
         {
             return std::unexpected(flare.error());

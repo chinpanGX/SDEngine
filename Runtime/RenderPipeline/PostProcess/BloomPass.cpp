@@ -65,6 +65,7 @@ namespace SDEngine::RenderPipeline
             values[3] = std::bit_cast<uint32_t>(s.bloom_plan.clamp);
             values[4] = std::bit_cast<uint32_t>(s.bloom_plan.scatter);
             values[5] = s.bloom_plan.high_quality ? 1u : 0u;
+            values[6] = s.exposure_state->GetSrvIndex(); // Prefilter が、しきい値を Scene Color の尺度に直すのに読む
             commands.SetRootConstants(std::span<const uint32_t>(values));
             commands.Draw(3);
         }

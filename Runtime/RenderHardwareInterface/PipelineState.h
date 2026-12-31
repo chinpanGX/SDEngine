@@ -65,6 +65,14 @@ namespace SDEngine::RenderHardwareInterface
         // true なら、乗算でブレンドする（色は dst * src）。描く先のアルファは変えない。
         // alpha_blend、premultiplied_alpha、additive_blend、multiply_blend は、2 つ以上を同時に使わない。
         bool multiply_blend = false;
+        // true なら、描く先のアルファを「下の色が残っている割合」として減らす。alpha_blend と premultiplied_alpha は
+        // dst.a * (1 - src.a)。multiply_blend は dst.a * src.a（シェーダが、残す割合をアルファに出す。色ごとの割合は
+        // 1 つのアルファに持てないので、近似になる）。additive_blend は下の色を残すので、変えない。
+        // ブレンドの指定が無ければ、何もしない。
+        bool attenuate_destination_alpha = false;
+        // true なら、描く先のアルファを重みにして足す（色は src * dst.a + dst）。描く先のアルファは変えない。
+        // ほかのブレンドの指定と同時には使わない。
+        bool destination_alpha_additive = false;
         // ラスタライザの深度バイアス（影の深度を描く PSO 用。D3D12 の DepthBias と SlopeScaledDepthBias）。Reverse-Z
         // なので、奥へずらすには負の値を入れる。0 ならバイアスなし。
         int32_t depth_bias = 0;

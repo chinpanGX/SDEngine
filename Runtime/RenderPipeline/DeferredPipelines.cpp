@@ -172,6 +172,8 @@ namespace SDEngine::RenderPipeline
                 toon_blend_options.depth_write = z_write != 0;
                 toon_blend_options.double_sided = double_sided != 0;
                 toon_blend_options.premultiplied_alpha = true;
+                // Scene Color のアルファは、背景が残っている割合。重ねた分だけ減らす。
+                toon_blend_options.attenuate_destination_alpha = true;
                 auto toon_blend_pso = Report(
                     Rhi::GraphicsPipelineState::Create(device, *data.root, toon_transparent->vertex,
                                                        toon_transparent->pixel, SCENE_COLOR_FORMAT, toon_blend_options),
@@ -266,6 +268,8 @@ namespace SDEngine::RenderPipeline
             transparent_options.depth_write = false;
             transparent_options.double_sided = double_sided != 0;
             transparent_options.premultiplied_alpha = true;
+            // Scene Color のアルファは、背景が残っている割合。重ねた分だけ減らす。
+            transparent_options.attenuate_destination_alpha = true;
             auto transparent_pso =
                 Report(Rhi::GraphicsPipelineState::Create(device, *data.root, transparent->vertex, transparent->pixel,
                                                           SCENE_COLOR_FORMAT, transparent_options),

@@ -88,7 +88,10 @@ float4 ParticlePS(ParticleInterpolants input) : SV_Target
     if (texture_blend.y == BLEND_MULTIPLY)
     {
         // 描く先に掛ける。透明度 0 なら 1（変えない）。
-        return float4(lerp(float3(1.0, 1.0, 1.0), color, alpha), alpha);
+        // アルファには、描く先が残る割合を出す（Scene Color のアルファに掛かる。背景が残っている割合）。
+        // 割合は色ごとに違うが、アルファは 1 つなので、3 色の平均で近似する。
+        const float3 factor = lerp(float3(1.0, 1.0, 1.0), color, alpha);
+        return float4(factor, saturate(dot(factor, float3(1.0, 1.0, 1.0) / 3.0)));
     }
     // 粒の色には、プリエクスポージャを掛けない（色 1 が、カメラの露出によらず画面の白になる）。
     // 散乱光は照明と同じ単位なので、プリエクスポージャを掛けてから足す。

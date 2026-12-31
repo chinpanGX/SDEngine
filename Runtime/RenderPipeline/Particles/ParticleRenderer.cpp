@@ -74,6 +74,8 @@ namespace SDEngine::RenderPipeline
             options.premultiplied_alpha = index == 0;
             options.additive_blend = index == 1;
             options.multiply_blend = index == 2;
+            // Scene Color のアルファは、背景が残っている割合。重ねた分だけ減らす。
+            options.attenuate_destination_alpha = true;
             auto pipeline =
                 Rhi::GraphicsPipelineState::Create(device, root, *vertex, *pixel, SCENE_COLOR_FORMAT, options);
             if (!pipeline)

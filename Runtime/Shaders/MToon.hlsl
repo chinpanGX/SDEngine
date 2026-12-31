@@ -266,7 +266,8 @@ ToonForwardOutput PSMain(ToonInterpolants input, bool is_front_face : SV_IsFront
 {
     float alpha;
     ToonForwardOutput output;
-    output.color = float4(ShadeToon(input, is_front_face, toon_ambient_occlusion_index, alpha), 1.0);
+    // アルファの 0 は、この画素に背景の色が残っていない印（Scene Color のアルファは、背景が残っている割合）。
+    output.color = float4(ShadeToon(input, is_front_face, toon_ambient_occlusion_index, alpha), 0.0);
     const float2 current_ndc = input.clip_position.xy / input.clip_position.w;
     const float2 previous_ndc = input.previous_clip_position.xy / input.previous_clip_position.w;
     output.motion = float2(current_ndc.x - previous_ndc.x, previous_ndc.y - current_ndc.y) * 0.5;

@@ -56,6 +56,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> uber;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> final_pass;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> color_lookup; // Color Lookup
+        // 背景の色から、Uber が掛ける露出の比を先に抜く（BackgroundExposure.hlsl）。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> background_exposure;
 
         // Render ごとに書き換える。
         ColorGradingParameters parameters;
@@ -73,6 +75,7 @@ namespace SDEngine::RenderPipeline
         // （何も描かれていない）が、カメラの背景の色で塗ってある。その画素は、自動露出の計測に入れない。
         // 背景の色は、シーンの明るさではないため。
         bool fill_background = false;
+        std::array<float, 3> background_color = {0.0f, 0.0f, 0.0f}; // 塗った色（リニア RGB）
         RenderGraph::TextureHandle background_depth;
         // Final が出力に書く範囲（Game View が Res とパネルの大きさから決める）。呼び出し側が毎フレーム
         // 入れる。output_width が 0（既定）なら、出力の左上から width x height に等倍で書く。

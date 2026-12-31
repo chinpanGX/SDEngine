@@ -4,6 +4,7 @@
 
 #include <array>
 #include <bit>
+#include <span>
 #include <string_view>
 
 #include "RenderHardwareInterface/CommandList.h"
@@ -15,6 +16,7 @@
 #include "RenderPipeline/PostProcess/DepthOfFieldPasses.h"
 #include "RenderPipeline/PostProcess/FinalPass.h"
 #include "RenderPipeline/PostProcess/MotionBlurPass.h"
+#include "RenderPipeline/PostProcess/Overrides/ExposureOverride.h"
 #include "RenderPipeline/PostProcess/PaniniProjectionPass.h"
 #include "RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h"
 #include "RenderPipeline/PostProcess/UberPass.h"
@@ -24,6 +26,33 @@
 namespace SDEngine::RenderPipeline
 {
     namespace Rhi = RenderHardwareInterface;
+
+    namespace
+    {
+        // 背景の色から、Uber が掛ける露出の比を先に抜くパス。Exposure Adapt のあと、Scene Color を読む最初のパスの
+        // 前に足す（TAA の履歴、DoF、Bloom が、直したあとの値を読む）。
+        void AddBackgroundExposurePass(RenderGraph::RenderGraph& graph, PostProcessViewState& state,
+                                       RenderGraph::TextureHandle scene_color, uint32_t width, uint32_t height)
+        {
+            PostProcessViewState* s = &state;
+            graph.AddPass(
+                "Background Exposure",
+                [s, scene_color](RenderGraph::RenderGraphBuilder& builder) { builder.Write(scene_color); },
+                [s, scene_color, width, height](RenderGraph::RenderGraphContext& context) {
+                    Rhi::CommandList& commands = context.GetCommandList();
+                    commands.SetDescriptorHeaps(*s->heap);
+                    commands.SetPipeline(*s->root, *s->background_exposure, context.GetTexture(scene_color));
+                    commands.SetViewportAndScissor(width, height);
+                    std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values{};
+                    values[0] = s->exposure_state->GetSrvIndex();
+                    values[1] = std::bit_cast<uint32_t>(s->background_color[0]);
+                    values[2] = std::bit_cast<uint32_t>(s->background_color[1]);
+                    values[3] = std::bit_cast<uint32_t>(s->background_color[2]);
+                    commands.SetRootConstants(std::span<const uint32_t>(values));
+                    commands.Draw(3);
+                });
+        }
+    }
 
     void AddPostProcessPasses(RenderGraph::RenderGraph& graph, const VolumeStack& stack, PostProcessViewState& state,
                               uint32_t width, uint32_t height, float camera_ev100, bool dither,
@@ -54,11 +83,16 @@ namespace SDEngine::RenderPipeline
             state.upscaler != nullptr && state.upscale_input_width != 0 && state.taa_inputs.history != nullptr;
         const uint32_t scene_width = upscaling ? state.upscale_input_width : width;
         const uint32_t scene_height = upscaling ? state.upscale_input_height : height;
-        AddExposurePasses(graph, *state.exposure_state, *state.heap, *state.root,
-                          MakeExposureSettings(stack, camera_ev100, state.delta_seconds,
-                                               state.parameters.post_exposure_scale, state.exposure_warned),
-                          scene_width, scene_height, scene_color,
+        const ExposureSettings exposure_settings = MakeExposureSettings(
+            stack, camera_ev100, state.delta_seconds, state.parameters.post_exposure_scale, state.exposure_warned);
+        AddExposurePasses(graph, *state.exposure_state, *state.heap, *state.root, exposure_settings, scene_width,
+                          scene_height, scene_color,
                           state.fill_background ? state.background_depth : RenderGraph::TextureHandle{});
+        // Fixed と Physical Camera は、照明の前に露出を書くので、比がいつも 1。直す分が無い。
+        if (state.fill_background && exposure_settings.mode == static_cast<int32_t>(ExposureMode::Automatic))
+        {
+            AddBackgroundExposurePass(graph, state, scene_color, scene_width, scene_height);
+        }
         // TAA。Exposure の計測のあと、DoF の前。以降は TAA の出力を Scene Color として読む。
         // アップスケールするときは、TAA の代わりにアップスケーラが出力の大きさにする（FR-RND-08）。
         if (upscaling)

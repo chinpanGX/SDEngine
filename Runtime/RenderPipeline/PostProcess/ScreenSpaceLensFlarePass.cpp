@@ -23,7 +23,8 @@ namespace SDEngine::RenderPipeline
     {
         constexpr Rhi::Format LENS_FLARE_FORMAT = Rhi::Format::Rgba16Float;
 
-        // フルスクリーンの三角形を 1 回描く。second が無効なら 0 を渡す（シェーダは読まない）。
+        // フルスクリーンの三角形を 1 回描く。second が無効なら、露出のバッファの番号を渡す（Streak Prefilter だけが、
+        // しきい値を直すのに読む。ルート定数に空きが無いので、使っていない所を借りる）。
         void DrawLensFlare(RenderGraph::RenderGraphContext& context, PostProcessViewState& s,
                            const Rhi::GraphicsPipelineState& pipeline, RenderGraph::TextureHandle target,
                            RenderGraph::TextureHandle source, RenderGraph::TextureHandle second, float mip_level,
@@ -35,7 +36,7 @@ namespace SDEngine::RenderPipeline
             commands.SetViewportAndScissor(width, height);
             LensFlareConstants constants = s.lens_flare_plan.constants;
             constants.source_index = context.GetSrvIndex(source);
-            constants.second_index = second.IsValid() ? context.GetSrvIndex(second) : 0u;
+            constants.second_index = second.IsValid() ? context.GetSrvIndex(second) : s.exposure_state->GetSrvIndex();
             constants.mip_level = mip_level;
             std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values{};
             std::memcpy(values.data(), &constants, sizeof(constants));
