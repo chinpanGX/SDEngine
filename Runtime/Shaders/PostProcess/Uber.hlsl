@@ -62,29 +62,6 @@ float3 ApplyExposure(float3 color)
     return color * asfloat(buffer.Load(EXPOSURE_OFFSET_UBER_SCALE));
 }
 
-// 背景の色は、露出を掛けずに Scene Color へ書いてある。ApplyExposure の倍率のうち「今フレームの露出 / 照明が掛けた露出」
-// は、照明が掛けた露出を直すための値なので、背景に掛けると、比が 1 でないフレーム（最初のフレームと、適応の途中）だけ
-// 背景の明るさが変わる。背景の色のままの画素は、先にこの比で割って打ち消す。Post Exposure は、背景にも掛かる。
-// 半透明の物が重なった画素は、色が変わっているので割らない（割ると、重なった物の明るさが変わる）。
-float3 CancelExposureRatioOnBackground(float3 color)
-{
-    if (exposure_index == 0)
-    {
-        return color;
-    }
-    ByteAddressBuffer buffer = ResourceDescriptorHeap[exposure_index];
-    const float3 background = asfloat(buffer.Load3(EXPOSURE_OFFSET_BACKGROUND_COLOR));
-    const float current = asfloat(buffer.Load(EXPOSURE_OFFSET_CURRENT));
-    const float used = asfloat(buffer.Load(EXPOSURE_OFFSET_USED));
-    // 許す差は、半精度の丸め（Scene Color と TAA の出力の 2 回）より広く取る。塗らないフレームは background が負で、
-    // 許す差も負になるので、どの画素も合わない。
-    if (current > 0.0f && all(abs(color - background) <= background * 0.004f + 1.0e-6f))
-    {
-        return color * (used / current);
-    }
-    return color;
-}
-
 // 8 タップの手動の三線形。テクセルの中心は整数の位置（LogC の 0 と 1 が最初と最後のテクセル）。
 float3 SampleLut(Texture3D<float4> lut, float3 log_color)
 {
@@ -142,8 +119,6 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
     {
         hdr = scene_color.Load(int3(int2(position.xy), 0)).rgb;
     }
-
-    hdr = CancelExposureRatioOnBackground(hdr);
 
     if ((flags & UBER_FLAG_BLOOM) != 0)
     {

@@ -14,6 +14,7 @@
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/ParticleMaterialTestFixture.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
+#include "RenderPipeline/PostProcess/Overrides/DepthOfField.h"
 #include "RenderPipeline/PostProcess/Overrides/ExposureOverride.h"
 #include "RenderPipeline/PostProcess/Overrides/LensDistortion.h"
 #include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
@@ -360,6 +361,108 @@ TEST_CASE("background fill: automatic exposure keeps the color from the first fr
                 CHECK(fixture.GetDebugMessageCount() == 0);
             }
         }
+    }
+}
+
+// 光が無いので、ガラス（アルファ 0.4）の色は 0。ガラスの下の画素は、背景の 0.6 倍だけでできている。
+// この成分にも、露出の比は掛からない。
+TEST_CASE("background fill: automatic exposure keeps the background under glass from the first frame")
+{
+    const Float3 under = {COLOR.x * 0.6f, COLOR.y * 0.6f, COLOR.z * 0.6f};
+    for (const ExposureAdaptationMode adaptation : {ExposureAdaptationMode::Fixed, ExposureAdaptationMode::Progressive})
+    {
+        CAPTURE(static_cast<int>(adaptation));
+        DeferredFixture fixture(64, 64);
+        Settings settings = MakeAutomatic(adaptation, 1.0f);
+        settings.Apply(fixture);
+        RenderScene scene = MakeScene(Background::Solid, COLOR);
+        AddBoard(scene, GLASS_GUID);
+        for (int frame = 0; frame < 6; ++frame)
+        {
+            CAPTURE(frame);
+            const FloatImage output = fixture.Render(scene).output;
+            CAPTURE(output.At(32, 32, 0) * 255.0f);
+            CAPTURE(output.At(32, 32, 1) * 255.0f);
+            CAPTURE(output.At(32, 32, 2) * 255.0f);
+            CHECK(IsNearEncoded(output, 32, 32, under));
+            CHECK(IsNearEncoded(output, 4, 32, COLOR));
+        }
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+}
+
+// Bokeh の被写界深度で、背景のぼけの直径が 2〜4 テクセルになる設定（64 x 64、F5.6、50 mm、ピント 0.6 m で約 2.6）。
+// ぼけの合成が背景の値を変えても、最初のフレームと落ち着いたあとの色は同じ。
+TEST_CASE("background fill: automatic exposure keeps the background through bokeh depth of field")
+{
+    for (const bool board : {false, true})
+    {
+        CAPTURE(board);
+        DeferredFixture fixture(64, 64);
+        Settings settings = MakeAutomatic(ExposureAdaptationMode::Fixed, 1.0f);
+        DepthOfField& depth_of_field = settings.profile.Add<DepthOfField>();
+        depth_of_field.mode.value = DepthOfFieldMode::Bokeh;
+        depth_of_field.mode.override_state = true;
+        depth_of_field.focus_distance.value = 0.6f;
+        depth_of_field.focus_distance.override_state = true;
+        settings.Apply(fixture);
+        RenderScene scene = MakeScene(Background::Solid, COLOR);
+        if (board)
+        {
+            AddBoard(scene, EMISSION_GUID);
+        }
+        const FloatImage first = fixture.Render(scene).output;
+        const FloatImage settled = RenderFrames(fixture, scene, 6).output;
+        for (uint32_t c = 0; c < 3; ++c)
+        {
+            CAPTURE(c);
+            CAPTURE(first.At(4, 32, c) * 255.0f);
+            CAPTURE(settled.At(4, 32, c) * 255.0f);
+            CHECK(settled.At(4, 32, c) >= 10.0f * STEP);
+            CHECK(std::abs(first.At(4, 32, c) - settled.At(4, 32, c)) <= 2.0f * STEP);
+        }
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+}
+
+// 履歴を捨てると、露出のバッファが 0 に戻り、次のフレームは最初のフレームと同じ状態になる。
+// そのあと Compensation を変えて、露出が動いている途中（比が 1 でない）も見る。
+TEST_CASE("background fill: automatic exposure keeps the color after a reset and while adapting")
+{
+    for (const bool board : {false, true})
+    {
+        CAPTURE(board);
+        DeferredFixture fixture(64, 64);
+        Settings settings = MakeAutomatic(ExposureAdaptationMode::Progressive, 1.0f);
+        settings.Apply(fixture);
+        RenderScene scene = MakeScene(Background::Solid, COLOR);
+        if (board)
+        {
+            AddBoard(scene, GLASS_GUID);
+            AddBoard(scene, EMISSION_GUID);
+        }
+        (void)RenderFrames(fixture, scene, 3);
+        fixture.DiscardHistory();
+        for (int frame = 0; frame < 3; ++frame)
+        {
+            CAPTURE(frame);
+            CHECK(IsNearEncoded(fixture.Render(scene).output, 4, 32, COLOR));
+        }
+        const uint32_t before = ReadWord(fixture.ReadExposureWords(), EXPOSURE_OFFSET_EV);
+
+        Settings brighter = MakeAutomatic(ExposureAdaptationMode::Progressive, 4.0f);
+        brighter.Apply(fixture);
+        for (int frame = 0; frame < 4; ++frame)
+        {
+            CAPTURE(frame);
+            CHECK(IsNearEncoded(fixture.Render(scene).output, 4, 32, COLOR));
+        }
+        if (board)
+        {
+            // 板があるときは、露出が実際に動いている。
+            CHECK(ReadWord(fixture.ReadExposureWords(), EXPOSURE_OFFSET_EV) != before);
+        }
+        CHECK(fixture.GetDebugMessageCount() == 0);
     }
 }
 

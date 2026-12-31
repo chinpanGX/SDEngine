@@ -37,11 +37,8 @@ namespace SDEngine::RenderPipeline
     inline constexpr uint32_t EXPOSURE_OFFSET_BINS = 32;
     // 0 に戻す前のビンの写し（Exposure Adapt が書き、ヒストグラムの表示が読む）。
     inline constexpr uint32_t EXPOSURE_OFFSET_DISPLAY_BINS = EXPOSURE_OFFSET_BINS + 128 * sizeof(uint32_t);
-    // このフレームに塗った背景の色（float x 3。Exposure Adapt が書き、Uber が読む）。塗らないフレームは負の値。
-    inline constexpr uint32_t EXPOSURE_OFFSET_BACKGROUND_COLOR = EXPOSURE_OFFSET_DISPLAY_BINS + 128 * sizeof(uint32_t);
-    inline constexpr uint32_t EXPOSURE_BUFFER_SIZE = EXPOSURE_OFFSET_BACKGROUND_COLOR + 4 * sizeof(float);
+    inline constexpr uint32_t EXPOSURE_BUFFER_SIZE = EXPOSURE_OFFSET_DISPLAY_BINS + 128 * sizeof(uint32_t);
     static_assert(EXPOSURE_OFFSET_DISPLAY_BINS == 544);
-    static_assert(EXPOSURE_OFFSET_BACKGROUND_COLOR == 1056);
 
     // ヒストグラムの EV の範囲（128 ビンで等分する）。
     inline constexpr float EXPOSURE_HISTOGRAM_EV_MIN = -10.0f;
@@ -63,9 +60,6 @@ namespace SDEngine::RenderPipeline
         float speed_light_to_dark = 1.0f;
         float delta_seconds = 1.0f / 60.0f;
         float post_exposure_scale = 1.0f;
-        // 露出を掛けずに Scene Color へ書いた背景の色（リニア RGB）。Uber が、この色の画素にだけ、照明が掛けた露出と
-        // このフレームの露出の比を掛けない。背景を塗らないフレームは負の値（どの画素とも合わない）。
-        std::array<float, 3> background_color = {-1.0f, -1.0f, -1.0f};
     };
 
     // Volume の Exposure（無効なら既定の Physical Camera）から設定を作る。未実装の項目（Mask、Procedural、Luminance

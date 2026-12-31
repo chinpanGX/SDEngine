@@ -47,6 +47,7 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
     if (fill_background != 0)
     {
         // Scene Color は露出を掛けた値を持つ。掛けずに書くと、表示の明るさが露出で変わらない。
+        // アルファの 1 は、この画素に背景が残っている割合。半透明の物が減らし、BackgroundExposure.hlsl が読む。
         return float4(background_color_r, background_color_g, background_color_b, 1.0);
     }
     ByteAddressBuffer ring = ResourceDescriptorHeap[frame_ring_index];

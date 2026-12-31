@@ -56,6 +56,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> uber;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> final_pass;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> color_lookup; // Color Lookup
+        // 背景の色から、Uber が掛ける露出の比を先に抜く（BackgroundExposure.hlsl）。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> background_exposure;
 
         // Render ごとに書き換える。
         ColorGradingParameters parameters;

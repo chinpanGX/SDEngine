@@ -29,7 +29,6 @@ static const uint EXPOSURE_OFFSET_UBER_SCALE = 16;  // float Uber が掛ける�
 static const uint EXPOSURE_OFFSET_TARGET_EV = 20;   // float 適応の目標の EV（ヒストグラムの表示が読む）
 static const uint EXPOSURE_OFFSET_BINS = 32;        // uint x 128
 static const uint EXPOSURE_OFFSET_DISPLAY_BINS = 544; // uint x 128 0 に戻す前のビンの写し（ヒストグラムの表示が読む）
-static const uint EXPOSURE_OFFSET_BACKGROUND_COLOR = 1056; // float x 3 このフレームに塗った背景の色（塗らなければ負の値）
 
 // EV100 = log2(L * 100 / K)、K = 12.5 なので L * 8。
 float ComputeEvFromLuminance(float luminance)

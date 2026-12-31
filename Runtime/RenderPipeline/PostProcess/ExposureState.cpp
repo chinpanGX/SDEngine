@@ -232,9 +232,6 @@ namespace SDEngine::RenderPipeline
         values[12] = Bits(settings.speed_light_to_dark);
         values[13] = static_cast<uint32_t>(settings.adaptation_mode);
         values[14] = Bits(settings.post_exposure_scale);
-        values[15] = Bits(settings.background_color[0]);
-        values[16] = Bits(settings.background_color[1]);
-        values[17] = Bits(settings.background_color[2]);
         commands.SetComputePipeline(root, *this->adapt_pipeline);
         commands.SetComputeRootConstants(values);
         commands.Dispatch(1, 1, 1);

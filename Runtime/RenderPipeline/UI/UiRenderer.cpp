@@ -80,6 +80,8 @@ namespace SDEngine::RenderPipeline
         Rhi::GraphicsPipelineOptions world_options = options;
         world_options.depth_format = DEPTH_FORMAT;
         world_options.depth_write = false;
+        // Scene Color のアルファは、背景が残っている割合。重ねた分だけ減らす。
+        world_options.attenuate_destination_alpha = true;
         auto world_pipeline =
             Rhi::GraphicsPipelineState::Create(device, root, *world_vertex, *pixel, SCENE_COLOR_FORMAT, world_options);
         auto world_text_pipeline = Rhi::GraphicsPipelineState::Create(device, root, *world_vertex, *text_pixel,
