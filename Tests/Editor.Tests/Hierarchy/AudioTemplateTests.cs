@@ -58,6 +58,8 @@ public sealed class AudioTemplateTests
         Assert.Equal(1.0, source.Get("pitch")!.GetValue<double>());
         Assert.Equal(0.0, source.Get("stereoPan")!.GetValue<double>());
         Assert.Equal(0.0, source.Get("spatialBlend")!.GetValue<double>());
+        Assert.Equal(1.0, source.Get("dopplerLevel")!.GetValue<double>());
+        Assert.Equal(0.0, source.Get("spread")!.GetValue<double>());
         Assert.Equal("Logarithmic", source.Get("volumeRolloff")!.GetValue<string>());
         Assert.Equal(1.0, source.Get("minDistance")!.GetValue<double>());
         Assert.Equal(500.0, source.Get("maxDistance")!.GetValue<double>());
@@ -94,6 +96,8 @@ public sealed class AudioTemplateTests
         source.Set("pitch", -1.25);
         source.Set("stereoPan", 0.625);
         source.Set("spatialBlend", 0.875);
+        source.Set("dopplerLevel", 2.25);
+        source.Set("spread", 112.5);
         source.Set("volumeRolloff", "Custom");
         source.Set("minDistance", 2.5);
         source.Set("maxDistance", 37.5);
@@ -110,7 +114,7 @@ public sealed class AudioTemplateTests
 
         Assert.Equal(first, second);
         // 書き落とした項目が、既定値に戻って一致したように見えないこと。
-        foreach (var field in new[] { "audioClip", "mute", "playOnAwake", "loop", "priority", "volume", "pitch", "stereoPan", "spatialBlend", "volumeRolloff", "minDistance", "maxDistance", "volumeRolloffCurve" })
+        foreach (var field in new[] { "audioClip", "mute", "playOnAwake", "loop", "priority", "volume", "pitch", "stereoPan", "spatialBlend", "dopplerLevel", "spread", "volumeRolloff", "minDistance", "maxDistance", "volumeRolloffCurve" })
         {
             var after = loaded.Entities().Single().Components.Single(component => component.TypeName == "AudioSource");
             Assert.Equal(source.Get(field)!.ToJsonString(), after.Get(field)!.ToJsonString());

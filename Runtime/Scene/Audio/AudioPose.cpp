@@ -110,7 +110,9 @@ namespace SDEngine::Scene
     }
 
     AudioSpatialState ComputeAudioSpatialState(const AudioSource& source, const AudioListenerPose& listener,
-                                               const Vector3& source_position)
+                                               const Vector3& source_position,
+                                               const AudioVelocityTracker& listener_velocity,
+                                               const AudioVelocityTracker& source_velocity)
     {
         // float の差と 2 乗は、大きな座標で無限大になる。
         const double x = static_cast<double>(source_position.x) - static_cast<double>(listener.position.x);
@@ -121,16 +123,27 @@ namespace SDEngine::Scene
         if (!std::isfinite(distance))
         {
             state.rolloff = 0.0f;
-            state.gains = ComputeStereoGains(Vector3{});
+            state.gains = ComputeSpreadGains(Vector3{}, source.spread);
             return state;
         }
         state.rolloff = ComputeRolloff(source, static_cast<float>(std::min(distance, static_cast<double>(FLT_MAX))));
+        if (distance <= 0.0)
+        {
+            state.gains = ComputeSpreadGains(Vector3{}, source.spread);
+            return state;
+        }
         // 左右は向きだけで決まる。長さ 1 にしてから渡すと、float に収まる。
-        state.gains = distance > 0.0
-                          ? ComputeStereoGains(Vector3{static_cast<float>(Dot(listener.right, x, y, z) / distance),
-                                                       static_cast<float>(Dot(listener.up, x, y, z) / distance),
-                                                       static_cast<float>(Dot(listener.forward, x, y, z) / distance)})
-                          : ComputeStereoGains(Vector3{});
+        state.gains = ComputeSpreadGains(Vector3{static_cast<float>(Dot(listener.right, x, y, z) / distance),
+                                                 static_cast<float>(Dot(listener.up, x, y, z) / distance),
+                                                 static_cast<float>(Dot(listener.forward, x, y, z) / distance)},
+                                         source.spread);
+        if (!listener_velocity.HasJumped() && !source_velocity.HasJumped())
+        {
+            const double listener_speed = Dot(listener_velocity.GetVelocity(), x, y, z) / distance;
+            const double source_speed = -Dot(source_velocity.GetVelocity(), x, y, z) / distance;
+            state.pitch = ComputeDopplerPitch(GetDopplerStrength(source), static_cast<float>(listener_speed),
+                                              static_cast<float>(source_speed));
+        }
         return state;
     }
 }

@@ -2,6 +2,7 @@
 
 #include "Core/Reflection/ValueTypes.h"
 #include "Scene/Audio/AudioSpatialMath.h"
+#include "Scene/Audio/AudioVelocity.h"
 #include "Scene/Entity.h"
 
 namespace SDEngine::Scene
@@ -23,8 +24,11 @@ namespace SDEngine::Scene
     [[nodiscard]] AudioListenerPose GetAudioListenerPose(Scene& scene, Entity listener);
     [[nodiscard]] Vector3 GetAudioSourcePosition(Scene& scene, Entity source);
 
-    // Audio Listener から見た距離と向きの値。どちらかの位置が有限でなければ、大きさは 0、左右は真ん中。
+    // Audio Listener から見た距離と向きの値。どちらかの位置が有限でなければ、大きさは 0、左右は真ん中、Doppler は無し。
+    // どちらかが瞬間に移したフレームも、Doppler は無し。
     [[nodiscard]] AudioSpatialState ComputeAudioSpatialState(const AudioSource& source,
                                                              const AudioListenerPose& listener,
-                                                             const Vector3& source_position);
+                                                             const Vector3& source_position,
+                                                             const AudioVelocityTracker& listener_velocity,
+                                                             const AudioVelocityTracker& source_velocity);
 }

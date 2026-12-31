@@ -233,6 +233,8 @@
     <ClCompile Include="Audio\AudioPose.cpp" />
     <ClInclude Include="Audio\AudioSpatialMath.h" />
     <ClCompile Include="Audio\AudioSpatialMath.cpp" />
+    <ClInclude Include="Audio\AudioVelocity.h" />
+    <ClCompile Include="Audio\AudioVelocity.cpp" />
     <ClCompile Include="Audio\AudioListener.cpp" />
     <ClInclude Include="Audio\AudioOutput.h" />
     <ClCompile Include="Audio\AudioOutput.cpp" />

@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <vector>
 
 #include <doctest/doctest.h>
 
@@ -16,10 +17,13 @@ using SDEngine::Scene::AudioRolloffMode;
 using SDEngine::Scene::AudioSource;
 using SDEngine::Scene::AudioSpatialState;
 using SDEngine::Scene::AudioVoiceGains;
+using SDEngine::Scene::ComputeDopplerPitch;
 using SDEngine::Scene::ComputeRolloff;
+using SDEngine::Scene::ComputeSpreadGains;
 using SDEngine::Scene::ComputeStereoGains;
 using SDEngine::Scene::ComputeVoiceGains;
 using SDEngine::Scene::PanGains;
+using SDEngine::Scene::SpreadGains;
 using SDEngine::Tests::Near;
 
 namespace
@@ -65,6 +69,21 @@ namespace
         CHECK(Near(gains.left, left, tolerance));
         CHECK(Near(gains.right, right, tolerance));
         CHECK(Near(gains.left * gains.left + gains.right * gains.right, 1.0, 0.0001));
+    }
+
+    // 広げたモノラルの音を、減衰なしで鳴らしたときの左右。
+    void CheckSpread(const Vector3& offset, float spread, double left, double right, double tolerance = 0.001)
+    {
+        AudioSource source = MakeSource(AudioRolloffMode::Logarithmic, 1.0f, 500.0f);
+        source.spread = spread;
+        const AudioVoiceGains gains =
+            ComputeVoiceGains(source, 1, AudioSpatialState{.gains = ComputeSpreadGains(offset, spread)});
+        INFO("spread = " << spread << ", left = " << gains.left << ", right = " << gains.right << ", expected = ("
+                         << left << ", " << right << ")");
+        CHECK(Near(gains.left, left, tolerance));
+        CHECK(Near(gains.right, right, tolerance));
+        CHECK(gains.left_to_right == 0.0f);
+        CHECK(gains.right_to_left == 0.0f);
     }
 
     [[nodiscard]] bool IsUnit(float value)
@@ -274,7 +293,8 @@ TEST_CASE("audio spatial: degenerate values stay finite")
                         for (const float blend : {0.5f, 1.0f, NOT_A_NUMBER, POSITIVE_INFINITY})
                         {
                             source.spatial_blend = blend;
-                            const AudioSpatialState state{.rolloff = rolloff, .gains = ComputeStereoGains(Vector3{})};
+                            const AudioSpatialState state{.rolloff = rolloff,
+                                                          .gains = ComputeSpreadGains(Vector3{}, 0.0f)};
                             for (const uint32_t channel_count : {1U, 2U})
                             {
                                 const AudioVoiceGains gains = ComputeVoiceGains(source, channel_count, state);
@@ -296,5 +316,95 @@ TEST_CASE("audio spatial: degenerate values stay finite")
         CHECK(ComputeRolloff(source, 1.0f) == 1.0f);
         CHECK(Near(ComputeRolloff(source, 250.5f), 0.5));
         CHECK(ComputeRolloff(source, 500.0f) == 0.0f);
+    }
+}
+
+TEST_CASE("audio spatial: spread turns the side")
+{
+    const Vector3 right{1.0f, 0.0f, 0.0f};
+    const Vector3 left{-1.0f, 0.0f, 0.0f};
+    CheckSpread(right, 0.0f, 0.0, 1.0, 0.01);
+    CheckSpread(right, 180.0f, CENTER, CENTER, 0.01);
+    CheckSpread(right, 360.0f, 1.0, 0.0, 0.01);
+    CheckSpread(left, 0.0f, 1.0, 0.0, 0.01);
+    CheckSpread(left, 180.0f, CENTER, CENTER, 0.01);
+    CheckSpread(left, 360.0f, 0.0, 1.0, 0.01);
+}
+
+TEST_CASE("audio spatial: spread between the fixed angles matches unity")
+{
+    struct Row
+    {
+        float spread;
+        PanGains right;
+        PanGains diagonal;
+        PanGains front;
+    };
+    constexpr Row ROWS[] = {
+        {45.0f, {0.0734f, 0.9973f}, {0.2814f, 0.9347f}, {0.6807f, 0.6807f}},
+        {90.0f, {0.2588f, 0.9659f}, {0.3536f, 0.8536f}, {0.6124f, 0.6124f}},
+        {135.0f, {0.4894f, 0.8721f}, {0.4728f, 0.7433f}, {0.5354f, 0.5354f}},
+        {180.0f, {0.7071f, 0.7071f}, {0.6124f, 0.6124f}, {0.5f, 0.5f}},
+        {270.0f, {0.9659f, 0.2588f}, {0.8536f, 0.3536f}, {0.6124f, 0.6124f}},
+    };
+    for (const Row& row : ROWS)
+    {
+        CheckSpread(Toward(90.0, 0.0, 1.0f), row.spread, row.right.left, row.right.right);
+        CheckSpread(Toward(45.0, 0.0, 1.0f), row.spread, row.diagonal.left, row.diagonal.right);
+        CheckSpread(Toward(0.0, 0.0, 1.0f), row.spread, row.front.left, row.front.right);
+    }
+    CheckSpread(Toward(90.0, 60.0, 1.0f), 90.0f, 0.5079, 0.8614);
+}
+
+TEST_CASE("audio spatial: spread gains stay finite")
+{
+    std::vector<Vector3> offsets{Vector3{}};
+    for (const float broken : {NOT_A_NUMBER, POSITIVE_INFINITY, -POSITIVE_INFINITY})
+    {
+        offsets.push_back(Vector3{broken, 0.0f, 1.0f});
+        offsets.push_back(Vector3{1.0f, broken, 0.0f});
+        offsets.push_back(Vector3{1.0f, 0.0f, broken});
+    }
+    for (const Vector3& offset : offsets)
+    {
+        for (const float spread : {0.0f, 90.0f, 180.0f, 360.0f})
+        {
+            const SpreadGains gains = ComputeSpreadGains(offset, spread);
+            CHECK(Near(gains.left_channel.left, CENTER));
+            CHECK(Near(gains.left_channel.right, CENTER));
+            CHECK(Near(gains.right_channel.left, CENTER));
+            CHECK(Near(gains.right_channel.right, CENTER));
+        }
+    }
+}
+
+TEST_CASE("audio spatial: doppler pitch follows the formula")
+{
+    CHECK(Near(ComputeDopplerPitch(1.0f, 0.0f, 34.3f), 1.1111));
+    CHECK(Near(ComputeDopplerPitch(1.0f, 0.0f, -34.3f), 0.9091));
+    CHECK(Near(ComputeDopplerPitch(1.0f, 34.3f, 0.0f), 1.1));
+    CHECK(Near(ComputeDopplerPitch(1.0f, -34.3f, 0.0f), 0.9));
+    CHECK(Near(ComputeDopplerPitch(1.0f, 34.3f, 34.3f), 1.2222));
+    CHECK(Near(ComputeDopplerPitch(1.0f, 0.0f, 0.0f), 1.0));
+    CHECK(Near(ComputeDopplerPitch(0.5f, 0.0f, 34.3f), 1.0556));
+    CHECK(ComputeDopplerPitch(5.0f, 0.0f, -100.0f) == 0.0f);
+}
+
+TEST_CASE("audio spatial: doppler pitch stays finite near the speed of sound")
+{
+    const auto check = [](float source_speed, double low, double high) {
+        const float pitches[] = {ComputeDopplerPitch(0.0f, 0.0f, source_speed),
+                                 ComputeDopplerPitch(0.01f, 0.0f, source_speed),
+                                 ComputeDopplerPitch(5.0f, 0.0f, source_speed)};
+        INFO("source_speed = " << source_speed << ", pitches = " << pitches[0] << ", " << pitches[1] << ", "
+                               << pitches[2]);
+        CHECK(pitches[0] == 1.0f);
+        CHECK(Near(pitches[1] / low, 1.0));
+        CHECK(Near(pitches[2] / high, 1.0));
+    };
+    check(342.9f, 35.29, 17146.0);
+    for (const float source_speed : {std::nextafter(343.0f, 0.0f), 343.0f, 400.0f})
+    {
+        check(source_speed, 10000.99, 4999996.0);
     }
 }

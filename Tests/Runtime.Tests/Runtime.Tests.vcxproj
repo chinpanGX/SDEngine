@@ -512,6 +512,7 @@
     <ClCompile Include="Scene\AudioPlaybackTests.cpp" />
     <ClCompile Include="Scene\AudioSpatialMathTests.cpp" />
     <ClCompile Include="Scene\AudioSpatialTests.cpp" />
+    <ClCompile Include="Scene\AudioDopplerTests.cpp" />
     <ClCompile Include="Scene\AudioSceneSwitchTests.cpp" />
     <ClCompile Include="Runtime\AudioDeviceOptionTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />

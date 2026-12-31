@@ -601,3 +601,94 @@ TEST_CASE("audio spatial scene: moving sources do not allocate")
     }
     CHECK(SDEngine::Tests::GetThreadAllocationCount() - before == 0);
 }
+
+TEST_CASE("audio spatial scene: spread reaches the voice")
+{
+    const auto pair_at = [](float spread, float spatial_blend = 1.0f) {
+        AudioSource source = MakeSource(spatial_blend);
+        source.spread = spread;
+        return PairOf(source, RIGHT_1);
+    };
+    CHECK(IsPair(pair_at(0.0f), 0.0f, 0.25f));
+    CHECK(IsPair(pair_at(180.0f), 0.1768f, 0.1768f));
+    CHECK(IsPair(pair_at(360.0f), 0.25f, 0.0f));
+    CHECK(IsPair(pair_at(-10.0f), 0.0f, 0.25f));
+    CHECK(IsPair(pair_at(400.0f), 0.25f, 0.0f));
+    CHECK(IsPair(pair_at(NOT_A_NUMBER), 0.0f, 0.25f));
+    CHECK(IsPair(pair_at(360.0f, 0.0f), 0.125f, 0.125f));
+}
+
+TEST_CASE("audio spatial scene: spread of a stereo clip matches unity")
+{
+    struct Row
+    {
+        float spread;
+        // 真右では、左だけの音と右だけの音が同じになる。
+        StereoPair right;
+        StereoPair front_of_left_clip;
+    };
+    constexpr Row ROWS[] = {
+        {0.0f, {0.0f, 0.25f}, {0.1768f, 0.1768f}},
+        {90.0f, {0.0647f, 0.2415f}, {0.2415f, 0.0647f}},
+        {180.0f, {0.1768f, 0.1768f}, {0.25f, 0.0f}},
+        {360.0f, {0.25f, 0.0f}, {0.1768f, 0.1768f}},
+    };
+    for (const Row& row : ROWS)
+    {
+        CAPTURE(row.spread);
+        AudioSource left = MakeSource(1.0f, LEFT_ONLY_CLIP);
+        AudioSource right = MakeSource(1.0f, RIGHT_ONLY_CLIP);
+        left.spread = row.spread;
+        right.spread = row.spread;
+        CHECK(IsPair(PairOf(left, RIGHT_1), row.right.left, row.right.right));
+        CHECK(IsPair(PairOf(right, RIGHT_1), row.right.left, row.right.right));
+        CHECK(IsPair(PairOf(left, FRONT_1), row.front_of_left_clip.left, row.front_of_left_clip.right));
+        CHECK(IsPair(PairOf(right, FRONT_1), row.front_of_left_clip.right, row.front_of_left_clip.left));
+    }
+}
+
+TEST_CASE("audio spatial scene: spread mixes with the blend and the pan")
+{
+    const auto pair_at = [](float stereo_pan) {
+        AudioSource source = MakeSource(0.5f);
+        source.spread = 90.0f;
+        source.stereo_pan = stereo_pan;
+        return PairOf(source, RIGHT_4);
+    };
+    CHECK(IsPair(pair_at(0.0f), 0.0593f, 0.1145f));
+    CHECK(IsPair(pair_at(-1.0f), 0.0593f, 0.0755f));
+    CHECK(IsPair(pair_at(0.5f), 0.0398f, 0.1145f));
+}
+
+TEST_CASE("audio spatial scene: a broken position with spread stays silent and recovers")
+{
+    for (const bool breaks_listener : {false, true})
+    {
+        for (const float broken : {NOT_A_NUMBER, POSITIVE_INFINITY})
+        {
+            for (const bool is_half : {false, true})
+            {
+                CAPTURE(breaks_listener);
+                CAPTURE(broken);
+                CAPTURE(is_half);
+                Spatial spatial;
+                spatial.listener->Add<Transform>(Transform{});
+                AudioSource source = MakeSource(is_half ? 0.5f : 1.0f);
+                source.spread = 90.0f;
+                const Entity entity = spatial.AddAt(source, RIGHT_1);
+                const Entity target = breaks_listener ? *spatial.listener : entity;
+                spatial.Run(10);
+                target.Get<Transform>().local_position.x = broken;
+                for (uint32_t frame = 0; frame < 10; ++frame)
+                {
+                    spatial.Run(1);
+                    CHECK(IsAllFinite(spatial.LastMix()));
+                }
+                CHECK(spatial.HasPair(is_half ? 0.0754f : 0.0f, is_half ? 0.0754f : 0.0f));
+                target.Get<Transform>().local_position.x = breaks_listener ? 0.0f : 1.0f;
+                spatial.Run(10);
+                CHECK(spatial.HasPair(is_half ? 0.0949f : 0.0647f, is_half ? 0.1832f : 0.2415f));
+            }
+        }
+    }
+}

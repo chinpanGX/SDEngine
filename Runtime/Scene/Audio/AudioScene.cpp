@@ -30,6 +30,8 @@ namespace SDEngine::Scene
         // 大きな値どうしの積が無限大になると、AudioEngine が止まる。16 bit の最小の値も、この倍率で 1
         // を超えて切られるので、ここで切っても聞こえる音は変わらない。
         constexpr double MAX_VOICE_VOLUME = 1'000'000.0;
+        // 1 秒に読む標本の数の上限。Unity で測った値。これより速いと、少しずつ読む音の読み込みも間に合わない。
+        constexpr double MAX_SAMPLES_PER_SECOND = 1'000'000.0;
 
         // std::clamp は NaN をそのまま返し、AudioEngine が止まる。先に既定値に替える。無限大は、端に収まる。
         float ClampOrDefault(float value, float low, float high, float default_value)
@@ -63,7 +65,7 @@ namespace SDEngine::Scene
     }
 
     Audio::VoiceParameters AudioScene::MakeParameters(const AudioSource& source, uint32_t channel_count,
-                                                      bool has_listener, const Shot* shot,
+                                                      uint32_t sample_rate, bool has_listener, const Shot* shot,
                                                       const AudioSpatialState& spatial) const
     {
         const AudioVoiceGains gains = ComputeVoiceGains(source, channel_count, spatial);
@@ -73,7 +75,10 @@ namespace SDEngine::Scene
         parameters.volume = source.mute || !has_listener || this->is_output_muted
                                 ? 0.0f
                                 : static_cast<float>(std::min(volume, MAX_VOICE_VOLUME));
-        parameters.pitch = ClampOrDefault(source.pitch, MIN_PITCH, MAX_PITCH, 1.0f);
+        const double pitch = static_cast<double>(ClampOrDefault(source.pitch, MIN_PITCH, MAX_PITCH, 1.0f)) *
+                             static_cast<double>(spatial.pitch);
+        const double max_pitch = MAX_SAMPLES_PER_SECOND / static_cast<double>(sample_rate);
+        parameters.pitch = static_cast<float>(std::clamp(pitch, -max_pitch, max_pitch));
         parameters.left_gain = gains.left;
         parameters.right_gain = gains.right;
         parameters.left_to_right_gain = gains.left_to_right;
@@ -83,13 +88,21 @@ namespace SDEngine::Scene
         return parameters;
     }
 
-    void AudioScene::Synchronize(Scene& target, AudioOutput& output, float unscaled_delta_seconds)
+    void AudioScene::Synchronize(Scene& target, AudioOutput& output, const FrameTime& time)
     {
         const AudioListenerSearch listeners = SearchAudioListeners(target, this->walk_stack);
         const bool has_listener = listeners.count > 0;
         this->is_output_muted = output.IsMuted();
         this->listener_pose =
             listeners.first.has_value() ? GetAudioListenerPose(target, *listeners.first) : AudioListenerPose{};
+        const uint32_t pick_id_of_listener = listeners.first.has_value() ? listeners.first->GetPickId() : 0;
+        // 別の Audio Listener との位置の差を、速さにしない。
+        if (pick_id_of_listener != this->listener_pick_id)
+        {
+            this->listener_velocity.Reset();
+            this->listener_pick_id = pick_id_of_listener;
+        }
+        this->listener_velocity.Update(this->listener_pose.position, time.delta_seconds);
 
         uint32_t count = 0;
         bool has_enabled_source = false;
@@ -126,8 +139,7 @@ namespace SDEngine::Scene
         uint32_t row_index = 0;
         target.ForEach<AudioSource>([&](Entity entity) {
             Row& row = this->rows[row_index++];
-            this->SynchronizeRow(row, target, entity, has_listener, output,
-                                 static_cast<double>(unscaled_delta_seconds));
+            this->SynchronizeRow(row, target, entity, has_listener, output, time);
         });
         this->is_holding = false;
 
@@ -148,16 +160,20 @@ namespace SDEngine::Scene
     }
 
     void AudioScene::SynchronizeRow(Row& row, Scene& target, Entity entity, bool has_listener, AudioOutput& output,
-                                    double delta_seconds)
+                                    const FrameTime& time)
     {
         if (!row.is_enabled)
         {
+            // 有効に戻るまでに動いた分を、1 フレームの速さにしない。
+            row.velocity.Reset();
             return;
         }
         const AudioSource& source = entity.Read<AudioSource>();
-        // 位置を見ない音では、行列を読まない。
-        row.spatial = source.spatial_blend != 0.0f ? ComputeAudioSpatialState(source, this->listener_pose,
-                                                                              GetAudioSourcePosition(target, entity))
+        // 位置を見ない音でも、速さは更新する。Spatial Blend を 0 から上げたフレームに、古い位置との差を使わないため。
+        const Vector3 position = GetAudioSourcePosition(target, entity);
+        UpdateSourceVelocity(target, entity, position, time.delta_seconds, row.velocity);
+        row.spatial = source.spatial_blend != 0.0f ? ComputeAudioSpatialState(source, this->listener_pose, position,
+                                                                              this->listener_velocity, row.velocity)
                                                    : AudioSpatialState{};
         if (this->engine == nullptr)
         {
@@ -174,7 +190,7 @@ namespace SDEngine::Scene
             }
             else if (!this->is_globally_paused)
             {
-                row.wait_seconds -= delta_seconds;
+                row.wait_seconds -= static_cast<double>(time.unscaled_delta_seconds);
             }
             if (row.state == RowState::Waiting && row.wait_seconds <= 0.0)
             {
@@ -201,8 +217,8 @@ namespace SDEngine::Scene
         }
         if (row.voice.IsValid())
         {
-            this->engine->SetVoiceParameters(
-                row.voice, this->MakeParameters(source, row.channel_count, has_listener, nullptr, row.spatial));
+            this->engine->SetVoiceParameters(row.voice, this->MakeParameters(source, row.channel_count, row.sample_rate,
+                                                                             has_listener, nullptr, row.spatial));
             this->engine->SetVoicePaused(row.voice, row.state == RowState::Paused || this->is_globally_paused);
         }
         this->SynchronizeShots(row, source, has_listener);
@@ -225,9 +241,10 @@ namespace SDEngine::Scene
                 if (lookup.state == AudioClipState::Ready && lookup.clip != nullptr)
                 {
                     shot.channel_count = lookup.clip->GetChannelCount();
+                    shot.sample_rate = lookup.clip->GetSampleRate();
                     Audio::VoiceDesc desc;
-                    desc.parameters =
-                        this->MakeParameters(source, shot.channel_count, has_listener, &shot, row.spatial);
+                    desc.parameters = this->MakeParameters(source, shot.channel_count, shot.sample_rate, has_listener,
+                                                           &shot, row.spatial);
                     desc.is_paused = is_paused;
                     desc.clip = std::move(lookup.clip);
                     if (const auto voice = this->engine->CreateVoice(desc); voice.has_value())
@@ -244,7 +261,8 @@ namespace SDEngine::Scene
                 }
             }
             this->engine->SetVoiceParameters(
-                shot.voice, this->MakeParameters(source, shot.channel_count, has_listener, &shot, row.spatial));
+                shot.voice,
+                this->MakeParameters(source, shot.channel_count, shot.sample_rate, has_listener, &shot, row.spatial));
             this->engine->SetVoicePaused(shot.voice, is_paused);
             ++index;
         }
@@ -254,9 +272,11 @@ namespace SDEngine::Scene
                                 bool has_listener)
     {
         row.channel_count = clip->GetChannelCount();
+        row.sample_rate = clip->GetSampleRate();
         row.length_seconds = clip->GetLengthSeconds();
         Audio::VoiceDesc desc;
-        desc.parameters = this->MakeParameters(source, row.channel_count, has_listener, nullptr, row.spatial);
+        desc.parameters =
+            this->MakeParameters(source, row.channel_count, row.sample_rate, has_listener, nullptr, row.spatial);
         desc.is_paused = row.state == RowState::Paused || this->is_globally_paused;
         if (static_cast<double>(row.start_seconds) >= row.length_seconds && row.start_seconds > 0.0f)
         {
@@ -268,7 +288,8 @@ namespace SDEngine::Scene
         {
             desc.start_position_seconds = static_cast<double>(row.start_seconds);
         }
-        else if (desc.parameters.pitch < 0.0f)
+        // 部品の値で決める。Doppler の倍率が 0 のフレームでも、次のフレームから逆に鳴る。
+        else if (source.pitch < 0.0f)
         {
             // 位置 0 から逆に進むと、すぐ終わる。くり返すときだけ、終わりから鳴る。
             // 少しずつ読む音は逆に鳴らせない。その警告を AudioEngine に出させるために、声は作る。
@@ -329,8 +350,11 @@ namespace SDEngine::Scene
             return;
         }
         this->is_holding = true;
-        for (const Row& row : this->rows)
+        // 止めているあいだの動きを、再開したフレームの速さにしない。
+        this->listener_velocity.Reset();
+        for (Row& row : this->rows)
         {
+            row.velocity.Reset();
             if (row.voice.IsValid())
             {
                 this->engine->SetVoicePaused(row.voice, true);

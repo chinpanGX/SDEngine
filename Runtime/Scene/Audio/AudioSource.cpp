@@ -16,6 +16,8 @@ namespace SDEngine::Scene
                        SDENGINE_FIELD(pitch, .range = FieldRange{-3.0f, 3.0f}),
                        SDENGINE_FIELD(stereo_pan, .range = FieldRange{-1.0f, 1.0f}),
                        SDENGINE_FIELD(spatial_blend, .range = FieldRange{0.0f, 1.0f}, .omit_default = true),
+                       SDENGINE_FIELD(doppler_level, .range = FieldRange{0.0f, 5.0f}, .omit_default = true),
+                       SDENGINE_FIELD(spread, .range = FieldRange{0.0f, 360.0f}, .omit_default = true),
                        SDENGINE_FIELD(volume_rolloff, .omit_default = true),
                        SDENGINE_FIELD(min_distance, .min = 0.0f, .omit_default = true),
                        SDENGINE_FIELD(max_distance, .min = 0.0f, .omit_default = true),

@@ -38,6 +38,10 @@ namespace SDEngine::Scene
         // 0（位置を見ない）〜1（Audio Listener からの距離と向きで、大きさと左右が決まる）。
         // 1 に近いほど、Stereo Pan は効かなくなる。
         float spatial_blend = 0.0f;
+        // 0〜5。Audio Source と Audio Listener の動きで Pitch が変わる強さ。0 なら変わらない。
+        float doppler_level = 1.0f;
+        // 0〜360 度。左の音と右の音の向きの開き。180 で左右が同じ、360 で左右が逆になる。
+        float spread = 0.0f;
         AudioRolloffMode volume_rolloff = AudioRolloffMode::Logarithmic;
         // メートル。0 以上。この距離までは、小さくならない。
         float min_distance = 1.0f;

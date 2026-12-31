@@ -18,11 +18,32 @@ namespace SDEngine::Scene
     // 長さが 0 か、有限でない成分があれば、真ん中（左右とも 0.7071）。
     [[nodiscard]] PanGains ComputeStereoGains(const Vector3& offset);
 
+    // ステレオの左の音と右の音の、位置の倍率。
+    struct SpreadGains
+    {
+        PanGains left_channel;
+        PanGains right_channel;
+    };
+
+    // spread は度。0〜360 に収める。数でない値は 0 として扱う。0 なら、どちらも ComputeStereoGains と同じ値。
+    // offset の長さが 0 か、有限でない成分があれば、spread に関わらず真ん中。
+    [[nodiscard]] SpreadGains ComputeSpreadGains(const Vector3& offset, float spread);
+
+    // Pitch に掛ける倍率。いつも有限で、0 以上。
+    // listener_speed は、Audio Listener が音へ近づく速さ。source_speed は、音が Audio Listener へ近づく速さ（m/s）。
+    // strength は、GetDopplerStrength の値。
+    [[nodiscard]] float ComputeDopplerPitch(float strength, float listener_speed, float source_speed);
+
+    // Spatial Blend × Doppler Level。どちらも範囲に収めてから掛ける。
+    [[nodiscard]] float GetDopplerStrength(const AudioSource& source);
+
     // 1 つの音の、このフレームの位置の値。
     struct AudioSpatialState
     {
         float rolloff = 1.0f;
-        PanGains gains;
+        SpreadGains gains;
+        // Doppler の倍率。
+        float pitch = 1.0f;
     };
 
     struct AudioVoiceGains
@@ -35,6 +56,7 @@ namespace SDEngine::Scene
     };
 
     // Stereo Pan、位置、Spatial Blend を 1 つにまとめる。Spatial Blend が 0 なら、ComputePanGains と同じ値。
+    // ただし、Spread が 0 より大きいモノラルの音は、左右が同じステレオの音として計算し、半分にする。
     // Stereo Pan は、位置を見ない側だけに掛かる。ステレオの音は、位置を見る側で左右を足してから振り分ける
     // （半分にしないので、左右が同じ音はモノラルの 2 倍になる）。
     [[nodiscard]] AudioVoiceGains ComputeVoiceGains(const AudioSource& source, uint32_t channel_count,

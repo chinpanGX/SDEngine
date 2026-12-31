@@ -1,5 +1,5 @@
 {
-  "schemaHash": "ddc73871f09954ad",
+  "schemaHash": "5282f4677ad76fb5",
   "builtinAssets": {
     "assets": [
       {
@@ -224,6 +224,30 @@
             ]
           },
           "name": "spatialBlend"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "omitDefault": true,
+            "range": [
+              0.0,
+              5.0
+            ]
+          },
+          "name": "dopplerLevel"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "omitDefault": true,
+            "range": [
+              0.0,
+              360.0
+            ]
+          },
+          "name": "spread"
         },
         {
           "default": "Logarithmic",
