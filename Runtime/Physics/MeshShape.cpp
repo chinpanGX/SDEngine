@@ -39,7 +39,7 @@ namespace SDEngine::Physics
             return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
         }
 
-        [[nodiscard]] Float3 Scale(const Float3& value, const Vector3& scale)
+        [[nodiscard]] Float3 ScaleVertex(const Float3& value, const Vector3& scale)
         {
             // 0 を足して、-0 を 0 にする。同じ位置の頂点を、1 つにまとめるため。
             return {value.x * scale.x + 0.0f, value.y * scale.y + 0.0f, value.z * scale.z + 0.0f};
@@ -75,7 +75,7 @@ namespace SDEngine::Physics
             std::vector<uint32_t> result(vertices.size());
             for (size_t i = 0; i < vertices.size(); ++i)
             {
-                const Float3 position = Scale(vertices[i], scale);
+                const Float3 position = ScaleVertex(vertices[i], scale);
                 const auto [found, is_new] =
                     ids.try_emplace(PositionKey{position.x, position.y, position.z}, static_cast<uint32_t>(ids.size()));
                 if (is_new)
@@ -164,7 +164,7 @@ namespace SDEngine::Physics
             Bounds vertex_bounds;
             for (size_t i = 0; i < vertices.size(); ++i)
             {
-                const Float3 position = Scale(vertices[i], scale);
+                const Float3 position = ScaleVertex(vertices[i], scale);
                 if (is_used[i] && unique.insert(PositionKey{position.x, position.y, position.z}).second)
                 {
                     points.push_back(JPH::Vec3(position.x, position.y, position.z));
@@ -232,7 +232,7 @@ namespace SDEngine::Physics
             jolt_vertices.reserve(vertices.size());
             for (const Float3& vertex : vertices)
             {
-                const Float3 position = Scale(vertex, scale);
+                const Float3 position = ScaleVertex(vertex, scale);
                 jolt_vertices.push_back(JPH::Float3(position.x, position.y, position.z));
             }
             // 鏡写しでは、表と裏が逆になる。添字の順を入れ替えて、表を保つ。
@@ -312,7 +312,7 @@ namespace SDEngine::Physics
         for (const Float3& vertex : vertices)
         {
             // Jolt は、数でない値を assert で止める。
-            if (!IsFiniteValue(vertex) || !IsFiniteValue(Scale(vertex, scale)))
+            if (!IsFiniteValue(vertex) || !IsFiniteValue(ScaleVertex(vertex, scale)))
             {
                 return std::unexpected(PhysicsError::InvalidShape);
             }
