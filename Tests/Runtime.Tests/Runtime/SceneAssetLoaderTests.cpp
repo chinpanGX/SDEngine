@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <latch>
@@ -38,6 +39,7 @@
 #include "RenderPipeline/PostProcess/ProfileTextures.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/ModelLibrary.h"
+#include "Runtime/RenderExtractSystem.h"
 #include "Runtime/SceneAssetLoader.h"
 #include "Runtime/UiContentLibrary.h"
 #include "Runtime/UiTextCache.h"
@@ -46,6 +48,7 @@
 #include "Scene/MeshRenderer.h"
 #include "Scene/SceneLoadOperation.h"
 #include "Scene/SceneManagerTestScene.h"
+#include "Scene/TransformSystem.h"
 #include "Scene/Ui/Image.h"
 #include "Scene/Volume.h"
 
@@ -437,6 +440,38 @@ TEST_CASE("scene asset loader: one frame stays under the upload limit")
     CHECK(fixture.device->GetDebugMessageCount() == 0);
 }
 
+TEST_CASE("scene asset loader: models arrive while the main thread receives them")
+{
+    // ワーカーがモデルを 1 つずつ渡すあいだ、メインスレッドは休まずに受け取る。
+    // 受け渡しの並びを鍵の外で触る誤りは、時期が合ったときだけ並びを壊す。このテストで必ず落ちるわけではない。
+    LoaderFixture fixture;
+    const std::filesystem::path assets = fixture.directory.GetPath() / "Assets";
+    constexpr uint32_t MODEL_COUNT = 64;
+    std::vector<AssetRef> references;
+    for (uint32_t index = 0; index < MODEL_COUNT; ++index)
+    {
+        const std::string guid = std::format("f{:031x}", index);
+        const std::string name = std::format("many_{}.gltf", index);
+        WriteFile(assets / name, MakeGltf());
+        WriteFile(assets / (name + ".meta"), MakeModelMeta(guid));
+        references.push_back(MakeRef(guid, MESH_FILE_ID));
+    }
+    fixture.registry.Scan(fixture.directory.GetPath());
+    fixture.SetMaterials();
+    fixture.loader->Begin(references);
+    for (uint32_t frame = 0; frame < FRAME_LIMIT && fixture.loader->GetProgress() < 1.0f; ++frame)
+    {
+        (void)fixture.Frame();
+    }
+    CHECK(fixture.loader->GetProgress() == 1.0f);
+    fixture.loader->Commit();
+    for (uint32_t index = 0; index < MODEL_COUNT; ++index)
+    {
+        CHECK(fixture.models->IsKnown(std::format("Assets/many_{}.gltf", index)));
+    }
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
 TEST_CASE("scene asset loader: stopping leaves no GPU resource")
 {
     LoaderFixture fixture;
@@ -776,6 +811,28 @@ namespace
     constexpr std::string_view GRAIN_PROFILE_GUID = "dddddddddddddddddddddddddddddddd";
     constexpr const char* LOOKUP_PROFILE_PATH = "Assets/lookup.volumeprofile";
     constexpr const char* GRAIN_PROFILE_PATH = "Assets/grain.volumeprofile";
+    constexpr std::string_view OVERRIDE_IMAGE_GUID = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+    // Normal、Occlusion、Emission の画像。
+    constexpr std::array<std::string_view, 3> EXTRA_IMAGE_GUIDS{
+        "7f1a0000000000000000000000000011", "7f1a0000000000000000000000000012", "7f1a0000000000000000000000000013"};
+
+    [[nodiscard]] std::string MakeTextureEntry(std::string_view name, std::string_view guid)
+    {
+        return std::format("    - {}:\n        m_Texture: {{fileID: 2800000, guid: {}, type: 3}}\n"
+                           "        m_Scale: {{x: 1, y: 1}}\n        m_Offset: {{x: 0, y: 0}}\n",
+                           name, guid);
+    }
+
+    // Base Map、Normal Map、Occlusion Map、Emission Map が、別々の画像を指す Lit の材質。
+    [[nodiscard]] std::string MakeFourImageMaterial()
+    {
+        std::string text =
+            Replace(MakeLitMaterial(IMAGE_GUID), "m_Texture: {fileID: 0}",
+                    std::format("m_Texture: {{fileID: 2800000, guid: {}, type: 3}}", EXTRA_IMAGE_GUIDS[0]));
+        return Replace(std::move(text), "    m_Floats:",
+                       MakeTextureEntry("_OcclusionMap", EXTRA_IMAGE_GUIDS[1]) +
+                           MakeTextureEntry("_EmissionMap", EXTRA_IMAGE_GUIDS[2]) + "    m_Floats:");
+    }
 
     // 部品を 1 つだけ持つ Volume Profile。fields は、部品の欄（字下げは 2 つ）。
     [[nodiscard]] std::string MakeProfile(std::string_view first, std::string_view second = {})
@@ -816,6 +873,13 @@ TEST_CASE("scene asset loader: the main thread does not read assets")
     const std::filesystem::path root = assets.directory.GetPath();
     // 画像を埋め込んだモデル、.vrm、Color Lookup（4 x 2）と同梱の Film Grain の Profile、Custom の Film Grain の
     // Profile。
+    WriteFile(root / "Assets" / "lit.mat", MakeFourImageMaterial());
+    for (size_t index = 0; index < EXTRA_IMAGE_GUIDS.size(); ++index)
+    {
+        const std::string name = std::format("extra_{}.png", index);
+        std::filesystem::copy_file(SDEngine::Tests::TestDataPath("Textures/known_2x2.png"), root / "Assets" / name);
+        WriteFile(root / "Assets" / (name + ".meta"), MakeMeta(EXTRA_IMAGE_GUIDS[index]));
+    }
     WriteFile(root / "Assets" / "embedded.gltf", MakeGltf(3, 3, 1, ReadTestData("Textures/known_2x2.png")));
     WriteFile(root / "Assets" / "embedded.gltf.meta", MakeModelMeta(EMBEDDED_MODEL_GUID));
     WriteFile(root / "Assets" / "toon.vrm", ReadTestData("Toon/toon_alpha.vrm"));
@@ -896,7 +960,15 @@ TEST_CASE("scene asset loader: the main thread does not read assets")
     CHECK(was_active);
     CHECK(fixture.scene.GetEntityCount() == SDEngine::Tests::SCENE_B_COUNT + 1);
 
-    // 作ったフレームに描画が引く物は、どれも表にある。
+    // 作ったフレームの抽出と、描画が引く物は、どれも表にある。
+    SDEngine::RenderExtractContext& extract = SDEngine::GetRenderExtractContext();
+    extract.models = assets.models.get();
+    SDEngine::Scene::UpdateTransforms(fixture.scene);
+    SDEngine::Scene::SystemContext extract_context{fixture.scene, {}};
+    SDEngine::RenderExtractSystem().Update(extract_context);
+    CHECK_FALSE(extract.scene.meshes.empty());
+    extract.models = nullptr;
+    extract.scene = {};
     REQUIRE(assets.frames->BeginFrame().has_value());
     CHECK(assets.models->FindMesh(mesh).has_value());
     CHECK(assets.models->FindMesh(embedded_mesh).has_value());
@@ -914,6 +986,11 @@ TEST_CASE("scene asset loader: the main thread does not read assets")
     CHECK(files.Find(LOOKUP_PROFILE_PATH) != nullptr);
     CHECK(files.Find(GRAIN_PROFILE_PATH) != nullptr);
     CHECK(assets.materials->HasTexture(sprite, true));
+    for (const std::string_view guid : EXTRA_IMAGE_GUIDS)
+    {
+        const AssetRef extra = MakeRef(guid);
+        CHECK((assets.materials->HasTexture(extra, true) || assets.materials->HasTexture(extra, false)));
+    }
     const auto info = assets.materials->GetTextureInfo(lookup, false);
     REQUIRE(info.has_value());
     CHECK_FALSE(info->srgb);
@@ -973,11 +1050,22 @@ TEST_CASE("scene asset loader: a registry rescan does not disturb the worker")
     // 移す先の、大きさの違う画像（8 x 8）。
     WriteFile(assets / "moved" / "image.dds", MakeDds(8, 8));
     WriteFile(assets / "moved" / "lookup.dds", MakeDds(8, 8));
+    // Base Color の画像を上書きした .vrm。上書きの画像は、モデルと一緒にワーカーが読む。
+    WriteFile(assets / "toon.vrm", ReadTestData("Toon/toon_alpha.vrm"));
+    WriteFile(
+        assets / "toon.vrm.meta",
+        ReadTestData("Toon/toon_alpha.vrm.meta") +
+            "  vrmMaterialOverrides:\n  - materialIndex: 0\n    values:\n      baseColorTexture: {fileID: 0, guid: " +
+            std::string(OVERRIDE_IMAGE_GUID) + ", type: 3}\n");
+    WriteFile(assets / "override.dds", MakeDds(4, 2));
+    WriteFile(assets / "override.dds.meta", MakeMeta(OVERRIDE_IMAGE_GUID));
+    WriteFile(assets / "moved" / "override.dds", MakeDds(8, 8));
     fixture.registry.Scan(fixture.directory.GetPath());
     fixture.SetMaterials();
     const AssetRef image = MakeRef(IMAGE_GUID);
     const AssetRef lookup = MakeRef(LOOKUP_IMAGE_GUID);
-    const std::array references{MakeRef(MATERIAL_GUID), MakeRef(LOOKUP_PROFILE_GUID)};
+    const AssetRef vrm_mesh = MakeRef(VRM_GUID, MESH_FILE_ID);
+    const std::array references{MakeRef(MATERIAL_GUID), MakeRef(LOOKUP_PROFILE_GUID), vrm_mesh};
 
     // ワーカーを全部止めてから頼む。読み込みは、表を読み直したあとに始まる。
     const uint32_t worker_count = fixture.scheduler->GetWorkerCount();
@@ -991,7 +1079,8 @@ TEST_CASE("scene asset loader: a registry rescan does not disturb the worker")
     const bool are_blocked = WaitForCount(blocked_count, worker_count);
     fixture.loader->Begin(references);
 
-    // 2 枚の画像の .meta を、別の画像の隣へ移す。
+    // 3 枚の画像の .meta を、別の画像の隣へ移す。
+    std::filesystem::rename(assets / "override.dds.meta", assets / "moved" / "override.dds.meta");
     std::filesystem::rename(assets / "known.png.meta", assets / "moved" / "image.dds.meta");
     std::filesystem::rename(assets / "lookup.dds.meta", assets / "moved" / "lookup.dds.meta");
     const bool has_changed = fixture.registry.Rescan();
@@ -1014,6 +1103,14 @@ TEST_CASE("scene asset loader: a registry rescan does not disturb the worker")
     const auto lookup_info = fixture.materials->GetTextureInfo(lookup, false);
     REQUIRE(lookup_info.has_value());
     CHECK(lookup_info->width == 4);
+    const auto vrm = fixture.models->FindMesh(vrm_mesh);
+    REQUIRE(vrm.has_value());
+    const auto& vrm_textures = fixture.models->GetModel(vrm->model).textures;
+    CHECK(std::ranges::count(vrm_textures, std::string("Assets/override.dds"), &SDEngine::Asset::TextureRef::name) ==
+          1);
+    CHECK(std::ranges::count(vrm_textures, std::string("Assets/moved/override.dds"),
+                             &SDEngine::Asset::TextureRef::name) == 0);
+    CHECK(fixture.models->GetFileReadCount() == 0);
     CHECK(fixture.device->GetDebugMessageCount() == 0);
 }
 

@@ -529,8 +529,9 @@ namespace SDEngine
         std::vector<ReadDocument> read_documents;
         std::vector<ReadProfile> read_profiles;
         {
-            this->waiting_models.splice(this->waiting_models.end(), this->worker->read_models);
+            // モデルの並びも、ワーカーが足している途中かもしれない。鍵を取ってから移す。
             const std::scoped_lock lock(this->worker->mutex);
+            this->waiting_models.splice(this->waiting_models.end(), this->worker->read_models);
             read_textures.swap(this->worker->read_textures);
             read_documents.swap(this->worker->read_documents);
             read_profiles.swap(this->worker->read_profiles);
