@@ -168,7 +168,7 @@ namespace SDEngine
             bool is_main = false;
             if (entity.Has<Scene::EntityInfo>())
             {
-                const Scene::EntityInfo& info = entity.Get<Scene::EntityInfo>();
+                const Scene::EntityInfo& info = entity.Read<Scene::EntityInfo>();
                 is_main = info.tag_string == "MainCamera";
             }
             if (is_main)

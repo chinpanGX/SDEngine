@@ -240,6 +240,7 @@ namespace SDEngine::Physics
         }
         const JPH::BodyID id = body->GetID();
         this->impl->records[id.GetIndex()] = Impl::BodyRecord{id.GetIndexAndSequenceNumber(), desc};
+        this->impl->records[id.GetIndex()].is_trigger_only = created->is_trigger_only;
         CopySurfaces(shapes, this->impl->surfaces[id.GetIndex()]);
         body->SetUseManifoldReduction(CanReduceManifolds(this->impl->surfaces[id.GetIndex()]));
         this->impl->ApplyMotion(id, desc);
@@ -260,9 +261,14 @@ namespace SDEngine::Physics
         {
             std::erase(this->impl->active_records, id.GetIndex());
         }
+        // Trigger だけの体は、周りの体を支えていない。
+        const bool wakes_around = !this->impl->records[id.GetIndex()].is_trigger_only;
         this->impl->records[id.GetIndex()] = Impl::BodyRecord{};
         this->impl->surfaces[id.GetIndex()].clear();
-        this->impl->WakeAround(bounds);
+        if (wakes_around)
+        {
+            this->impl->WakeAround(bounds);
+        }
     }
 
     void PhysicsWorld::SetBodyProperties(BodyId body, const BodyDesc& desc)
@@ -319,11 +325,21 @@ namespace SDEngine::Physics
         // 質量は、渡された値で下で入れ直す。Jolt に任せると、形の密度から求めた質量になる。
         body_interface.SetShape(id, created->shape.GetPtr(), false, JPH::EActivation::DontActivate);
         body_interface.SetObjectLayer(id, Impl::MakeObjectLayer(created->layer, jolt_body.GetMotionType()));
-        Impl::ApplyMass(jolt_body, this->impl->records[id.GetIndex()].desc);
+        Impl::BodyRecord& record = this->impl->records[id.GetIndex()];
+        const bool was_trigger_only = record.is_trigger_only;
+        record.is_trigger_only = created->is_trigger_only;
+        Impl::ApplyMass(jolt_body, record.desc, record.is_trigger_only);
         CopySurfaces(shapes, this->impl->surfaces[id.GetIndex()]);
         body_interface.SetUseManifoldReduction(id, CanReduceManifolds(this->impl->surfaces[id.GetIndex()]));
-        this->impl->WakeAround(previous_bounds);
-        this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
+        // Trigger だけの体は、周りの体に触れていない。前と後のうち、触れていた側の周りだけを起こす。
+        if (!was_trigger_only)
+        {
+            this->impl->WakeAround(previous_bounds);
+        }
+        if (!record.is_trigger_only)
+        {
+            this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
+        }
         return {};
     }
 
@@ -380,8 +396,12 @@ namespace SDEngine::Physics
             record.awake_steps = KINEMATIC_AWAKE_STEPS;
             this->impl->ListRecord(record, id.GetIndex());
         }
-        this->impl->WakeAround(previous_bounds);
-        this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
+        // Trigger だけの体は、動かしても周りの眠った体を起こさない。
+        if (!record.is_trigger_only)
+        {
+            this->impl->WakeAround(previous_bounds);
+            this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
+        }
     }
 
     BodyVelocity PhysicsWorld::GetBodyVelocity(BodyId body) const

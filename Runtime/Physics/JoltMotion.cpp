@@ -133,7 +133,7 @@ namespace SDEngine::Physics
         return result;
     }
 
-    void PhysicsWorld::Impl::ApplyMass(JPH::Body& body, const BodyDesc& desc)
+    void PhysicsWorld::Impl::ApplyMass(JPH::Body& body, const BodyDesc& desc, bool is_trigger_only)
     {
         // Static の体は質量を使わない。動く体に変わるときに、もう一度ここを通る。
         if (body.IsStatic())
@@ -142,7 +142,16 @@ namespace SDEngine::Physics
         }
         JPH::MotionProperties* const motion = body.GetMotionProperties();
         JPH::MassProperties mass = body.GetShape()->GetMassProperties();
-        mass.ScaleToMass(desc.mass);
+        if (is_trigger_only)
+        {
+            // ScaleToMass は、慣性にも質量を掛ける。Trigger だけの体の慣性は、質量に関係なく決まった値にする。
+            mass.mMass = desc.mass;
+            mass.mInertia = JPH::Mat44::sIdentity();
+        }
+        else
+        {
+            mass.ScaleToMass(desc.mass);
+        }
         if (desc.motion == BodyMotion::Kinematic)
         {
             // Body::MoveKinematic は、許さない軸の動きを捨てる。固定した回転の軸も、行き先までは回すため、全部を許す。
@@ -232,7 +241,7 @@ namespace SDEngine::Physics
         motion->SetGravityFactor(desc.use_gravity ? 1.0f : 0.0f);
         body_interface.SetMotionQuality(id, desc.is_continuous ? JPH::EMotionQuality::LinearCast
                                                                : JPH::EMotionQuality::Discrete);
-        ApplyMass(body, desc);
+        ApplyMass(body, desc, this->records[id.GetIndex()].is_trigger_only);
     }
 
     void PhysicsWorld::Impl::ApplyForces(JPH::Body& body, const BodyDesc& desc, const BodyForces& forces,

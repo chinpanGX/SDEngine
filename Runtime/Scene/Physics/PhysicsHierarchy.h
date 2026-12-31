@@ -27,6 +27,8 @@ namespace SDEngine::Scene
     };
 
     // 階層の 1 つのエンティティ。並びは、根から深さ優先で、Children の順。親は、いつも自分より前にある。
+    class PhysicsScene;
+
     struct PhysicsNode
     {
         // 並びは次の刻みまで持つ。そのあいだに消えたエンティティは IsValid で分かる。
@@ -69,7 +71,9 @@ namespace SDEngine::Scene
     class PhysicsHierarchy
     {
       public:
-        void Build(Scene& scene);
+        // kept_bodies を渡すと、値が使えなくなった Rigidbody でも、kept_bodies に Rigidbody の体が残っていれば、
+        // 使える Rigidbody として扱う。検索の前に合わせるときに、体を作り直して速度を消さないため。
+        void Build(Scene& scene, const PhysicsScene* kept_bodies = nullptr);
 
         [[nodiscard]] std::span<PhysicsNode> GetNodes() noexcept;
 

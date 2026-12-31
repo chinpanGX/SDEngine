@@ -23,6 +23,11 @@
 #include "Scene/UI/UiInputRect.h"
 #include "Scene/UI/UiScreenSize.h"
 
+namespace SDEngine::Asset
+{
+    struct PhysicsManagerSettings;
+}
+
 namespace SDEngine::Scene
 {
     class AudioScene;
@@ -142,6 +147,26 @@ namespace SDEngine::Scene
         [[nodiscard]] PhysicsScene* GetPhysicsScene() noexcept;
         [[nodiscard]] PhysicsScene& GetOrCreatePhysicsScene();
 
+        // 物理の部品（Rigidbody、Collider、EntityInfo、Parent、Children）を足す、消す、Get するたびと、
+        // エンティティを消すたびに進む番号。1 から始まる。Transform の書き換えでは進まない。
+        // 物理の検索が、世界と合わせ直すかを決めるために読む。
+        [[nodiscard]] uint64_t GetPhysicsRevision() const noexcept
+        {
+            return this->physics_revision;
+        }
+
+        // 再生中のフレームのあいだだけ、SystemRunner が入れる。ほかのときは nullptr。
+        // 最初の刻みより前の物理の検索が、世界を作るときに使う。
+        void SetPlayPhysicsSettings(const Asset::PhysicsManagerSettings* settings) noexcept
+        {
+            this->play_physics_settings = settings;
+        }
+
+        [[nodiscard]] const Asset::PhysicsManagerSettings* GetPlayPhysicsSettings() const noexcept
+        {
+            return this->play_physics_settings;
+        }
+
         // Audio Source のエンティティと声の対応。再生中に Audio Source が出てくるまで作らないので、作っていなければ
         // nullptr。Scene と一緒に捨てる（停止の全体送りで Scene を入れ替えると、鳴っていた音も止まる）。
         [[nodiscard]] AudioScene* GetAudioScene() noexcept;
@@ -191,6 +216,8 @@ namespace SDEngine::Scene
 
         // Entity の世代番号に使う通し番号（EntityRevision）。1 から。
         uint64_t next_revision = 1;
+        uint64_t physics_revision = 1;
+        const Asset::PhysicsManagerSettings* play_physics_settings = nullptr;
         uint64_t id = 0;
         RenderSettings render_settings;
         UiScreenSize ui_screen_size;

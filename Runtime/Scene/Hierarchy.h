@@ -14,12 +14,18 @@ namespace SDEngine::Scene
     // 根の並び順は Scene が持つ。Scene::SetParent だけが書く（ここを直接書き換えない）。
     struct Parent
     {
+        // 変えると、物理の検索が世界と合わせ直す。
+        static constexpr bool PHYSICS_TRACKED = true;
+
         Guid parent;
     };
 
     // 兄弟の並び順。
     struct Children
     {
+        // 変えると、物理の検索が世界と合わせ直す。
+        static constexpr bool PHYSICS_TRACKED = true;
+
         std::vector<Guid> children;
     };
 

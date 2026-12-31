@@ -17,9 +17,13 @@ namespace SDEngine::Scene
     // カプセルの形（データだけ）。height は、両端の半球を含む全体の長さ。
     // 拡大は、direction の軸の絶対値を height に、ほかの 2 軸の絶対値の大きいほうを radius に掛ける。
     // height が直径より短いとき（0 と負の値を含む）は、球になる。
-    // is_trigger が真のあいだは、物理に入れない。material が空か引けないときは、摩擦 0.6、跳ね返り 0 で動く。
+    // is_trigger が真のあいだは、ほかの形を押さずに通す。物理の検索には当たる。material が空か引けないときは、摩擦
+    // 0.6、跳ね返り 0 で動く。
     struct CapsuleCollider
     {
+        // 変えると、物理の検索が世界と合わせ直す。
+        static constexpr bool PHYSICS_TRACKED = true;
+
         bool enabled = true;
         bool is_trigger = false;
         AssetRef material;

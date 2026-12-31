@@ -22,6 +22,9 @@ namespace SDEngine::Scene
     // mass が 0 以下か、値に数でないものがあるあいだは、体として使わない。負の減衰は 0 として使う。
     struct Rigidbody
     {
+        // 変えると、物理の検索が世界と合わせ直す。
+        static constexpr bool PHYSICS_TRACKED = true;
+
         float mass = 1.0f;
         float linear_damping = 0.0f;
         float angular_damping = 0.05f;

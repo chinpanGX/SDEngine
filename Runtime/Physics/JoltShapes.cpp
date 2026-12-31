@@ -21,6 +21,7 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexShape.h>
 #include <Jolt/Physics/Collision/Shape/EmptyShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -80,7 +81,13 @@ namespace SDEngine::Physics
                 shape = new JPH::CapsuleShape(desc.half_height, desc.radius);
             }
             // 接触のリスナが、形の番号から表面の値を引く。
-            shape->SetUserData((static_cast<JPH::uint64>(shape_index) << 32) | (desc.layer + 1));
+            shape->SetUserData((static_cast<JPH::uint64>(shape_index) << 32) | (desc.layer + 1) |
+                               (desc.is_trigger ? SHAPE_TRIGGER_FLAG : 0u));
+            if (desc.is_trigger)
+            {
+                // 重心と慣性に入れない。
+                static_cast<JPH::ConvexShape&>(*shape).SetDensity(0.0f);
+            }
             return shape;
         }
     }
@@ -134,7 +141,9 @@ namespace SDEngine::Physics
             }
         }
 
-        if (shapes.size() == 1)
+        const bool is_trigger_only = std::ranges::all_of(shapes, &ShapeDesc::is_trigger);
+        // Trigger だけの体は、下で空の形と一緒にまとめる。
+        if (shapes.size() == 1 && !is_trigger_only)
         {
             const JPH::Ref<JPH::Shape> leaf = CreateLeaf(shapes[0], 0);
             const JPH::Vec3 position = ToJolt(shapes[0].position);
@@ -154,11 +163,16 @@ namespace SDEngine::Physics
             settings.AddShape(ToJolt(shapes[i].position), ToNormalizedJolt(shapes[i].rotation),
                               CreateLeaf(shapes[i], i));
         }
+        if (is_trigger_only)
+        {
+            // 全部の形の質量が 0 だと、重心が決まらない。質量を持つ空の形を原点に足して、重心を体の原点にする。
+            settings.AddShape(JPH::Vec3::sZero(), JPH::Quat::sIdentity(), new JPH::EmptyShape());
+        }
         const JPH::ShapeSettings::ShapeResult result = settings.Create();
         if (result.HasError())
         {
             return std::unexpected(PhysicsError::InvalidShape);
         }
-        return CreatedShape{result.Get().GetPtr(), layer};
+        return CreatedShape{result.Get().GetPtr(), layer, is_trigger_only};
     }
 }

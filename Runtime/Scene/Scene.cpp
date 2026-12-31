@@ -97,6 +97,8 @@ namespace SDEngine::Scene
     {
         Check(entity.scene == this, "別の Scene の Entity を削除した");
         Check(entity.IsValid(), "無効な Entity を削除した");
+        // 物理の部品を持つエンティティが消えたかは調べない。消すたびに、物理の検索に合わせ直させる。
+        ++this->physics_revision;
         this->Detach(entity);
 
         // 子孫の GUID を幅優先で集める。消すと Children が読めなくなるので、先に集めてから消す。

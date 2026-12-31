@@ -74,6 +74,7 @@
     <ClCompile Include="JoltMotion.cpp" />
     <ClCompile Include="JoltRuntime.cpp" />
     <ClCompile Include="JoltShapes.cpp" />
+    <ClCompile Include="PhysicsQuery.cpp" />
     <ClCompile Include="PhysicsWorld.cpp" />
     <ClCompile Include="SurfaceContactListener.cpp" />
     <ClCompile Include="SurfaceMaterial.cpp" />
@@ -81,6 +82,7 @@
     <ClInclude Include="JoltRuntime.h" />
     <ClInclude Include="PhysicsBody.h" />
     <ClInclude Include="PhysicsShape.h" />
+    <ClInclude Include="PhysicsQuery.h" />
     <ClInclude Include="PhysicsWorld.h" />
     <ClInclude Include="PhysicsWorldImpl.h" />
     <ClInclude Include="SurfaceContactListener.h" />

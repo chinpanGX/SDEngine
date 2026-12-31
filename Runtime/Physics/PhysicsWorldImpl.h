@@ -22,6 +22,10 @@ namespace SDEngine::Physics
     inline constexpr JPH::ObjectLayer LAYER_MASK = 0x3f;
     // 動く体（Jolt の Dynamic と Kinematic）の印。
     inline constexpr JPH::ObjectLayer MOVING_FLAG = 0x40;
+    // 末端の形の UserData の下の 32 ビットから、「レイヤー + 1」を取り出す。
+    inline constexpr uint32_t SHAPE_LAYER_MASK = 0xff;
+    // 末端の形の UserData の下の 32 ビットに立てる、Trigger の印。
+    inline constexpr uint32_t SHAPE_TRIGGER_FLAG = 0x100;
 
     // メートル毎秒。Dynamic でない体の回る速さの上限にも使う。2 乗しても float に収まる。
     inline constexpr float MAX_LINEAR_VELOCITY = 1.0e16f;
@@ -114,8 +118,10 @@ namespace SDEngine::Physics
         const LayerMatrix& matrix;
     };
 
-    // 末端の形の UserData は、下の 32 ビットが「レイヤー + 1」、上の 32 ビットが体の中の形の番号。
+    // 末端の形の UserData は、下の 32 ビットが「レイヤー + 1」と Trigger の印、上の 32 ビットが体の中の形の番号。
     // 0 は、形をまとめる形。
+    // Trigger は、ここで接触を作らせない。Jolt の sensor は体ごとの設定で、Trigger とほかの形が 1 つの体に
+    // 混ざると分けられないため。
     class ShapePairFilter final : public JPH::SimShapeFilter
     {
       public:
@@ -132,7 +138,11 @@ namespace SDEngine::Physics
             {
                 return true;
             }
-            return LayersCollide(this->matrix, data_a - 1, data_b - 1);
+            if (((data_a | data_b) & SHAPE_TRIGGER_FLAG) != 0)
+            {
+                return false;
+            }
+            return LayersCollide(this->matrix, (data_a & SHAPE_LAYER_MASK) - 1, (data_b & SHAPE_LAYER_MASK) - 1);
         }
 
       private:
@@ -149,6 +159,8 @@ namespace SDEngine::Physics
             JPH::RefConst<JPH::Shape> shape;
             // 0〜31 か MIXED_LAYER。
             JPH::ObjectLayer layer = 0;
+            // 形が 1 個以上あり、全部が Trigger。
+            bool is_trigger_only = false;
         };
 
         struct BodyRecord
@@ -169,6 +181,8 @@ namespace SDEngine::Physics
             bool is_frozen_asleep = false;
             // active_records にあるか。
             bool is_listed = false;
+            // 形が Trigger だけの体。慣性の決め方と、周りを起こすかが変わる。
+            bool is_trigger_only = false;
         };
 
         explicit Impl(const PhysicsWorldDesc& desc);
@@ -198,7 +212,8 @@ namespace SDEngine::Physics
         // 全部の体を調べずに、力か行き先のある体だけを次の Step で見るため。
         void ListRecord(BodyRecord& record, uint32_t index);
         // 質量と固定を入れ直す。形の変更と質量の変更は、逆慣性を上書きするため。
-        static void ApplyMass(JPH::Body& body, const BodyDesc& desc);
+        // is_trigger_only の体は、慣性を質量に関係なく (1,1,1) にする。
+        static void ApplyMass(JPH::Body& body, const BodyDesc& desc, bool is_trigger_only);
 
         // 無効な値は Check で止める。
         [[nodiscard]] JPH::BodyID Resolve(BodyId body) const;

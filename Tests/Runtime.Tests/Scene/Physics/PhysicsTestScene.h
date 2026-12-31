@@ -203,13 +203,16 @@ namespace SDEngine::Tests
             }
         }
 
-        // 経過時間が seconds の 1 フレームを、再生中として回す。刻む回数は、ためた時間で決まる。
-        void RunFrame(float seconds)
+        // 経過時間が seconds の 1 フレームを回す。刻む回数は、ためた時間で決まる。
+        // is_playing が偽なら、再生していないフレームとして回す。
+        void RunFrame(float seconds, bool is_playing = true)
         {
             this->scheduler.BeginFrame();
-            this->runner->Run(*this->scene, Scene::FrameAdvance{.run_play_only = true, .restarts_play = !this->has_run},
-                              seconds);
-            this->has_run = true;
+            this->runner->Run(
+                *this->scene,
+                Scene::FrameAdvance{.run_play_only = is_playing, .restarts_play = is_playing && !this->has_run},
+                seconds);
+            this->has_run = this->has_run || is_playing;
         }
 
         // 親をたどって求めたワールドの行列。

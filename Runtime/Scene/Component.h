@@ -28,4 +28,9 @@ namespace SDEngine::Scene
 
     // digest に入らない型（実行中に作る値）は、変更を世代番号に数えない。型に DIGEST_UNTRACKED を持たせる。
     template <typename T> inline constexpr bool DIGEST_TRACKED = !requires { T::DIGEST_UNTRACKED; };
+
+    // 物理の世界に写す型は、変更を Scene の物理用の番号に数える。型に PHYSICS_TRACKED を持たせる。
+    // 物理の検索が、番号が進んだときだけ階層を回り直すため。Transform には持たせない。Transform
+    // の書き換えは、次の刻みで効かせる。
+    template <typename T> inline constexpr bool PHYSICS_TRACKED_COMPONENT = requires { T::PHYSICS_TRACKED; };
 }
