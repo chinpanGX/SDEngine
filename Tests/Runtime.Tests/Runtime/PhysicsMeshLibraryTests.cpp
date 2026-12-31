@@ -71,6 +71,19 @@ namespace
         return bytes;
     }
 
+    // FloorBin と同じ並びで、三角形 2 枚を重ねたもの。下は y = 0 で水平、上は z = 5 の辺を共有して、
+    // 反対の端が y = 4 に上がる。どちらも表が上。真ん中を下へ通る線は、上（y = 2）と下（y = 0）の両方の表に当たる。
+    std::string StackedBin()
+    {
+        const std::array<float, 12> positions = {-5.0f, 0.0f, 5.0f,  5.0f, 0.0f, 5.0f,
+                                                 0.0f,  0.0f, -5.0f, 0.0f, 4.0f, -5.0f};
+        const std::array<uint16_t, 6> indices = {0, 1, 2, 0, 1, 3};
+        std::string bytes(sizeof(positions) + sizeof(indices), '\0');
+        std::memcpy(bytes.data(), positions.data(), sizeof(positions));
+        std::memcpy(bytes.data() + sizeof(positions), indices.data(), sizeof(indices));
+        return bytes;
+    }
+
     // index_count が 0 なら、添字の無いメッシュ。
     std::string FloorGltf(std::string_view bin_name = "floor.bin", int index_count = 6, int vertex_count = 4)
     {
@@ -467,6 +480,33 @@ TEST_CASE("mesh collider: a box rests on a glTF floor")
 
     CHECK(IsNear(test.World(box).y, 0.5f, 0.02f));
     CHECK(GetLength(test.GetVelocity(box).linear) < 0.01f);
+}
+
+TEST_CASE("mesh collider: one collider gives one hit across another collider")
+{
+    const TemporaryProject project;
+    project.Write("Assets/floor.bin", StackedBin());
+    project.Write("Assets/floor.gltf", FloorGltf());
+    project.Write("Assets/floor.gltf.meta", FloorMeta(FLOOR_GUID));
+    Asset::AssetRegistry registry;
+    registry.Scan(project.root);
+    PhysicsMeshLibrary library(registry, project.root);
+    PhysicsTestScene test;
+    const Entity stacked = AddMesh(test, "Stacked", MakeRef(FLOOR_GUID), {});
+    // 2 枚の三角形の間に置く。距離の順に並べると、同じ Collider の 2 つの当たりが隣り合わなくなる。
+    const Entity between = test.Create("Between", {0.0f, 1.0f, 0.0f});
+    BoxCollider box;
+    box.size = {0.5f, 0.5f, 0.5f};
+    between.Add(box);
+    test.Step();
+
+    std::array<RaycastHit, 8> hits;
+    const uint32_t count = RaycastAll(test.GetScene(), Vector3{0.0f, 10.0f, 0.0f}, DOWN, hits);
+    REQUIRE(count == 2);
+    CHECK(hits[0].collider == stacked.GetGuid());
+    CHECK(IsNear(hits[0].distance, 8.0f, 0.001f));
+    CHECK(hits[1].collider == between.GetGuid());
+    CHECK(IsNear(hits[1].distance, 8.75f, 0.001f));
 }
 
 TEST_CASE("mesh collider: rays hit the front face only")

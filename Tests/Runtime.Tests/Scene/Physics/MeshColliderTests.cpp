@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -10,15 +11,17 @@
 
 #include <doctest/doctest.h>
 
+#include "Asset/AssetRegistry.h"
 #include "Asset/BuiltinAssets.h"
-#include "Asset/ModelData.h"
 #include "Core/FrameTiming.h"
-#include "Physics/MeshShape.h"
+#include "Physics/SurfaceMaterial.h"
+#include "Runtime/PhysicsMeshLibrary.h"
 #include "Scene/Physics/MeshCollider.h"
 #include "Scene/Physics/PhysicsEvents.h"
-#include "Scene/Physics/PhysicsMeshProvider.h"
+#include "Scene/Physics/PhysicsMaterialProvider.h"
 #include "Scene/Physics/PhysicsQueries.h"
 #include "Scene/Physics/PhysicsTestScene.h"
+#include "Scene/Physics/RigidbodyControl.h"
 #include "Scene/System.h"
 
 namespace
@@ -32,89 +35,64 @@ namespace
 
     constexpr Vector3 DOWN{0.0f, -1.0f, 0.0f};
 
-    // 内蔵のメッシュから形を作る入口。同じメッシュ、Convex、拡大には、同じ形を返す。
-    class BuiltinMeshProvider final : public IPhysicsMeshProvider
+    // 跳ね返りが 1 の Material の参照。ほかの参照は、既定の値になる。
+    constexpr int64_t BOUNCY_FILE_ID = 7;
+
+    // 内蔵のメッシュだけを引く、本番の入口。表は空でよい。
+    struct MeshLibrary
+    {
+        const SDEngine::Asset::AssetRegistry registry;
+        SDEngine::PhysicsMeshLibrary library{registry, {}};
+    };
+
+    [[nodiscard]] AssetRef BuiltinRef(std::string_view name)
+    {
+        for (const SDEngine::Asset::BuiltinAssetInfo& info : SDEngine::Asset::BuiltinAssets::GetAssets())
+        {
+            if (info.name == name)
+            {
+                return AssetRef{.guid = SDEngine::Asset::BuiltinAssets::GetGuid().GetGuid(), .file_id = info.file_id};
+            }
+        }
+        FAIL("no builtin mesh has this name");
+        return {};
+    }
+
+    [[nodiscard]] AssetRef BouncyRef()
+    {
+        std::array<uint8_t, Guid::BYTE_COUNT> bytes{};
+        bytes[0] = 1;
+        return AssetRef{.guid = Guid(bytes), .file_id = BOUNCY_FILE_ID};
+    }
+
+    // BouncyRef には跳ね返り 1、ほかの参照には既定の値を返す入口。
+    class BouncyMaterialProvider final : public IPhysicsMaterialProvider
     {
       public:
-        BuiltinMeshProvider() : model(SDEngine::Asset::BuiltinAssets::CreateModelData())
+        BouncyMaterialProvider()
         {
-            SetPhysicsMeshProvider(this);
+            SetPhysicsMaterialProvider(this);
         }
 
-        ~BuiltinMeshProvider() override
+        ~BouncyMaterialProvider() override
         {
-            SetPhysicsMeshProvider(nullptr);
+            SetPhysicsMaterialProvider(nullptr);
         }
 
-        BuiltinMeshProvider(const BuiltinMeshProvider&) = delete;
-        BuiltinMeshProvider& operator=(const BuiltinMeshProvider&) = delete;
+        BouncyMaterialProvider(const BouncyMaterialProvider&) = delete;
+        BouncyMaterialProvider& operator=(const BouncyMaterialProvider&) = delete;
 
-        [[nodiscard]] static AssetRef Ref(std::string_view name)
+        [[nodiscard]] SDEngine::Physics::SurfaceMaterial Find(const AssetRef& material) override
         {
-            for (const SDEngine::Asset::BuiltinAssetInfo& info : SDEngine::Asset::BuiltinAssets::GetAssets())
-            {
-                if (info.name == name)
-                {
-                    std::array<uint8_t, Guid::BYTE_COUNT> bytes{};
-                    bytes[0] = 1;
-                    return AssetRef{Guid(bytes), info.file_id};
-                }
-            }
-            FAIL("no builtin mesh has this name");
-            return {};
+            SDEngine::Physics::SurfaceMaterial value;
+            value.bounciness = material == BouncyRef() ? 1.0f : 0.0f;
+            return value;
         }
 
-        std::shared_ptr<const SDEngine::Physics::MeshShape> Find(const AssetRef& mesh, bool is_convex,
-                                                                 const Vector3& scale) override
+        [[nodiscard]] uint64_t GetRevision() const noexcept override
         {
-            for (const Entry& entry : this->entries)
-            {
-                if (entry.file_id == mesh.file_id && entry.is_convex == is_convex &&
-                    IsNear(entry.scale, scale, 1.0e-4f))
-                {
-                    return entry.shape;
-                }
-            }
-            const auto assets = SDEngine::Asset::BuiltinAssets::GetAssets();
-            for (size_t index = 0; index < this->model.meshes.size(); ++index)
-            {
-                if (assets[index].file_id != mesh.file_id)
-                {
-                    continue;
-                }
-                std::vector<Float3> vertices;
-                std::vector<uint32_t> indices;
-                for (const SDEngine::Asset::MeshPrimitive& primitive : this->model.meshes[index].primitives)
-                {
-                    const uint32_t base = static_cast<uint32_t>(vertices.size());
-                    for (const SDEngine::Asset::Vertex& vertex : primitive.vertices)
-                    {
-                        vertices.push_back(vertex.position);
-                    }
-                    for (const uint32_t vertex_index : primitive.indices)
-                    {
-                        indices.push_back(base + vertex_index);
-                    }
-                }
-                auto created = SDEngine::Physics::MeshShape::Create(vertices, indices, scale, is_convex);
-                this->entries.push_back(
-                    Entry{mesh.file_id, is_convex, scale, created.has_value() ? *created : nullptr});
-                return this->entries.back().shape;
-            }
-            return nullptr;
+            return 1;
         }
-
-      private:
-        struct Entry
-        {
-            int64_t file_id = 0;
-            bool is_convex = false;
-            Vector3 scale;
-            std::shared_ptr<const SDEngine::Physics::MeshShape> shape;
-        };
-
-        SDEngine::Asset::ModelData model;
-        std::vector<Entry> entries;
     };
 
     Entity AddMesh(PhysicsTestScene& test, const std::string& name, const Vector3& position, std::string_view mesh,
@@ -122,7 +100,7 @@ namespace
     {
         const Entity entity = test.Create(name, position);
         MeshCollider collider;
-        collider.mesh = BuiltinMeshProvider::Ref(mesh);
+        collider.mesh = BuiltinRef(mesh);
         collider.convex = is_convex;
         collider.is_trigger = is_trigger;
         entity.Add(collider);
@@ -153,7 +131,7 @@ namespace
 
 TEST_CASE("mesh collider: a kinematic mesh carries the contact")
 {
-    BuiltinMeshProvider provider;
+    MeshLibrary library;
     PhysicsTestScene test;
     const Entity floor = AddMesh(test, "Floor", {0.0f, 0.0f, 0.0f}, "Plane");
     Rigidbody rigidbody;
@@ -170,7 +148,7 @@ TEST_CASE("mesh collider: a kinematic mesh carries the contact")
 
 TEST_CASE("mesh collider: a scene with only a mesh collider is hit")
 {
-    BuiltinMeshProvider provider;
+    MeshLibrary library;
 
     SUBCASE("before the first step")
     {
@@ -215,7 +193,7 @@ TEST_CASE("mesh collider: a scene with only a mesh collider is hit")
 
 TEST_CASE("mesh collider: one collider gives one hit")
 {
-    BuiltinMeshProvider provider;
+    MeshLibrary library;
     PhysicsTestScene test;
     const Entity plane = AddMesh(test, "Plane", {0.0f, 0.0f, 0.0f}, "Plane");
     const Entity cube = AddMesh(test, "Cube", {0.0f, 3.0f, 0.0f}, "Cube");
@@ -235,6 +213,15 @@ TEST_CASE("mesh collider: one collider gives one hit")
     CHECK(cast->collider == cube.GetGuid());
     CHECK(IsNear(cast->distance, 6.0f, 0.01f));
 
+    // 斜めに長く動かすと、球は面の三角形を次々に通り、三角形ごとに違う距離の当たりが出る。
+    // 残るのは、最初に面に触れた位置。中心が 4 下がった所で、距離は 4√2。
+    const std::optional<RaycastHit> slanted =
+        SphereCast(test.GetScene(), Vector3{-4.0f, 4.5f, 2.0f}, 0.5f, Vector3{1.0f, -1.0f, 0.0f});
+    REQUIRE(slanted.has_value());
+    CHECK(slanted->collider == plane.GetGuid());
+    CHECK(IsNear(slanted->distance, 4.0f * std::sqrt(2.0f), 0.01f));
+    CHECK(IsNear(slanted->point, Vector3{0.0f, 0.0f, 2.0f}, 0.01f));
+
     std::array<ColliderHit, 8> overlaps;
     const uint32_t overlap_count =
         OverlapBox(test.GetScene(), Vector3{0.0f, 0.0f, 0.0f}, Vector3{2.0f, 0.5f, 2.0f}, {}, overlaps);
@@ -244,7 +231,7 @@ TEST_CASE("mesh collider: one collider gives one hit")
 
 TEST_CASE("mesh collider: unusable pairs warn once")
 {
-    BuiltinMeshProvider provider;
+    MeshLibrary library;
     PhysicsLogCapture capture;
     PhysicsTestScene test;
     const Entity dynamic = AddMesh(test, "OnDynamic", {0.0f, 0.0f, 0.0f}, "Plane");
@@ -253,7 +240,7 @@ TEST_CASE("mesh collider: unusable pairs warn once")
     parent.Add(Rigidbody{});
     const Entity child = test.CreateChild(parent, "UnderDynamic", {0.0f, 0.0f, 0.0f});
     MeshCollider child_collider;
-    child_collider.mesh = BuiltinMeshProvider::Ref("Plane");
+    child_collider.mesh = BuiltinRef("Plane");
     child.Add(child_collider);
     static_cast<void>(AddMesh(test, "TriangleTrigger", {60.0f, 0.0f, 0.0f}, "Plane", false, true));
 
@@ -271,7 +258,7 @@ TEST_CASE("mesh collider: unusable pairs warn once")
 
 TEST_CASE("mesh collider: usable pairs do not warn")
 {
-    BuiltinMeshProvider provider;
+    MeshLibrary library;
     PhysicsLogCapture capture;
     PhysicsTestScene test;
     static_cast<void>(AddMesh(test, "Static", {0.0f, 0.0f, 0.0f}, "Plane"));
@@ -301,35 +288,77 @@ TEST_CASE("mesh collider: usable pairs do not warn")
 
 TEST_CASE("mesh collider: a pair can be fixed and broken again")
 {
-    BuiltinMeshProvider provider;
+    MeshLibrary library;
     PhysicsLogCapture capture;
-    PhysicsTestScene test;
+    // 刻みの中で 1 回だけ呼ぶ操作。空なら何もしない。
+    std::function<void(Scene&)> action;
+    SystemDesc writer;
+    writer.name = "MeshColliderWriterSystem";
+    writer.timing = SDEngine::FrameTiming::FixedUpdate;
+    writer.run_mode = SystemRunMode::PlayingOnly;
+    writer.factory = [&] {
+        return std::make_unique<CallbackSystem>([&](SystemContext& context) {
+            if (action)
+            {
+                action(context.scene);
+                action = nullptr;
+            }
+        });
+    };
+    PhysicsTestScene test({writer});
     const Entity plane = AddMesh(test, "Plane", {0.0f, 0.0f, 0.0f}, "Plane");
     Rigidbody rigidbody;
     rigidbody.is_kinematic = true;
+    rigidbody.use_gravity = false;
     plane.Add(rigidbody);
     test.Step(2);
     CHECK(RayDown(test, 0.0f).has_value());
 
-    plane.Get<Rigidbody>().is_kinematic = false;
+    std::function<void(bool)> set_kinematic;
+    SUBCASE("between steps")
+    {
+        set_kinematic = [&](bool is_kinematic) { plane.Get<Rigidbody>().is_kinematic = is_kinematic; };
+    }
+    SUBCASE("inside FixedUpdate")
+    {
+        // 力を加えると、その場で世界の動き方が変わる。三角形の形のまま Dynamic になっても、落ちないこと。
+        set_kinematic = [&](bool is_kinematic) {
+            action = [&plane, is_kinematic](Scene& scene) {
+                plane.Get<Rigidbody>().is_kinematic = is_kinematic;
+                RigidbodyControl control(scene, plane);
+                if (is_kinematic)
+                {
+                    control.MovePosition(Vector3{0.0f, 0.0f, 0.0f});
+                }
+                else
+                {
+                    control.AddForce(Vector3{0.0f, 1.0f, 0.0f});
+                }
+            };
+        };
+    }
+
+    set_kinematic(false);
     test.Step(2);
+    CHECK_FALSE(action);
     CHECK_FALSE(RayDown(test, 0.0f).has_value());
     CHECK(capture.warnings.size() == 1);
 
-    plane.Get<Rigidbody>().is_kinematic = true;
+    set_kinematic(true);
     test.Step(2);
     CHECK(RayDown(test, 0.0f).has_value());
 
-    plane.Get<Rigidbody>().is_kinematic = false;
+    set_kinematic(false);
     test.Step(2);
     CHECK_FALSE(RayDown(test, 0.0f).has_value());
     CHECK(capture.Count("Plane の MeshCollider", "Is Kinematic がオフの Rigidbody に使えない") == 2);
     CHECK(capture.warnings.size() == 2);
+    CHECK(capture.errors.empty());
 }
 
 TEST_CASE("mesh collider: a fully frozen dynamic body is still unusable")
 {
-    BuiltinMeshProvider provider;
+    MeshLibrary library;
     PhysicsLogCapture capture;
     PhysicsTestScene test;
     const Entity frozen = AddMesh(test, "Frozen", {0.0f, 0.0f, 0.0f}, "Plane");
@@ -352,7 +381,7 @@ TEST_CASE("mesh collider: a fully frozen dynamic body is still unusable")
 
 TEST_CASE("mesh collider: a convex trigger does not change the mass")
 {
-    BuiltinMeshProvider provider;
+    MeshLibrary library;
     PhysicsTestScene test;
     const Entity plain = test.AddBox("Plain", {0.0f, 5.0f, 0.0f});
     plain.Get<Rigidbody>().use_gravity = false;
@@ -360,7 +389,7 @@ TEST_CASE("mesh collider: a convex trigger does not change the mass")
     with_trigger.Get<Rigidbody>().use_gravity = false;
     const Entity child = test.CreateChild(with_trigger, "Trigger", {5.0f, 0.0f, 0.0f});
     MeshCollider collider;
-    collider.mesh = BuiltinMeshProvider::Ref("Cube");
+    collider.mesh = BuiltinRef("Cube");
     collider.convex = true;
     collider.is_trigger = true;
     child.Add(collider);
@@ -379,7 +408,8 @@ TEST_CASE("mesh collider: a convex trigger does not change the mass")
 
 TEST_CASE("mesh collider: layers and triggers stay with each body")
 {
-    BuiltinMeshProvider provider;
+    MeshLibrary library;
+    BouncyMaterialProvider materials;
     PhysicsTestScene test;
     const auto add_cube = [&](const std::string& name, float x, int32_t layer, bool is_trigger) {
         const Entity entity = AddMesh(test, name, {x, 0.0f, 0.0f}, "Cube", true, is_trigger);
@@ -390,23 +420,29 @@ TEST_CASE("mesh collider: layers and triggers stay with each body")
     const Entity plain = add_cube("Plain", 0.0f, 0, false);
     const Entity layered = add_cube("Layered", 30.0f, 5, false);
     const Entity trigger = add_cube("Trigger", 60.0f, 0, true);
+    static_cast<void>(add_cube("Dull", 120.0f, 0, false));
+    layered.Get<MeshCollider>().material = BouncyRef();
     // 1 つの体に、値の違う Collider が 2 つ。
     const Entity body = test.Create("Body", {90.0f, 0.0f, 0.0f});
     Rigidbody rigidbody;
     rigidbody.is_kinematic = true;
     body.Add(rigidbody);
-    const auto add_child = [&](const std::string& name, float x, int32_t layer, bool is_trigger) {
+    const auto add_child = [&](const std::string& name, float x, int32_t layer, bool is_trigger,
+                               const AssetRef& material = {}) {
         const Entity child = test.CreateChild(body, name, {x, 0.0f, 0.0f});
         child.Get<EntityInfo>().layer = layer;
         MeshCollider collider;
-        collider.mesh = BuiltinMeshProvider::Ref("Cube");
+        collider.mesh = BuiltinRef("Cube");
         collider.convex = true;
         collider.is_trigger = is_trigger;
+        collider.material = material;
         child.Add(collider);
         return child;
     };
-    const Entity child_layered = add_child("ChildLayered", 0.0f, 5, false);
+    // 跳ねる Collider を先頭に、跳ねない Collider を最後に置く。どちらかの値を体の全部に使うと、片方が合わなくなる。
+    const Entity child_layered = add_child("ChildLayered", 0.0f, 5, false, BouncyRef());
     const Entity child_trigger = add_child("ChildTrigger", 5.0f, 0, true);
+    static_cast<void>(add_child("ChildDull", 10.0f, 0, false));
     // Trigger と Plain に重ねた箱。
     const Entity in_trigger = test.AddBox("InTrigger", {60.0f, 0.0f, 0.0f});
     in_trigger.Get<Rigidbody>().use_gravity = false;
@@ -454,11 +490,30 @@ TEST_CASE("mesh collider: layers and triggers stay with each body")
     CHECK(has_collision_event);
     // Trigger は押し返さない。
     CHECK(IsNear(test.World(in_trigger), Vector3{60.0f, 0.0f, 0.0f}, 0.001f));
+
+    // 同じ形を共有する体と Collider に、箱を 2 m 落とす。当たる速さは約 6.3 m/s。
+    // 箱の跳ね返りは 0 なので、跳ねる相手では平均の 0.5 で約 3.1 m/s が返り、跳ねない相手では返らない。
+    const auto drop = [&](const std::string& name, float x) { return test.AddBox(name, {x, 3.0f, 0.0f}); };
+    const std::array<Entity, 4> dropped = {drop("OnLayered", 30.0f), drop("OnDull", 120.0f),
+                                           drop("OnChildLayered", 90.0f), drop("OnChildDull", 100.0f)};
+    std::array<float, 4> highest_speed_up{};
+    for (int step = 0; step < 60; ++step)
+    {
+        test.Step();
+        for (size_t index = 0; index < dropped.size(); ++index)
+        {
+            highest_speed_up[index] = std::max(highest_speed_up[index], test.GetVelocity(dropped[index]).linear.y);
+        }
+    }
+    CHECK(highest_speed_up[0] > 2.0f);
+    CHECK(highest_speed_up[1] < 0.5f);
+    CHECK(highest_speed_up[2] > 2.0f);
+    CHECK(highest_speed_up[3] < 0.5f);
 }
 
 TEST_CASE("mesh collider: a trigger and a mesh on one body")
 {
-    BuiltinMeshProvider provider;
+    MeshLibrary library;
     PhysicsLogCapture capture;
     PhysicsTestScene test;
     const Entity floor = AddMesh(test, "Floor", {0.0f, 0.0f, 0.0f}, "Plane");
@@ -468,7 +523,7 @@ TEST_CASE("mesh collider: a trigger and a mesh on one body")
     body.Add(rigidbody);
     const Entity child = test.CreateChild(body, "Child", {0.0f, 0.0f, 0.0f});
     MeshCollider collider;
-    collider.mesh = BuiltinMeshProvider::Ref("Plane");
+    collider.mesh = BuiltinRef("Plane");
     child.Add(collider);
 
     test.Step(5);
