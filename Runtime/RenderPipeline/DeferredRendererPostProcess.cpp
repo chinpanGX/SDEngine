@@ -5,7 +5,6 @@
 #include <array>
 
 #include "Core/Log.h"
-#include "Core/ResourceDirectory.h"
 #include "RenderPipeline/Debug/PostTaaDebugPasses.h"
 #include "RenderPipeline/Debug/PostTaaDebugSettings.h"
 #include "RenderPipeline/DeferredSurfaceCache.h"
@@ -17,6 +16,7 @@
 #include "RenderPipeline/PostProcess/Overrides/FilmGrain.h"
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
 #include "RenderPipeline/PostProcess/PostProcessViewState.h"
+#include "RenderPipeline/PostProcess/ProfileTextures.h"
 #include "RenderPipeline/UI/UiRenderer.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
@@ -24,11 +24,6 @@ namespace SDEngine::RenderPipeline
 {
     namespace
     {
-        // FilmGrainLookup の 0〜9 に対応する、同梱のノイズのファイル名（Runtime/Resources/PostProcess/FilmGrain/）。
-        constexpr std::array<const char*, 10> GRAIN_FILE_NAMES = {
-            "Thin1.png",   "Thin2.png",   "Medium1.png", "Medium2.png", "Medium3.png",
-            "Medium4.png", "Medium5.png", "Medium6.png", "Large01.png", "Large02.png"};
-
         // 引けなかったとき LoadTexture は白を返す。白を掛けると一様に変わるので、0（掛けない）にする。
         uint32_t LoadOptionalTexture(MaterialCache& materials, const AssetRef& reference, bool srgb)
         {
@@ -98,11 +93,10 @@ namespace SDEngine::RenderPipeline
             if (!state.grain_lookup_loaded[index])
             {
                 state.grain_lookup_loaded[index] = true;
-                const auto directory = GetResourceDirectory();
-                if (!directory.empty())
+                const std::filesystem::path path = GetFilmGrainTexturePath(grain.type.value);
+                if (!path.empty())
                 {
-                    state.grain_lookup_srv[index] = materials.LoadResourceTexture(
-                        directory / "PostProcess" / "FilmGrain" / GRAIN_FILE_NAMES[index]);
+                    state.grain_lookup_srv[index] = materials.LoadResourceTexture(path);
                 }
             }
             state.grain_index = state.grain_lookup_srv[index];

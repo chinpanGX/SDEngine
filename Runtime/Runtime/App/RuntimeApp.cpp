@@ -160,6 +160,10 @@ namespace SDEngine::App
             if (player != nullptr)
             {
                 player_assets.emplace((*scene)->asset_registry, *(*scene)->project_directory);
+                if ((*render)->scene_view)
+                {
+                    (*render)->scene_view->asset_loader.SetVolumeProfiles(&player_assets->GetVolumeProfiles(), {});
+                }
             }
             FrameContext context{.options = options,
                                  .scene = **scene,

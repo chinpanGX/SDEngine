@@ -103,6 +103,7 @@
     <ClCompile Include="AudioClipLibrary.cpp" />
     <ClCompile Include="PhysicsMaterialLibrary.cpp" />
     <ClCompile Include="ModelLibrary.cpp" />
+    <ClCompile Include="SceneAssetLoader.cpp" />
     <ClCompile Include="LatencyMeasurement.cpp" />
     <ClCompile Include="ColliderGizmoExtract.cpp" />
     <ClCompile Include="ParticleExtract.cpp" />
@@ -130,6 +131,7 @@
     <ClCompile Include="App\PersistentData.cpp" />
     <ClCompile Include="App\SceneSwitchHistory.cpp" />
     <ClCompile Include="App\PlayerAssets.cpp" />
+    <ClCompile Include="App\ScenePreloadRecord.cpp" />
     <ClCompile Include="App\SceneDocumentPatch.cpp" />
     <ClCompile Include="App\MaterialEdits.cpp" />
     <ClCompile Include="App\PlayerInput.cpp" />
@@ -164,6 +166,7 @@
     <ClInclude Include="App\PersistentData.h" />
     <ClInclude Include="App\SceneSwitchHistory.h" />
     <ClInclude Include="App\PlayerAssets.h" />
+    <ClInclude Include="App\ScenePreloadRecord.h" />
     <ClInclude Include="App\SceneDocumentPatch.h" />
     <ClInclude Include="App\MaterialEdits.h" />
     <ClInclude Include="App\PlayerInput.h" />
@@ -192,6 +195,7 @@
     <ClInclude Include="TestScenes\TestSceneCommon.h" />
     <ClInclude Include="VolumeInputBuilder.h" />
     <ClInclude Include="VolumeProfileFiles.h" />
+    <ClInclude Include="SceneAssetLoader.h" />
     <ClInclude Include="AnimationLibrary.h" />
     <ClInclude Include="AudioClipLibrary.h" />
     <ClInclude Include="PhysicsMaterialLibrary.h" />

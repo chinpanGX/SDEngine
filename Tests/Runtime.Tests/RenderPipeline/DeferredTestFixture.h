@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -394,6 +395,10 @@ namespace SDEngine::Tests
         {
             namespace Rhi = RenderHardwareInterface;
             REQUIRE(this->frames->BeginFrame().has_value());
+            if (this->on_frame_begin)
+            {
+                this->on_frame_begin();
+            }
             if (this->ui != nullptr)
             {
                 // 字がそろうまで待つ（読み戻す絵に、字の欠けを残さないため）。
@@ -869,6 +874,22 @@ namespace SDEngine::Tests
         std::unique_ptr<RenderPipeline::MaterialCache> materials;
 
       public:
+        // 裏で読む入口を、この土台の表につなぐための口。
+        [[nodiscard]] RenderPipeline::TextureUploader& GetTextureUploader() noexcept
+        {
+            return *this->textures;
+        }
+        [[nodiscard]] RenderPipeline::ModelUploader& GetModelUploader() noexcept
+        {
+            return *this->models;
+        }
+        [[nodiscard]] RenderPipeline::MaterialCache& GetMaterialCache() noexcept
+        {
+            return *this->materials;
+        }
+        // Render が、フレームを始めた直後に呼ぶ（転送を、描画の記録と同じフレームに入れるため）。
+        std::function<void()> on_frame_begin;
+
         // 粒の材質。materials と registry を使うので、そのあとに宣言して先に壊す。
         std::unique_ptr<RenderPipeline::ParticleMaterialCache> particle_materials;
         // false なら、メインのビューの RenderView::particle_materials を nullptr にする。

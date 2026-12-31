@@ -18,6 +18,14 @@
 
 namespace SDEngine::TestScenes
 {
+    void EcsSceneRun::UpdateScenePreload()
+    {
+        if (this->asset_loader && this->asset_loader->IsActive())
+        {
+            this->asset_loader->Update();
+        }
+    }
+
     Result<void> EcsSceneRun::CreateRenderer()
     {
         constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -112,6 +120,11 @@ namespace SDEngine::TestScenes
         this->material_cache = std::move(*created_material_cache);
         this->particle_materials = std::make_unique<RenderPipeline::ParticleMaterialCache>(
             *this->material_cache, this->registry, this->project_root);
+        this->asset_loader.emplace(this->registry, this->project_root, *this->library, *this->textures,
+                                   *this->uploader);
+        this->asset_loader->SetMaterials(this->material_cache.get(), this->particle_materials.get());
+        this->asset_loader->SetUiContent(&*this->ui_content);
+        this->scene_manager.SetAssetPreloader(&*this->asset_loader);
         // エディタ用の表示の選択マスクと ID バッファは、EditorMeshRenderer が描く（Editor Overlay のときだけ）。
         if (this->request.editor_overlay || this->options.always_editor_overlay)
         {

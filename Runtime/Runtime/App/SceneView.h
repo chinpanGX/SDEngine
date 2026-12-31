@@ -26,6 +26,7 @@
 #include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/ModelLibrary.h"
+#include "Runtime/SceneAssetLoader.h"
 
 namespace SDEngine::App
 {
@@ -37,8 +38,8 @@ namespace SDEngine::App
                   SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
                   SDEngine::RenderHardwareInterface::FrameResources& frames,
                   const SDEngine::Asset::AssetRegistry& registry, std::filesystem::path project_root)
-            : textures(device, heap, frames), uploader(device, heap, frames, textures),
-              library(registry, std::move(project_root))
+            : textures(device, heap, frames), uploader(device, heap, frames, textures), library(registry, project_root),
+              asset_loader(registry, std::move(project_root), library, textures, uploader)
         {
         }
 
@@ -49,6 +50,8 @@ namespace SDEngine::App
         std::unique_ptr<SDEngine::RenderPipeline::MaterialCache> materials;
         // 粒用の材質の表。画像を materials から引くので、すぐ後ろに宣言して、先に壊す。
         std::unique_ptr<SDEngine::RenderPipeline::ParticleMaterialCache> particle_materials;
+        // 裏で読むシーンのアセット。2 つの材質の表を指すので、そのあとに宣言して、先に壊す。
+        SDEngine::SceneAssetLoader asset_loader;
         std::unique_ptr<SDEngine::RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<SDEngine::RenderGraph::TransientResourcePool> graph_pool;
         // Game View のグラフの一時リソース。Scene View とパスの並びが違うので、プールを分ける

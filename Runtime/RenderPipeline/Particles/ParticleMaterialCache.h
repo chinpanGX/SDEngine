@@ -3,20 +3,26 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include <nlohmann/json_fwd.hpp>
 
 #include "Asset/AssetGuid.h"
 #include "Asset/AssetRegistry.h"
 #include "Core/Reflection/ValueTypes.h"
+#include "Core/Result.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/Particles/ParticleMaterial.h"
 
 namespace SDEngine::RenderPipeline
 {
+    // 粒用の材質が使う画像の一覧。無参照は入れない。どのスレッドからも呼べる。
+    [[nodiscard]] std::vector<MaterialTextureUse> ListTextures(const ParticleMaterialDesc& desc);
+
     // `{guid, fileID}` で引く、粒用の材質（Particles/Unlit の .mat と、既定の粒の材質）の表。
     // 粒用でない材質（Lit の .mat、Lit の既定の材質）、GUID の表に無いもの、読めないものは、警告を参照ごとに最初の
     // 1 回だけログに書き、nullptr を返す（描かない）。覚えたあとの引きはヒープを確保しない（毎フレーム呼ぶ）。
@@ -53,6 +59,13 @@ namespace SDEngine::RenderPipeline
         // 同じ GUID の次の SetDocument か Clear で消える。
         void SetOtherShader(const Asset::AssetGuid& guid);
 
+        // ここから下は、ほかのスレッドで読んだ材質を受け取る入口。意味は MaterialCache の同じ名前の関数と同じ。
+        [[nodiscard]] bool HasDocument(const Asset::AssetGuid& guid) const;
+        [[nodiscard]] const ParticleMaterialDesc* FindEditedDesc(const Asset::AssetGuid& guid) const;
+        // 失敗の値は、警告に出す文。Find が引いたときにだけ出す（メッシュ用の .mat は、粒用としては読めないため）。
+        void AddDocument(const Asset::AssetGuid& guid, Result<ParticleMaterialDesc, std::string> desc);
+        [[nodiscard]] uint32_t GetFileReadCount() const noexcept;
+
       private:
         // 控えのキー。エンジンの資源は全部が同じ GUID なので、fileID でも分ける。ほかの GUID では、file_id は 0。
         struct Key
@@ -82,5 +95,9 @@ namespace SDEngine::RenderPipeline
         std::unordered_map<Asset::AssetGuid, ParticleMaterialDesc, Asset::AssetGuidHash> edits;
         // 保存していない編集で、Particles/Unlit でなくなった GUID。
         std::unordered_set<Asset::AssetGuid, Asset::AssetGuidHash> other_shaders;
+        // AddDocument で受け取った内容。ファイルの代わりに使う。
+        std::unordered_map<Asset::AssetGuid, Result<ParticleMaterialDesc, std::string>, Asset::AssetGuidHash>
+            received_documents;
+        uint32_t file_read_count = 0;
     };
 }

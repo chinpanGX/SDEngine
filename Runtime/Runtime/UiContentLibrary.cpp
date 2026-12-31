@@ -28,6 +28,14 @@ namespace SDEngine
         return this->text_cache->MeasureHeight(entity, text, width, *this->fonts);
     }
 
+    void UiContentLibrary::SetImageSize(const AssetRef& sprite, std::optional<Vector2> size)
+    {
+        if (!(sprite == AssetRef{}))
+        {
+            this->image_sizes.try_emplace(sprite, size);
+        }
+    }
+
     std::optional<Vector2> UiContentLibrary::GetImageSize(const AssetRef& sprite)
     {
         if (sprite == AssetRef{})

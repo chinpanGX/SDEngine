@@ -312,6 +312,7 @@ namespace SDEngine::TestScenes
         {
             this->textures->Collect();
             this->uploader->Collect();
+            this->UpdateScenePreload();
             if (const auto uploaded = this->library->UploadPending(*this->uploader); !uploaded)
             {
                 return std::unexpected(uploaded.error());

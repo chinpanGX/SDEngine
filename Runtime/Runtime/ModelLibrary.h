@@ -16,6 +16,7 @@
 #include "Asset/Vrm/MToonMaterialDesc.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
+#include "RenderPipeline/ModelUploadJob.h"
 #include "RenderPipeline/ModelUploader.h"
 
 namespace SDEngine
@@ -33,6 +34,30 @@ namespace SDEngine
         uint32_t model = 0;
         uint32_t material = 0;
     };
+
+    // ファイルから読んだモデル 1 つ。GPU に載せる前の物。
+    struct LoadedModel
+    {
+        std::string path;
+        Asset::ModelData data;
+        // .meta の subAssets の、type が Mesh と Material の行の fileID。書いてある順。
+        std::vector<int64_t> mesh_file_ids;
+        std::vector<int64_t> material_file_ids;
+        // .vrm の MToon マテリアル（materials と同じ並び）。.vrm 以外は空。
+        std::vector<Asset::MToonMaterialDesc> mtoon_materials;
+        // 読み込み直後の mtoon_materials の写し（上書きを外すときの、元のテクスチャの番号）。
+        std::vector<Asset::MToonMaterialDesc> original_mtoon_materials;
+        // テクスチャの上書きで足した画像の、GUID から ModelData::textures の番号。
+        std::unordered_map<std::string, int32_t> override_textures;
+        // 上書きの警告。受け取ったときに、メインスレッドがログに出す。
+        std::vector<std::string> warnings;
+    };
+
+    // path（project_root からの相対）のモデルを読む。.meta と、VRM のテクスチャの上書きも読む。
+    // どのスレッドからも呼べる。registry は、呼んでいるあいだ書き換えないこと。失敗の値は、警告の文。
+    [[nodiscard]] Result<LoadedModel, std::string> ReadModelFile(const Asset::AssetRegistry& registry,
+                                                                 const std::filesystem::path& project_root,
+                                                                 const std::string& path);
 
     // `{guid, fileID}` のアセットの参照から、読み込んだモデルの中のメッシュとマテリアルを引く。
     // AssetCache ができるまでの、Runtime.exe の中の直接の読み込み（できたら AssetCache
@@ -89,20 +114,21 @@ namespace SDEngine
         // 載せたモデルか。
         [[nodiscard]] bool IsUploaded(uint32_t model) const;
 
+        // 読んだか、読もうとしたパスか。読めなかったパスも真。
+        [[nodiscard]] bool IsKnown(std::string_view path) const;
+        // ほかのスレッドで読んで載せたモデルを受け取る。知っているパスなら何も受け取らず、引数を動かさずに偽
+        // （呼ぶ側が gpu を ModelUploader::Release に渡す）。
+        // loaded が失敗なら、その文を警告に出し、gpu は見ない。
+        // gpu が失敗なら、そのモデルを載せないままにする。message が空でなければエラーに出し、続けて
+        // 「<パス> を GPU に載せられない: 0x<code>」を出す。
+        [[nodiscard]] bool AddLoaded(const std::string& path, Result<LoadedModel, std::string>&& loaded,
+                                     Result<RenderPipeline::GpuModel, RenderPipeline::TextureDecodeError>&& gpu);
+        // このクラスが自分でモデルのファイルを読んだ回数。失敗も数える。AddLoaded で受け取った分は数えない。
+        [[nodiscard]] uint32_t GetFileReadCount() const noexcept;
+
       private:
-        struct Model
+        struct Model : LoadedModel
         {
-            std::string path;
-            Asset::ModelData data;
-            // .meta の subAssets の、type が Mesh と Material の行の fileID。書いてある順。
-            std::vector<int64_t> mesh_file_ids;
-            std::vector<int64_t> material_file_ids;
-            // .vrm の MToon マテリアル（materials と同じ並び）。.vrm 以外は空。
-            std::vector<Asset::MToonMaterialDesc> mtoon_materials;
-            // 読み込み直後の mtoon_materials の写し（上書きを外すときの、元のテクスチャの番号）。
-            std::vector<Asset::MToonMaterialDesc> original_mtoon_materials;
-            // テクスチャの上書きで足した画像の、GUID から ModelData::textures の番号。
-            std::unordered_map<std::string, int32_t> override_textures;
             bool uploaded = false;
             bool upload_failed = false;
             // テクスチャの上書きで中身が変わった。載せていれば、次の UploadPending で載せ直す。
@@ -142,6 +168,8 @@ namespace SDEngine
         // path のモデルを読んで、モデルの番号を返す。読めなかったときは警告を書いて
         // std::nullopt（読めなかったことも覚える）。
         [[nodiscard]] std::optional<uint32_t> LoadModel(const std::string& path);
+        // 読んだ結果を表に入れ、警告を出す。失敗なら、読めなかったことを覚えて std::nullopt。
+        [[nodiscard]] std::optional<uint32_t> Store(const std::string& path, Result<LoadedModel, std::string>&& loaded);
         // 内蔵アセット（BuiltinAssets）を 1 つのモデルとして持つ。最初に引いたときに作る。
         [[nodiscard]] uint32_t LoadBuiltinModel();
         // マテリアルのテクスチャの項目（key）を、guid のテクスチャのファイルに差し替える。guid
@@ -158,5 +186,6 @@ namespace SDEngine
         std::optional<uint32_t> builtin_model;
         std::unordered_map<Key, Resolved, KeyHash> resolved;
         std::unordered_map<Key, bool, KeyHash> material_files;
+        uint32_t file_read_count = 0;
     };
 }

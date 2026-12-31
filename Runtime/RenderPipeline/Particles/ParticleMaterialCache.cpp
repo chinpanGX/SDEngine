@@ -14,6 +14,18 @@ namespace SDEngine::RenderPipeline
     namespace
     {
         constexpr std::string_view LOG_CATEGORY = "Render";
+        // BuildGpu と ListTextures が同じ値を使う。
+        constexpr bool BASE_MAP_IS_SRGB = true;
+    }
+
+    std::vector<MaterialTextureUse> ListTextures(const ParticleMaterialDesc& desc)
+    {
+        std::vector<MaterialTextureUse> uses;
+        if (desc.base_map.guid != Guid{})
+        {
+            uses.push_back({.reference = desc.base_map, .is_srgb = BASE_MAP_IS_SRGB});
+        }
+        return uses;
     }
 
     ParticleMaterialCache::ParticleMaterialCache(MaterialCache& materials_, const Asset::AssetRegistry& registry_,
@@ -27,6 +39,30 @@ namespace SDEngine::RenderPipeline
         this->materials.clear();
         this->edits.clear();
         this->other_shaders.clear();
+        this->received_documents.clear();
+    }
+
+    bool ParticleMaterialCache::HasDocument(const Asset::AssetGuid& guid) const
+    {
+        return this->materials.contains(Key{.guid = guid}) || this->edits.contains(guid) ||
+               this->other_shaders.contains(guid) || this->received_documents.contains(guid);
+    }
+
+    const ParticleMaterialDesc* ParticleMaterialCache::FindEditedDesc(const Asset::AssetGuid& guid) const
+    {
+        const auto edited = this->edits.find(guid);
+        return edited == this->edits.end() ? nullptr : &edited->second;
+    }
+
+    void ParticleMaterialCache::AddDocument(const Asset::AssetGuid& guid,
+                                            Result<ParticleMaterialDesc, std::string> desc)
+    {
+        this->received_documents.try_emplace(guid, std::move(desc));
+    }
+
+    uint32_t ParticleMaterialCache::GetFileReadCount() const noexcept
+    {
+        return this->file_read_count;
     }
 
     std::optional<ParticleMaterialDesc> ParticleMaterialCache::ResolveDesc(const Asset::AssetGuid& guid, bool warn)
@@ -44,6 +80,18 @@ namespace SDEngine::RenderPipeline
             }
             return std::nullopt;
         }
+        if (const auto received = this->received_documents.find(guid); received != this->received_documents.end())
+        {
+            if (!received->second)
+            {
+                if (warn)
+                {
+                    LogWarning(LOG_CATEGORY, received->second.error());
+                }
+                return std::nullopt;
+            }
+            return *received->second;
+        }
         const auto path = this->registry.FindPath(guid);
         if (!path)
         {
@@ -54,6 +102,7 @@ namespace SDEngine::RenderPipeline
             }
             return std::nullopt;
         }
+        ++this->file_read_count;
         const auto desc = Asset::LoadParticleMaterialFile(
             this->project_root / std::filesystem::path(std::u8string(path->begin(), path->end())));
         if (!desc)
@@ -73,7 +122,7 @@ namespace SDEngine::RenderPipeline
         return ParticleMaterialGpu{.blend_mode = desc.blend_mode,
                                    .base_color = desc.base_color,
                                    .emission_color = desc.emission_color,
-                                   .base_texture = this->textures.LoadTexture(desc.base_map, true)};
+                                   .base_texture = this->textures.LoadTexture(desc.base_map, BASE_MAP_IS_SRGB)};
     }
 
     const ParticleMaterialGpu* ParticleMaterialCache::Find(const AssetRef& reference)

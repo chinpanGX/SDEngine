@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -28,6 +29,7 @@
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Runtime/SceneAssetLoader.h"
 #include "Scene/Camera.h"
 #include "Scene/Light.h"
 #include "Scene/MeshFilter.h"
@@ -83,6 +85,8 @@ namespace
         float sun_degrees = 10.0f;
         // 1 フレームごとに太陽を下げる角度（度）。
         float sun_degrees_per_frame = 0.0f;
+        // 球の材質の GUID。空なら、SharedSetup で決まる材質。
+        std::string_view sphere_material;
     };
 
     struct Case
@@ -146,7 +150,10 @@ namespace
 
         add_mesh("Cube", {0.0f, -0.1f, 0.0f}, {6.0f, 0.2f, 6.0f}, white);
         add_mesh("Cube", {0.0f, 1.5f, 2.0f}, {6.0f, 3.0f, 0.2f}, white);
-        add_mesh("Sphere", {0.0f, 0.5f, 0.0f}, {1.0f, 1.0f, 1.0f}, shared.has_metal_sphere ? metal : white);
+        add_mesh("Sphere", {0.0f, 0.5f, 0.0f}, {1.0f, 1.0f, 1.0f},
+                 !values.sphere_material.empty() ? MaterialOf(values.sphere_material)
+                 : shared.has_metal_sphere       ? metal
+                                                 : white);
 
         Scene::Entity lamp = *scene.CreateEntity(TestGuid(605));
         lamp.Add(Scene::Transform{.local_position = {-1.5f, 2.0f, -1.0f}});
@@ -221,12 +228,16 @@ namespace
         Switched,
         // A を描き、履歴を捨てずに、B の 1 フレーム目（対照）。
         Control,
+        // A を描き、B を裏で読み、履歴を捨て、B の 1 フレーム目。
+        Async,
     };
 
     struct RunResult
     {
         DeferredFrame frame;
         uint64_t debug_messages = 0;
+        // 描画の材質の表が、メインスレッドでファイルを読んだ回数。
+        uint32_t material_reads = 0;
     };
 
     // DXR 1.1 が要るのに無いときは、nullopt を返す。
@@ -272,7 +283,15 @@ namespace
                 return gpu.Render(scene);
             };
 
+            // 裏で読む入口は、描画の表に渡す。転送は、描画と同じフレームに入れる。
+            SceneAssetLoader loader(registry, root, models, gpu.GetTextureUploader(), gpu.GetModelUploader());
+            loader.SetMaterials(&gpu.GetMaterialCache(), gpu.particle_materials.get());
+            gpu.on_frame_begin = [&loader]() { (void)loader.Update(); };
             SceneSwitchFixture fixture(true);
+            if (kind == RunKind::Async)
+            {
+                fixture.manager.SetAssetPreloader(&loader);
+            }
             fixture.AddScene("A", MakeYaml(shared, test_case.a));
             fixture.AddScene("B", MakeYaml(shared, test_case.b));
             if (kind == RunKind::Fresh)
@@ -284,7 +303,7 @@ namespace
                 fixture.Start("A");
                 uint32_t frame = 0;
                 constexpr size_t SIMULATION = static_cast<size_t>(FrameTiming::Simulation);
-                fixture.on_stage[SIMULATION] = [&frame, &test_case](Scene::SystemContext& context) {
+                fixture.on_stage[SIMULATION] = [&frame, &test_case, kind](Scene::SystemContext& context) {
                     if (frame >= FRAMES_BEFORE_SWITCH)
                     {
                         return;
@@ -296,7 +315,14 @@ namespace
                     }
                     if (++frame == FRAMES_BEFORE_SWITCH)
                     {
-                        context.scene_manager->LoadScene("B");
+                        if (kind == RunKind::Async)
+                        {
+                            (void)context.scene_manager->LoadSceneAsync("B");
+                        }
+                        else
+                        {
+                            context.scene_manager->LoadScene("B");
+                        }
                     }
                 };
                 for (uint32_t index = 0; index < FRAMES_BEFORE_SWITCH; ++index)
@@ -304,17 +330,38 @@ namespace
                     fixture.RunFrame();
                     (void)render();
                 }
-                if (kind == RunKind::Switched)
+                if (kind == RunKind::Async)
+                {
+                    // 読み終わるまで A を描き続ける。固定の時間は待たない。
+                    constexpr uint32_t FRAME_LIMIT = 200000;
+                    for (uint32_t index = 0; index < FRAME_LIMIT; ++index)
+                    {
+                        fixture.RunFrame();
+                        if (fixture.manager.GetActiveScene().name == "B")
+                        {
+                            break;
+                        }
+                        (void)render();
+                        std::this_thread::yield();
+                    }
+                }
+                if (kind != RunKind::Control)
                 {
                     gpu.DiscardHistory();
                 }
             }
-            fixture.RunFrame();
+            if (kind != RunKind::Async)
+            {
+                fixture.RunFrame();
+            }
             REQUIRE(fixture.manager.GetActiveScene().name == "B");
             result.emplace();
             result->frame = render();
             result->debug_messages = gpu.GetDebugMessageCount();
+            result->material_reads = gpu.GetMaterialCache().GetFileReadCount();
             gpu.view_state = nullptr;
+            gpu.on_frame_begin = {};
+            fixture.manager.SetAssetPreloader(nullptr);
         }
         extract.models = nullptr;
         extract.scene = {};
@@ -555,6 +602,24 @@ TEST_CASE("scene switch: the first image matches a fresh start")
         test_case.a.sun_degrees_per_frame = 1.0f;
         CheckCase(test_case, true);
     }
+}
+
+TEST_CASE("scene asset loader: the image matches a plain LoadScene")
+{
+    // TAA なし、固定の露出。B だけが、画像を持つ材質を使う。
+    Case test_case;
+    test_case.b.sphere_material = "7b02000000000000000000000000000e";
+    const auto plain = RunCase(test_case, RunKind::Switched);
+    const auto loaded = RunCase(test_case, RunKind::Async);
+    REQUIRE(plain.has_value());
+    REQUIRE(loaded.has_value());
+    CHECK(MeanOf(plain->frame.scene_color) > 0.0);
+    const ImageDifference difference = Compare(loaded->frame.output, plain->frame.output);
+    CHECK(difference.max == 0.0);
+    // 裏で読んだ回は、B の材質と画像を、メインスレッドで読まない。
+    CHECK(loaded->material_reads < plain->material_reads);
+    CHECK(plain->debug_messages == 0);
+    CHECK(loaded->debug_messages == 0);
 }
 
 TEST_CASE("scene switch: the first skinned frame has no old vertices")

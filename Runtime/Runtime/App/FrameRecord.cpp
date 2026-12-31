@@ -14,6 +14,7 @@
 #include "Runtime/App/FrameContent.h"
 #include "Runtime/App/FrameLoop.h"
 #include "Runtime/App/FrameSetup.h"
+#include "Runtime/App/ScenePreloadRecord.h"
 #include "Runtime/App/SceneSwitchHistory.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "RenderPipeline/UI/UiRenderer.h"
@@ -255,6 +256,10 @@ namespace SDEngine::App
         {
             LogInfo(std::format("シーンを切り替えたので、描画の履歴を捨てた: {}",
                                 context.scene.scene_manager.GetActiveScene().path));
+        }
+        if (const auto code = UpdateScenePreload(context, back_buffer))
+        {
+            return code;
         }
         if (view_tools.picking && render.scene_view)
         {

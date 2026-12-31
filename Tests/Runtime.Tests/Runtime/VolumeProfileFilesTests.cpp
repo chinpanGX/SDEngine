@@ -13,11 +13,13 @@
 #include "Asset/AssetRegistry.h"
 #include "Common/TemporaryDirectory.h"
 #include "Common/TestData.h"
+#include "Core/Log.h"
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/Messages.h"
 #include "EditorLink/Sync/SyncReceiver.h"
 #include "RenderPipeline/PostProcess/Overrides/Bloom.h"
 #include "RenderPipeline/Volume/VolumeComponent.h"
+#include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "Runtime/VolumeProfileFiles.h"
 #include "Scene/PlayController.h"
 #include "Scene/SceneHolder.h"
@@ -198,4 +200,71 @@ TEST_CASE("volume profile files: a profile added after the scan is found")
     CHECK(profiles.resolve(GUID_BLOOM) == nullptr);
     REQUIRE(project.registry.Rescan());
     CHECK(BloomIntensity(profiles.resolve(GUID_BLOOM)) == doctest::Approx(1.5f));
+}
+
+namespace
+{
+    constexpr std::string_view PROFILE_PATH = "Assets/Settings/player_bloom.volumeprofile";
+
+    [[nodiscard]] SDEngine::RenderPipeline::VolumeProfile ParseBloom(std::string_view intensity)
+    {
+        auto parsed = SDEngine::RenderPipeline::ParseVolumeProfile(BloomYamlWithIntensity(intensity));
+        REQUIRE(parsed.has_value());
+        return std::move(*parsed);
+    }
+}
+
+TEST_CASE("volume profile files: a received profile is not read from the file")
+{
+    ProfileProject project;
+    project.WriteBloom();
+    project.Scan();
+    SDEngine::VolumeProfileFiles files(project.registry, project.directory.GetPath(), "テスト: ");
+    CHECK(files.FindLoaded(PROFILE_PATH) == nullptr);
+
+    files.AddLoaded(PROFILE_PATH, ParseBloom("3"));
+    const auto* first = files.Find(PROFILE_PATH);
+    CHECK(BloomIntensity(first) == doctest::Approx(3.0f));
+    CHECK(files.FindLoaded(PROFILE_PATH) == first);
+    CHECK(files.GetFileReadCount() == 0);
+
+    // 覚えた物は上書きしない。前に返したポインタを壊さないため。
+    files.AddLoaded(PROFILE_PATH, ParseBloom("5"));
+    CHECK(files.Find(PROFILE_PATH) == first);
+    CHECK(BloomIntensity(first) == doctest::Approx(3.0f));
+    CHECK(files.GetFileReadCount() == 0);
+
+    // 再生し直すと、受け取った物も捨てて、ファイルから読む。
+    SDEngine::Scene::PlayController controller;
+    for (const PlayState state : {PlayState::Playing, PlayState::Stopped, PlayState::Playing})
+    {
+        controller.SetState(state);
+        files.BeginFrame(controller.BeginFrame());
+    }
+    CHECK(BloomIntensity(files.Find(PROFILE_PATH)) == doctest::Approx(1.5f));
+    CHECK(files.GetFileReadCount() == 1);
+}
+
+TEST_CASE("volume profile files: a failed read is not repeated")
+{
+    ProfileProject project;
+    project.WriteBloom();
+    project.Scan();
+    SDEngine::VolumeProfileFiles files(project.registry, project.directory.GetPath(), "テスト: ");
+    uint32_t warnings = 0;
+    const SDEngine::LogSinkHandle sink = SDEngine::AddLogSink([&warnings](const SDEngine::LogEntry& entry) {
+        if (entry.level == SDEngine::LogLevel::Warning &&
+            entry.message.find("Volume Profile を読めない") != std::string::npos)
+        {
+            ++warnings;
+        }
+    });
+
+    files.AddLoaded(PROFILE_PATH, std::nullopt);
+    CHECK(files.Find(PROFILE_PATH) == nullptr);
+    CHECK(files.Find(PROFILE_PATH) == nullptr);
+    SDEngine::RemoveLogSink(sink);
+
+    CHECK(warnings == 1);
+    CHECK(files.GetFileReadCount() == 0);
 }

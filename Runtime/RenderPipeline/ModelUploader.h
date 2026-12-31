@@ -109,6 +109,9 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] uint32_t GetTemporaryUploadCount() const noexcept;
 
       private:
+        // 資源を 1 つずつ送るために、CreateBuffer と ReleaseBuffer を使う。
+        friend class ModelUploadJob;
+
         struct PendingBuffer
         {
             std::unique_ptr<RenderHardwareInterface::Buffer> buffer;

@@ -76,6 +76,10 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] Result<GpuTexture> Upload(const Asset::TextureImage& image,
                                                 UploadMethod method = UploadMethod::Auto);
 
+        // Upload が使う置き場の大きさ（段ごとの行の幅と位置のそろえを含む）を、送る前に返す。
+        // Upload が断る画像（大きさが 0、段が無い）は 0。
+        [[nodiscard]] uint64_t GetStagingBytes(const Asset::TextureImage& image) const;
+
         // texture を、今のフレームの GPU の完了まで待つ列に入れる。解放は Collect。
         void Release(GpuTexture&& texture);
 

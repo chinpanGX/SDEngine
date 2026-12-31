@@ -5,9 +5,11 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -22,6 +24,23 @@
 
 namespace SDEngine::RenderPipeline
 {
+    // 材質が使う画像 1 枚と、その読み方。
+    struct MaterialTextureUse
+    {
+        AssetRef reference;
+        bool is_srgb = false;
+    };
+
+    // GPU に載せ終えた画像と、Color Lookup の検査に使う情報。
+    struct UploadedTexture
+    {
+        GpuTexture texture;
+        LookupTextureInfo info;
+    };
+
+    // 材質が使う画像の一覧。無参照は入れない。どのスレッドからも呼べる。
+    [[nodiscard]] std::vector<MaterialTextureUse> ListTextures(const Asset::LitMaterialDesc& desc);
+
     // `{guid, fileID}` で引く Lit マテリアル（.mat）の表。初めて引いたときに、AssetRegistryで
     // パスを引き、Asset::LoadMaterialFile で読み、テクスチャを GPU に載せて作る。引けなかった参照は、警告を最初の 1
     // 回だけ ログに書き、nullptr を返す（描かない）。覚えたあとの引きはヒープを確保しない（毎フレーム呼ぶ）。
@@ -72,6 +91,24 @@ namespace SDEngine::RenderPipeline
         // exe に同梱したファイル（Film Grain のノイズなど）を、パスで引く。読めなければ 0（掛けない印。警告は 1 回）。
         [[nodiscard]] uint32_t LoadResourceTexture(const std::filesystem::path& path);
 
+        // ここから下は、ほかのスレッドで読んだ物を受け取る入口。受け取った物は、ファイルを読まずに使う。
+        // 失敗の値は、警告に出す文。
+        // LoadTexture が読んだか、AddTexture で受け取った画像か。読めなかった画像と、無参照も真。
+        [[nodiscard]] bool HasTexture(const AssetRef& reference, bool srgb) const;
+        // 読もうとした材質か、編集があるか、AddDocument で受け取った材質か。
+        [[nodiscard]] bool HasDocument(const Asset::AssetGuid& guid) const;
+        // 保存していない編集があれば、編集後の内容。無ければ nullptr。次の編集か Clear までだけ使える。
+        // ファイルを読まない。
+        [[nodiscard]] const Asset::LitMaterialDesc* FindEditedDesc(const Asset::AssetGuid& guid) const;
+        // すでにある画像なら、受け取った物を Release に渡す。失敗なら、読めなかったことを覚えて警告を 1 回出す。
+        void AddTexture(const AssetRef& reference, bool srgb, Result<UploadedTexture, std::string> texture);
+        void AddResourceTexture(const std::filesystem::path& path, Result<UploadedTexture, std::string> texture);
+        // 控えるだけで、GPU 側は次の Find が作る（フレームの記録の外から呼べるようにするため）。
+        // 編集があれば、Find は編集を先に使う。失敗の控えは、Find が引いたときに警告に出す。
+        void AddDocument(const Asset::AssetGuid& guid, Result<Asset::LitMaterialDesc, std::string> desc);
+        // この表が自分でファイル（.mat と画像）を読んだ回数。失敗も数える。受け取った物は数えない。
+        [[nodiscard]] uint32_t GetFileReadCount() const noexcept;
+
       private:
         MaterialCache(TextureUploader& uploader, const Asset::AssetRegistry& registry,
                       std::filesystem::path project_root);
@@ -111,5 +148,9 @@ namespace SDEngine::RenderPipeline
         std::unordered_map<Asset::AssetGuid, Asset::LitMaterialDesc, Asset::AssetGuidHash> edits;
         // 保存していない編集で、Lit でなくなった GUID。
         std::unordered_set<Asset::AssetGuid, Asset::AssetGuidHash> other_shaders;
+        // AddDocument で受け取った内容。ファイルの代わりに使う。
+        std::unordered_map<Asset::AssetGuid, Result<Asset::LitMaterialDesc, std::string>, Asset::AssetGuidHash>
+            received_documents;
+        uint32_t file_read_count = 0;
     };
 }

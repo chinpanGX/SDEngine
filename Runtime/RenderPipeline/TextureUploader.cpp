@@ -163,6 +163,32 @@ namespace SDEngine::RenderPipeline
         return result;
     }
 
+    uint64_t TextureUploader::GetStagingBytes(const Asset::TextureImage& image) const
+    {
+        // D3D12 の GetCopyableFootprints と同じ並べ方。テクスチャを作らずに求めるため、自分で数える。
+        // 形式は、どれも 1 画素 4 バイト。行の幅は 256 バイト、段の先頭は 512 バイトにそろえる。
+        constexpr uint64_t ROW_PITCH_ALIGNMENT = 256;
+        constexpr uint64_t BYTES_PER_PIXEL = 4;
+        if (image.width == 0 || image.height == 0)
+        {
+            return 0;
+        }
+        uint64_t total_bytes = 0;
+        for (const Asset::TextureMip& mip : image.mips)
+        {
+            const uint64_t offset = (total_bytes + PLACEMENT_ALIGNMENT - 1) / PLACEMENT_ALIGNMENT * PLACEMENT_ALIGNMENT;
+            const uint64_t row_bytes = mip.width * BYTES_PER_PIXEL;
+            const uint64_t row_pitch =
+                (row_bytes + ROW_PITCH_ALIGNMENT - 1) / ROW_PITCH_ALIGNMENT * ROW_PITCH_ALIGNMENT;
+            if (mip.height == 0)
+            {
+                continue;
+            }
+            total_bytes = offset + row_pitch * (mip.height - 1) + row_bytes;
+        }
+        return total_bytes;
+    }
+
     void TextureUploader::Release(GpuTexture&& texture)
     {
         if (!texture.IsValid())

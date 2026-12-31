@@ -1,7 +1,9 @@
+#include <memory>
 #include <string>
 #include <string_view>
 
 #include "Core/FrameTiming.h"
+#include "Core/TaskVoid.h"
 #include "Scene/Animation/AnimatorControl.h"
 #include "Scene/Audio/AudioScene.h"
 #include "Scene/Audio/AudioSource.h"
@@ -12,6 +14,7 @@
 #include "Scene/Physics/RigidbodyControl.h"
 #include "Scene/PlayerPrefs.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneLoadOperation.h"
 #include "Scene/SceneManager.h"
 #include "Scene/System.h"
 #include "Scene/SystemRegistry.h"
@@ -95,14 +98,38 @@ namespace ScriptFixture
             {
                 return;
             }
-            context.scene.ForEach<SDEngine::Scene::EntityInfo>([&context, PREFIX](SDEngine::Scene::Entity entity) {
-                const std::string_view name = entity.Read<SDEngine::Scene::EntityInfo>().name;
-                if (name.starts_with(PREFIX))
-                {
-                    context.scene_manager->LoadScene(name.substr(PREFIX.size()));
-                }
-            });
+            constexpr std::string_view ASYNC_PREFIX = "FixtureLoadSceneAsync:";
+            context.scene.ForEach<SDEngine::Scene::EntityInfo>(
+                [this, &context, PREFIX, ASYNC_PREFIX](SDEngine::Scene::Entity entity) {
+                    const std::string_view name = entity.Read<SDEngine::Scene::EntityInfo>().name;
+                    if (name.starts_with(PREFIX))
+                    {
+                        context.scene_manager->LoadScene(name.substr(PREFIX.size()));
+                    }
+                    // 読み終わるまで何フレームもかかる。毎フレーム頼むと、その数だけ依頼が貯まる。
+                    if (name.starts_with(ASYNC_PREFIX) && !this->has_requested_async)
+                    {
+                        this->has_requested_async = true;
+                        this->async_operation = context.scene_manager->LoadSceneAsync(name.substr(ASYNC_PREFIX.size()));
+                        if (this->async_operation != nullptr)
+                        {
+                            CountLoadedScene(this->async_operation).Forget();
+                        }
+                    }
+                });
         }
+
+      private:
+        // スクリプトの DLL から、裏で読むシーンを待てることを、テストが確かめるため。
+        static SDEngine::TaskVoid CountLoadedScene(std::shared_ptr<SDEngine::Scene::SceneLoadOperation> operation)
+        {
+            constexpr std::string_view COUNTER = "FixtureSceneLoaded";
+            co_await SDEngine::Scene::SceneLoadOperation::Wait(operation);
+            SDEngine::Scene::PlayerPrefs::SetInt(COUNTER, SDEngine::Scene::PlayerPrefs::GetInt(COUNTER) + 1);
+        }
+
+        bool has_requested_async = false;
+        std::shared_ptr<SDEngine::Scene::SceneLoadOperation> async_operation;
     };
 
     // 前と後ろの両方を指定して、エンジンのシステムとテストの exe のシステムの間に入ることを確かめられるようにする。

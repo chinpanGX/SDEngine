@@ -321,6 +321,8 @@ namespace SDEngine::App
         render.scene_view->particle_materials = std::make_unique<RenderPipeline::ParticleMaterialCache>(
             *render.scene_view->materials, scene.asset_registry,
             scene.project_directory.value_or(std::filesystem::path()));
+        render.scene_view->asset_loader.SetMaterials(render.scene_view->materials.get(),
+                                                     render.scene_view->particle_materials.get());
         // 描画が始まる前に届いた Material の編集を、順番どおりに流す。
         for (const PendingMaterialEdit& edit : render.pending_material_edits)
         {

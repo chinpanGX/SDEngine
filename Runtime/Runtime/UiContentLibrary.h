@@ -35,6 +35,8 @@ namespace SDEngine
         [[nodiscard]] float GetTextHeight(const Guid& entity, const Scene::Text& text, float width) override;
         // 読めない画像も空で覚え、警告は 1 回だけ書く。空の参照と、GUID の表に無い参照は、覚えずに空を返す。
         [[nodiscard]] std::optional<Vector2> GetImageSize(const AssetRef& sprite) override;
+        // ほかのスレッドで分かった大きさを受け取る。空は、読めなかったこと。覚えている画像と、空の参照なら何もしない。
+        void SetImageSize(const AssetRef& sprite, std::optional<Vector2> size);
         // 覚えた大きさを消す。次の GetImageSize で読み直す。
         void ForgetImage(const Asset::AssetGuid& guid);
         // 画像のファイルを読んだ回数の合計。失敗も数える。
