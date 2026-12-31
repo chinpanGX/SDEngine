@@ -638,6 +638,9 @@ namespace SDEngine::Physics
                                                         this->impl->job_system.get());
         }
         this->impl->FinishCommands();
+        this->impl->contact_collector.MergeFaces(
+            *this->impl->physics_system,
+            this->impl->physics_system->GetPhysicsSettings().mContactNormalCosMaxDeltaRotation);
         this->impl->ReportStepErrors(errors);
         if (this->impl->contact_collector.HasDropped() && !this->impl->is_contact_drop_reported)
         {

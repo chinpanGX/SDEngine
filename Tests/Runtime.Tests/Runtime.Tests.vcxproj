@@ -494,6 +494,7 @@
     <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
     <ClCompile Include="Scene\Physics\ColliderShapeTests.cpp" />
+    <ClCompile Include="Scene\Physics\MeshColliderContactTests.cpp" />
     <ClCompile Include="Scene\Physics\MeshColliderTests.cpp" />
     <ClCompile Include="Scene\Physics\PhysicsEventsTests.cpp" />
     <ClCompile Include="Scene\Physics\PhysicsQueriesTests.cpp" />

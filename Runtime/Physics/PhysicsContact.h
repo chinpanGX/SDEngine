@@ -8,7 +8,8 @@
 
 namespace SDEngine::Physics
 {
-    // 1 つの刻みで触れていた、形の組 1 つ。a と b は世界が見つけた順で、決まった順ではない。
+    // 1 つの刻みで触れていた、形の組の、法線の近い面 1 組。向きの違う面に触れた形の組は、面の組の数だけある。
+    // a と b は世界が見つけた順で、決まった順ではない。
     struct ContactInfo
     {
         BodyId body_a;
@@ -17,6 +18,8 @@ namespace SDEngine::Physics
         uint32_t shape_a = 0;
         uint32_t shape_b = 0;
         bool is_trigger = false;
+        // どちらかの形が球か。球の点は、面の組ごとに 1 つ。
+        bool has_sphere = false;
         // 0〜4。Trigger では 0。
         uint32_t point_count = 0;
         // ワールドの位置。同じ添字が 1 つの接触点。a の面の上と、b の面の上。
