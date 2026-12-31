@@ -682,7 +682,7 @@ TEST_CASE("physics system: a trigger collider does not collide")
     const Entity box = test.AddBox("Box", {0.0f, 0.5f, 0.0f});
     test.Step(50);
     CHECK(test.World(box).y < -1.0f);
-    CHECK_FALSE(test.FindBody(floor).has_value());
+    CHECK(test.FindBody(floor).has_value());
 }
 
 TEST_CASE("physics system: stopping restores the transforms")

@@ -96,6 +96,7 @@
     <ClCompile Include="WindowTextInput.cpp" />
     <ClCompile Include="Reflection\DigestBytes.cpp" />
     <ClCompile Include="Reflection\FieldJson.cpp" />
+    <ClCompile Include="Reflection\TrackedBool.cpp" />
     <ClCompile Include="Reflection\SchemaWriter.cpp" />
     <ClCompile Include="Reflection\TypeInfo.cpp" />
     <ClCompile Include="Reflection\TypeRegistry.cpp" />
@@ -148,6 +149,7 @@
     <ClInclude Include="Reflection\ClassId.h" />
     <ClInclude Include="Reflection\DigestBytes.h" />
     <ClInclude Include="Reflection\FieldJson.h" />
+    <ClInclude Include="Reflection\TrackedBool.h" />
     <ClInclude Include="Reflection\FieldName.h" />
     <ClInclude Include="Reflection\Reflect.h" />
     <ClInclude Include="Reflection\SchemaWriter.h" />

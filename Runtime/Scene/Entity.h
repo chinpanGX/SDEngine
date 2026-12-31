@@ -42,6 +42,11 @@ namespace SDEngine::Scene
             Check(this->IsValid(), "無効な Entity にコンポーネントを追加した");
             Check(!this->Has<T>(), "Entity がすでに持っている型のコンポーネントを追加した");
             this->GetRegistry().emplace<T>(this->handle, std::move(value));
+            // 外して足した部品を、切って戻した部品と同じに見つけられるようにする。
+            if constexpr (requires(T& component) { component.enabled.MarkChanged(); })
+            {
+                this->GetRegistry().template get<T>(this->handle).enabled.MarkChanged();
+            }
             this->MarkChanged<T>();
         }
 
@@ -67,6 +72,8 @@ namespace SDEngine::Scene
         // エンティティだけ計算し直すため）。読むだけなら Read を使う。
         // 返す参照は、そのコンポーネントを削除するか、同じ型のコンポーネントを追加・削除するまで使える。
         // 取った参照を持ち続けて、digest を計算したあとに書き換えてはいけない（世代番号が進まず、digest がずれる）。
+        // 物理の部品（Rigidbody、Collider、EntityInfo）も同じ。取った参照を持ち続けて、物理の検索のあとに書いた値は、
+        // 次の刻みまで検索に効かない。読むだけなら Read を使う。Get は変更とみなすので、次の検索が階層を回り直す。
         template <typename T>
             requires Component<T> && (!std::same_as<T, EntityGuid>)
         [[nodiscard]] T& Get() const
@@ -105,11 +112,18 @@ namespace SDEngine::Scene
         // 世代番号を Scene の次の番号にする。
         void BumpRevision() const;
 
+        // Scene の物理用の番号を進める。
+        void BumpPhysicsRevision() const;
+
         template <typename T> void MarkChanged() const
         {
             if constexpr (DIGEST_TRACKED<T>)
             {
                 this->BumpRevision();
+            }
+            if constexpr (PHYSICS_TRACKED_COMPONENT<T>)
+            {
+                this->BumpPhysicsRevision();
             }
         }
 

@@ -59,7 +59,8 @@ namespace SDEngine::Physics
         }
     }
 
-    SurfaceContactListener::SurfaceContactListener(const SurfaceTable& surfaces) : surfaces(surfaces)
+    SurfaceContactListener::SurfaceContactListener(const SurfaceTable& surfaces, ContactCollector& contacts)
+        : surfaces(surfaces), contacts(contacts)
     {
     }
 
@@ -73,6 +74,7 @@ namespace SDEngine::Physics
                                                 const JPH::ContactManifold& manifold, JPH::ContactSettings& settings)
     {
         this->Apply(body_a, body_b, manifold, settings);
+        this->contacts.AddManifold(body_a, body_b, manifold);
     }
 
     void SurfaceContactListener::OnContactPersisted(const JPH::Body& body_a, const JPH::Body& body_b,
@@ -80,6 +82,7 @@ namespace SDEngine::Physics
                                                     JPH::ContactSettings& settings)
     {
         this->Apply(body_a, body_b, manifold, settings);
+        this->contacts.AddManifold(body_a, body_b, manifold);
     }
 
     void SurfaceContactListener::Apply(const JPH::Body& body_a, const JPH::Body& body_b,

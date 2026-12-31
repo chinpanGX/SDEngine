@@ -81,6 +81,11 @@ namespace SDEngine::Scene
         {
             this->scene_manager->BeginFrame(scene, advance);
         }
+        // 再生していないフレームでも、前のフレームの知らせを残さない。
+        if (PhysicsScene* physics = scene.GetPhysicsScene(); physics != nullptr)
+        {
+            physics->BeginFrame();
+        }
         const float delta_seconds = advance.is_step ? STEP_DELTA_SECONDS : raw_delta_seconds;
 
         const FrameTime time = this->game_clock.Advance(delta_seconds);
@@ -116,6 +121,8 @@ namespace SDEngine::Scene
 
         // Simulation より前の段のスクリプトも、このフレームの重力で粒を始められるようにする。
         scene.SetGravity(this->physics_settings.gravity);
+        // 再生中のフレームだけ、最初の刻みより前の物理の検索が、世界を作れるようにする。
+        scene.SetPlayPhysicsSettings(advance.run_play_only ? &this->physics_settings : nullptr);
         this->RunStage(FrameTiming::Initialization, context, advance.run_play_only);
         // 刻まないフレームでは、待っているタスクも再開しない（再生していないときに、物理の続きを動かさない）。
         for (uint32_t step = 0; step < step_count; ++step)
@@ -124,11 +131,19 @@ namespace SDEngine::Scene
             if (PhysicsScene* physics = scene.GetPhysicsScene(); physics != nullptr)
             {
                 physics->RestoreStepPoses();
+                physics->SetInFixedUpdate(true);
             }
             this->RunStage(FrameTiming::FixedUpdate, fixed_context, advance.run_play_only);
         }
+        // 世界は、刻みの途中でできることがあるので、引き直す。
+        if (PhysicsScene* physics = scene.GetPhysicsScene(); physics != nullptr)
+        {
+            physics->SetInFixedUpdate(false);
+        }
         this->RunStage(FrameTiming::Simulation, context, advance.run_play_only);
         this->RunStage(FrameTiming::Presentation, context, advance.run_play_only);
+        // Scene がこの SystemRunner より長く残っても、消えた設定を指さないようにする。
+        scene.SetPlayPhysicsSettings(nullptr);
     }
 
     void SystemRunner::SetSceneManager(SceneManager* manager) noexcept

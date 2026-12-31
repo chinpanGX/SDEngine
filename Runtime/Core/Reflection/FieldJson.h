@@ -11,6 +11,7 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include "Core/Assert.h"
+#include "Core/Reflection/TrackedBool.h"
 #include "Core/Reflection/TypeInfo.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
@@ -40,6 +41,12 @@ namespace SDEngine
     template <typename T> struct FieldTraits;
 
     template <> struct FieldTraits<bool>
+    {
+        static constexpr FieldType TYPE = FieldType::Bool;
+    };
+
+    // 型情報と JSON では、bool と同じに扱う。
+    template <> struct FieldTraits<TrackedBool>
     {
         static constexpr FieldType TYPE = FieldType::Bool;
     };
@@ -154,6 +161,7 @@ namespace SDEngine
     // 値の書き方は、GUID がハイフンなし小文字 32 桁、アセット参照が {"guid", "fileID"}。
     // float は有効桁 9 桁で書く。
     [[nodiscard]] nlohmann::json FieldToJson(bool value);
+    [[nodiscard]] nlohmann::json FieldToJson(const TrackedBool& value);
     [[nodiscard]] nlohmann::json FieldToJson(int32_t value);
     [[nodiscard]] nlohmann::json FieldToJson(int64_t value);
     [[nodiscard]] nlohmann::json FieldToJson(float value);
@@ -176,6 +184,7 @@ namespace SDEngine
 
     // 失敗したときは out を変えない。
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, bool& out);
+    [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, TrackedBool& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, int32_t& out);
     // 整数だけを受ける（int64 に収まる範囲）。
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, int64_t& out);

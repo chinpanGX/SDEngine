@@ -34,6 +34,11 @@ namespace SDEngine::Scene
         this->GetRegistry().get<EntityRevision>(this->handle).value = this->scene->next_revision++;
     }
 
+    void Entity::BumpPhysicsRevision() const
+    {
+        ++this->scene->physics_revision;
+    }
+
     entt::registry& Entity::GetRegistry() const
     {
         return this->scene->registry;

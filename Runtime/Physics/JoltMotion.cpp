@@ -19,6 +19,8 @@
 #include <Jolt/Physics/Body/MotionProperties.h>
 #pragma warning(pop)
 
+#include <algorithm>
+
 #include "Physics/PhysicsWorldImpl.h"
 
 namespace SDEngine::Physics
@@ -45,6 +47,33 @@ namespace SDEngine::Physics
             const uint32_t count = CountFrozenRotationAxes(desc);
             return count == 1 || count == 2;
         }
+
+        // 回る速さが MAX_LINEAR_VELOCITY を超えない大きさまでの torque。seconds は、torque を加える時間。
+        [[nodiscard]] JPH::Vec3 LimitTorque(const JPH::Body& body, const Vector3& torque, double seconds)
+        {
+            const JPH::Vec3 unit = ScaleWithLimit(ToJolt(torque), 1.0, 1.0);
+            const double response =
+                static_cast<double>(body.GetMotionProperties()
+                                        ->MultiplyWorldSpaceInverseInertiaByVector(body.GetRotation(), unit)
+                                        .Length()) *
+                seconds;
+            return ScaleWithLimit(ToJolt(torque), 1.0, response > 0.0 ? MAX_LINEAR_VELOCITY / response : 1.0e37);
+        }
+    }
+
+    JPH::Vec3 ScaleWithLimit(JPH::Vec3Arg value, double scale, double limit)
+    {
+        std::array<double, AXIS_COUNT> scaled{};
+        double length_squared = 0.0;
+        for (uint32_t axis = 0; axis < AXIS_COUNT; ++axis)
+        {
+            scaled[axis] = std::clamp(static_cast<double>(value[axis]), -1.0e38, 1.0e38) * scale;
+            length_squared += scaled[axis] * scaled[axis];
+        }
+        const double length = std::sqrt(length_squared);
+        const double ratio = length > limit ? limit / length : 1.0;
+        return JPH::Vec3(static_cast<float>(scaled[0] * ratio), static_cast<float>(scaled[1] * ratio),
+                         static_cast<float>(scaled[2] * ratio));
     }
 
     JPH::EMotionType PhysicsWorld::Impl::GetJoltMotionType(const BodyDesc& desc)
@@ -53,16 +82,17 @@ namespace SDEngine::Physics
         {
             return JPH::EMotionType::Static;
         }
+        // 固定していても、MoveKinematicBody で回るか動くため。
+        if (desc.motion == BodyMotion::Kinematic)
+        {
+            return JPH::EMotionType::Kinematic;
+        }
         bool is_fully_frozen = true;
         for (uint32_t axis = 0; axis < AXIS_COUNT; ++axis)
         {
             is_fully_frozen = is_fully_frozen && desc.freeze_position[axis] && desc.freeze_rotation[axis];
         }
-        if (is_fully_frozen)
-        {
-            return JPH::EMotionType::Static;
-        }
-        return desc.motion == BodyMotion::Kinematic ? JPH::EMotionType::Kinematic : JPH::EMotionType::Dynamic;
+        return is_fully_frozen ? JPH::EMotionType::Static : JPH::EMotionType::Dynamic;
     }
 
     JPH::ObjectLayer PhysicsWorld::Impl::MakeObjectLayer(JPH::ObjectLayer layer, JPH::EMotionType motion_type)
@@ -74,7 +104,7 @@ namespace SDEngine::Physics
     JPH::Vec3 PhysicsWorld::Impl::RemoveFrozenAngularVelocity(const BodyDesc& desc, JPH::QuatArg rotation,
                                                               JPH::Vec3Arg angular_velocity)
     {
-        if (!HasPartlyFrozenRotation(desc))
+        if (CountFrozenRotationAxes(desc) == 0)
         {
             return angular_velocity;
         }
@@ -89,7 +119,21 @@ namespace SDEngine::Physics
         return rotation * local;
     }
 
-    void PhysicsWorld::Impl::ApplyMass(JPH::Body& body, const BodyDesc& desc)
+    JPH::Vec3 PhysicsWorld::Impl::ReplaceFrozenPosition(const BodyDesc& desc, JPH::Vec3Arg value,
+                                                        JPH::Vec3Arg replacement)
+    {
+        JPH::Vec3 result = value;
+        for (uint32_t axis = 0; axis < AXIS_COUNT; ++axis)
+        {
+            if (desc.freeze_position[axis])
+            {
+                result.SetComponent(axis, replacement[axis]);
+            }
+        }
+        return result;
+    }
+
+    void PhysicsWorld::Impl::ApplyMass(JPH::Body& body, const BodyDesc& desc, bool is_trigger_only)
     {
         // Static の体は質量を使わない。動く体に変わるときに、もう一度ここを通る。
         if (body.IsStatic())
@@ -98,7 +142,24 @@ namespace SDEngine::Physics
         }
         JPH::MotionProperties* const motion = body.GetMotionProperties();
         JPH::MassProperties mass = body.GetShape()->GetMassProperties();
-        mass.ScaleToMass(desc.mass);
+        if (is_trigger_only)
+        {
+            // ScaleToMass は、慣性にも質量を掛ける。Trigger だけの体の慣性は、質量に関係なく決まった値にする。
+            mass.mMass = desc.mass;
+            mass.mInertia = JPH::Mat44::sIdentity();
+        }
+        else
+        {
+            mass.ScaleToMass(desc.mass);
+        }
+        if (desc.motion == BodyMotion::Kinematic)
+        {
+            // Body::MoveKinematic は、許さない軸の動きを捨てる。固定した回転の軸も、行き先までは回すため、全部を許す。
+            motion->SetMassProperties(JPH::EAllowedDOFs::All, mass);
+            motion->SetAngularVelocityClamped(
+                RemoveFrozenAngularVelocity(desc, body.GetRotation(), motion->GetAngularVelocity()));
+            return;
+        }
 
         uint32_t allowed = 0;
         for (uint32_t axis = 0; axis < AXIS_COUNT; ++axis)
@@ -152,7 +213,9 @@ namespace SDEngine::Physics
             motion->SetInverseInertia(inverse, principal_axes.GetQuaternion());
         }
         // 逆慣性を 0 にしても、今の回る速さは残る。
-        motion->SetAngularVelocity(RemoveFrozenAngularVelocity(desc, body.GetRotation(), motion->GetAngularVelocity()));
+        // 上限の速さを回すと、丸めで上限を超えることがある。
+        motion->SetAngularVelocityClamped(
+            RemoveFrozenAngularVelocity(desc, body.GetRotation(), motion->GetAngularVelocity()));
     }
 
     void PhysicsWorld::Impl::ApplyMotion(const JPH::BodyID& id, const BodyDesc& desc)
@@ -170,11 +233,105 @@ namespace SDEngine::Physics
         }
 
         JPH::MotionProperties* const motion = body.GetMotionPropertiesUnchecked();
+        // 1 刻みに 1 rad を超える行き先にも着くように、Kinematic の体は止めない。
+        motion->SetMaxAngularVelocity(desc.motion == BodyMotion::Kinematic ? MAX_LINEAR_VELOCITY
+                                                                           : MAX_ANGULAR_VELOCITY);
         motion->SetLinearDamping(desc.linear_damping);
         motion->SetAngularDamping(desc.angular_damping);
         motion->SetGravityFactor(desc.use_gravity ? 1.0f : 0.0f);
         body_interface.SetMotionQuality(id, desc.is_continuous ? JPH::EMotionQuality::LinearCast
                                                                : JPH::EMotionQuality::Discrete);
-        ApplyMass(body, desc);
+        ApplyMass(body, desc, this->records[id.GetIndex()].is_trigger_only);
+    }
+
+    void PhysicsWorld::Impl::ApplyForces(JPH::Body& body, const BodyDesc& desc, const BodyForces& forces,
+                                         float delta_seconds)
+    {
+        const double mass = desc.mass;
+        const double force_limit = std::min(1.0e37, MAX_LINEAR_VELOCITY * mass / delta_seconds);
+        // 続けて加える力は、Jolt に渡す。接触のリスナが、ためた力を引いて滑りを見分けるため。
+        body.AddForce(ScaleWithLimit(ToJolt(forces.linear.force), 1.0, force_limit) +
+                      ScaleWithLimit(ToJolt(forces.linear.acceleration), mass, force_limit));
+        body.AddTorque(LimitTorque(body, forces.angular.force, delta_seconds));
+
+        body.SetLinearVelocityClamped(body.GetLinearVelocity() +
+                                      ScaleWithLimit(ToJolt(forces.linear.impulse), 1.0 / mass, MAX_LINEAR_VELOCITY) +
+                                      ScaleWithLimit(ToJolt(forces.linear.velocity_change), 1.0, MAX_LINEAR_VELOCITY));
+        const JPH::Vec3 angular =
+            body.GetAngularVelocity() +
+            body.GetMotionProperties()->MultiplyWorldSpaceInverseInertiaByVector(
+                body.GetRotation(), LimitTorque(body, forces.angular.impulse, 1.0)) +
+            ScaleWithLimit(ToJolt(forces.angular.velocity_change), 1.0, MAX_LINEAR_VELOCITY) +
+            ScaleWithLimit(ToJolt(forces.angular.acceleration), delta_seconds, MAX_LINEAR_VELOCITY);
+        body.SetAngularVelocityClamped(RemoveFrozenAngularVelocity(desc, body.GetRotation(), angular));
+    }
+
+    void PhysicsWorld::Impl::ListRecord(BodyRecord& record, uint32_t index)
+    {
+        if (!record.is_listed)
+        {
+            record.is_listed = true;
+            this->active_records.push_back(index);
+        }
+    }
+
+    void PhysicsWorld::Impl::ApplyCommands(float delta_seconds)
+    {
+        for (const uint32_t index : this->active_records)
+        {
+            BodyRecord& record = this->records[index];
+            JPH::Body& body = this->GetBody(JPH::BodyID(record.id));
+            if (record.desc.motion == BodyMotion::Kinematic)
+            {
+                const bool has_target = record.target_position.has_value() || record.target_rotation.has_value();
+                if (has_target)
+                {
+                    const JPH::Vec3 current(body.GetPosition());
+                    const JPH::Vec3 position = ReplaceFrozenPosition(
+                        record.desc, record.target_position.has_value() ? ToJolt(*record.target_position) : current,
+                        current);
+                    const JPH::Quat rotation = record.target_rotation.has_value()
+                                                   ? JPH::Quat(record.target_rotation->x, record.target_rotation->y,
+                                                               record.target_rotation->z, record.target_rotation->w)
+                                                   : body.GetRotation();
+                    body.MoveKinematic(position, rotation, delta_seconds);
+                    body.SetLinearVelocityClamped(ScaleWithLimit(body.GetLinearVelocity(), 1.0, MAX_LINEAR_VELOCITY));
+                    record.target_position.reset();
+                    record.target_rotation.reset();
+                }
+                else if (record.is_moving)
+                {
+                    body.SetLinearVelocity(JPH::Vec3::sZero());
+                    body.SetAngularVelocity(JPH::Vec3::sZero());
+                }
+                record.is_moving = has_target;
+            }
+            else if (record.forces != BodyForces{})
+            {
+                // 力をためたあとに、全部を固定した体は、Jolt では動かない体になっている。
+                if (!body.IsStatic())
+                {
+                    ApplyForces(body, record.desc, record.forces, delta_seconds);
+                }
+                record.forces = {};
+            }
+        }
+    }
+
+    void PhysicsWorld::Impl::FinishCommands()
+    {
+        std::erase_if(this->active_records, [this](uint32_t index) {
+            BodyRecord& record = this->records[index];
+            if (record.is_moving)
+            {
+                JPH::Body& body = this->GetBody(JPH::BodyID(record.id));
+                // 先に消すと、固定した軸のまわりに回らない。
+                body.SetAngularVelocityClamped(
+                    RemoveFrozenAngularVelocity(record.desc, body.GetRotation(), body.GetAngularVelocity()));
+            }
+            record.awake_steps = static_cast<uint8_t>(std::max(0, record.awake_steps - 1));
+            record.is_listed = record.is_moving || record.awake_steps != 0;
+            return !record.is_listed;
+        });
     }
 }

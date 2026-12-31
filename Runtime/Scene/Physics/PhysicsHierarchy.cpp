@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "Scene/Physics/PhysicsHierarchy.h"
 
+#include "Scene/Physics/PhysicsScene.h"
+
 #include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/Physics/Rigidbody.h"
@@ -185,7 +187,7 @@ namespace SDEngine::Scene
         return ToLocalPose(world_pose, parent.display_matrix, parent.display_rotation, parent.sign);
     }
 
-    void PhysicsHierarchy::Build(Scene& scene)
+    void PhysicsHierarchy::Build(Scene& scene, const PhysicsScene* kept_bodies)
     {
         this->nodes.clear();
         this->stack.clear();
@@ -216,10 +218,14 @@ namespace SDEngine::Scene
             node.is_finite = IsFinite(node.world, node.world_rotation);
             node.is_active = (parent == nullptr || parent->is_active) &&
                              (!entity.Has<EntityInfo>() || entity.Read<EntityInfo>().is_active);
+            node.active_revision =
+                std::max(parent != nullptr ? parent->active_revision : uint64_t{0},
+                         entity.Has<EntityInfo>() ? entity.Read<EntityInfo>().is_active.GetRevision() : uint64_t{0});
             if (node.is_active && entity.Has<Rigidbody>())
             {
                 node.rigidbody_problem = FindRigidbodyProblem(entity.Read<Rigidbody>(), node, parent);
-                node.has_rigidbody = node.rigidbody_problem == PhysicsProblem::None;
+                node.has_rigidbody = node.rigidbody_problem == PhysicsProblem::None ||
+                                     (kept_bodies != nullptr && kept_bodies->FindRigidbody(pending.guid).has_value());
             }
             const int32_t index = static_cast<int32_t>(this->nodes.size());
             if (node.has_rigidbody)

@@ -106,7 +106,7 @@ namespace SDEngine::Scene
 
         [[nodiscard]] bool IsSameShape(const Physics::ShapeDesc& a, const Physics::ShapeDesc& b)
         {
-            if (a.type != b.type || a.layer != b.layer)
+            if (a.type != b.type || a.layer != b.layer || a.is_trigger != b.is_trigger)
             {
                 return false;
             }
@@ -179,6 +179,32 @@ namespace SDEngine::Scene
             return MultiplyMatrices(linear, inverse_rotation);
         }
 
+        // 動き方が変わると、力、速度、行き先、眠りは捨てる。すぐ移した先は、もう移し終わった扱いなので残す。
+        void SetEarlyKinematic(EarlyMotion& motion, bool is_kinematic)
+        {
+            if (motion.is_kinematic != is_kinematic)
+            {
+                motion = EarlyMotion{.is_kinematic = is_kinematic,
+                                     .placed_position = motion.placed_position,
+                                     .placed_rotation = motion.placed_rotation};
+            }
+        }
+
+        [[nodiscard]] constexpr Physics::ShapeType GetColliderType(const BoxCollider&)
+        {
+            return Physics::ShapeType::Box;
+        }
+
+        [[nodiscard]] constexpr Physics::ShapeType GetColliderType(const SphereCollider&)
+        {
+            return Physics::ShapeType::Sphere;
+        }
+
+        [[nodiscard]] constexpr Physics::ShapeType GetColliderType(const CapsuleCollider&)
+        {
+            return Physics::ShapeType::Capsule;
+        }
+
         [[nodiscard]] uint32_t GetLayer(const Entity& entity)
         {
             if (!entity.Has<EntityInfo>())
@@ -192,6 +218,10 @@ namespace SDEngine::Scene
 
     PhysicsScene::PhysicsScene() : world(Physics::PhysicsWorldDesc{})
     {
+        // 当たる数がこれを超えるまで、検索はヒープを確保しない。
+        this->query_buffers.hits.reserve(QUERY_BUFFER_COUNT);
+        this->query_buffers.overlaps.reserve(QUERY_BUFFER_COUNT);
+        this->query_buffers.entries.reserve(QUERY_BUFFER_COUNT);
     }
 
     PhysicsScene::~PhysicsScene() = default;
@@ -211,36 +241,90 @@ namespace SDEngine::Scene
         return found->second.id;
     }
 
-    void PhysicsScene::Step(Scene& scene, const Asset::PhysicsManagerSettings& settings, float delta_seconds)
+    std::optional<RigidbodyBody> PhysicsScene::FindRigidbody(const Guid& entity) const
     {
-        this->ApplySettings(settings);
+        const auto found = this->records.find(entity);
+        if (found == this->records.end() || !found->second.is_rigidbody)
+        {
+            return std::nullopt;
+        }
+        return RigidbodyBody{found->second.id, found->second.desc.motion};
+    }
+
+    void PhysicsScene::SyncMotion(const Guid& entity, bool is_kinematic)
+    {
+        BodyRecord& record = this->records.at(entity);
+        const Physics::BodyMotion motion = is_kinematic ? Physics::BodyMotion::Kinematic : Physics::BodyMotion::Dynamic;
+        if (record.desc.motion != motion)
+        {
+            // ほかの値は、使えるかをまだ調べていないので、次の刻みに任せる。
+            Physics::BodyDesc desc = record.desc;
+            desc.motion = motion;
+            this->ChangeProperties(record, desc);
+        }
+    }
+
+    const EarlyMotion* PhysicsScene::FindEarlyMotion(const Guid& entity) const
+    {
+        const auto found = this->early_motions.find(entity);
+        return found == this->early_motions.end() ? nullptr : &found->second;
+    }
+
+    EarlyMotion& PhysicsScene::GetEarlyMotion(const Guid& entity, bool is_kinematic)
+    {
+        EarlyMotion& motion =
+            this->early_motions.try_emplace(entity, EarlyMotion{.is_kinematic = is_kinematic}).first->second;
+        SetEarlyKinematic(motion, is_kinematic);
+        return motion;
+    }
+
+    bool PhysicsScene::MarkWarning(RigidbodyWarning warning)
+    {
+        const uint8_t bit = static_cast<uint8_t>(1u << static_cast<uint32_t>(warning));
+        const bool is_first = (this->reported_warnings & bit) == 0;
+        this->reported_warnings |= bit;
+        return is_first;
+    }
+
+    void PhysicsScene::Step(Scene& scene, float delta_seconds)
+    {
+        BodyLayout& layout = this->step_layout;
         ++this->stamp;
-        this->hierarchy.Build(scene);
-        this->CollectBodies();
-        this->SortShapes();
+        // このあとの検索は、物理の部品がもう一度変わるまで、階層を回らない。
+        this->synced_revision = scene.GetPhysicsRevision();
+        layout.hierarchy.Build(scene);
+        this->CollectBodies(layout, false);
+        SortShapes(layout);
         // 消す、変える、足すの順にする。体の上限に空きを作ってから足す。足す順は階層だけで決まり、同じシーンで
         // 同じ結果になる。
-        this->RemoveStaleBodies();
-        this->ResolveSurfaces();
-        this->UpdateBodies();
-        this->AddBodies();
-        for (const BodySlot& slot : this->slots)
+        this->RemoveStaleBodies(layout);
+        this->ResolveSurfaces(layout, false);
+        this->UpdateBodies(layout);
+        this->AddBodies(layout);
+        this->ApplyEarlyMotion(layout, false);
+        for (const BodySlot& slot : layout.slots)
         {
             if (slot.record != nullptr)
             {
                 slot.record->previous_pose = this->world.GetBodyPose(slot.record->id);
+                // 知らせの相対速度と、眠った組の判定は、刻みの始めの値を使う。
+                slot.record->step_velocity = this->world.GetBodyVelocity(slot.record->id).linear;
+                slot.record->was_active = this->world.IsBodyActive(slot.record->id);
             }
         }
         this->world.Step(delta_seconds);
+        this->events.Step(*this, this->world.GetContacts());
+        this->step_end_revision = TrackedBool::GetLatestRevision();
         this->WriteTransforms();
         this->RecordStepTransforms();
     }
 
     void PhysicsScene::WriteDisplayPoses(const FixedStepClock& clock)
     {
-        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
+        BodyLayout& layout = this->step_layout;
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
         // 補間を切った直後は、書いた値を最後の刻みの値に戻すために、もう 1 回だけ通す。
-        const bool has_work = std::ranges::any_of(this->slots, [nodes](const BodySlot& slot) {
+        const bool has_work = std::ranges::any_of(layout.slots, [nodes](const BodySlot& slot) {
             return slot.is_rigidbody && slot.record != nullptr &&
                    (!IsSamePose(slot.record->written_transform, slot.record->step_transform) ||
                     GetInterpolation(nodes[slot.node].entity) != RigidbodyInterpolation::None);
@@ -251,18 +335,18 @@ namespace SDEngine::Scene
         }
         for (uint32_t index = 0; index < nodes.size(); ++index)
         {
-            this->hierarchy.ResetDisplayPose(index);
+            layout.hierarchy.ResetDisplayPose(index);
             const PhysicsNode& node = nodes[index];
             if (!node.entity.IsValid())
             {
                 continue;
             }
-            const int32_t slot_index = this->node_slots[index];
+            const int32_t slot_index = layout.node_slots[index];
             BodyRecord* record = nullptr;
-            if (slot_index >= 0 && this->slots[static_cast<size_t>(slot_index)].is_rigidbody &&
+            if (slot_index >= 0 && layout.slots[static_cast<size_t>(slot_index)].is_rigidbody &&
                 node.entity.Has<Transform>())
             {
-                record = this->slots[static_cast<size_t>(slot_index)].record;
+                record = layout.slots[static_cast<size_t>(slot_index)].record;
             }
             if (record != nullptr)
             {
@@ -283,7 +367,7 @@ namespace SDEngine::Scene
             {
                 if (is_displaced)
                 {
-                    this->hierarchy.SetDisplayPose(index, {node.local.local_position, node.local.local_rotation});
+                    layout.hierarchy.SetDisplayPose(index, {node.local.local_position, node.local.local_rotation});
                 }
                 continue;
             }
@@ -291,8 +375,8 @@ namespace SDEngine::Scene
             if (is_displaced)
             {
                 // 親は今の Transform ではなく見せる姿勢で見る。スクリプトが親を動かしたときに、子が付いて動くように。
-                local_pose = this->hierarchy.ToDisplayLocalPose(index, display_pose.value_or(record->seen));
-                this->hierarchy.SetDisplayPose(index, local_pose);
+                local_pose = layout.hierarchy.ToDisplayLocalPose(index, display_pose.value_or(record->seen));
+                layout.hierarchy.SetDisplayPose(index, local_pose);
             }
             if (!IsSamePose(local_pose, record->written_transform))
             {
@@ -330,8 +414,9 @@ namespace SDEngine::Scene
 
     void PhysicsScene::RestoreStepPoses()
     {
-        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
-        for (const BodySlot& slot : this->slots)
+        BodyLayout& layout = this->step_layout;
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
+        for (const BodySlot& slot : layout.slots)
         {
             const Entity& entity = nodes[slot.node].entity;
             // 消えたエンティティの記録は、次の Step が消すまで残る。
@@ -356,9 +441,10 @@ namespace SDEngine::Scene
 
     void PhysicsScene::RemoveDestroyedBodies(Scene& scene)
     {
-        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
+        BodyLayout& layout = this->step_layout;
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
         // スロットは記録を指すので、記録を消す前に外す。外したスロットは、補間と書き戻しが飛ばす。
-        for (BodySlot& slot : this->slots)
+        for (BodySlot& slot : layout.slots)
         {
             if (slot.record != nullptr && !scene.FindEntity(nodes[slot.node].guid).has_value())
             {
@@ -371,9 +457,13 @@ namespace SDEngine::Scene
                 return false;
             }
             this->world.RemoveBody(item.second.id);
+            this->body_entities.erase(item.second.id.value);
             return true;
         });
         std::erase_if(this->reports, [&scene](const auto& item) { return !scene.FindEntity(item.first).has_value(); });
+        std::erase_if(this->early_motions,
+                      [&scene](const auto& item) { return !scene.FindEntity(item.first).has_value(); });
+        this->events.RemoveDestroyed(scene);
     }
 
     void PhysicsScene::ApplySettings(const Asset::PhysicsManagerSettings& settings)
@@ -392,29 +482,40 @@ namespace SDEngine::Scene
     }
 
     template <typename Collider>
-    void PhysicsScene::CollectCollider(uint32_t node_index, uint8_t bit, uint8_t& problems, PhysicsProblem& reason)
+    void PhysicsScene::CollectCollider(BodyLayout& layout, bool is_query, uint32_t node_index, uint8_t bit,
+                                       uint8_t& problems, PhysicsProblem& reason)
     {
-        const PhysicsNode& node = this->hierarchy.GetNodes()[node_index];
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
+        const PhysicsNode& node = nodes[node_index];
         if (!node.entity.Has<Collider>())
         {
             return;
         }
         const Collider& collider = node.entity.Read<Collider>();
-        if (!collider.enabled || collider.is_trigger)
+        if (!collider.enabled)
         {
             return;
         }
-        if (!node.is_finite)
+        const uint32_t owner_index = node.owner >= 0 ? static_cast<uint32_t>(node.owner) : node_index;
+        int32_t slot_index = layout.node_slots[owner_index];
+        const bool is_rigidbody = slot_index >= 0 && layout.slots[static_cast<size_t>(slot_index)].is_rigidbody;
+        const Physics::ShapeType type = GetColliderType(collider);
+        // 検索では、前からある Collider を、最後に合わせたときの位置のまま作り直す。Transform の書き換えは、
+        // 次の刻みで効かせるため。覚えた行列を使うので、今の Transform が数でない値かは見ない。
+        const ShapeSource* const previous =
+            is_query ? this->FindSource(nodes[owner_index].guid, is_rigidbody, node.guid, type) : nullptr;
+        if (previous == nullptr && !node.is_finite)
         {
             problems = static_cast<uint8_t>(problems | (1u << bit));
             reason = PhysicsProblem::NotFinite;
             return;
         }
-        int32_t slot_index = this->node_slots[node.owner >= 0 ? static_cast<size_t>(node.owner) : node_index];
         const DirectX::XMFLOAT4X4 body_scale =
-            slot_index >= 0 ? this->slots[static_cast<size_t>(slot_index)].body_scale : MakeBodyScale(node);
+            slot_index >= 0 ? layout.slots[static_cast<size_t>(slot_index)].body_scale : MakeBodyScale(node);
         // 行ベクトルの決まりなので、子の側の行列を左に置く。
-        const auto shape = MakeShapeDesc(collider, MultiplyMatrices(node.chain, body_scale));
+        const DirectX::XMFLOAT4X4 matrix =
+            previous != nullptr ? previous->matrix : MultiplyMatrices(node.chain, body_scale);
+        const auto shape = MakeShapeDesc(collider, matrix);
         if (!shape.has_value())
         {
             problems = static_cast<uint8_t>(problems | (1u << bit));
@@ -425,21 +526,35 @@ namespace SDEngine::Scene
         if (slot_index < 0)
         {
             // 使える Rigidbody が自分にも祖先にも無い Collider は、エンティティごとに動かない体になる。
-            slot_index = static_cast<int32_t>(this->slots.size());
-            this->node_slots[node_index] = slot_index;
-            this->slots.push_back(BodySlot{.node = node_index, .is_rigidbody = false, .body_scale = body_scale});
+            slot_index = static_cast<int32_t>(layout.slots.size());
+            layout.node_slots[node_index] = slot_index;
+            layout.slots.push_back(BodySlot{.node = node_index, .is_rigidbody = false, .body_scale = body_scale});
         }
-        PendingShape pending{.slot = static_cast<uint32_t>(slot_index), .shape = *shape, .material = collider.material};
+        if (is_query && owner_index != node_index)
+        {
+            // 親を変えて、祖先の体に付いた Collider。前の動かない体には、もう Collider が残らない。
+            const auto own = this->records.find(node.guid);
+            if (own != this->records.end() && !own->second.is_rigidbody)
+            {
+                this->moved_bodies.push_back(node.guid);
+            }
+        }
+        PendingShape pending{.slot = static_cast<uint32_t>(slot_index),
+                             .shape = *shape,
+                             .material = collider.material,
+                             .source = ShapeSource{node.guid, type, matrix, true}};
+        pending.source.revision = std::max(collider.enabled.GetRevision(), node.active_revision);
         pending.shape.layer = GetLayer(node.entity);
-        this->pending_shapes.push_back(pending);
+        pending.shape.is_trigger = collider.is_trigger;
+        layout.pending_shapes.push_back(pending);
     }
 
-    void PhysicsScene::CollectBodies()
+    void PhysicsScene::CollectBodies(BodyLayout& layout, bool is_query)
     {
-        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
-        this->slots.clear();
-        this->pending_shapes.clear();
-        this->node_slots.assign(nodes.size(), -1);
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
+        layout.slots.clear();
+        layout.pending_shapes.clear();
+        layout.node_slots.assign(nodes.size(), -1);
         size_t seen_reports = 0;
         for (uint32_t index = 0; index < nodes.size(); ++index)
         {
@@ -452,17 +567,24 @@ namespace SDEngine::Scene
             std::array<PhysicsProblem, 4> reasons{};
             if (node.has_rigidbody)
             {
-                this->node_slots[index] = static_cast<int32_t>(this->slots.size());
-                this->slots.push_back(BodySlot{.node = index, .is_rigidbody = true, .body_scale = MakeBodyScale(node)});
+                layout.node_slots[index] = static_cast<int32_t>(layout.slots.size());
+                layout.slots.push_back(
+                    BodySlot{.node = index, .is_rigidbody = true, .body_scale = MakeBodyScale(node)});
             }
             else if (node.rigidbody_problem != PhysicsProblem::None)
             {
                 problems = static_cast<uint8_t>(1u << RIGIDBODY_BIT);
                 reasons[RIGIDBODY_BIT] = node.rigidbody_problem;
             }
-            this->CollectCollider<BoxCollider>(index, BOX_BIT, problems, reasons[BOX_BIT]);
-            this->CollectCollider<SphereCollider>(index, SPHERE_BIT, problems, reasons[SPHERE_BIT]);
-            this->CollectCollider<CapsuleCollider>(index, CAPSULE_BIT, problems, reasons[CAPSULE_BIT]);
+            this->CollectCollider<BoxCollider>(layout, is_query, index, BOX_BIT, problems, reasons[BOX_BIT]);
+            this->CollectCollider<SphereCollider>(layout, is_query, index, SPHERE_BIT, problems, reasons[SPHERE_BIT]);
+            this->CollectCollider<CapsuleCollider>(layout, is_query, index, CAPSULE_BIT, problems,
+                                                   reasons[CAPSULE_BIT]);
+            // 検索では警告を出さず、次の刻みで出す。印の表が、同じ変更で 2 回動かないようにするため。
+            if (is_query)
+            {
+                continue;
+            }
             if (problems != 0 || !this->reports.empty())
             {
                 this->UpdateReports(node, problems, reasons);
@@ -470,7 +592,7 @@ namespace SDEngine::Scene
             }
         }
         // 消えたエンティティと、非アクティブになったエンティティの印を捨てる。戻ったときに、もう一度出すため。
-        if (seen_reports != this->reports.size())
+        if (!is_query && seen_reports != this->reports.size())
         {
             std::erase_if(this->reports, [this](const auto& item) { return item.second.stamp != this->stamp; });
         }
@@ -513,44 +635,51 @@ namespace SDEngine::Scene
         }
     }
 
-    void PhysicsScene::SortShapes()
+    void PhysicsScene::SortShapes(BodyLayout& layout)
     {
         // 階層の順に集めた形を、体ごとにまとめ直す。体の中の順は、階層の順のまま。
-        this->shape_cursors.assign(this->slots.size(), 0);
-        for (const PendingShape& pending : this->pending_shapes)
+        layout.shape_cursors.assign(layout.slots.size(), 0);
+        for (const PendingShape& pending : layout.pending_shapes)
         {
-            ++this->slots[pending.slot].shape_count;
+            ++layout.slots[pending.slot].shape_count;
         }
         uint32_t begin = 0;
-        for (size_t index = 0; index < this->slots.size(); ++index)
+        for (size_t index = 0; index < layout.slots.size(); ++index)
         {
-            this->slots[index].shape_begin = begin;
-            this->shape_cursors[index] = begin;
-            begin += this->slots[index].shape_count;
+            layout.slots[index].shape_begin = begin;
+            layout.shape_cursors[index] = begin;
+            begin += layout.slots[index].shape_count;
         }
-        this->sorted_shapes.resize(this->pending_shapes.size());
-        this->sorted_materials.resize(this->pending_shapes.size());
-        for (const PendingShape& pending : this->pending_shapes)
+        layout.sorted_shapes.resize(layout.pending_shapes.size());
+        layout.sorted_materials.resize(layout.pending_shapes.size());
+        layout.sorted_sources.resize(layout.pending_shapes.size());
+        for (const PendingShape& pending : layout.pending_shapes)
         {
-            const uint32_t index = this->shape_cursors[pending.slot]++;
-            this->sorted_shapes[index] = pending.shape;
-            this->sorted_materials[index] = pending.material;
+            const uint32_t index = layout.shape_cursors[pending.slot]++;
+            layout.sorted_shapes[index] = pending.shape;
+            layout.sorted_materials[index] = pending.material;
+            layout.sorted_sources[index] = pending.source;
         }
     }
 
-    void PhysicsScene::ResolveSurfaces()
+    void PhysicsScene::ResolveSurfaces(BodyLayout& layout, bool is_query)
     {
         IPhysicsMaterialProvider* const provider = GetPhysicsMaterialProvider();
         // 実体の版は 1 から始まるので、入口があとからできても、版の違いで見つかる。
         const uint64_t revision = provider != nullptr ? provider->GetRevision() : 0;
         const bool is_revision_changed = revision != this->material_revision;
-        this->material_revision = revision;
-        for (const BodySlot& slot : this->slots)
+        // 検索では、切った Collider の形が集まらず、前の値のまま世界に残る。検索が版を覚えると、
+        // 次の刻みがその形を引き直さない。
+        if (!is_query)
+        {
+            this->material_revision = revision;
+        }
+        for (const BodySlot& slot : layout.slots)
         {
             for (uint32_t i = 0; i < slot.shape_count; ++i)
             {
-                const AssetRef& material = this->sorted_materials[slot.shape_begin + i];
-                Physics::ShapeDesc& shape = this->sorted_shapes[slot.shape_begin + i];
+                const AssetRef& material = layout.sorted_materials[slot.shape_begin + i];
+                Physics::ShapeDesc& shape = layout.sorted_shapes[slot.shape_begin + i];
                 // 参照を替えただけでは版が増えないので、参照も比べる。
                 if (!is_revision_changed && slot.record != nullptr && i < slot.record->materials.size() &&
                     slot.record->materials[i] == material)
@@ -565,16 +694,16 @@ namespace SDEngine::Scene
         }
     }
 
-    std::span<const Physics::ShapeDesc> PhysicsScene::GetShapes(const BodySlot& slot) const
+    std::span<const Physics::ShapeDesc> PhysicsScene::GetShapes(const BodyLayout& layout, const BodySlot& slot)
     {
-        return std::span<const Physics::ShapeDesc>(this->sorted_shapes).subspan(slot.shape_begin, slot.shape_count);
+        return std::span<const Physics::ShapeDesc>(layout.sorted_shapes).subspan(slot.shape_begin, slot.shape_count);
     }
 
-    void PhysicsScene::RemoveStaleBodies()
+    void PhysicsScene::RemoveStaleBodies(BodyLayout& layout)
     {
-        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
         size_t kept = 0;
-        for (BodySlot& slot : this->slots)
+        for (BodySlot& slot : layout.slots)
         {
             const auto found = this->records.find(nodes[slot.node].entity.GetGuid());
             if (found == this->records.end())
@@ -585,6 +714,7 @@ namespace SDEngine::Scene
             {
                 // 動く体と動かない体の入れ替わりは、消して足し直す。速度は 0 から始まる。
                 this->world.RemoveBody(found->second.id);
+                this->body_entities.erase(found->second.id.value);
                 this->records.erase(found);
                 continue;
             }
@@ -601,6 +731,7 @@ namespace SDEngine::Scene
             if (it->second.stamp != this->stamp)
             {
                 this->world.RemoveBody(it->second.id);
+                this->body_entities.erase(it->second.id.value);
                 it = this->records.erase(it);
             }
             else
@@ -610,10 +741,10 @@ namespace SDEngine::Scene
         }
     }
 
-    void PhysicsScene::UpdateBodies()
+    void PhysicsScene::UpdateBodies(BodyLayout& layout)
     {
-        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
-        for (const BodySlot& slot : this->slots)
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
+        for (const BodySlot& slot : layout.slots)
         {
             if (slot.record == nullptr)
             {
@@ -622,23 +753,47 @@ namespace SDEngine::Scene
             BodyRecord& record = *slot.record;
             if (slot.is_rigidbody)
             {
-                const Physics::BodyDesc desc = MakeBodyDesc(nodes[slot.node].entity.Read<Rigidbody>());
+                const Rigidbody& rigidbody = nodes[slot.node].entity.Read<Rigidbody>();
+                const Physics::BodyDesc desc = MakeBodyDesc(rigidbody);
                 if (!IsSameProperties(desc, record.desc))
                 {
-                    const bool became_kinematic = desc.motion == Physics::BodyMotion::Kinematic &&
-                                                  record.desc.motion != Physics::BodyMotion::Kinematic;
-                    this->world.SetBodyProperties(record.id, desc);
-                    if (became_kinematic)
-                    {
-                        // 残すと、Kinematic の体が、残った速度で動き続ける。
-                        this->world.SetBodyVelocity(record.id, Physics::BodyVelocity{});
-                    }
-                    record.desc = desc;
+                    this->ChangeProperties(record, desc);
+                }
+                // 変えて戻したときも、触れている組を新しい組にする。世界の動き方とは比べない。刻みの前に、
+                // スクリプトの命令と検索が、世界の動き方を先に合わせることがあるため。
+                if (rigidbody.is_kinematic.GetRevision() > std::max(this->step_end_revision, record.added_revision) ||
+                    rigidbody.is_kinematic != record.previous_is_kinematic)
+                {
+                    record.motion_mark = this->next_mark++;
+                }
+                record.previous_is_kinematic = rigidbody.is_kinematic;
+            }
+
+            // 前と同じ Collider の形は、印を引き継ぐ。切って戻した形と新しい形には、新しい印を付ける。
+            bool is_toggled = false;
+            for (uint32_t i = 0; i < slot.shape_count; ++i)
+            {
+                ShapeSource& source = layout.sorted_sources[slot.shape_begin + i];
+                const auto found = std::ranges::find_if(record.sources, [&source](const ShapeSource& other) {
+                    return other.collider == source.collider && other.type == source.type;
+                });
+                if (found == record.sources.end())
+                {
+                    this->MarkSource(source);
+                    continue;
+                }
+                source.mark = found->mark;
+                source.marked_revision = found->marked_revision;
+                if (source.revision > std::max(this->step_end_revision, found->marked_revision))
+                {
+                    this->MarkSource(source);
+                    is_toggled = true;
                 }
             }
 
-            const std::span<const Physics::ShapeDesc> shapes = this->GetShapes(slot);
-            if (!std::ranges::equal(shapes, record.shapes, IsSameShape))
+            const std::span<const Physics::ShapeDesc> shapes = GetShapes(layout, slot);
+            // 切って戻した形のある体は、同じ形でも入れ直す。体と周りを起こして、眠った体でも接触を調べさせるため。
+            if (is_toggled || !std::ranges::equal(shapes, record.shapes, IsSameShape))
             {
                 const auto result = this->world.SetBodyShapes(record.id, shapes);
                 Check(result.has_value(), "MakeShapeDesc が通した形を、PhysicsWorld が断った");
@@ -657,10 +812,13 @@ namespace SDEngine::Scene
                 record.shapes.assign(shapes.begin(), shapes.end());
             }
             const std::span<const AssetRef> materials =
-                std::span<const AssetRef>(this->sorted_materials).subspan(slot.shape_begin, slot.shape_count);
+                std::span<const AssetRef>(layout.sorted_materials).subspan(slot.shape_begin, slot.shape_count);
             record.materials.assign(materials.begin(), materials.end());
+            // 検索が外した印も、ここで戻る。
+            record.sources.assign(layout.sorted_sources.begin() + slot.shape_begin,
+                                  layout.sorted_sources.begin() + slot.shape_begin + slot.shape_count);
 
-            const Physics::BodyPose pose = this->hierarchy.GetWorldPose(slot.node);
+            const Physics::BodyPose pose = layout.hierarchy.GetWorldPose(slot.node);
             if (!IsSamePose(pose, record.synced))
             {
                 this->world.SetBodyPose(record.id, pose);
@@ -670,10 +828,108 @@ namespace SDEngine::Scene
         }
     }
 
-    void PhysicsScene::AddBodies()
+    void PhysicsScene::ChangeProperties(BodyRecord& record, const Physics::BodyDesc& desc)
     {
-        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
-        for (BodySlot& slot : this->slots)
+        const bool became_kinematic =
+            desc.motion == Physics::BodyMotion::Kinematic && record.desc.motion != Physics::BodyMotion::Kinematic;
+        this->world.SetBodyProperties(record.id, desc);
+        if (became_kinematic)
+        {
+            // 残すと、Kinematic の体が、残った速度で動き続ける。
+            this->world.SetBodyVelocity(record.id, Physics::BodyVelocity{});
+        }
+        record.desc = desc;
+    }
+
+    void PhysicsScene::ApplyEarlyMotion(BodyLayout& layout, bool is_query)
+    {
+        if (this->early_motions.empty())
+        {
+            return;
+        }
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
+        // 表の順ではなく階層の順で回る。同じシーンで同じ結果にするため。
+        const auto for_each = [this, &layout, nodes](auto&& function) {
+            for (const BodySlot& slot : layout.slots)
+            {
+                if (!slot.is_rigidbody || slot.record == nullptr)
+                {
+                    continue;
+                }
+                const auto found = this->early_motions.find(nodes[slot.node].guid);
+                if (found != this->early_motions.end())
+                {
+                    function(*slot.record, found->second);
+                }
+            }
+        };
+        // 体を移すと、周りの体も起きる。眠りが体の順で変わらないように、全部を移してから、最後に眠らせる。
+        for_each([this](const BodyRecord& record, EarlyMotion& motion) { this->ApplyEarlyPose(record, motion); });
+        for_each([this](const BodyRecord& record, EarlyMotion& motion) { this->ApplyEarlyForces(record, motion); });
+        for_each([this](const BodyRecord& record, EarlyMotion& motion) {
+            if (motion.is_asleep)
+            {
+                this->world.SleepBody(record.id);
+            }
+        });
+        if (!is_query)
+        {
+            this->early_motions.clear();
+            return;
+        }
+        // 検索では、体ができなかった行を次の刻みまで残す。渡した行は消す。残すと、体ができたあとの命令と順が
+        // 入れ替わる。
+        for (const BodySlot& slot : layout.slots)
+        {
+            if (slot.is_rigidbody && slot.record != nullptr)
+            {
+                this->early_motions.erase(nodes[slot.node].guid);
+            }
+        }
+    }
+
+    void PhysicsScene::ApplyEarlyPose(const BodyRecord& record, EarlyMotion& motion)
+    {
+        SetEarlyKinematic(motion, record.desc.motion == Physics::BodyMotion::Kinematic);
+        if (motion.placed_position.has_value() || motion.placed_rotation.has_value())
+        {
+            const Physics::BodyPose pose = this->world.GetBodyPose(record.id);
+            this->world.SetBodyPose(record.id, {motion.placed_position.value_or(pose.position),
+                                                motion.placed_rotation.value_or(pose.rotation)});
+        }
+    }
+
+    void PhysicsScene::ApplyEarlyForces(const BodyRecord& record, const EarlyMotion& motion)
+    {
+        if (motion.is_kinematic)
+        {
+            if (motion.target_position.has_value() || motion.target_rotation.has_value())
+            {
+                this->world.MoveKinematicBody(record.id, motion.target_position, motion.target_rotation);
+            }
+            return;
+        }
+        this->world.SetBodyVelocity(
+            record.id, {motion.linear_velocity.value_or(Vector3{}), motion.angular_velocity.value_or(Vector3{})});
+
+        Physics::BodyForces forces = motion.forces;
+        forces.Add(motion.point_forces);
+        // 原点のまわりのモーメントから、重心のまわりのモーメントに直す（-(重心 × 力) = 力 × 重心）。
+        const Vector3 center = this->world.GetBodyCenterOfMass(record.id);
+        const Physics::ForceTotals& linear = motion.point_forces.linear;
+        Physics::BodyForces shift;
+        shift.angular = {.force = Physics::ComputeMoment(linear.force, center),
+                         .acceleration = Physics::ComputeMoment(linear.acceleration, center),
+                         .impulse = Physics::ComputeMoment(linear.impulse, center),
+                         .velocity_change = Physics::ComputeMoment(linear.velocity_change, center)};
+        forces.Add(shift);
+        this->world.AddBodyForces(record.id, forces);
+    }
+
+    void PhysicsScene::AddBodies(BodyLayout& layout)
+    {
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
+        for (BodySlot& slot : layout.slots)
         {
             if (slot.record != nullptr)
             {
@@ -685,8 +941,8 @@ namespace SDEngine::Scene
             {
                 desc = MakeBodyDesc(node.entity.Read<Rigidbody>());
             }
-            desc.pose = this->hierarchy.GetWorldPose(slot.node);
-            const std::span<const Physics::ShapeDesc> shapes = this->GetShapes(slot);
+            desc.pose = layout.hierarchy.GetWorldPose(slot.node);
+            const std::span<const Physics::ShapeDesc> shapes = GetShapes(layout, slot);
             const auto added = this->world.AddBody(desc, shapes);
             if (!added.has_value())
             {
@@ -702,22 +958,33 @@ namespace SDEngine::Scene
             record.synced = desc.pose;
             record.seen = this->world.GetBodyPose(*added);
             record.shapes.assign(shapes.begin(), shapes.end());
-            record.materials.assign(this->sorted_materials.begin() + slot.shape_begin,
-                                    this->sorted_materials.begin() + slot.shape_begin + slot.shape_count);
+            record.materials.assign(layout.sorted_materials.begin() + slot.shape_begin,
+                                    layout.sorted_materials.begin() + slot.shape_begin + slot.shape_count);
+            record.sources.assign(layout.sorted_sources.begin() + slot.shape_begin,
+                                  layout.sorted_sources.begin() + slot.shape_begin + slot.shape_count);
+            for (ShapeSource& source : record.sources)
+            {
+                this->MarkSource(source);
+            }
+            record.motion_mark = this->next_mark++;
+            record.added_revision = TrackedBool::GetLatestRevision();
+            record.previous_is_kinematic = slot.is_rigidbody && node.entity.Read<Rigidbody>().is_kinematic;
             record.stamp = this->stamp;
+            this->body_entities.insert_or_assign(added->value, node.entity.GetGuid());
             slot.record = &this->records.emplace(node.entity.GetGuid(), std::move(record)).first->second;
         }
     }
 
     void PhysicsScene::WriteTransforms()
     {
-        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
+        BodyLayout& layout = this->step_layout;
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
         for (uint32_t index = 0; index < nodes.size(); ++index)
         {
             PhysicsNode& node = nodes[index];
             const bool is_parent_dirty = node.parent >= 0 && nodes[static_cast<size_t>(node.parent)].is_dirty;
-            const int32_t slot_index = this->node_slots[index];
-            BodyRecord* record = slot_index >= 0 ? this->slots[static_cast<size_t>(slot_index)].record : nullptr;
+            const int32_t slot_index = layout.node_slots[index];
+            BodyRecord* record = slot_index >= 0 ? layout.slots[static_cast<size_t>(slot_index)].record : nullptr;
 
             // 書くのは、物理が動かした体と、祖先が書き直された体。後ろは、ワールドの位置を保つために、
             // 新しい親から見た値に直す。Rigidbody の無い Collider の体は、物理で動かないので書かない。
@@ -729,7 +996,7 @@ namespace SDEngine::Scene
                 record->seen = pose;
                 if (is_written)
                 {
-                    this->hierarchy.WriteLocalPose(index, pose);
+                    layout.hierarchy.WriteLocalPose(index, pose);
                 }
             }
             if (!is_written && !is_parent_dirty)
@@ -737,20 +1004,21 @@ namespace SDEngine::Scene
                 continue;
             }
             // 次の刻みの走査と同じ計算で求めた姿勢を覚える。次の刻みに違っていれば、スクリプトが動かした。
-            this->hierarchy.UpdatePose(index);
+            layout.hierarchy.UpdatePose(index);
             node.is_dirty = true;
             if (record != nullptr)
             {
-                record->synced = this->hierarchy.GetWorldPose(index);
+                record->synced = layout.hierarchy.GetWorldPose(index);
             }
         }
     }
 
     void PhysicsScene::RecordStepTransforms()
     {
-        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
+        BodyLayout& layout = this->step_layout;
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
         // 物理が書かなかった体も覚える。覚えないと、足したばかりの体が、毎フレーム「書き換えられた」になる。
-        for (const BodySlot& slot : this->slots)
+        for (const BodySlot& slot : layout.slots)
         {
             if (slot.record != nullptr)
             {
@@ -760,5 +1028,232 @@ namespace SDEngine::Scene
                 slot.record->is_released = false;
             }
         }
+    }
+
+    bool PhysicsScene::HasAppliedSettings() const
+    {
+        return this->has_applied_settings;
+    }
+
+    uint64_t PhysicsScene::GetQuerySyncCount() const
+    {
+        return this->query_sync_count;
+    }
+
+    QueryBuffers& PhysicsScene::GetQueryBuffers()
+    {
+        return this->query_buffers;
+    }
+
+    std::optional<QueryTarget> PhysicsScene::FindQueryTarget(Scene& scene, Physics::BodyId body,
+                                                             uint32_t shape_index) const
+    {
+        const auto entity = this->body_entities.find(body.value);
+        if (entity == this->body_entities.end())
+        {
+            return std::nullopt;
+        }
+        const auto record = this->records.find(entity->second);
+        if (record == this->records.end() || shape_index >= record->second.sources.size())
+        {
+            return std::nullopt;
+        }
+        const ShapeSource& source = record->second.sources[shape_index];
+        // 世界に残した形のうち、消えた Collider と、今は使えない Collider を外す。
+        if (!source.is_usable || !scene.FindEntity(source.collider).has_value())
+        {
+            return std::nullopt;
+        }
+        return QueryTarget{entity->second, source.collider, source.type};
+    }
+
+    const PhysicsScene::ShapeSource* PhysicsScene::FindSource(const Guid& body, bool is_rigidbody, const Guid& collider,
+                                                              Physics::ShapeType type) const
+    {
+        const auto record = this->records.find(body);
+        // 動く体と動かない体が入れ替わるときは、体を今の Transform で作り直す。前の行列は使わない。
+        if (record == this->records.end() || record->second.is_rigidbody != is_rigidbody)
+        {
+            return nullptr;
+        }
+        for (const ShapeSource& source : record->second.sources)
+        {
+            if (source.collider == collider && source.type == type)
+            {
+                return &source;
+            }
+        }
+        return nullptr;
+    }
+
+    void PhysicsScene::MarkSource(ShapeSource& source)
+    {
+        source.mark = this->next_mark++;
+        source.marked_revision = TrackedBool::GetLatestRevision();
+    }
+
+    void PhysicsScene::EraseRecord(const Guid& entity)
+    {
+        const auto found = this->records.find(entity);
+        if (found == this->records.end())
+        {
+            return;
+        }
+        // 補間と書き戻しは、刻み用のスロットから記録を読む。消える記録を指したままにしない。
+        for (BodySlot& slot : this->step_layout.slots)
+        {
+            if (slot.record == &found->second)
+            {
+                slot.record = nullptr;
+            }
+        }
+        this->world.RemoveBody(found->second.id);
+        this->body_entities.erase(found->second.id.value);
+        this->records.erase(found);
+    }
+
+    void PhysicsScene::SyncForQuery(Scene& scene)
+    {
+        const uint64_t revision = scene.GetPhysicsRevision();
+        if (revision == this->synced_revision)
+        {
+            return;
+        }
+        this->synced_revision = revision;
+        ++this->query_sync_count;
+        // 刻み用の並びは、補間が最後の刻みの値として読む。上書きすると見せる姿勢がずれるので、別の並びを使う。
+        BodyLayout& layout = this->query_layout;
+        // 使えない値になった Rigidbody の体を、作り直さずに残す。作り直すと、速度が消える。
+        layout.hierarchy.Build(scene, this);
+        this->CollectBodies(layout, true);
+        SortShapes(layout);
+        this->MatchQueryBodies(layout);
+        this->ResolveSurfaces(layout, true);
+        this->UpdateQueryBodies(layout);
+        this->AddBodies(layout);
+        this->ApplyEarlyMotion(layout, true);
+        // 次の刻みが消す記録を、指し続けない。
+        layout.slots.clear();
+        layout.node_slots.clear();
+        layout.pending_shapes.clear();
+    }
+
+    void PhysicsScene::MatchQueryBodies(BodyLayout& layout)
+    {
+        const std::span<PhysicsNode> nodes = layout.hierarchy.GetNodes();
+        for (BodySlot& slot : layout.slots)
+        {
+            const Guid& guid = nodes[slot.node].guid;
+            const auto found = this->records.find(guid);
+            if (found == this->records.end())
+            {
+                continue;
+            }
+            if (found->second.is_rigidbody != slot.is_rigidbody)
+            {
+                // Rigidbody を足したか消した。刻みと同じに、消して足し直す。
+                this->EraseRecord(guid);
+                continue;
+            }
+            found->second.is_seen_by_query = true;
+            slot.record = &found->second;
+        }
+        for (const Guid& guid : this->moved_bodies)
+        {
+            this->EraseRecord(guid);
+        }
+        this->moved_bodies.clear();
+        // 消えた、非アクティブになった、Collider が全部無くなった体は、世界に残す。切って戻したときに、速度を
+        // 失わないため。消すのは次の刻み。検索の結果からは、ここで外す。
+        for (auto& [guid, record] : this->records)
+        {
+            if (!record.is_seen_by_query)
+            {
+                for (ShapeSource& source : record.sources)
+                {
+                    source.is_usable = false;
+                }
+            }
+            record.is_seen_by_query = false;
+        }
+    }
+
+    void PhysicsScene::UpdateQueryBodies(BodyLayout& layout)
+    {
+        for (const BodySlot& slot : layout.slots)
+        {
+            if (slot.record == nullptr)
+            {
+                continue;
+            }
+            BodyRecord& record = *slot.record;
+            // 前の形の並びを元にする。今は集まらない Collider（無効、消えた、使えない値）の形は、前のまま世界に
+            // 残し、結果からだけ外す。新しい Collider は、後ろに足す。
+            this->merged_shapes.assign(record.shapes.begin(), record.shapes.end());
+            this->merged_materials.assign(record.materials.begin(), record.materials.end());
+            this->merged_sources.assign(record.sources.begin(), record.sources.end());
+            for (ShapeSource& source : this->merged_sources)
+            {
+                source.is_usable = false;
+            }
+            for (uint32_t i = 0; i < slot.shape_count; ++i)
+            {
+                const uint32_t sorted_index = slot.shape_begin + i;
+                const ShapeSource& source = layout.sorted_sources[sorted_index];
+                const auto found = std::ranges::find_if(this->merged_sources, [&source](const ShapeSource& other) {
+                    return other.collider == source.collider && other.type == source.type;
+                });
+                if (found == this->merged_sources.end())
+                {
+                    this->merged_shapes.push_back(layout.sorted_shapes[sorted_index]);
+                    this->merged_materials.push_back(layout.sorted_materials[sorted_index]);
+                    this->merged_sources.push_back(source);
+                    this->MarkSource(this->merged_sources.back());
+                    continue;
+                }
+                const size_t index = static_cast<size_t>(found - this->merged_sources.begin());
+                this->merged_shapes[index] = layout.sorted_shapes[sorted_index];
+                this->merged_materials[index] = layout.sorted_materials[sorted_index];
+                // 印は変えない。切って戻したかは、次の刻みが決める。
+                const ShapeSource previous = *found;
+                *found = source;
+                found->mark = previous.mark;
+                found->marked_revision = previous.marked_revision;
+            }
+
+            if (!std::ranges::equal(this->merged_shapes, record.shapes, IsSameShape))
+            {
+                const auto result = this->world.SetBodyShapes(record.id, this->merged_shapes);
+                Check(result.has_value(), "MakeShapeDesc が通した形を、PhysicsWorld が断った");
+            }
+            else if (!std::ranges::equal(this->merged_shapes, record.shapes, {}, &Physics::ShapeDesc::surface,
+                                         &Physics::ShapeDesc::surface))
+            {
+                this->surface_buffer.clear();
+                for (const Physics::ShapeDesc& shape : this->merged_shapes)
+                {
+                    this->surface_buffer.push_back(shape.surface);
+                }
+                this->world.SetBodySurfaces(record.id, this->surface_buffer);
+            }
+            // 質量などの値と姿勢は、次の刻みで合わせる。
+            record.shapes.assign(this->merged_shapes.begin(), this->merged_shapes.end());
+            record.materials.assign(this->merged_materials.begin(), this->merged_materials.end());
+            record.sources.assign(this->merged_sources.begin(), this->merged_sources.end());
+        }
+    }
+
+    PhysicsScene* PreparePhysicsScene(Scene& scene, const Asset::PhysicsManagerSettings& settings)
+    {
+        // 世界は大きなメモリを取るので、物理の部品が出てくるまで作らない。
+        // 作ったあとは、部品が全部消えた刻みにも、残った体を消すために進める。
+        if (scene.GetPhysicsScene() == nullptr && !scene.HasAny<Rigidbody>() && !scene.HasAny<BoxCollider>() &&
+            !scene.HasAny<SphereCollider>() && !scene.HasAny<CapsuleCollider>())
+        {
+            return nullptr;
+        }
+        PhysicsScene& physics = scene.GetOrCreatePhysicsScene();
+        physics.ApplySettings(settings);
+        return &physics;
     }
 }

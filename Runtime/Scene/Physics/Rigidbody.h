@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "Core/Reflection/TrackedBool.h"
+
 namespace SDEngine::Scene
 {
     // 値は Unity の RigidbodyInterpolation と同じ。
@@ -22,11 +24,14 @@ namespace SDEngine::Scene
     // mass が 0 以下か、値に数でないものがあるあいだは、体として使わない。負の減衰は 0 として使う。
     struct Rigidbody
     {
+        // 変えると、物理の検索が世界と合わせ直す。
+        static constexpr bool PHYSICS_TRACKED = true;
+
         float mass = 1.0f;
         float linear_damping = 0.0f;
         float angular_damping = 0.05f;
         bool use_gravity = true;
-        bool is_kinematic = false;
+        TrackedBool is_kinematic = false;
         RigidbodyInterpolation interpolate = RigidbodyInterpolation::None;
         CollisionDetectionMode collision_detection = CollisionDetectionMode::Discrete;
         // ワールドの軸。

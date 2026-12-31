@@ -156,7 +156,7 @@ flowchart TD
 | RenderGraph | パスをどう実行するか。依存、バリア、一時リソース、GPU タイマ | RenderHardwareInterface |
 | Asset | アセットの管理。GUID と `.meta`、glTF・DDS・PNG・シェーダ・YAML（`.meta`、シーン、アセットの本体）の読み込み、ホットリロード。CPU 側のデータだけを返す | Core |
 | Audio | 音。声（鳴っている音 1 つ）を作り、混ぜて、音の装置に出す。miniaudio と libvorbis（`.ogg` を読む。libogg を使う）を包む。miniaudio と libvorbis のヘッダを読むのは、この層の `.cpp` だけ | Core |
-| Physics | 物理の世界。Jolt Physics を包む。形（箱、球、カプセル）を作る、体を足す、消す、1 刻み進める、体の位置と速度を読み書きする。Jolt のヘッダを読むのは、この層の `.cpp` だけ（`Tests/Check-JoltInclude.ps1` が検査する）。計算は、呼んだスレッドだけで行う | Core |
+| Physics | 物理の世界。Jolt Physics を包む。形（箱、球、カプセル）を作る、体を足す、消す、1 刻み進める、体の位置と速度を読み書きする、線と形で検索する、1 刻みで触れていた形の組の一覧を返す。Jolt のヘッダを読むのは、この層の `.cpp` だけ（`Tests/Check-JoltInclude.ps1` が検査する）。計算は、呼んだスレッドだけで行う | Core |
 | Scene | 1 つのシーンの実行時の中身。ECS の world（EnTT）とコンポーネント（`Volume` を含む）。Asset が返したシーンの CPU のデータから world を作る。音のアセットを引く入口（`Scene/Audio/AudioClipProvider.h`）を持つ。物理の部品（Rigidbody、Collider）を Physics の体に写し、再生中に 1 刻みずつ進める | Asset、Physics、Audio、Core |
 | RenderPipeline | 何を描くか。パスの並び、Volume（`VolumeParameter`、`VolumeProfile`、`VolumeManager` など）、Renderer Feature、Surface Cache GI、ポストプロセス、ImGui と ImGuizmo のビルド。アセットの GPU への転送 | RenderGraph、RenderHardwareInterface、Asset |
 | EditorLink | エディタとつなぐランタイム側。通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作 | Scene、RenderPipeline、RenderGraph、Asset、Audio、Core |

@@ -1,3 +1,4 @@
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -30,6 +31,7 @@
 #include "Scene/Physics/PhysicsScene.h"
 #include "Scene/Physics/PhysicsTestScene.h"
 #include "Scene/Physics/Rigidbody.h"
+#include "Scene/Physics/RigidbodyControl.h"
 #include "Scene/PlayInput.h"
 #include "Scene/SceneManagerTestScene.h"
 #include "Scene/SceneWriter.h"
@@ -163,6 +165,49 @@ TEST_CASE("scene switch: clocks and input are kept")
     CHECK_FALSE(was_pressed);
 }
 
+TEST_CASE("scene switch: queued forces are dropped")
+{
+    bool has_body = true;
+    SUBCASE("体があるとき")
+    {
+    }
+    SUBCASE("体がまだ無いとき")
+    {
+        has_body = false;
+    }
+    PhysicsSwitchFixture fixture;
+    fixture.test.AddScene("A", MakeSceneYaml(SCENE_A_ENTITIES, {}, [](Scene& scene) {
+                              AddBody(scene, 101, {.use_gravity = false});
+                              AddBody(scene, 102, {.use_gravity = false, .is_kinematic = true});
+                          }));
+    fixture.test.Start("A");
+    if (has_body)
+    {
+        fixture.test.RunFrame();
+    }
+    // 刻みの無いフレームで頼む。
+    fixture.test.delta_seconds = 0.004f;
+    fixture.test.on_stage[SIMULATION] = [is_done = false](SystemContext& context) mutable {
+        if (is_done)
+        {
+            return;
+        }
+        is_done = true;
+        SDEngine::Scene::RigidbodyControl(context.scene, *context.scene.FindEntity(TestGuid(101)))
+            .AddForce({10.0f, 0.0f, 0.0f}, SDEngine::Scene::ForceMode::Impulse);
+        SDEngine::Scene::RigidbodyControl(context.scene, *context.scene.FindEntity(TestGuid(102)))
+            .MovePosition({5.0f, 0.0f, 0.0f});
+        context.scene_manager->LoadScene("A");
+    };
+    fixture.test.RunFrame();
+    fixture.test.delta_seconds = PHYSICS_STEP_SECONDS;
+    fixture.test.RunFrame();
+    REQUIRE(fixture.test.manager.GetSwitchCount() == 1);
+    CHECK(fixture.World().GetBodyVelocity(fixture.Body(101)).linear == Vector3{});
+    CHECK(fixture.World().GetBodyVelocity(fixture.Body(102)).linear == Vector3{});
+    CHECK(fixture.World().GetBodyPose(fixture.Body(102)).position == Vector3{2.0f, 0.0f, 0.0f});
+}
+
 TEST_CASE("scene switch: bodies are rebuilt and gravity is kept")
 {
     PhysicsSwitchFixture fixture;
@@ -187,6 +232,87 @@ TEST_CASE("scene switch: bodies are rebuilt and gravity is kept")
     const Vector3 velocity = fixture.World().GetBodyVelocity(fixture.Body(101)).linear;
     CHECK(velocity.x == 0.0f);
     CHECK(std::abs(velocity.y - (-3.0f * PHYSICS_STEP_SECONDS)) <= TOLERANCE);
+}
+
+TEST_CASE("scene switch: contacts start again")
+{
+    // 添字は PhysicsEventType（Enter、Stay、Exit）。
+    struct Counts
+    {
+        std::array<size_t, 3> collisions{};
+        std::array<size_t, 3> triggers{};
+    };
+    const auto count = [](Scene& scene) {
+        Counts counts;
+        for (const SDEngine::Scene::CollisionEvent& event : SDEngine::Scene::GetCollisionEvents(scene))
+        {
+            ++counts.collisions[static_cast<size_t>(event.type)];
+        }
+        for (const SDEngine::Scene::TriggerEvent& event : SDEngine::Scene::GetTriggerEvents(scene))
+        {
+            ++counts.triggers[static_cast<size_t>(event.type)];
+        }
+        return counts;
+    };
+    const std::array<size_t, 3> none{};
+    std::string target = "A";
+    SUBCASE("同じシーンを読み直す")
+    {
+    }
+    SUBCASE("体の無いシーンへ移る")
+    {
+        target = "B";
+    }
+    PhysicsSwitchFixture fixture;
+    // 101 の箱に 103 の箱が載る。102 の Trigger は、101 と 103 の両方に重なる。
+    fixture.test.AddScene("A", MakeSceneYaml(SCENE_A_ENTITIES, {}, [](Scene& scene) {
+                              scene.FindEntity(TestGuid(101))->Add(BoxCollider{});
+                              AddBody(scene, 103, {.angular_damping = 0.0f, .use_gravity = false});
+                              BoxCollider trigger;
+                              trigger.is_trigger = true;
+                              trigger.size = {1.2f, 1.2f, 1.2f};
+                              scene.FindEntity(TestGuid(102))->Add(trigger);
+                              scene.FindEntity(TestGuid(102))->Add(Rigidbody{.use_gravity = false});
+                          }));
+    fixture.test.AddScene("B", MakeSceneYaml(SCENE_B_ENTITIES));
+    fixture.test.Start("A");
+    Counts initial;
+    Counts frame;
+    bool loads = false;
+    fixture.test.on_stage[static_cast<size_t>(FrameTiming::Initialization)] = [&](SystemContext& context) {
+        initial = count(context.scene);
+    };
+    fixture.test.on_stage[SIMULATION] = [&](SystemContext& context) {
+        frame = count(context.scene);
+        if (loads)
+        {
+            loads = false;
+            context.scene_manager->LoadScene(target);
+        }
+    };
+    fixture.test.RunFrame();
+    REQUIRE(frame.collisions == std::array<size_t, 3>{1, 0, 0});
+    REQUIRE(frame.triggers == std::array<size_t, 3>{2, 2, 0});
+    loads = true;
+    fixture.test.RunFrame();
+    REQUIRE(frame.collisions == std::array<size_t, 3>{0, 1, 0});
+
+    // 切り替えたフレームに、新しい体で 1 刻み進む。刻む前に読む一覧は、空。
+    fixture.test.RunFrame();
+    REQUIRE(fixture.test.manager.GetSwitchCount() == 1);
+    CHECK(initial.collisions == none);
+    CHECK(initial.triggers == none);
+    if (target == "B")
+    {
+        CHECK(frame.collisions == none);
+        CHECK(frame.triggers == none);
+        return;
+    }
+    CHECK(frame.collisions == std::array<size_t, 3>{1, 0, 0});
+    CHECK(frame.triggers == std::array<size_t, 3>{2, 2, 0});
+    fixture.test.RunFrame();
+    CHECK(frame.collisions == std::array<size_t, 3>{0, 1, 0});
+    CHECK(frame.triggers == std::array<size_t, 3>{0, 2, 0});
 }
 
 TEST_CASE("scene switch: interpolation does not write an old pose")

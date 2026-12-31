@@ -30,5 +30,7 @@ namespace SDEngine::Physics
         uint32_t layer = 0;
         // 範囲の外の値は、呼ぶ側のバグとして止める。
         SurfaceMaterial surface;
+        // 真の形は、ほかの形を押さずに通す。検索には当たる。質量と重心には入れない。
+        bool is_trigger = false;
     };
 }
