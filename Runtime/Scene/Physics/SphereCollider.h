@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/Reflection/TrackedBool.h"
 #include "Core/Reflection/ValueTypes.h"
 
 namespace SDEngine::Scene
@@ -12,7 +13,7 @@ namespace SDEngine::Scene
         // 変えると、物理の検索が世界と合わせ直す。
         static constexpr bool PHYSICS_TRACKED = true;
 
-        bool enabled = true;
+        TrackedBool enabled = true;
         bool is_trigger = false;
         AssetRef material;
         Vector3 center;

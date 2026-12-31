@@ -42,6 +42,11 @@ namespace SDEngine::Scene
             Check(this->IsValid(), "無効な Entity にコンポーネントを追加した");
             Check(!this->Has<T>(), "Entity がすでに持っている型のコンポーネントを追加した");
             this->GetRegistry().emplace<T>(this->handle, std::move(value));
+            // 外して足した部品を、切って戻した部品と同じに見つけられるようにする。
+            if constexpr (requires(T& component) { component.enabled.MarkChanged(); })
+            {
+                this->GetRegistry().template get<T>(this->handle).enabled.MarkChanged();
+            }
             this->MarkChanged<T>();
         }
 

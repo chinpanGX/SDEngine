@@ -10,6 +10,7 @@
 #include "Asset/PhysicsManagerFile.h"
 #include "Core/Guid.h"
 #include "Physics/PhysicsWorld.h"
+#include "Scene/Physics/PhysicsEvents.h"
 #include "Scene/Physics/PhysicsHierarchy.h"
 
 namespace SDEngine::Scene
@@ -131,6 +132,28 @@ namespace SDEngine::Scene
 
         [[nodiscard]] Physics::PhysicsWorld& GetWorld();
 
+        // フレームの始めに呼ぶ。このフレームの知らせを空にする。
+        void BeginFrame()
+        {
+            this->events.BeginFrame();
+        }
+
+        // 真のあいだ、知らせを読む関数は、直前の 1 刻みの分を返す。
+        void SetInFixedUpdate(bool is_in_fixed_update)
+        {
+            this->events.SetInFixedUpdate(is_in_fixed_update);
+        }
+
+        [[nodiscard]] const PhysicsEventLists& GetEvents() const
+        {
+            return this->events;
+        }
+
+        // 下の 2 つは、PhysicsEventLists だけが使う。体か形が無ければ nullopt。
+        [[nodiscard]] std::optional<ContactSide> FindContactSide(Physics::BodyId body, uint32_t shape_index) const;
+        [[nodiscard]] std::optional<ContactSide> FindContactSide(const Guid& entity, const Guid& collider,
+                                                                 Physics::ShapeType type) const;
+
         // Rigidbody のエンティティか、Rigidbody の無い Collider のエンティティの体。無ければ nullopt。
         // 祖先の Rigidbody にまとまった Collider のエンティティは、nullopt。
         [[nodiscard]] std::optional<Physics::BodyId> FindBody(const Guid& entity) const;
@@ -161,6 +184,12 @@ namespace SDEngine::Scene
             DirectX::XMFLOAT4X4 matrix;
             // 偽なら、世界には前の形が残っているが、検索の結果から外す。
             bool is_usable = true;
+            // Collider の enabled と、エンティティと祖先の is_active が、最後に変わったときの番号。
+            uint64_t revision = 0;
+            // 触れている組の鍵に使う番号。形を体に足したときと、切って戻したときに、新しくする。
+            uint64_t mark = 0;
+            // mark を付けたときの、TrackedBool の通し番号。これより新しい revision は、切って戻した印。
+            uint64_t marked_revision = 0;
         };
 
         struct BodyRecord
@@ -188,6 +217,15 @@ namespace SDEngine::Scene
             uint64_t stamp = 0;
             // 検索の前に合わせているあいだだけ使う。この体のスロットがあったか。
             bool is_seen_by_query = false;
+            // 触れている組の鍵に使う番号。Is Kinematic を変えたときに、新しくする。
+            uint64_t motion_mark = 0;
+            // 体を足したときの、TrackedBool の通し番号。
+            uint64_t added_revision = 0;
+            // 前の刻みで見た is_kinematic。部品をまるごと置き換えた変更は、番号では分からないので、値でも比べる。
+            bool previous_is_kinematic = false;
+            // 最後の刻みの始めの速度と、物理の計算が動かしていたか。
+            Vector3 step_velocity;
+            bool was_active = false;
         };
 
         // この刻みに要る体。並びは階層の順。
@@ -270,6 +308,10 @@ namespace SDEngine::Scene
                                                                        const FixedStepClock& clock) const;
         [[nodiscard]] static std::span<const Physics::ShapeDesc> GetShapes(const BodyLayout& layout,
                                                                            const BodySlot& slot);
+        // 新しい mark を付ける。
+        void MarkSource(ShapeSource& source);
+        [[nodiscard]] static ContactSide MakeContactSide(const Guid& entity, const BodyRecord& record,
+                                                         const ShapeSource& source);
 
         Physics::PhysicsWorld world;
         // 補間は、この並びを最後の刻みの値として読む。
@@ -293,6 +335,11 @@ namespace SDEngine::Scene
         // 最後に世界と合わせたときの、Scene の物理用の番号。0 は、まだ合わせていない。
         uint64_t synced_revision = 0;
         uint64_t query_sync_count = 0;
+        PhysicsEventLists events;
+        // 次に付ける、形と動き方の印。
+        uint64_t next_mark = 1;
+        // 前の刻みの終わりの、TrackedBool の通し番号。
+        uint64_t step_end_revision = 0;
         QueryBuffers query_buffers;
         // 前の刻みで見た、Material の入口の版。入口が無いときは 0。
         uint64_t material_revision = 0;

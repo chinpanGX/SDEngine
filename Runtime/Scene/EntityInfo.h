@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string>
 
+#include "Core/Reflection/TrackedBool.h"
+
 namespace SDEngine::Scene
 {
     // 名前、有効、Tag、Layer、Static。
@@ -17,7 +19,7 @@ namespace SDEngine::Scene
         static constexpr bool PHYSICS_TRACKED = true;
 
         std::string name;
-        bool is_active = true;
+        TrackedBool is_active = true;
         std::string tag_string = "Untagged";
         int32_t layer = 0;
         bool static_editor_flags = false;

@@ -81,6 +81,11 @@ namespace SDEngine::Scene
         {
             this->scene_manager->BeginFrame(scene, advance);
         }
+        // 再生していないフレームでも、前のフレームの知らせを残さない。
+        if (PhysicsScene* physics = scene.GetPhysicsScene(); physics != nullptr)
+        {
+            physics->BeginFrame();
+        }
         const float delta_seconds = advance.is_step ? STEP_DELTA_SECONDS : raw_delta_seconds;
 
         const FrameTime time = this->game_clock.Advance(delta_seconds);
@@ -126,8 +131,14 @@ namespace SDEngine::Scene
             if (PhysicsScene* physics = scene.GetPhysicsScene(); physics != nullptr)
             {
                 physics->RestoreStepPoses();
+                physics->SetInFixedUpdate(true);
             }
             this->RunStage(FrameTiming::FixedUpdate, fixed_context, advance.run_play_only);
+        }
+        // 世界は、刻みの途中でできることがあるので、引き直す。
+        if (PhysicsScene* physics = scene.GetPhysicsScene(); physics != nullptr)
+        {
+            physics->SetInFixedUpdate(false);
         }
         this->RunStage(FrameTiming::Simulation, context, advance.run_play_only);
         this->RunStage(FrameTiming::Presentation, context, advance.run_play_only);

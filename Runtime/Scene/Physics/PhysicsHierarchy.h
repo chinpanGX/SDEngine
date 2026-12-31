@@ -49,6 +49,8 @@ namespace SDEngine::Scene
         int32_t owner = -1;
         // 祖先を含めてアクティブか。
         bool is_active = true;
+        // 自分と祖先の is_active が、最後に変わったときの番号のうち、いちばん新しいもの。
+        uint64_t active_revision = 0;
         // ワールドの行列と回転に、数でない値も無限大も無いか。
         bool is_finite = true;
         // 使える Rigidbody を持つか。

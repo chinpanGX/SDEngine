@@ -10,6 +10,7 @@
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
 #include "Physics/PhysicsBody.h"
+#include "Physics/PhysicsContact.h"
 #include "Physics/PhysicsQuery.h"
 #include "Physics/PhysicsShape.h"
 
@@ -84,7 +85,12 @@ namespace SDEngine::Physics
         // Kinematic の体は、動かしたあとの 2 刻みまでを除いて、眠っているとみなす。
         // 位置と回転を全部固定した Dynamic の体は、SleepBody を呼ぶまで眠らない。
         [[nodiscard]] bool IsBodySleeping(BodyId body) const;
+        // 物理の計算が、この体を動かしているか。動かない体と、6 つを固定した Dynamic の体では、いつも偽。
+        [[nodiscard]] bool IsBodyActive(BodyId body) const;
         [[nodiscard]] uint32_t GetBodyCount() const;
+        // 最後の Step で触れていた組。次の Step まで使える。順は決まっていない。同じ組が 2 回入ることがある。
+        // 位置は、Step の始めのもの。
+        [[nodiscard]] std::span<const ContactInfo> GetContacts() const;
 
         // 検索の 3 つは、見つけたものを hits の後ろに足す。並べない。ヒープを確保するのは、hits が伸びるときだけ。
         // 始点を含む形と、始めから重なる形は足さない。使えない値は、呼ぶ側のバグとして Check で止める。

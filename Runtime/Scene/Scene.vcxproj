@@ -115,6 +115,7 @@
     <ClCompile Include="Physics\PhysicsQueries.cpp" />
     <ClCompile Include="Physics\PhysicsScene.cpp" />
     <ClCompile Include="Physics\PhysicsSystem.cpp" />
+    <ClCompile Include="Physics\PhysicsEvents.cpp" />
     <ClCompile Include="Physics\PoseInterpolation.cpp" />
     <ClCompile Include="Physics\Rigidbody.cpp" />
     <ClCompile Include="Physics\RigidbodyControl.cpp" />
@@ -286,6 +287,7 @@
     <ClInclude Include="Physics\PhysicsQueries.h" />
     <ClInclude Include="Physics\PhysicsScene.h" />
     <ClInclude Include="Physics\PhysicsSystem.h" />
+    <ClInclude Include="Physics\PhysicsEvents.h" />
     <ClInclude Include="Physics\PoseInterpolation.h" />
     <ClInclude Include="Physics\Rigidbody.h" />
     <ClInclude Include="Physics\RigidbodyControl.h" />

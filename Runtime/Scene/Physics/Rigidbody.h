@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "Core/Reflection/TrackedBool.h"
+
 namespace SDEngine::Scene
 {
     // 値は Unity の RigidbodyInterpolation と同じ。
@@ -29,7 +31,7 @@ namespace SDEngine::Scene
         float linear_damping = 0.0f;
         float angular_damping = 0.05f;
         bool use_gravity = true;
-        bool is_kinematic = false;
+        TrackedBool is_kinematic = false;
         RigidbodyInterpolation interpolate = RigidbodyInterpolation::None;
         CollisionDetectionMode collision_detection = CollisionDetectionMode::Discrete;
         // ワールドの軸。

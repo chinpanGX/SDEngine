@@ -92,6 +92,11 @@ namespace SDEngine
         return value;
     }
 
+    nlohmann::json FieldToJson(const TrackedBool& value)
+    {
+        return static_cast<bool>(value);
+    }
+
     nlohmann::json FieldToJson(int32_t value)
     {
         return value;
@@ -239,6 +244,17 @@ namespace SDEngine
         {
             return BAD_VALUE;
         }
+        out = json.get<bool>();
+        return {};
+    }
+
+    Result<void, FieldError> FieldFromJson(const nlohmann::json& json, TrackedBool& out)
+    {
+        if (!json.is_boolean())
+        {
+            return BAD_VALUE;
+        }
+        // 同じ値を書いても、番号は変わらない。
         out = json.get<bool>();
         return {};
     }

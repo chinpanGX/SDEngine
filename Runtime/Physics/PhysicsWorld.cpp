@@ -80,10 +80,16 @@ namespace SDEngine::Physics
         }
 
         // Jolt は、同じ体の組で法線の近い接触を 1 つの面にまとめる。まとめた面は、最初に当たった形しか覚えない。
-        // 形ごとに表面の値が違う体でまとめると、全部の接触点が片方の形の値になる。そういう体だけ、まとめない。
-        [[nodiscard]] bool CanReduceManifolds(const std::vector<SurfaceMaterial>& surfaces)
+        // 接触する形が 2 つ以上ある体でまとめると、どの形が触れたかと、形ごとの表面の値が分からなくなる。
+        // そういう体だけ、まとめない。Trigger は接触を作らないので数えない。
+        [[nodiscard]] bool CanReduceManifolds(std::span<const ShapeDesc> shapes)
         {
-            return std::ranges::adjacent_find(surfaces, std::ranges::not_equal_to{}) == surfaces.end();
+            return std::ranges::count(shapes, false, &ShapeDesc::is_trigger) <= 1;
+        }
+
+        [[nodiscard]] bool HasTrigger(std::span<const ShapeDesc> shapes)
+        {
+            return std::ranges::any_of(shapes, &ShapeDesc::is_trigger);
         }
 
         // pose のほかの値が同じか。
@@ -99,14 +105,14 @@ namespace SDEngine::Physics
     PhysicsWorld::Impl::Impl(const PhysicsWorldDesc& desc)
         : temp_allocator(std::make_unique<JPH::TempAllocatorImplWithMallocFallback>(desc.temp_memory_bytes)),
           job_system(std::make_unique<JPH::JobSystemSingleThreaded>(JPH::cMaxPhysicsJobs)),
-          object_pair_filter(this->matrix), shape_pair_filter(this->matrix),
+          object_pair_filter(this->matrix), shape_pair_filter(this->matrix), contact_collector(desc.max_contacts),
           physics_system(std::make_unique<JPH::PhysicsSystem>()), max_bodies(desc.max_bodies)
     {
         this->matrix.fill(0xffffffffu);
         this->records.resize(desc.max_bodies);
         this->active_records.reserve(desc.max_bodies);
         this->surfaces.resize(desc.max_bodies);
-        this->contact_listener = std::make_unique<SurfaceContactListener>(this->surfaces);
+        this->contact_listener = std::make_unique<SurfaceContactListener>(this->surfaces, this->contact_collector);
         // 広い範囲の木を作り直す刻みで、Jolt は体の数に比例する配列を 2 つ取る。大きいほうは、体 1 つにつき Vec3 が
         // 1 つ。体の上限の分を先に取っておき、木を初めて作り直す刻みでも確保しないようにする。
         this->step_cache.Reserve(uint64_t{desc.max_bodies} * sizeof(JPH::Vec3));
@@ -241,8 +247,9 @@ namespace SDEngine::Physics
         const JPH::BodyID id = body->GetID();
         this->impl->records[id.GetIndex()] = Impl::BodyRecord{id.GetIndexAndSequenceNumber(), desc};
         this->impl->records[id.GetIndex()].is_trigger_only = created->is_trigger_only;
+        this->impl->records[id.GetIndex()].has_trigger = HasTrigger(shapes);
         CopySurfaces(shapes, this->impl->surfaces[id.GetIndex()]);
-        body->SetUseManifoldReduction(CanReduceManifolds(this->impl->surfaces[id.GetIndex()]));
+        body->SetUseManifoldReduction(CanReduceManifolds(shapes));
         this->impl->ApplyMotion(id, desc);
         body_interface.AddBody(id, motion_type == JPH::EMotionType::Static ? JPH::EActivation::DontActivate
                                                                            : JPH::EActivation::Activate);
@@ -328,9 +335,10 @@ namespace SDEngine::Physics
         Impl::BodyRecord& record = this->impl->records[id.GetIndex()];
         const bool was_trigger_only = record.is_trigger_only;
         record.is_trigger_only = created->is_trigger_only;
+        record.has_trigger = HasTrigger(shapes);
         Impl::ApplyMass(jolt_body, record.desc, record.is_trigger_only);
         CopySurfaces(shapes, this->impl->surfaces[id.GetIndex()]);
-        body_interface.SetUseManifoldReduction(id, CanReduceManifolds(this->impl->surfaces[id.GetIndex()]));
+        body_interface.SetUseManifoldReduction(id, CanReduceManifolds(shapes));
         // Trigger だけの体は、周りの体に触れていない。前と後のうち、触れていた側の周りだけを起こす。
         if (!was_trigger_only)
         {
@@ -359,7 +367,6 @@ namespace SDEngine::Physics
         }
         std::ranges::copy(surfaces, current.begin());
         JPH::BodyInterface& body_interface = this->impl->physics_system->GetBodyInterfaceNoLock();
-        body_interface.SetUseManifoldReduction(id, CanReduceManifolds(current));
         const JPH::Body& jolt_body = this->impl->GetBody(id);
         if (!jolt_body.IsStatic())
         {
@@ -537,6 +544,16 @@ namespace SDEngine::Physics
         return !jolt_body.IsActive();
     }
 
+    bool PhysicsWorld::IsBodyActive(BodyId body) const
+    {
+        return this->impl->GetBody(this->impl->Resolve(body)).IsActive();
+    }
+
+    std::span<const ContactInfo> PhysicsWorld::GetContacts() const
+    {
+        return this->impl->contact_collector.GetContacts();
+    }
+
     uint32_t PhysicsWorld::GetBodyCount() const
     {
         return this->impl->physics_system->GetNumBodies();
@@ -587,6 +604,9 @@ namespace SDEngine::Physics
         Check(std::isfinite(delta_seconds) && delta_seconds > 0.0f, "the physics step must be greater than 0");
         const JPH::Vec3 gravity = this->impl->physics_system->GetGravity();
         this->impl->contact_listener->SetStep({gravity.GetX(), gravity.GetY(), gravity.GetZ()}, delta_seconds);
+        // 体を動かす前に調べる。Jolt の接触も、刻みの始めの位置で決まるため。
+        this->impl->contact_collector.Clear();
+        this->impl->CollectQueriedContacts();
         this->impl->ApplyCommands(delta_seconds);
         JPH::EPhysicsUpdateError errors = JPH::EPhysicsUpdateError::None;
         {

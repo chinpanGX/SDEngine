@@ -1,3 +1,4 @@
+#include <string>
 #include <string_view>
 
 #include "Core/FrameTiming.h"
@@ -6,6 +7,7 @@
 #include "Scene/Audio/AudioSource.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Particles/ParticleControl.h"
+#include "Scene/Physics/PhysicsEvents.h"
 #include "Scene/Physics/PhysicsQueries.h"
 #include "Scene/Physics/RigidbodyControl.h"
 #include "Scene/PlayerPrefs.h"
@@ -48,6 +50,29 @@ namespace ScriptFixture
                     SDEngine::Scene::Raycast(context.scene, {}, {1.0f, 0.0f, 0.0f}).has_value())
                 {
                     entity.Get<SDEngine::Scene::EntityInfo>().name = "FixtureRaycast:Hit";
+                }
+                // スクリプトの DLL から物理の知らせを読めることを、テストが確かめるため。
+                if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureContacts")
+                {
+                    const SDEngine::Guid guid = entity.GetGuid();
+                    for (const SDEngine::Scene::TriggerEvent& event : SDEngine::Scene::GetTriggerEvents(context.scene))
+                    {
+                        if (event.type == SDEngine::Scene::PhysicsEventType::Enter &&
+                            (event.entity_a == guid || event.entity_b == guid))
+                        {
+                            entity.Get<SDEngine::Scene::EntityInfo>().name = "FixtureContacts:Enter";
+                        }
+                    }
+                    for (const SDEngine::Scene::CollisionEvent& event :
+                         SDEngine::Scene::GetCollisionEvents(context.scene))
+                    {
+                        if (event.type == SDEngine::Scene::PhysicsEventType::Enter &&
+                            (event.entity_a == guid || event.entity_b == guid))
+                        {
+                            entity.Get<SDEngine::Scene::EntityInfo>().name =
+                                "FixtureContacts:Enter" + std::to_string(event.contacts.size());
+                        }
+                    }
                 }
                 // スクリプトの DLL から入れた値が、エンジンと同じ表に入ることを、テストが確かめるため。
                 if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixturePlayerPrefs")

@@ -307,9 +307,14 @@ namespace SDEngine::Scene
             if (slot.record != nullptr)
             {
                 slot.record->previous_pose = this->world.GetBodyPose(slot.record->id);
+                // 知らせの相対速度と、眠った組の判定は、刻みの始めの値を使う。
+                slot.record->step_velocity = this->world.GetBodyVelocity(slot.record->id).linear;
+                slot.record->was_active = this->world.IsBodyActive(slot.record->id);
             }
         }
         this->world.Step(delta_seconds);
+        this->events.Step(*this, this->world.GetContacts());
+        this->step_end_revision = TrackedBool::GetLatestRevision();
         this->WriteTransforms();
         this->RecordStepTransforms();
     }
@@ -458,6 +463,7 @@ namespace SDEngine::Scene
         std::erase_if(this->reports, [&scene](const auto& item) { return !scene.FindEntity(item.first).has_value(); });
         std::erase_if(this->early_motions,
                       [&scene](const auto& item) { return !scene.FindEntity(item.first).has_value(); });
+        this->events.RemoveDestroyed(scene);
     }
 
     void PhysicsScene::ApplySettings(const Asset::PhysicsManagerSettings& settings)
@@ -537,6 +543,7 @@ namespace SDEngine::Scene
                              .shape = *shape,
                              .material = collider.material,
                              .source = ShapeSource{node.guid, type, matrix, true}};
+        pending.source.revision = std::max(collider.enabled.GetRevision(), node.active_revision);
         pending.shape.layer = GetLayer(node.entity);
         pending.shape.is_trigger = collider.is_trigger;
         layout.pending_shapes.push_back(pending);
@@ -746,15 +753,47 @@ namespace SDEngine::Scene
             BodyRecord& record = *slot.record;
             if (slot.is_rigidbody)
             {
-                const Physics::BodyDesc desc = MakeBodyDesc(nodes[slot.node].entity.Read<Rigidbody>());
+                const Rigidbody& rigidbody = nodes[slot.node].entity.Read<Rigidbody>();
+                const Physics::BodyDesc desc = MakeBodyDesc(rigidbody);
                 if (!IsSameProperties(desc, record.desc))
                 {
                     this->ChangeProperties(record, desc);
                 }
+                // 変えて戻したときも、触れている組を新しい組にする。世界の動き方とは比べない。刻みの前に、
+                // スクリプトの命令と検索が、世界の動き方を先に合わせることがあるため。
+                if (rigidbody.is_kinematic.GetRevision() > std::max(this->step_end_revision, record.added_revision) ||
+                    rigidbody.is_kinematic != record.previous_is_kinematic)
+                {
+                    record.motion_mark = this->next_mark++;
+                }
+                record.previous_is_kinematic = rigidbody.is_kinematic;
+            }
+
+            // 前と同じ Collider の形は、印を引き継ぐ。切って戻した形と新しい形には、新しい印を付ける。
+            bool is_toggled = false;
+            for (uint32_t i = 0; i < slot.shape_count; ++i)
+            {
+                ShapeSource& source = layout.sorted_sources[slot.shape_begin + i];
+                const auto found = std::ranges::find_if(record.sources, [&source](const ShapeSource& other) {
+                    return other.collider == source.collider && other.type == source.type;
+                });
+                if (found == record.sources.end())
+                {
+                    this->MarkSource(source);
+                    continue;
+                }
+                source.mark = found->mark;
+                source.marked_revision = found->marked_revision;
+                if (source.revision > std::max(this->step_end_revision, found->marked_revision))
+                {
+                    this->MarkSource(source);
+                    is_toggled = true;
+                }
             }
 
             const std::span<const Physics::ShapeDesc> shapes = GetShapes(layout, slot);
-            if (!std::ranges::equal(shapes, record.shapes, IsSameShape))
+            // 切って戻した形のある体は、同じ形でも入れ直す。体と周りを起こして、眠った体でも接触を調べさせるため。
+            if (is_toggled || !std::ranges::equal(shapes, record.shapes, IsSameShape))
             {
                 const auto result = this->world.SetBodyShapes(record.id, shapes);
                 Check(result.has_value(), "MakeShapeDesc が通した形を、PhysicsWorld が断った");
@@ -923,6 +962,13 @@ namespace SDEngine::Scene
                                     layout.sorted_materials.begin() + slot.shape_begin + slot.shape_count);
             record.sources.assign(layout.sorted_sources.begin() + slot.shape_begin,
                                   layout.sorted_sources.begin() + slot.shape_begin + slot.shape_count);
+            for (ShapeSource& source : record.sources)
+            {
+                this->MarkSource(source);
+            }
+            record.motion_mark = this->next_mark++;
+            record.added_revision = TrackedBool::GetLatestRevision();
+            record.previous_is_kinematic = slot.is_rigidbody && node.entity.Read<Rigidbody>().is_kinematic;
             record.stamp = this->stamp;
             this->body_entities.insert_or_assign(added->value, node.entity.GetGuid());
             slot.record = &this->records.emplace(node.entity.GetGuid(), std::move(record)).first->second;
@@ -1038,6 +1084,12 @@ namespace SDEngine::Scene
             }
         }
         return nullptr;
+    }
+
+    void PhysicsScene::MarkSource(ShapeSource& source)
+    {
+        source.mark = this->next_mark++;
+        source.marked_revision = TrackedBool::GetLatestRevision();
     }
 
     void PhysicsScene::EraseRecord(const Guid& entity)
@@ -1156,12 +1208,17 @@ namespace SDEngine::Scene
                     this->merged_shapes.push_back(layout.sorted_shapes[sorted_index]);
                     this->merged_materials.push_back(layout.sorted_materials[sorted_index]);
                     this->merged_sources.push_back(source);
+                    this->MarkSource(this->merged_sources.back());
                     continue;
                 }
                 const size_t index = static_cast<size_t>(found - this->merged_sources.begin());
                 this->merged_shapes[index] = layout.sorted_shapes[sorted_index];
                 this->merged_materials[index] = layout.sorted_materials[sorted_index];
-                this->merged_sources[index] = source;
+                // 印は変えない。切って戻したかは、次の刻みが決める。
+                const ShapeSource previous = *found;
+                *found = source;
+                found->mark = previous.mark;
+                found->marked_revision = previous.marked_revision;
             }
 
             if (!std::ranges::equal(this->merged_shapes, record.shapes, IsSameShape))

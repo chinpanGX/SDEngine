@@ -11,6 +11,7 @@
 #include <span>
 #include <vector>
 
+#include "Physics/ContactCollector.h"
 #include "Physics/JoltRuntime.h"
 #include "Physics/PhysicsWorld.h"
 
@@ -183,6 +184,8 @@ namespace SDEngine::Physics
             bool is_listed = false;
             // 形が Trigger だけの体。慣性の決め方と、周りを起こすかが変わる。
             bool is_trigger_only = false;
+            // Trigger の形が 1 個以上ある。刻みの前に、触れている相手を調べる体。
+            bool has_trigger = false;
         };
 
         explicit Impl(const PhysicsWorldDesc& desc);
@@ -224,6 +227,8 @@ namespace SDEngine::Physics
         void WakeAllMoving();
         [[nodiscard]] PhysicsError ReportBodyLimit();
         void ReportStepErrors(JPH::EPhysicsUpdateError errors);
+        // Trigger の組と、6 つを固定した Dynamic の体の組を調べて、contact_collector に足す。
+        void CollectQueriedContacts();
 
         // physics_system が使うものは、physics_system より先に作り、あとに壊す。
         StepAllocationCache step_cache;
@@ -237,6 +242,8 @@ namespace SDEngine::Physics
         ShapePairFilter shape_pair_filter;
         // 体の番号（BodyID の index）、形の番号の順で引く。contact_listener が読む。
         std::vector<std::vector<SurfaceMaterial>> surfaces;
+        // contact_listener が書く。
+        ContactCollector contact_collector;
         std::unique_ptr<SurfaceContactListener> contact_listener;
         std::unique_ptr<JPH::PhysicsSystem> physics_system;
         // 体の番号（BodyID の index）で引く。
