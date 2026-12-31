@@ -7,7 +7,9 @@
 #include "Scene/Hierarchy.h"
 #include "Scene/Physics/BoxCollider.h"
 #include "Scene/Physics/CapsuleCollider.h"
+#include "Physics/MeshShape.h"
 #include "Scene/Physics/ColliderShape.h"
+#include "Scene/Physics/MeshCollider.h"
 #include "Scene/Physics/PhysicsMaterialProvider.h"
 #include "Scene/Physics/PoseInterpolation.h"
 #include "Scene/Physics/Rigidbody.h"
@@ -23,8 +25,9 @@ namespace SDEngine::Scene
         constexpr uint8_t BOX_BIT = 1;
         constexpr uint8_t SPHERE_BIT = 2;
         constexpr uint8_t CAPSULE_BIT = 3;
-        constexpr std::array<std::string_view, 4> COMPONENT_NAMES{"Rigidbody", "BoxCollider", "SphereCollider",
-                                                                  "CapsuleCollider"};
+        constexpr uint8_t MESH_BIT = 4;
+        constexpr std::array<std::string_view, 5> COMPONENT_NAMES{"Rigidbody", "BoxCollider", "SphereCollider",
+                                                                  "CapsuleCollider", "MeshCollider"};
         // 形を作り直す差の下限（大きさに対する割合）。float の行列を数段掛けた丸めの差（約 1e-6）の 10 倍。
         // 親が回るたびに、丸めの差だけで形を作り直すのを防ぐ。
         constexpr float SHAPE_TOLERANCE = 1.0e-5f;
@@ -41,6 +44,10 @@ namespace SDEngine::Scene
                 return "質量が 0 以下";
             case PhysicsProblem::ParentScaleZero:
                 return "親の拡大が 0";
+            case PhysicsProblem::TriangleTrigger:
+                return "Convex がオフの Mesh Collider は、Trigger にできない";
+            case PhysicsProblem::TriangleOnDynamic:
+                return "Convex がオフの Mesh Collider は、Is Kinematic がオフの Rigidbody に使えない";
             case PhysicsProblem::None:
                 break;
             }
@@ -117,6 +124,20 @@ namespace SDEngine::Scene
                 extent = MaxAbs(a.half_extents);
                 difference = MaxAbs({a.half_extents.x - b.half_extents.x, a.half_extents.y - b.half_extents.y,
                                      a.half_extents.z - b.half_extents.z});
+            }
+            else if (a.type == Physics::ShapeType::Mesh)
+            {
+                // 拡大は形に入っている。同じメッシュと拡大なら、同じ形を引く。
+                if (a.mesh != b.mesh)
+                {
+                    return false;
+                }
+                if (a.mesh != nullptr)
+                {
+                    const Bounds& bounds = a.mesh->GetBounds();
+                    extent = std::max(MaxAbs({bounds.min.x, bounds.min.y, bounds.min.z}),
+                                      MaxAbs({bounds.max.x, bounds.max.y, bounds.max.z}));
+                }
             }
             else
             {
@@ -203,6 +224,11 @@ namespace SDEngine::Scene
         [[nodiscard]] constexpr Physics::ShapeType GetColliderType(const CapsuleCollider&)
         {
             return Physics::ShapeType::Capsule;
+        }
+
+        [[nodiscard]] constexpr Physics::ShapeType GetColliderType(const MeshCollider&)
+        {
+            return Physics::ShapeType::Mesh;
         }
 
         [[nodiscard]] uint32_t GetLayer(const Entity& entity)
@@ -496,6 +522,19 @@ namespace SDEngine::Scene
         {
             return;
         }
+        if constexpr (std::same_as<Collider, MeshCollider>)
+        {
+            const Rigidbody* const owner =
+                node.owner >= 0 ? &nodes[static_cast<size_t>(node.owner)].entity.Read<Rigidbody>() : nullptr;
+            const MeshColliderProblem pair_problem = GetMeshColliderProblem(collider, owner);
+            if (pair_problem != MeshColliderProblem::None)
+            {
+                problems = static_cast<uint8_t>(problems | (1u << bit));
+                reason = pair_problem == MeshColliderProblem::TriangleTrigger ? PhysicsProblem::TriangleTrigger
+                                                                              : PhysicsProblem::TriangleOnDynamic;
+                return;
+            }
+        }
         const uint32_t owner_index = node.owner >= 0 ? static_cast<uint32_t>(node.owner) : node_index;
         int32_t slot_index = layout.node_slots[owner_index];
         const bool is_rigidbody = slot_index >= 0 && layout.slots[static_cast<size_t>(slot_index)].is_rigidbody;
@@ -518,6 +557,11 @@ namespace SDEngine::Scene
         const auto shape = MakeShapeDesc(collider, matrix);
         if (!shape.has_value())
         {
+            // 読めないメッシュの警告は、形を引く側が出す。空のメッシュは警告しない。
+            if (shape.error() == ColliderProblem::NoShape)
+            {
+                return;
+            }
             problems = static_cast<uint8_t>(problems | (1u << bit));
             reason =
                 shape.error() == ColliderProblem::NotFinite ? PhysicsProblem::NotFinite : PhysicsProblem::NotPositive;
@@ -564,7 +608,7 @@ namespace SDEngine::Scene
                 continue;
             }
             uint8_t problems = 0;
-            std::array<PhysicsProblem, 4> reasons{};
+            std::array<PhysicsProblem, 5> reasons{};
             if (node.has_rigidbody)
             {
                 layout.node_slots[index] = static_cast<int32_t>(layout.slots.size());
@@ -580,6 +624,7 @@ namespace SDEngine::Scene
             this->CollectCollider<SphereCollider>(layout, is_query, index, SPHERE_BIT, problems, reasons[SPHERE_BIT]);
             this->CollectCollider<CapsuleCollider>(layout, is_query, index, CAPSULE_BIT, problems,
                                                    reasons[CAPSULE_BIT]);
+            this->CollectCollider<MeshCollider>(layout, is_query, index, MESH_BIT, problems, reasons[MESH_BIT]);
             // 検索では警告を出さず、次の刻みで出す。印の表が、同じ変更で 2 回動かないようにするため。
             if (is_query)
             {
@@ -1248,7 +1293,7 @@ namespace SDEngine::Scene
         // 世界は大きなメモリを取るので、物理の部品が出てくるまで作らない。
         // 作ったあとは、部品が全部消えた刻みにも、残った体を消すために進める。
         if (scene.GetPhysicsScene() == nullptr && !scene.HasAny<Rigidbody>() && !scene.HasAny<BoxCollider>() &&
-            !scene.HasAny<SphereCollider>() && !scene.HasAny<CapsuleCollider>())
+            !scene.HasAny<SphereCollider>() && !scene.HasAny<CapsuleCollider>() && !scene.HasAny<MeshCollider>())
         {
             return nullptr;
         }

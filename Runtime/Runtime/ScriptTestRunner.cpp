@@ -22,6 +22,7 @@
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/PhysicsMaterialLibrary.h"
+#include "Runtime/PhysicsMeshLibrary.h"
 #include "Runtime/ScriptAssemblyLoader.h"
 #include "Runtime/ScriptTestPlayContext.h"
 #include "Scene/Animation/AnimationProvider.h"
@@ -161,6 +162,8 @@ namespace SDEngine
         const Asset::ScriptTypeSource scripts = Asset::MakeScriptTypeSource(registry);
         // Play mode のテストの Collider が、Material の値を引けるようにする。ファイルの変更は見ない。
         const PhysicsMaterialLibrary physics_materials(registry, request.project_directory);
+        // Mesh Collider の形も同じ。
+        const PhysicsMeshLibrary physics_meshes(registry, request.project_directory);
         // Animator Controller とクリップも同じ。
         AnimationLibrary animations(registry, request.project_directory);
         Scene::SetAnimationProvider(&animations);

@@ -74,6 +74,10 @@ namespace SDEngine::Physics
                 Check(IsValidLength(shape.radius) && std::isfinite(shape.half_height) && shape.half_height >= 0.0f,
                       "the size of a query capsule must be positive");
                 break;
+            case ShapeType::Mesh:
+                // 三角形の形どうしの当たりを、Jolt は持たない。
+                Check(false, "a mesh can not be a query shape");
+                break;
             }
         }
 
@@ -90,6 +94,8 @@ namespace SDEngine::Physics
                 return shape.radius;
             case ShapeType::Capsule:
                 return static_cast<double>(shape.radius) + shape.half_height;
+            case ShapeType::Mesh:
+                break;
             }
             return 0.0;
         }
@@ -129,25 +135,33 @@ namespace SDEngine::Physics
         class LeafFilter final : public JPH::ShapeFilter
         {
           public:
-            explicit LeafFilter(const QueryFilter& filter) : filter(filter)
+            LeafFilter(const JPH::PhysicsSystem& system, const ShapeDataTable& shape_data, const QueryFilter& filter)
+                : system(system), shape_data(shape_data), filter(filter)
             {
             }
 
-            bool ShouldCollide(const JPH::Shape* shape, const JPH::SubShapeID&) const override
+            bool ShouldCollide(const JPH::Shape* shape, const JPH::SubShapeID& sub_shape) const override
             {
-                return this->Passes(shape);
+                return this->Passes(shape, sub_shape);
             }
 
             bool ShouldCollide(const JPH::Shape*, const JPH::SubShapeID&, const JPH::Shape* shape,
-                               const JPH::SubShapeID&) const override
+                               const JPH::SubShapeID& sub_shape) const override
             {
-                return this->Passes(shape);
+                return this->Passes(shape, sub_shape);
             }
 
           private:
-            [[nodiscard]] bool Passes(const JPH::Shape* shape) const
+            [[nodiscard]] bool Passes(const JPH::Shape* shape, const JPH::SubShapeID& sub_shape) const
             {
-                const uint32_t data = static_cast<uint32_t>(shape->GetUserData());
+                // Jolt が、形を調べる前に、相手の体の番号を mBodyID2 に入れる。
+                const JPH::Body* const body = this->system.GetBodyLockInterfaceNoLock().TryGetBody(this->mBodyID2);
+                if (body == nullptr)
+                {
+                    return false;
+                }
+                const uint32_t data =
+                    static_cast<uint32_t>(FindShapeData(this->shape_data, *body, shape->GetUserData(), sub_shape));
                 // 形をまとめる形。末端の形で、もう一度呼ばれる。
                 if (data == 0)
                 {
@@ -160,21 +174,25 @@ namespace SDEngine::Physics
                 return ((this->filter.layer_mask >> ((data & SHAPE_LAYER_MASK) - 1)) & 1u) != 0;
             }
 
+            const JPH::PhysicsSystem& system;
+            const ShapeDataTable& shape_data;
             const QueryFilter& filter;
         };
 
-        [[nodiscard]] uint32_t GetShapeIndex(const JPH::Body& body, const JPH::SubShapeID& sub_shape)
+        [[nodiscard]] uint32_t GetShapeIndex(const ShapeDataTable& shape_data, const JPH::Body& body,
+                                             const JPH::SubShapeID& sub_shape)
         {
-            return static_cast<uint32_t>(body.GetShape()->GetSubShapeUserData(sub_shape) >> 32);
+            return static_cast<uint32_t>(
+                FindShapeData(shape_data, body, body.GetShape()->GetSubShapeUserData(sub_shape), sub_shape) >> 32);
         }
 
         // 途中で打ち切らずに、全部を集める。Jolt が返す順は決まっていないので、近いものを選ぶのは呼ぶ側が並べてから。
         class RayCollector final : public JPH::CastRayCollector
         {
           public:
-            RayCollector(const JPH::PhysicsSystem& system, const JPH::RRayCast& ray, float length,
-                         std::vector<QueryHit>& hits)
-                : system(system), ray(ray), length(length), hits(hits)
+            RayCollector(const JPH::PhysicsSystem& system, const ShapeDataTable& shape_data, const JPH::RRayCast& ray,
+                         float length, std::vector<QueryHit>& hits)
+                : system(system), shape_data(shape_data), ray(ray), length(length), hits(hits)
             {
             }
 
@@ -193,12 +211,14 @@ namespace SDEngine::Physics
                 const JPH::RVec3 point = this->ray.GetPointOnRay(result.mFraction);
                 const JPH::Vec3 normal = body->GetWorldSpaceSurfaceNormal(result.mSubShapeID2, point);
                 this->hits.push_back(QueryHit{BodyId{result.mBodyID.GetIndexAndSequenceNumber()},
-                                              GetShapeIndex(*body, result.mSubShapeID2), FromJolt(JPH::Vec3(point)),
-                                              FromJolt(normal), result.mFraction * this->length});
+                                              GetShapeIndex(this->shape_data, *body, result.mSubShapeID2),
+                                              FromJolt(JPH::Vec3(point)), FromJolt(normal),
+                                              result.mFraction * this->length});
             }
 
           private:
             const JPH::PhysicsSystem& system;
+            const ShapeDataTable& shape_data;
             const JPH::RRayCast& ray;
             float length;
             std::vector<QueryHit>& hits;
@@ -207,9 +227,9 @@ namespace SDEngine::Physics
         class ShapeCastCollector final : public JPH::CastShapeCollector
         {
           public:
-            ShapeCastCollector(const JPH::PhysicsSystem& system, JPH::Vec3Arg direction, float length,
-                               std::vector<QueryHit>& hits)
-                : system(system), fallback_normal(-direction), length(length), hits(hits)
+            ShapeCastCollector(const JPH::PhysicsSystem& system, const ShapeDataTable& shape_data,
+                               JPH::Vec3Arg direction, float length, std::vector<QueryHit>& hits)
+                : system(system), shape_data(shape_data), fallback_normal(-direction), length(length), hits(hits)
             {
             }
 
@@ -227,13 +247,15 @@ namespace SDEngine::Physics
                 }
                 // mPenetrationAxis は、調べる形から相手へ向く。
                 const JPH::Vec3 normal = (-result.mPenetrationAxis).NormalizedOr(this->fallback_normal);
-                this->hits.push_back(QueryHit{
-                    BodyId{result.mBodyID2.GetIndexAndSequenceNumber()}, GetShapeIndex(*body, result.mSubShapeID2),
-                    FromJolt(result.mContactPointOn2), FromJolt(normal), result.mFraction * this->length});
+                this->hits.push_back(QueryHit{BodyId{result.mBodyID2.GetIndexAndSequenceNumber()},
+                                              GetShapeIndex(this->shape_data, *body, result.mSubShapeID2),
+                                              FromJolt(result.mContactPointOn2), FromJolt(normal),
+                                              result.mFraction * this->length});
             }
 
           private:
             const JPH::PhysicsSystem& system;
+            const ShapeDataTable& shape_data;
             JPH::Vec3 fallback_normal;
             float length;
             std::vector<QueryHit>& hits;
@@ -242,8 +264,9 @@ namespace SDEngine::Physics
         class OverlapCollector final : public JPH::CollideShapeCollector
         {
           public:
-            OverlapCollector(const JPH::PhysicsSystem& system, std::vector<OverlapHit>& hits)
-                : system(system), hits(hits)
+            OverlapCollector(const JPH::PhysicsSystem& system, const ShapeDataTable& shape_data,
+                             std::vector<OverlapHit>& hits)
+                : system(system), shape_data(shape_data), hits(hits)
             {
             }
 
@@ -255,11 +278,12 @@ namespace SDEngine::Physics
                     return;
                 }
                 this->hits.push_back(OverlapHit{BodyId{result.mBodyID2.GetIndexAndSequenceNumber()},
-                                                GetShapeIndex(*body, result.mSubShapeID2)});
+                                                GetShapeIndex(this->shape_data, *body, result.mSubShapeID2)});
             }
 
           private:
             const JPH::PhysicsSystem& system;
+            const ShapeDataTable& shape_data;
             std::vector<OverlapHit>& hits;
         };
 
@@ -310,8 +334,8 @@ namespace SDEngine::Physics
         JPH::RayCastSettings settings;
         // 中から始めた線を、当てない。裏の面は、既定で無視する。
         settings.mTreatConvexAsSolid = false;
-        const LeafFilter shape_filter(filter);
-        RayCollector collector(system, ray, length, hits);
+        const LeafFilter shape_filter(system, this->impl->shape_data, filter);
+        RayCollector collector(system, this->impl->shape_data, ray, length, hits);
         system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, collector, JPH::BroadPhaseLayerFilter(),
                                                    JPH::ObjectLayerFilter(), JPH::BodyFilter(), shape_filter);
     }
@@ -329,8 +353,8 @@ namespace SDEngine::Physics
             return;
         }
         const JPH::Vec3 jolt_direction = ToJolt(direction);
-        const LeafFilter shape_filter(filter);
-        ShapeCastCollector collector(system, jolt_direction, length, hits);
+        const LeafFilter shape_filter(system, this->impl->shape_data, filter);
+        ShapeCastCollector collector(system, this->impl->shape_data, jolt_direction, length, hits);
         WithQueryShape(shape, [&](const JPH::Shape& query_shape) {
             const JPH::RShapeCast cast = JPH::RShapeCast::sFromWorldTransform(
                 &query_shape, JPH::Vec3::sReplicate(1.0f), GetQueryTransform(shape), jolt_direction * length);
@@ -346,8 +370,8 @@ namespace SDEngine::Physics
     {
         CheckShape(shape);
         const JPH::PhysicsSystem& system = *this->impl->physics_system;
-        const LeafFilter shape_filter(filter);
-        OverlapCollector collector(system, hits);
+        const LeafFilter shape_filter(system, this->impl->shape_data, filter);
+        OverlapCollector collector(system, this->impl->shape_data, hits);
         WithQueryShape(shape, [&](const JPH::Shape& query_shape) {
             const JPH::CollideShapeSettings settings;
             system.GetNarrowPhaseQueryNoLock().CollideShape(

@@ -17,8 +17,9 @@ namespace SDEngine::Physics
         // 体の番号（BodyID の index）、形の番号の順で引く。
         using SurfaceTable = std::vector<std::vector<SurfaceMaterial>>;
 
-        // surfaces と contacts は、このクラスより長く生きていること。
-        SurfaceContactListener(const SurfaceTable& surfaces, ContactCollector& contacts);
+        // surfaces、shape_data、contacts は、このクラスより長く生きていること。
+        SurfaceContactListener(const SurfaceTable& surfaces, const ShapeDataTable& shape_data,
+                               ContactCollector& contacts);
 
         // 刻みの前に呼ぶ。Jolt がこの刻みで速度に足した重力の分を、滑る速さから引くために使う。
         void SetStep(const Vector3& step_gravity, float step_seconds);
@@ -33,6 +34,7 @@ namespace SDEngine::Physics
                    JPH::ContactSettings& settings) const;
 
         const SurfaceTable& surfaces;
+        const ShapeDataTable& shape_data;
         ContactCollector& contacts;
         Vector3 gravity;
         float delta_seconds = 0.0f;

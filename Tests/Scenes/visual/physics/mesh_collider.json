@@ -1,0 +1,15 @@
+{
+  "regions": "Tests/Scenes/visual/physics/physics.regions.json",
+  "width": 640,
+  "height": 360,
+  "variants": [
+    {"name": "off", "builtin_scene": "test_mesh_collider_off"},
+    {"name": "on", "builtin_scene": "test_mesh_collider"}
+  ],
+  "responses": [
+    {"region": "gizmo_a", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "gizmo_b", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "gizmo_c", "metric": "red_green_ratio", "order": ["on", "off"]},
+    {"region": "gizmo_e", "metric": "red_green_ratio", "order": ["on", "off"]}
+  ]
+}

@@ -66,6 +66,10 @@ namespace SDEngine::App
         {
             static_cast<void>(this->physics_materials->Update());
         }
+        if (this->physics_meshes)
+        {
+            static_cast<void>(this->physics_meshes->Update());
+        }
         if (this->physics_reloader)
         {
             if (const auto settings = this->physics_reloader->Update())
@@ -139,6 +143,12 @@ namespace SDEngine::App
             if (const auto watching = scene.physics_materials->StartWatching(); !watching)
             {
                 LogWarning(std::format("Physics Material の監視を始められない（変更を読み直さない）: {}",
+                                       DescribeHresult(watching.error())));
+            }
+            scene.physics_meshes = std::make_unique<PhysicsMeshLibrary>(scene.asset_registry, *scene.project_directory);
+            if (const auto watching = scene.physics_meshes->StartWatching(); !watching)
+            {
+                LogWarning(std::format("Mesh Collider のメッシュの監視を始められない（変更を読み直さない）: {}",
                                        DescribeHresult(watching.error())));
             }
             scene.prefab_source = Asset::MakePrefabTextSource(scene.asset_registry, *scene.project_directory);

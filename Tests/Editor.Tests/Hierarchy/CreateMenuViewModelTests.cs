@@ -76,6 +76,34 @@ public sealed class CreateMenuViewModelTests
     }
 
     [Fact]
+    public void PlaneHasAMeshColliderWithTheBuiltinPlane()
+    {
+        var (menu, document, stack, _) = Make();
+        var id = menu.Create(EntityTemplates.Get("Plane"), null);
+
+        void AssertCollider(SceneDocument scene)
+        {
+            var collider = scene.Find(id)!.FindComponent("MeshCollider")!;
+            Assert.True(JsonNode.DeepEquals(BuiltinAssets.Plane.ToJson(), collider.Get("mesh")));
+            Assert.False(collider.Get("convex")!.GetValue<bool>());
+            Assert.False(collider.Get("isTrigger")!.GetValue<bool>());
+            Assert.True(collider.Get("enabled")!.GetValue<bool>());
+        }
+
+        AssertCollider(document);
+        var yaml = SceneYaml.Write(document, Schema);
+        var reloaded = new SceneDocument();
+        reloaded.ReplaceAll(SceneYaml.Read(yaml, Schema));
+        AssertCollider(reloaded);
+        Assert.Equal(yaml, SceneYaml.Write(reloaded, Schema));
+
+        stack.Undo();
+        Assert.Null(document.Find(id));
+        stack.Redo();
+        AssertCollider(document);
+    }
+
+    [Fact]
     public void PrimitivesUseTransformMeshFilterAndMeshRendererWithTheBuiltinAssets()  // 3D Object
     {
         var (menu, document, _, _) = Make();
@@ -83,7 +111,7 @@ public sealed class CreateMenuViewModelTests
         {
             ("Cube", BuiltinAssets.Cube, ["BoxCollider"]),
             ("Sphere", BuiltinAssets.Sphere, ["SphereCollider"]),
-            ("Plane", BuiltinAssets.Plane, []),
+            ("Plane", BuiltinAssets.Plane, ["MeshCollider"]),
         };
         foreach (var (name, mesh, colliders) in expected)
         {

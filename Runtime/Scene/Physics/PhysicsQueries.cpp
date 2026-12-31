@@ -149,6 +149,35 @@ namespace SDEngine::Scene
             });
         }
 
+        [[nodiscard]] bool IsSameTarget(const QueryBuffers::Entry& a, const QueryBuffers::Entry& b)
+        {
+            return std::tie(a.target.entity, a.target.collider, a.target.type) ==
+                   std::tie(b.target.entity, b.target.collider, b.target.type);
+        }
+
+        // 三角形の形は、三角形ごとに当たりを返す。同じ Collider の 2 つ目からを消して、いちばん近い当たりだけを残す。
+        // SortEntries のあとに呼ぶ。is_adjacent が真なら、同じ Collider が隣り合う並び（距離が全部同じ）。
+        // 並びの中で詰めるので、ヒープを確保しない。
+        void RemoveRepeatedColliders(QueryBuffers& buffers, bool is_adjacent)
+        {
+            size_t kept = 0;
+            for (size_t index = 0; index < buffers.entries.size(); ++index)
+            {
+                bool is_repeated = false;
+                for (size_t previous = is_adjacent && kept > 0 ? kept - 1 : 0; previous < kept && !is_repeated;
+                     ++previous)
+                {
+                    is_repeated = IsSameTarget(buffers.entries[previous], buffers.entries[index]);
+                }
+                if (!is_repeated)
+                {
+                    buffers.entries[kept] = buffers.entries[index];
+                    ++kept;
+                }
+            }
+            buffers.entries.resize(kept);
+        }
+
         // shape が空なら線、あれば形を動かして調べる。
         [[nodiscard]] uint32_t Cast(Scene& scene, const std::optional<Physics::ShapeDesc>& shape, const Vector3& origin,
                                     const Vector3& direction, float max_distance, const QueryOptions& options,
@@ -185,6 +214,7 @@ namespace SDEngine::Scene
                 }
             }
             SortEntries(buffers);
+            RemoveRepeatedColliders(buffers, false);
             const size_t count = std::min(hits.size(), buffers.entries.size());
             for (size_t index = 0; index < count; ++index)
             {
@@ -234,6 +264,7 @@ namespace SDEngine::Scene
                 }
             }
             SortEntries(buffers);
+            RemoveRepeatedColliders(buffers, true);
             const size_t count = std::min(hits.size(), buffers.entries.size());
             for (size_t index = 0; index < count; ++index)
             {

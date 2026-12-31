@@ -22,6 +22,7 @@ namespace SDEngine
         AudioSource = 82,
         ParticleSystem = 198,
         ParticleSystemRenderer = 199,
+        MeshCollider = 64,
         BoxCollider = 65,
         SphereCollider = 135,
         CapsuleCollider = 136,

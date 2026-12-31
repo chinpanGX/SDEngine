@@ -15,6 +15,7 @@
 #include <Jolt/Physics/Collision/ManifoldBetweenTwoFaces.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
+#include <Jolt/Physics/Collision/ShapeFilter.h>
 #include <Jolt/Physics/Collision/SimShapeFilter.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
@@ -30,7 +31,8 @@ namespace SDEngine::Physics
         constexpr JPH::uint MAX_CONTACT_POINTS = 4;
     }
 
-    ContactCollector::ContactCollector(uint32_t listener_capacity) : listener_capacity(listener_capacity)
+    ContactCollector::ContactCollector(uint32_t listener_capacity, const ShapeDataTable& shape_data)
+        : shape_data(shape_data), listener_capacity(listener_capacity)
     {
         this->contacts.reserve(listener_capacity);
     }
@@ -58,8 +60,14 @@ namespace SDEngine::Physics
         contact.body_a = BodyId{body_a.GetID().GetIndexAndSequenceNumber()};
         contact.body_b = BodyId{body_b.GetID().GetIndexAndSequenceNumber()};
         // 上の 32 ビットが、体の中の形の番号。
-        contact.shape_a = static_cast<uint32_t>(body_a.GetShape()->GetSubShapeUserData(manifold.mSubShapeID1) >> 32);
-        contact.shape_b = static_cast<uint32_t>(body_b.GetShape()->GetSubShapeUserData(manifold.mSubShapeID2) >> 32);
+        contact.shape_a = static_cast<uint32_t>(
+            FindShapeData(this->shape_data, body_a, body_a.GetShape()->GetSubShapeUserData(manifold.mSubShapeID1),
+                          manifold.mSubShapeID1) >>
+            32);
+        contact.shape_b = static_cast<uint32_t>(
+            FindShapeData(this->shape_data, body_b, body_b.GetShape()->GetSubShapeUserData(manifold.mSubShapeID2),
+                          manifold.mSubShapeID2) >>
+            32);
         // Jolt の法線は、a から b への向き。
         contact.normal = FromJolt(-manifold.mWorldSpaceNormal);
         contact.penetration_depth = manifold.mPenetrationDepth;
@@ -118,8 +126,12 @@ namespace SDEngine::Physics
                 {
                     return;
                 }
-                const JPH::uint64 data_a = this->body->GetShape()->GetSubShapeUserData(result.mSubShapeID1);
-                const JPH::uint64 data_b = other->GetShape()->GetSubShapeUserData(result.mSubShapeID2);
+                const JPH::uint64 data_a = FindShapeData(
+                    this->impl.shape_data, *this->body,
+                    this->body->GetShape()->GetSubShapeUserData(result.mSubShapeID1), result.mSubShapeID1);
+                const JPH::uint64 data_b =
+                    FindShapeData(this->impl.shape_data, *other,
+                                  other->GetShape()->GetSubShapeUserData(result.mSubShapeID2), result.mSubShapeID2);
                 const uint32_t low_a = static_cast<uint32_t>(data_a);
                 const uint32_t low_b = static_cast<uint32_t>(data_b);
                 if (low_a == 0 || low_b == 0 ||
@@ -180,7 +192,21 @@ namespace SDEngine::Physics
             bool is_frozen = false;
         };
 
+        // Jolt は、三角形の形どうしの当たりを持たない。呼ぶと止まるので、その組を先に外す。
+        // この組が出す知らせは無い。三角形の形は Trigger にならず、Dynamic の体にも付かない。
+        class MeshPairFilter final : public JPH::ShapeFilter
+        {
+          public:
+            bool ShouldCollide(const JPH::Shape* shape_a, const JPH::SubShapeID&, const JPH::Shape* shape_b,
+                               const JPH::SubShapeID&) const override
+            {
+                return shape_a->GetSubType() != JPH::EShapeSubType::Mesh ||
+                       shape_b->GetSubType() != JPH::EShapeSubType::Mesh;
+            }
+        };
+
         Collector collector(*this);
+        const MeshPairFilter mesh_pair_filter;
         const JPH::NarrowPhaseQuery& query = this->physics_system->GetNarrowPhaseQueryNoLock();
         const float contact_distance = this->physics_system->GetPhysicsSettings().mSpeculativeContactDistance;
         // 記録は、体の番号で引く並び。調べる体の一覧は持たずに、空きも含めて全部を見る。
@@ -207,7 +233,7 @@ namespace SDEngine::Physics
             collector.Begin(jolt_body, is_frozen);
             query.CollideShape(jolt_body.GetShape(), JPH::Vec3::sReplicate(1.0f), jolt_body.GetCenterOfMassTransform(),
                                settings, jolt_body.GetCenterOfMassPosition(), collector, JPH::BroadPhaseLayerFilter(),
-                               JPH::ObjectLayerFilter(), JPH::IgnoreSingleBodyFilter(id));
+                               JPH::ObjectLayerFilter(), JPH::IgnoreSingleBodyFilter(id), mesh_pair_filter);
         }
     }
 }

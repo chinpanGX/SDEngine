@@ -14,6 +14,7 @@
 #include "Physics/ContactCollector.h"
 #include "Physics/JoltRuntime.h"
 #include "Physics/PhysicsWorld.h"
+#include "Physics/ShapeData.h"
 
 namespace SDEngine::Physics
 {
@@ -34,6 +35,13 @@ namespace SDEngine::Physics
     inline constexpr float MAX_ANGULAR_VELOCITY = 50.0f;
 
     using LayerMatrix = std::array<uint32_t, LAYER_COUNT>;
+
+    // 末端の形の UserData と、体ごとの表に入れる値。
+    [[nodiscard]] inline JPH::uint64 MakeShapeData(const ShapeDesc& desc, size_t shape_index)
+    {
+        return (static_cast<JPH::uint64>(shape_index) << 32) | (desc.layer + 1) |
+               (desc.is_trigger ? SHAPE_TRIGGER_FLAG : 0u);
+    }
 
     [[nodiscard]] inline bool LayersCollide(const LayerMatrix& matrix, uint32_t a, uint32_t b)
     {
@@ -120,21 +128,26 @@ namespace SDEngine::Physics
     };
 
     // 末端の形の UserData は、下の 32 ビットが「レイヤー + 1」と Trigger の印、上の 32 ビットが体の中の形の番号。
-    // 0 は、形をまとめる形。
+    // 0 は、形をまとめる形。共有する形の値は、体ごとの表から FindShapeData で引く。
     // Trigger は、ここで接触を作らせない。Jolt の sensor は体ごとの設定で、Trigger とほかの形が 1 つの体に
     // 混ざると分けられないため。
     class ShapePairFilter final : public JPH::SimShapeFilter
     {
       public:
-        explicit ShapePairFilter(const LayerMatrix& matrix) : matrix(matrix)
+        // matrix と shape_data は、このクラスより長く生きていること。
+        ShapePairFilter(const LayerMatrix& matrix, const ShapeDataTable& shape_data)
+            : matrix(matrix), shape_data(shape_data)
         {
         }
 
-        bool ShouldCollide(const JPH::Body&, const JPH::Shape* shape_a, const JPH::SubShapeID&, const JPH::Body&,
-                           const JPH::Shape* shape_b, const JPH::SubShapeID&) const override
+        bool ShouldCollide(const JPH::Body& body_a, const JPH::Shape* shape_a, const JPH::SubShapeID& sub_shape_a,
+                           const JPH::Body& body_b, const JPH::Shape* shape_b,
+                           const JPH::SubShapeID& sub_shape_b) const override
         {
-            const uint32_t data_a = static_cast<uint32_t>(shape_a->GetUserData());
-            const uint32_t data_b = static_cast<uint32_t>(shape_b->GetUserData());
+            const uint32_t data_a =
+                static_cast<uint32_t>(FindShapeData(this->shape_data, body_a, shape_a->GetUserData(), sub_shape_a));
+            const uint32_t data_b =
+                static_cast<uint32_t>(FindShapeData(this->shape_data, body_b, shape_b->GetUserData(), sub_shape_b));
             if (data_a == 0 || data_b == 0)
             {
                 return true;
@@ -148,6 +161,7 @@ namespace SDEngine::Physics
 
       private:
         const LayerMatrix& matrix;
+        const ShapeDataTable& shape_data;
     };
 
     class SurfaceContactListener;
@@ -215,7 +229,7 @@ namespace SDEngine::Physics
         // 全部の体を調べずに、力か行き先のある体だけを次の Step で見るため。
         void ListRecord(BodyRecord& record, uint32_t index);
         // 質量と固定を入れ直す。形の変更と質量の変更は、逆慣性を上書きするため。
-        // is_trigger_only の体は、慣性を質量に関係なく (1,1,1) にする。
+        // is_trigger_only の体と、形に質量の無い体は、慣性を質量に関係なく (1,1,1) にする。
         static void ApplyMass(JPH::Body& body, const BodyDesc& desc, bool is_trigger_only);
 
         // 無効な値は Check で止める。
@@ -236,6 +250,9 @@ namespace SDEngine::Physics
         std::unique_ptr<JPH::TempAllocatorImplWithMallocFallback> temp_allocator;
         std::unique_ptr<JPH::JobSystemSingleThreaded> job_system;
         LayerMatrix matrix;
+        // 形ごとの番号、レイヤー、Trigger の印。共有する形は、体ごとの値を持てないため。
+        // shape_pair_filter、contact_collector、contact_listener が読むので、それらより先に置く。
+        ShapeDataTable shape_data;
         BroadPhaseLayers broad_phase_layers;
         ObjectVersusBroadPhaseFilter object_versus_broad_phase_filter;
         ObjectPairFilter object_pair_filter;

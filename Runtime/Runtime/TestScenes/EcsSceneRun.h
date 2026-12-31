@@ -42,6 +42,7 @@
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/AnimationLibrary.h"
 #include "Runtime/PhysicsMaterialLibrary.h"
+#include "Runtime/PhysicsMeshLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/UiContentLibrary.h"
@@ -197,6 +198,7 @@ namespace SDEngine::TestScenes
         std::optional<AnimationLibrary> animation_library;
         // Collider の Material の値を引く。ファイルの変更は見ない。
         std::optional<PhysicsMaterialLibrary> physics_materials;
+        std::optional<PhysicsMeshLibrary> physics_meshes;
         std::unique_ptr<RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<RenderPipeline::MaterialCache> material_cache;
         // 粒用の材質の表。画像を material_cache から引くので、すぐ後ろに宣言して、先に壊す。

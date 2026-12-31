@@ -27,10 +27,12 @@ namespace SDEngine::Physics
         };
 
         [[nodiscard]] const SurfaceMaterial& FindSurface(const SurfaceContactListener::SurfaceTable& surfaces,
-                                                         const JPH::Body& body, const JPH::SubShapeID& sub_shape)
+                                                         const ShapeDataTable& shape_data, const JPH::Body& body,
+                                                         const JPH::SubShapeID& sub_shape)
         {
             // 上の 32 ビットが、体の中の形の番号。
-            const size_t shape_index = static_cast<size_t>(body.GetShape()->GetSubShapeUserData(sub_shape) >> 32);
+            const size_t shape_index = static_cast<size_t>(
+                FindShapeData(shape_data, body, body.GetShape()->GetSubShapeUserData(sub_shape), sub_shape) >> 32);
             const std::vector<SurfaceMaterial>& list = surfaces[body.GetID().GetIndex()];
             return shape_index < list.size() ? list[shape_index] : DEFAULT_SURFACE;
         }
@@ -59,8 +61,9 @@ namespace SDEngine::Physics
         }
     }
 
-    SurfaceContactListener::SurfaceContactListener(const SurfaceTable& surfaces, ContactCollector& contacts)
-        : surfaces(surfaces), contacts(contacts)
+    SurfaceContactListener::SurfaceContactListener(const SurfaceTable& surfaces, const ShapeDataTable& shape_data,
+                                                   ContactCollector& contacts)
+        : surfaces(surfaces), shape_data(shape_data), contacts(contacts)
     {
     }
 
@@ -88,8 +91,8 @@ namespace SDEngine::Physics
     void SurfaceContactListener::Apply(const JPH::Body& body_a, const JPH::Body& body_b,
                                        const JPH::ContactManifold& manifold, JPH::ContactSettings& settings) const
     {
-        const SurfaceMaterial& surface_a = FindSurface(this->surfaces, body_a, manifold.mSubShapeID1);
-        const SurfaceMaterial& surface_b = FindSurface(this->surfaces, body_b, manifold.mSubShapeID2);
+        const SurfaceMaterial& surface_a = FindSurface(this->surfaces, this->shape_data, body_a, manifold.mSubShapeID1);
+        const SurfaceMaterial& surface_b = FindSurface(this->surfaces, this->shape_data, body_b, manifold.mSubShapeID2);
 
         const JPH::Vec3 jolt_gravity(this->gravity.x, this->gravity.y, this->gravity.z);
         const Velocity velocity_a = GetVelocityBeforeForces(body_a, jolt_gravity, this->delta_seconds);

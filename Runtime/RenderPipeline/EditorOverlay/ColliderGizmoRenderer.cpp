@@ -70,6 +70,10 @@ namespace SDEngine::RenderPipeline
             {
                 return BOX_SEGMENTS;
             }
+            if (input.shape == ColliderGizmoShape::Mesh)
+            {
+                return input.line_points ? static_cast<uint32_t>(input.line_points->size() / 2) : 0;
+            }
             return IsSphere(input) ? SPHERE_SEGMENTS : CAPSULE_SEGMENTS;
         }
 
@@ -124,6 +128,18 @@ namespace SDEngine::RenderPipeline
                 a[axis] = -half[axis];
                 b[axis] = half[axis];
                 writer.AddLine({a[0], a[1], a[2]}, {b[0], b[1], b[2]});
+            }
+            return;
+        }
+        if (input.shape == ColliderGizmoShape::Mesh)
+        {
+            if (input.line_points)
+            {
+                const std::vector<Float3>& local = *input.line_points;
+                for (size_t index = 0; index + 1 < local.size(); index += 2)
+                {
+                    writer.AddLine(local[index], local[index + 1]);
+                }
             }
             return;
         }

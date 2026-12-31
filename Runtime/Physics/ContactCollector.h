@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "Physics/PhysicsContact.h"
+#include "Physics/ShapeData.h"
 
 // 読む .cpp が、先に Jolt の ContactListener.h と Body.h を読む。
 namespace SDEngine::Physics
@@ -13,7 +14,8 @@ namespace SDEngine::Physics
     {
       public:
         // listener_capacity は、1 つの刻みで AddManifold が足せる数。
-        explicit ContactCollector(uint32_t listener_capacity);
+        // shape_data は、このクラスより長く生きていること。
+        ContactCollector(uint32_t listener_capacity, const ShapeDataTable& shape_data);
 
         void Clear();
         // 今ある組のあとに、listener_capacity 件の空きを作る。AddManifold は、この空きにだけ足せる。
@@ -29,6 +31,7 @@ namespace SDEngine::Physics
         [[nodiscard]] bool HasDropped() const;
 
       private:
+        const ShapeDataTable& shape_data;
         std::vector<ContactInfo> contacts;
         uint32_t listener_capacity = 0;
         bool has_dropped = false;

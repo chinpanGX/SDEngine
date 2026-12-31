@@ -23,8 +23,18 @@ namespace SDEngine::Scene
         NotPositive,
         NotFinite,
         MassNotPositive,
-        ParentScaleZero
+        ParentScaleZero,
+        // Convex がオフの Mesh Collider を、Trigger にした。
+        TriangleTrigger,
+        // Convex がオフの Mesh Collider を、Is Kinematic がオフの Rigidbody の体に付けた。
+        TriangleOnDynamic
     };
+
+    struct Rigidbody;
+    // 自分か、いちばん近い祖先の、使える Rigidbody。無ければ nullptr。PhysicsNode::owner と同じ決め方。
+    // 行列は LocalToWorld から読む。LocalToWorld の無いエンティティでは、それを持ついちばん近い祖先の行列を使う。
+    // 返すポインタは、部品を足すか消すまで使える。
+    [[nodiscard]] const Rigidbody* FindOwnerRigidbody(Scene& scene, Entity entity);
 
     // 階層の 1 つのエンティティ。並びは、根から深さ優先で、Children の順。親は、いつも自分より前にある。
     class PhysicsScene;

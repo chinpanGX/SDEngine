@@ -1,5 +1,5 @@
 {
-  "schemaHash": "6325a166d94f77ad",
+  "schemaHash": "49148c79e5669530",
   "builtinAssets": {
     "assets": [
       {
@@ -1395,6 +1395,53 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Light"
+    },
+    {
+      "category": "Physics",
+      "classId": 64,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "convex"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isTrigger"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "material",
+          "ref": {
+            "assetType": "PhysicsMaterial",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "mesh",
+          "ref": {
+            "assetType": "Mesh",
+            "kind": "asset"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "MeshCollider"
     },
     {
       "category": "Rendering",

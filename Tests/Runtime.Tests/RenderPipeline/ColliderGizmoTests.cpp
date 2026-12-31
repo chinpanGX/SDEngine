@@ -1,11 +1,15 @@
 #include <cmath>
+#include <cstdint>
 #include <span>
 #include <vector>
 
 #include <DirectXMath.h>
 #include <doctest/doctest.h>
 
+#include "Asset/BuiltinAssets.h"
+#include "Asset/ModelData.h"
 #include "Core/Math.h"
+#include "Physics/MeshShape.h"
 #include "Physics/PhysicsBody.h"
 #include "Physics/PhysicsShape.h"
 #include "Physics/PhysicsWorld.h"
@@ -172,4 +176,77 @@ TEST_CASE("collider gizmo: short capsule is a sphere")
     CHECK(std::abs(bounds.max.x - bounds.min.x - 1.0f) <= TOLERANCE);
     CHECK(std::abs(bounds.max.y - bounds.min.y - 1.0f) <= TOLERANCE);
     CHECK(std::abs(bounds.max.z - bounds.min.z - 1.0f) <= TOLERANCE);
+}
+
+TEST_CASE("collider gizmo: mesh lines are unique edges")
+{
+    const Asset::ModelData model = Asset::BuiltinAssets::CreateModelData();
+    const auto assets = Asset::BuiltinAssets::GetAssets();
+    std::vector<Float3> vertices;
+    std::vector<uint32_t> indices;
+    for (size_t index = 0; index < model.meshes.size(); ++index)
+    {
+        if (assets[index].name != "Cube")
+        {
+            continue;
+        }
+        for (const Asset::MeshPrimitive& primitive : model.meshes[index].primitives)
+        {
+            const uint32_t base = static_cast<uint32_t>(vertices.size());
+            for (const Asset::Vertex& vertex : primitive.vertices)
+            {
+                vertices.push_back(vertex.position);
+            }
+            for (const uint32_t vertex_index : primitive.indices)
+            {
+                indices.push_back(base + vertex_index);
+            }
+        }
+    }
+    REQUIRE(indices.size() == 36);
+
+    const DirectX::XMVECTOR rotation = DirectX::XMQuaternionRotationRollPitchYaw(0.3f, 0.5f, 0.7f);
+    const DirectX::XMVECTOR position = DirectX::XMVectorSet(3.0f, -2.0f, 5.0f, 0.0f);
+    Physics::ShapeDesc shape;
+    shape.type = Physics::ShapeType::Mesh;
+    shape.position = {3.0f, -2.0f, 5.0f};
+    DirectX::XMFLOAT4 stored_rotation;
+    DirectX::XMStoreFloat4(&stored_rotation, rotation);
+    shape.rotation = {stored_rotation.x, stored_rotation.y, stored_rotation.z, stored_rotation.w};
+
+    size_t expected_points = 0;
+    SUBCASE("triangles")
+    {
+        // 辺が 12 本と、面の対角線が 6 本。面ごとに分かれた頂点を、位置でまとめる。
+        auto created = Physics::MeshShape::Create(vertices, indices, Vector3{1.0f, 1.0f, 1.0f}, false);
+        REQUIRE(created.has_value());
+        shape.mesh = *created;
+        expected_points = 36;
+    }
+    SUBCASE("convex")
+    {
+        auto created = Physics::MeshShape::Create(vertices, indices, Vector3{1.0f, 1.0f, 1.0f}, true);
+        REQUIRE(created.has_value());
+        shape.mesh = *created;
+        expected_points = 24;
+    }
+
+    const std::vector<Float3> points = MakeLines(shape);
+
+    REQUIRE(points.size() == expected_points);
+    for (const Float3& point : points)
+    {
+        bool is_corner = false;
+        for (uint32_t corner = 0; corner < 8; ++corner)
+        {
+            const DirectX::XMVECTOR local =
+                DirectX::XMVectorSet((corner & 1) != 0 ? 0.5f : -0.5f, (corner & 2) != 0 ? 0.5f : -0.5f,
+                                     (corner & 4) != 0 ? 0.5f : -0.5f, 0.0f);
+            DirectX::XMFLOAT3 world;
+            DirectX::XMStoreFloat3(&world, DirectX::XMVectorAdd(DirectX::XMVector3Rotate(local, rotation), position));
+            is_corner = is_corner || (std::abs(world.x - point.x) <= 0.001f && std::abs(world.y - point.y) <= 0.001f &&
+                                      std::abs(world.z - point.z) <= 0.001f);
+        }
+        CHECK(is_corner);
+    }
 }
