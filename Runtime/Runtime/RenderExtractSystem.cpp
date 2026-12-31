@@ -6,6 +6,7 @@
 #include <DirectXMath.h>
 
 #include "Core/FrameTiming.h"
+#include "Runtime/AudioGizmoExtract.h"
 #include "Runtime/ColliderGizmoExtract.h"
 #include "Runtime/ParticleExtract.h"
 #include "Scene/Camera.h"
@@ -346,6 +347,9 @@ namespace SDEngine
         }
         // 選択: 選んでいるエンティティの Collider の線。
         ExtractColliderGizmos(scene, extract.selection, out.colliders);
+        // 音のアイコンは、ライト、カメラ、Volume のアイコンが出るエンティティを飛ばす。3 つの列を埋めたあとに集める。
+        ExtractAudioRanges(scene, extract.selection, out.audio_ranges);
+        ExtractAudioIcons(scene, out);
         ExtractParticles(scene, out);
     }
 

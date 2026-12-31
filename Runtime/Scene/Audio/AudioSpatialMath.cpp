@@ -72,6 +72,13 @@ namespace SDEngine::Scene
         }
     }
 
+    AudioSpatialSettings GetAudioSpatialSettings(const AudioSource& source)
+    {
+        return {.spatial_blend = ToUnit(source.spatial_blend, 0.0f),
+                .min_distance = ToDistance(source.min_distance, DEFAULT_MIN_DISTANCE),
+                .max_distance = ToDistance(source.max_distance, DEFAULT_MAX_DISTANCE)};
+    }
+
     float ComputeRolloff(const AudioSource& source, float distance)
     {
         if (!std::isfinite(distance))
@@ -79,8 +86,9 @@ namespace SDEngine::Scene
             return 0.0f;
         }
         const float clamped_distance = std::max(distance, 0.0f);
-        const float min_distance = ToDistance(source.min_distance, DEFAULT_MIN_DISTANCE);
-        const float max_distance = ToDistance(source.max_distance, DEFAULT_MAX_DISTANCE);
+        const AudioSpatialSettings settings = GetAudioSpatialSettings(source);
+        const float min_distance = settings.min_distance;
+        const float max_distance = settings.max_distance;
         switch (source.volume_rolloff)
         {
         case AudioRolloffMode::Linear:
@@ -138,7 +146,7 @@ namespace SDEngine::Scene
         const float level = std::isnan(source.doppler_level)
                                 ? DEFAULT_DOPPLER_LEVEL
                                 : std::clamp(source.doppler_level, 0.0f, MAX_DOPPLER_LEVEL);
-        return ToUnit(source.spatial_blend, 0.0f) * level;
+        return GetAudioSpatialSettings(source).spatial_blend * level;
     }
 
     AudioVoiceGains ComputeVoiceGains(const AudioSource& source, uint32_t channel_count,
@@ -148,7 +156,7 @@ namespace SDEngine::Scene
         const bool is_widened = channel_count == 1 && ToSpread(source.spread) > 0.0f;
         const bool is_stereo = channel_count > 1 || is_widened;
         const PanGains pan = ComputePanGains(source.stereo_pan, is_stereo ? 2 : 1);
-        const float blend = ToUnit(source.spatial_blend, 0.0f);
+        const float blend = GetAudioSpatialSettings(source).spatial_blend;
         AudioVoiceGains gains{.left = pan.left, .right = pan.right};
         // 位置を見ない音は、式を通さない。位置を足す前と、1 ビットも変えないため。
         if (blend != 0.0f)

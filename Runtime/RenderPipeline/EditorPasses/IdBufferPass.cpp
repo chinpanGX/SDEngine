@@ -324,6 +324,10 @@ namespace SDEngine::RenderPipeline
                 scene, {volume.local_to_world.m[3][0], volume.local_to_world.m[3][1], volume.local_to_world.m[3][2]},
                 volume.entity_index, width, height);
         }
+        for (const RenderAudioIcon& icon : scene.audio_icons)
+        {
+            this->DrawIcon(scene, icon.position, icon.entity_index, width, height);
+        }
         return true;
     }
 }

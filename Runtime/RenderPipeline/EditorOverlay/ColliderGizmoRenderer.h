@@ -2,12 +2,15 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
+#include <string_view>
 #include <vector>
 
 #include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
 #include "RenderHardwareInterface/Format.h"
+#include "RenderPipeline/EditorOverlay/EditorOverlayColors.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -64,7 +67,8 @@ namespace SDEngine::RenderPipeline
       public:
         // 線の太さ（画素）。
         static constexpr float LINE_WIDTH = 1.5f;
-        // 1 つのビューで描く線分の数。超えた Collider から先は描かず、警告を 1 回出す。
+        // 1 つのビューで描く線分の数。Collider の線と音の範囲の線で、別々に数える。
+        // 超えた形から先は描かず、線の種類ごとに警告を 1 回出す。
         static constexpr uint32_t MAX_SEGMENT_COUNT = 65536;
 
         [[nodiscard]] static Result<std::unique_ptr<ColliderGizmoRenderer>> Create(
@@ -80,10 +84,21 @@ namespace SDEngine::RenderPipeline
         void Render(const RenderScene& scene, RenderHardwareInterface::Texture& target,
                     RenderHardwareInterface::Texture& depth);
 
+        // 選んだ Audio Source の距離の球を、Collider の線と同じ描き方で、音の線の色で記録する。
+        // カメラが無いときと、球が無いときは何もしない。
+        void RenderAudioRanges(const RenderScene& scene, RenderHardwareInterface::Texture& target,
+                               RenderHardwareInterface::Texture& depth);
+
       private:
         ColliderGizmoRenderer(RenderHardwareInterface::DescriptorHeap& heap,
                               RenderHardwareInterface::FrameResources& frames,
                               RenderHardwareInterface::Format color_format);
+
+        // scene からは、カメラだけを読む。lines_name は警告の文に入れる名前。
+        // has_warned は、その種類の警告を出したかの印（超えたら真にする）。
+        void DrawLines(const RenderScene& scene, std::span<const ColliderGizmoInput> inputs, const OverlayColor8& color,
+                       float alpha, std::string_view lines_name, bool& has_warned,
+                       RenderHardwareInterface::Texture& target, RenderHardwareInterface::Texture& depth);
 
         RenderHardwareInterface::DescriptorHeap& heap;
         RenderHardwareInterface::FrameResources& frames;
@@ -94,5 +109,7 @@ namespace SDEngine::RenderPipeline
         uint32_t ring_srv_index = 0;
         std::vector<Float3> points;
         bool has_warned_limit = false;
+        // Collider の警告が先に出ても、音の線の警告が出るように、別に持つ。
+        bool has_warned_audio_limit = false;
     };
 }

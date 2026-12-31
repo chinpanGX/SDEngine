@@ -87,6 +87,10 @@ namespace SDEngine::RenderPipeline
         {
             this->collider_gizmo->Render(scene, target, depth);
         }
+        if (options.draw_audio_ranges)
+        {
+            this->collider_gizmo->RenderAudioRanges(scene, target, depth);
+        }
         if (options.draw_selection_outline)
         {
             this->outline->Render(scene, models, mesh_renderer, target);

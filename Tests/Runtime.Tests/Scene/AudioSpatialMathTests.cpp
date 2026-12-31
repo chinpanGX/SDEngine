@@ -408,3 +408,42 @@ TEST_CASE("audio spatial: doppler pitch stays finite near the speed of sound")
         check(source_speed, 10000.99, 4999996.0);
     }
 }
+
+TEST_CASE("audio spatial: settings are clamped")
+{
+    constexpr float LARGEST = std::numeric_limits<float>::max();
+    struct Case
+    {
+        float input;
+        float spatial_blend;
+        float min_distance;
+        float max_distance;
+    };
+    const Case cases[] = {{NOT_A_NUMBER, 0.0f, 1.0f, 500.0f},
+                          {-POSITIVE_INFINITY, 0.0f, 0.0f, 0.0f},
+                          {-1.0f, 0.0f, 0.0f, 0.0f},
+                          {0.0f, 0.0f, 0.0f, 0.0f},
+                          {0.5f, 0.5f, 0.5f, 0.5f},
+                          {3.0f, 1.0f, 3.0f, 3.0f},
+                          {POSITIVE_INFINITY, 1.0f, LARGEST, LARGEST}};
+    for (const Case& item : cases)
+    {
+        CAPTURE(item.input);
+        AudioSource source;
+        source.spatial_blend = item.input;
+        source.min_distance = item.input;
+        source.max_distance = item.input;
+        const SDEngine::Scene::AudioSpatialSettings settings = SDEngine::Scene::GetAudioSpatialSettings(source);
+        CHECK(settings.spatial_blend == item.spatial_blend);
+        CHECK(settings.min_distance == item.min_distance);
+        CHECK(settings.max_distance == item.max_distance);
+    }
+
+    // 2 つの距離は、互いに収めない。
+    AudioSource crossed;
+    crossed.min_distance = 5.0f;
+    crossed.max_distance = 2.0f;
+    const SDEngine::Scene::AudioSpatialSettings settings = SDEngine::Scene::GetAudioSpatialSettings(crossed);
+    CHECK(settings.min_distance == 5.0f);
+    CHECK(settings.max_distance == 2.0f);
+}

@@ -603,6 +603,8 @@ TEST_CASE("RenderScene::Clear empties the lists and keeps the capacity")
     scene.materials.resize(10);
     scene.lights.resize(2);
     scene.volumes.resize(3);
+    scene.audio_ranges.resize(4);
+    scene.audio_icons.resize(5);
     scene.camera = SDEngine::RenderPipeline::RenderCamera{};
     scene.ambient = {0.5f, 0.5f, 0.5f};
     const size_t capacity = scene.meshes.capacity();
@@ -613,6 +615,8 @@ TEST_CASE("RenderScene::Clear empties the lists and keeps the capacity")
     CHECK(scene.materials.empty());
     CHECK(scene.lights.empty());
     CHECK(scene.volumes.empty());
+    CHECK(scene.audio_ranges.empty());
+    CHECK(scene.audio_icons.empty());
     CHECK_FALSE(scene.camera.has_value());
     CHECK(scene.meshes.capacity() == capacity);
     CHECK(scene.ambient.x == doctest::Approx(0.5f));

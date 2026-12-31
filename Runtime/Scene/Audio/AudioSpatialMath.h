@@ -8,6 +8,20 @@
 
 namespace SDEngine::Scene
 {
+    // Audio Source の項目を、計算と線で使う値に収めたもの。どれも有限。
+    struct AudioSpatialSettings
+    {
+        // 0〜1。
+        float spatial_blend = 0.0f;
+        // 0 以上。
+        float min_distance = 1.0f;
+        // 0 以上。min_distance より小さいこともある。
+        float max_distance = 500.0f;
+    };
+
+    // 数でない値は既定値、範囲の外の値は端の値にする。距離の無限大は float の最大になる。
+    [[nodiscard]] AudioSpatialSettings GetAudioSpatialSettings(const AudioSource& source);
+
     // 距離から決まる大きさ。いつも 0〜1。distance が有限でなければ 0。
     // Min Distance と Max Distance は、0 以上に収めて使う。数でない値は、既定値（1 と 500）として扱う。
     // 2 つを互いに収めない。Logarithmic は Min Distance だけ、Custom は Max Distance だけを見る。

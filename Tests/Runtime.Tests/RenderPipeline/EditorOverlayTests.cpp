@@ -38,7 +38,15 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "Common/TestGuid.h"
 #include "Runtime/App/GameViewRecord.h"
+#include "Runtime/RenderExtractSystem.h"
+#include "Scene/Audio/AudioListener.h"
+#include "Scene/Camera.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Scene.h"
+#include "Scene/Transform.h"
+#include "Scene/TransformSystem.h"
 
 // ビューポート内オーバーレイ表示。グリッド、選択アウトライン、アイコン、Stats。
 namespace
@@ -60,7 +68,9 @@ namespace
     // 後ろのものが前のものを使うので、この順に宣言し、逆順に壊す。
     struct OverlayFixture
     {
-        explicit OverlayFixture(uint32_t size_ = 64) : size(size_)
+        // clear_color_ は、描く先を作る色と、Frame でクリアする色。2 つが違うと、Debug Layer が警告を出す。
+        explicit OverlayFixture(uint32_t size_ = 64, const std::array<float, 4>& clear_color_ = CLEAR_COLOR)
+            : size(size_), clear_color(clear_color_)
         {
             auto created_device =
                 Rhi::Device::Create({.enable_debug_layer = true, .enable_gpu_based_validation = true});
@@ -86,7 +96,7 @@ namespace
             REQUIRE(created_overlay.has_value());
             this->overlay = std::move(*created_overlay);
             auto created_target =
-                Rhi::Texture::CreateRenderTarget(*this->device, size_, size_, Rhi::Format::Rgba8Unorm, CLEAR_COLOR);
+                Rhi::Texture::CreateRenderTarget(*this->device, size_, size_, Rhi::Format::Rgba8Unorm, clear_color_);
             REQUIRE(created_target.has_value());
             this->target = std::move(*created_target);
             auto created_depth = Rhi::Texture::CreateDepthStencil(*this->device, size_, size_);
@@ -106,7 +116,7 @@ namespace
             (void)this->frames->WaitIdle();
         }
 
-        // 1 フレームの記録を開いて、draw を呼び、target を読み戻した画素（RGBA8）を返す。target は黒（アルファ 1）で
+        // 1 フレームの記録を開いて、draw を呼び、target を読み戻した画素（RGBA8）を返す。target は clear_color で
         // クリアし、深度も 0 でクリアしてから draw を呼ぶ。
         template <typename Draw> std::vector<uint8_t> Frame(Draw&& draw)
         {
@@ -114,7 +124,7 @@ namespace
             this->textures->Collect();
             this->models->Collect();
             Rhi::CommandList& commands = this->frames->GetCommandList();
-            commands.ClearRenderTarget(*this->target, CLEAR_COLOR);
+            commands.ClearRenderTarget(*this->target, this->clear_color);
             commands.ClearDepthStencil(*this->depth);
             draw(commands);
             commands.CopyTextureToReadback(*this->target, *this->readback);
@@ -132,6 +142,7 @@ namespace
         }
 
         uint32_t size;
+        std::array<float, 4> clear_color;
         std::unique_ptr<Rhi::Device> device;
         std::unique_ptr<Rhi::DescriptorHeap> heap;
         std::unique_ptr<Rhi::FrameResources> frames;
@@ -1045,5 +1056,369 @@ TEST_CASE("collider gizmo draw: game view options draw no colliders")
 
     CHECK(game == empty);
     CHECK(CountColliderLinePixels(fixture, with_colliders) >= 100);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+// 選んだ Audio Source の距離の球の線と、音の部品のアイコン。
+namespace
+{
+    struct PixelPoint
+    {
+        uint32_t x = 0;
+        uint32_t y = 0;
+    };
+
+    // 線が 1 回だけ重なる画素。XY の円の、+X から 47.8125 度の線分の中央と、その左右を返した点。
+    // 45 度ちょうどは線分のつなぎ目で、2 回塗られることがある。
+    constexpr PixelPoint MAX_RIGHT = {82, 43};
+    constexpr PixelPoint MAX_LEFT = {45, 43};
+    constexpr PixelPoint MIN_RIGHT = {73, 53};
+    constexpr PixelPoint MIN_LEFT = {54, 53};
+    constexpr std::array<float, 4> WHITE_CLEAR_COLOR = {1.0f, 1.0f, 1.0f, 1.0f};
+
+    RenderPipeline::ColliderGizmoInput MakeAudioSphere(float radius, const Float3& position = {0, 0, 0})
+    {
+        RenderPipeline::ColliderGizmoInput sphere;
+        sphere.shape = RenderPipeline::ColliderGizmoShape::Sphere;
+        sphere.position = position;
+        sphere.radius = radius;
+        return sphere;
+    }
+
+    // 原点の、半径 0.5 と 1 の球。
+    RenderPipeline::RenderScene MakeAudioScene(bool has_ranges)
+    {
+        RenderPipeline::RenderScene scene;
+        scene.camera = RenderPipeline::RenderCamera{.camera = MakeColliderCamera()};
+        if (has_ranges)
+        {
+            scene.audio_ranges.push_back(MakeAudioSphere(0.5f));
+            scene.audio_ranges.push_back(MakeAudioSphere(1.0f));
+        }
+        return scene;
+    }
+
+    RenderPipeline::EditorOverlayOptions MakeAudioOptions(bool draw_audio_ranges)
+    {
+        return {.draw_grid = false,
+                .draw_icons = false,
+                .draw_selection_outline = false,
+                .draw_volumes = false,
+                .draw_colliders = true,
+                .draw_audio_ranges = draw_audio_ranges};
+    }
+
+    std::vector<uint8_t> RenderNothing(OverlayFixture& fixture)
+    {
+        return fixture.Frame([](Rhi::CommandList&) {});
+    }
+
+    Pixel At(const OverlayFixture& fixture, const std::vector<uint8_t>& pixels, const PixelPoint& point)
+    {
+        return fixture.At(pixels, point.x, point.y);
+    }
+
+    bool IsNearColor(const Pixel& pixel, int32_t r, int32_t g, int32_t b)
+    {
+        return std::abs(pixel.r - r) <= 3 && std::abs(pixel.g - g) <= 3 && std::abs(pixel.b - b) <= 3;
+    }
+
+    uint32_t DecodeGlyph(RenderPipeline::OverlayIconKind kind)
+    {
+        const auto glyph = RenderPipeline::IconRenderer::GetGlyph(kind);
+        REQUIRE(glyph.size() == 3);
+        return ((static_cast<uint32_t>(static_cast<uint8_t>(glyph[0])) & 0x0F) << 12) |
+               ((static_cast<uint32_t>(static_cast<uint8_t>(glyph[1])) & 0x3F) << 6) |
+               (static_cast<uint32_t>(static_cast<uint8_t>(glyph[2])) & 0x3F);
+    }
+
+    struct CameraListenerScenes
+    {
+        RenderPipeline::RenderScene camera_only;
+        RenderPipeline::RenderScene with_listener;
+    };
+
+    // 1 つのエンティティに Camera を付けて集めた RenderScene と、Audio Listener を足して集めた RenderScene。
+    CameraListenerScenes MakeCameraListenerScenes()
+    {
+        auto& context = GetRenderExtractContext();
+        context.models = nullptr;
+        context.volume_profiles = nullptr;
+        context.selection.clear();
+        Scene::Scene scene;
+        const Scene::Entity entity = *scene.CreateEntity(SDEngine::Tests::TestGuid(1));
+        entity.Add(Scene::EntityInfo{});
+        entity.Add(Scene::Transform{});
+        entity.Add(Scene::Camera{});
+        RenderExtractSystem system;
+        // 集めたままだと、シーンの Camera が視点になる。視点と同じ位置のアイコンは描かれないので、視点を差し替える。
+        RenderPipeline::Camera view = RenderPipeline::Camera::LookAt({0, 0, -5}, {0, 0, 0}, {0, 1, 0});
+        view.fov_y = 1.0471975511965976f;
+        const auto collect = [&]() {
+            Scene::UpdateTransforms(scene);
+            Scene::SystemContext system_context{scene, {}};
+            system.Update(system_context);
+            RenderPipeline::RenderScene copy = context.scene;
+            copy.camera = RenderPipeline::RenderCamera{.camera = view};
+            return copy;
+        };
+        CameraListenerScenes scenes;
+        scenes.camera_only = collect();
+        entity.Add(Scene::AudioListener{});
+        scenes.with_listener = collect();
+        // ほかのテストに値を残さない。
+        context.scene = {};
+        return scenes;
+    }
+}
+
+TEST_CASE("audio gizmo draw: ranges are not drawn without a selection")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    const auto nothing = RenderNothing(fixture);
+    // 先に球のある絵を描く。前のフレームの点が、次のフレームに残らないことを見る。
+    const auto with_ranges = RenderColliderOverlay(fixture, MakeAudioScene(true), MakeAudioOptions(true));
+    CHECK(with_ranges != nothing);
+
+    const auto empty = RenderColliderOverlay(fixture, MakeAudioScene(false), MakeAudioOptions(true));
+    const auto option_off = RenderColliderOverlay(fixture, MakeAudioScene(true), MakeAudioOptions(false));
+
+    CHECK(empty == nothing);
+    CHECK(option_off == nothing);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("audio gizmo draw: ranges use the audio color")
+{
+    RenderPipeline::ColliderGizmoInput box = MakeColliderBox({1.6f, 1.6f, 0.0f});
+    box.half_extents = {0.3f, 0.3f, 0.3f};
+    {
+        OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+        RenderPipeline::RenderScene both = MakeAudioScene(true);
+        both.colliders.push_back(box);
+        RenderPipeline::RenderScene box_only = MakeAudioScene(false);
+        box_only.colliders.push_back(box);
+
+        const auto drawn = RenderColliderOverlay(fixture, both, MakeAudioOptions(true));
+        const auto drawn_box = RenderColliderOverlay(fixture, box_only, MakeAudioOptions(true));
+
+        // 不透明度 0.5 で、黒に重ねた色。
+        CHECK(IsNearColor(At(fixture, drawn, MAX_RIGHT), 64, 90, 128));
+        CHECK(IsNearColor(At(fixture, drawn, MIN_RIGHT), 64, 90, 128));
+        // Collider の線は、Collider の色のまま。
+        CHECK(IsNearColor(fixture.At(drawn, 102, 20), 119, 201, 114));
+        // 音の線を足しても、Collider の線の画素は変わらない。
+        for (uint32_t y = 0; y <= 33; ++y)
+        {
+            for (uint32_t x = 95; x < fixture.size; ++x)
+            {
+                CAPTURE(x);
+                CAPTURE(y);
+                CHECK(fixture.At(drawn, x, y) == fixture.At(drawn_box, x, y));
+            }
+        }
+        CHECK(fixture.device->GetDebugMessageCount() == 0);
+    }
+    {
+        OverlayFixture fixture(COLLIDER_TARGET_SIZE, WHITE_CLEAR_COLOR);
+        const auto on_white = RenderColliderOverlay(fixture, MakeAudioScene(true), MakeAudioOptions(true));
+
+        // 不透明度が 1 なら、白の上でも線の色そのものになる。
+        CHECK(IsNearColor(At(fixture, on_white, MAX_RIGHT), 191, 217, 255));
+        CHECK(IsNearColor(At(fixture, on_white, MIN_RIGHT), 191, 217, 255));
+        CHECK(fixture.device->GetDebugMessageCount() == 0);
+    }
+}
+
+TEST_CASE("audio gizmo draw: hidden ranges are faint")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    // 画面の x が 66 以上の全部を、球より手前で隠す板。
+    DepthCube wall(fixture, MakeColliderCamera(), {1.05f, 0.0f, -1.5f}, {2.0f, 4.0f, 0.1f});
+
+    const auto pixels = RenderColliderOverlay(fixture, MakeAudioScene(true), MakeAudioOptions(true),
+                                              [&](Rhi::CommandList& commands) { wall.Draw(fixture, commands); });
+
+    for (const auto& [left, right] : {std::pair{MAX_LEFT, MAX_RIGHT}, std::pair{MIN_LEFT, MIN_RIGHT}})
+    {
+        CAPTURE(left.x);
+        const float visible = static_cast<float>(At(fixture, pixels, left).b);
+        const float hidden = static_cast<float>(At(fixture, pixels, right).b);
+        CHECK(std::abs(visible - 128.0f) <= 3.0f);
+        CHECK(hidden >= visible * 0.1f);
+        CHECK(hidden <= visible * 0.3f);
+    }
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("audio gizmo draw: too many ranges stop at the limit")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    const auto nothing = RenderNothing(fixture);
+    // カメラの後ろの球を behind_count 個並べ、最後に原点の球を 1 つ足す。球は 1 つ 192 本なので、341 個まで描ける。
+    const auto make_scene = [](uint32_t behind_count, bool has_colliders) {
+        RenderPipeline::RenderScene scene = MakeAudioScene(false);
+        for (uint32_t index = 0; index < behind_count; ++index)
+        {
+            scene.audio_ranges.push_back(MakeAudioSphere(1.0f, {0, 0, -10}));
+        }
+        scene.audio_ranges.push_back(MakeAudioSphere(1.0f));
+        if (has_colliders)
+        {
+            // 箱は 1 つ 12 本。最後の 1 個（原点の箱）で上限を超える。
+            for (uint32_t index = 0; index < 5461; ++index)
+            {
+                scene.colliders.push_back(MakeColliderBox({0, 0, -10}));
+            }
+            scene.colliders.push_back(MakeColliderBox());
+        }
+        return scene;
+    };
+    uint32_t collider_warnings = 0;
+    uint32_t audio_warnings = 0;
+    const LogSinkHandle sink = AddLogSink([&](const LogEntry& entry) {
+        if (entry.level != LogLevel::Warning)
+        {
+            return;
+        }
+        collider_warnings += entry.message.starts_with("Collider の線") ? 1 : 0;
+        audio_warnings += entry.message.starts_with("音の範囲の線") ? 1 : 0;
+    });
+
+    const auto at_limit = RenderColliderOverlay(fixture, make_scene(340, false), MakeAudioOptions(true));
+    const uint32_t warnings_at_limit = collider_warnings + audio_warnings;
+    const auto both_over_first = RenderColliderOverlay(fixture, make_scene(341, true), MakeAudioOptions(true));
+    const auto both_over_second = RenderColliderOverlay(fixture, make_scene(341, true), MakeAudioOptions(true));
+    const auto audio_over = RenderColliderOverlay(fixture, make_scene(341, false), MakeAudioOptions(true));
+    // Collider が上限を超えていても、音の線は別に数えるので描く。
+    const auto colliders_over = RenderColliderOverlay(fixture, make_scene(0, true), MakeAudioOptions(true));
+    RemoveLogSink(sink);
+
+    CHECK(IsNearColor(At(fixture, at_limit, MAX_RIGHT), 64, 90, 128));
+    CHECK(warnings_at_limit == 0);
+    CHECK(both_over_first == nothing);
+    CHECK(both_over_second == nothing);
+    CHECK(audio_over == nothing);
+    CHECK(IsNearColor(At(fixture, colliders_over, MAX_RIGHT), 64, 90, 128));
+    CHECK(collider_warnings == 1);
+    CHECK(audio_warnings == 1);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("audio gizmo draw: game view options draw no ranges")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    RenderPipeline::RenderScene scene = MakeAudioScene(true);
+    scene.audio_icons.push_back({.kind = RenderPipeline::RenderAudioIconKind::Source, .entity_index = 1});
+    const auto render = [&](const RenderPipeline::RenderScene& drawn,
+                            const RenderPipeline::EditorOverlayOptions& options) {
+        return fixture.Frame([&](Rhi::CommandList&) {
+            fixture.overlay->RenderOverlay(drawn, {}, *fixture.renderer, *fixture.target, *fixture.depth, options);
+            fixture.overlay->RenderImGui(drawn, *fixture.target, options);
+        });
+    };
+    RenderPipeline::EditorOverlayOptions options = App::MakeGameOverlayOptions(nullptr, nullptr, true);
+
+    const auto empty = render(MakeAudioScene(false), options);
+    const auto game = render(scene, options);
+    options.draw_audio_ranges = true;
+    const auto with_ranges = render(scene, options);
+
+    CHECK(game == empty);
+    CHECK(with_ranges != empty);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("audio icons: the font has the glyphs")
+{
+    using RenderPipeline::IconRenderer;
+    using RenderPipeline::OverlayIconKind;
+    OverlayFixture fixture;
+    const IconRenderer& icons = fixture.overlay->GetIcons();
+    REQUIRE(icons.HasFont());
+    CHECK(icons.HasGlyph(OverlayIconKind::AudioSource));
+    CHECK(icons.HasGlyph(OverlayIconKind::AudioListener));
+    CHECK(IconRenderer::GetCodepoint(OverlayIconKind::AudioSource) == 0xE050);
+    CHECK(IconRenderer::GetCodepoint(OverlayIconKind::AudioListener) == 0xE023);
+    // UTF-8 の字形は、コードポイントと同じ。
+    CHECK(DecodeGlyph(OverlayIconKind::AudioSource) == 0xE050);
+    CHECK(DecodeGlyph(OverlayIconKind::AudioListener) == 0xE023);
+    for (const OverlayIconKind other : {OverlayIconKind::Light, OverlayIconKind::Camera, OverlayIconKind::Volume})
+    {
+        CHECK(IconRenderer::GetCodepoint(other) != 0xE050);
+        CHECK(IconRenderer::GetCodepoint(other) != 0xE023);
+        CHECK(DecodeGlyph(other) == IconRenderer::GetCodepoint(other));
+    }
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("audio icons: drawn at the projected position")
+{
+    OverlayFixture fixture(128);
+    RenderPipeline::RenderScene scene;
+    // 原点から +Z を向く、縦の画角 90 度のカメラ。
+    RenderPipeline::Camera camera;
+    camera.fov_y = 1.5707963267948966f;
+    scene.camera = RenderPipeline::RenderCamera{.camera = camera};
+    // Audio Source は正面、Audio Listener は左。
+    scene.audio_icons.push_back({.kind = RenderPipeline::RenderAudioIconKind::Source, .position = {0, 0, 5}});
+    scene.audio_icons.push_back({.kind = RenderPipeline::RenderAudioIconKind::Listener, .position = {-2.5f, 0, 5}});
+
+    const uint32_t half = static_cast<uint32_t>(RenderPipeline::IconRenderer::ICON_SIZE);
+    const auto count_at = [&](const std::vector<uint8_t>& pixels, const Float3& world) {
+        float x = 0;
+        float y = 0;
+        REQUIRE(RenderPipeline::IconRenderer::ProjectToScreen(scene, world, 128, 128, x, y));
+        const uint32_t cx = static_cast<uint32_t>(x);
+        const uint32_t cy = static_cast<uint32_t>(y);
+        return CountBright(fixture, pixels, cx - half, cy - half, cx + half, cy + half, 100);
+    };
+    const auto draw_with = [&](const RenderPipeline::EditorOverlayOptions& options) {
+        return fixture.Frame([&](Rhi::CommandList&) { fixture.overlay->RenderImGui(scene, *fixture.target, options); });
+    };
+    const std::vector<uint8_t> near_icons = draw_with({});
+    const uint32_t near_source = count_at(near_icons, {0, 0, 5});
+    const uint32_t near_listener = count_at(near_icons, {-2.5f, 0, 5});
+    CHECK(near_source > 20);
+    CHECK(near_listener > 20);
+
+    // 4 倍遠くへ置いても（画面上の位置は同じ）、アイコンの大きさは変わらない。
+    scene.audio_icons[0].position = {0, 0, 20};
+    scene.audio_icons[1].position = {-10, 0, 20};
+    const std::vector<uint8_t> far_icons = draw_with({});
+    CHECK(count_at(far_icons, {0, 0, 20}) == near_source);
+    CHECK(count_at(far_icons, {-10, 0, 20}) == near_listener);
+
+    RenderPipeline::EditorOverlayOptions no_icons;
+    no_icons.draw_icons = false;
+    const std::vector<uint8_t> hidden = draw_with(no_icons);
+    CHECK(CountBright(fixture, hidden, 0, 0, fixture.size, fixture.size, 0) == 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("audio icons: camera and listener share a position")
+{
+    OverlayFixture fixture(128);
+    const CameraListenerScenes scenes = MakeCameraListenerScenes();
+    const uint32_t half = static_cast<uint32_t>(RenderPipeline::IconRenderer::ICON_SIZE);
+    const auto draw = [&](const RenderPipeline::RenderScene& scene) {
+        CHECK(scene.cameras.size() == 1);
+        CHECK(scene.audio_icons.empty());
+        float x = 0;
+        float y = 0;
+        REQUIRE(RenderPipeline::IconRenderer::ProjectToScreen(scene, {0, 0, 0}, 128, 128, x, y));
+        const uint32_t cx = static_cast<uint32_t>(x);
+        const uint32_t cy = static_cast<uint32_t>(y);
+        std::vector<uint8_t> pixels =
+            fixture.Frame([&](Rhi::CommandList&) { fixture.overlay->RenderImGui(scene, *fixture.target, {}); });
+        CHECK(CountBright(fixture, pixels, cx - half, cy - half, cx + half, cy + half, 100) > 20);
+        return pixels;
+    };
+
+    const std::vector<uint8_t> camera_only = draw(scenes.camera_only);
+    const std::vector<uint8_t> with_listener = draw(scenes.with_listener);
+
+    // Audio Listener を足しても、カメラの字形 1 つのまま。
+    CHECK(camera_only == with_listener);
     CHECK(fixture.device->GetDebugMessageCount() == 0);
 }

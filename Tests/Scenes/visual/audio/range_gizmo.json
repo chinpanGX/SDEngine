@@ -1,0 +1,14 @@
+{
+  "regions": "Tests/Scenes/visual/audio/audio.regions.json",
+  "width": 640,
+  "height": 360,
+  "variants": [
+    {"name": "off", "builtin_scene": "test_audio_range_gizmo_off"},
+    {"name": "on", "builtin_scene": "test_audio_range_gizmo"}
+  ],
+  "responses": [
+    {"region": "range_min", "metric": "luminance_variance", "order": ["off", "on"]},
+    {"region": "range_max", "metric": "luminance_variance", "order": ["off", "on"]},
+    {"region": "flat_min", "metric": "luminance_variance", "order": ["off", "on"], "expect": "unchanged"}
+  ]
+}

@@ -28,6 +28,8 @@
 #include "RenderPipeline/UI/UiDrawList.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/UiExtractSystem.h"
+#include "Scene/Audio/AudioListener.h"
+#include "Scene/Camera.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/Scene.h"
@@ -635,5 +637,119 @@ TEST_CASE("id buffer: world ui is picked from behind")
 
     REQUIRE(ids.size() == 1);
     CHECK(ids[0] == element.GetPickId());
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+// 音の部品のアイコン。
+namespace
+{
+    struct CameraListenerScenes
+    {
+        RenderPipeline::RenderScene camera_only;
+        RenderPipeline::RenderScene with_listener;
+        uint32_t pick_id = 0;
+    };
+
+    // 1 つのエンティティに Camera を付けて集めた RenderScene と、Audio Listener を足して集めた RenderScene。
+    CameraListenerScenes MakeCameraListenerScenes()
+    {
+        auto& context = SDEngine::GetRenderExtractContext();
+        context.models = nullptr;
+        context.volume_profiles = nullptr;
+        context.selection.clear();
+        Scene::Scene scene;
+        const Scene::Entity entity = *scene.CreateEntity(SDEngine::Tests::TestGuid(1));
+        entity.Add(Scene::EntityInfo{});
+        entity.Add(Scene::Transform{});
+        entity.Add(Scene::Camera{});
+        SDEngine::RenderExtractSystem system;
+        // 集めたままだと、シーンの Camera が視点になる。視点と同じ位置のアイコンは描かれないので、視点を差し替える。
+        RenderPipeline::Camera view = RenderPipeline::Camera::LookAt({0, 0, -5}, {0, 0, 0}, {0, 1, 0});
+        view.fov_y = 1.0471975511965976f;
+        const auto collect = [&]() {
+            Scene::UpdateTransforms(scene);
+            Scene::SystemContext system_context{scene, {}};
+            system.Update(system_context);
+            RenderPipeline::RenderScene copy = context.scene;
+            copy.camera = RenderPipeline::RenderCamera{.camera = view};
+            return copy;
+        };
+        CameraListenerScenes scenes;
+        scenes.pick_id = entity.GetPickId();
+        scenes.camera_only = collect();
+        entity.Add(Scene::AudioListener{});
+        scenes.with_listener = collect();
+        // ほかのテストに値を残さない。
+        context.scene = {};
+        return scenes;
+    }
+}
+
+TEST_CASE("id buffer: camera and listener share an icon")
+{
+    IdFixture fixture;
+    const Asset::ModelData model = MakePlaneModel();
+    const CameraListenerScenes scenes = MakeCameraListenerScenes();
+    REQUIRE(scenes.pick_id != 0);
+
+    for (const RenderPipeline::RenderScene* scene : {&scenes.camera_only, &scenes.with_listener})
+    {
+        CAPTURE(scene == &scenes.with_listener);
+        REQUIRE(scene->meshes.empty());
+        CHECK(scene->cameras.size() == 1);
+        CHECK(scene->audio_icons.empty());
+        const IdPoint center = PixelOf(*scene, {0, 0, 0}, TARGET_SIZE, TARGET_SIZE);
+        const std::array<IdPoint, 5> points = {
+            center,
+            IdPoint{center.x + 8, center.y},
+            IdPoint{center.x - 8, center.y},
+            IdPoint{center.x + 12, center.y},
+            IdPoint{center.x, center.y + 12},
+        };
+        const std::vector<uint32_t> values = fixture.Probe(model, *scene, TARGET_SIZE, TARGET_SIZE, points);
+
+        REQUIRE(values.size() == points.size());
+        CHECK(values[0] == scenes.pick_id);
+        CHECK(values[1] == scenes.pick_id);
+        CHECK(values[2] == scenes.pick_id);
+        CHECK(values[3] == 0u);
+        CHECK(values[4] == 0u);
+    }
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("id buffer: audio icons are pickable")
+{
+    IdFixture fixture;
+    const Asset::ModelData model = MakePlaneModel();
+
+    // 画面の幅が 5 m になる、真上からのカメラ。y が大きいほど手前。
+    RenderPipeline::RenderScene scene;
+    scene.camera = RenderPipeline::RenderCamera{.camera = MakeTopDownCamera(5.0f, 2.5f)};
+    // 番号 2: 左の小さな平面（手前。y = 1）。番号 3: 右の平面（奥）。
+    scene.meshes.push_back(MakeItem({-1.2f, 1, 0}, 0.5f, 2));
+    scene.meshes.push_back(MakeItem({1.5f, 0, 0}, 0.8f, 3));
+    // 番号 4 の Audio Source（y = 3。手前）は、番号 3 の平面の中心の画素に写る。番号 5 の Audio Listener（y =
+    // -1。奥）は、 番号 2 の平面の中心の画素に写る。番号 6 の Audio Listener は、何も無い所。
+    scene.audio_icons.push_back(
+        {.kind = RenderPipeline::RenderAudioIconKind::Source, .position = {0.6f, 3, 0}, .entity_index = 4});
+    scene.audio_icons.push_back(
+        {.kind = RenderPipeline::RenderAudioIconKind::Listener, .position = {-1.8f, -1, 0}, .entity_index = 5});
+    scene.audio_icons.push_back(
+        {.kind = RenderPipeline::RenderAudioIconKind::Listener, .position = {0.2f, 0, 1.8f}, .entity_index = 6});
+
+    const std::array<IdPoint, 4> points = {
+        PixelOf(scene, {0.6f, 3, 0}, TARGET_SIZE, TARGET_SIZE),    // 番号 4 のアイコン（番号 3 の平面より手前）
+        PixelOf(scene, {-1.2f, 1, 0}, TARGET_SIZE, TARGET_SIZE),   // 番号 2 の平面（奥の番号 5 のアイコンに勝つ）
+        PixelOf(scene, {0.2f, 0, 1.8f}, TARGET_SIZE, TARGET_SIZE), // 番号 6 のアイコン
+        {TARGET_SIZE - 1, TARGET_SIZE - 1},                        // 何も無い所
+    };
+    const std::vector<uint32_t> values = fixture.Probe(model, scene, TARGET_SIZE, TARGET_SIZE, points);
+
+    REQUIRE(values.size() == points.size());
+    CHECK(values[0] == 4u);
+    CHECK(values[1] == 2u);
+    CHECK(values[2] == 6u);
+    CHECK(values[3] == 0u);
     CHECK(fixture.device->GetDebugMessageCount() == 0);
 }
