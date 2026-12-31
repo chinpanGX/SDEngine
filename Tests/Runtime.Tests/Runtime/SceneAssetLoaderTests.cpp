@@ -1009,6 +1009,68 @@ TEST_CASE("scene asset loader: the main thread does not read assets")
     fixture.manager.SetAssetPreloader(nullptr);
 }
 
+TEST_CASE("scene asset loader: an image the loader does not send still gets its size")
+{
+    LoaderFixture fixture;
+    AddMaterialAssets(fixture);
+    fixture.SetMaterials();
+    const std::filesystem::path root = fixture.directory.GetPath();
+    SDEngine::VolumeProfileFiles files(fixture.registry, root, "テスト: ");
+    fixture.loader->SetVolumeProfiles(&files, {});
+    SDEngine::Asset::FontLibrary fonts(fixture.registry, root,
+                                       std::filesystem::path(SDENGINE_TESTS_DIR) / ".." / "Runtime" / "Resources");
+    SDEngine::UiTextCache text_cache;
+    SDEngine::UiContentLibrary ui_content(fixture.registry, root, fonts, text_cache);
+    fixture.loader->SetUiContent(&ui_content);
+    const AssetRef sprite = MakeRef(IMAGE_GUID);
+    const AssetRef broken = MakeRef(BROKEN_GUID);
+    // 今のシーンの材質が、同じ画像を Base Map（sRGB）として読む。
+    const auto load_as_current_scene = [&fixture, &sprite] {
+        REQUIRE(fixture.frames->BeginFrame().has_value());
+        CHECK(fixture.materials->LoadTexture(sprite, true) != fixture.materials->GetWhiteTextureIndex());
+        REQUIRE(fixture.frames->EndFrame().has_value());
+    };
+    std::vector<AssetRef> references{sprite};
+    bool has_broken = false;
+
+    SUBCASE("the current scene loaded it before the load began")
+    {
+        load_as_current_scene();
+        fixture.loader->Begin(references);
+        CHECK_FALSE(fixture.loader->IsActive());
+    }
+    SUBCASE("the current scene loads it while the worker reads")
+    {
+        references.push_back(broken);
+        has_broken = true;
+        fixture.loader->Begin(references);
+        REQUIRE(fixture.loader->IsActive());
+        load_as_current_scene();
+        (void)fixture.RunUntil(1.0f);
+    }
+    SUBCASE("a volume profile asks for the same image first")
+    {
+        // 読んである Profile の Bloom の Dirt（sRGB）が、同じ画像を指す。
+        REQUIRE(files.Find(PROFILE_PATH) != nullptr);
+        references.insert(references.begin(), MakeRef(PROFILE_GUID));
+        fixture.loader->Begin(references);
+        REQUIRE(fixture.loader->IsActive());
+        (void)fixture.RunUntil(1.0f);
+    }
+    REQUIRE(fixture.loader->GetProgress() == 1.0f);
+    fixture.loader->Commit();
+
+    const auto size = ui_content.GetImageSize(sprite);
+    REQUIRE(size.has_value());
+    CHECK(*size == SDEngine::Vector2{2.0f, 2.0f});
+    if (has_broken)
+    {
+        CHECK_FALSE(ui_content.GetImageSize(broken).has_value());
+    }
+    CHECK(ui_content.GetImageReadCount() == 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
 namespace
 {
     SDEngine::TaskVoid BlockWorker(std::latch* release, std::atomic<uint32_t>* blocked_count,

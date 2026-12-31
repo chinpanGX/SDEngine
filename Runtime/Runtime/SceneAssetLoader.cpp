@@ -71,8 +71,6 @@ namespace SDEngine
         AssetRef reference;
         bool is_srgb = false;
         std::filesystem::path resource_path;
-        // シーンが画像として直接指す（UI の Image）。大きさも渡す。
-        bool is_sprite = false;
 
         // MaterialCache の控えと同じ分け方。内蔵の画像だけ fileID でも分ける。
         [[nodiscard]] std::string MakeKey() const
@@ -128,7 +126,7 @@ namespace SDEngine
     {
         TextureRequest request;
         Result<RenderPipeline::UploadedTexture, std::string> texture;
-        // sprite のときに渡す大きさ。読めなければ空。
+        // 画像の大きさ。読めなければ空。材質の表が無い Commit で、UI に渡す。
         std::optional<Vector2> size;
     };
 
@@ -436,8 +434,8 @@ namespace SDEngine
                 // 内蔵のメッシュと材質には、ファイルが無い。画像だけを読む。
                 if (Asset::BuiltinAssets::GetTexturePath(guid, reference.file_id))
                 {
-                    (void)this->RequestTexture({.reference = reference, .is_srgb = true, .is_sprite = true},
-                                               next->textures);
+                    this->sprite_references.push_back(reference);
+                    (void)this->RequestTexture({.reference = reference, .is_srgb = true}, next->textures);
                 }
                 continue;
             }
@@ -489,8 +487,8 @@ namespace SDEngine
             }
             else if (IsImageExtension(extension))
             {
-                (void)this->RequestTexture({.reference = reference, .is_srgb = true, .is_sprite = true},
-                                           next->textures);
+                this->sprite_references.push_back(reference);
+                (void)this->RequestTexture({.reference = reference, .is_srgb = true}, next->textures);
             }
         }
         const uint32_t read_count = static_cast<uint32_t>(next->model_paths.size() + next->material_guids.size() +
@@ -700,10 +698,33 @@ namespace SDEngine
         return budget;
     }
 
+    void SceneAssetLoader::SendImageSizes()
+    {
+        if (this->ui_content == nullptr || this->materials == nullptr)
+        {
+            return;
+        }
+        for (const AssetRef& reference : this->sprite_references)
+        {
+            // 表に無い画像（読み終える前に Commit された）は渡さない。空を渡すと、読めない画像として残るため。
+            if (this->materials->HasTexture(reference, true))
+            {
+                const auto info = this->materials->GetTextureInfo(reference, true);
+                this->ui_content->SetImageSize(
+                    reference, info.transform([](const RenderPipeline::LookupTextureInfo& found) {
+                        return Vector2{static_cast<float>(found.width), static_cast<float>(found.height)};
+                    }));
+            }
+        }
+    }
+
     void SceneAssetLoader::Commit()
     {
         if (!this->is_active)
         {
+            // 読む物が無くても、大きさは渡す（今のシーンが読んだ画像を、次のシーンの Image が使うとき）。
+            this->SendImageSizes();
+            this->sprite_references.clear();
             return;
         }
         // 途中の物は捨てる。送り終えた物だけを渡す。
@@ -728,12 +749,14 @@ namespace SDEngine
         for (SentTexture& sent : this->sent_textures)
         {
             const TextureRequest& request = sent.request;
-            if (request.is_sprite && this->ui_content != nullptr)
-            {
-                this->ui_content->SetImageSize(request.reference, sent.size);
-            }
             if (!has_tables)
             {
+                // 表に渡せないので、送った画像の大きさをそのまま渡す。
+                if (this->ui_content != nullptr && request.is_srgb && request.resource_path.empty() &&
+                    std::ranges::contains(this->sprite_references, request.reference))
+                {
+                    this->ui_content->SetImageSize(request.reference, sent.size);
+                }
                 continue;
             }
             texture_count += sent.texture ? 1 : 0;
@@ -754,6 +777,8 @@ namespace SDEngine
                 this->materials->AddDocument(read.guid, std::move(read.lit));
                 this->particle_materials->AddDocument(read.guid, std::move(read.particle));
             }
+            // 表に渡したあとに引く。裏で送らなかった画像（今のシーンが先に読んだ画像）の大きさも、表から分かる。
+            this->SendImageSizes();
         }
         if (this->profile_files != nullptr)
         {
@@ -799,6 +824,7 @@ namespace SDEngine
         this->documents.clear();
         this->profiles.clear();
         this->material_guids.clear();
+        this->sprite_references.clear();
         this->held_textures.clear();
         this->found_count = 0;
         this->decoded_count = 0;

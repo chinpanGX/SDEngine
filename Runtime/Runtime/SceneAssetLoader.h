@@ -83,6 +83,8 @@ namespace SDEngine
         void UploadTextures(RenderPipeline::UploadBudget& budget);
         // 保存していない編集が指す画像で、まだ無い物。
         [[nodiscard]] std::vector<TextureRequest> ListMissingEditTextures();
+        // sprite_references の画像の大きさを、材質の表から引いて UI に渡す。ファイルは読まない。
+        void SendImageSizes();
         void DropAll();
 
         const Asset::AssetRegistry& registry;
@@ -110,6 +112,8 @@ namespace SDEngine
         std::vector<ReadProfile> profiles;
         // 参照にある .mat の GUID の全部。編集が指す画像を調べるのに使う。
         std::vector<Asset::AssetGuid> material_guids;
+        // シーンが画像として直接指す参照（UI の Image）。裏で読むかどうかと別に控え、Commit で大きさを渡す。
+        std::vector<AssetRef> sprite_references;
         // 読むと決めた画像の鍵。読めなかった画像も入る（同じ画像を読み続けないため）。
         std::set<std::string> held_textures;
         // 読む物の数（ワーカーが見つけた分は Worker が数える）と、済んだ数。
