@@ -75,6 +75,7 @@
     <ClCompile Include="JoltRuntime.cpp" />
     <ClCompile Include="ContactCollector.cpp" />
     <ClCompile Include="JoltShapes.cpp" />
+    <ClCompile Include="MeshShape.cpp" />
     <ClCompile Include="PhysicsQuery.cpp" />
     <ClCompile Include="PhysicsWorld.cpp" />
     <ClCompile Include="SurfaceContactListener.cpp" />
@@ -83,6 +84,9 @@
     <ClInclude Include="JoltRuntime.h" />
     <ClInclude Include="PhysicsBody.h" />
     <ClInclude Include="PhysicsShape.h" />
+    <ClInclude Include="MeshShape.h" />
+    <ClInclude Include="MeshShapeImpl.h" />
+    <ClInclude Include="ShapeData.h" />
     <ClInclude Include="PhysicsQuery.h" />
     <ClInclude Include="PhysicsWorld.h" />
     <ClInclude Include="PhysicsWorldImpl.h" />

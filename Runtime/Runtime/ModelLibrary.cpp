@@ -13,6 +13,7 @@
 #include "Asset/MetaFile.h"
 #include "Asset/Vrm/VrmImporter.h"
 #include "Core/Log.h"
+#include "Runtime/ModelFile.h"
 
 namespace SDEngine
 {
@@ -94,69 +95,22 @@ namespace SDEngine
         // 読めなかったことも覚える（警告は最初の 1 回だけ）。
         this->model_by_path.emplace(path, std::nullopt);
 
-        const std::filesystem::path full_path = this->project_root / FromUtf8(path);
-        const std::string full_utf8 = [&] {
-            const std::u8string utf8 = full_path.generic_u8string();
-            return std::string(utf8.begin(), utf8.end());
-        }();
-
-        const std::string extension = ToLowerExtension(path);
-        Result<Asset::ModelData> imported = std::unexpected(E_FAIL);
-        std::vector<Asset::MToonMaterialDesc> mtoon_materials;
-        if (extension == ".gltf" || extension == ".glb")
+        auto loaded = LoadModelFile(this->project_root, path);
+        if (!loaded)
         {
-            imported = Asset::ImportGltf(full_utf8);
-        }
-        else if (extension == ".vrm")
-        {
-            // VRM 1.0（MToon）。ModelData は glTF と同じに扱い、MToon の値は別に持つ。
-            auto vrm = Asset::ImportVrm(full_utf8);
-            if (vrm)
-            {
-                imported = std::move(vrm->model);
-                mtoon_materials = std::move(vrm->materials);
-            }
-            else
-            {
-                imported = std::unexpected(vrm.error().code);
-            }
-        }
-        else if (extension == ".fbx")
-        {
-            imported = Asset::ImportFbx(full_utf8);
-        }
-        else
-        {
-            LogWarning(LOG_CATEGORY, std::format("{} はメッシュを持つモデルとして読めない形式（描かない）", path));
-            return std::nullopt;
-        }
-        if (!imported)
-        {
-            LogWarning(LOG_CATEGORY, std::format("{} を読めない: 0x{:08X}（描かない）", path,
-                                                 static_cast<uint32_t>(imported.error())));
+            LogWarning(LOG_CATEGORY, loaded.error() + "（描かない）");
             return std::nullopt;
         }
 
         Model model;
         model.path = path;
-        model.data = std::move(*imported);
-        model.original_mtoon_materials = mtoon_materials;
-        model.mtoon_materials = std::move(mtoon_materials);
+        model.data = std::move(loaded->model);
+        model.original_mtoon_materials = loaded->mtoon_materials;
+        model.mtoon_materials = std::move(loaded->mtoon_materials);
 
         const std::string meta_path = path + ".meta";
-        const auto meta_text = ReadText(this->project_root / FromUtf8(meta_path));
-        if (!meta_text)
-        {
-            LogWarning(LOG_CATEGORY, std::format("{} を読めない（描かない）", meta_path));
-            return std::nullopt;
-        }
-        const auto meta = Asset::ReadMetaFile(*meta_text);
-        if (!meta)
-        {
-            LogWarning(LOG_CATEGORY, std::format("{} を読めない: {}（描かない）", meta_path, meta.error().message));
-            return std::nullopt;
-        }
-        for (const Asset::MetaSubAsset& sub_asset : meta->sub_assets)
+        const Asset::MetaFileData& meta = loaded->meta;
+        for (const Asset::MetaSubAsset& sub_asset : meta.sub_assets)
         {
             if (sub_asset.type == "Mesh")
             {
@@ -169,7 +123,7 @@ namespace SDEngine
         }
 
         // .vrm の MToon の上書き（vrmMaterialOverrides）を、読んだ値へ当てる。.vrm 本体は変えない。
-        for (const Asset::MetaVrmMaterialOverride& override_values : meta->vrm_material_overrides)
+        for (const Asset::MetaVrmMaterialOverride& override_values : meta.vrm_material_overrides)
         {
             const auto material = static_cast<size_t>(override_values.material_index);
             if (override_values.material_index < 0 || material >= model.mtoon_materials.size())

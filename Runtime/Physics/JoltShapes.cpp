@@ -28,6 +28,7 @@
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #pragma warning(pop)
 
+#include "Physics/MeshShapeImpl.h"
 #include "Physics/PhysicsWorldImpl.h"
 
 namespace SDEngine::Physics
@@ -59,12 +60,19 @@ namespace SDEngine::Physics
                 return IsValidLength(shape.radius);
             case ShapeType::Capsule:
                 return IsValidLength(shape.radius) && std::isfinite(shape.half_height) && shape.half_height >= 0.0f;
+            case ShapeType::Mesh:
+                return shape.mesh != nullptr;
             }
             return false;
         }
 
-        [[nodiscard]] JPH::Ref<JPH::Shape> CreateLeaf(const ShapeDesc& desc, size_t shape_index)
+        [[nodiscard]] JPH::RefConst<JPH::Shape> CreateLeaf(const ShapeDesc& desc, size_t shape_index)
         {
+            if (desc.type == ShapeType::Mesh)
+            {
+                // ほかの体と共有する形。体ごとの値と密度を書き込まない。
+                return desc.mesh->GetImpl().GetShape(desc.is_trigger);
+            }
             JPH::Ref<JPH::Shape> shape;
             if (desc.type == ShapeType::Box)
             {
@@ -81,8 +89,7 @@ namespace SDEngine::Physics
                 shape = new JPH::CapsuleShape(desc.half_height, desc.radius);
             }
             // 接触のリスナが、形の番号から表面の値を引く。
-            shape->SetUserData((static_cast<JPH::uint64>(shape_index) << 32) | (desc.layer + 1) |
-                               (desc.is_trigger ? SHAPE_TRIGGER_FLAG : 0u));
+            shape->SetUserData(MakeShapeData(desc, shape_index));
             if (desc.is_trigger)
             {
                 // 重心と慣性に入れない。
@@ -90,6 +97,27 @@ namespace SDEngine::Physics
             }
             return shape;
         }
+    }
+
+    JPH::uint64 FindShapeData(const ShapeDataTable& shape_data, const JPH::Body& body, JPH::uint64 user_data,
+                              const JPH::SubShapeID& sub_shape_id)
+    {
+        if (user_data != SHARED_SHAPE)
+        {
+            return user_data;
+        }
+        const std::vector<JPH::uint64>& list = shape_data[body.GetID().GetIndex()];
+        size_t shape_index = 0;
+        const JPH::Shape* const root = body.GetShape();
+        if (root->GetSubType() == JPH::EShapeSubType::StaticCompound)
+        {
+            // まとめる形は、子を渡した順に持つ。子の番号が、形の番号になる。
+            JPH::SubShapeID remainder;
+            shape_index =
+                static_cast<const JPH::StaticCompoundShape&>(*root).GetSubShapeIndexFromID(sub_shape_id, remainder);
+        }
+        // 表に無い番号は、形をまとめる形と同じ扱いにする。
+        return shape_index < list.size() ? list[shape_index] : 0;
     }
 
     JPH::Quat ToNormalizedJolt(const Quaternion& rotation)
@@ -145,7 +173,7 @@ namespace SDEngine::Physics
         // Trigger だけの体は、下で空の形と一緒にまとめる。
         if (shapes.size() == 1 && !is_trigger_only)
         {
-            const JPH::Ref<JPH::Shape> leaf = CreateLeaf(shapes[0], 0);
+            const JPH::RefConst<JPH::Shape> leaf = CreateLeaf(shapes[0], 0);
             const JPH::Vec3 position = ToJolt(shapes[0].position);
             const JPH::Quat rotation = ToNormalizedJolt(shapes[0].rotation);
             if (position == JPH::Vec3::sZero() && rotation == JPH::Quat::sIdentity())

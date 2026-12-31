@@ -5,6 +5,7 @@
 
 #include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/LocalToWorld.h"
 #include "Scene/Physics/Rigidbody.h"
 #include "Scene/Scene.h"
 #include "Scene/Transform.h"
@@ -73,10 +74,11 @@ namespace SDEngine::Scene
             return std::isfinite(determinant) && determinant != 0.0f;
         }
 
-        [[nodiscard]] PhysicsProblem FindRigidbodyProblem(const Rigidbody& rigidbody, const PhysicsNode& node,
-                                                          const PhysicsNode* parent)
+        // parent_world は、親のワールドの行列。親が無ければ nullptr。
+        [[nodiscard]] PhysicsProblem FindRigidbodyProblem(const Rigidbody& rigidbody, bool is_finite,
+                                                          const DirectX::XMFLOAT4X4* parent_world)
         {
-            if (!node.is_finite || !std::isfinite(rigidbody.mass) || !std::isfinite(rigidbody.linear_damping) ||
+            if (!is_finite || !std::isfinite(rigidbody.mass) || !std::isfinite(rigidbody.linear_damping) ||
                 !std::isfinite(rigidbody.angular_damping))
             {
                 return PhysicsProblem::NotFinite;
@@ -86,12 +88,69 @@ namespace SDEngine::Scene
                 return PhysicsProblem::MassNotPositive;
             }
             // 逆行列の無い親の下では、ワールドの姿勢を親から見た値に直せない。
-            if (parent != nullptr && !IsInvertible(parent->world))
+            if (parent_world != nullptr && !IsInvertible(*parent_world))
             {
                 return PhysicsProblem::ParentScaleZero;
             }
             return PhysicsProblem::None;
         }
+
+        [[nodiscard]] bool IsFiniteMatrix(const DirectX::XMFLOAT4X4& matrix)
+        {
+            for (const auto& row : matrix.m)
+            {
+                for (const float value : row)
+                {
+                    if (!std::isfinite(value))
+                    {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        [[nodiscard]] std::optional<Entity> FindParent(Scene& scene, const Entity& entity)
+        {
+            return entity.Has<Parent>() ? scene.FindEntity(entity.Read<Parent>().parent) : std::nullopt;
+        }
+
+        // Transform の無いエンティティは、TransformSystem が親の行列をそのまま子に渡す。
+        [[nodiscard]] DirectX::XMFLOAT4X4 FindWorld(Scene& scene, const Entity& entity)
+        {
+            std::optional<Entity> current = entity;
+            while (current.has_value())
+            {
+                if (current->Has<LocalToWorld>())
+                {
+                    return current->Read<LocalToWorld>().matrix;
+                }
+                current = FindParent(scene, *current);
+            }
+            return IDENTITY;
+        }
+    }
+
+    const Rigidbody* FindOwnerRigidbody(Scene& scene, Entity entity)
+    {
+        std::optional<Entity> current = entity;
+        while (current.has_value())
+        {
+            const std::optional<Entity> parent = FindParent(scene, *current);
+            if (current->Has<Rigidbody>())
+            {
+                const Rigidbody& rigidbody = current->Read<Rigidbody>();
+                const DirectX::XMFLOAT4X4 world = FindWorld(scene, *current);
+                const DirectX::XMFLOAT4X4 parent_world = parent.has_value() ? FindWorld(scene, *parent) : IDENTITY;
+                if (FindRigidbodyProblem(rigidbody, IsFiniteMatrix(world),
+                                         parent.has_value() ? &parent_world : nullptr) == PhysicsProblem::None)
+                {
+                    return &rigidbody;
+                }
+            }
+            current = parent;
+        }
+        return nullptr;
     }
 
     std::span<PhysicsNode> PhysicsHierarchy::GetNodes() noexcept
@@ -223,7 +282,8 @@ namespace SDEngine::Scene
                          entity.Has<EntityInfo>() ? entity.Read<EntityInfo>().is_active.GetRevision() : uint64_t{0});
             if (node.is_active && entity.Has<Rigidbody>())
             {
-                node.rigidbody_problem = FindRigidbodyProblem(entity.Read<Rigidbody>(), node, parent);
+                node.rigidbody_problem = FindRigidbodyProblem(entity.Read<Rigidbody>(), node.is_finite,
+                                                              parent != nullptr ? &parent->world : nullptr);
                 node.has_rigidbody = node.rigidbody_problem == PhysicsProblem::None ||
                                      (kept_bodies != nullptr && kept_bodies->FindRigidbody(pending.guid).has_value());
             }

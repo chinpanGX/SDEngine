@@ -1,15 +1,19 @@
 #include "Runtime/ColliderGizmoExtract.h"
 
 #include <cmath>
+#include <memory>
 #include <optional>
 
 #include <DirectXMath.h>
 
+#include "Physics/MeshShape.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/LocalToWorld.h"
 #include "Scene/Physics/BoxCollider.h"
 #include "Scene/Physics/CapsuleCollider.h"
 #include "Scene/Physics/ColliderShape.h"
+#include "Scene/Physics/MeshCollider.h"
+#include "Scene/Physics/PhysicsHierarchy.h"
 #include "Scene/Physics/SphereCollider.h"
 #include "Scene/Scene.h"
 
@@ -51,6 +55,15 @@ namespace SDEngine
         case Physics::ShapeType::Capsule:
             input.shape = RenderPipeline::ColliderGizmoShape::Capsule;
             break;
+        case Physics::ShapeType::Mesh:
+            input.shape = RenderPipeline::ColliderGizmoShape::Mesh;
+            if (shape.mesh)
+            {
+                // 形の中の並びを指す。形が生きているあいだ使える。
+                input.line_points =
+                    std::shared_ptr<const std::vector<Float3>>(shape.mesh, &shape.mesh->GetLinePoints());
+            }
+            break;
         }
         input.position = {shape.position.x, shape.position.y, shape.position.z};
         const Quaternion& rotation = shape.rotation;
@@ -84,6 +97,20 @@ namespace SDEngine
             AppendCollider<Scene::BoxCollider>(*entity, world, out);
             AppendCollider<Scene::SphereCollider>(*entity, world, out);
             AppendCollider<Scene::CapsuleCollider>(*entity, world, out);
+            if (entity->Has<Scene::MeshCollider>())
+            {
+                const Scene::MeshCollider& collider = entity->Read<Scene::MeshCollider>();
+                // 線は、物理が使う形と同じにする。物理が断る組は描かない。
+                if (collider.enabled &&
+                    Scene::GetMeshColliderProblem(collider, Scene::FindOwnerRigidbody(scene, *entity)) ==
+                        Scene::MeshColliderProblem::None)
+                {
+                    if (const auto shape = Scene::MakeShapeDesc(collider, world))
+                    {
+                        out.push_back(ToColliderGizmoInput(*shape));
+                    }
+                }
+            }
         }
     }
 }

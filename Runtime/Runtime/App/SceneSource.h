@@ -13,6 +13,7 @@
 #include "Runtime/AnimationLibrary.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/PhysicsMaterialLibrary.h"
+#include "Runtime/PhysicsMeshLibrary.h"
 #include "Runtime/VolumeProfileFiles.h"
 #include "Core/Result.h"
 #include "Asset/AssetRegistry.h"
@@ -102,6 +103,7 @@ namespace SDEngine::App
         std::optional<PersistentDataReloader> persistent_data_reloader;
         // Collider の Material の値を引く。asset_registry を参照するので、あとに置く。プロジェクトが無いときは空。
         std::unique_ptr<PhysicsMaterialLibrary> physics_materials;
+        std::unique_ptr<PhysicsMeshLibrary> physics_meshes;
     };
 
     // 既定の Volume Profile を、Render Pipeline Asset の今の中身から読み直す。

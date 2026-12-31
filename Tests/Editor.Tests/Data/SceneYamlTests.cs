@@ -81,8 +81,8 @@ public class SceneYamlTests
     public void UnknownComponent_IsKeptAndWrittenBack()
     {
         var unknown = $$"""
-            --- !u!64 &99
-            MeshCollider:
+            --- !u!59 &99
+            HingeJoint:
               serializedVersion: 2
               m_GameObject: {fileID: {{SampleScenes.RootId.LowBits()}}}
               m_CastShadows: 1
@@ -96,9 +96,9 @@ public class SceneYamlTests
         scene.ReplaceAll(entities);
         var written = SceneYaml.Write(scene, _schema);
 
-        Assert.Contains("--- !u!64 &", written);
+        Assert.Contains("--- !u!59 &", written);
         Assert.Contains(
-            $"MeshCollider:\n  serializedVersion: 2\n  m_GameObject: {{fileID: {SampleScenes.RootId.LowBits()}}}\n  m_CastShadows: 1\n  m_Materials:\n"
+            $"HingeJoint:\n  serializedVersion: 2\n  m_GameObject: {{fileID: {SampleScenes.RootId.LowBits()}}}\n  m_CastShadows: 1\n  m_Materials:\n"
             + "  - {fileID: 2100000, guid: abcdefabcdefabcdefabcdefabcdefab, type: 2}\n", written);
     }
 
