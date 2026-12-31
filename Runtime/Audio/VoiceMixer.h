@@ -38,6 +38,9 @@ namespace SDEngine::Audio
         double step = 0.0;
         float left_target = 0.0f;
         float right_target = 0.0f;
+        // ステレオの左の音を右へ、右の音を左へ出す倍率の目標。
+        float left_to_right_target = 0.0f;
+        float right_to_left_target = 0.0f;
         bool is_looping = false;
         // 大きさが 0 になってから、位置を止める。
         bool is_paused = false;
@@ -82,10 +85,16 @@ namespace SDEngine::Audio
             float held_right = 0.0f;
             float left_gain = 0.0f;
             float right_gain = 0.0f;
+            float left_to_right_gain = 0.0f;
+            float right_to_left_gain = 0.0f;
             float left_target = 0.0f;
             float right_target = 0.0f;
+            float left_to_right_target = 0.0f;
+            float right_to_left_target = 0.0f;
             float left_gain_step = 0.0f;
             float right_gain_step = 0.0f;
+            float left_to_right_gain_step = 0.0f;
+            float right_to_left_gain_step = 0.0f;
             uint32_t ramp_frames_left = 0;
         };
 

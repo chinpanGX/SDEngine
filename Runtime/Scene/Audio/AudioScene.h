@@ -9,6 +9,7 @@
 #include "Audio/AudioVoice.h"
 #include "Core/Guid.h"
 #include "Core/Reflection/ValueTypes.h"
+#include "Scene/Audio/AudioPose.h"
 #include "Scene/Entity.h"
 
 namespace SDEngine::Audio
@@ -139,18 +140,21 @@ namespace SDEngine::Scene
             // 丸めの誤差で 1 フレーム遅れないように、double で減らす。
             double wait_seconds = 0.0;
             Audio::VoiceId voice;
+            // このフレームの、距離と向きの値。重ねた音も、同じ値を使う。
+            AudioSpatialState spatial;
             std::vector<Shot> shots;
         };
 
         void RefreshRow(Row& row, const AudioSource& source, bool is_enabled);
-        void SynchronizeRow(Row& row, const AudioSource& source, bool has_listener, AudioOutput& output,
+        void SynchronizeRow(Row& row, Scene& target, Entity entity, bool has_listener, AudioOutput& output,
                             double delta_seconds);
         void SynchronizeShots(Row& row, const AudioSource& source, bool has_listener);
         void StartVoice(Row& row, const AudioSource& source, std::shared_ptr<const Audio::AudioClipData> clip,
                         bool has_listener);
         // shot が nullptr なら、本体の音の値。
         [[nodiscard]] Audio::VoiceParameters MakeParameters(const AudioSource& source, uint32_t channel_count,
-                                                            bool has_listener, const Shot* shot) const;
+                                                            bool has_listener, const Shot* shot,
+                                                            const AudioSpatialState& spatial) const;
         void DestroyVoice(Audio::VoiceId& voice);
         void StopBody(Row& row);
         void StopRow(Row& row);
@@ -184,6 +188,8 @@ namespace SDEngine::Scene
         float global_volume = 1.0f;
         // 直前の Synchronize のときの、出力の Mute。
         bool is_output_muted = false;
+        // このフレームの Audio Listener。無ければ、既定の姿勢。
+        AudioListenerPose listener_pose;
         bool is_globally_paused = false;
         // 容量を残して使い回す。
         std::vector<PendingClip> pending_clips;

@@ -35,6 +35,9 @@ namespace SDEngine::Audio
         float pitch = 1.0f;
         float left_gain = 1.0f;
         float right_gain = 1.0f;
+        // ステレオの左の音を右へ、右の音を左へ出す倍率。モノラルの波形では 0 にする（左右に同じ音が入るため）。
+        float left_to_right_gain = 0.0f;
+        float right_to_left_gain = 0.0f;
         bool is_looping = false;
         // 小さいほど、声が上限を超えたときに残る。
         int32_t priority = 128;

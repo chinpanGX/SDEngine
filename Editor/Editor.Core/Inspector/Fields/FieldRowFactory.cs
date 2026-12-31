@@ -1,5 +1,6 @@
 using System.Reflection;
 using SDEngine.Editor.Core.Inspector.Rows;
+using SDEngine.Editor.Core.Inspector.Volume;
 using SDEngine.Editor.Core.Registration;
 
 namespace SDEngine.Editor.Core.Inspector.Fields;
@@ -14,6 +15,11 @@ internal static class FieldRowFactory
 
     public static FieldRowViewModel Create(FieldViewModel field)
     {
+        // 曲線の部品は、くり返しの形を決める引数も取る。登録の表は、項目だけを受け取る部品しか作れない。
+        if (field.Schema.FieldType == "curve")
+        {
+            return new CurveEditorViewModel(field);
+        }
         if (Constructors.Value.TryGetValue(field.Schema.FieldType, out var constructor))
         {
             return (FieldRowViewModel)constructor.Invoke([field]);

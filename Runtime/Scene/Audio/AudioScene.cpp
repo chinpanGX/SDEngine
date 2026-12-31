@@ -9,7 +9,7 @@
 #include "Audio/AudioEngine.h"
 #include "Core/Log.h"
 #include "Scene/Audio/AudioClipProvider.h"
-#include "Scene/Audio/AudioGain.h"
+#include "Scene/Audio/AudioPose.h"
 #include "Scene/Audio/AudioListener.h"
 #include "Scene/Audio/AudioOutput.h"
 #include "Scene/Audio/AudioSource.h"
@@ -63,9 +63,10 @@ namespace SDEngine::Scene
     }
 
     Audio::VoiceParameters AudioScene::MakeParameters(const AudioSource& source, uint32_t channel_count,
-                                                      bool has_listener, const Shot* shot) const
+                                                      bool has_listener, const Shot* shot,
+                                                      const AudioSpatialState& spatial) const
     {
-        const PanGains gains = ComputePanGains(source.stereo_pan, static_cast<int32_t>(channel_count));
+        const AudioVoiceGains gains = ComputeVoiceGains(source, channel_count, spatial);
         const double volume = static_cast<double>(ClampOrDefault(source.volume, MIN_VOLUME, MAX_VOLUME, 1.0f)) *
                               ToGain(this->global_volume) * (shot != nullptr ? ToGain(shot->volume) : 1.0);
         Audio::VoiceParameters parameters;
@@ -75,6 +76,8 @@ namespace SDEngine::Scene
         parameters.pitch = ClampOrDefault(source.pitch, MIN_PITCH, MAX_PITCH, 1.0f);
         parameters.left_gain = gains.left;
         parameters.right_gain = gains.right;
+        parameters.left_to_right_gain = gains.left_to_right;
+        parameters.right_to_left_gain = gains.right_to_left;
         parameters.is_looping = shot == nullptr && source.loop;
         parameters.priority = std::clamp(source.priority, MIN_PRIORITY, MAX_PRIORITY);
         return parameters;
@@ -85,6 +88,8 @@ namespace SDEngine::Scene
         const AudioListenerSearch listeners = SearchAudioListeners(target, this->walk_stack);
         const bool has_listener = listeners.count > 0;
         this->is_output_muted = output.IsMuted();
+        this->listener_pose =
+            listeners.first.has_value() ? GetAudioListenerPose(target, *listeners.first) : AudioListenerPose{};
 
         uint32_t count = 0;
         bool has_enabled_source = false;
@@ -121,7 +126,7 @@ namespace SDEngine::Scene
         uint32_t row_index = 0;
         target.ForEach<AudioSource>([&](Entity entity) {
             Row& row = this->rows[row_index++];
-            this->SynchronizeRow(row, entity.Read<AudioSource>(), has_listener, output,
+            this->SynchronizeRow(row, target, entity, has_listener, output,
                                  static_cast<double>(unscaled_delta_seconds));
         });
         this->is_holding = false;
@@ -142,13 +147,18 @@ namespace SDEngine::Scene
         this->has_warned_many_listeners = this->has_warned_many_listeners ? listeners.count > 1 : has_many_listeners;
     }
 
-    void AudioScene::SynchronizeRow(Row& row, const AudioSource& source, bool has_listener, AudioOutput& output,
+    void AudioScene::SynchronizeRow(Row& row, Scene& target, Entity entity, bool has_listener, AudioOutput& output,
                                     double delta_seconds)
     {
         if (!row.is_enabled)
         {
             return;
         }
+        const AudioSource& source = entity.Read<AudioSource>();
+        // 位置を見ない音では、行列を読まない。
+        row.spatial = source.spatial_blend != 0.0f ? ComputeAudioSpatialState(source, this->listener_pose,
+                                                                              GetAudioSourcePosition(target, entity))
+                                                   : AudioSpatialState{};
         if (this->engine == nullptr)
         {
             this->engine = output.GetOrCreateEngine();
@@ -191,8 +201,8 @@ namespace SDEngine::Scene
         }
         if (row.voice.IsValid())
         {
-            this->engine->SetVoiceParameters(row.voice,
-                                             this->MakeParameters(source, row.channel_count, has_listener, nullptr));
+            this->engine->SetVoiceParameters(
+                row.voice, this->MakeParameters(source, row.channel_count, has_listener, nullptr, row.spatial));
             this->engine->SetVoicePaused(row.voice, row.state == RowState::Paused || this->is_globally_paused);
         }
         this->SynchronizeShots(row, source, has_listener);
@@ -216,7 +226,8 @@ namespace SDEngine::Scene
                 {
                     shot.channel_count = lookup.clip->GetChannelCount();
                     Audio::VoiceDesc desc;
-                    desc.parameters = this->MakeParameters(source, shot.channel_count, has_listener, &shot);
+                    desc.parameters =
+                        this->MakeParameters(source, shot.channel_count, has_listener, &shot, row.spatial);
                     desc.is_paused = is_paused;
                     desc.clip = std::move(lookup.clip);
                     if (const auto voice = this->engine->CreateVoice(desc); voice.has_value())
@@ -232,8 +243,8 @@ namespace SDEngine::Scene
                     continue;
                 }
             }
-            this->engine->SetVoiceParameters(shot.voice,
-                                             this->MakeParameters(source, shot.channel_count, has_listener, &shot));
+            this->engine->SetVoiceParameters(
+                shot.voice, this->MakeParameters(source, shot.channel_count, has_listener, &shot, row.spatial));
             this->engine->SetVoicePaused(shot.voice, is_paused);
             ++index;
         }
@@ -245,7 +256,7 @@ namespace SDEngine::Scene
         row.channel_count = clip->GetChannelCount();
         row.length_seconds = clip->GetLengthSeconds();
         Audio::VoiceDesc desc;
-        desc.parameters = this->MakeParameters(source, row.channel_count, has_listener, nullptr);
+        desc.parameters = this->MakeParameters(source, row.channel_count, has_listener, nullptr, row.spatial);
         desc.is_paused = row.state == RowState::Paused || this->is_globally_paused;
         if (static_cast<double>(row.start_seconds) >= row.length_seconds && row.start_seconds > 0.0f)
         {

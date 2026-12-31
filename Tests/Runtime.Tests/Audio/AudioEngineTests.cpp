@@ -9,6 +9,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Audio/AudioFileTestSupport.h"
 #include "Audio/AudioTestSupport.h"
 #include "Common/AllocationCounter.h"
 #include "Core/Assert.h"
@@ -654,5 +655,125 @@ namespace SDEngine::Tests::Audio
         CHECK(engine.GetVoiceCount() == voice_count);
         // 位置を誤って受けていれば、ここで変わる。
         CHECK(engine.GetVoiceStatus(voice).position_seconds == 0.0);
+    }
+
+    namespace
+    {
+        // 左と右が、それぞれ一定の値のステレオの波形（左右を交互に並べたもの）。
+        [[nodiscard]] std::vector<float> MakeStereoSamples(float left, float right, uint32_t frame_count)
+        {
+            std::vector<float> samples(static_cast<size_t>(frame_count) * 2);
+            for (uint32_t frame = 0; frame < frame_count; ++frame)
+            {
+                samples[static_cast<size_t>(frame) * 2] = left;
+                samples[static_cast<size_t>(frame) * 2 + 1] = right;
+            }
+            return samples;
+        }
+    }
+
+    TEST_CASE("audio engine: cross gains mix the channels")
+    {
+        AudioEngine engine{AudioEngineDesc{}};
+        VoiceParameters parameters{.left_gain = 0.5f,
+                                   .right_gain = 0.25f,
+                                   .left_to_right_gain = 0.125f,
+                                   .right_to_left_gain = 0.75f,
+                                   .is_looping = true};
+        SUBCASE("a stereo clip")
+        {
+            (void)Play(engine, VoiceDesc{.clip = AudioClipData::CreateFromSamples(
+                                             MakeStereoSamples(0.5f, 0.25f, SAMPLE_RATE), 2, SAMPLE_RATE),
+                                         .parameters = parameters});
+            const std::vector<float> output = RenderFrames(engine, CHUNK_FRAMES * 2);
+            // 左 = 0.5 × 0.5 + 0.25 × 0.75。右 = 0.25 × 0.25 + 0.5 × 0.125。
+            CHECK(Left(output, CHUNK_FRAMES * 2 - 1) == doctest::Approx(0.4375f).epsilon(0.001));
+            CHECK(Right(output, CHUNK_FRAMES * 2 - 1) == doctest::Approx(0.125f).epsilon(0.001));
+        }
+        SUBCASE("a mono clip without cross gains is unchanged")
+        {
+            parameters.left_to_right_gain = 0.0f;
+            parameters.right_to_left_gain = 0.0f;
+            (void)Play(engine, VoiceDesc{.clip = MakeConstantClip(0.5f, SAMPLE_RATE), .parameters = parameters});
+            const std::vector<float> output = RenderFrames(engine, CHUNK_FRAMES * 2);
+            CHECK(Left(output, CHUNK_FRAMES * 2 - 1) == 0.25f);
+            CHECK(Right(output, CHUNK_FRAMES * 2 - 1) == 0.125f);
+        }
+        SUBCASE("a streaming stereo clip")
+        {
+            StreamRig rig;
+            const auto clip = LoadClip(MakeWavBytes(MakeStereoSamples(0.5f, 0.25f, SAMPLE_RATE * 12), 2, SAMPLE_RATE),
+                                       AudioFileFormat::Wav);
+            REQUIRE(clip->IsStreaming());
+            const VoiceId voice = Play(engine, VoiceDesc{.clip = clip, .parameters = parameters});
+            std::vector<float> output(static_cast<size_t>(CHUNK_FRAMES) * 2);
+            for (uint32_t chunk = 0; chunk < 4; ++chunk)
+            {
+                rig.Step(engine);
+                REQUIRE(rig.WaitForRefill(engine, voice));
+                engine.Render(output);
+            }
+            CHECK(Left(output, CHUNK_FRAMES - 1) == doctest::Approx(0.4375f).epsilon(0.001));
+            CHECK(Right(output, CHUNK_FRAMES - 1) == doctest::Approx(0.125f).epsilon(0.001));
+        }
+    }
+
+    TEST_CASE("audio engine: cross gains fade out with the voice")
+    {
+        AudioEngine engine{AudioEngineDesc{}};
+        std::shared_ptr<const AudioClipData> clip =
+            AudioClipData::CreateFromSamples(MakeStereoSamples(0.5f, 0.25f, SAMPLE_RATE), 2, SAMPLE_RATE);
+        const std::weak_ptr<const AudioClipData> weak_clip = clip;
+        // 同じ側の倍率は 0。聞こえるのは、混ぜる倍率の分だけ。
+        const VoiceId voice = Play(engine, VoiceDesc{.clip = std::move(clip),
+                                                     .parameters = VoiceParameters{.volume = 0.5f,
+                                                                                   .left_gain = 0.0f,
+                                                                                   .right_gain = 0.0f,
+                                                                                   .left_to_right_gain = 0.5f,
+                                                                                   .right_to_left_gain = 0.5f,
+                                                                                   .is_looping = true,
+                                                                                   .priority = 200}});
+        const std::vector<float> before = RenderFrames(engine, CHUNK_FRAMES);
+        const float last_left = Left(before, CHUNK_FRAMES - 1);
+        const float last_right = Right(before, CHUNK_FRAMES - 1);
+        REQUIRE(last_left == doctest::Approx(0.0625f).epsilon(0.001));
+        REQUIRE(last_right == doctest::Approx(0.125f).epsilon(0.001));
+
+        constexpr uint32_t AFTER_FRAMES = 1920;
+        // 20 ms より後ろ。
+        constexpr uint32_t SILENT_FROM = 960;
+        SUBCASE("destroying the voice")
+        {
+            engine.DestroyVoice(voice);
+            const std::vector<float> after = RenderFrames(engine, AFTER_FRAMES);
+            CHECK(MaxStep(last_left, last_right, after) <= 0.01f);
+            CHECK(IsAllZero(std::span<const float>(after).subspan(static_cast<size_t>(SILENT_FROM) * 2)));
+            engine.Update(0.0);
+            CHECK(weak_clip.expired());
+        }
+        SUBCASE("pausing the voice")
+        {
+            engine.SetVoicePaused(voice, true);
+            const std::vector<float> after = RenderFrames(engine, AFTER_FRAMES);
+            CHECK(MaxStep(last_left, last_right, after) <= 0.01f);
+            CHECK(IsAllZero(std::span<const float>(after).subspan(static_cast<size_t>(SILENT_FROM) * 2)));
+            engine.Update(0.0);
+            const double position = engine.GetVoiceStatus(voice).position_seconds;
+            (void)RenderFrames(engine, AFTER_FRAMES);
+            engine.Update(0.0);
+            CHECK(engine.GetVoiceStatus(voice).position_seconds == position);
+        }
+        SUBCASE("losing its place to voices that come first")
+        {
+            for (uint32_t index = 0; index < SDEngine::Audio::MAX_MIXED_VOICES; ++index)
+            {
+                (void)Play(engine, VoiceDesc{.clip = MakeConstantClip(0.5f, SAMPLE_RATE),
+                                             .parameters = VoiceParameters{.volume = 0.0f, .priority = 0}});
+            }
+            const std::vector<float> after = RenderFrames(engine, AFTER_FRAMES);
+            CHECK(MaxStep(last_left, last_right, after) <= 0.01f);
+            CHECK(IsAllZero(std::span<const float>(after).subspan(static_cast<size_t>(SILENT_FROM) * 2)));
+            CHECK_FALSE(engine.GetVoiceStatus(voice).is_mixed);
+        }
     }
 }

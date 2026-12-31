@@ -229,6 +229,10 @@
     <ClInclude Include="Audio\AudioGain.h" />
     <ClCompile Include="Audio\AudioGain.cpp" />
     <ClInclude Include="Audio\AudioListener.h" />
+    <ClInclude Include="Audio\AudioPose.h" />
+    <ClCompile Include="Audio\AudioPose.cpp" />
+    <ClInclude Include="Audio\AudioSpatialMath.h" />
+    <ClCompile Include="Audio\AudioSpatialMath.cpp" />
     <ClCompile Include="Audio\AudioListener.cpp" />
     <ClInclude Include="Audio\AudioOutput.h" />
     <ClCompile Include="Audio\AudioOutput.cpp" />

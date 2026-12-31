@@ -1,0 +1,300 @@
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <numbers>
+
+#include <doctest/doctest.h>
+
+#include "Scene/Audio/AudioSource.h"
+#include "Scene/Audio/AudioSpatialMath.h"
+#include "Scene/AudioTestHelpers.h"
+
+using SDEngine::Curve;
+using SDEngine::CurveKey;
+using SDEngine::Vector3;
+using SDEngine::Scene::AudioRolloffMode;
+using SDEngine::Scene::AudioSource;
+using SDEngine::Scene::AudioSpatialState;
+using SDEngine::Scene::AudioVoiceGains;
+using SDEngine::Scene::ComputeRolloff;
+using SDEngine::Scene::ComputeStereoGains;
+using SDEngine::Scene::ComputeVoiceGains;
+using SDEngine::Scene::PanGains;
+using SDEngine::Tests::Near;
+
+namespace
+{
+    constexpr float NOT_A_NUMBER = std::numeric_limits<float>::quiet_NaN();
+    constexpr float POSITIVE_INFINITY = std::numeric_limits<float>::infinity();
+    constexpr float CENTER = 0.70711f;
+    constexpr double GAIN_TOLERANCE = 0.005;
+    // Loop の、ファイルでの値。
+    constexpr int32_t LOOP_INFINITY = 4;
+
+    [[nodiscard]] AudioSource MakeSource(AudioRolloffMode mode, float min_distance, float max_distance)
+    {
+        AudioSource source;
+        source.spatial_blend = 1.0f;
+        source.volume_rolloff = mode;
+        source.min_distance = min_distance;
+        source.max_distance = max_distance;
+        return source;
+    }
+
+    // 点 (0, 1)、(0.5, 0.25)、(1, 0.5)。傾きは 0。
+    [[nodiscard]] Curve MakeDipCurve()
+    {
+        return Curve{.keys = {CurveKey{.time = 0.0f, .value = 1.0f}, CurveKey{.time = 0.5f, .value = 0.25f},
+                              CurveKey{.time = 1.0f, .value = 0.5f}}};
+    }
+
+    [[nodiscard]] Vector3 Toward(double right_degrees, double up_degrees, float distance)
+    {
+        const double yaw = right_degrees * std::numbers::pi / 180.0;
+        const double pitch = up_degrees * std::numbers::pi / 180.0;
+        return Vector3{static_cast<float>(std::sin(yaw) * std::cos(pitch)) * distance,
+                       static_cast<float>(std::sin(pitch)) * distance,
+                       static_cast<float>(std::cos(yaw) * std::cos(pitch)) * distance};
+    }
+
+    void CheckGains(const Vector3& offset, float left, float right, double tolerance)
+    {
+        const PanGains gains = ComputeStereoGains(offset);
+        INFO("offset = (" << offset.x << ", " << offset.y << ", " << offset.z << "), left = " << gains.left
+                          << ", right = " << gains.right);
+        CHECK(Near(gains.left, left, tolerance));
+        CHECK(Near(gains.right, right, tolerance));
+        CHECK(Near(gains.left * gains.left + gains.right * gains.right, 1.0, 0.0001));
+    }
+
+    [[nodiscard]] bool IsUnit(float value)
+    {
+        return std::isfinite(value) && value >= 0.0f && value <= 1.0f;
+    }
+}
+
+TEST_CASE("audio spatial: logarithmic rolloff")
+{
+    const AudioSource source = MakeSource(AudioRolloffMode::Logarithmic, 1.0f, 500.0f);
+    CHECK(Near(ComputeRolloff(source, 0.5f), 1.0));
+    CHECK(Near(ComputeRolloff(source, 1.0f), 1.0));
+    CHECK(Near(ComputeRolloff(source, 2.0f), 0.5));
+    CHECK(Near(ComputeRolloff(source, 4.0f), 0.25));
+    CHECK(Near(ComputeRolloff(source, 10.0f), 0.1));
+    CHECK(Near(ComputeRolloff(source, 600.0f), 0.001667, 0.00001));
+}
+
+TEST_CASE("audio spatial: logarithmic rolloff scales with the min distance")
+{
+    const AudioSource source = MakeSource(AudioRolloffMode::Logarithmic, 2.0f, 500.0f);
+    CHECK(Near(ComputeRolloff(source, 1.0f), 1.0));
+    CHECK(Near(ComputeRolloff(source, 2.0f), 1.0));
+    CHECK(Near(ComputeRolloff(source, 8.0f), 0.25));
+}
+
+TEST_CASE("audio spatial: min and max distances do not clamp each other")
+{
+    const AudioSource logarithmic = MakeSource(AudioRolloffMode::Logarithmic, 10.0f, 5.0f);
+    CHECK(Near(ComputeRolloff(logarithmic, 5.0f), 1.0));
+    CHECK(Near(ComputeRolloff(logarithmic, 10.0f), 1.0));
+    CHECK(Near(ComputeRolloff(logarithmic, 20.0f), 0.5));
+
+    AudioSource custom = MakeSource(AudioRolloffMode::Custom, 10.0f, 5.0f);
+    custom.volume_rolloff_curve = MakeDipCurve();
+    CHECK(Near(ComputeRolloff(custom, 2.5f), 0.25));
+    CHECK(Near(ComputeRolloff(custom, 5.0f), 0.5));
+    CHECK(Near(ComputeRolloff(custom, 10.0f), 0.5));
+}
+
+TEST_CASE("audio spatial: linear rolloff")
+{
+    const AudioSource source = MakeSource(AudioRolloffMode::Linear, 1.0f, 11.0f);
+    CHECK(Near(ComputeRolloff(source, 1.0f), 1.0));
+    CHECK(Near(ComputeRolloff(source, 6.0f), 0.5));
+    CHECK(ComputeRolloff(source, 11.0f) == 0.0f);
+    CHECK(ComputeRolloff(source, 20.0f) == 0.0f);
+}
+
+TEST_CASE("audio spatial: custom rolloff uses the distance over the max distance")
+{
+    AudioSource source = MakeSource(AudioRolloffMode::Custom, 3.0f, 10.0f);
+    source.volume_rolloff_curve = MakeDipCurve();
+    CHECK(Near(ComputeRolloff(source, 0.0f), 1.0));
+    CHECK(Near(ComputeRolloff(source, 5.0f), 0.25));
+    CHECK(Near(ComputeRolloff(source, 10.0f), 0.5));
+    CHECK(Near(ComputeRolloff(source, 20.0f), 0.5));
+}
+
+TEST_CASE("audio spatial: the default custom curve falls from 1 to 0")
+{
+    const AudioSource source = MakeSource(AudioRolloffMode::Custom, 1.0f, 10.0f);
+    CHECK(Near(ComputeRolloff(source, 0.0f), 1.0));
+    CHECK(Near(ComputeRolloff(source, 5.0f), 0.5));
+    CHECK(ComputeRolloff(source, 10.0f) == 0.0f);
+    CHECK(ComputeRolloff(source, 30.0f) == 0.0f);
+}
+
+TEST_CASE("audio spatial: custom rolloff stays between 0 and 1")
+{
+    AudioSource source = MakeSource(AudioRolloffMode::Custom, 1.0f, 10.0f);
+    SUBCASE("values outside the range are clamped")
+    {
+        source.volume_rolloff_curve =
+            Curve{.keys = {CurveKey{.time = 0.0f, .value = -1.0f}, CurveKey{.time = 1.0f, .value = 3.0f}}};
+        CHECK(ComputeRolloff(source, 0.0f) == 0.0f);
+        CHECK(ComputeRolloff(source, 10.0f) == 1.0f);
+    }
+    SUBCASE("a curve without keys is silent")
+    {
+        source.volume_rolloff_curve = Curve{};
+        CHECK(ComputeRolloff(source, 5.0f) == 0.0f);
+    }
+    SUBCASE("a key that is not a number is silent")
+    {
+        source.volume_rolloff_curve = Curve{
+            .keys = {CurveKey{.time = 0.0f, .value = NOT_A_NUMBER}, CurveKey{.time = 1.0f, .value = NOT_A_NUMBER}}};
+        CHECK(ComputeRolloff(source, 0.0f) == 0.0f);
+        CHECK(ComputeRolloff(source, 5.0f) == 0.0f);
+    }
+    SUBCASE("a looping curve stops at the max distance")
+    {
+        source.volume_rolloff_curve = MakeDipCurve();
+        source.volume_rolloff_curve.post_infinity = LOOP_INFINITY;
+        // くり返しに従うと、横軸 0.5 の 0.25 になる。
+        CHECK(Near(ComputeRolloff(source, 15.0f), 0.5));
+    }
+}
+
+TEST_CASE("audio spatial: gains at the measured directions")
+{
+    for (const float distance : {1.0f, 50.0f})
+    {
+        CheckGains(Toward(90.0, 0.0, distance), 0.0f, 1.0f, GAIN_TOLERANCE);
+        CheckGains(Toward(-90.0, 0.0, distance), 1.0f, 0.0f, GAIN_TOLERANCE);
+        CheckGains(Toward(0.0, 0.0, distance), CENTER, CENTER, GAIN_TOLERANCE);
+        CheckGains(Toward(180.0, 0.0, distance), CENTER, CENTER, GAIN_TOLERANCE);
+        CheckGains(Toward(45.0, 0.0, distance), 0.2588f, 0.9659f, GAIN_TOLERANCE);
+        CheckGains(Toward(-45.0, 0.0, distance), 0.9659f, 0.2588f, GAIN_TOLERANCE);
+    }
+}
+
+TEST_CASE("audio spatial: gains between the front and the side match unity")
+{
+    struct Measured
+    {
+        double degrees;
+        float left;
+        float right;
+    };
+    constexpr Measured MEASURED[] = {{10.0, 0.6149f, 0.7886f}, {20.0, 0.5151f, 0.8571f}, {30.0, 0.4114f, 0.9114f},
+                                     {40.0, 0.3085f, 0.9512f}, {50.0, 0.2114f, 0.9774f}, {60.0, 0.1260f, 0.9920f},
+                                     {70.0, 0.0586f, 0.9983f}, {80.0, 0.0151f, 0.9999f}};
+    for (const Measured& measured : MEASURED)
+    {
+        CheckGains(Toward(measured.degrees, 0.0, 1.0f), measured.left, measured.right, 0.001);
+        CheckGains(Toward(180.0 - measured.degrees, 0.0, 1.0f), measured.left, measured.right, 0.001);
+    }
+    // 真右から、上と下へ。
+    for (const double sign : {1.0, -1.0})
+    {
+        CheckGains(Toward(90.0, 30.0 * sign, 1.0f), 0.1260f, 0.9920f, 0.001);
+        CheckGains(Toward(90.0, 60.0 * sign, 1.0f), 0.4114f, 0.9114f, 0.001);
+        CheckGains(Toward(90.0, 90.0 * sign, 1.0f), CENTER, CENTER, 0.001);
+    }
+    CheckGains(Toward(0.0, 60.0, 1.0f), CENTER, CENTER, 0.001);
+}
+
+TEST_CASE("audio spatial: degenerate values stay finite")
+{
+    SUBCASE("the same position is the center")
+    {
+        CheckGains(Vector3{}, CENTER, CENTER, 0.0001);
+    }
+    SUBCASE("an offset that is not finite is the center")
+    {
+        for (const float broken : {NOT_A_NUMBER, POSITIVE_INFINITY, -POSITIVE_INFINITY})
+        {
+            CheckGains(Vector3{broken, 0.0f, 1.0f}, CENTER, CENTER, 0.0001);
+            CheckGains(Vector3{1.0f, broken, 0.0f}, CENTER, CENTER, 0.0001);
+            CheckGains(Vector3{1.0f, 0.0f, broken}, CENTER, CENTER, 0.0001);
+        }
+    }
+    SUBCASE("a min distance of 0")
+    {
+        const AudioSource logarithmic = MakeSource(AudioRolloffMode::Logarithmic, 0.0f, 500.0f);
+        CHECK(ComputeRolloff(logarithmic, 0.0f) == 1.0f);
+        CHECK(ComputeRolloff(logarithmic, 1.0f) == 0.0f);
+        const AudioSource linear = MakeSource(AudioRolloffMode::Linear, 0.0f, 10.0f);
+        CHECK(ComputeRolloff(linear, 0.0f) == 1.0f);
+        CHECK(Near(ComputeRolloff(linear, 1.0f), 0.9));
+        const AudioSource custom = MakeSource(AudioRolloffMode::Custom, 0.0f, 10.0f);
+        CHECK(ComputeRolloff(custom, 0.0f) == 1.0f);
+        // 既定の曲線（傾き 0 のエルミート）の、横軸 0.1 の値。
+        CHECK(Near(ComputeRolloff(custom, 1.0f), 0.972));
+    }
+    SUBCASE("a linear max distance at or under the min distance is 1 up to the min distance and 0 after it")
+    {
+        for (const float max_distance : {0.0f, 2.0f, 5.0f})
+        {
+            const AudioSource source = MakeSource(AudioRolloffMode::Linear, 5.0f, max_distance);
+            CHECK(ComputeRolloff(source, 0.0f) == 1.0f);
+            CHECK(ComputeRolloff(source, 5.0f) == 1.0f);
+            CHECK(ComputeRolloff(source, 5.5f) == 0.0f);
+            CHECK(ComputeRolloff(source, 100.0f) == 0.0f);
+        }
+    }
+    SUBCASE("a custom max distance of 0 reads the left end of the curve")
+    {
+        AudioSource source = MakeSource(AudioRolloffMode::Custom, 1.0f, 0.0f);
+        source.volume_rolloff_curve = MakeDipCurve();
+        CHECK(ComputeRolloff(source, 0.0f) == 1.0f);
+        CHECK(ComputeRolloff(source, 7.0f) == 1.0f);
+    }
+    SUBCASE("every broken value gives a finite rolloff and finite gains")
+    {
+        const float values[] = {0.0f, 1.0f, 5.0f, -3.0f, POSITIVE_INFINITY, -POSITIVE_INFINITY, NOT_A_NUMBER};
+        for (const AudioRolloffMode mode :
+             {AudioRolloffMode::Logarithmic, AudioRolloffMode::Linear, AudioRolloffMode::Custom})
+        {
+            for (const float min_distance : values)
+            {
+                for (const float max_distance : values)
+                {
+                    for (const float distance : values)
+                    {
+                        AudioSource source = MakeSource(mode, min_distance, max_distance);
+                        const float rolloff = ComputeRolloff(source, distance);
+                        INFO("min = " << min_distance << ", max = " << max_distance << ", distance = " << distance
+                                      << ", rolloff = " << rolloff);
+                        CHECK(IsUnit(rolloff));
+                        if (!std::isfinite(distance))
+                        {
+                            CHECK(rolloff == 0.0f);
+                        }
+                        for (const float blend : {0.5f, 1.0f, NOT_A_NUMBER, POSITIVE_INFINITY})
+                        {
+                            source.spatial_blend = blend;
+                            const AudioSpatialState state{.rolloff = rolloff, .gains = ComputeStereoGains(Vector3{})};
+                            for (const uint32_t channel_count : {1U, 2U})
+                            {
+                                const AudioVoiceGains gains = ComputeVoiceGains(source, channel_count, state);
+                                CHECK(IsUnit(gains.left));
+                                CHECK(IsUnit(gains.right));
+                                CHECK(IsUnit(gains.left_to_right));
+                                CHECK(IsUnit(gains.right_to_left));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    SUBCASE("distances that are not a number use the defaults")
+    {
+        const AudioSource source = MakeSource(AudioRolloffMode::Linear, NOT_A_NUMBER, NOT_A_NUMBER);
+        // 既定は Min 1、Max 500。
+        CHECK(ComputeRolloff(source, 1.0f) == 1.0f);
+        CHECK(Near(ComputeRolloff(source, 250.5f), 0.5));
+        CHECK(ComputeRolloff(source, 500.0f) == 0.0f);
+    }
+}
