@@ -243,7 +243,7 @@ namespace SDEngine::Scene
         static void SortShapes(BodyLayout& layout);
         void RemoveStaleBodies(BodyLayout& layout);
         // Material の参照から、形ごとの表面の値を入れる。版も参照も前と同じ形は、引き直さない。
-        void ResolveSurfaces(BodyLayout& layout);
+        void ResolveSurfaces(BodyLayout& layout, bool is_query);
         void UpdateBodies(BodyLayout& layout);
         void AddBodies(BodyLayout& layout);
         // 検索の前に、スロットと記録を結ぶ。体は、動く体と動かない体が入れ替わったときと、Collider

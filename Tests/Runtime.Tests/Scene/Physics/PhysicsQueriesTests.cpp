@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -15,6 +16,7 @@
 #include "Asset/PhysicsManagerFile.h"
 #include "Common/AllocationCounter.h"
 #include "Core/FrameTiming.h"
+#include "Scene/Physics/PhysicsMaterialProvider.h"
 #include "Scene/Physics/PhysicsQueries.h"
 #include "Scene/Physics/PhysicsTestScene.h"
 #include "Scene/Physics/RigidbodyControl.h"
@@ -788,6 +790,83 @@ TEST_CASE("physics queries: a query does not change the simulation")
     test.Step();
     CHECK(IsNear(test.GetVelocity(box).linear, {1.0f, 0.0f, 0.0f}, TOLERANCE));
     CHECK(IsNear(test.World(box).x, 5.02f, TOLERANCE));
+}
+
+namespace
+{
+    // どの参照にも同じ値を返す入口。値を変えたら、版を進める。
+    class FixedMaterialProvider final : public IPhysicsMaterialProvider
+    {
+      public:
+        FixedMaterialProvider()
+        {
+            SetPhysicsMaterialProvider(this);
+        }
+
+        ~FixedMaterialProvider() override
+        {
+            SetPhysicsMaterialProvider(nullptr);
+        }
+
+        FixedMaterialProvider(const FixedMaterialProvider&) = delete;
+        FixedMaterialProvider& operator=(const FixedMaterialProvider&) = delete;
+
+        [[nodiscard]] SDEngine::Physics::SurfaceMaterial Find(const SDEngine::AssetRef&) override
+        {
+            return this->value;
+        }
+
+        [[nodiscard]] uint64_t GetRevision() const noexcept override
+        {
+            return this->revision;
+        }
+
+        void SetBounciness(float bounciness)
+        {
+            this->value.bounciness = bounciness;
+            ++this->revision;
+        }
+
+      private:
+        SDEngine::Physics::SurfaceMaterial value;
+        uint64_t revision = 1;
+    };
+}
+
+TEST_CASE("physics queries: a material changed while a collider is off reaches the next step")
+{
+    // 入口は、世界を持つ Scene より後に外す。
+    FixedMaterialProvider provider;
+    PhysicsTestScene test;
+    static_cast<void>(test.AddFloor());
+    const Entity ball = test.Create("Ball", {0.0f, 2.0f, 0.0f});
+    ball.Add(SphereCollider{});
+    ball.Add(Rigidbody{});
+    test.Step();
+    const auto turn_off_and_on = [&](const std::function<void(bool)>& set_on) {
+        set_on(false);
+        provider.SetBounciness(1.0f);
+        // 切った形は検索で集まらないので、検索が版を覚えると、次の刻みが前の値を使い続ける。
+        static_cast<void>(Raycast(test.GetScene(), ORIGIN, RIGHT));
+        set_on(true);
+    };
+    SUBCASE("disabled")
+    {
+        turn_off_and_on([&](bool is_on) { ball.Get<SphereCollider>().enabled = is_on; });
+    }
+    SUBCASE("inactive")
+    {
+        turn_off_and_on([&](bool is_on) { ball.Get<EntityInfo>().is_active = is_on; });
+    }
+    float highest_speed_up = 0.0f;
+    for (int step = 0; step < 60; ++step)
+    {
+        test.Step();
+        highest_speed_up = std::max(highest_speed_up, test.GetVelocity(ball).linear.y);
+    }
+    // 1.5 m 落ちて約 5.4 m/s で当たる。床は検索で新しい値になるので、球が前の値（0）のままだと、
+    // 2 つの平均の 0.5 で約 2.7 m/s しか返らない。
+    CHECK(highest_speed_up > 4.0f);
 }
 
 TEST_CASE("physics queries: unchanged frames do not walk the scene")

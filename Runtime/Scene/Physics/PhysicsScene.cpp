@@ -298,7 +298,7 @@ namespace SDEngine::Scene
         // 消す、変える、足すの順にする。体の上限に空きを作ってから足す。足す順は階層だけで決まり、同じシーンで
         // 同じ結果になる。
         this->RemoveStaleBodies(layout);
-        this->ResolveSurfaces(layout);
+        this->ResolveSurfaces(layout, false);
         this->UpdateBodies(layout);
         this->AddBodies(layout);
         this->ApplyEarlyMotion(layout, false);
@@ -655,13 +655,18 @@ namespace SDEngine::Scene
         }
     }
 
-    void PhysicsScene::ResolveSurfaces(BodyLayout& layout)
+    void PhysicsScene::ResolveSurfaces(BodyLayout& layout, bool is_query)
     {
         IPhysicsMaterialProvider* const provider = GetPhysicsMaterialProvider();
         // 実体の版は 1 から始まるので、入口があとからできても、版の違いで見つかる。
         const uint64_t revision = provider != nullptr ? provider->GetRevision() : 0;
         const bool is_revision_changed = revision != this->material_revision;
-        this->material_revision = revision;
+        // 検索では、切った Collider の形が集まらず、前の値のまま世界に残る。検索が版を覚えると、
+        // 次の刻みがその形を引き直さない。
+        if (!is_query)
+        {
+            this->material_revision = revision;
+        }
         for (const BodySlot& slot : layout.slots)
         {
             for (uint32_t i = 0; i < slot.shape_count; ++i)
@@ -1071,7 +1076,7 @@ namespace SDEngine::Scene
         this->CollectBodies(layout, true);
         SortShapes(layout);
         this->MatchQueryBodies(layout);
-        this->ResolveSurfaces(layout);
+        this->ResolveSurfaces(layout, true);
         this->UpdateQueryBodies(layout);
         this->AddBodies(layout);
         this->ApplyEarlyMotion(layout, true);
