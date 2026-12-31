@@ -354,13 +354,21 @@ namespace SDEngine::Scene
 
     void PhysicsScene::AddPushOutVelocity(float delta_seconds)
     {
-        // Jolt は、重なりを位置だけで直す。そのままだと、押し出された体は、離れた所で止まる。
-        // Jolt が許すめり込み（0.02）の近くでは付けない。キャラクターに乗っただけの体が跳ねるため。
+        // Jolt は、重なりを位置だけで少しずつ直す。そのままだと、押し出された体は、離れた所で止まる。
+        // キャラクターに重なった Dynamic の体の決まりは、ここだけにある。
+        // - 近づいて当たった体は、離れるまで押し出さない。当たった勢いのめり込みは Jolt が直す。押し出すと、
+        //   Bounciness 0 の体が跳ね返る。
+        // - ほかの重なった体は、1 刻みに MAX_PUSH_SPEED の速さまで位置を押し出し、離れる向きの速度を
+        //   PUSH_OUT_SPEED まで上げる。どちらも Unity で測った値。
+        // Jolt が許すめり込み（0.02）の近くでは押し出さない。キャラクターに乗っただけの体が跳ねるため。
         constexpr float MIN_DEPTH = 0.04f;
-        constexpr float MIN_PUSH = 1.0e-4f;
+        constexpr float MAX_PUSH_SPEED = 10.0f;
+        constexpr float PUSH_OUT_SPEED = 1.2f;
+        // 刻みの始めの速度で、1 刻みにこれより近づく体を、近づいて当たったとみなす。
+        constexpr float MIN_APPROACH = 1.0e-4f;
         for (const Physics::ContactInfo& contact : this->world.GetContacts())
         {
-            if (contact.is_trigger || contact.penetration_depth < MIN_DEPTH)
+            if (contact.is_trigger)
             {
                 continue;
             }
@@ -376,37 +384,50 @@ namespace SDEngine::Scene
             {
                 continue;
             }
-            const auto record = this->records.find(entity->second);
-            if (record == this->records.end() || record->second.desc.motion != Physics::BodyMotion::Dynamic)
+            const auto found = this->records.find(entity->second);
+            if (found == this->records.end() || found->second.desc.motion != Physics::BodyMotion::Dynamic)
             {
                 continue;
             }
-            // 位置の変化から、速度で動いた分を引くと、位置の直しで押し出された分が残る。
-            const Vector3 position = this->world.GetBodyPose(body).position;
-            const Vector3& previous = record->second.previous_pose.position;
+            BodyRecord& record = found->second;
+            // normal は b から a への向き。away は、キャラクターから離れる向き。
+            const float sign = is_a_character ? -1.0f : 1.0f;
+            const Vector3 away{contact.normal.x * sign, contact.normal.y * sign, contact.normal.z * sign};
+            const auto dot = [&away](const Vector3& value) {
+                return value.x * away.x + value.y * away.y + value.z * away.z;
+            };
+            // 前の刻みに触れていなければ、新しい触れ方として決め直す。
+            if (record.character_touch_stamp == 0 || record.character_touch_stamp + 1 < this->stamp)
+            {
+                record.has_hit_character_by_speed = -dot(record.step_velocity) * delta_seconds > MIN_APPROACH;
+            }
+            record.character_touch_stamp = this->stamp;
+            if (record.has_hit_character_by_speed || contact.penetration_depth < MIN_DEPTH)
+            {
+                continue;
+            }
+            // 位置の変化から、速度で動いた分を引くと、Jolt が位置の直しで押し出した分が残る。
+            Physics::BodyPose pose = this->world.GetBodyPose(body);
+            const Vector3& previous = record.previous_pose.position;
             Physics::BodyVelocity velocity = this->world.GetBodyVelocity(body);
-            const Vector3 push{position.x - previous.x - velocity.linear.x * delta_seconds,
-                               position.y - previous.y - velocity.linear.y * delta_seconds,
-                               position.z - previous.z - velocity.linear.z * delta_seconds};
-            const float length = std::sqrt(push.x * push.x + push.y * push.y + push.z * push.z);
-            // normal は b から a への向き。キャラクターから離れる向きの分だけを見る。
-            const float away = (push.x * contact.normal.x + push.y * contact.normal.y + push.z * contact.normal.z) *
-                               (is_a_character ? -1.0f : 1.0f);
-            if (away <= MIN_PUSH)
+            const float pushed = dot({pose.position.x - previous.x - velocity.linear.x * delta_seconds,
+                                      pose.position.y - previous.y - velocity.linear.y * delta_seconds,
+                                      pose.position.z - previous.z - velocity.linear.z * delta_seconds});
+            const float push = std::min(contact.penetration_depth, MAX_PUSH_SPEED * delta_seconds) - pushed;
+            if (push > 0.0f)
             {
-                continue;
+                pose.position.x += away.x * push;
+                pose.position.y += away.y * push;
+                pose.position.z += away.z * push;
+                this->world.SetBodyPose(body, pose);
             }
-            // めり込みより長くは押し出されない。重心のずれた体が回って動いた分を、数えないため。
-            const float speed = std::min(length, contact.penetration_depth) / delta_seconds;
-            const float current =
-                (velocity.linear.x * push.x + velocity.linear.y * push.y + velocity.linear.z * push.z) / length;
             // 足さずに、下限にする。重なっているあいだ、刻みのたびに速くならないようにするため。
-            if (speed > current)
+            const float added = PUSH_OUT_SPEED - dot(velocity.linear);
+            if (added > 0.0f)
             {
-                const float added = (speed - current) / length;
-                velocity.linear.x += push.x * added;
-                velocity.linear.y += push.y * added;
-                velocity.linear.z += push.z * added;
+                velocity.linear.x += away.x * added;
+                velocity.linear.y += away.y * added;
+                velocity.linear.z += away.z * added;
                 this->world.SetBodyVelocity(body, velocity);
             }
         }

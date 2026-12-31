@@ -143,14 +143,15 @@ namespace SDEngine::Physics
             settings.mCanReceiveImpulses = false;
         }
 
-        // 形そのものに重なっていて、今の動きに逆らわない Dynamic の体を覚える。Move は、覚えた体を外して動きを
-        // やり直す。重なった体に沿って滑ると、進む向きと直交する向きへずれるため。
+        // Dynamic の体は、近づく動きだけを止める。Skin Width の中まで来ていて、今の動きに逆らわない Dynamic の
+        // 体を覚える。Move は、覚えた体を外して動きをやり直す。外さないと、押し返さない体のめり込みが残り、
+        // 離れる動きと沿う動きまで止まるか、直交する向きへずれる。
         // 動きに逆らう体は外さない。外すと、止まった箱へ歩いたときに通り抜けて、箱を押し続ける。Dynamic の体は
         // キャラクターより小さい体に当たって止まるので、その面はいつもキャラクターの形の内側にある。
         void NotePassedBody(const JPH::CharacterContact& contact)
         {
             // Jolt の距離は、Skin Width の分だけ引いてある。
-            const bool is_overlapping = contact.mDistance < -(this->desc.skin_width + COLLISION_TOLERANCE);
+            const bool is_overlapping = contact.mDistance < 0.0f;
             const bool is_opposing = this->move_direction.Dot(contact.mContactNormal) < OPPOSING_DOT;
             if (contact.mMotionTypeB == JPH::EMotionType::Dynamic && !contact.mIsSensorB && is_overlapping &&
                 !is_opposing && this->passed_bodies.size() < MAX_PASSED_BODIES &&
@@ -426,11 +427,9 @@ namespace SDEngine::Physics
         if (displacement.y < 0.0f)
         {
             begin(-up);
-            if (horizontal_length == 0.0f)
-            {
-                // 下だけの動きでは、Update を通らない。動く床が下から重なったときに、ここで押し出す。
-                update(JPH::Vec3::sZero());
-            }
+            // 下の動きは Update を通らない。ここで、下の向きで外す体を決める。横に重なった Dynamic の体を
+            // 外さないと、下の分が全部消える。動く床が下から重なったときも、ここで押し出す。
+            update(JPH::Vec3::sZero());
             // 下の分を Update に入れると、坂を滑り、フレームの長さで位置が変わる。最初に触れた所で止める。
             const JPH::Vec3 down(0.0f, displacement.y, 0.0f);
             if (character.StickToFloor(down, broad_phase_filter, object_filter, body_filter, shape_filter, allocator))

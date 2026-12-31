@@ -242,6 +242,9 @@ namespace SDEngine::Scene
             // 最後の刻みの始めの速度と、物理の計算が動かしていたか。
             Vector3 step_velocity;
             bool was_active = false;
+            // キャラクターに最後に触れた刻みの番号と、その触れ方が、勢いで当たって始まったか。
+            uint64_t character_touch_stamp = 0;
+            bool has_hit_character_by_speed = false;
         };
 
         // この刻みに要る体。並びは階層の順。

@@ -1564,6 +1564,138 @@ TEST_CASE("character control: a stopped dynamic box blocks the move")
     }
 }
 
+namespace
+{
+    // 重力なしの Dynamic の箱を x の正の側から当てて、面が中心から 0.4 の所で止める。そこから motion の Move を
+    // count 回呼ぶ。毎回、渡した分だけ動くことを見る。床があるときは、下へは動かない。
+    void CheckMovesBesideStoppedBox(const Vector3& motion, int count, bool has_floor)
+    {
+        CAPTURE(motion.x);
+        CAPTURE(motion.y);
+        CAPTURE(motion.z);
+        CAPTURE(has_floor);
+        WalkScene walk;
+        if (has_floor)
+        {
+            static_cast<void>(walk.test.AddFloor());
+        }
+        const float height = has_floor ? STANDING_Y : 1.0f;
+        const Entity player = walk.AddCharacter("Player", {0.0f, height, 0.0f});
+        const Entity box = walk.test.Create("Box", {2.0f, height, 0.0f});
+        BoxCollider collider;
+        collider.size = {0.5f, 0.5f, 0.5f};
+        box.Add(collider);
+        box.Add(MakeBody(false));
+        walk.test.Step();
+        walk.test.SetVelocity(box, {-1.0f, 0.0f, 0.0f});
+        walk.test.Step(100);
+        REQUIRE(IsNear(walk.test.World(box).x, 0.65f, 0.03f));
+        Vector3 expected = walk.test.World(player);
+        for (int frame = 0; frame < count; ++frame)
+        {
+            static_cast<void>(walk.MoveOnce(player, motion));
+            expected.x += motion.x;
+            expected.y += has_floor ? 0.0f : motion.y;
+            expected.z += motion.z;
+            CAPTURE(frame);
+            REQUIRE(IsNear(walk.test.World(player), expected, 0.001f));
+        }
+    }
+}
+
+TEST_CASE("character control: walking away from a stopped dynamic box is not blocked")
+{
+    for (const float distance : {0.02f, 0.03f, 0.04f, 0.05f, 0.06f})
+    {
+        CheckMovesBesideStoppedBox({-distance, -0.06f, 0.0f}, 60, true);
+        CheckMovesBesideStoppedBox({-distance, 0.0f, 0.0f}, 60, false);
+    }
+}
+
+TEST_CASE("character control: a dynamic box at the side does not hold the fall")
+{
+    // 箱から離れる向きと、箱と直交する向き。
+    CheckMovesBesideStoppedBox({-0.04f, -0.06f, 0.0f}, 20, false);
+    CheckMovesBesideStoppedBox({0.0f, -0.04f, 0.05f}, 20, false);
+    CheckMovesBesideStoppedBox({0.0f, -0.06f, 0.0f}, 20, false);
+}
+
+TEST_CASE("character control: a body that hits a character at speed does not bounce")
+{
+    // Bounciness は既定の 0。
+    SUBCASE("from the side")
+    {
+        for (const float speed : {1.0f, 5.0f, 8.0f, 10.0f})
+        {
+            CAPTURE(speed);
+            WalkScene walk;
+            const Entity player = walk.AddCharacter("Player", {0.0f, 1.0f, 0.0f});
+            const Entity ball = walk.test.Create("Ball", {3.0f, 1.0f, 0.0f});
+            SphereCollider collider;
+            collider.radius = 0.25f;
+            ball.Add(collider);
+            ball.Add(MakeBody(false));
+            walk.test.Step();
+            walk.test.SetVelocity(ball, {-speed, 0.0f, 0.0f});
+            for (int frame = 0; frame < 200; ++frame)
+            {
+                walk.test.Step();
+                CAPTURE(frame);
+                REQUIRE(walk.test.GetVelocity(ball).linear.x < 0.001f);
+            }
+            // 球の面は、中心から 0.4 の近くで止まる。
+            CHECK(IsNear(walk.test.World(ball).x, 0.65f, 0.1f));
+            CHECK(IsNear(walk.test.World(player), Vector3{0.0f, 1.0f, 0.0f}, 0.001f));
+        }
+    }
+    SUBCASE("from above")
+    {
+        WalkScene walk;
+        const Entity player = walk.AddCharacter("Player", {0.0f, 1.0f, 0.0f});
+        const Entity ball = walk.test.Create("Ball", {0.0f, 6.0f, 0.0f});
+        SphereCollider collider;
+        collider.radius = 0.25f;
+        ball.Add(collider);
+        ball.Add(Rigidbody{});
+        // 頭に当たったあとは横へ転がり落ちる。当たるまでと、当たった刻みの近くを見る。
+        for (int frame = 0; frame < 60; ++frame)
+        {
+            walk.test.Step();
+            CAPTURE(frame);
+            REQUIRE(walk.test.GetVelocity(ball).linear.y < 0.001f);
+        }
+    }
+}
+
+TEST_CASE("character control: an overlapping dynamic box leaves as measured")
+{
+    for (const bool moves : {false, true})
+    {
+        CAPTURE(moves);
+        WalkScene walk;
+        const Entity player = walk.AddCharacter("Player", {0.0f, 1.0f, 0.0f});
+        const Entity box = walk.test.Create("Box", {0.4f, 1.0f, 0.0f});
+        BoxCollider collider;
+        collider.size = {0.5f, 0.5f, 0.5f};
+        box.Add(collider);
+        box.Add(MakeBody(false));
+        walk.RunOnce(PHYSICS_STEP_SECONDS, [&](SystemContext& context) {
+            if (moves)
+            {
+                static_cast<void>(CharacterControl(context.scene, player).Move({0.0f, 0.0f, 0.0f}));
+            }
+        });
+        // 1 刻みで 0.2 押し出され、離れる向きに 1.2 の速度が付く。
+        CHECK(IsNear(walk.test.World(box).x, 0.6f, 0.005f));
+        CHECK(IsNear(walk.test.GetVelocity(box).linear.x, 1.2f, 0.005f));
+        CHECK(IsNear(walk.test.World(player), Vector3{0.0f, 1.0f, 0.0f}, 0.001f));
+        // 離れたあとは、付いた速度のまま進む。
+        walk.test.Step(60);
+        CHECK(walk.test.World(box).x > 1.0f);
+        CHECK(walk.test.GetVelocity(box).linear.x > 0.0f);
+    }
+}
+
 TEST_CASE("character control: own triggers report every step")
 {
     for (const Place place : {Place::Child, Place::KinematicChild, Place::Grandchild, Place::Same, Place::Apart})
