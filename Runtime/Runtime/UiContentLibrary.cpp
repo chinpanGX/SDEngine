@@ -30,7 +30,7 @@ namespace SDEngine
 
     void UiContentLibrary::SetImageSize(const AssetRef& sprite, std::optional<Vector2> size)
     {
-        if (!(sprite == AssetRef{}))
+        if (!(sprite == AssetRef{}) && !this->changed_images.contains(sprite.guid))
         {
             this->image_sizes.try_emplace(sprite, size);
         }
@@ -85,6 +85,7 @@ namespace SDEngine
     void UiContentLibrary::ForgetImage(const Asset::AssetGuid& guid)
     {
         std::erase_if(this->image_sizes, [&guid](const auto& pair) { return pair.first.guid == guid.GetGuid(); });
+        this->changed_images.insert(guid.GetGuid());
     }
 
     uint32_t UiContentLibrary::GetImageReadCount() const noexcept

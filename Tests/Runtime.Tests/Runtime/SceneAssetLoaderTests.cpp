@@ -1071,6 +1071,53 @@ TEST_CASE("scene asset loader: an image the loader does not send still gets its 
     CHECK(fixture.device->GetDebugMessageCount() == 0);
 }
 
+TEST_CASE("scene asset loader: a changed image file gets its size from the file again")
+{
+    LoaderFixture fixture;
+    fixture.SetMaterials();
+    const std::filesystem::path root = fixture.directory.GetPath();
+    SDEngine::Asset::FontLibrary fonts(fixture.registry, root,
+                                       std::filesystem::path(SDENGINE_TESTS_DIR) / ".." / "Runtime" / "Resources");
+    SDEngine::UiTextCache text_cache;
+    SDEngine::UiContentLibrary ui_content(fixture.registry, root, fonts, text_cache);
+    fixture.loader->SetUiContent(&ui_content);
+    const AssetRef sprite = MakeRef(IMAGE_GUID);
+    // 今のシーンが画像を表に載せる。表の大きさは、このときのファイルのもの。
+    REQUIRE(fixture.frames->BeginFrame().has_value());
+    CHECK(fixture.materials->LoadTexture(sprite, true) != fixture.materials->GetWhiteTextureIndex());
+    REQUIRE(fixture.frames->EndFrame().has_value());
+
+    const std::filesystem::path file = root / "Assets" / "known.png";
+    bool is_readable = true;
+    SUBCASE("the file is saved with another size")
+    {
+        std::filesystem::copy_file(SDEngine::Tests::TestDataPath("Sponza/glTF/white.png"), file,
+                                   std::filesystem::copy_options::overwrite_existing);
+    }
+    SUBCASE("the file is saved broken")
+    {
+        WriteFile(file, "PNG ではない");
+        is_readable = false;
+    }
+    ui_content.ForgetImage(SDEngine::Asset::AssetGuid(sprite.guid));
+    const std::array references{sprite};
+    fixture.loader->Begin(references);
+    if (fixture.loader->IsActive())
+    {
+        (void)fixture.RunUntil(1.0f);
+    }
+    fixture.loader->Commit();
+
+    const auto size = ui_content.GetImageSize(sprite);
+    CHECK(size.has_value() == is_readable);
+    if (size)
+    {
+        CHECK_FALSE(*size == SDEngine::Vector2{2.0f, 2.0f});
+    }
+    CHECK(ui_content.GetImageReadCount() == 1);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
 namespace
 {
     SDEngine::TaskVoid BlockWorker(std::latch* release, std::atomic<uint32_t>* blocked_count,

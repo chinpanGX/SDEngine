@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "Asset/AssetGuid.h"
 #include "Core/Guid.h"
@@ -36,6 +37,7 @@ namespace SDEngine
         // 読めない画像も空で覚え、警告は 1 回だけ書く。空の参照と、GUID の表に無い参照は、覚えずに空を返す。
         [[nodiscard]] std::optional<Vector2> GetImageSize(const AssetRef& sprite) override;
         // ほかのスレッドで分かった大きさを受け取る。空は、読めなかったこと。覚えている画像と、空の参照なら何もしない。
+        // ForgetImage で消した画像も受け取らない。渡す側の大きさが、ファイルが変わる前のものかもしれないため。
         void SetImageSize(const AssetRef& sprite, std::optional<Vector2> size);
         // 覚えた大きさを消す。次の GetImageSize で読み直す。
         void ForgetImage(const Asset::AssetGuid& guid);
@@ -57,6 +59,8 @@ namespace SDEngine
         Asset::FontLibrary* fonts;
         UiTextCache* text_cache;
         std::unordered_map<AssetRef, std::optional<Vector2>, AssetRefHash> image_sizes;
+        // ファイルが変わった画像。大きさは、GetImageSize がファイルから読んだものだけを信じる。
+        std::unordered_set<Guid, GuidHash> changed_images;
         uint32_t image_read_count = 0;
     };
 }
