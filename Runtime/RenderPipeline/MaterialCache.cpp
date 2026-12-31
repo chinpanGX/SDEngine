@@ -435,9 +435,9 @@ namespace SDEngine::RenderPipeline
                 return Asset::AssetGuid(reference.guid) == guid;
             });
         };
-        // 受け取った控えも消す。残すと HasDocument が真のままで、次の裏の読み込みがその材質の画像を読まない。
-        std::erase_if(this->received_documents,
-                      [&](const auto& entry) { return entry.second.has_value() && !is_used_material(entry.first); });
+        // 受け取った控えは、失敗の控えも消す。残すと HasDocument が真のままで、次の裏の読み込みがその .mat を読まない
+        // （.mat は粒用の表にも渡され、使わない方の表には失敗の控えが入る）。
+        std::erase_if(this->received_documents, [&](const auto& entry) { return !is_used_material(entry.first); });
         std::erase_if(this->materials, [&](const auto& entry) {
             return entry.second.gpu.has_value() && !is_used_material(entry.first);
         });

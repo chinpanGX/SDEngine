@@ -770,6 +770,79 @@ TEST_CASE("unused assets: textures and materials follow their users")
     CHECK(fixture.gpu.GetDevice().GetDebugMessageCount() == 0);
 }
 
+TEST_CASE("unused assets: a released material is read in the background again")
+{
+    namespace Scene = SDEngine::Scene;
+    ReleaseFixture fixture(
+        {.configure_b =
+             [](Scene::Scene& scene) {
+                 scene.FindEntity(TestGuid(B_ONLY))->Get<Scene::MeshRenderer>().materials = {MaterialRef(MATERIAL_B)};
+                 Scene::Entity particles = *scene.CreateEntity(TestGuid(207));
+                 particles.Add(Scene::EntityInfo{});
+                 particles.Add(Scene::Transform{});
+                 particles.Add(Scene::ParticleSystemRenderer{.material = MaterialRef(PARTICLE_MATERIAL)});
+             },
+         .write_assets =
+             [](const std::filesystem::path& assets) {
+                 WriteImage(assets, "image_b", IMAGE_B);
+                 WriteImage(assets, "image_particle", IMAGE_PARTICLE);
+                 WriteMaterial(assets, "paint_b", MATERIAL_B, IMAGE_B);
+                 WriteMaterial(assets, "sparks", PARTICLE_MATERIAL, IMAGE_PARTICLE, "Particles/unlit_alpha.mat");
+             }});
+    SDEngine::SceneAssetLoader loader(fixture.registry, fixture.directory.GetPath(), *fixture.models, fixture.textures,
+                                      fixture.uploader);
+    loader.SetMaterials(fixture.materials.get(), fixture.particle_materials.get());
+    fixture.scenes.manager.SetAssetPreloader(&loader);
+    (void)fixture.DrawFrame(&loader);
+
+    auto& stage = fixture.scenes.on_stage[static_cast<size_t>(SDEngine::FrameTiming::Simulation)];
+    const auto switch_to = [&](std::string_view name) {
+        std::shared_ptr<Scene::SceneLoadOperation> operation;
+        stage = [&operation, name](Scene::SystemContext& context) {
+            if (!operation)
+            {
+                operation = context.scene_manager->LoadSceneAsync(name);
+            }
+        };
+        for (uint32_t frame = 0; frame < FRAME_LIMIT && !(operation && operation->IsDone()); ++frame)
+        {
+            (void)fixture.DrawFrame(&loader);
+            std::this_thread::yield();
+        }
+        stage = nullptr;
+        REQUIRE(operation);
+        REQUIRE(operation->IsDone());
+    };
+    SDEngine::RenderPipeline::MaterialCache& materials = *fixture.materials;
+    SDEngine::RenderPipeline::ParticleMaterialCache& particle_materials = *fixture.particle_materials;
+    const auto find_both = [&]() {
+        fixture.InFrame([&]() {
+            CHECK(materials.Find(MaterialRef(MATERIAL_B)) != nullptr);
+            CHECK(particle_materials.Find(MaterialRef(PARTICLE_MATERIAL)) != nullptr);
+        });
+    };
+
+    switch_to("B");
+    const uint32_t reads = materials.GetFileReadCount();
+    const uint32_t particle_reads = particle_materials.GetFileReadCount();
+    find_both();
+    REQUIRE(materials.GetFileReadCount() == reads);
+    REQUIRE(particle_materials.GetFileReadCount() == particle_reads);
+
+    switch_to("A");
+    CHECK_FALSE(materials.Contains(MaterialRef(MATERIAL_B)));
+    CHECK_FALSE(particle_materials.Contains(MaterialRef(PARTICLE_MATERIAL)));
+    CHECK_FALSE(materials.GetTextureInfo(TextureRef(IMAGE_B), true).has_value());
+
+    // .mat は、メッシュ用と粒用の両方の表に渡る。使わない方の表に控えが残ると、2 回目は裏で読まれない。
+    switch_to("B");
+    find_both();
+    CHECK(materials.GetFileReadCount() == reads);
+    CHECK(particle_materials.GetFileReadCount() == particle_reads);
+    CHECK(fixture.gpu.GetDevice().GetDebugMessageCount() == 0);
+    fixture.scenes.manager.SetAssetPreloader(nullptr);
+}
+
 TEST_CASE("unused assets: an image destroyed after extraction is kept")
 {
     namespace Scene = SDEngine::Scene;
