@@ -118,6 +118,7 @@ namespace SDEngine::RenderPipeline
         this->active_post->delta_seconds = scene.delta_seconds;
         // 間接拡散だけの測定（4）は Sky のパスを足さないので、背景は塗られていない。
         this->active_post->fill_background = d.fill_background && d.lighting_debug != 4u;
+        this->active_post->background_color = {d.background_color.x, d.background_color.y, d.background_color.z};
         this->active_post->background_depth = d.targets.depth;
         this->active_post->taa_inputs.motion_vectors = d.targets.motion_vectors;
         this->active_post->taa_inputs.depth = d.targets.depth;

@@ -6,6 +6,7 @@
 //   3 EV の下限（ヒストグラムの範囲）  4 EV の上限  5 百分率の下  6 百分率の上  7 Limit Min  8 Limit Max
 //   9 Compensation  10 経過時間 [s]  11 暗所から明所の速さ  12 明所から暗所の速さ
 //   13 適応のモード（ExposureAdaptationMode）  14 Post Exposure の倍率（2^EV）
+//   15〜17 このフレームに塗った背景の色 RGB（塗らなければ負の値。Uber が読むので、そのまま書く）
 #include "../Exposure.hlsli"
 
 cbuffer AdaptConstants : register(b0)
@@ -25,6 +26,9 @@ cbuffer AdaptConstants : register(b0)
     float speed_light_to_dark;
     int adaptation_mode;
     float post_exposure_scale;
+    float background_color_r;
+    float background_color_g;
+    float background_color_b;
 };
 
 [numthreads(1, 1, 1)] void CSMain()
@@ -97,4 +101,6 @@ cbuffer AdaptConstants : register(b0)
     buffer.Store(EXPOSURE_OFFSET_EV, asuint(ev));
     buffer.Store(EXPOSURE_OFFSET_INITIALIZED, 1);
     buffer.Store(EXPOSURE_OFFSET_UBER_SCALE, asuint(current / used * post_exposure_scale));
+    buffer.Store3(EXPOSURE_OFFSET_BACKGROUND_COLOR,
+                  asuint(float3(background_color_r, background_color_g, background_color_b)));
 }

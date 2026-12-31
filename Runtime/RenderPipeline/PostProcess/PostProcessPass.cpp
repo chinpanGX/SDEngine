@@ -54,10 +54,14 @@ namespace SDEngine::RenderPipeline
             state.upscaler != nullptr && state.upscale_input_width != 0 && state.taa_inputs.history != nullptr;
         const uint32_t scene_width = upscaling ? state.upscale_input_width : width;
         const uint32_t scene_height = upscaling ? state.upscale_input_height : height;
-        AddExposurePasses(graph, *state.exposure_state, *state.heap, *state.root,
-                          MakeExposureSettings(stack, camera_ev100, state.delta_seconds,
-                                               state.parameters.post_exposure_scale, state.exposure_warned),
-                          scene_width, scene_height, scene_color,
+        ExposureSettings exposure_settings = MakeExposureSettings(
+            stack, camera_ev100, state.delta_seconds, state.parameters.post_exposure_scale, state.exposure_warned);
+        if (state.fill_background)
+        {
+            exposure_settings.background_color = state.background_color;
+        }
+        AddExposurePasses(graph, *state.exposure_state, *state.heap, *state.root, exposure_settings, scene_width,
+                          scene_height, scene_color,
                           state.fill_background ? state.background_depth : RenderGraph::TextureHandle{});
         // TAA。Exposure の計測のあと、DoF の前。以降は TAA の出力を Scene Color として読む。
         // アップスケールするときは、TAA の代わりにアップスケーラが出力の大きさにする（FR-RND-08）。

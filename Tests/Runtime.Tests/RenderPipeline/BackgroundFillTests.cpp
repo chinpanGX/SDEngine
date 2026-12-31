@@ -322,6 +322,47 @@ TEST_CASE("background fill: taa keeps the background")
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
 
+// Automatic は、照明が掛けた露出と、そのフレームで決めた露出の比を Uber が掛ける。最初のフレームと、適応の途中は
+// 比が 1 でない。背景の色は露出を掛けずに書くので、この比も掛からない。
+TEST_CASE("background fill: automatic exposure keeps the color from the first frame")
+{
+    for (const AntiAliasingMode anti_aliasing : {AntiAliasingMode::None, AntiAliasingMode::TemporalAntiAliasing})
+    {
+        for (const ExposureAdaptationMode adaptation :
+             {ExposureAdaptationMode::Fixed, ExposureAdaptationMode::Progressive})
+        {
+            for (const bool board : {false, true})
+            {
+                CAPTURE(static_cast<int>(anti_aliasing));
+                CAPTURE(static_cast<int>(adaptation));
+                CAPTURE(board);
+                DeferredFixture fixture(64, 64);
+                Settings settings = MakeAutomatic(adaptation, 1.0f);
+                settings.Apply(fixture);
+                RenderScene scene = MakeScene(Background::Solid, COLOR, anti_aliasing);
+                if (board)
+                {
+                    AddBoard(scene, EMISSION_GUID);
+                }
+                for (int frame = 0; frame < 6; ++frame)
+                {
+                    CAPTURE(frame);
+                    const FloatImage output = fixture.Render(scene).output;
+                    CAPTURE(output.At(4, 32, 0) * 255.0f);
+                    CAPTURE(output.At(4, 32, 1) * 255.0f);
+                    CAPTURE(output.At(4, 32, 2) * 255.0f);
+                    CHECK(IsNearEncoded(output, 4, 32, COLOR));
+                    if (!board)
+                    {
+                        CHECK(IsNearEncoded(output, 32, 32, COLOR));
+                    }
+                }
+                CHECK(fixture.GetDebugMessageCount() == 0);
+            }
+        }
+    }
+}
+
 TEST_CASE("background fill: reflection probe ignores it")
 {
     std::vector<std::vector<float>> cubes;
