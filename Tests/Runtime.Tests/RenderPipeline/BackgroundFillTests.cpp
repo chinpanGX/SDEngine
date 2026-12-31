@@ -668,10 +668,11 @@ TEST_CASE("background fill: automatic exposure keeps lens flare streaks the same
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
 
-// 太陽の円盤の画素は、Scene Color（半精度）に入らない明るさになる（GPU によって、上限の値か無限大）。Bloom
-// の上限が、露出の比が 1 でないフレームでも
-// 有限に戻すこと。太陽から離れた画素が、落ち着いたあとと大きく違わないかで見る（無限大が Bloom に入ると、
-// 画面の全体が白か黒になる）。画面を 65 x 65 にして、中央の画素の中心を太陽の向きに合わせる。
+// 太陽の円盤の画素は、Scene Color（半精度）に入らない明るさになる。露出の比が 1 でないフレームでも、
+// Bloom の上限が有限に戻すこと。太陽から離れた画素が、落ち着いたあとと大きく違わないかで見る。
+// 無限大が Bloom に入ると、画面の全体が白か黒になるため。
+// 半精度に入らない値を、無限大でなく上限の値で書く GPU では、上限を外してもこのテストは落ちない。
+// 画面を 65 x 65 にして、中央の画素の中心を太陽の向きに合わせる。
 TEST_CASE("background fill: bloom stays finite with the sun in view while the exposure ratio is not one")
 {
     DeferredFixture fixture(65, 65);
