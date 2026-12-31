@@ -179,6 +179,17 @@ namespace SDEngine::Scene
             return MultiplyMatrices(linear, inverse_rotation);
         }
 
+        // 動き方が変わると、力、速度、行き先、眠りは捨てる。すぐ移した先は、もう移し終わった扱いなので残す。
+        void SetEarlyKinematic(EarlyMotion& motion, bool is_kinematic)
+        {
+            if (motion.is_kinematic != is_kinematic)
+            {
+                motion = EarlyMotion{.is_kinematic = is_kinematic,
+                                     .placed_position = motion.placed_position,
+                                     .placed_rotation = motion.placed_rotation};
+            }
+        }
+
         [[nodiscard]] uint32_t GetLayer(const Entity& entity)
         {
             if (!entity.Has<EntityInfo>())
@@ -211,6 +222,51 @@ namespace SDEngine::Scene
         return found->second.id;
     }
 
+    std::optional<RigidbodyBody> PhysicsScene::FindRigidbody(const Guid& entity) const
+    {
+        const auto found = this->records.find(entity);
+        if (found == this->records.end() || !found->second.is_rigidbody)
+        {
+            return std::nullopt;
+        }
+        return RigidbodyBody{found->second.id, found->second.desc.motion};
+    }
+
+    void PhysicsScene::SyncMotion(const Guid& entity, bool is_kinematic)
+    {
+        BodyRecord& record = this->records.at(entity);
+        const Physics::BodyMotion motion = is_kinematic ? Physics::BodyMotion::Kinematic : Physics::BodyMotion::Dynamic;
+        if (record.desc.motion != motion)
+        {
+            // ほかの値は、使えるかをまだ調べていないので、次の刻みに任せる。
+            Physics::BodyDesc desc = record.desc;
+            desc.motion = motion;
+            this->ChangeProperties(record, desc);
+        }
+    }
+
+    const EarlyMotion* PhysicsScene::FindEarlyMotion(const Guid& entity) const
+    {
+        const auto found = this->early_motions.find(entity);
+        return found == this->early_motions.end() ? nullptr : &found->second;
+    }
+
+    EarlyMotion& PhysicsScene::GetEarlyMotion(const Guid& entity, bool is_kinematic)
+    {
+        EarlyMotion& motion =
+            this->early_motions.try_emplace(entity, EarlyMotion{.is_kinematic = is_kinematic}).first->second;
+        SetEarlyKinematic(motion, is_kinematic);
+        return motion;
+    }
+
+    bool PhysicsScene::MarkWarning(RigidbodyWarning warning)
+    {
+        const uint8_t bit = static_cast<uint8_t>(1u << static_cast<uint32_t>(warning));
+        const bool is_first = (this->reported_warnings & bit) == 0;
+        this->reported_warnings |= bit;
+        return is_first;
+    }
+
     void PhysicsScene::Step(Scene& scene, const Asset::PhysicsManagerSettings& settings, float delta_seconds)
     {
         this->ApplySettings(settings);
@@ -224,6 +280,7 @@ namespace SDEngine::Scene
         this->ResolveSurfaces();
         this->UpdateBodies();
         this->AddBodies();
+        this->ApplyEarlyMotion();
         for (const BodySlot& slot : this->slots)
         {
             if (slot.record != nullptr)
@@ -374,6 +431,8 @@ namespace SDEngine::Scene
             return true;
         });
         std::erase_if(this->reports, [&scene](const auto& item) { return !scene.FindEntity(item.first).has_value(); });
+        std::erase_if(this->early_motions,
+                      [&scene](const auto& item) { return !scene.FindEntity(item.first).has_value(); });
     }
 
     void PhysicsScene::ApplySettings(const Asset::PhysicsManagerSettings& settings)
@@ -625,15 +684,7 @@ namespace SDEngine::Scene
                 const Physics::BodyDesc desc = MakeBodyDesc(nodes[slot.node].entity.Read<Rigidbody>());
                 if (!IsSameProperties(desc, record.desc))
                 {
-                    const bool became_kinematic = desc.motion == Physics::BodyMotion::Kinematic &&
-                                                  record.desc.motion != Physics::BodyMotion::Kinematic;
-                    this->world.SetBodyProperties(record.id, desc);
-                    if (became_kinematic)
-                    {
-                        // 残すと、Kinematic の体が、残った速度で動き続ける。
-                        this->world.SetBodyVelocity(record.id, Physics::BodyVelocity{});
-                    }
-                    record.desc = desc;
+                    this->ChangeProperties(record, desc);
                 }
             }
 
@@ -668,6 +719,91 @@ namespace SDEngine::Scene
                 record.seen = this->world.GetBodyPose(record.id);
             }
         }
+    }
+
+    void PhysicsScene::ChangeProperties(BodyRecord& record, const Physics::BodyDesc& desc)
+    {
+        const bool became_kinematic =
+            desc.motion == Physics::BodyMotion::Kinematic && record.desc.motion != Physics::BodyMotion::Kinematic;
+        this->world.SetBodyProperties(record.id, desc);
+        if (became_kinematic)
+        {
+            // 残すと、Kinematic の体が、残った速度で動き続ける。
+            this->world.SetBodyVelocity(record.id, Physics::BodyVelocity{});
+        }
+        record.desc = desc;
+    }
+
+    void PhysicsScene::ApplyEarlyMotion()
+    {
+        if (this->early_motions.empty())
+        {
+            return;
+        }
+        const std::span<PhysicsNode> nodes = this->hierarchy.GetNodes();
+        // 表の順ではなく階層の順で回る。同じシーンで同じ結果にするため。
+        const auto for_each = [this, nodes](auto&& function) {
+            for (const BodySlot& slot : this->slots)
+            {
+                if (!slot.is_rigidbody || slot.record == nullptr)
+                {
+                    continue;
+                }
+                const auto found = this->early_motions.find(nodes[slot.node].guid);
+                if (found != this->early_motions.end())
+                {
+                    function(*slot.record, found->second);
+                }
+            }
+        };
+        // 体を移すと、周りの体も起きる。眠りが体の順で変わらないように、全部を移してから、最後に眠らせる。
+        for_each([this](const BodyRecord& record, EarlyMotion& motion) { this->ApplyEarlyPose(record, motion); });
+        for_each([this](const BodyRecord& record, EarlyMotion& motion) { this->ApplyEarlyForces(record, motion); });
+        for_each([this](const BodyRecord& record, EarlyMotion& motion) {
+            if (motion.is_asleep)
+            {
+                this->world.SleepBody(record.id);
+            }
+        });
+        this->early_motions.clear();
+    }
+
+    void PhysicsScene::ApplyEarlyPose(const BodyRecord& record, EarlyMotion& motion)
+    {
+        SetEarlyKinematic(motion, record.desc.motion == Physics::BodyMotion::Kinematic);
+        if (motion.placed_position.has_value() || motion.placed_rotation.has_value())
+        {
+            const Physics::BodyPose pose = this->world.GetBodyPose(record.id);
+            this->world.SetBodyPose(record.id, {motion.placed_position.value_or(pose.position),
+                                                motion.placed_rotation.value_or(pose.rotation)});
+        }
+    }
+
+    void PhysicsScene::ApplyEarlyForces(const BodyRecord& record, const EarlyMotion& motion)
+    {
+        if (motion.is_kinematic)
+        {
+            if (motion.target_position.has_value() || motion.target_rotation.has_value())
+            {
+                this->world.MoveKinematicBody(record.id, motion.target_position, motion.target_rotation);
+            }
+            return;
+        }
+        this->world.SetBodyVelocity(
+            record.id, {motion.linear_velocity.value_or(Vector3{}), motion.angular_velocity.value_or(Vector3{})});
+
+        Physics::BodyForces forces = motion.forces;
+        forces.Add(motion.point_forces);
+        // 原点のまわりのモーメントから、重心のまわりのモーメントに直す（-(重心 × 力) = 力 × 重心）。
+        const Vector3 center = this->world.GetBodyCenterOfMass(record.id);
+        const Physics::ForceTotals& linear = motion.point_forces.linear;
+        Physics::BodyForces shift;
+        shift.angular = {.force = Physics::ComputeMoment(linear.force, center),
+                         .acceleration = Physics::ComputeMoment(linear.acceleration, center),
+                         .impulse = Physics::ComputeMoment(linear.impulse, center),
+                         .velocity_change = Physics::ComputeMoment(linear.velocity_change, center)};
+        forces.Add(shift);
+        this->world.AddBodyForces(record.id, forces);
     }
 
     void PhysicsScene::AddBodies()

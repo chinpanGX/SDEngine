@@ -493,6 +493,7 @@
     <ClCompile Include="Scene\Physics\ColliderShapeTests.cpp" />
     <ClCompile Include="Scene\Physics\PhysicsSystemTests.cpp" />
     <ClCompile Include="Scene\Physics\PhysicsTransformTests.cpp" />
+    <ClCompile Include="Scene\Physics\RigidbodyControlTests.cpp" />
     <ClCompile Include="Scene\Physics\RigidbodyInterpolationTests.cpp" />
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />

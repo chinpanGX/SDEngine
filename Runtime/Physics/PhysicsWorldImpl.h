@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -21,6 +22,11 @@ namespace SDEngine::Physics
     inline constexpr JPH::ObjectLayer LAYER_MASK = 0x3f;
     // 動く体（Jolt の Dynamic と Kinematic）の印。
     inline constexpr JPH::ObjectLayer MOVING_FLAG = 0x40;
+
+    // メートル毎秒。Dynamic でない体の回る速さの上限にも使う。2 乗しても float に収まる。
+    inline constexpr float MAX_LINEAR_VELOCITY = 1.0e16f;
+    // ラジアン毎秒。
+    inline constexpr float MAX_ANGULAR_VELOCITY = 50.0f;
 
     using LayerMatrix = std::array<uint32_t, LAYER_COUNT>;
 
@@ -51,6 +57,10 @@ namespace SDEngine::Physics
 
     // 長さが 1 でない回転を、長さで割る。全部が 0 なら、回転なしにする。描くときの Transform の扱いに合わせるため。
     [[nodiscard]] JPH::Quat ToNormalizedJolt(const Quaternion& rotation);
+
+    // scale を掛け、長さを limit までにする。無限大の成分も受ける。Jolt は、2 乗の和が float に収まらない速度を、
+    // assert で止めるため。
+    [[nodiscard]] JPH::Vec3 ScaleWithLimit(JPH::Vec3Arg value, double scale, double limit);
 
     // 動かない体と動く体の 2 つに分ける。32 のレイヤーごとには分けない。
     class BroadPhaseLayers final : public JPH::BroadPhaseLayerInterface
@@ -146,6 +156,19 @@ namespace SDEngine::Physics
             uint32_t id = 0xffffffffu;
             // 前に渡された値。違いがあるときだけ体を起こすために持つ。
             BodyDesc desc;
+            // 次の Step で使う力。
+            BodyForces forces;
+            // 次の Step で着く先。rotation は長さ 1。
+            std::optional<Vector3> target_position;
+            std::optional<Quaternion> target_rotation;
+            // 起きているとみなす残りの刻み。Kinematic の体だけが使う。
+            uint8_t awake_steps = 0;
+            // 前の Step で行き先へ動かした。次の Step の始めに速度を 0 にする。
+            bool is_moving = false;
+            // 位置と回転を全部固定した Dynamic の体を、眠らせたか。Jolt では Static なので、Jolt の眠りを使えない。
+            bool is_frozen_asleep = false;
+            // active_records にあるか。
+            bool is_listed = false;
         };
 
         explicit Impl(const PhysicsWorldDesc& desc);
@@ -154,15 +177,26 @@ namespace SDEngine::Physics
 
         // レイヤーが 32 以上の形は Check で止める。長さ、position、rotation の誤りは InvalidShape を返す。
         [[nodiscard]] static Result<CreatedShape, PhysicsError> CreateShape(std::span<const ShapeDesc> shapes);
-        // 位置と回転の 6 つを全部固定した体は、Static にする。Jolt は、自由度 0 の動く体を受けないため。
+        // 位置と回転の 6 つを全部固定した Dynamic の体は、Static にする。Jolt は、自由度 0 の動く体を受けないため。
         [[nodiscard]] static JPH::EMotionType GetJoltMotionType(const BodyDesc& desc);
         [[nodiscard]] static JPH::ObjectLayer MakeObjectLayer(JPH::ObjectLayer layer, JPH::EMotionType motion_type);
-        // Freeze Rotation が 1 軸か 2 軸のとき、固定した軸（体のローカル）の成分を消す。
+        // 固定した回転の軸（体のローカル）の成分を消す。
         [[nodiscard]] static JPH::Vec3 RemoveFrozenAngularVelocity(const BodyDesc& desc, JPH::QuatArg rotation,
                                                                    JPH::Vec3Arg angular_velocity);
 
+        // 固定した位置の軸（ワールド）の成分を、replacement の成分に替える。
+        [[nodiscard]] static JPH::Vec3 ReplaceFrozenPosition(const BodyDesc& desc, JPH::Vec3Arg value,
+                                                             JPH::Vec3Arg replacement);
+
         // 動き方、減衰、重力、速い物の判定、質量、固定を体に入れる。
         void ApplyMotion(const JPH::BodyID& id, const BodyDesc& desc);
+        static void ApplyForces(JPH::Body& body, const BodyDesc& desc, const BodyForces& forces, float delta_seconds);
+        // ためた力と行き先を体に入れる。
+        void ApplyCommands(float delta_seconds);
+        // 動かした体の、固定した軸の回る速さを消し、起きている残りの刻みを減らす。
+        void FinishCommands();
+        // 全部の体を調べずに、力か行き先のある体だけを次の Step で見るため。
+        void ListRecord(BodyRecord& record, uint32_t index);
         // 質量と固定を入れ直す。形の変更と質量の変更は、逆慣性を上書きするため。
         static void ApplyMass(JPH::Body& body, const BodyDesc& desc);
 
@@ -192,6 +226,8 @@ namespace SDEngine::Physics
         std::unique_ptr<JPH::PhysicsSystem> physics_system;
         // 体の番号（BodyID の index）で引く。
         std::vector<BodyRecord> records;
+        // 力、行き先、起きている残りの刻みのどれかを持つ体の番号。
+        std::vector<uint32_t> active_records;
         uint32_t max_bodies = 0;
         // 上限のエラーは、種類ごとに 1 回だけログに出す。毎刻み出すと、文字列の確保が続くため。
         bool is_body_limit_reported = false;

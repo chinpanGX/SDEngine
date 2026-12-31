@@ -23,6 +23,7 @@
 #include "Scene/Physics/PhysicsScene.h"
 #include "Scene/Physics/PhysicsTestScene.h"
 #include "Scene/Physics/Rigidbody.h"
+#include "Scene/Physics/RigidbodyControl.h"
 #include "Scene/SceneManagerTestScene.h"
 #include "Scene/SceneMembership.h"
 #include "Scene/SkinnedMeshRenderer.h"
@@ -551,6 +552,57 @@ TEST_CASE("dont destroy on load: restarting play restarts the count")
     }
     Scene scene;
     CHECK(first == RunOrder(fixture.test, scene));
+}
+
+TEST_CASE("dont destroy on load: queued commands survive a switch")
+{
+    bool is_kinematic = false;
+    bool has_body = true;
+    SUBCASE("体のある Dynamic")
+    {
+    }
+    SUBCASE("体のある Kinematic")
+    {
+        is_kinematic = true;
+    }
+    SUBCASE("体がまだ無い Dynamic")
+    {
+        has_body = false;
+    }
+    KeepFixture fixture(MakeDontDestroySceneA(), true);
+    fixture.Get(PLAYER).Add(
+        SDEngine::Scene::Rigidbody{.angular_damping = 0.0f, .use_gravity = false, .is_kinematic = is_kinematic});
+    if (has_body)
+    {
+        fixture.test.RunFrame();
+    }
+    fixture.Keep(PLAYER);
+    SDEngine::Scene::RigidbodyControl control(fixture.test.scene, fixture.Get(PLAYER));
+    if (is_kinematic)
+    {
+        control.MovePosition({5.0f, 0.0f, 0.0f});
+    }
+    else
+    {
+        control.AddForce({10.0f, 0.0f, 0.0f}, SDEngine::Scene::ForceMode::Impulse);
+    }
+
+    for (const std::string_view name : {"B", "A"})
+    {
+        CAPTURE(name);
+        fixture.SwitchTo(name);
+        const float speed = control.GetLinearVelocity().x;
+        if (is_kinematic)
+        {
+            CHECK(SDEngine::Tests::IsNear(speed, name == "B" ? 200.0f : 0.0f, 0.05f));
+            const Vector3 position = fixture.Get(PLAYER).Read<Transform>().local_position;
+            CHECK(SDEngine::Tests::IsNear(position, {5.0f, 0.0f, 0.0f}, 0.001f));
+        }
+        else
+        {
+            CHECK(SDEngine::Tests::IsNear(speed, 10.0f, 0.001f));
+        }
+    }
 }
 
 TEST_CASE("dont destroy on load: a body keeps its velocity")

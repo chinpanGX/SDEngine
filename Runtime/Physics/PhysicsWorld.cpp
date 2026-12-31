@@ -32,8 +32,6 @@ namespace SDEngine::Physics
 {
     namespace
     {
-        // ラジアン毎秒。
-        constexpr float MAX_ANGULAR_VELOCITY = 50.0f;
         // これより遅い衝突は跳ね返らない。メートル毎秒。
         constexpr float MIN_VELOCITY_FOR_RESTITUTION = 2.0f;
         // 止まった体に残るめり込みの上限。メートル。Jolt の既定（0.02）だと、落ちて止まった箱がちょうど 0.02 沈んだ
@@ -41,6 +39,8 @@ namespace SDEngine::Physics
         constexpr float PENETRATION_SLOP = 0.01f;
         // 周りを起こす箱を広げる長さ。Jolt が接触とみなす距離（めり込みの許容と、先読みの距離の和）より大きくする。
         constexpr float WAKE_MARGIN = 0.05f;
+        // 動かした Kinematic の体を起きているとみなす刻みの数。着いた刻みのあとと、その次の刻みのあとまで起きている。
+        constexpr uint8_t KINEMATIC_AWAKE_STEPS = 3;
 
         void CheckProperties(const BodyDesc& desc)
         {
@@ -104,6 +104,7 @@ namespace SDEngine::Physics
     {
         this->matrix.fill(0xffffffffu);
         this->records.resize(desc.max_bodies);
+        this->active_records.reserve(desc.max_bodies);
         this->surfaces.resize(desc.max_bodies);
         this->contact_listener = std::make_unique<SurfaceContactListener>(this->surfaces);
         // 広い範囲の木を作り直す刻みで、Jolt は体の数に比例する配列を 2 つ取る。大きいほうは、体 1 つにつき Vec3 が
@@ -227,7 +228,7 @@ namespace SDEngine::Physics
                                            Impl::MakeObjectLayer(created->layer, motion_type));
         // あとで動き方を変えられるようにする。
         settings.mAllowDynamicOrKinematic = true;
-        settings.mMaxAngularVelocity = MAX_ANGULAR_VELOCITY;
+        settings.mMaxLinearVelocity = MAX_LINEAR_VELOCITY;
         settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
         settings.mMassPropertiesOverride.mMass = desc.mass;
 
@@ -254,6 +255,11 @@ namespace SDEngine::Physics
         JPH::BodyInterface& body_interface = this->impl->physics_system->GetBodyInterfaceNoLock();
         body_interface.RemoveBody(id);
         body_interface.DestroyBody(id);
+        // 番号は、次に足す体が使い回す。
+        if (this->impl->records[id.GetIndex()].is_listed)
+        {
+            std::erase(this->impl->active_records, id.GetIndex());
+        }
         this->impl->records[id.GetIndex()] = Impl::BodyRecord{};
         this->impl->surfaces[id.GetIndex()].clear();
         this->impl->WakeAround(bounds);
@@ -272,6 +278,16 @@ namespace SDEngine::Physics
         const JPH::EMotionType previous_motion_type = jolt_body.GetMotionType();
         const JPH::AABox previous_bounds = jolt_body.GetWorldSpaceBounds();
 
+        if (record.desc.motion != desc.motion)
+        {
+            record.forces = {};
+            record.target_position.reset();
+            record.target_rotation.reset();
+            record.awake_steps = 0;
+            // 残すと、Dynamic に変わった体の速度を、次の Step の始めに消す。
+            record.is_moving = false;
+        }
+        record.is_frozen_asleep = false;
         const BodyPose pose = record.desc.pose;
         record.desc = desc;
         record.desc.pose = pose;
@@ -350,8 +366,20 @@ namespace SDEngine::Physics
         Check(IsFinite(pose.position) && IsFinite(pose.rotation), "the pose of a physics body must be finite");
         JPH::Body& jolt_body = this->impl->GetBody(id);
         const JPH::AABox previous_bounds = jolt_body.GetWorldSpaceBounds();
+        const JPH::RVec3 previous_position = jolt_body.GetPosition();
+        const JPH::Quat previous_rotation = jolt_body.GetRotation();
         this->impl->physics_system->GetBodyInterfaceNoLock().SetPositionAndRotation(
             id, ToJolt(pose.position), ToNormalizedJolt(pose.rotation), JPH::EActivation::DontActivate);
+        Impl::BodyRecord& record = this->impl->records[id.GetIndex()];
+        record.target_position.reset();
+        record.target_rotation.reset();
+        record.is_frozen_asleep = false;
+        if (record.desc.motion == BodyMotion::Kinematic &&
+            (jolt_body.GetPosition() != previous_position || jolt_body.GetRotation() != previous_rotation))
+        {
+            record.awake_steps = KINEMATIC_AWAKE_STEPS;
+            this->impl->ListRecord(record, id.GetIndex());
+        }
         this->impl->WakeAround(previous_bounds);
         this->impl->WakeAround(jolt_body.GetWorldSpaceBounds());
     }
@@ -371,11 +399,93 @@ namespace SDEngine::Physics
         {
             return;
         }
+        const BodyDesc& desc = this->impl->records[id.GetIndex()].desc;
         // 逆慣性を 0 にした軸でも、入れた速さは残る。固定した軸の成分は、ここで消す。
-        const JPH::Vec3 angular = Impl::RemoveFrozenAngularVelocity(this->impl->records[id.GetIndex()].desc,
-                                                                    jolt_body.GetRotation(), ToJolt(velocity.angular));
-        this->impl->physics_system->GetBodyInterfaceNoLock().SetLinearAndAngularVelocity(id, ToJolt(velocity.linear),
-                                                                                         angular);
+        const JPH::Vec3 angular = Impl::RemoveFrozenAngularVelocity(
+            desc, jolt_body.GetRotation(), ScaleWithLimit(ToJolt(velocity.angular), 1.0, MAX_LINEAR_VELOCITY));
+        // Kinematic の体では、Jolt の自由度が固定を止めない。
+        const JPH::Vec3 linear = Impl::ReplaceFrozenPosition(
+            desc, ScaleWithLimit(ToJolt(velocity.linear), 1.0, MAX_LINEAR_VELOCITY), JPH::Vec3::sZero());
+        this->impl->physics_system->GetBodyInterfaceNoLock().SetLinearAndAngularVelocity(id, linear, angular);
+    }
+
+    void PhysicsWorld::AddBodyForces(BodyId body, const BodyForces& forces)
+    {
+        const JPH::BodyID id = this->impl->Resolve(body);
+        for (const ForceTotals* const totals : {&forces.linear, &forces.angular})
+        {
+            Check(IsFinite(totals->force) && IsFinite(totals->acceleration) && IsFinite(totals->impulse) &&
+                      IsFinite(totals->velocity_change),
+                  "the force on a physics body must be finite");
+        }
+        Impl::BodyRecord& record = this->impl->records[id.GetIndex()];
+        if (record.desc.motion != BodyMotion::Dynamic || forces == BodyForces{})
+        {
+            return;
+        }
+        this->WakeBody(body);
+        if (this->impl->GetBody(id).IsStatic())
+        {
+            return;
+        }
+        record.forces.Add(forces);
+        this->impl->ListRecord(record, id.GetIndex());
+    }
+
+    void PhysicsWorld::MoveKinematicBody(BodyId body, const std::optional<Vector3>& position,
+                                         const std::optional<Quaternion>& rotation)
+    {
+        const JPH::BodyID id = this->impl->Resolve(body);
+        Impl::BodyRecord& record = this->impl->records[id.GetIndex()];
+        Check(record.desc.motion == BodyMotion::Kinematic, "only a kinematic physics body can be moved to a target");
+        Check((!position.has_value() || IsFinite(*position)) && (!rotation.has_value() || IsFinite(*rotation)),
+              "the target of a physics body must be finite");
+        if (position.has_value())
+        {
+            record.target_position = position;
+        }
+        if (rotation.has_value())
+        {
+            const JPH::Quat normalized = ToNormalizedJolt(*rotation);
+            record.target_rotation =
+                Quaternion{normalized.GetX(), normalized.GetY(), normalized.GetZ(), normalized.GetW()};
+        }
+        record.awake_steps = KINEMATIC_AWAKE_STEPS;
+        this->impl->ListRecord(record, id.GetIndex());
+        this->impl->physics_system->GetBodyInterfaceNoLock().ActivateBody(id);
+    }
+
+    void PhysicsWorld::SleepBody(BodyId body)
+    {
+        const JPH::BodyID id = this->impl->Resolve(body);
+        Impl::BodyRecord& record = this->impl->records[id.GetIndex()];
+        if (record.desc.motion != BodyMotion::Dynamic)
+        {
+            return;
+        }
+        record.forces = {};
+        if (this->impl->GetBody(id).IsStatic())
+        {
+            record.is_frozen_asleep = true;
+            return;
+        }
+        this->impl->physics_system->GetBodyInterfaceNoLock().DeactivateBody(id);
+    }
+
+    void PhysicsWorld::WakeBody(BodyId body)
+    {
+        const JPH::BodyID id = this->impl->Resolve(body);
+        Impl::BodyRecord& record = this->impl->records[id.GetIndex()];
+        if (record.desc.motion != BodyMotion::Dynamic)
+        {
+            return;
+        }
+        if (this->impl->GetBody(id).IsStatic())
+        {
+            record.is_frozen_asleep = false;
+            return;
+        }
+        this->impl->physics_system->GetBodyInterfaceNoLock().ActivateBody(id);
     }
 
     Vector3 PhysicsWorld::GetBodyCenterOfMass(BodyId body) const
@@ -393,7 +503,18 @@ namespace SDEngine::Physics
 
     bool PhysicsWorld::IsBodySleeping(BodyId body) const
     {
-        return !this->impl->GetBody(this->impl->Resolve(body)).IsActive();
+        const JPH::BodyID id = this->impl->Resolve(body);
+        const Impl::BodyRecord& record = this->impl->records[id.GetIndex()];
+        if (record.desc.motion == BodyMotion::Kinematic)
+        {
+            return record.awake_steps == 0;
+        }
+        const JPH::Body& jolt_body = this->impl->GetBody(id);
+        if (record.desc.motion == BodyMotion::Dynamic && jolt_body.IsStatic())
+        {
+            return record.is_frozen_asleep;
+        }
+        return !jolt_body.IsActive();
     }
 
     uint32_t PhysicsWorld::GetBodyCount() const
@@ -446,12 +567,14 @@ namespace SDEngine::Physics
         Check(std::isfinite(delta_seconds) && delta_seconds > 0.0f, "the physics step must be greater than 0");
         const JPH::Vec3 gravity = this->impl->physics_system->GetGravity();
         this->impl->contact_listener->SetStep({gravity.GetX(), gravity.GetY(), gravity.GetZ()}, delta_seconds);
+        this->impl->ApplyCommands(delta_seconds);
         JPH::EPhysicsUpdateError errors = JPH::EPhysicsUpdateError::None;
         {
             const StepAllocationScope scope(this->impl->step_cache);
             errors = this->impl->physics_system->Update(delta_seconds, 1, this->impl->temp_allocator.get(),
                                                         this->impl->job_system.get());
         }
+        this->impl->FinishCommands();
         this->impl->ReportStepErrors(errors);
     }
 }

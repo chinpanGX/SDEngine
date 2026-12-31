@@ -17,6 +17,39 @@ namespace SDEngine::Scene
     class FixedStepClock;
     class Scene;
 
+    enum class RigidbodyWarning : uint8_t
+    {
+        InvalidValue,
+        KinematicVelocity
+    };
+
+    struct RigidbodyBody
+    {
+        Physics::BodyId id;
+        // 世界の今の動き方。
+        Physics::BodyMotion motion = Physics::BodyMotion::Dynamic;
+    };
+
+    // 体がまだ無いエンティティへの命令。次の刻みで体ができたら渡す。
+    struct EarlyMotion
+    {
+        // 最後に書いたときの is_kinematic。
+        bool is_kinematic = false;
+        // AddForce と AddTorque の合計。
+        Physics::BodyForces forces;
+        // AddForceAtPosition の合計。重心がまだ決まらないので、angular は原点のまわりのモーメント。
+        Physics::BodyForces point_forces;
+        std::optional<Vector3> linear_velocity;
+        std::optional<Vector3> angular_velocity;
+        // Kinematic でないときの MovePosition と MoveRotation。すぐ移した先。
+        std::optional<Vector3> placed_position;
+        std::optional<Quaternion> placed_rotation;
+        // Kinematic のときの MovePosition と MoveRotation。次の刻みの行き先。
+        std::optional<Vector3> target_position;
+        std::optional<Quaternion> target_rotation;
+        bool is_asleep = false;
+    };
+
     // 物理の世界 1 つと、エンティティと体の対応。Scene が 1 つ持ち、Scene と一緒に捨てる。
     // 毎刻み、階層の全体を回って世界と合わせる。部品の変更の知らせは使わない（Entity::Get は変わった型を教えず、
     // 親の変更は子に伝わらないため）。並びと表をメンバに持って使い回し、定常状態ではヒープを確保しない。
@@ -49,6 +82,19 @@ namespace SDEngine::Scene
         // Rigidbody のエンティティか、Rigidbody の無い Collider のエンティティの体。無ければ nullopt。
         // 祖先の Rigidbody にまとまった Collider のエンティティは、nullopt。
         [[nodiscard]] std::optional<Physics::BodyId> FindBody(const Guid& entity) const;
+
+        // ここから下の公開の関数は、RigidbodyControl だけが使う。
+        // Rigidbody の体だけを返す。Collider だけの体と、体がまだ無いときは nullopt。
+        [[nodiscard]] std::optional<RigidbodyBody> FindRigidbody(const Guid& entity) const;
+        // 体の動き方が is_kinematic と違えば、次の刻みを待たずに合わせる。FindRigidbody
+        // が体を返すエンティティだけに使う。
+        void SyncMotion(const Guid& entity, bool is_kinematic);
+        // 行が無ければ nullptr。
+        [[nodiscard]] const EarlyMotion* FindEarlyMotion(const Guid& entity) const;
+        // 行が無ければ作る。行の is_kinematic が違えば、placed の 2 つを残し、ほかを空にしてから返す。
+        [[nodiscard]] EarlyMotion& GetEarlyMotion(const Guid& entity, bool is_kinematic);
+        // この種類の警告が初めてなら真を返し、印を付ける。
+        [[nodiscard]] bool MarkWarning(RigidbodyWarning warning);
 
       private:
         struct BodyRecord
@@ -112,6 +158,12 @@ namespace SDEngine::Scene
         void ResolveSurfaces();
         void UpdateBodies();
         void AddBodies();
+        // 質量などの値と動き方を世界に入れる。Kinematic に変わる体の速度は 0 にする。
+        void ChangeProperties(BodyRecord& record, const Physics::BodyDesc& desc);
+        // 体ができたエンティティの行を世界に渡し、全部の行を捨てる。
+        void ApplyEarlyMotion();
+        void ApplyEarlyPose(const BodyRecord& record, EarlyMotion& motion);
+        void ApplyEarlyForces(const BodyRecord& record, const EarlyMotion& motion);
         void WriteTransforms();
         // 刻みのあとの Transform の値を、補間の比べる元として覚える。
         void RecordStepTransforms();
@@ -124,6 +176,9 @@ namespace SDEngine::Scene
         PhysicsHierarchy hierarchy;
         std::unordered_map<Guid, BodyRecord, GuidHash> records;
         std::unordered_map<Guid, Report, GuidHash> reports;
+        std::unordered_map<Guid, EarlyMotion, GuidHash> early_motions;
+        // 警告を出した RigidbodyWarning のビット。
+        uint8_t reported_warnings = 0;
         std::vector<BodySlot> slots;
         // ノードの添字から、そのエンティティが体になるスロットの添字。無ければ -1。
         std::vector<int32_t> node_slots;

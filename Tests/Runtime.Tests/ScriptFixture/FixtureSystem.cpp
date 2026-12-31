@@ -6,6 +6,7 @@
 #include "Scene/Audio/AudioSource.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Particles/ParticleControl.h"
+#include "Scene/Physics/RigidbodyControl.h"
 #include "Scene/PlayerPrefs.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneManager.h"
@@ -34,6 +35,12 @@ namespace ScriptFixture
                 if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureParticles")
                 {
                     SDEngine::Scene::ParticleControl(context.scene, entity).Emit(5);
+                }
+                // スクリプトの DLL から物理の体の関数を呼べることを、テストが確かめるため。
+                if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureAddForce")
+                {
+                    SDEngine::Scene::RigidbodyControl(context.scene, entity)
+                        .AddForce({5.0f, 0.0f, 0.0f}, SDEngine::Scene::ForceMode::VelocityChange);
                 }
                 // スクリプトの DLL から入れた値が、エンジンと同じ表に入ることを、テストが確かめるため。
                 if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixturePlayerPrefs")

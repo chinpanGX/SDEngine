@@ -30,6 +30,7 @@
 #include "Scene/Physics/PhysicsScene.h"
 #include "Scene/Physics/PhysicsTestScene.h"
 #include "Scene/Physics/Rigidbody.h"
+#include "Scene/Physics/RigidbodyControl.h"
 #include "Scene/PlayInput.h"
 #include "Scene/SceneManagerTestScene.h"
 #include "Scene/SceneWriter.h"
@@ -161,6 +162,49 @@ TEST_CASE("scene switch: clocks and input are kept")
     CHECK(accumulated == accumulated_without);
     CHECK(is_down);
     CHECK_FALSE(was_pressed);
+}
+
+TEST_CASE("scene switch: queued forces are dropped")
+{
+    bool has_body = true;
+    SUBCASE("体があるとき")
+    {
+    }
+    SUBCASE("体がまだ無いとき")
+    {
+        has_body = false;
+    }
+    PhysicsSwitchFixture fixture;
+    fixture.test.AddScene("A", MakeSceneYaml(SCENE_A_ENTITIES, {}, [](Scene& scene) {
+                              AddBody(scene, 101, {.use_gravity = false});
+                              AddBody(scene, 102, {.use_gravity = false, .is_kinematic = true});
+                          }));
+    fixture.test.Start("A");
+    if (has_body)
+    {
+        fixture.test.RunFrame();
+    }
+    // 刻みの無いフレームで頼む。
+    fixture.test.delta_seconds = 0.004f;
+    fixture.test.on_stage[SIMULATION] = [is_done = false](SystemContext& context) mutable {
+        if (is_done)
+        {
+            return;
+        }
+        is_done = true;
+        SDEngine::Scene::RigidbodyControl(context.scene, *context.scene.FindEntity(TestGuid(101)))
+            .AddForce({10.0f, 0.0f, 0.0f}, SDEngine::Scene::ForceMode::Impulse);
+        SDEngine::Scene::RigidbodyControl(context.scene, *context.scene.FindEntity(TestGuid(102)))
+            .MovePosition({5.0f, 0.0f, 0.0f});
+        context.scene_manager->LoadScene("A");
+    };
+    fixture.test.RunFrame();
+    fixture.test.delta_seconds = PHYSICS_STEP_SECONDS;
+    fixture.test.RunFrame();
+    REQUIRE(fixture.test.manager.GetSwitchCount() == 1);
+    CHECK(fixture.World().GetBodyVelocity(fixture.Body(101)).linear == Vector3{});
+    CHECK(fixture.World().GetBodyVelocity(fixture.Body(102)).linear == Vector3{});
+    CHECK(fixture.World().GetBodyPose(fixture.Body(102)).position == Vector3{2.0f, 0.0f, 0.0f});
 }
 
 TEST_CASE("scene switch: bodies are rebuilt and gravity is kept")
