@@ -73,6 +73,8 @@ namespace SDEngine::Scene
         Guid entity;
         Guid collider;
         Physics::ShapeType type = Physics::ShapeType::Box;
+        // Character Controller の体か。同じエンティティの Capsule Collider と分ける。
+        bool is_character = false;
         // 形を足したときと、切って戻したときに変わる番号。
         uint64_t shape_mark = 0;
         // Is Kinematic を変えたときに変わる番号。
@@ -111,9 +113,10 @@ namespace SDEngine::Scene
             Physics::ShapeType type = Physics::ShapeType::Box;
             uint64_t shape_mark = 0;
             uint64_t motion_mark = 0;
+            bool is_character = false;
         };
 
-        // 触れている組の鍵。a の entity は b より小さい。
+        // 触れている組の鍵。a の entity は b より小さい。同じエンティティの組は、Character Controller の体が b。
         struct Pair
         {
             Side a;

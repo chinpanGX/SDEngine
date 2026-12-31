@@ -26,6 +26,7 @@
 #pragma warning(pop)
 
 #include "Physics/ContactCollector.h"
+#include "Physics/ContactOrder.h"
 #include "Physics/PhysicsWorldImpl.h"
 
 namespace SDEngine::Physics

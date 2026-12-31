@@ -76,7 +76,7 @@ namespace SDEngine::Scene
         const auto entity = this->body_entities.find(body.value);
         if (entity == this->body_entities.end())
         {
-            return std::nullopt;
+            return this->characters.FindContactSide(body);
         }
         const auto found = this->records.find(entity->second);
         if (found == this->records.end() || shape_index >= found->second.sources.size())
@@ -87,8 +87,12 @@ namespace SDEngine::Scene
     }
 
     std::optional<ContactSide> PhysicsScene::FindContactSide(const Guid& entity, const Guid& collider,
-                                                             Physics::ShapeType type) const
+                                                             Physics::ShapeType type, bool is_character) const
     {
+        if (is_character)
+        {
+            return this->characters.FindContactSide(entity);
+        }
         const auto found = this->records.find(entity);
         if (found == this->records.end())
         {
@@ -131,7 +135,7 @@ namespace SDEngine::Scene
     void PhysicsEventLists::CollectTouches(const PhysicsScene& physics, std::span<const Physics::ContactInfo> contacts)
     {
         const auto make_side = [](const ContactSide& side) {
-            return Side{side.entity, side.collider, side.type, side.shape_mark, side.motion_mark};
+            return Side{side.entity, side.collider, side.type, side.shape_mark, side.motion_mark, side.is_character};
         };
         this->touches.clear();
         for (const Physics::ContactInfo& contact : contacts)
@@ -143,7 +147,10 @@ namespace SDEngine::Scene
                 continue;
             }
             // 世界は GUID を知らないので、ここで GUID の順に直す。
-            const bool is_swapped = side_b->entity < side_a->entity;
+            // 同じエンティティの組は、Character Controller の体を 2 つ目にする。世界の渡す順で向きが替わると、
+            // 触れたままでも Exit と Enter が出る。
+            const bool is_swapped = side_b->entity < side_a->entity ||
+                                    (side_b->entity == side_a->entity && side_a->is_character && !side_b->is_character);
             const ContactSide& first = is_swapped ? *side_b : *side_a;
             const ContactSide& second = is_swapped ? *side_a : *side_b;
             Touch touch;
@@ -186,8 +193,10 @@ namespace SDEngine::Scene
 
     void PhysicsEventLists::HandleGonePair(const PhysicsScene& physics, const Pair& pair)
     {
-        const std::optional<ContactSide> side_a = physics.FindContactSide(pair.a.entity, pair.a.collider, pair.a.type);
-        const std::optional<ContactSide> side_b = physics.FindContactSide(pair.b.entity, pair.b.collider, pair.b.type);
+        const std::optional<ContactSide> side_a =
+            physics.FindContactSide(pair.a.entity, pair.a.collider, pair.a.type, pair.a.is_character);
+        const std::optional<ContactSide> side_b =
+            physics.FindContactSide(pair.b.entity, pair.b.collider, pair.b.type, pair.b.is_character);
         // 形が無くなったか、切って戻した。離れたのではないので、知らせない。
         if (!side_a.has_value() || !side_b.has_value() || side_a->shape_mark != pair.a.shape_mark ||
             side_b->shape_mark != pair.b.shape_mark)
@@ -210,10 +219,12 @@ namespace SDEngine::Scene
     {
         const auto get_side_key = [](const Side& side) { return std::tie(side.shape_mark, side.motion_mark); };
         const auto is_pair_less = [&get_side_key](const Pair& a, const Pair& b) {
-            return std::tie(a.a.entity, a.b.entity, a.a.collider, a.b.collider, a.a.type, a.b.type) <
-                       std::tie(b.a.entity, b.b.entity, b.a.collider, b.b.collider, b.a.type, b.b.type) ||
-                   (std::tie(a.a.entity, a.b.entity, a.a.collider, a.b.collider, a.a.type, a.b.type) ==
-                        std::tie(b.a.entity, b.b.entity, b.a.collider, b.b.collider, b.a.type, b.b.type) &&
+            return std::tie(a.a.entity, a.b.entity, a.a.collider, a.b.collider, a.a.type, a.b.type, a.a.is_character,
+                            a.b.is_character) < std::tie(b.a.entity, b.b.entity, b.a.collider, b.b.collider, b.a.type,
+                                                         b.b.type, b.a.is_character, b.b.is_character) ||
+                   (std::tie(a.a.entity, a.b.entity, a.a.collider, a.b.collider, a.a.type, a.b.type, a.a.is_character,
+                             a.b.is_character) == std::tie(b.a.entity, b.b.entity, b.a.collider, b.b.collider, b.a.type,
+                                                           b.b.type, b.a.is_character, b.b.is_character) &&
                     std::tuple(get_side_key(a.a), get_side_key(a.b), a.is_trigger) <
                         std::tuple(get_side_key(b.a), get_side_key(b.b), b.is_trigger));
         };
@@ -321,7 +332,7 @@ namespace SDEngine::Scene
         const auto get_key = [](const Row& row) {
             return std::tuple(
                 std::tie(row.pair.a.entity, row.pair.b.entity, row.pair.a.collider, row.pair.b.collider,
-                         row.pair.a.type, row.pair.b.type, row.step),
+                         row.pair.a.type, row.pair.b.type, row.pair.a.is_character, row.pair.b.is_character, row.step),
                 GetTypeOrder(row.type),
                 std::tie(row.pair.a.shape_mark, row.pair.b.shape_mark, row.pair.a.motion_mark, row.pair.b.motion_mark));
         };

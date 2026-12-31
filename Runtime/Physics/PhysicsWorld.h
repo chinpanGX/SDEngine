@@ -110,6 +110,8 @@ namespace SDEngine::Physics
         void Step(float delta_seconds);
 
       private:
+        // キャラクターを動かす計算が、同じ Jolt の世界を読むため。
+        friend class CharacterMover;
         class Impl;
         std::unique_ptr<Impl> impl;
     };

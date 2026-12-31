@@ -57,6 +57,8 @@ namespace SDEngine::Scene
 
     void SystemRunner::RunStage(FrameTiming timing, SystemContext& context, bool run_play_only)
     {
+        // 待っているタスクの続きも、この段階の経過時間を読む。
+        context.scene.SetStageDeltaSeconds(context.time.delta_seconds);
         // 待っているタスクの続きが、その段階のシステムより先に動く。
         TaskScheduler::GetCurrent().RunTiming(timing);
         for (Entry& entry : this->stages[static_cast<uint32_t>(timing)])
@@ -142,6 +144,7 @@ namespace SDEngine::Scene
         }
         this->RunStage(FrameTiming::Simulation, context, advance.run_play_only);
         this->RunStage(FrameTiming::Presentation, context, advance.run_play_only);
+        scene.SetStageDeltaSeconds(0.0f);
         // Scene がこの SystemRunner より長く残っても、消えた設定を指さないようにする。
         scene.SetPlayPhysicsSettings(nullptr);
     }

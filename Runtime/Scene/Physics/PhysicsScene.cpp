@@ -7,6 +7,7 @@
 #include "Scene/Hierarchy.h"
 #include "Scene/Physics/BoxCollider.h"
 #include "Scene/Physics/CapsuleCollider.h"
+#include "Scene/Physics/CharacterController.h"
 #include "Physics/MeshShape.h"
 #include "Scene/Physics/ColliderShape.h"
 #include "Scene/Physics/MeshCollider.h"
@@ -26,8 +27,9 @@ namespace SDEngine::Scene
         constexpr uint8_t SPHERE_BIT = 2;
         constexpr uint8_t CAPSULE_BIT = 3;
         constexpr uint8_t MESH_BIT = 4;
-        constexpr std::array<std::string_view, 5> COMPONENT_NAMES{"Rigidbody", "BoxCollider", "SphereCollider",
-                                                                  "CapsuleCollider", "MeshCollider"};
+        constexpr uint8_t CHARACTER_BIT = 5;
+        constexpr std::array<std::string_view, 6> COMPONENT_NAMES{
+            "Rigidbody", "BoxCollider", "SphereCollider", "CapsuleCollider", "MeshCollider", "CharacterController"};
         // 形を作り直す差の下限（大きさに対する割合）。float の行列を数段掛けた丸めの差（約 1e-6）の 10 倍。
         // 親が回るたびに、丸めの差だけで形を作り直すのを防ぐ。
         constexpr float SHAPE_TOLERANCE = 1.0e-5f;
@@ -242,7 +244,7 @@ namespace SDEngine::Scene
         }
     }
 
-    PhysicsScene::PhysicsScene() : world(Physics::PhysicsWorldDesc{})
+    PhysicsScene::PhysicsScene() : world(Physics::PhysicsWorldDesc{}), characters(world, next_mark)
     {
         // 当たる数がこれを超えるまで、検索はヒープを確保しない。
         this->query_buffers.hits.reserve(QUERY_BUFFER_COUNT);
@@ -323,10 +325,14 @@ namespace SDEngine::Scene
         SortShapes(layout);
         // 消す、変える、足すの順にする。体の上限に空きを作ってから足す。足す順は階層だけで決まり、同じシーンで
         // 同じ結果になる。
+        // どの段でも、今の体のあとにキャラクターを扱う。
         this->RemoveStaleBodies(layout);
+        this->characters.RemoveUnused();
         this->ResolveSurfaces(layout, false);
         this->UpdateBodies(layout);
+        this->characters.UpdateBodies(false, this->step_end_revision);
         this->AddBodies(layout);
+        this->characters.AddBodies();
         this->ApplyEarlyMotion(layout, false);
         for (const BodySlot& slot : layout.slots)
         {
@@ -489,6 +495,7 @@ namespace SDEngine::Scene
         std::erase_if(this->reports, [&scene](const auto& item) { return !scene.FindEntity(item.first).has_value(); });
         std::erase_if(this->early_motions,
                       [&scene](const auto& item) { return !scene.FindEntity(item.first).has_value(); });
+        this->characters.RemoveDestroyed(scene);
         this->events.RemoveDestroyed(scene);
     }
 
@@ -599,6 +606,7 @@ namespace SDEngine::Scene
         layout.slots.clear();
         layout.pending_shapes.clear();
         layout.node_slots.assign(nodes.size(), -1);
+        this->characters.BeginCollect();
         size_t seen_reports = 0;
         for (uint32_t index = 0; index < nodes.size(); ++index)
         {
@@ -608,7 +616,7 @@ namespace SDEngine::Scene
                 continue;
             }
             uint8_t problems = 0;
-            std::array<PhysicsProblem, 5> reasons{};
+            std::array<PhysicsProblem, 6> reasons{};
             if (node.has_rigidbody)
             {
                 layout.node_slots[index] = static_cast<int32_t>(layout.slots.size());
@@ -625,6 +633,11 @@ namespace SDEngine::Scene
             this->CollectCollider<CapsuleCollider>(layout, is_query, index, CAPSULE_BIT, problems,
                                                    reasons[CAPSULE_BIT]);
             this->CollectCollider<MeshCollider>(layout, is_query, index, MESH_BIT, problems, reasons[MESH_BIT]);
+            reasons[CHARACTER_BIT] = this->characters.Collect(nodes, index, GetLayer(node.entity));
+            if (reasons[CHARACTER_BIT] != PhysicsProblem::None)
+            {
+                problems |= static_cast<uint8_t>(1u << CHARACTER_BIT);
+            }
             // 検索では警告を出さず、次の刻みで出す。印の表が、同じ変更で 2 回動かないようにするため。
             if (is_query)
             {
@@ -1096,7 +1109,13 @@ namespace SDEngine::Scene
         const auto entity = this->body_entities.find(body.value);
         if (entity == this->body_entities.end())
         {
-            return std::nullopt;
+            // キャラクターの体は、エンティティも Collider も、キャラクターのエンティティ。
+            const std::optional<Guid> character = this->characters.FindUsableEntity(body);
+            if (!character.has_value() || !scene.FindEntity(*character).has_value())
+            {
+                return std::nullopt;
+            }
+            return QueryTarget{*character, *character, Physics::ShapeType::Capsule};
         }
         const auto record = this->records.find(entity->second);
         if (record == this->records.end() || shape_index >= record->second.sources.size())
@@ -1129,6 +1148,56 @@ namespace SDEngine::Scene
             }
         }
         return nullptr;
+    }
+
+    void PhysicsScene::CollectOwnShapes(Scene& scene, const Entity& entity, std::vector<Physics::IgnoredShape>& output)
+    {
+        const Guid root = entity.GetGuid();
+        // 自分と子孫の体。その体の形は、全部が自分か子孫の Collider。
+        this->walk_buffer.clear();
+        this->walk_buffer.push_back(root);
+        for (size_t index = 0; index < this->walk_buffer.size(); ++index)
+        {
+            const Guid guid = this->walk_buffer[index];
+            if (const auto record = this->records.find(guid); record != this->records.end())
+            {
+                for (uint32_t shape = 0; shape < record->second.sources.size(); ++shape)
+                {
+                    output.push_back(Physics::IgnoredShape{record->second.id, shape});
+                }
+            }
+            const std::optional<Entity> found = scene.FindEntity(guid);
+            if (found.has_value() && found->Has<Children>())
+            {
+                const std::vector<Guid>& children = found->Read<Children>().children;
+                this->walk_buffer.insert(this->walk_buffer.end(), children.begin(), children.end());
+            }
+        }
+        // 自分より上で、いちばん近い Rigidbody の体。親と兄弟の形も入っているので、自分と子孫の形だけを選ぶ。
+        const std::span<const Guid> own(this->walk_buffer);
+        Entity current = entity;
+        while (current.Has<Parent>())
+        {
+            const Guid parent_guid = current.Read<Parent>().parent;
+            const std::optional<Entity> parent = scene.FindEntity(parent_guid);
+            if (!parent.has_value())
+            {
+                break;
+            }
+            const auto record = this->records.find(parent_guid);
+            if (record != this->records.end() && record->second.is_rigidbody)
+            {
+                for (uint32_t shape = 0; shape < record->second.sources.size(); ++shape)
+                {
+                    if (std::ranges::find(own, record->second.sources[shape].collider) != own.end())
+                    {
+                        output.push_back(Physics::IgnoredShape{record->second.id, shape});
+                    }
+                }
+                break;
+            }
+            current = *parent;
+        }
     }
 
     void PhysicsScene::MarkSource(ShapeSource& source)
@@ -1173,9 +1242,12 @@ namespace SDEngine::Scene
         this->CollectBodies(layout, true);
         SortShapes(layout);
         this->MatchQueryBodies(layout);
+        this->characters.MarkUnused();
         this->ResolveSurfaces(layout, true);
         this->UpdateQueryBodies(layout);
+        this->characters.UpdateBodies(true, this->step_end_revision);
         this->AddBodies(layout);
+        this->characters.AddBodies();
         this->ApplyEarlyMotion(layout, true);
         // 次の刻みが消す記録を、指し続けない。
         layout.slots.clear();
@@ -1293,7 +1365,8 @@ namespace SDEngine::Scene
         // 世界は大きなメモリを取るので、物理の部品が出てくるまで作らない。
         // 作ったあとは、部品が全部消えた刻みにも、残った体を消すために進める。
         if (scene.GetPhysicsScene() == nullptr && !scene.HasAny<Rigidbody>() && !scene.HasAny<BoxCollider>() &&
-            !scene.HasAny<SphereCollider>() && !scene.HasAny<CapsuleCollider>() && !scene.HasAny<MeshCollider>())
+            !scene.HasAny<SphereCollider>() && !scene.HasAny<CapsuleCollider>() && !scene.HasAny<MeshCollider>() &&
+            !scene.HasAny<CharacterController>())
         {
             return nullptr;
         }

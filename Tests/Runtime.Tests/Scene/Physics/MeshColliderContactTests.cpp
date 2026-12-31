@@ -13,6 +13,7 @@
 
 #include "Common/TestGuid.h"
 #include "Physics/MeshShape.h"
+#include "Physics/ContactOrder.h"
 #include "Physics/PhysicsContact.h"
 #include "Scene/Physics/MeshCollider.h"
 #include "Scene/Physics/PhysicsEvents.h"

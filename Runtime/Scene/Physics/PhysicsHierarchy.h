@@ -30,6 +30,9 @@ namespace SDEngine::Scene
         TriangleOnDynamic
     };
 
+    // 逆行列があるか。拡大が 0 の親の下では、ワールドの姿勢を親から見た値に直せない。
+    [[nodiscard]] bool IsInvertible(const DirectX::XMFLOAT4X4& matrix);
+
     struct Rigidbody;
     // 自分か、いちばん近い祖先の、使える Rigidbody。無ければ nullptr。PhysicsNode::owner と同じ決め方。
     // 行列は LocalToWorld から読む。LocalToWorld の無いエンティティでは、それを持ついちばん近い祖先の行列を使う。

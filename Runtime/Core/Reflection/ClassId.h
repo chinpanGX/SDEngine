@@ -26,6 +26,7 @@ namespace SDEngine
         BoxCollider = 65,
         SphereCollider = 135,
         CapsuleCollider = 136,
+        CharacterController = 143,
         ReflectionProbe = 215,
         Canvas = 223,
         RectTransform = 224,

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "49148c79e5669530",
+  "schemaHash": "b78b7352cbc111af",
   "builtinAssets": {
     "assets": [
       {
@@ -646,6 +646,80 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "CapsuleCollider"
+    },
+    {
+      "category": "Physics",
+      "classId": 143,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": 45.0,
+          "ftype": "float",
+          "meta": {
+            "max": 180.0,
+            "min": 0.0
+          },
+          "name": "slopeLimit"
+        },
+        {
+          "default": 0.300000012,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "stepOffset"
+        },
+        {
+          "default": 0.0799999982,
+          "ftype": "float",
+          "meta": {
+            "min": 9.99999975e-05
+          },
+          "name": "skinWidth"
+        },
+        {
+          "default": 0.00100000005,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "minMoveDistance"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "center"
+        },
+        {
+          "default": 0.5,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "radius"
+        },
+        {
+          "default": 2.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "height"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "CharacterController"
     },
     {
       "category": "UI",

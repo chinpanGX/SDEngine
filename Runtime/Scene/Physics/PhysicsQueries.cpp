@@ -114,27 +114,6 @@ namespace SDEngine::Scene
             return shape;
         }
 
-        // 調べる世界。無ければ nullptr。世界が無いか、設定をまだ入れていないときは、再生中だけ作る。
-        [[nodiscard]] PhysicsScene* FindQueryScene(Scene& scene)
-        {
-            PhysicsScene* physics = scene.GetPhysicsScene();
-            if (physics == nullptr || !physics->HasAppliedSettings())
-            {
-                const Asset::PhysicsManagerSettings* const settings = scene.GetPlayPhysicsSettings();
-                if (settings == nullptr)
-                {
-                    return nullptr;
-                }
-                physics = PreparePhysicsScene(scene, *settings);
-                if (physics == nullptr)
-                {
-                    return nullptr;
-                }
-            }
-            physics->SyncForQuery(scene);
-            return physics;
-        }
-
         [[nodiscard]] auto GetOrder(const QueryBuffers::Entry& entry)
         {
             return std::tie(entry.distance, entry.target.entity, entry.target.collider, entry.target.type);
@@ -272,6 +251,26 @@ namespace SDEngine::Scene
             }
             return static_cast<uint32_t>(count);
         }
+    }
+
+    PhysicsScene* FindQueryScene(Scene& scene)
+    {
+        PhysicsScene* physics = scene.GetPhysicsScene();
+        if (physics == nullptr || !physics->HasAppliedSettings())
+        {
+            const Asset::PhysicsManagerSettings* const settings = scene.GetPlayPhysicsSettings();
+            if (settings == nullptr)
+            {
+                return nullptr;
+            }
+            physics = PreparePhysicsScene(scene, *settings);
+            if (physics == nullptr)
+            {
+                return nullptr;
+            }
+        }
+        physics->SyncForQuery(scene);
+        return physics;
     }
 
     std::optional<RaycastHit> Raycast(Scene& scene, const Vector3& origin, const Vector3& direction, float max_distance,

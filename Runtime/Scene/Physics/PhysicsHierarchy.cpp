@@ -67,13 +67,6 @@ namespace SDEngine::Scene
                    std::isfinite(rotation.w);
         }
 
-        [[nodiscard]] bool IsInvertible(const DirectX::XMFLOAT4X4& matrix)
-        {
-            const float determinant =
-                DirectX::XMVectorGetX(DirectX::XMMatrixDeterminant(DirectX::XMLoadFloat4x4(&matrix)));
-            return std::isfinite(determinant) && determinant != 0.0f;
-        }
-
         // parent_world は、親のワールドの行列。親が無ければ nullptr。
         [[nodiscard]] PhysicsProblem FindRigidbodyProblem(const Rigidbody& rigidbody, bool is_finite,
                                                           const DirectX::XMFLOAT4X4* parent_world)
@@ -129,6 +122,12 @@ namespace SDEngine::Scene
             }
             return IDENTITY;
         }
+    }
+
+    bool IsInvertible(const DirectX::XMFLOAT4X4& matrix)
+    {
+        const float determinant = DirectX::XMVectorGetX(DirectX::XMMatrixDeterminant(DirectX::XMLoadFloat4x4(&matrix)));
+        return std::isfinite(determinant) && determinant != 0.0f;
     }
 
     const Rigidbody* FindOwnerRigidbody(Scene& scene, Entity entity)
