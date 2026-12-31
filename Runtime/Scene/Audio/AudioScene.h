@@ -9,7 +9,9 @@
 #include "Audio/AudioVoice.h"
 #include "Core/Guid.h"
 #include "Core/Reflection/ValueTypes.h"
+#include "Scene/Audio/AudioPose.h"
 #include "Scene/Entity.h"
+#include "Scene/FrameTime.h"
 
 namespace SDEngine::Audio
 {
@@ -76,8 +78,8 @@ namespace SDEngine::Scene
         // 貯めた PlayClipAtPoint からエンティティを作る。
         void CreateClipEntities(Scene& target);
         // 行を部品に合わせ、待ちを減らし、値を声へ渡す。有効な Audio Source を初めて見たとき、output から
-        // AudioEngine を受け取って持つ。
-        void Synchronize(Scene& target, AudioOutput& output, float unscaled_delta_seconds);
+        // AudioEngine を受け取って持つ。待ちは Time Scale を掛ける前の時間、動く速さは掛けたあとの時間で数える。
+        void Synchronize(Scene& target, AudioOutput& output, const FrameTime& time);
         // PlayClipAtPoint のエンティティのうち、本体の音が止まったものを消す。
         void DestroyFinishedClipEntities(Scene& target);
         // 全部の声を、位置を保って止める。次の Synchronize で続きから鳴る。
@@ -106,6 +108,7 @@ namespace SDEngine::Scene
             AssetRef clip;
             float volume = 1.0f;
             uint32_t channel_count = 1;
+            uint32_t sample_rate = 1;
             Audio::VoiceId voice;
         };
 
@@ -131,26 +134,31 @@ namespace SDEngine::Scene
             // 鳴らし始めたときの音。部品の音がこれと違えば、止める。
             AssetRef clip;
             // 鳴らし始めた音のチャンネルの数。ファイルを読み直して音が替わっても、鳴っている声は前の音を
-            // 使い続けるので、鳴らし始めたときの値を持つ。長さも同じ。
+            // 使い続けるので、鳴らし始めたときの値を持つ。1 秒の標本の数と長さも同じ。
             uint32_t channel_count = 1;
+            uint32_t sample_rate = 1;
             double length_seconds = 0.0;
             // 声を作るときの位置。止め置きでは、止めた位置。
             float start_seconds = 0.0f;
             // 丸めの誤差で 1 フレーム遅れないように、double で減らす。
             double wait_seconds = 0.0;
             Audio::VoiceId voice;
+            // このフレームの、距離と向きの値。重ねた音も、同じ値を使う。
+            AudioSpatialState spatial;
+            AudioVelocityTracker velocity;
             std::vector<Shot> shots;
         };
 
         void RefreshRow(Row& row, const AudioSource& source, bool is_enabled);
-        void SynchronizeRow(Row& row, const AudioSource& source, bool has_listener, AudioOutput& output,
-                            double delta_seconds);
+        void SynchronizeRow(Row& row, Scene& target, Entity entity, bool has_listener, AudioOutput& output,
+                            const FrameTime& time);
         void SynchronizeShots(Row& row, const AudioSource& source, bool has_listener);
         void StartVoice(Row& row, const AudioSource& source, std::shared_ptr<const Audio::AudioClipData> clip,
                         bool has_listener);
         // shot が nullptr なら、本体の音の値。
         [[nodiscard]] Audio::VoiceParameters MakeParameters(const AudioSource& source, uint32_t channel_count,
-                                                            bool has_listener, const Shot* shot) const;
+                                                            uint32_t sample_rate, bool has_listener, const Shot* shot,
+                                                            const AudioSpatialState& spatial) const;
         void DestroyVoice(Audio::VoiceId& voice);
         void StopBody(Row& row);
         void StopRow(Row& row);
@@ -184,6 +192,11 @@ namespace SDEngine::Scene
         float global_volume = 1.0f;
         // 直前の Synchronize のときの、出力の Mute。
         bool is_output_muted = false;
+        // このフレームの Audio Listener。無ければ、既定の姿勢。
+        AudioListenerPose listener_pose;
+        AudioVelocityTracker listener_velocity;
+        // listener_velocity の持ち主。無ければ 0。
+        uint32_t listener_pick_id = 0;
         bool is_globally_paused = false;
         // 容量を残して使い回す。
         std::vector<PendingClip> pending_clips;

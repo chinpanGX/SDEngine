@@ -366,7 +366,7 @@ namespace SDEngine::Scene
             }
             created->Add(EntityInfo{.name = std::string(CLIP_ENTITY_NAME)});
             created->Add(Transform{.local_position = pending.position});
-            created->Add(AudioSource{.audio_clip = pending.clip, .volume = pending.volume});
+            created->Add(AudioSource{.audio_clip = pending.clip, .volume = pending.volume, .spatial_blend = 1.0f});
             // 前が無効だった行として作る。Play On Awake の道で、このフレームから鳴る。
             this->rows.push_back(Row{.pick_id = created->GetPickId(), .destroys_entity = true});
         }

@@ -19,17 +19,20 @@ namespace SDEngine::Audio
         void CheckParameters(const VoiceParameters& parameters)
         {
             Check(std::isfinite(parameters.volume) && std::isfinite(parameters.pitch) &&
-                      std::isfinite(parameters.left_gain) && std::isfinite(parameters.right_gain),
+                      std::isfinite(parameters.left_gain) && std::isfinite(parameters.right_gain) &&
+                      std::isfinite(parameters.left_to_right_gain) && std::isfinite(parameters.right_to_left_gain),
                   "The parameters of a voice must be finite numbers");
             Check(parameters.volume >= 0.0f, "The volume of a voice must not be negative");
         }
 
-        // 声を比べるときの大きさ。左右の倍率は 2 乗の和で見る。
+        // 声を比べるときの大きさ。倍率は 4 つとも 2 乗の和で見る。
         // 左右に振っても順が変わらず、距離で小さくなった分だけが効く。
         [[nodiscard]] float GetLoudness(const VoiceParameters& parameters) noexcept
         {
             return parameters.volume * std::sqrt(parameters.left_gain * parameters.left_gain +
-                                                 parameters.right_gain * parameters.right_gain);
+                                                 parameters.right_gain * parameters.right_gain +
+                                                 parameters.left_to_right_gain * parameters.left_to_right_gain +
+                                                 parameters.right_to_left_gain * parameters.right_to_left_gain);
         }
     }
 
@@ -417,6 +420,8 @@ namespace SDEngine::Audio
         state.is_releasing = true;
         state.left_target = 0.0f;
         state.right_target = 0.0f;
+        state.left_to_right_target = 0.0f;
+        state.right_to_left_target = 0.0f;
     }
 
     void AudioEngine::BindRequestedPositions()
@@ -530,6 +535,10 @@ namespace SDEngine::Audio
             // 選ばれなかった声と一時停止の声は、大きさを 0 にする。位置は、混ぜる処理が進める。
             state.left_target = voice.is_mixed ? voice.parameters.volume * voice.parameters.left_gain : 0.0f;
             state.right_target = voice.is_mixed ? voice.parameters.volume * voice.parameters.right_gain : 0.0f;
+            state.left_to_right_target =
+                voice.is_mixed ? voice.parameters.volume * voice.parameters.left_to_right_gain : 0.0f;
+            state.right_to_left_target =
+                voice.is_mixed ? voice.parameters.volume * voice.parameters.right_to_left_gain : 0.0f;
         }
         this->published_states->GetWriteBuffer() = *this->slot_states;
         this->published_states->Publish();

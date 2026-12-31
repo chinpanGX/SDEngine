@@ -510,6 +510,9 @@
     <ClCompile Include="Scene\AudioSystemTests.cpp" />
     <ClCompile Include="Scene\AudioPauseTests.cpp" />
     <ClCompile Include="Scene\AudioPlaybackTests.cpp" />
+    <ClCompile Include="Scene\AudioSpatialMathTests.cpp" />
+    <ClCompile Include="Scene\AudioSpatialTests.cpp" />
+    <ClCompile Include="Scene\AudioDopplerTests.cpp" />
     <ClCompile Include="Scene\AudioSceneSwitchTests.cpp" />
     <ClCompile Include="Runtime\AudioDeviceOptionTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />
@@ -597,6 +600,7 @@
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\ColliderGizmoExtractTests.cpp" />
+    <ClCompile Include="Runtime\AudioGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\ParticleExtractTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
     <ClCompile Include="Runtime\UiExtractTests.cpp" />
@@ -623,6 +627,9 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\ModelFile.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\AudioGizmoExtract.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\ColliderGizmoExtract.cpp">

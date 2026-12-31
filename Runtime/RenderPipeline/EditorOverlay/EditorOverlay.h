@@ -59,6 +59,8 @@ namespace SDEngine::RenderPipeline
         bool draw_volumes = true;
         // 選んだ Collider の線。
         bool draw_colliders = true;
+        // 選んだ Audio Source の Min Distance と Max Distance の球の線。
+        bool draw_audio_ranges = true;
         // Stats（FPS、CPU / GPU 時間）の元。null なら Stats は描かない（画像テストは、毎回変わる値を描かない）。
         const FrameStats* stats = nullptr;
         // ImGui のフレームに足すもの（ギズモ）。null なら足さない。

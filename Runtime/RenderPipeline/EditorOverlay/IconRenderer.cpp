@@ -20,6 +20,9 @@ namespace SDEngine::RenderPipeline
         constexpr uint32_t LIGHT_CODEPOINT = 0xE0F0;
         constexpr uint32_t CAMERA_CODEPOINT = 0xE04B;
         constexpr uint32_t VOLUME_CODEPOINT = 0xE429;
+        // volume_up と hearing。
+        constexpr uint32_t AUDIO_SOURCE_CODEPOINT = 0xE050;
+        constexpr uint32_t AUDIO_LISTENER_CODEPOINT = 0xE023;
 
         // 視点からこれより近い点（ビュー空間の奥行き）は描かない。
         constexpr float MIN_DEPTH = 1e-4f;
@@ -70,6 +73,10 @@ namespace SDEngine::RenderPipeline
             return LIGHT_CODEPOINT;
         case OverlayIconKind::Camera:
             return CAMERA_CODEPOINT;
+        case OverlayIconKind::AudioSource:
+            return AUDIO_SOURCE_CODEPOINT;
+        case OverlayIconKind::AudioListener:
+            return AUDIO_LISTENER_CODEPOINT;
         case OverlayIconKind::Volume:
             break;
         }
@@ -84,6 +91,10 @@ namespace SDEngine::RenderPipeline
             return "\xEE\x83\xB0";
         case OverlayIconKind::Camera:
             return "\xEE\x81\x8B";
+        case OverlayIconKind::AudioSource:
+            return "\xEE\x81\x90";
+        case OverlayIconKind::AudioListener:
+            return "\xEE\x80\xA3";
         case OverlayIconKind::Volume:
             break;
         }
@@ -170,6 +181,13 @@ namespace SDEngine::RenderPipeline
         {
             draw(OverlayIconKind::Volume,
                  {volume.local_to_world.m[3][0], volume.local_to_world.m[3][1], volume.local_to_world.m[3][2]});
+        }
+        // 同じ位置にある別のエンティティのアイコンは、ずらさずに重ねる。ID バッファと同じ順に描く。
+        for (const RenderAudioIcon& icon : scene.audio_icons)
+        {
+            draw(icon.kind == RenderAudioIconKind::Source ? OverlayIconKind::AudioSource
+                                                          : OverlayIconKind::AudioListener,
+                 icon.position);
         }
         return count;
     }
