@@ -179,6 +179,34 @@ public static class BlendTreeEdit
         return motion is { Guid.Length: 0 } ? data.BlendTrees.FirstOrDefault(tree => tree.FileId == motion.FileId) : null;
     }
 
+    /// <summary>
+    /// 木の中をたどってよい子（親の木の番号と、子の番号）。<paramref name="root"/> が指す木からたどる。
+    /// 同じ木を指す子が 2 つ以上あるときは、ランタイムの読み込みが使う子と同じ、根に近い最初の 1 つだけを入れる。
+    /// これに無い子の中をたどると、輪や、枝が倍々に増えるファイルで終わらなくなる。
+    /// </summary>
+    public static IReadOnlySet<(long Tree, int Child)> OpenChildren(AnimatorControllerData data, AnimatorMotionReference? root)
+    {
+        HashSet<(long Tree, int Child)> children = [];
+        if (TreeOf(data, root) is not { } first)
+        {
+            return children;
+        }
+        HashSet<long> used = [first.FileId];
+        var open = new Queue<BlendTreeData>([first]);
+        while (open.TryDequeue(out var tree))
+        {
+            for (var i = 0; i < tree.Children.Count; i++)
+            {
+                if (TreeOf(data, tree.Children[i].Motion) is { } child && used.Add(child.FileId))
+                {
+                    children.Add((tree.FileId, i));
+                    open.Enqueue(child);
+                }
+            }
+        }
+        return children;
+    }
+
     private static AnimatorMotionReference Local(long fileId)
     {
         return new AnimatorMotionReference(fileId, string.Empty, 0);

@@ -126,6 +126,17 @@ public sealed class BlendTreeGraphTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, 1 + (5 * 5))]
+    [InlineData(false, 1 + (15 * 2))]
+    public void Graph_OpensEachTreeOnce(bool isCyclic, int count)
+    {
+        _files.Write(Other, AnimatorControllerSerializer.Write(BlendTreeSamples.Document(isCyclic ? Cyclic() : Doubling())));
+        _assets.Select(Other);
+        _window.OpenBlendTree(Move);
+        Assert.Equal(count, Graph.Nodes.Count);
+    }
+
+    [Theory]
     [InlineData(PlaybackViewModel.Stopped)]
     [InlineData(PlaybackViewModel.Playing)]
     [InlineData(PlaybackViewModel.Paused)]

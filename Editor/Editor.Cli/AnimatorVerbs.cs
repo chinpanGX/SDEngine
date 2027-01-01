@@ -262,7 +262,7 @@ public static class AnimatorVerbs
                 },
             }),
             ["defaultState"] = StateName(data, data.DefaultState),
-            ["states"] = Array(data.States, (state, _) => BlendTreeVerbs.WithTree(context, data, state.Motion, [], new JsonObject
+            ["states"] = Array(data.States, (state, _) => BlendTreeVerbs.WithTree(context, data, state.Motion, new JsonObject
             {
                 ["name"] = state.Name,
                 ["motion"] = MotionText(context, state.Motion, $"状態 {state.Name}"),

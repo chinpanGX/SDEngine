@@ -89,33 +89,52 @@ public static class BlendTreeVerbs
         }
     }
 
-    /// <summary>Motion が木なら、<c>motion</c> の次に <c>blendTree</c> を足す。無い木と、道の途中にもう出た木では、足さない。</summary>
-    internal static JsonObject WithTree(
-        CliContext context, AnimatorControllerData data, AnimatorMotionReference? motion, IReadOnlyList<long> parents, JsonObject json)
+    /// <summary>
+    /// 状態の Motion が木なら、<c>motion</c> の次に <c>blendTree</c> を足す。無い木、ほかの子がもう使っている木、
+    /// JSON の入れ子の上限より深い木では、足さない。
+    /// </summary>
+    internal static JsonObject WithTree(CliContext context, AnimatorControllerData data, AnimatorMotionReference? motion, JsonObject state)
     {
-        if (BlendTreeEdit.TreeOf(data, motion) is not { } tree || parents.Contains(tree.FileId))
+        // 木 1 つで増える入れ子。blendTree、children、子の 3 つ。
+        const int TreeDepth = 3;
+        var openChildren = BlendTreeEdit.OpenChildren(data, motion);
+        // 状態は、全体、states の中なので 3 段目。
+        return Add(motion, state, 3);
+
+        JsonObject Add(AnimatorMotionReference? motion, JsonObject json, int depth)
         {
+            if (BlendTreeEdit.TreeOf(data, motion) is not { } tree)
+            {
+                return json;
+            }
+            if (depth + TreeDepth > CliContext.MaxJsonDepth)
+            {
+                context.Warn($"Blend Tree {tree.Name} は、入れ子が深すぎて出せない");
+                return json;
+            }
+            json.Insert(json.IndexOf("motion") + 1, "blendTree", new JsonObject
+            {
+                ["name"] = tree.Name,
+                ["type"] = tree.Type.ToString(),
+                ["parameterX"] = tree.ParameterX,
+                ["parameterY"] = tree.ParameterY,
+                ["automaticThresholds"] = tree.AutomaticThresholds,
+                ["children"] = AnimatorVerbs.Array(tree.Children, (child, index) =>
+                {
+                    var childJson = new JsonObject
+                    {
+                        ["index"] = index,
+                        ["motion"] = AnimatorVerbs.MotionText(context, child.Motion, $"Blend Tree {tree.Name} の子 {index}"),
+                        ["threshold"] = child.Threshold,
+                        ["x"] = child.Position.X,
+                        ["y"] = child.Position.Y,
+                        ["speed"] = child.Speed,
+                    };
+                    return openChildren.Contains((tree.FileId, index)) ? Add(child.Motion, childJson, depth + TreeDepth) : childJson;
+                }),
+            });
             return json;
         }
-        json.Insert(json.IndexOf("motion") + 1, "blendTree", new JsonObject
-        {
-            ["name"] = tree.Name,
-            ["type"] = tree.Type.ToString(),
-            ["parameterX"] = tree.ParameterX,
-            ["parameterY"] = tree.ParameterY,
-            ["automaticThresholds"] = tree.AutomaticThresholds,
-            ["children"] = AnimatorVerbs.Array(tree.Children, (child, index) =>
-                WithTree(context, data, child.Motion, [.. parents, tree.FileId], new JsonObject
-                {
-                    ["index"] = index,
-                    ["motion"] = AnimatorVerbs.MotionText(context, child.Motion, $"Blend Tree {tree.Name} の子 {index}"),
-                    ["threshold"] = child.Threshold,
-                    ["x"] = child.Position.X,
-                    ["y"] = child.Position.Y,
-                    ["speed"] = child.Speed,
-                })),
-        });
-        return json;
     }
 
     private static JsonNode Edit(

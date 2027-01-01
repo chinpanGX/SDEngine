@@ -128,6 +128,22 @@ public sealed class CliBlendTreeTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, 5)]
+    [InlineData(false, 16)]
+    public void List_ShowsEachTreeOnce(bool isCyclic, int count)
+    {
+        Assert.Equal((count, string.Empty), ListTrees(isCyclic ? BlendTreeSamples.Cyclic() : BlendTreeSamples.Doubling()));
+    }
+
+    [Fact]
+    public void List_StopsAtTheDepthOfJson()
+    {
+        var (count, warning) = ListTrees(BlendTreeSamples.Linked(100, i => i < 99 ? [i + 1] : []));
+        Assert.Equal(20, count);
+        Assert.Contains("Tree 20", warning, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(1, "add-child", "Idle")]
     [InlineData(1, "add-child", "Move", "--tree", "0")]
     [InlineData(1, "add-child", "Move", "--tree", "9")]
@@ -147,6 +163,15 @@ public sealed class CliBlendTreeTests : IDisposable
         Assert.Equal(exitCode, result.ExitCode);
         Assert.NotEmpty(result.Error);
         Assert.Equal(_before, File.ReadAllText(_host.PathOf(AssetPath)));
+    }
+
+    private (int Count, string Warning) ListTrees(AnimatorControllerData data)
+    {
+        File.WriteAllText(_host.PathOf(AssetPath), AnimatorControllerSerializer.Write(BlendTreeSamples.Document(data)));
+        var result = _host.Run("animator", "list", AssetPath);
+        Assert.True(result.ExitCode == 0, result.Error);
+        Assert.NotNull(JsonNode.Parse(result.Output));
+        return (result.Output.Split("\"blendTree\":").Length - 1, result.Error);
     }
 
     private void Check(string[] args, Func<AnimatorControllerData, AnimatorControllerData> change, bool changes)

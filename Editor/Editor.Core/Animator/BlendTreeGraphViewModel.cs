@@ -155,15 +155,17 @@ public sealed class BlendTreeGraphViewModel : ObservableObject
         // nodes と同じ並びの、親の箱の添字。外の木は -1。
         var parents = new List<int>();
         var open = new Stack<(AnimatorMotionReference? Motion, int Parent, int Child, int Depth)>();
-        open.Push((new AnimatorMotionReference(root.FileId, string.Empty, 0), -1, -1, 0));
+        var rootMotion = new AnimatorMotionReference(root.FileId, string.Empty, 0);
+        open.Push((rootMotion, -1, -1, 0));
+        var openChildren = BlendTreeEdit.OpenChildren(data, rootMotion);
         var rows = 0;
         while (open.TryPop(out var item))
         {
             var tree = BlendTreeEdit.TreeOf(data, item.Motion);
-            // 自分を指す木のファイルでも止まるように、根からの道に出た木の中は、もう 1 度たどらない。
-            IReadOnlyList<BlendTreeChildData> children = tree is null || IsOnPath(tree.FileId, item.Parent) ? [] : tree.Children;
             var index = nodes.Count;
             var parent = item.Parent < 0 ? 0 : nodes[item.Parent].Tree;
+            IReadOnlyList<BlendTreeChildData> children =
+                tree is not null && (item.Parent < 0 || openChildren.Contains((parent, item.Child))) ? tree.Children : [];
             nodes.Add(new BlendTreeNode(
                 tree?.FileId ?? parent, parent, item.Child, tree is not null, AnimatorGraphInspectorViewModel.MotionNameOf(data, assets, item.Motion),
                 item.Depth * ColumnWidth, children.Count == 0 ? rows++ * RowHeight : 0));
@@ -190,17 +192,5 @@ public sealed class BlendTreeGraphViewModel : ObservableObject
                 new GraphPosition((float)node.X, (float)(node.Y + (NodeHeight / 2))));
         });
         return (nodes, lines.ToList());
-
-        bool IsOnPath(long tree, int parent)
-        {
-            for (; parent >= 0; parent = parents[parent])
-            {
-                if (nodes[parent].Tree == tree)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
     }
 }

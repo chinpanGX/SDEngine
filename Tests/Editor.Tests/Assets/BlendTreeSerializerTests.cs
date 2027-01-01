@@ -75,6 +75,31 @@ internal static class BlendTreeSamples
         };
     }
 
+    /// <summary>木を count 個にする。状態 Move は 0 番の木を指し、番号 i の木の子は children(i) の木。</summary>
+    public static AnimatorControllerData Linked(int count, Func<int, IEnumerable<int>> children)
+    {
+        return Data() with
+        {
+            BlendTrees =
+            [
+                .. Enumerable.Range(0, count).Select(i => new BlendTreeData
+                {
+                    FileId = Outer + i,
+                    Name = $"Tree {i}",
+                    ParameterX = "Speed",
+                    ParameterY = "Speed",
+                    Children = [.. children(i).Select(child => new BlendTreeChildData { Motion = Local(Outer + child) })],
+                }),
+            ],
+        };
+    }
+
+    /// <summary>どの木も、自分と親を含む全部の木を指す。</summary>
+    public static AnimatorControllerData Cyclic() => Linked(5, _ => Enumerable.Range(0, 5));
+
+    /// <summary>どの木も、次の木を 2 回指す。全部をたどると、箱が 2 の 16 乗になる。</summary>
+    public static AnimatorControllerData Doubling() => Linked(16, i => i < 15 ? [i + 1, i + 1] : []);
+
     public static AnimatorMotionReference Local(long fileId) => new(fileId, string.Empty, 0);
 
     /// <summary>状態 Move の Motion が <paramref name="tree"/> だけの Controller。</summary>

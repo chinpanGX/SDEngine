@@ -101,6 +101,16 @@ public sealed class BlendTreeEditTests
         Assert.Equal([3, 1], Thresholds(BlendTreeEdit.AddChild(With(Tree(false, 3)), Outer, null)));
     }
 
+    // 根の子 1 と、木 1 の子 0 が、同じ木 2 を指す。ランタイムは、根に近いほうを使う。
+    [Fact]
+    public void OpenChildren_UseTheChildNearestToTheRoot()
+    {
+        int[][] children = [[1, 2], [2], []];
+        var data = Linked(3, i => children[i]);
+        Assert.Equal([(Outer, 0), (Outer, 1)], BlendTreeEdit.OpenChildren(data, Local(Outer)).Order());
+        Assert.Empty(BlendTreeEdit.OpenChildren(data, IdleClip));
+    }
+
     [Fact]
     public void MoveChild_KeepsTheThresholdsInPlace()
     {
