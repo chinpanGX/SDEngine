@@ -289,6 +289,85 @@ TEST_CASE("the skinned BLAS is updated exactly once per pose change" * doctest::
     CHECK(device.GetDebugMessageCount() == 0);
 }
 
+TEST_CASE("skinned BLAS: a model uploaded again rebuilds" * doctest::test_suite("RequiresRaytracing"))
+{
+    SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
+    Rhi::Device& device = gpu.GetDevice();
+    if (SDEngine::Tests::SkipWithoutRaytracing(device))
+    {
+        return;
+    }
+    Rig rig(gpu, 16);
+    rig.Upload(MakeSkinnedModel());
+
+    RenderScene scene;
+    scene.bone_matrices = MakeBones(0.7f);
+    RenderMeshItem item;
+    item.bone_first = 0;
+    item.bone_count = BONE_COUNT;
+    scene.meshes.push_back(item);
+
+    CHECK(rig.Frame(scene, RECORD_NOTHING));
+    CHECK_FALSE(rig.Frame(scene, RECORD_NOTHING));
+    CHECK(rig.raytracing->GetRetiredBlasCount() == 0);
+
+    // refit では、古い BLAS が出ない。
+    scene.bone_matrices = MakeBones(0.9f);
+    CHECK(rig.Frame(scene, RECORD_NOTHING));
+    CHECK(rig.raytracing->GetRetiredBlasCount() == 0);
+    const uint64_t before = rig.raytracing->GetBlasUpdateCount(0);
+
+    // 解放して載せ直したモデルが、同じ番号と同じアドレスになった形。姿勢は変えない。
+    for (GpuPrimitive& primitive : rig.models[0].meshes[0].primitives)
+    {
+        primitive.upload_id += 1000;
+    }
+    CHECK(rig.Frame(scene, RECORD_NOTHING));
+    CHECK(rig.raytracing->GetBlasUpdateCount(0) == before + 1);
+    CHECK(rig.raytracing->GetRetiredBlasCount() == 1);
+    CHECK(device.GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("static BLAS: a model uploaded again rebuilds" * doctest::test_suite("RequiresRaytracing"))
+{
+    SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
+    Rhi::Device& device = gpu.GetDevice();
+    if (SDEngine::Tests::SkipWithoutRaytracing(device))
+    {
+        return;
+    }
+    Rig rig(gpu, 16);
+    rig.Upload(Asset::BuiltinAssets::CreateModelData());
+
+    // 内蔵の Cube（メッシュ 0）を 1 つ。
+    RenderScene scene;
+    scene.meshes.push_back(RenderMeshItem{});
+
+    for (uint32_t frame = 0; frame < 2; ++frame)
+    {
+        (void)rig.Frame(scene, RECORD_NOTHING);
+        CHECK(rig.raytracing->GetStaticBlasBuildCount() == 1);
+        CHECK(rig.raytracing->GetBlasCount() == 1);
+        CHECK(rig.raytracing->GetRetiredBlasCount() == 0);
+    }
+
+    // 同じバッファのまま、載せ直した印だけを変える。
+    for (GpuPrimitive& primitive : rig.models[0].meshes[0].primitives)
+    {
+        primitive.upload_id += 1000;
+    }
+    // 古い BLAS は、飛行中のフレームが使い終えるまで残り、そのあと消える。
+    const size_t expected_retired[] = {1, 1, 1, 0};
+    for (const size_t retired : expected_retired)
+    {
+        (void)rig.Frame(scene, RECORD_NOTHING);
+        CHECK(rig.raytracing->GetStaticBlasBuildCount() == 2);
+        CHECK(rig.raytracing->GetBlasCount() == 1);
+        CHECK(rig.raytracing->GetRetiredBlasCount() == retired);
+    }
+    CHECK(device.GetDebugMessageCount() == 0);
+}
+
 TEST_CASE("the ray traced shadow follows the new pose within 1% of the CPU skinned mesh (provisional)" *
           doctest::test_suite("RequiresRaytracing"))
 {

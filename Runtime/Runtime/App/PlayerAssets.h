@@ -20,6 +20,12 @@ namespace SDEngine::App
         PlayerAssets(const PlayerAssets&) = delete;
         PlayerAssets& operator=(const PlayerAssets&) = delete;
 
+        // 裏で読んだ Volume Profile の渡し先。
+        [[nodiscard]] VolumeProfileFiles& GetVolumeProfiles() noexcept
+        {
+            return this->profile_files;
+        }
+
       private:
         const Asset::AssetRegistry& registry;
         std::filesystem::path project_root;

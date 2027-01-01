@@ -19,6 +19,7 @@ namespace SDEngine
         auto found = this->profiles.find(path);
         if (found == this->profiles.end())
         {
+            ++this->file_read_count;
             auto loaded = RenderPipeline::LoadVolumeProfile(
                 this->project_root / std::filesystem::path(std::u8string(path.begin(), path.end())), &this->registry);
             if (!loaded)
@@ -32,6 +33,30 @@ namespace SDEngine
                     .first;
         }
         return found->second ? &*found->second : nullptr;
+    }
+
+    const RenderPipeline::VolumeProfile* VolumeProfileFiles::FindLoaded(std::string_view path) const
+    {
+        const auto found = this->profiles.find(path);
+        return found != this->profiles.end() && found->second ? &*found->second : nullptr;
+    }
+
+    void VolumeProfileFiles::AddLoaded(std::string_view path, std::optional<RenderPipeline::VolumeProfile> profile)
+    {
+        if (this->profiles.contains(path))
+        {
+            return;
+        }
+        if (!profile)
+        {
+            LogWarning(std::format("{}Volume Profile を読めない: {}", this->log_prefix, path));
+        }
+        this->profiles.emplace(std::string(path), std::move(profile));
+    }
+
+    uint32_t VolumeProfileFiles::GetFileReadCount() const noexcept
+    {
+        return this->file_read_count;
     }
 
     void VolumeProfileFiles::BeginFrame(const Scene::FrameAdvance& advance)

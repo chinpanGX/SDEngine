@@ -173,6 +173,33 @@ TEST_CASE("a texture loaded from a PNG by the importer is drawn with its pixels"
     fixture.uploader->Release(std::move(*texture));
 }
 
+TEST_CASE("the staging size is known before the upload")
+{
+    UploaderFixture fixture;
+    auto imported = SDEngine::Asset::ImportTexture(SDEngine::Tests::TestDataPath("Textures/known_2x2.png"),
+                                                   SDEngine::Asset::ColorSpace::Srgb);
+    REQUIRE(imported.has_value());
+    std::vector<SDEngine::Asset::TextureImage> images;
+    images.push_back(std::move(*imported));
+    images.push_back(SDEngine::Tests::MakePatternImage(1, 1));
+    images.push_back(SDEngine::Tests::MakePatternImage(TARGET_SIZE, TARGET_SIZE));
+    // 行の幅が 256 バイトの倍数でない大きさ。
+    images.push_back(SDEngine::Tests::MakePatternImage(100, 37));
+    REQUIRE(fixture.frames->BeginFrame().has_value());
+    fixture.uploader->Collect();
+    for (const SDEngine::Asset::TextureImage& image : images)
+    {
+        auto texture = fixture.uploader->Upload(image);
+        REQUIRE(texture.has_value());
+        CHECK(fixture.uploader->GetStagingBytes(image) == texture->GetTexture().GetCopyableFootprints().total_bytes);
+        fixture.uploader->Release(std::move(*texture));
+    }
+    REQUIRE(fixture.frames->EndFrame().has_value());
+    REQUIRE(fixture.frames->WaitIdle().has_value());
+    CHECK(fixture.uploader->GetStagingBytes(SDEngine::Asset::TextureImage{}) == 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
 TEST_CASE("an image whose mips do not match the texture is rejected")
 {
     UploaderFixture fixture;

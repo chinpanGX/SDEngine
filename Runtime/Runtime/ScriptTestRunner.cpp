@@ -94,7 +94,7 @@ namespace SDEngine
 
         ScriptTestResult RunPlayTest(const Testing::PlayTest& test, const ScriptTestRequest& request,
                                      const Scene::SystemSchedule& schedule, const Asset::PrefabTextSource& prefabs,
-                                     const Asset::ScriptTypeSource& scripts)
+                                     const Asset::ScriptTypeSource& scripts, const Asset::AssetRegistry& registry)
         {
             // 前の残りを、このテストの失敗にしない。
             std::ignore = Testing::TakeTestFailures();
@@ -107,7 +107,7 @@ namespace SDEngine
                 TaskScheduler scheduler;
                 RunGuarded(test.file, test.line, [&] {
                     // システムのコンストラクタは、ここで動く。
-                    context.emplace(request.project_directory, schedule, prefabs, scripts);
+                    context.emplace(request.project_directory, schedule, prefabs, scripts, &registry);
                     if (auto loaded = context->LoadScene(test.scene_path); !loaded)
                     {
                         Testing::RecordTestFailure(test.scene_path, loaded.error().line,
@@ -187,7 +187,7 @@ namespace SDEngine
         }
         for (const Testing::PlayTest& test : *play_tests)
         {
-            results.push_back(RunPlayTest(test, request, *schedule, prefabs, scripts));
+            results.push_back(RunPlayTest(test, request, *schedule, prefabs, scripts, registry));
         }
         Scene::SetAnimationProvider(nullptr);
         Scene::SetUiFonts(nullptr);

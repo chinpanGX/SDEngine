@@ -176,7 +176,8 @@ namespace SDEngine::RenderPipeline
             entry.buffer = deformed.history->TakeBuffer(slot);
             this->retired.push_back(std::move(entry));
         }
-        deformed = {};
+        // upload_id は残す（消すと、次の Prepare が載せ直しと見て作り直す）。
+        deformed.history.reset();
     }
 
     void SkinningPass::Prepare(const RenderScene& scene, std::span<const GpuModel> models)
@@ -231,7 +232,9 @@ namespace SDEngine::RenderPipeline
             Check(item.bone_first + item.bone_count <= scene.bone_matrices.size(), "骨の行列の範囲が表の外");
             const GpuMesh& mesh = models[item.model].meshes[item.mesh];
             if (instance.model != item.model || instance.mesh != item.mesh ||
-                instance.primitives.size() != mesh.primitives.size())
+                instance.primitives.size() != mesh.primitives.size() ||
+                !std::ranges::equal(instance.primitives, mesh.primitives, {}, &Deformed::upload_id,
+                                    &GpuPrimitive::upload_id))
             {
                 for (Deformed& old : instance.primitives)
                 {
@@ -239,6 +242,10 @@ namespace SDEngine::RenderPipeline
                 }
                 instance.primitives.clear();
                 instance.primitives.resize(mesh.primitives.size());
+                for (size_t index = 0; index < mesh.primitives.size(); ++index)
+                {
+                    instance.primitives[index].upload_id = mesh.primitives[index].upload_id;
+                }
                 instance.model = item.model;
                 instance.mesh = item.mesh;
                 instance.has_last = false;

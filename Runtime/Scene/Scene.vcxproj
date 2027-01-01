@@ -136,6 +136,8 @@
     <ClCompile Include="Input.cpp" />
     <ClCompile Include="PlayInputSystem.cpp" />
     <ClCompile Include="SystemRegistry.cpp" />
+    <ClCompile Include="SceneAssetReferences.cpp" />
+    <ClCompile Include="SceneLoadOperation.cpp" />
     <ClCompile Include="SceneManager.cpp" />
     <ClCompile Include="SceneMembership.cpp" />
     <ClCompile Include="SystemRunner.cpp" />
@@ -322,6 +324,9 @@
     <ClInclude Include="PlayState.h" />
     <ClInclude Include="System.h" />
     <ClInclude Include="SystemRegistry.h" />
+    <ClInclude Include="SceneAssetPreloader.h" />
+    <ClInclude Include="SceneAssetReferences.h" />
+    <ClInclude Include="SceneLoadOperation.h" />
     <ClInclude Include="SceneManager.h" />
     <ClInclude Include="SceneMembership.h" />
     <ClInclude Include="SystemRunner.h" />

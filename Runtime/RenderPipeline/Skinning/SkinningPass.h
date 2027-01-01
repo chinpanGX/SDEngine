@@ -87,6 +87,8 @@ namespace SDEngine::RenderPipeline
         {
             // 変形後の頂点バッファ 2 本（今、前）。まだ作っていなければ null。
             std::unique_ptr<SkinnedVertexHistory> history;
+            // 元のプリミティブの GpuPrimitive::upload_id。違えば、載せ直した別の中身なので作り直す。
+            uint64_t upload_id = 0;
         };
         struct Instance
         {

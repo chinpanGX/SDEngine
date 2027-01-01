@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -12,12 +13,15 @@
 #include "Asset/BuildSceneListFile.h"
 #include "Asset/SceneFile.h"
 #include "Core/Guid.h"
+#include "Core/Reflection/ValueTypes.h"
 #include "Scene/PlayController.h"
 
 namespace SDEngine::Scene
 {
     class Entity;
+    class ISceneAssetPreloader;
     class Scene;
+    class SceneLoadOperation;
 
     // プロジェクトの根からのパスで、シーンの YAML を引く。読めなければ nullopt。
     using SceneTextSource = std::function<std::optional<std::string>(std::string_view path)>;
@@ -55,11 +59,23 @@ namespace SDEngine::Scene
         Captured,
     };
 
+    // ワーカースレッドが使う読む元。呼ぶたびに、アセットの表の写しから作る。
+    struct SceneReadSources
+    {
+        SceneTextSource scenes;
+        Asset::PrefabTextSource prefabs;
+        Asset::ScriptTypeSource scripts;
+    };
+
     struct SceneManagerSources
     {
         SceneTextSource scenes;
         Asset::PrefabTextSource prefabs;
         Asset::ScriptTypeSource scripts;
+        // LoadSceneAsync のワーカーに渡す読む元を作る。メインスレッドで呼ぶ。
+        // 返す関数は、メインスレッドが書き換える物（アセットの表など）を参照で持たない。
+        // 空なら、scenes、prefabs、scripts の写しを使う。
+        std::function<SceneReadSources()> make_read_sources;
         // SceneManager より長く残す。
         const Asset::BuildSceneList* build_scenes = nullptr;
     };
@@ -75,6 +91,12 @@ namespace SDEngine::Scene
         // 一覧に無ければ、エラーをログに出して何もしない。再生していないときは、警告を出して何もしない。
         void LoadScene(std::string_view name_or_path);
         void LoadScene(int32_t build_index);
+        // LoadScene と同じ引き方で、シーンを裏で読む。文書の読み込みと解析は、ワーカースレッドで行う。
+        // エンティティは、読み終えたあとのフレームの先頭で作る。頼んだ順に 1 件ずつ進める。
+        // 後ろに LoadScene の依頼があると、待ちを終わらせて、その場で作る。
+        // 一覧に無い、または再生していなければ nullptr。
+        [[nodiscard]] std::shared_ptr<SceneLoadOperation> LoadSceneAsync(std::string_view name_or_path);
+        [[nodiscard]] std::shared_ptr<SceneLoadOperation> LoadSceneAsync(int32_t build_index);
         // entity と子孫を、切り替えで消さない。entity
         // は、生きているエンティティ。根でなければ、警告を出して何もしない。
         // 再生していないときも、警告を出して何もしない。
@@ -88,6 +110,9 @@ namespace SDEngine::Scene
 
         // ランタイムが使う。
         void SetSources(SceneManagerSources sources);
+        // 裏で読むシーンのモデルとテクスチャを、先に読む入口。無ければ、シーンの文書だけを裏で読む。
+        // preloader は、nullptr を渡すまで残す。
+        void SetAssetPreloader(ISceneAssetPreloader* preloader) noexcept;
         // 再生を始めたときのシーン。SetSources のあとに呼ぶ（一覧から番号を引くため）。
         // Captured は、エディタの再生で使う。保存していない変更を、読み直しで失わないため。
         void SetStartScene(std::string path, StartSceneContents contents = StartSceneContents::File);
@@ -98,20 +123,53 @@ namespace SDEngine::Scene
         // SystemRunner が、フレームの先頭で、どのシステムよりも先に呼ぶ。
         // 読めないシーンは、エラーをログに出して、今のシーンを変えない。std::bad_alloc だけは外へ投げる。
         void BeginFrame(Scene& scene, const FrameAdvance& advance);
+        // 待っている LoadSceneAsync の依頼があるか。
+        [[nodiscard]] bool HasPendingLoad() const noexcept
+        {
+            return !this->pending.empty();
+        }
         // 起動してからの、成功した切り替えの回数。描画の側が、履歴を捨てるかを決めるために比べる。
         [[nodiscard]] uint32_t GetSwitchCount() const noexcept;
 
       private:
+        // ワーカーと受け渡す状態。
+        struct DocumentLoad;
+
         struct Request
         {
             std::string path;
             int32_t build_index = -1;
+            // LoadScene の依頼では空。
+            std::shared_ptr<SceneLoadOperation> operation;
+            // ワーカーが読んでいるあいだだけ持つ。
+            std::shared_ptr<DocumentLoad> load;
+            // 確かめの済んだ文書。
+            std::optional<Asset::SceneFileData> file;
+            // preloader の Begin を呼んで、Commit も Cancel もまだ呼んでいない。
+            bool is_preloading = false;
         };
 
         void MarkPendingPersistent(Scene& scene);
+        // 待っている依頼を、頼まれた順に進める。
+        void AdvanceRequests(Scene& scene);
+        // 依頼を列から外す。読み込みの回数を 1 増やす。
+        [[nodiscard]] Request TakeFrontRequest();
+        void CancelRequests();
+        void StartDocumentLoad(Request& request);
+        // ワーカーの結果を受け取って確かめる。失敗したら、エラーの文を返す。
+        [[nodiscard]] std::optional<std::string> ReceiveDocument(Request& request);
         void Switch(Scene& scene, const Request& request);
+        // file のエンティティを scene に作る。作れなければ偽。
+        [[nodiscard]] bool Activate(Scene& scene, const Request& request, Asset::SceneFileData& file);
         void CaptureStartScene(Scene& scene);
+        [[nodiscard]] bool UsesStartText(std::string_view path) const;
+        [[nodiscard]] SceneReadSources MakeReadSources() const;
+        // メインスレッドで読む。失敗したら、エラーをログに出す。
         [[nodiscard]] std::optional<Asset::SceneFileData> ReadScene(std::string_view path) const;
+        // 仮の Scene に作れることを確かめる。references が空でなければ、アセットの参照を集める。
+        // 失敗したら、エラーの文を返す。
+        [[nodiscard]] std::optional<std::string> VerifyScene(const Asset::SceneFileData& file, std::string_view path,
+                                                             std::vector<AssetRef>* references) const;
         [[nodiscard]] bool Build(Scene& scene, const Asset::SceneFileData& file, std::string_view path) const;
         // 切り替えで消さない印のある根は残す。
         void DestroyRoots(Scene& scene);
@@ -121,8 +179,7 @@ namespace SDEngine::Scene
         SceneInfo active_scene;
         std::vector<SceneEvent> events;
         std::vector<Request> pending;
-        // 実行中の依頼。例外が外へ出ても同じ依頼をくり返さないように、pending から移してから行う。
-        std::vector<Request> running;
+        ISceneAssetPreloader* preloader = nullptr;
         // GUID で頼まれた、切り替えで消さないエンティティ。
         std::vector<Guid> pending_persistent;
         std::vector<Guid> roots;

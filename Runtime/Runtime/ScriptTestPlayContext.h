@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "Asset/AssetRegistry.h"
 #include "Asset/SceneFile.h"
 #include "Core/Input.h"
 #include "Core/Math.h"
@@ -25,11 +26,13 @@ namespace SDEngine
     // Time Scale が次のテストに残るため。
     // prefabs と scripts は参照で持つので、このクラスより長く生きていること。
     // Step は、今のスレッドの TaskScheduler を使う。作るのは呼ぶ側。
+    // registry は、prefabs と scripts が引く表。渡すと、裏で読むシーンには、その写しを使う。作るあいだだけ読む。
     class RuntimePlayContext final : public Testing::PlayContext
     {
       public:
         RuntimePlayContext(std::filesystem::path project_directory, const Scene::SystemSchedule& schedule,
-                           const Asset::PrefabTextSource& prefabs, const Asset::ScriptTypeSource& scripts);
+                           const Asset::PrefabTextSource& prefabs, const Asset::ScriptTypeSource& scripts,
+                           const Asset::AssetRegistry* registry = nullptr);
 
         // テストの関数を呼ぶ前に 1 回呼ぶ。path は、プロジェクトの根からの相対パス（UTF-8）。
         [[nodiscard]] Result<void, Scene::SceneLoadError> LoadScene(std::string_view path);

@@ -32,6 +32,14 @@ namespace SDEngine
         // 前の再生のあとに保存した変更を、次の再生で読むため。
         void BeginFrame(const Scene::FrameAdvance& advance);
 
+        // 覚えている Profile。ファイルを読まない。覚えていないパスと、読めなかったパスは null。path は Find と同じ。
+        [[nodiscard]] const RenderPipeline::VolumeProfile* FindLoaded(std::string_view path) const;
+        // ほかのスレッドで読んだ Profile を受け取る。空は、読めなかったこと（Find と同じ警告を出す）。
+        // 覚えているパスなら何もしない（前に返したポインタを壊さないため）。
+        void AddLoaded(std::string_view path, std::optional<RenderPipeline::VolumeProfile> profile);
+        // Find がファイルを読んだ回数。失敗も数える。AddLoaded で受け取った分は数えない。
+        [[nodiscard]] uint32_t GetFileReadCount() const noexcept;
+
       private:
         const Asset::AssetRegistry& registry;
         std::filesystem::path project_root;
@@ -40,6 +48,7 @@ namespace SDEngine
         std::unordered_map<std::string, std::optional<RenderPipeline::VolumeProfile>, StringHash, std::equal_to<>>
             profiles;
         bool needs_discard = false;
+        uint32_t file_read_count = 0;
     };
 
     // エディタの実行での引き方。先に receiver の FindDocument、無ければ files。

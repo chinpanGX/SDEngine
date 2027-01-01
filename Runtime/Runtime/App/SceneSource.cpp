@@ -26,36 +26,6 @@
 
 namespace SDEngine::App
 {
-    AnimationProviderReset::~AnimationProviderReset()
-    {
-        Scene::SetAnimationProvider(nullptr);
-    }
-
-    MaterialLightingPanelReset::~MaterialLightingPanelReset()
-    {
-        RenderPipeline::SetMaterialDebugPanelSource(nullptr, 0);
-        RenderPipeline::SetPostTaaDebugPanelSource(nullptr, 0);
-        RenderPipeline::SetLightingDebugPanelSource(nullptr, 0, {});
-    }
-
-    DocumentEditHandlerReset::~DocumentEditHandlerReset()
-    {
-        receiver.SetDocumentEditHandlers({}, {});
-    }
-
-    ExtractContextReset::~ExtractContextReset()
-    {
-        RenderExtractContext& context = GetRenderExtractContext();
-        context.models = nullptr;
-        context.fonts = nullptr;
-        Scene::SetUiFonts(nullptr);
-        Scene::SetUiContentProvider(nullptr);
-        // 控えを、次のシーンに残さない。
-        context.text_cache = {};
-        context.volume_profiles = nullptr;
-        context.scene = {};
-    }
-
     void SceneSource::UpdateSettings()
     {
         if (this->input_axes_reloader)
@@ -224,6 +194,22 @@ namespace SDEngine::App
         }
         sources.prefabs = scene.prefab_source;
         sources.scripts = scene.script_source;
+        if (scene.project_directory)
+        {
+            // ワーカーには、表の写しを渡す。今の表は、メインスレッドが読み直すため。
+            sources.make_read_sources = [&registry = scene.asset_registry, root = *scene.project_directory]() {
+                const auto copy = std::make_shared<const Asset::AssetRegistry>(registry);
+                Scene::SceneReadSources read;
+                read.scenes = Scene::MakeSceneTextSource(root);
+                read.prefabs = [copy, inner = Asset::MakePrefabTextSource(*copy, root)](std::string_view guid) {
+                    return inner(guid);
+                };
+                read.scripts = [copy, inner = Asset::MakeScriptTypeSource(*copy)](std::string_view guid) {
+                    return inner(guid);
+                };
+                return read;
+            };
+        }
         sources.build_scenes = &scene.build_scenes;
         scene.scene_manager.SetSources(std::move(sources));
         scene.system_runner->SetSceneManager(&scene.scene_manager);
@@ -361,6 +347,16 @@ namespace SDEngine::App
             render.scene_view.emplace(*graphics.device, *graphics.heap, *graphics.frames, scene.asset_registry,
                                       *scene.project_directory);
             GetRenderExtractContext().models = &render.scene_view->library;
+            SceneAssetLoader& asset_loader = render.scene_view->asset_loader;
+            asset_loader.SetUiContent(scene.ui_content ? &*scene.ui_content : nullptr);
+            asset_loader.SetVolumeProfiles(
+                &render.volume_profile_files,
+                [&receiver = scene.sync_receiver](std::string_view guid) -> const RenderPipeline::VolumeProfile* {
+                    return static_cast<const RenderPipeline::VolumeProfile*>(
+                        receiver.FindDocument(RenderPipeline::VOLUME_PROFILE_KIND, guid).get());
+                });
+            scene.scene_manager.SetAssetPreloader(&asset_loader);
+            render.preloader_reset.manager = &scene.scene_manager;
             GetRenderExtractContext().fonts = scene.font_library ? &*scene.font_library : nullptr;
             Scene::SetUiFonts(GetRenderExtractContext().fonts);
             Scene::SetUiContentProvider(scene.ui_content ? &*scene.ui_content : nullptr);
