@@ -359,6 +359,11 @@ namespace SDEngine::App
                 });
             scene.scene_manager.SetAssetPreloader(&asset_loader);
             render.preloader_reset.manager = &scene.scene_manager;
+            if (scene.physics_meshes)
+            {
+                scene.physics_meshes->SetModels(&render.scene_view->library);
+                render.preloader_reset.physics_meshes = scene.physics_meshes.get();
+            }
             GetRenderExtractContext().fonts = scene.font_library ? &*scene.font_library : nullptr;
             Scene::SetUiFonts(GetRenderExtractContext().fonts);
             Scene::SetUiContentProvider(scene.ui_content ? &*scene.ui_content : nullptr);

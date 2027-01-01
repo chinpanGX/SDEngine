@@ -454,6 +454,39 @@ TEST_CASE("unused assets: only the models of the old scene are released")
     CHECK_FALSE(fixture.Frame());
 }
 
+TEST_CASE("unused assets: adding and unloading release nothing")
+{
+    ReleaseFixture fixture;
+    for (uint32_t frame = 0; frame < 3; ++frame)
+    {
+        (void)fixture.Frame();
+    }
+    SDEngine::Scene::SceneManager& manager = fixture.scenes.manager;
+
+    manager.LoadScene("B", SDEngine::Scene::LoadSceneMode::Additive);
+    for (uint32_t frame = 0; frame < 3; ++frame)
+    {
+        CHECK_FALSE(fixture.Frame());
+    }
+    const uint32_t only_b = fixture.IndexOf(ONLY_B);
+    CHECK(fixture.models->IsLoaded(only_b));
+    REQUIRE(manager.GetSceneCount() == 2);
+
+    const SDEngine::Scene::SceneInfo added = *manager.GetSceneAt(1);
+    CHECK(manager.UnloadSceneAsync(fixture.scenes.scene, added) != nullptr);
+    for (uint32_t frame = 0; frame < 3; ++frame)
+    {
+        CHECK_FALSE(fixture.Frame());
+    }
+    CHECK(manager.GetSceneCount() == 1);
+    // 使わないモデルは、次の重ねない切り替えまで残る。
+    CHECK(fixture.models->IsLoaded(only_b));
+
+    manager.LoadScene("A");
+    CHECK(fixture.Frame());
+    CHECK_FALSE(fixture.models->IsLoaded(only_b));
+}
+
 TEST_CASE("unused assets: inactive and disabled users keep a model")
 {
     std::function<void(SDEngine::Scene::Scene&)> configure;

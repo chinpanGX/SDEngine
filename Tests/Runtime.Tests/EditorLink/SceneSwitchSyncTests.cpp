@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -111,6 +112,23 @@ namespace
       private:
         SDEngine::LogSinkHandle handle = 0;
     };
+
+    // スクリプトが action を 1 回だけ呼ぶ。行われるフレームまで進める。
+    void RunScript(SwitchSyncFixture& fixture, std::function<void(SDEngine::Scene::SystemContext&)> action)
+    {
+        fixture.base.on_stage[SwitchSyncFixture::SIMULATION] = std::move(action);
+        fixture.Frame();
+        fixture.base.on_stage[SwitchSyncFixture::SIMULATION] = nullptr;
+        fixture.Frame();
+    }
+
+    void AddSceneB(SwitchSyncFixture& fixture)
+    {
+        RunScript(fixture, [](SDEngine::Scene::SystemContext& context) {
+            context.scene_manager->LoadScene("B", SDEngine::Scene::LoadSceneMode::Additive);
+        });
+        REQUIRE(fixture.GetScene().GetEntityCount() == SCENE_A_COUNT + SCENE_B_COUNT);
+    }
 
     // 1 フレームで受けた命令の Ack が、断りの無い 1 通であること。
     void CheckNothingRejected(SwitchSyncFixture& fixture, int32_t applied)
@@ -317,4 +335,39 @@ TEST_CASE("sync without a switch: failures are rejected")
         CHECK(log.warnings.size() == 4);
         CHECK(log.infos.empty());
     }
+}
+
+TEST_CASE("sync after an unload: unknown entities are discarded")
+{
+    SwitchSyncFixture fixture;
+    Start(fixture);
+    AddSceneB(fixture);
+    RunScript(fixture, [](SDEngine::Scene::SystemContext& context) {
+        const SDEngine::Scene::SceneInfo active = context.scene_manager->GetActiveScene();
+        CHECK(context.scene_manager->UnloadSceneAsync(context.scene, active) != nullptr);
+    });
+    REQUIRE(fixture.GetScene().GetEntityCount() == SCENE_B_COUNT);
+    fixture.acks.clear();
+
+    fixture.Command("SetFields", FieldsBody(CUBE, "Transform", {{"localPosition[0]", 7.0}}));
+    fixture.SetX(B_ROOT, 4.0);
+    fixture.Frame();
+
+    CheckNothingRejected(fixture, 2);
+    CHECK(fixture.PositionOf(B_ROOT).x == 4.0f);
+}
+
+TEST_CASE("sync after an additive load: the edited scene is still patched")
+{
+    SwitchSyncFixture fixture;
+    Start(fixture);
+    AddSceneB(fixture);
+    fixture.acks.clear();
+
+    fixture.SetX(CUBE, 7.0);
+    fixture.Frame();
+
+    CheckNothingRejected(fixture, 1);
+    CHECK(fixture.PositionOf(CUBE).x == 7.0f);
+    CHECK(fixture.GetScene().GetEntityCount() == SCENE_A_COUNT + SCENE_B_COUNT);
 }

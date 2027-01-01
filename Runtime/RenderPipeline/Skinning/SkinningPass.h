@@ -94,6 +94,9 @@ namespace SDEngine::RenderPipeline
         {
             uint32_t model = UINT32_MAX;
             uint32_t mesh = UINT32_MAX;
+            // 変形したエンティティの RenderMeshItem::entity_index。シーンを足すか閉じると、描く並びの番号がずれる。
+            // 番号でなくエンティティで照合して、別のキャラクターの前の頂点を使わないようにする。0 は番号で引く。
+            uint32_t entity_index = 0;
             std::vector<Deformed> primitives;
             // 前に変形したときのボーンの行列（変わったかの比較用）。
             std::vector<Matrix4x4> last_bones;
@@ -122,6 +125,8 @@ namespace SDEngine::RenderPipeline
 
         SkinningPass() = default;
         void Retire(Deformed& deformed);
+        // 変形の結果を、描く並びの項目に合わせて並べ替える。instances は、scene.meshes 以上の長さにしてから呼ぶ。
+        void MatchInstances(const RenderScene& scene);
         [[nodiscard]] const SkinnedVertexHistory* FindHistory(uint32_t item_index, uint32_t primitive_index) const;
 
         RenderHardwareInterface::Device* device = nullptr;

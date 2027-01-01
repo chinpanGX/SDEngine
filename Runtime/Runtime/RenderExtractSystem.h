@@ -72,6 +72,9 @@ namespace SDEngine
         {
             Guid entity;
             Matrix4x4 world;
+            // Entity::GetPickId。1 つのフレームで閉じて読み直したシーンは、GUID が同じで、エンティティは別の物になる。
+            // 作り直すと値が変わるので、GUID と両方が合うときだけ、前の行列を使う。
+            uint32_t pick_id = 0;
         };
 
         VolumeInputBuilder volume_inputs;
@@ -81,5 +84,8 @@ namespace SDEngine
         // previous_camera を写したカメラのエンティティ。描くカメラが変わったら前のカメラを渡さない（TAA
         // の履歴を捨てる）。
         Guid previous_camera_entity{};
+        uint32_t previous_camera_pick_id = 0;
+        // 前に見た、重ねない切り替えの回数。変わったフレームで、前のフレームの値を捨てる。
+        uint32_t switch_count = 0;
     };
 }

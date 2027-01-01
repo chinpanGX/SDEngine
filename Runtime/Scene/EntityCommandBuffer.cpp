@@ -81,8 +81,20 @@ namespace SDEngine::Scene
                                       .prefab = prefab,
                                       .position = position,
                                       .rotation = rotation,
-                                      .parent = parent});
+                                      .parent = parent,
+                                      .load_index = std::nullopt});
         return entity;
+    }
+
+    void EntityCommandBuffer::AssignUnmarked(uint32_t load_index) noexcept
+    {
+        for (InstantiateCommand& command : this->instantiates)
+        {
+            if (!command.load_index.has_value())
+            {
+                command.load_index = load_index;
+            }
+        }
     }
 
     void EntityCommandBuffer::Destroy(const Guid& entity)
@@ -175,6 +187,12 @@ namespace SDEngine::Scene
             Transform& transform = root.Get<Transform>();
             transform.local_position = command.position;
             transform.local_rotation = command.rotation;
+            // 親につなぐ前に付ける。親があれば、SetParent が親の印に替える。親が無くなっていれば、頼まれたときの
+            // 今のシーンに入る。
+            if (command.load_index.has_value())
+            {
+                Scene::MarkLoadIndex(root, *command.load_index);
+            }
             if (command.parent != Guid())
             {
                 const auto parent = scene.FindEntity(command.parent);

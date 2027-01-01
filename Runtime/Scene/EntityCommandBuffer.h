@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "Asset/SceneFile.h"
@@ -32,6 +33,10 @@ namespace SDEngine::Scene
         // 「Missing Prefab」になる。作れなかった生成は、エラーのログを出して、作りかけを残さず捨てる。
         void Flush(Scene& scene, const Asset::PrefabTextSource& prefabs, const Asset::ScriptTypeSource& scripts = {});
 
+        // 貯めた生成のうち、入る先のシーンがまだ決まっていないものを、load_index のシーンに入れる。
+        // 今のシーンを替える前に呼ぶ。替える前に頼まれた生成を、前のシーンの物にするため。
+        void AssignUnmarked(uint32_t load_index) noexcept;
+
       private:
         struct InstantiateCommand
         {
@@ -41,6 +46,8 @@ namespace SDEngine::Scene
             Vector3 position;
             Quaternion rotation;
             Guid parent;
+            // 入る先のシーンの印。空なら、Flush のときの今のシーンに入る（印を付けない）。
+            std::optional<uint32_t> load_index;
         };
 
         // 生成ごとに違う fileID を作るための通し番号。Scene を作り直すと 1 に戻るので、再生し直しても

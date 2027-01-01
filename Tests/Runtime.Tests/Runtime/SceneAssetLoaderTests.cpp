@@ -39,6 +39,7 @@
 #include "RenderPipeline/PostProcess/ProfileTextures.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/ModelLibrary.h"
+#include "Runtime/PhysicsMeshLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/SceneAssetLoader.h"
 #include "Runtime/UiContentLibrary.h"
@@ -46,6 +47,8 @@
 #include "Runtime/VolumeProfileFiles.h"
 #include "Scene/MeshFilter.h"
 #include "Scene/MeshRenderer.h"
+#include "Scene/Physics/MeshCollider.h"
+#include "Scene/SceneAssetReferences.h"
 #include "Scene/SceneLoadOperation.h"
 #include "Scene/SceneManagerTestScene.h"
 #include "Scene/TransformSystem.h"
@@ -1254,4 +1257,174 @@ TEST_CASE("scene asset loader: a broken embedded image reports its errors once")
     CHECK(errors.messages[0].ends_with(": #embedded:0"));
     CHECK(errors.messages[1].find("Assets/embedded.gltf を GPU に載せられない: 0x") != std::string::npos);
     CHECK(fixture.models->GetFileReadCount() == 0);
+}
+
+namespace
+{
+    constexpr std::string_view FLOOR_GUID = "f1000000000000000000000000000001";
+    constexpr const char* FLOOR_PATH = "Assets/floor.gltf";
+    constexpr SDEngine::Vector3 ONE{1.0f, 1.0f, 1.0f};
+
+    // 一辺 10 の水平な四角（三角形 2 枚）のメッシュ（名前は tri）を、埋め込みのバッファで持つ glTF。
+    // MakeGltf の三角形はつぶれていて、物理の形を作れないので、別に作る。
+    [[nodiscard]] std::string MakeFloorGltf(float height = 0.0f)
+    {
+        const std::array<float, 12> positions = {-5.0f, height, 5.0f,  5.0f,  height, 5.0f,
+                                                 5.0f,  height, -5.0f, -5.0f, height, -5.0f};
+        const std::array<uint16_t, 6> indices = {0, 1, 2, 0, 2, 3};
+        std::vector<uint8_t> buffer(sizeof(positions) + sizeof(indices));
+        std::memcpy(buffer.data(), positions.data(), sizeof(positions));
+        std::memcpy(buffer.data() + sizeof(positions), indices.data(), sizeof(indices));
+        return R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"name":"n","mesh":0}],)"
+               R"("meshes":[{"name":"tri","primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]}],)"
+               R"("materials":[{"name":"paint"}],)"
+               R"("accessors":[{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3",)" +
+               std::format(R"("min":[-5,{0},-5],"max":[5,{0},5]}},)", height) +
+               R"({"bufferView":1,"componentType":5123,"count":6,"type":"SCALAR"}],)"
+               R"("bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":48},)"
+               R"({"buffer":0,"byteOffset":48,"byteLength":12}],)"
+               R"("buffers":[{"byteLength":60,"uri":"data:application/octet-stream;base64,)" +
+               Base64(buffer) + R"("}]})";
+    }
+
+    void WriteFloor(LoaderFixture& fixture)
+    {
+        const std::filesystem::path assets = fixture.directory.GetPath() / "Assets";
+        WriteFile(assets / "floor.gltf", MakeFloorGltf());
+        WriteFile(assets / "floor.gltf.meta", MakeModelMeta(FLOOR_GUID));
+        fixture.registry.Scan(fixture.directory.GetPath());
+    }
+}
+
+TEST_CASE("scene asset loader: a mesh collider model is not read on the main thread")
+{
+    LoaderFixture fixture;
+    WriteFloor(fixture);
+    fixture.SetMaterials();
+    SDEngine::PhysicsMeshLibrary physics(fixture.registry, fixture.directory.GetPath());
+    physics.SetModels(fixture.models.get());
+    const AssetRef mesh = MakeRef(FLOOR_GUID, MESH_FILE_ID);
+    // 描画の部品が無く、Mesh Collider だけが指すモデル。
+    SDEngine::Scene::Scene scene;
+    const auto entity = scene.CreateEntity(SDEngine::Tests::TestGuid(301));
+    REQUIRE(entity.has_value());
+    entity->Add<SDEngine::Scene::MeshCollider>({.mesh = mesh});
+    const std::vector<AssetRef> references = SDEngine::Scene::CollectAssetReferences(scene);
+    REQUIRE(std::ranges::find(references, mesh) != references.end());
+
+    fixture.loader->Begin(references);
+    REQUIRE(fixture.loader->IsActive());
+    (void)fixture.RunUntil(1.0f);
+    fixture.loader->Commit();
+
+    const auto shape = physics.Find(mesh, false, ONE);
+    CHECK(shape != nullptr);
+    CHECK(physics.Find(mesh, true, ONE) != nullptr);
+    CHECK(physics.GetFileReadCount() == 0);
+    CHECK(fixture.models->GetFileReadCount() == 0);
+
+    // シーンを閉じて描画のモデルを捨てても、形は自分の写しから作れる。
+    REQUIRE(fixture.frames->BeginFrame().has_value());
+    CHECK(fixture.models->ReleaseUnused({}, *fixture.uploader) == 1);
+    REQUIRE(fixture.frames->EndFrame().has_value());
+    CHECK(physics.Find(mesh, false, SDEngine::Vector3{2.0f, 1.0f, 2.0f}) != nullptr);
+    CHECK(physics.GetFileReadCount() == 0);
+    fixture.CollectAll();
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("scene asset loader: a model drawn and used as a collider is read once")
+{
+    LoaderFixture fixture;
+    WriteFloor(fixture);
+    SDEngine::PhysicsMeshLibrary physics(fixture.registry, fixture.directory.GetPath());
+    physics.SetModels(fixture.models.get());
+    const AssetRef mesh = MakeRef(FLOOR_GUID, MESH_FILE_ID);
+
+    // 裏で読まない読み込み。描画が先に読んだモデルを、物理が読み直さない。
+    REQUIRE(fixture.models->FindMesh(mesh).has_value());
+    CHECK(physics.Find(mesh, false, ONE) != nullptr);
+    CHECK(fixture.models->GetFileReadCount() == 1);
+    CHECK(physics.GetFileReadCount() == 0);
+    CHECK(fixture.models->FindLoadedByPath(FLOOR_PATH) != nullptr);
+
+    // 描画が読んでいないモデルは、物理が自分で読む。
+    SDEngine::PhysicsMeshLibrary alone(fixture.registry, fixture.directory.GetPath());
+    CHECK(alone.Find(mesh, false, ONE) != nullptr);
+    CHECK(alone.GetFileReadCount() == 1);
+}
+
+namespace
+{
+    constexpr std::string_view SIGN_GUID = "f1000000000000000000000000000002";
+
+    // 形の高さ。形が無ければ、ありえない値。
+    [[nodiscard]] float HeightOf(const std::shared_ptr<const SDEngine::Physics::MeshShape>& shape)
+    {
+        return shape ? shape->GetBounds().max.y : -1000.0f;
+    }
+}
+
+TEST_CASE("scene asset loader: a file changed before the first collider lookup is read from the file")
+{
+    LoaderFixture fixture;
+    WriteFloor(fixture);
+    const std::filesystem::path assets = fixture.directory.GetPath() / "Assets";
+    // 変更の知らせが届いたことを知るための、物理がもう読んでいるモデル。
+    WriteFile(assets / "sign.gltf", MakeFloorGltf());
+    WriteFile(assets / "sign.gltf.meta", MakeModelMeta(SIGN_GUID));
+    fixture.registry.Scan(fixture.directory.GetPath());
+    SDEngine::PhysicsMeshLibrary physics(fixture.registry, fixture.directory.GetPath());
+    physics.SetModels(fixture.models.get());
+    REQUIRE(physics.StartWatching().has_value());
+    const AssetRef mesh = MakeRef(FLOOR_GUID, MESH_FILE_ID);
+    const AssetRef sign = MakeRef(SIGN_GUID, MESH_FILE_ID);
+    REQUIRE(physics.Find(sign, false, ONE) != nullptr);
+    REQUIRE(physics.GetFileReadCount() == 1);
+
+    // 描画が読んだあとで、物理がまだ引いていないモデルのファイルが変わる。
+    REQUIRE(fixture.models->FindMesh(mesh).has_value());
+    WriteFile(assets / "floor.gltf", MakeFloorGltf(2.0f));
+    WriteFile(assets / "sign.gltf", MakeFloorGltf(1.0f));
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    bool is_notified = false;
+    while (!is_notified && std::chrono::steady_clock::now() < deadline)
+    {
+        is_notified = physics.Update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    REQUIRE(is_notified);
+    REQUIRE(HeightOf(physics.Find(sign, false, ONE)) == doctest::Approx(1.0f));
+
+    // 描画のモデルの表は、変わる前の中身を持っている。物理は、今のファイルを読む。
+    REQUIRE(fixture.models->FindLoadedByPath(FLOOR_PATH) != nullptr);
+    CHECK(HeightOf(physics.Find(mesh, false, ONE)) == doctest::Approx(2.0f));
+    CHECK(physics.GetFileReadCount() == 3);
+}
+
+TEST_CASE("scene asset loader: a collider model that left the registry and came back is read from the file")
+{
+    LoaderFixture fixture;
+    WriteFloor(fixture);
+    const std::filesystem::path assets = fixture.directory.GetPath() / "Assets";
+    SDEngine::PhysicsMeshLibrary physics(fixture.registry, fixture.directory.GetPath());
+    physics.SetModels(fixture.models.get());
+    const AssetRef mesh = MakeRef(FLOOR_GUID, MESH_FILE_ID);
+    REQUIRE(fixture.models->FindMesh(mesh).has_value());
+    REQUIRE(HeightOf(physics.Find(mesh, false, ONE)) == doctest::Approx(0.0f));
+    REQUIRE(physics.GetFileReadCount() == 0);
+
+    std::filesystem::remove(assets / "floor.gltf.meta");
+    REQUIRE(fixture.registry.Rescan());
+    CHECK(physics.Update());
+    CHECK(physics.Find(mesh, false, ONE) == nullptr);
+
+    // 同じパスに、中身を替えて戻る。描画のモデルの表は、前の中身のまま。
+    WriteFile(assets / "floor.gltf", MakeFloorGltf(2.0f));
+    WriteFile(assets / "floor.gltf.meta", MakeModelMeta(FLOOR_GUID));
+    REQUIRE(fixture.registry.Rescan());
+    CHECK(physics.Update());
+    REQUIRE(fixture.models->FindLoadedByPath(FLOOR_PATH) != nullptr);
+    CHECK(HeightOf(physics.Find(mesh, false, ONE)) == doctest::Approx(2.0f));
+    CHECK(physics.GetFileReadCount() == 1);
 }

@@ -120,6 +120,10 @@ namespace SDEngine
         // 捨てた、読めなかったモデルは std::nullopt。読み込みはせず、警告も出さない。
         [[nodiscard]] std::optional<uint32_t> FindLoadedModel(const AssetRef& reference) const;
 
+        // path（project_root からの相対）の、中身のあるモデル。まだ読んでいない、捨てた、読めなかったパスは nullptr。
+        // 読み込みはせず、警告も出さない。返した物は、次にモデルを読むか捨てるまで使える。
+        [[nodiscard]] const LoadedModel* FindLoadedByPath(const std::string& path) const;
+
         // 番号はモデルの番号。載せていないモデルは meshes が空。
         [[nodiscard]] std::span<const RenderPipeline::GpuModel> GetGpuModels() const noexcept;
 
