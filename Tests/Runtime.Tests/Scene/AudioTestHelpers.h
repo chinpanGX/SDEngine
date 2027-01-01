@@ -16,6 +16,7 @@
 #include "Core/TaskScheduler.h"
 #include "Scene/Audio/AudioClipProvider.h"
 #include "Scene/Audio/AudioListener.h"
+#include "Scene/Audio/AudioMixerProvider.h"
 #include "Scene/Audio/AudioOutput.h"
 #include "Scene/Audio/AudioScene.h"
 #include "Scene/Audio/AudioSource.h"
@@ -104,7 +105,50 @@ namespace SDEngine::Tests
         std::vector<Entry> entries;
     };
 
-    // Audio の警告と情報のログを集める。
+    // 決まった中身を返す。Set のたびに、別のポインタになる。
+    class FakeAudioMixerProvider final : public Scene::IAudioMixerProvider
+    {
+      public:
+        void Set(const Guid& guid, std::shared_ptr<const Asset::AudioMixerDesc> desc)
+        {
+            for (Entry& entry : this->entries)
+            {
+                if (entry.guid == guid)
+                {
+                    entry.desc = std::move(desc);
+                    return;
+                }
+            }
+            this->entries.push_back(Entry{guid, std::move(desc)});
+        }
+
+        void Remove(const Guid& guid)
+        {
+            this->Set(guid, nullptr);
+        }
+
+        std::shared_ptr<const Asset::AudioMixerDesc> FindAudioMixer(const AssetRef& reference) override
+        {
+            for (const Entry& entry : this->entries)
+            {
+                if (entry.guid == reference.guid)
+                {
+                    return entry.desc;
+                }
+            }
+            return nullptr;
+        }
+
+      private:
+        struct Entry
+        {
+            Guid guid;
+            std::shared_ptr<const Asset::AudioMixerDesc> desc;
+        };
+        std::vector<Entry> entries;
+    };
+
+    // Audio の警告、情報、エラーのログを集める。
     class AudioLogCapture
     {
       public:
@@ -123,6 +167,10 @@ namespace SDEngine::Tests
                 {
                     this->infos.push_back(entry.message);
                 }
+                else if (entry.level == LogLevel::Error)
+                {
+                    this->errors.push_back(entry.message);
+                }
             });
         }
 
@@ -136,6 +184,7 @@ namespace SDEngine::Tests
 
         std::vector<std::string> warnings;
         std::vector<std::string> infos;
+        std::vector<std::string> errors;
 
       private:
         LogSinkHandle handle = 0;
@@ -185,11 +234,13 @@ namespace SDEngine::Tests
             this->runner->GetAudioOutput().SetCaptureEnabled(captures);
             this->provider.Set(DEFAULT_AUDIO_CLIP, Audio::MakeConstantClip(DEFAULT_AUDIO_VALUE, Audio::SAMPLE_RATE));
             Scene::SetAudioClipProvider(&this->provider);
+            Scene::SetAudioMixerProvider(&this->mixers);
         }
 
         ~AudioFixture()
         {
             Scene::SetAudioClipProvider(nullptr);
+            Scene::SetAudioMixerProvider(nullptr);
         }
 
         AudioFixture(const AudioFixture&) = delete;
@@ -248,6 +299,7 @@ namespace SDEngine::Tests
 
         TaskScheduler scheduler;
         FakeAudioClipProvider provider;
+        FakeAudioMixerProvider mixers;
         Scene::SceneHolder holder{std::make_unique<Scene::Scene>()};
         std::unique_ptr<Scene::SystemRunner> runner;
 

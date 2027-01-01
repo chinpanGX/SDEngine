@@ -103,6 +103,7 @@
     <ClCompile Include="VolumeProfileFiles.cpp" />
     <ClCompile Include="AnimationLibrary.cpp" />
     <ClCompile Include="AudioClipLibrary.cpp" />
+    <ClCompile Include="AudioMixerLibrary.cpp" />
     <ClCompile Include="PhysicsMaterialLibrary.cpp" />
     <ClCompile Include="PhysicsMeshLibrary.cpp" />
     <ClCompile Include="ModelFile.cpp" />
@@ -199,6 +200,7 @@
     <ClInclude Include="VolumeProfileFiles.h" />
     <ClInclude Include="AnimationLibrary.h" />
     <ClInclude Include="AudioClipLibrary.h" />
+    <ClInclude Include="AudioMixerLibrary.h" />
     <ClInclude Include="PhysicsMaterialLibrary.h" />
     <ClInclude Include="PhysicsMeshLibrary.h" />
     <ClInclude Include="ModelFile.h" />

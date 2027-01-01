@@ -53,6 +53,8 @@ namespace SDEngine::TestScenes
         Scene::SetUiContentProvider(&*this->ui_content);
         this->audio_clip_library.emplace(this->registry, this->project_root);
         Scene::SetAudioClipProvider(&*this->audio_clip_library);
+        this->audio_mixer_library.emplace(this->registry, this->project_root);
+        Scene::SetAudioMixerProvider(&*this->audio_mixer_library);
         this->animation_library.emplace(this->registry, this->project_root);
         Scene::SetAnimationProvider(&*this->animation_library);
         this->physics_materials.emplace(this->registry, this->project_root);

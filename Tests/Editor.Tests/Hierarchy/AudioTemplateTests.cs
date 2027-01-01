@@ -3,6 +3,8 @@ using Xunit;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Hierarchy;
+using SDEngine.Editor.Core.Inspector;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Scene;
 using SDEngine.Editor.Core.Selection;
@@ -120,5 +122,57 @@ public sealed class AudioTemplateTests
             Assert.Equal(source.Get(field)!.ToJsonString(), after.Get(field)!.ToJsonString());
         }
         Assert.False(loaded.Entities().Single().Components.Single(component => component.TypeName == "AudioListener").Get("enabled")!.GetValue<bool>());
+    }
+
+    // グループの一覧は .meta ではなく .mixer の中にある。Output の欄の選ぶ窓と名前の表示は、ここから引く。
+    [Fact]
+    public void OutputField_ListsGroups()
+    {
+        using var project = new AssetProject();
+        project.Write("Assets/Audio/Main.mixer", RepoFile.Read(Path.Combine("Tests", "Data", "AudioMixer", "editor_sample.mixer")));
+        project.Write("Assets/Audio/Broken.mixer", "not a mixer");
+        project.Database.Refresh();
+        var catalog = new AssetReferenceCatalog(project.Database, new PhysicalAssetFileSystem(project.Root));
+
+        var groups = catalog.Find("AudioMixerGroup");
+
+        Assert.Equal(5, groups.Count);
+        Assert.Equal(["Master", "A"], groups.Take(2).Select(group => group.Name));
+        Assert.Equal([24300002L, 24300010L], groups.Take(2).Select(group => group.Data.FileId));
+        Assert.All(groups, group => Assert.Equal("Assets/Audio/Main.mixer", group.Path));
+        Assert.True(project.Database.TryGetGuid("Assets/Audio/Main.mixer", out var guid));
+        Assert.Equal("A", catalog.FindName(new JsonObject { ["guid"] = guid.ToString(), ["fileID"] = 24300010L }));
+        Assert.Contains("mainObjectFileID: 24100000", project.Read("Assets/Audio/Main.mixer.meta"));
+    }
+
+    // グループは YAML のアセットの中にあるので、Unity と同じ type: 2 で書く。空のあいだは、今あるシーンの保存を変えない。
+    [Fact]
+    public void AudioSource_OutputRoundTrips()
+    {
+        const string mixerGuid = "c3d4e5f60718293a4b5c6d7e8f901234";
+        var id = EntityId.Parse("aa" + new string('b', 28) + "09");
+        var without = SceneYaml.Write(Scene(ComponentData.CreateDefault(Schema, "AudioSource")), Schema);
+        var source = ComponentData.CreateDefault(Schema, "AudioSource");
+        source.Set("output", new JsonObject { ["guid"] = mixerGuid, ["fileID"] = 24300010 });
+        var with = SceneYaml.Write(Scene(source), Schema);
+        var read = new SceneDocument();
+        read.ReplaceAll(SceneYaml.Read(with, Schema));
+
+        Assert.DoesNotContain("m_Output", without);
+        Assert.Contains($"  m_Output: {{fileID: 24300010, guid: {mixerGuid}, type: 2}}\n", with);
+        var output = read.Find(id)!.FindComponent("AudioSource")!.Get("output")!;
+        Assert.Equal(mixerGuid, output["guid"]!.GetValue<string>());
+        Assert.Equal(24300010, output["fileID"]!.GetValue<long>());
+        Assert.Equal(with, SceneYaml.Write(read, Schema));
+
+        SceneDocument Scene(ComponentData component)
+        {
+            var scene = new SceneDocument();
+            scene.ReplaceAll(
+            [
+                new EntityData(id, null, [SceneFiles.SceneFileFixtures.Info(Schema, "Speaker"), SceneFiles.SceneFileFixtures.Transform(Schema, 1), component]),
+            ]);
+            return scene;
+        }
     }
 }

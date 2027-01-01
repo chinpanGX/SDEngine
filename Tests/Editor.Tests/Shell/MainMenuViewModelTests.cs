@@ -26,7 +26,7 @@ public sealed class MainMenuViewModelTests
 
         var create = Assert.Single(assets.Children);
         Assert.Equal("Create", create.Header);
-        Assert.Equal(["Scene", "Volume Profile", "Material", "Script", "Input Manager", "Physics Manager", "Physics Material", "Animator Controller", "Project Settings", "Editor Build Settings"], create.Children.Select(item => item.Header));
+        Assert.Equal(["Scene", "Volume Profile", "Material", "Script", "Input Manager", "Physics Manager", "Physics Material", "Animator Controller", "Audio Mixer", "Project Settings", "Editor Build Settings"], create.Children.Select(item => item.Header));
         Assert.Equal(["Component", "System"], create.Children.Single(item => item.Header == "Script").Children.Select(item => item.Header));
     }
 
@@ -37,7 +37,7 @@ public sealed class MainMenuViewModelTests
 
         var create = Assert.Single(assets.Children);
         var leaves = create.Children.SelectMany(item => item.Children.Count == 0 ? [item] : item.Children).ToList();
-        Assert.Equal(11, leaves.Count);
+        Assert.Equal(12, leaves.Count);
         Assert.All(leaves, leaf =>
         {
             Assert.NotNull(leaf.Command);

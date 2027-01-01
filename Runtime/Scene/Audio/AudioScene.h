@@ -143,6 +143,8 @@ namespace SDEngine::Scene
             // 丸めの誤差で 1 フレーム遅れないように、double で減らす。
             double wait_seconds = 0.0;
             Audio::VoiceId voice;
+            // このフレームの、声を出す先のグループ。重ねた音も、同じ値を使う。0 なら、グループを通さない。
+            uint32_t group_id = 0;
             // このフレームの、距離と向きの値。重ねた音も、同じ値を使う。
             AudioSpatialState spatial;
             AudioVelocityTracker velocity;
@@ -158,7 +160,7 @@ namespace SDEngine::Scene
         // shot が nullptr なら、本体の音の値。
         [[nodiscard]] Audio::VoiceParameters MakeParameters(const AudioSource& source, uint32_t channel_count,
                                                             uint32_t sample_rate, bool has_listener, const Shot* shot,
-                                                            const AudioSpatialState& spatial) const;
+                                                            const AudioSpatialState& spatial, uint32_t group_id) const;
         void DestroyVoice(Audio::VoiceId& voice);
         void StopBody(Row& row);
         void StopRow(Row& row);

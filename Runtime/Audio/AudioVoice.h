@@ -13,6 +13,8 @@ namespace SDEngine::Audio
     inline constexpr uint32_t MAX_MIXED_VOICES = 32;
     // 管理する声の上限。終わった声も、消すまで数える。
     inline constexpr uint32_t MAX_VOICES = 512;
+    // 同時に使うグループの上限。全部の Audio Mixer のグループを合わせた数。
+    inline constexpr uint32_t MAX_MIXER_GROUPS = 128;
 
     // 鳴っている音 1 つを指す値。generation が 0 のものは、どの声も指さない。
     struct VoiceId
@@ -41,6 +43,20 @@ namespace SDEngine::Audio
         bool is_looping = false;
         // 小さいほど、声が上限を超えたときに残る。
         int32_t priority = 128;
+        // 0 なら、グループを通さない。
+        uint32_t group_id = 0;
+    };
+
+    // 声をまとめて調整するグループ 1 つ。
+    struct MixerGroupDesc
+    {
+        // 0 は使わない。中身を読み直しても、同じグループには同じ番号を使う。
+        uint32_t id = 0;
+        // 並びの添字。出力へ出すものは -1。親は、いつも子より前に並べる。
+        int32_t parent = -1;
+        float gain = 1.0f;
+        // このグループへ直に出した声を通すか。子の音には効かない。
+        bool passes_voices = true;
     };
 
     struct VoiceDesc

@@ -67,6 +67,13 @@ namespace SDEngine::Asset
             return this->changed_animator_controllers;
         }
 
+        // 直近の Update で変わった Audio Mixer（.mixer）の GUID。入る条件と有効な期間は GetChangedFonts と同じ。
+        // ファイルは開かない。読み直しは AudioMixerLibrary が行う。
+        [[nodiscard]] std::span<const AssetGuid> GetChangedAudioMixers() const noexcept
+        {
+            return this->changed_audio_mixers;
+        }
+
         // 直近の Update で変わった音（.wav、.ogg、.mp3、.flac）の GUID。次の Update まで有効。
         // 入る条件は、フォントと同じ。音のファイルは開かない。読み直しは、受け取った側が行う。
         [[nodiscard]] std::span<const AssetGuid> GetChangedAudioClips() const noexcept
@@ -101,6 +108,7 @@ namespace SDEngine::Asset
         std::vector<AssetGuid> changed_fonts;
         std::vector<AssetGuid> changed_animator_controllers;
         std::vector<AssetGuid> changed_audio_clips;
+        std::vector<AssetGuid> changed_audio_mixers;
         uint32_t skipped_count = 0;
     };
 }

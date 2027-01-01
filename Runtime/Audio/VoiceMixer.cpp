@@ -33,8 +33,9 @@ namespace SDEngine::Audio
         }
     }
 
-    void VoiceMixer::Mix(const VoiceSlotStates& states, std::span<float> interleaved) noexcept
+    void VoiceMixer::Mix(const MixState& state, std::span<float> interleaved) noexcept
     {
+        const std::span<const MixerGroupDesc> groups(state.groups.data(), state.group_count);
         std::ranges::fill(interleaved, 0.0f);
         const uint64_t frame_count = static_cast<uint64_t>(interleaved.size()) / OUTPUT_CHANNEL_COUNT;
         // 長く頼まれても、区切りに分ける。少しずつ読む声が、区切りごとに残りを調べられるようにする。
@@ -42,10 +43,12 @@ namespace SDEngine::Audio
         {
             const uint64_t segment_frames = std::min<uint64_t>(MIX_SEGMENT_FRAMES, frame_count - offset);
             float* const output = interleaved.data() + offset * OUTPUT_CHANNEL_COUNT;
+            this->graph.BeginSegment(groups, static_cast<uint32_t>(segment_frames));
             for (uint32_t slot = 0; slot < MAX_VOICE_SLOTS; ++slot)
             {
-                this->ProcessSlot(slot, states[slot], output, segment_frames);
+                this->ProcessSlot(slot, state.slots[slot], output, segment_frames);
             }
+            this->graph.MixInto(std::span<float>(output, segment_frames * OUTPUT_CHANNEL_COUNT));
         }
         for (float& value : interleaved)
         {
@@ -53,12 +56,26 @@ namespace SDEngine::Audio
         }
     }
 
-    void VoiceMixer::Advance(const VoiceSlotStates& states, uint64_t frame_count) noexcept
+    void VoiceMixer::Advance(const MixState& state, uint64_t frame_count) noexcept
     {
+        this->graph.SnapGains(std::span<const MixerGroupDesc>(state.groups.data(), state.group_count));
         for (uint32_t slot = 0; slot < MAX_VOICE_SLOTS; ++slot)
         {
-            this->ProcessSlot(slot, states[slot], nullptr, frame_count);
+            this->ProcessSlot(slot, state.slots[slot], nullptr, frame_count);
         }
+    }
+
+    void VoiceMixer::SilenceSlot(SlotRuntime& voice) noexcept
+    {
+        voice.left_gain = 0.0f;
+        voice.right_gain = 0.0f;
+        voice.left_to_right_gain = 0.0f;
+        voice.right_to_left_gain = 0.0f;
+        voice.left_target = 0.0f;
+        voice.right_target = 0.0f;
+        voice.left_to_right_target = 0.0f;
+        voice.right_to_left_target = 0.0f;
+        voice.ramp_frames_left = 0;
     }
 
     double VoiceMixer::GetPosition(uint32_t slot) const noexcept
@@ -111,7 +128,8 @@ namespace SDEngine::Audio
         {
             voice = SlotRuntime{.generation = state.generation,
                                 .finished_generation = voice.finished_generation,
-                                .position = state.start_position};
+                                .position = state.start_position,
+                                .group_id = state.group_id};
             if (voice.position >= static_cast<double>(state.frame_count))
             {
                 if (state.step < 0.0)
@@ -125,6 +143,35 @@ namespace SDEngine::Audio
             }
         }
 
+        // グループの付け替えは、区切りの初めにだけ見る。鳴っている声は、前のグループのまま消してから替える。
+        bool is_leaving_group = false;
+        if (state.group_id != voice.group_id)
+        {
+            const bool is_previous_missing = voice.group_id != 0 && this->graph.FindInput(voice.group_id) == nullptr;
+            const bool is_silent = voice.ramp_frames_left == 0 && voice.left_gain == 0.0f && voice.right_gain == 0.0f &&
+                                   voice.left_to_right_gain == 0.0f && voice.right_to_left_gain == 0.0f;
+            if (output == nullptr || is_previous_missing || is_silent)
+            {
+                // 前のグループが無ければ、前の音は出せない。0 から上げ直す。
+                if (output != nullptr && is_previous_missing)
+                {
+                    SilenceSlot(voice);
+                }
+                voice.group_id = state.group_id;
+            }
+            else
+            {
+                is_leaving_group = true;
+            }
+        }
+        float* const destination = voice.group_id == 0 ? output : this->graph.FindInput(voice.group_id);
+        // 並びに無いグループの声（消えかけの声）は、出力へ直に出さない。グループを通さない大きい音になるため。
+        const bool is_orphaned = voice.group_id != 0 && destination == nullptr;
+        if (is_orphaned)
+        {
+            SilenceSlot(voice);
+        }
+
         AudioStream* const stream = state.stream;
         // 波形も入れ物も無い枠は、鳴らすものが無い。終わりの位置から始めた、くり返さない声がこうなる。
         bool is_finished = (state.samples == nullptr && stream == nullptr) || WrapSlotPosition(voice, state);
@@ -132,10 +179,11 @@ namespace SDEngine::Audio
         // 読み終えた波形が足りない声は、一時停止と同じ形で、滑らかに消して待つ。ここでは読まない。
         const bool is_starved =
             stream != nullptr && output != nullptr && !is_finished && !HasBufferedFrames(voice, state, frame_count);
-        const float left_target = is_starved ? 0.0f : state.left_target;
-        const float right_target = is_starved ? 0.0f : state.right_target;
-        const float left_to_right_target = is_starved ? 0.0f : state.left_to_right_target;
-        const float right_to_left_target = is_starved ? 0.0f : state.right_to_left_target;
+        const bool is_faded = is_starved || is_leaving_group || is_orphaned;
+        const float left_target = is_faded ? 0.0f : state.left_target;
+        const float right_target = is_faded ? 0.0f : state.right_target;
+        const float left_to_right_target = is_faded ? 0.0f : state.left_to_right_target;
+        const float right_to_left_target = is_faded ? 0.0f : state.right_to_left_target;
         const bool is_audible = state.left_target != 0.0f || state.right_target != 0.0f ||
                                 state.left_to_right_target != 0.0f || state.right_to_left_target != 0.0f;
         // 聞こえない声（選ばれなかった声）は、足りなくても位置を進める。
@@ -226,8 +274,8 @@ namespace SDEngine::Audio
                 left = samples[index * 2] + (samples[next * 2] - samples[index * 2]) * fraction;
                 right = samples[index * 2 + 1] + (samples[next * 2 + 1] - samples[index * 2 + 1]) * fraction;
             }
-            output[frame * 2] += left * voice.left_gain + right * voice.right_to_left_gain;
-            output[frame * 2 + 1] += right * voice.right_gain + left * voice.left_to_right_gain;
+            destination[frame * 2] += left * voice.left_gain + right * voice.right_to_left_gain;
+            destination[frame * 2 + 1] += right * voice.right_gain + left * voice.left_to_right_gain;
 
             if (voice.ramp_frames_left != 0)
             {
@@ -267,15 +315,7 @@ namespace SDEngine::Audio
             // 読み足しが済むまで 0 を出し、そのあと滑らかに上げる。
             if (output == nullptr && !HasBufferedFrames(voice, state, MIX_SEGMENT_FRAMES))
             {
-                voice.left_gain = 0.0f;
-                voice.right_gain = 0.0f;
-                voice.left_to_right_gain = 0.0f;
-                voice.right_to_left_gain = 0.0f;
-                voice.left_target = 0.0f;
-                voice.right_target = 0.0f;
-                voice.left_to_right_target = 0.0f;
-                voice.right_to_left_target = 0.0f;
-                voice.ramp_frames_left = 0;
+                SilenceSlot(voice);
             }
             stream->SetReadFrame(voice.lap_start + static_cast<uint64_t>(voice.position));
         }

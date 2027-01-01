@@ -1,0 +1,64 @@
+using SDEngine.Editor.Core.Data;
+
+namespace SDEngine.Editor.Core.Assets;
+
+/// <summary>Audio Mixer のグループ 1 つ。Mute、Solo、Bypass は、Snapshot ではなくグループが持つ。</summary>
+public sealed record AudioMixerGroupData
+{
+    public required long FileId { get; init; }
+
+    public string Name { get; init; } = string.Empty;
+
+    /// <summary>親の fileID。Master は null。</summary>
+    public long? Parent { get; init; }
+
+    public bool IsMuted { get; init; }
+
+    public bool IsSolo { get; init; }
+
+    public bool IsBypassed { get; init; }
+
+    /// <summary><c>m_Volume</c> の GUID。Snapshot と名前を付けた音量の、ファイルの中の鍵。</summary>
+    public required string VolumeGuid { get; init; }
+}
+
+/// <summary>Audio Mixer の Snapshot 1 つ。グループごとの音量を持つ。</summary>
+public sealed record AudioMixerSnapshotData
+{
+    public required long FileId { get; init; }
+
+    public string Name { get; init; } = string.Empty;
+
+    /// <summary>グループの fileID ごとの音量（dB）。-80〜20 に収めてある。無い鍵は 0 dB。</summary>
+    public IReadOnlyDictionary<long, float> Volumes { get; init; } = new Dictionary<long, float>();
+}
+
+/// <summary>スクリプトから名前で変えられる値。</summary>
+public sealed record AudioMixerExposedParameter
+{
+    public string Name { get; init; } = string.Empty;
+
+    /// <summary>グループの fileID。どのグループの音量でもないものは null。</summary>
+    public long? Group { get; init; }
+
+    /// <summary>読んだ要素の木。新しく作った値では null。</summary>
+    internal YamlNode? Source { get; init; }
+}
+
+/// <summary>Audio Mixer（<c>.mixer</c>）の値。不変で、編集は値ごと入れ替える。</summary>
+public sealed record AudioMixerData
+{
+    /// <summary>0 番は Master。親は、いつも子より前。並びは C++ の groups と同じ。</summary>
+    public IReadOnlyList<AudioMixerGroupData> Groups { get; init; } = [];
+
+    /// <summary>1 つ以上。</summary>
+    public IReadOnlyList<AudioMixerSnapshotData> Snapshots { get; init; } = [];
+
+    /// <summary><c>m_StartSnapshot</c> の fileID。無い Snapshot を指す番号も、そのまま持つ。</summary>
+    public long StartSnapshot { get; init; }
+
+    /// <summary><c>m_TargetSnapshot</c> の fileID。エディタで選んでいる Snapshot。決まりは StartSnapshot と同じ。</summary>
+    public long TargetSnapshot { get; init; }
+
+    public IReadOnlyList<AudioMixerExposedParameter> ExposedParameters { get; init; } = [];
+}

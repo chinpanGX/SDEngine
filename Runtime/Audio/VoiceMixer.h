@@ -6,6 +6,7 @@
 #include <span>
 
 #include "Audio/AudioVoice.h"
+#include "Audio/MixerGraph.h"
 
 namespace SDEngine::Audio
 {
@@ -14,10 +15,6 @@ namespace SDEngine::Audio
     // 枠は、途切れない 1 続きの再生。管理する声と、消えかけの声の分を持つ。
     // シーンの切り替えで全部の声を入れ替えても、足りる数にする。
     inline constexpr uint32_t MAX_VOICE_SLOTS = MAX_VOICES * 2;
-    // 大きさを変える長さ（5 ms）。短いと音が割れ、長いと打つ音の出だしが鈍る。
-    inline constexpr uint32_t GAIN_RAMP_FRAMES = 240;
-    // 混ぜる区切り（10 ms）。少しずつ読む声は、区切りごとに、読み終えた波形が足りるかを調べる。
-    inline constexpr uint32_t MIX_SEGMENT_FRAMES = 480;
 
     // メインスレッドが、枠 1 つについて音のスレッドに渡す値。
     // generation、samples、stream、frame_count、channel_count、start_position は、同じ generation のあいだ変えない。
@@ -46,9 +43,19 @@ namespace SDEngine::Audio
         bool is_paused = false;
         // 大きさが 0 になったら、枠を使い終える。
         bool is_releasing = false;
+        // 声を足すグループ。0 なら、出力へ直に足す。同じ generation のあいだも変えてよい。
+        uint32_t group_id = 0;
     };
 
     using VoiceSlotStates = std::array<VoiceSlotState, MAX_VOICE_SLOTS>;
+
+    // メインスレッドが、音のスレッドにまるごと渡す値。声とグループの値を、同じフレームのものにする。
+    struct MixState
+    {
+        VoiceSlotStates slots{};
+        std::array<MixerGroupDesc, MAX_MIXER_GROUPS> groups{};
+        uint32_t group_count = 0;
+    };
 
     // 枠を混ぜる処理。音のスレッドが持つ値は、ここだけに置く。
     // Mix と Advance は、同時に 1 つのスレッドだけが呼ぶ。確保、ログ、待ちをしない。
@@ -57,10 +64,10 @@ namespace SDEngine::Audio
     {
       public:
         // interleaved を、混ぜた波形で上書きする。合計は -1〜1 に切る。
-        void Mix(const VoiceSlotStates& states, std::span<float> interleaved) noexcept;
+        void Mix(const MixState& state, std::span<float> interleaved) noexcept;
 
         // 音を出さずに、位置だけを進める。大きさは、すぐに目標の値にする。
-        void Advance(const VoiceSlotStates& states, uint64_t frame_count) noexcept;
+        void Advance(const MixState& state, uint64_t frame_count) noexcept;
 
         // 波形のフレームで数えた、枠の位置。
         [[nodiscard]] double GetPosition(uint32_t slot) const noexcept;
@@ -96,6 +103,8 @@ namespace SDEngine::Audio
             float left_to_right_gain_step = 0.0f;
             float right_to_left_gain_step = 0.0f;
             uint32_t ramp_frames_left = 0;
+            // 今、声を足しているグループ。渡された番号と違うあいだは、前のグループのまま消している。
+            uint32_t group_id = 0;
         };
 
         struct SlotShared
@@ -117,6 +126,10 @@ namespace SDEngine::Audio
         // output が nullptr なら、音を出さない。
         void ProcessSlot(uint32_t slot, const VoiceSlotState& state, float* output, uint64_t frame_count) noexcept;
 
+        // すぐに大きさを 0 にする。
+        static void SilenceSlot(SlotRuntime& voice) noexcept;
+
+        MixerGraph graph;
         std::array<SlotRuntime, MAX_VOICE_SLOTS> runtime{};
         std::array<SlotShared, MAX_VOICE_SLOTS> shared{};
     };

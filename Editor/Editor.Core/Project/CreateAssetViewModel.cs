@@ -44,6 +44,7 @@ public sealed class CreateAssetViewModel
         new(AssetKind.PhysicsManager, "Physics Manager"),
         new(AssetKind.PhysicsMaterial, "Physics Material"),
         new(AssetKind.AnimatorController, "Animator Controller"),
+        new(AssetKind.AudioMixer, "Audio Mixer"),
         new(AssetKind.ProjectSettings, "Project Settings"),
         new(AssetKind.EditorBuildSettings, "Editor Build Settings"),
     ];

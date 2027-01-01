@@ -9,6 +9,7 @@
 #include "Common/TestGuid.h"
 #include "Core/Reflection/TypeRegistry.h"
 #include "Scene/Animator.h"
+#include "Scene/Audio/AudioSource.h"
 #include "Scene/Component.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/Entity.h"
@@ -73,6 +74,31 @@ TEST_CASE("a component round-trips through YAML with m_ names and Unity's value 
     CHECK(entity->Get<TestLamp>().intensity == 0.1f);
     CHECK(entity->Get<TestLamp>().count == 7);
     CHECK(entity->Get<TestLamp>().spot_angle == 30.0f);
+}
+
+// グループは .mixer（YAML のアセット）の中にあるので、Unity と同じ type: 2 で書く
+TEST_CASE("the output of an audio source is written as a yaml asset and only when it is set")
+{
+    SDEngine::Scene::Scene scene;
+    auto entity = scene.CreateEntity(TestGuid(1));
+    REQUIRE(entity.has_value());
+    entity->Add(SDEngine::Scene::AudioSource{});
+    const auto& ops = Ops("AudioSource");
+
+    const auto without = WriteComponentYaml(Info("AudioSource"), ops.ToJson(*entity));
+    REQUIRE(without.has_value());
+    CHECK(!without->contains("m_Output"));
+
+    entity->Get<SDEngine::Scene::AudioSource>().output = {TestGuid(3), 24300002};
+    const auto with = WriteComponentYaml(Info("AudioSource"), ops.ToJson(*entity));
+    REQUIRE(with.has_value());
+    CHECK(with->contains("m_Output: {fileID: 24300002, guid: " + TestGuid(3).ToString() + ", type: 2}\n"));
+
+    ops.Remove(*entity);
+    const auto read = ReadComponentYaml(Info("AudioSource"), *with);
+    REQUIRE(read.has_value());
+    REQUIRE(ops.AddFromJson(*entity, *read).has_value());
+    CHECK(entity->Read<SDEngine::Scene::AudioSource>().output == SDEngine::AssetRef{TestGuid(3), 24300002});
 }
 
 // あとから足した項目で、今あるシーンの保存を変えない

@@ -23,6 +23,8 @@ namespace SDEngine::Scene
     {
         bool enabled = true;
         AssetRef audio_clip;
+        // 音を出す先の、Audio Mixer のグループ。空なら、グループを通さずに鳴る。
+        AssetRef output;
         bool mute = false;
         // 再生を始めたとき、エンティティができたとき、無効から有効に戻したときに、初めから鳴らす。
         bool play_on_awake = true;

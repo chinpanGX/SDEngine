@@ -292,6 +292,10 @@ namespace SDEngine::App
             {
                 context.scene.audio_clip_library->Update(graphics.texture_reloader->GetChangedAudioClips());
             }
+            if (context.scene.audio_mixer_library)
+            {
+                context.scene.audio_mixer_library->Update(graphics.texture_reloader->GetChangedAudioMixers());
+            }
         }
         else if (context.scene.audio_clip_library)
         {

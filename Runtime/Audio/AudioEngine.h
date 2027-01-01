@@ -67,6 +67,11 @@ namespace SDEngine::Audio
         // 終わった声も数える。
         [[nodiscard]] uint32_t GetVoiceCount() const noexcept;
 
+        // グループの並びを入れ替える。次の Update から使う。声は、VoiceParameters::group_id の番号のグループへ出る。
+        // MAX_MIXER_GROUPS を超える数、0 の id、id の重なり、子より後ろの親、有限でないか負の gain は、
+        // 呼ぶ側のバグとして Check で止める。
+        void SetMixerGroups(std::span<const MixerGroupDesc> groups);
+
         // フレームに 1 回呼ぶ。変わった値を、音のスレッドに渡す。
         // 装置を開いていないときと、装置が止まったとみなしているあいだは、elapsed_seconds
         // だけ、音を出さずに位置を進める。
@@ -131,9 +136,9 @@ namespace SDEngine::Audio
         uint64_t next_creation_order = 0;
         bool has_warned_voice_limit = false;
 
-        // メインスレッドが持つ、枠のいちばん新しい値。Update が、まるごと音のスレッドに渡す。
-        std::unique_ptr<VoiceSlotStates> slot_states;
-        std::unique_ptr<TripleBuffer<VoiceSlotStates>> published_states;
+        // メインスレッドが持つ、枠とグループのいちばん新しい値。Update が、まるごと音のスレッドに渡す。
+        std::unique_ptr<MixState> mix_state;
+        std::unique_ptr<TripleBuffer<MixState>> published_states;
         std::unique_ptr<VoiceMixer> mixer;
         // 混ぜる処理と published_states の読み手を使うのは、同時に 1
         // つのスレッドだけ。取れたほうが使い、どちらも待たない。

@@ -66,7 +66,7 @@ namespace SDEngine::Scene
 
     Audio::VoiceParameters AudioScene::MakeParameters(const AudioSource& source, uint32_t channel_count,
                                                       uint32_t sample_rate, bool has_listener, const Shot* shot,
-                                                      const AudioSpatialState& spatial) const
+                                                      const AudioSpatialState& spatial, uint32_t group_id) const
     {
         const AudioVoiceGains gains = ComputeVoiceGains(source, channel_count, spatial);
         const double volume = static_cast<double>(ClampOrDefault(source.volume, MIN_VOLUME, MAX_VOLUME, 1.0f)) *
@@ -85,6 +85,7 @@ namespace SDEngine::Scene
         parameters.right_to_left_gain = gains.right_to_left;
         parameters.is_looping = shot == nullptr && source.loop;
         parameters.priority = std::clamp(source.priority, MIN_PRIORITY, MAX_PRIORITY);
+        parameters.group_id = group_id;
         return parameters;
     }
 
@@ -169,6 +170,7 @@ namespace SDEngine::Scene
             return;
         }
         const AudioSource& source = entity.Read<AudioSource>();
+        row.group_id = output.GetMixers().FindGroupId(source.output);
         // 位置を見ない音でも、速さは更新する。Spatial Blend を 0 から上げたフレームに、古い位置との差を使わないため。
         const Vector3 position = GetAudioSourcePosition(target, entity);
         UpdateSourceVelocity(target, entity, position, time.delta_seconds, row.velocity);
@@ -217,8 +219,9 @@ namespace SDEngine::Scene
         }
         if (row.voice.IsValid())
         {
-            this->engine->SetVoiceParameters(row.voice, this->MakeParameters(source, row.channel_count, row.sample_rate,
-                                                                             has_listener, nullptr, row.spatial));
+            this->engine->SetVoiceParameters(row.voice,
+                                             this->MakeParameters(source, row.channel_count, row.sample_rate,
+                                                                  has_listener, nullptr, row.spatial, row.group_id));
             this->engine->SetVoicePaused(row.voice, row.state == RowState::Paused || this->is_globally_paused);
         }
         this->SynchronizeShots(row, source, has_listener);
@@ -244,7 +247,7 @@ namespace SDEngine::Scene
                     shot.sample_rate = lookup.clip->GetSampleRate();
                     Audio::VoiceDesc desc;
                     desc.parameters = this->MakeParameters(source, shot.channel_count, shot.sample_rate, has_listener,
-                                                           &shot, row.spatial);
+                                                           &shot, row.spatial, row.group_id);
                     desc.is_paused = is_paused;
                     desc.clip = std::move(lookup.clip);
                     if (const auto voice = this->engine->CreateVoice(desc); voice.has_value())
@@ -260,9 +263,9 @@ namespace SDEngine::Scene
                     continue;
                 }
             }
-            this->engine->SetVoiceParameters(
-                shot.voice,
-                this->MakeParameters(source, shot.channel_count, shot.sample_rate, has_listener, &shot, row.spatial));
+            this->engine->SetVoiceParameters(shot.voice,
+                                             this->MakeParameters(source, shot.channel_count, shot.sample_rate,
+                                                                  has_listener, &shot, row.spatial, row.group_id));
             this->engine->SetVoicePaused(shot.voice, is_paused);
             ++index;
         }
@@ -275,8 +278,8 @@ namespace SDEngine::Scene
         row.sample_rate = clip->GetSampleRate();
         row.length_seconds = clip->GetLengthSeconds();
         Audio::VoiceDesc desc;
-        desc.parameters =
-            this->MakeParameters(source, row.channel_count, row.sample_rate, has_listener, nullptr, row.spatial);
+        desc.parameters = this->MakeParameters(source, row.channel_count, row.sample_rate, has_listener, nullptr,
+                                               row.spatial, row.group_id);
         desc.is_paused = row.state == RowState::Paused || this->is_globally_paused;
         if (static_cast<double>(row.start_seconds) >= row.length_seconds && row.start_seconds > 0.0f)
         {
