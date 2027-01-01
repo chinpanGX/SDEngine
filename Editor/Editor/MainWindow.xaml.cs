@@ -154,12 +154,7 @@ public partial class MainWindow : Window
         saveService.Failed += ReportSceneError;
         _sceneFiles.Failed += ReportSceneError;
         _sceneFiles.SceneReplaced += (_, _) => _sync.Session.RequestFullResync(SyncReason.SceneOpen);
-        // Prefab Mode: 開いている間は、シーンを退避して、同じドキュメントに Prefab の中身を入れる。開閉のたびに、ランタイムへ全体を送り直す。
-        var prefabStage = assets.Database is null ? null : new PrefabStage(Scene, UndoStack, Selection, assets.Database, schema, WriteWarning);
-        if (prefabStage is not null)
-        {
-            prefabStage.Changed += () => _sync.Session.RequestFullResync(SyncReason.SceneOpen);
-        }
+        var prefabStage = CreatePrefabStage(assets, schema);
         _sceneFiles.PrefabStage = _createMenu.PrefabStage = _inspector.PrefabStage = sceneView.PrefabStage = prefabStage;
         _title = new WindowTitleViewModel(Scene, DirtyAssets);
         // Hierarchy:シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
@@ -236,6 +231,17 @@ public partial class MainWindow : Window
         SetBinding(TitleProperty, new Binding(nameof(WindowTitleViewModel.Title)) { Source = _title });
         BindShortcuts(_shortcuts);
         BindFileMenuGestures(viewModel.Menu);
+    }
+
+    // Prefab Mode: 開いている間は、シーンを退避して、同じドキュメントに Prefab の中身を入れる。開閉のたびに、ランタイムへ全体を送り直す。
+    private PrefabStage? CreatePrefabStage(AssetServices assets, SchemaDocument schema)
+    {
+        var prefabStage = assets.Database is null ? null : new PrefabStage(Scene, UndoStack, Selection, assets.Database, schema, WriteWarning);
+        if (prefabStage is not null)
+        {
+            prefabStage.Changed += () => _sync.Session.RequestFullResync(SyncReason.SceneOpen);
+        }
+        return prefabStage;
     }
 
     /// <summary>シーンを開く。開けないときは、Console と画面に理由を出し、今のシーンのまま続ける。</summary>

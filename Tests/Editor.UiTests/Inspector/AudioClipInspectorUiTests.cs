@@ -4,8 +4,8 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// 音のアセットの Inspector で試し聞きができる（L2）。本物の Editor.exe が、実際の Runtime.exe（--null-render）につなぐ。
-// --null-render は音の装置を開かないので、テストのあいだ音は出ない。
+// 音のアセットの Inspector で試し聞きができる（L2）。本物の Editor.exe が、実際の Runtime.exe につなぐ。
+// --null-render も --test-mode も音の装置を開かないので、テストのあいだ音は出ない。
 public class AudioClipInspectorUiTests
 {
     private const int SampleRate = 48000;
@@ -18,13 +18,24 @@ public class AudioClipInspectorUiTests
     [DesktopFact]
     public void PreviewButton_ShowsStop_ThenReturnsWhenTheClipEnds()
     {
+        PreviewShowsStopThenReturnsWhenTheClipEnds("--runtime-arg", "--null-render");
+    }
+
+    [GpuDesktopFact]
+    public void PreviewButton_WorksOnTheGpuRuntime()
+    {
+        PreviewShowsStopThenReturnsWhenTheClipEnds("--runtime-arg", "--debug-layer", "--runtime-arg", "--test-mode");
+    }
+
+    private static void PreviewShowsStopThenReturnsWhenTheClipEnds(params string[] arguments)
+    {
         using var folder = TempFolder.Create();
         var project = Path.Combine(folder.Path, "project");
         var wav = Path.Combine(project, "Assets", "Audio", "tone.wav");
         Directory.CreateDirectory(Path.GetDirectoryName(wav)!);
         WriteWav(wav);
 
-        using var app = EditorApp.LaunchProject(Path.Combine(folder.Path, "settings"), project, "--runtime-arg", "--null-render");
+        using var app = EditorApp.LaunchProject(Path.Combine(folder.Path, "settings"), project, arguments);
         var tree = app.WaitForElementAnywhere("Project_Tree", s_wait);
         Assert.NotNull(tree);
         AutomationElement? audio = null;

@@ -162,7 +162,8 @@ public sealed class AnimatorParameterRowViewModel : ObservableObject
             var kind = value?.GetValueKind() ?? JsonValueKind.Null;
             if (hasValue && IsNumber && kind == JsonValueKind.Number)
             {
-                number = value!.GetValue<double>();
+                // GetValue は、int から作った値を double で読めない。
+                number = value.Deserialize<double>();
             }
             else if (hasValue && data.Type == AnimatorParameterType.Float && kind == JsonValueKind.Null)
             {

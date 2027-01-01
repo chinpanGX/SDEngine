@@ -1,13 +1,18 @@
 using System.IO;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Animator;
 using SDEngine.Editor.Core.Animator;
 using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Playback;
+using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
@@ -17,6 +22,7 @@ using SDEngine.Editor.Themes;
 using SDEngine.Editor.UiTests;
 using SDEngine.Editor.Windows.Tests.Theme;
 using Xunit;
+using Path = System.IO.Path;
 
 namespace SDEngine.Editor.Windows.Tests.Animator;
 
@@ -328,6 +334,113 @@ public sealed class AnimatorPanelTests
         AssertUnchanged();
     });
 
+    [Fact]
+    public void Highlight_IsDrawnBesideTheSelection() => StaTest.Run(() =>
+    {
+        using var host = new Host();
+        var idle = host.Item(host.Node(Idle));
+        var walk = host.Item(host.Node(Walk));
+        var playing = host.Play();
+        host.Model.SelectedNode = host.Node(Idle);
+        host.Receive(playing with
+        {
+            CurrentState = Idle,
+            CurrentProgress = 0.25f,
+            NextState = Walk,
+            NextProgress = 0.5f,
+            Transition = 201,
+            Weight = 0.5f,
+        });
+
+        var highlight = Part<Border>(idle, "Highlight");
+        Assert.Equal(Visibility.Visible, highlight.Visibility);
+        Assert.Equal(new Thickness(3), highlight.BorderThickness);
+        Assert.Same(host.Window.FindResource("AnimatorActiveBrush"), highlight.BorderBrush);
+        var box = Part<Border>(idle, "Box");
+        Assert.Equal(new Thickness(2), box.BorderThickness);
+        Assert.Same(host.Window.FindResource("TextColorBrush"), box.BorderBrush);
+        // 強調の枠は、選択の枠の外側に出る。
+        Assert.Equal(new Point(-3, -3), highlight.TranslatePoint(new Point(0, 0), box));
+        Assert.Equal(new Size(box.ActualWidth + 6, box.ActualHeight + 6), highlight.RenderSize);
+        var bar = Part<Rectangle>(idle, "ProgressBar");
+        Assert.Equal(Visibility.Visible, bar.Visibility);
+        Assert.Equal((50, 4), (bar.ActualWidth, bar.ActualHeight));
+
+        var next = Part<Border>(walk, "Highlight");
+        Assert.Equal(Visibility.Visible, next.Visibility);
+        Assert.Same(host.Window.FindResource("AnimatorNextBrush"), next.BorderBrush);
+
+        host.Stop();
+        foreach (var item in new[] { idle, walk })
+        {
+            Assert.Equal(Visibility.Collapsed, Part<Border>(item, "Highlight").Visibility);
+            Assert.Equal(Visibility.Collapsed, Part<Rectangle>(item, "ProgressBar").Visibility);
+        }
+    });
+
+    [Fact]
+    public void TypingWhilePlaying_SendsTheTypedValue() => StaTest.Run(() =>
+    {
+        using var host = new Host();
+        var addButton = FindVisual<Button>(host.Window, button => button.Name == "AddParameterButton");
+        Assert.True(addButton.IsEnabled);
+        var playing = host.Play();
+
+        void ReceiveSpeed(JsonNode? value)
+        {
+            host.Receive(playing with
+            {
+                CurrentState = Idle,
+                Parameters = [new AnimatorParameterEntry { Name = "Speed", Value = value }],
+            });
+        }
+
+        void Type(TextBox target, string text)
+        {
+            target.SelectAll();
+            TextCompositionManager.StartComposition(new TextComposition(InputManager.Current, target, text));
+        }
+
+        ReceiveSpeed(JsonValue.Create(1.0));
+        Assert.False(addButton.IsEnabled);
+        var box = host.NumberBox("Speed");
+        Assert.Equal("1", box.Text);
+        // 受けた値に無い行は、書けない。
+        Assert.False(host.NumberBox("Count").IsEnabled);
+
+        box.Focus();
+        Type(box, "5");
+        ReceiveSpeed(JsonValue.Create(2.0));
+        Assert.Equal("5", box.Text);
+
+        host.PressKey(box, Key.Enter, Keyboard.PreviewKeyDownEvent);
+        host.Pump();
+        var sent = Assert.Single(host.Channel.Sent<SetAnimatorParameter>());
+        Assert.Equal(("Speed", "5"), (sent.Name, sent.Value!.ToJsonString()));
+        Assert.Same(host.ParameterList.ItemContainerGenerator.ContainerFromItem(host.Row("Speed")), host.Focused);
+
+        ReceiveSpeed(null);
+        Assert.Equal("—", box.Text);
+
+        box.Focus();
+        Type(box, "7");
+        Assert.Equal("7", box.Text);
+        host.Stop();
+        host.ParameterList.Focus();
+        host.Pump();
+        Assert.Equal(0.5, host.Row("Speed").NumberValue);
+        Assert.Equal("0.5", box.Text);
+        Assert.Equal(0, host.Undo.UndoCount);
+        Assert.Single(host.Channel.Sent<SetAnimatorParameter>());
+        Assert.True(addButton.IsEnabled);
+    });
+
+    private static T Part<T>(Control item, string name)
+        where T : FrameworkElement
+    {
+        return Assert.IsType<T>(item.Template.FindName(name, item));
+    }
+
     private static AnimatorControllerData Sample()
     {
         return new AnimatorControllerData
@@ -380,9 +493,14 @@ public sealed class AnimatorPanelTests
     private sealed class Host : IDisposable
     {
         private const string Hero = "Assets/Hero.controller";
+        private const string HeroGuid = "11111111111111111111111111111111";
 
         private readonly TempFolder _folder = TempFolder.Create();
         private readonly AnimatorPanel _panel;
+        private readonly SceneDocument _scene = new();
+        private readonly SelectionService _entities = new();
+        private readonly PlaybackViewModel _playback;
+        private readonly AnimatorLiveState _live;
         private Point _pointer;
 
         public Host(AnimatorControllerData? data = null)
@@ -393,8 +511,11 @@ public sealed class AnimatorPanelTests
             File.WriteAllText(path, AnimatorControllerSerializer.Write(new AnimatorControllerDocument(path, data ?? Sample())));
             var selection = new AssetSelectionService();
             var documents = new OpenAssetDocuments(new DirtyAssetTracker(), new FakeRuntimeChannel(connected: true), null, null);
+            _playback = new PlaybackViewModel(Channel);
+            _live = new AnimatorLiveState(Channel, _playback);
             Model = new AnimatorWindowViewModel(
-                documents, Undo, selection, relative => Path.Combine(_folder.Path, relative), new SelectionService(), null, _ => { });
+                documents, Undo, selection, relative => Path.Combine(_folder.Path, relative), _entities, null, _ => { },
+                _scene, guid => guid == HeroGuid ? Hero : null, _live);
             selection.Select(Hero);
             _panel = new AnimatorPanel { DataContext = Model, PointerPosition = (_, _) => _pointer };
             Window = new Window
@@ -424,6 +545,9 @@ public sealed class AnimatorPanelTests
 
         public UndoStack Undo { get; } = new();
 
+        /// <summary>再生の状態と値の窓口。<see cref="Play"/> までは、つながっていない。</summary>
+        public FakeRuntimeChannel Channel { get; } = new();
+
         public Window Window { get; }
 
         public Border Graph { get; }
@@ -443,6 +567,31 @@ public sealed class AnimatorPanelTests
                 var data = Model.Document!.Data;
                 return data.States.Sum(state => state.Transitions.Count) + data.AnyStateTransitions.Count + data.EntryTransitions.Count;
             }
+        }
+
+        /// <summary>Hero を指す Animator のエンティティを選び、再生中にする。返すのは、そのエンティティの値の元。</summary>
+        public AnimatorStateChanged Play()
+        {
+            var animator = new ComponentData("Animator");
+            animator.Set("controller", new JsonObject { ["guid"] = HeroGuid });
+            var entity = _scene.CreateEntity(EntityId.NewId(), null, 0, [animator]);
+            _entities.Set([entity.Id], entity.Id);
+            Channel.RaiseConnected();
+            _playback.OnPlayStateChanged(PlaybackViewModel.Playing);
+            Pump();
+            return new AnimatorStateChanged { Entity = entity.Id.ToString(), Controller = HeroGuid };
+        }
+
+        public void Receive(AnimatorStateChanged message)
+        {
+            _live.Receive(message);
+            Pump();
+        }
+
+        public void Stop()
+        {
+            _playback.OnPlayStateChanged(PlaybackViewModel.Stopped);
+            Pump();
         }
 
         public void Pump()
@@ -526,6 +675,7 @@ public sealed class AnimatorPanelTests
         {
             Window.Close();
             Model.Dispose();
+            _live.Dispose();
             _folder.Dispose();
         }
     }

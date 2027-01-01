@@ -43,9 +43,10 @@ public sealed partial class AnimatorWindowViewModel
     // 受けた値が、表示中の文書の Controller のもの。番号だけで比べると、別のファイルの同じ番号を強調する。
     private bool IsHighlighting =>
         _live?.Current is { } current
-        && _document?.Path is { } shown
+        && _document is { Path: not null } shown
         && _pathOfGuid?.Invoke(current.Controller) is { } path
-        && string.Equals(_fullPath!(path), shown, StringComparison.OrdinalIgnoreCase);
+        // パスの文字は比べない。_fullPath の結果は区切りの文字が混ざり、文書のパスと同じ文字にならない。
+        && ReferenceEquals(_documents!.FindAnimatorController(_fullPath!(path)), shown);
 
     private void OnLiveChanged(object? sender, PropertyChangedEventArgs e)
     {

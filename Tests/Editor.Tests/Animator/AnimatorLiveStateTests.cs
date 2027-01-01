@@ -34,9 +34,8 @@ public sealed class AnimatorLiveStateTests : IDisposable
 
     public AnimatorLiveStateTests()
     {
-        var sample = AnimatorControllerSerializer.Write(AnimatorControllerSamples.Full());
-        _files.Write(Hero, sample);
-        _files.Write(Other, sample);
+        _files.Write(Hero, Sample(Hero));
+        _files.Write(Other, Sample(Other));
         _playback = new PlaybackViewModel(_channel);
         _live = new AnimatorLiveState(_channel, _playback);
         _documents = new OpenAssetDocuments(new DirtyAssetTracker(), _channel, null, null);
@@ -47,6 +46,12 @@ public sealed class AnimatorLiveStateTests : IDisposable
     {
         _live.Dispose();
         _files.Dispose();
+    }
+
+    // 保存は、中の名前をファイルの名前に合わせる。初めから合わせておかないと、値を変えなくてもバイト列が変わる。
+    private static string Sample(string path)
+    {
+        return AnimatorControllerSerializer.Write(new AnimatorControllerDocument(path, AnimatorControllerSamples.Full().Data, 401));
     }
 
     private static string? PathOfGuid(string guid) => guid == HeroGuid ? Hero : guid == OtherGuid ? Other : null;
@@ -340,7 +345,7 @@ public sealed class AnimatorLiveStateTests : IDisposable
 
         // Grounded は、どの遷移の条件にも使っていない。
         window.SelectedParameter = Row(window, "Grounded");
-        window.DeleteSelection();
+        window.DeleteSelected();
         Assert.Equal(2, _undo.UndoCount);
         Assert.Equal(rows - 1, window.Parameters.Count);
 

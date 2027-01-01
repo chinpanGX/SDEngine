@@ -81,7 +81,6 @@ public static class AnimatorGraphGeometry
         }
     }
 
-    /// <summary>矢じりを置く点と、その向き（長さ 1）。点の無い矢印には使わない。直線は線の中央、自分への遷移は 2 本目の線分の中央。</summary>
     /// <summary>
     /// 折れ線の、初めの点から全長の fraction の分だけの点。fraction は 0〜1 に切る。割合は、線分ごとではなく全長で測る。
     /// 0 と、点が 2 つ未満のときは空。
@@ -125,6 +124,7 @@ public static class AnimatorGraphGeometry
         }
     }
 
+    /// <summary>矢じりを置く点と、その向き（長さ 1）。点の無い矢印には使わない。直線は線の中央、自分への遷移は 2 本目の線分の中央。</summary>
     public static (GraphPosition Point, GraphPosition Direction) Arrow(AnimatorEdge edge)
     {
         var start = edge.Points.Count == 2 ? 0 : 1;
