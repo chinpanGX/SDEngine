@@ -35,7 +35,7 @@ namespace SDEngine::Scene
             CheckpointSaver& saver = player.Get<CheckpointSaver>();
             auto& collected = saver.progress.collected;
             const Vector3 position = player.Read<Transform>().local_position;
-            const size_t previous_count = collected.size();
+            const uint32_t previous_count = static_cast<uint32_t>(collected.size());
             // Character Controller と、Rigidbody の無い Trigger の組では知らせが出ないので、距離で調べる。
             context.scene.ForEach<Collectible>([&](Entity item) {
                 const Vector3& item_position = item.Read<Transform>().local_position;
@@ -49,7 +49,7 @@ namespace SDEngine::Scene
                 collected.push_back(reference);
                 context.scene.Destroy(reference.guid);
             });
-            if (collected.size() == previous_count)
+            if (static_cast<uint32_t>(collected.size()) == previous_count)
             {
                 return;
             }
