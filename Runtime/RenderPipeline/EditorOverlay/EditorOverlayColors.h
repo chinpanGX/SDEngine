@@ -45,6 +45,10 @@ namespace SDEngine::RenderPipeline
     inline constexpr float COLLIDER_LINE_ALPHA = 210.0f / 255.0f;
     // シーンの物の裏に隠れる線は、見える線の不透明度にこの値を掛ける（Unity が裏を向く線に掛ける値と同じ）。
     inline constexpr float COLLIDER_HIDDEN_ALPHA_SCALE = 0.2f;
+    // 音の範囲の線の色。sRGB (128, 179, 255)（Unity の Audio Source の球の色と同じ）。Min と Max で同じ色。
+    inline constexpr OverlayColor8 AUDIO_RANGE_COLOR = {128, 179, 255, 255};
+    // 見える線の不透明度。隠れる線には、Collider の線と同じ倍率を掛ける。
+    inline constexpr float AUDIO_RANGE_ALPHA = 0.5f;
 
     // 描く先の形式に合わせた、シェーダへ渡す色（0〜1）。オーバーレイはポストプロセスのあとの、表示用の値（sRGB）を
     // 描く。形式が UNORM（値をそのまま書く）なら sRGB の値を 255 で割ったもの。_SRGB（書くときに線形から sRGB

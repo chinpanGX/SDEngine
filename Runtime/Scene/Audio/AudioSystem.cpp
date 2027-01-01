@@ -32,7 +32,7 @@ namespace SDEngine::Scene
                 audio = &scene.GetOrCreateAudioScene();
                 // 作るのも消すのも、部品を回る外で行う。待ちは、Time Scale に関わらない時間で減らす。
                 audio->CreateClipEntities(scene);
-                audio->Synchronize(scene, *context.audio_output, context.time.unscaled_delta_seconds);
+                audio->Synchronize(scene, *context.audio_output, context.time);
                 audio->DestroyFinishedClipEntities(scene);
             }
         }

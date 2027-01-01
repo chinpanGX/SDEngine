@@ -73,7 +73,6 @@ internal sealed class StructFieldInspector : IFieldEditSink, IDisposable
     {
         return field.Schema switch
         {
-            { FieldType: "curve" } => new CurveEditorViewModel(field),
             { FieldType: "gradient" } => new GradientEditorViewModel(field),
             { FieldType: "struct", StructName: "MinMaxCurve" } => new MinMaxCurveRowViewModel(field),
             { FieldType: "struct", StructName: "MinMaxGradient" } => new MinMaxGradientRowViewModel(field),

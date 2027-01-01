@@ -57,6 +57,12 @@ public sealed class AudioTemplateTests
         Assert.Equal(1.0, source.Get("volume")!.GetValue<double>());
         Assert.Equal(1.0, source.Get("pitch")!.GetValue<double>());
         Assert.Equal(0.0, source.Get("stereoPan")!.GetValue<double>());
+        Assert.Equal(0.0, source.Get("spatialBlend")!.GetValue<double>());
+        Assert.Equal(1.0, source.Get("dopplerLevel")!.GetValue<double>());
+        Assert.Equal(0.0, source.Get("spread")!.GetValue<double>());
+        Assert.Equal("Logarithmic", source.Get("volumeRolloff")!.GetValue<string>());
+        Assert.Equal(1.0, source.Get("minDistance")!.GetValue<double>());
+        Assert.Equal(500.0, source.Get("maxDistance")!.GetValue<double>());
 
         stack.Undo();
         Assert.Equal(before, document.EntityCount);
@@ -89,6 +95,13 @@ public sealed class AudioTemplateTests
         source.Set("volume", 0.375);
         source.Set("pitch", -1.25);
         source.Set("stereoPan", 0.625);
+        source.Set("spatialBlend", 0.875);
+        source.Set("dopplerLevel", 2.25);
+        source.Set("spread", 112.5);
+        source.Set("volumeRolloff", "Custom");
+        source.Set("minDistance", 2.5);
+        source.Set("maxDistance", 37.5);
+        source.Set("volumeRolloffCurve", ParticleFixture.CurveOf(0.25, 0.75));
         scene.CreateEntity(EntityId.NewId(), null, int.MaxValue,
             [ComponentData.CreateDefault(Schema, EntityInfoView.TypeName), ComponentData.CreateDefault(Schema, "Transform"), listener, source]);
 
@@ -101,7 +114,7 @@ public sealed class AudioTemplateTests
 
         Assert.Equal(first, second);
         // 書き落とした項目が、既定値に戻って一致したように見えないこと。
-        foreach (var field in new[] { "audioClip", "mute", "playOnAwake", "loop", "priority", "volume", "pitch", "stereoPan" })
+        foreach (var field in new[] { "audioClip", "mute", "playOnAwake", "loop", "priority", "volume", "pitch", "stereoPan", "spatialBlend", "dopplerLevel", "spread", "volumeRolloff", "minDistance", "maxDistance", "volumeRolloffCurve" })
         {
             var after = loaded.Entities().Single().Components.Single(component => component.TypeName == "AudioSource");
             Assert.Equal(source.Get(field)!.ToJsonString(), after.Get(field)!.ToJsonString());

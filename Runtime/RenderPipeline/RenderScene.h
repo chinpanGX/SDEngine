@@ -131,6 +131,21 @@ namespace SDEngine::RenderPipeline
         uint32_t entity_index = 0;
     };
 
+    enum class RenderAudioIconKind : uint32_t
+    {
+        Source,
+        Listener,
+    };
+
+    // Scene View に出す、音の部品のアイコン 1 つ分。
+    struct RenderAudioIcon
+    {
+        RenderAudioIconKind kind = RenderAudioIconKind::Source;
+        Float3 position = {0, 0, 0};
+        // ID バッファのアイコンに書くエンティティの番号（0 は無し）。
+        uint32_t entity_index = 0;
+    };
+
     // 描画用のデータのスナップショット。RenderGraph のパスはこれだけを読み、ECS を直接見ない。
     // ECS から作るのは Runtime.exe の RenderExtractSystem（RenderPipeline は Scene を参照しない）。
     // コンテナは使い回し、Clear は容量を残す（定常状態でヒープを確保しない）。
@@ -146,6 +161,10 @@ namespace SDEngine::RenderPipeline
         std::vector<VolumeInput> volumes;
         // エディタで選んでいるエンティティの Collider の形（Scene View の線）。
         std::vector<ColliderGizmoInput> colliders;
+        // エディタで選んでいる Audio Source の、Min Distance と Max Distance の球（Scene View の線）。
+        std::vector<ColliderGizmoInput> audio_ranges;
+        // Audio Source と Audio Listener のアイコン。ライト、カメラ、Volume のアイコンが出るエンティティは入れない。
+        std::vector<RenderAudioIcon> audio_icons;
         // Volume パネルの Camera の候補（有効でアクティブな ECS のカメラ。Tag が MainCamera のものを先頭にする）。
         std::vector<RenderCameraEntry> cameras;
         // Game View の Camera 欄に出すメインカメラの名前（無ければ空）。容量は使い回す。

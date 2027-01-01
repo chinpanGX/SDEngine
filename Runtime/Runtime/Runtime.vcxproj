@@ -95,6 +95,7 @@
     <ClCompile Include="TestScenes\EcsSceneSetup.cpp" />
     <ClCompile Include="TestScenes\EcsScenes.cpp" />
     <ClCompile Include="TestScenes\MeshColliderScenes.cpp" />
+    <ClCompile Include="TestScenes\AudioGizmoScenes.cpp" />
     <ClCompile Include="TestScenes\PostProcessScenes.cpp" />
     <ClCompile Include="TestScenes\RenderGraphScene.cpp" />
     <ClCompile Include="TestScenes\SceneReadback.cpp" />
@@ -111,6 +112,7 @@
     <ClCompile Include="UnusedAssetRelease.cpp" />
     <ClCompile Include="LatencyMeasurement.cpp" />
     <ClCompile Include="ColliderGizmoExtract.cpp" />
+    <ClCompile Include="AudioGizmoExtract.cpp" />
     <ClCompile Include="ParticleExtract.cpp" />
     <ClCompile Include="RenderExtractSystem.cpp" />
     <ClCompile Include="UiExtractSystem.cpp" />
@@ -210,6 +212,7 @@
     <ClInclude Include="ModelLibrary.h" />
     <ClInclude Include="LatencyMeasurement.h" />
     <ClInclude Include="ColliderGizmoExtract.h" />
+    <ClInclude Include="AudioGizmoExtract.h" />
     <ClInclude Include="ParticleExtract.h" />
     <ClInclude Include="App\GameViewRecord.h" />
     <ClInclude Include="RenderExtractSystem.h" />

@@ -134,23 +134,34 @@ namespace SDEngine::Audio
             stream != nullptr && output != nullptr && !is_finished && !HasBufferedFrames(voice, state, frame_count);
         const float left_target = is_starved ? 0.0f : state.left_target;
         const float right_target = is_starved ? 0.0f : state.right_target;
+        const float left_to_right_target = is_starved ? 0.0f : state.left_to_right_target;
+        const float right_to_left_target = is_starved ? 0.0f : state.right_to_left_target;
+        const bool is_audible = state.left_target != 0.0f || state.right_target != 0.0f ||
+                                state.left_to_right_target != 0.0f || state.right_to_left_target != 0.0f;
         // 聞こえない声（選ばれなかった声）は、足りなくても位置を進める。
-        const bool is_waiting =
-            state.is_paused || (is_starved && (state.left_target != 0.0f || state.right_target != 0.0f));
+        const bool is_waiting = state.is_paused || (is_starved && is_audible);
         const uint64_t written_frame = stream != nullptr ? stream->GetWrittenFrame() : 0;
 
-        if (left_target != voice.left_target || right_target != voice.right_target)
+        if (left_target != voice.left_target || right_target != voice.right_target ||
+            left_to_right_target != voice.left_to_right_target || right_to_left_target != voice.right_to_left_target)
         {
+            const float ramp_frames = static_cast<float>(GAIN_RAMP_FRAMES);
             voice.left_target = left_target;
             voice.right_target = right_target;
-            voice.left_gain_step = (voice.left_target - voice.left_gain) / static_cast<float>(GAIN_RAMP_FRAMES);
-            voice.right_gain_step = (voice.right_target - voice.right_gain) / static_cast<float>(GAIN_RAMP_FRAMES);
+            voice.left_to_right_target = left_to_right_target;
+            voice.right_to_left_target = right_to_left_target;
+            voice.left_gain_step = (voice.left_target - voice.left_gain) / ramp_frames;
+            voice.right_gain_step = (voice.right_target - voice.right_gain) / ramp_frames;
+            voice.left_to_right_gain_step = (voice.left_to_right_target - voice.left_to_right_gain) / ramp_frames;
+            voice.right_to_left_gain_step = (voice.right_to_left_target - voice.right_to_left_gain) / ramp_frames;
             voice.ramp_frames_left = GAIN_RAMP_FRAMES;
         }
         if (output == nullptr)
         {
             voice.left_gain = voice.left_target;
             voice.right_gain = voice.right_target;
+            voice.left_to_right_gain = voice.left_to_right_target;
+            voice.right_to_left_gain = voice.right_to_left_target;
             voice.ramp_frames_left = 0;
         }
 
@@ -159,7 +170,8 @@ namespace SDEngine::Audio
         uint64_t frame = 0;
         while (!is_finished && frame < frame_count)
         {
-            const bool is_silent = voice.ramp_frames_left == 0 && voice.left_gain == 0.0f && voice.right_gain == 0.0f;
+            const bool is_silent = voice.ramp_frames_left == 0 && voice.left_gain == 0.0f && voice.right_gain == 0.0f &&
+                                   voice.left_to_right_gain == 0.0f && voice.right_to_left_gain == 0.0f;
             if (output == nullptr || is_silent)
             {
                 if (is_silent && state.is_releasing)
@@ -214,8 +226,8 @@ namespace SDEngine::Audio
                 left = samples[index * 2] + (samples[next * 2] - samples[index * 2]) * fraction;
                 right = samples[index * 2 + 1] + (samples[next * 2 + 1] - samples[index * 2 + 1]) * fraction;
             }
-            output[frame * 2] += left * voice.left_gain;
-            output[frame * 2 + 1] += right * voice.right_gain;
+            output[frame * 2] += left * voice.left_gain + right * voice.right_to_left_gain;
+            output[frame * 2 + 1] += right * voice.right_gain + left * voice.left_to_right_gain;
 
             if (voice.ramp_frames_left != 0)
             {
@@ -225,6 +237,12 @@ namespace SDEngine::Audio
                     voice.ramp_frames_left == 0 ? voice.left_target : voice.left_gain + voice.left_gain_step;
                 voice.right_gain =
                     voice.ramp_frames_left == 0 ? voice.right_target : voice.right_gain + voice.right_gain_step;
+                voice.left_to_right_gain = voice.ramp_frames_left == 0
+                                               ? voice.left_to_right_target
+                                               : voice.left_to_right_gain + voice.left_to_right_gain_step;
+                voice.right_to_left_gain = voice.ramp_frames_left == 0
+                                               ? voice.right_to_left_target
+                                               : voice.right_to_left_gain + voice.right_to_left_gain_step;
             }
 
             if (stream != nullptr && can_advance)
@@ -251,8 +269,12 @@ namespace SDEngine::Audio
             {
                 voice.left_gain = 0.0f;
                 voice.right_gain = 0.0f;
+                voice.left_to_right_gain = 0.0f;
+                voice.right_to_left_gain = 0.0f;
                 voice.left_target = 0.0f;
                 voice.right_target = 0.0f;
+                voice.left_to_right_target = 0.0f;
+                voice.right_to_left_target = 0.0f;
                 voice.ramp_frames_left = 0;
             }
             stream->SetReadFrame(voice.lap_start + static_cast<uint64_t>(voice.position));

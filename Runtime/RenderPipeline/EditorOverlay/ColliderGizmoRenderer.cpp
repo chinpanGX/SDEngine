@@ -241,24 +241,38 @@ namespace SDEngine::RenderPipeline
 
     void ColliderGizmoRenderer::Render(const RenderScene& scene, Rhi::Texture& target, Rhi::Texture& depth)
     {
+        this->DrawLines(scene, scene.colliders, COLLIDER_LINE_COLOR, COLLIDER_LINE_ALPHA, "Collider の線",
+                        this->has_warned_limit, target, depth);
+    }
+
+    void ColliderGizmoRenderer::RenderAudioRanges(const RenderScene& scene, Rhi::Texture& target, Rhi::Texture& depth)
+    {
+        this->DrawLines(scene, scene.audio_ranges, AUDIO_RANGE_COLOR, AUDIO_RANGE_ALPHA, "音の範囲の線",
+                        this->has_warned_audio_limit, target, depth);
+    }
+
+    void ColliderGizmoRenderer::DrawLines(const RenderScene& scene, std::span<const ColliderGizmoInput> inputs,
+                                          const OverlayColor8& color, float alpha, std::string_view lines_name,
+                                          bool& has_warned, Rhi::Texture& target, Rhi::Texture& depth)
+    {
         Check(target.GetWidth() == depth.GetWidth() && target.GetHeight() == depth.GetHeight(),
               "描画先と深度の大きさが違う");
-        if (!scene.camera || scene.colliders.empty())
+        if (!scene.camera || inputs.empty())
         {
             return;
         }
         this->points.clear();
         uint32_t segment_count = 0;
-        for (const ColliderGizmoInput& collider : scene.colliders)
+        for (const ColliderGizmoInput& collider : inputs)
         {
             const uint32_t count = CountSegments(collider);
             if (segment_count + count > MAX_SEGMENT_COUNT)
             {
-                if (!this->has_warned_limit)
+                if (!has_warned)
                 {
-                    this->has_warned_limit = true;
-                    LogWarning(std::format("Collider の線が {} 本を超えた。超えた Collider の線は描かない",
-                                           MAX_SEGMENT_COUNT));
+                    has_warned = true;
+                    LogWarning(std::format("{}が {} 本を超えた。超えた {}は描かない", lines_name, MAX_SEGMENT_COUNT,
+                                           lines_name));
                 }
                 break;
             }
@@ -272,7 +286,7 @@ namespace SDEngine::RenderPipeline
 
         const uint64_t bytes = this->points.size() * sizeof(Float3);
         const auto allocation = this->frames.GetUploadRing().Allocate(bytes);
-        Check(allocation.has_value(), "Collider の線の点をリングから取れない");
+        Check(allocation.has_value(), "線の点をリングから取れない");
         Check(allocation->offset <= UINT32_MAX, "リングのオフセットが 32 ビットに入らない");
         std::memcpy(allocation->data.data(), this->points.data(), bytes);
 
@@ -287,7 +301,7 @@ namespace SDEngine::RenderPipeline
         transform.m[3][2] += pull / (1.0f - pull) * camera.GetProjectionMatrix(aspect).m[3][2];
 
         GizmoConstants constants = {.transform = transform,
-                                    .color = ToTargetColor(COLLIDER_LINE_COLOR, this->color_format),
+                                    .color = ToTargetColor(color, this->color_format),
                                     .scaled_width = width / LINE_WIDTH,
                                     .scaled_height = height / LINE_WIDTH,
                                     .ring_index = this->ring_srv_index,
@@ -304,7 +318,7 @@ namespace SDEngine::RenderPipeline
             commands.Draw(segment_count * 6);
         };
         // 隠れた線を先に描く。
-        draw(*this->hidden_pipeline, COLLIDER_LINE_ALPHA * COLLIDER_HIDDEN_ALPHA_SCALE);
-        draw(*this->visible_pipeline, COLLIDER_LINE_ALPHA);
+        draw(*this->hidden_pipeline, alpha * COLLIDER_HIDDEN_ALPHA_SCALE);
+        draw(*this->visible_pipeline, alpha);
     }
 }

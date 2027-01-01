@@ -13,6 +13,8 @@ namespace SDEngine::RenderPipeline
         this->camera.reset();
         this->volumes.clear();
         this->colliders.clear();
+        this->audio_ranges.clear();
+        this->audio_icons.clear();
         this->cameras.clear();
         this->main_camera_name.clear();
         this->sun.reset();

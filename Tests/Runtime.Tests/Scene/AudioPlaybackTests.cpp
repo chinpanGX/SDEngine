@@ -2,6 +2,7 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <optional>
 #include <string>
 
 #include <doctest/doctest.h>
@@ -149,6 +150,12 @@ namespace
     void CheckClipAtPoint()
     {
         Playback playback;
+        // 音を、Audio Listener の正面 0.5 m にする。距離でも向きでも、大きさが変わらない。
+        std::optional<Entity> listener;
+        playback.GetScene().ForEach<SDEngine::Scene::AudioListener>([&](Entity entity) { listener = entity; });
+        REQUIRE(listener.has_value());
+        listener->Add<SDEngine::Scene::Transform>(
+            SDEngine::Scene::Transform{.local_position = Vector3{1.0f, 2.0f, 2.5f}});
         playback.Act(1, [](AudioScene& audio) { audio.PlayClipAtPoint(DEFAULT_AUDIO_CLIP, {1.0f, 2.0f, 3.0f}, 0.5f); });
         Vector3 position;
         CHECK(playback.CountClipEntities(&position) == 1);
