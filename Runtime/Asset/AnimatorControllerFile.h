@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
 
@@ -80,11 +81,49 @@ namespace SDEngine::Asset
         bool operator==(const AnimatorTransitionDesc&) const = default;
     };
 
+    // 番号は Unity と同じ。4（Direct）は使わない。
+    enum class BlendTreeType : uint8_t
+    {
+        Simple1D = 0,
+        SimpleDirectional2D = 1,
+        FreeformDirectional2D = 2,
+        FreeformCartesian2D = 3,
+    };
+
+    struct BlendTreeChildDesc
+    {
+        // クリップ。blend_tree が 0 以上のときは空。両方とも空なら、Motion が無い。
+        AssetRef motion;
+        // blend_trees の添字。親より後ろにある。
+        int32_t blend_tree = -1;
+        float threshold = 0.0f;
+        Float2 position;
+        // 0 にはならない。子が木のときは使わない。
+        float speed = 1.0f;
+
+        bool operator==(const BlendTreeChildDesc&) const = default;
+    };
+
+    struct BlendTreeDesc
+    {
+        std::string name;
+        BlendTreeType type = BlendTreeType::Simple1D;
+        // parameters の Float の添字。-1 なら、子は使わない。parameter_y は、1D では -1。
+        int32_t parameter_x = -1;
+        int32_t parameter_y = -1;
+        // ファイルの順。
+        std::vector<BlendTreeChildDesc> children;
+
+        bool operator==(const BlendTreeDesc&) const = default;
+    };
+
     struct AnimatorStateDesc
     {
         std::string name;
-        // 空なら Motion が無い。
+        // blend_tree が 0 以上のときは空。両方とも空なら、Motion が無い。
         AssetRef motion;
+        // 外の木の、blend_trees の添字。
+        int32_t blend_tree = -1;
         float speed = 1.0f;
         // speed に掛ける、parameters の Float の添字。-1 は「なし」。
         int32_t speed_parameter = -1;
@@ -125,6 +164,8 @@ namespace SDEngine::Asset
         std::vector<AnimatorEntryTransitionDesc> entry_transitions;
         // 状態が無ければ -1。
         int32_t default_state = -1;
+        // 2 つの状態が同じ木を指すときは、状態ごとに写しを持つ。
+        std::vector<BlendTreeDesc> blend_trees;
         // コードで組んだ Controller では空でよい。
         AnimatorControllerIds ids;
 

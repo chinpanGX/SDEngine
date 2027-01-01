@@ -82,6 +82,7 @@
     <ClCompile Include="SkinningPoseSystem.cpp" />
     <ClCompile Include="Vrm\VrmSkinBinder.cpp" />
     <ClCompile Include="Animation\AnimatorStateMachine.cpp" />
+    <ClCompile Include="Animation\BlendTree.cpp" />
     <ClCompile Include="Animation\ClipSampler.cpp" />
     <ClCompile Include="Animation\PoseBlend.cpp" />
     <ClCompile Include="Animation\AnimatorBones.cpp" />
@@ -222,6 +223,7 @@
     <ClInclude Include="SkinningPoseSystem.h" />
     <ClInclude Include="Vrm\VrmSkinBinder.h" />
     <ClInclude Include="Animation\AnimatorStateMachine.h" />
+    <ClInclude Include="Animation\BlendTree.h" />
     <ClInclude Include="Animation\ClipSampler.h" />
     <ClInclude Include="Animation\PoseBlend.h" />
     <ClInclude Include="Animation\AnimatorBones.h" />

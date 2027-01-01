@@ -16,6 +16,11 @@ namespace SDEngine::Scene
         // 更新の秒を足し合わせた値は、丸めの誤差で遷移の長さに届かないことがある。その分の余裕。
         constexpr double DURATION_TOLERANCE = 1e-6;
 
+        float ToUsableLength(float length)
+        {
+            return std::isfinite(length) && length > 0.0f ? length : 1.0f;
+        }
+
         double ToUsableStep(double value)
         {
             return std::isfinite(value) ? std::max(value, 0.0) : 0.0;
@@ -75,8 +80,7 @@ namespace SDEngine::Scene
         this->cycle_lengths.assign(motion_lengths.begin(), motion_lengths.end());
         for (float& length : this->cycle_lengths)
         {
-            if (!std::isfinite(length) || length <= 0.0f)
-                length = 1.0f;
+            length = ToUsableLength(length);
         }
 
         this->initial_parameters.clear();
@@ -88,6 +92,11 @@ namespace SDEngine::Scene
         }
         this->parameters = this->initial_parameters;
         this->Restart();
+    }
+
+    void AnimatorStateMachine::SetCycleLength(int32_t state, float length)
+    {
+        this->cycle_lengths[static_cast<size_t>(state)] = ToUsableLength(length);
     }
 
     void AnimatorStateMachine::Restart()
@@ -210,6 +219,15 @@ namespace SDEngine::Scene
         const double time = WrapClipTime(playback.progress * length, length, state.loop);
         // 読む向きは状態の Speed だけで決める。パラメータの符号も見ると、途中で変わったときに姿勢が飛ぶため。
         return state.speed < 0.0f ? length - time : time;
+    }
+
+    double AnimatorStateMachine::GetCyclePosition(const AnimatorStatePlayback& playback) const
+    {
+        if (playback.state < 0)
+            return 0.0;
+        const Asset::AnimatorStateDesc& state = this->controller->states[static_cast<size_t>(playback.state)];
+        const double position = WrapClipTime(playback.progress, 1.0f, state.loop);
+        return state.speed < 0.0f ? 1.0 - position : position;
     }
 
     double AnimatorStateMachine::GetCycleLength(int32_t state) const

@@ -128,6 +128,8 @@
     <ClCompile Include="Scene\ClipSamplerTests.cpp" />
     <ClCompile Include="Scene\AnimatorSystemTests.cpp" />
     <ClCompile Include="Scene\AnimatorClipSwitchTests.cpp" />
+    <ClCompile Include="Scene\AnimatorBlendTreeTests.cpp" />
+    <ClCompile Include="Scene\BlendTreeTests.cpp" />
     <ClCompile Include="Scene\PoseBlendTests.cpp" />
     <ClCompile Include="Scene\AnimatorControllerTests.cpp" />
     <ClCompile Include="Scene\AnimatorControlTests.cpp" />
@@ -303,6 +305,7 @@
     <ClCompile Include="Asset\PhysicsManagerFileTests.cpp" />
     <ClCompile Include="Asset\ProjectSettingsFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsMaterialFileTests.cpp" />
+    <ClCompile Include="Asset\AnimatorBlendTreeFileTests.cpp" />
     <ClCompile Include="Asset\AnimatorControllerFileTests.cpp" />
     <ClCompile Include="Asset\AudioMixerFileTests.cpp" />
     <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
