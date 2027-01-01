@@ -167,6 +167,27 @@ internal static class SchemaValueCheck
         return false;
     }
 
+    /// <summary>
+    /// 参照の fileID を読む。fileID は符号付き 64 bit 整数。double を通すと 2^53 を超える値が丸められて
+    /// 別のオブジェクトを指すので、long のまま読む。整数でない値と、long に入らない値は偽。
+    /// </summary>
+    public static bool TryGetFileId(JsonNode? node, out long fileId)
+    {
+        fileId = 0;
+        if (node is JsonValue value && value.TryGetValue<long>(out var exact))
+        {
+            fileId = exact;
+            return true;
+        }
+        if (!TryGetNumber(node, out var number) || !double.IsFinite(number) || number != Math.Floor(number)
+            || number < long.MinValue || number >= long.MaxValue)
+        {
+            return false;
+        }
+        fileId = (long)number;
+        return true;
+    }
+
     private static bool IsNumber(JsonNode? node)
     {
         return TryGetNumber(node, out var number) && double.IsFinite(number);

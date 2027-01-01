@@ -100,7 +100,7 @@ public sealed partial class AudioMixerGroupUsage(SceneDocument scene, PrefabStag
         return document.Entities().Where(entity =>
             entity.FindComponent(AudioSource)?.Get(Output) is JsonObject reference
             && reference["guid"] is JsonValue guid && guid.TryGetValue<string>(out var text) && text == mixer.ToString()
-            && SchemaValueCheck.TryGetNumber(reference["fileID"], out var id) && groups.Contains((long)id)).ToList();
+            && SchemaValueCheck.TryGetFileId(reference["fileID"], out var id) && groups.Contains(id)).ToList();
     }
 
     private static bool IsSceneOrPrefab(string file)

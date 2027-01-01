@@ -359,12 +359,12 @@ public static partial class SceneYaml
         }
         if (reference["guid"] is not JsonValue guid || !guid.TryGetValue<string>(out var guidText)
             || !EntityId.TryParse(guidText, out _)
-            || !SchemaValueCheck.TryGetNumber(reference["fileID"], out var fileId))
+            || !SchemaValueCheck.TryGetFileId(reference["fileID"], out var fileId))
         {
             return null;
         }
         var type = YamlAssetTypes.Contains(field.Reference.AssetType) ? 2 : 3;
-        return string.Create(CultureInfo.InvariantCulture, $"{{fileID: {(long)fileId}, guid: {guidText}, type: {type}}}");
+        return string.Create(CultureInfo.InvariantCulture, $"{{fileID: {fileId}, guid: {guidText}, type: {type}}}");
     }
 
     // ---- 読む ----

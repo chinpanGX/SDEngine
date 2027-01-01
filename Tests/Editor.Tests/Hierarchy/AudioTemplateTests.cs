@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Xunit;
 using SDEngine.Editor.Core.Assets;
@@ -174,5 +175,31 @@ public sealed class AudioTemplateTests
             ]);
             return scene;
         }
+    }
+
+    // エディタで足したグループの fileID は 64 bit 全域の値。double を通すと 2^53 を超える値が別の値になる。
+    [Theory]
+    [InlineData(1234567890123456789)]
+    [InlineData(-1234567890123456789)]
+    [InlineData(long.MaxValue)]
+    [InlineData(long.MinValue)]
+    public void AudioSource_OutputRoundTrips_WithAFileIdAbove2Pow53(long group)
+    {
+        const string mixerGuid = "c3d4e5f60718293a4b5c6d7e8f901234";
+        var source = ComponentData.CreateDefault(Schema, "AudioSource");
+        source.Set("output", new JsonObject { ["guid"] = mixerGuid, ["fileID"] = group });
+        var scene = new SceneDocument();
+        scene.ReplaceAll(
+        [
+            new EntityData(EntityId.NewId(), null, [SceneFiles.SceneFileFixtures.Info(Schema, "Speaker"), SceneFiles.SceneFileFixtures.Transform(Schema, 1), source]),
+        ]);
+
+        var text = SceneYaml.Write(scene, Schema);
+        var read = new SceneDocument();
+        read.ReplaceAll(SceneYaml.Read(text, Schema));
+
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"  m_Output: {{fileID: {group}, guid: {mixerGuid}, type: 2}}\n"), text);
+        Assert.Equal(group, read.Entities().Single().FindComponent("AudioSource")!.Get("output")!["fileID"]!.GetValue<long>());
+        Assert.Equal(text, SceneYaml.Write(read, Schema));
     }
 }

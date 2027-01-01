@@ -12,6 +12,7 @@ using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Tests.Fakes;
 using SDEngine.Editor.Tests.PrefabFiles;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Xunit;
 
@@ -233,5 +234,52 @@ public sealed class AudioMixerGroupUsageTests
         // ファイルを放したあとは、数えて確かめる。
         Assert.True(rig.Model.RemoveGroup(A));
         Assert.Equal([("A", openSources, 1)], rig.Prompt.Calls);
+    }
+
+    // エディタで足したグループの fileID は 64 bit 全域の値。double を通すと 2^53 を超える値が別の値になる。
+    private const long Wide = 1234567890123456789;
+
+    [Fact]
+    public void GroupWithAFileIdAbove2Pow53_IsCounted_AndItsOutputIsCleared()
+    {
+        using var rig = new AudioMixerRig();
+        rig.AddSource("Wide", Wide);
+        // double に丸めたときに Wide と同じ値になる隣の fileID。別のグループなので、数えない。
+        rig.AddSource("Neighbor", Wide - 21);
+        rig.SaveScene("Assets/Open.scene");
+        var closed = rig.WriteClosedFile("Assets/Closed.scene", Wide, 2);
+        var groups = new HashSet<long> { Wide };
+
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"m_Output: {{fileID: {Wide}, guid: {rig.Mixer}"), File.ReadAllText(closed));
+        Assert.Equal(new AudioMixerUsageCount(1, 2), rig.Usage.Count(rig.Mixer, groups));
+
+        foreach (var command in rig.Usage.ClearOpenOutputs(rig.Mixer, groups))
+        {
+            rig.Undo.Execute(command);
+        }
+
+        Assert.Equal(new AudioMixerUsageCount(0, 2), rig.Usage.Count(rig.Mixer, groups));
+        Assert.Equal(Wide - 21, rig.Outputs().Single(output => output is not null)!["fileID"]!.GetValue<long>());
+    }
+
+    [Fact]
+    public void OutputOverriddenOnAPrefabInstance_KeepsAFileIdAbove2Pow53()
+    {
+        using var rig = new AudioMixerRig();
+        var context = rig.Context;
+        context.Add("Box", null, AudioMixerRig.Source(rig.Mixer, B));
+        var prefab = context.Creator.CreateFromEntity(context.Entity("Box"), "Assets")!.Value.Guid.ToString();
+        context.Scene.DestroyEntity(context.Entity("Box").Id);
+        var instance = context.Place(prefab, null);
+        context.Undo.Execute(SetFieldsCommand.Create(
+            context.Scene, instance, "AudioSource", ("output", new JsonObject { ["guid"] = rig.Mixer.ToString(), ["fileID"] = Wide })));
+
+        var text = SceneYaml.Write(context.Scene, PrefabTestContext.Schema);
+        context.Files.Write("Assets/Closed.scene", text);
+        context.Scene.ReplaceAll([]);
+
+        Assert.Contains("propertyPath: m_Output", text);
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"objectReference: {{fileID: {Wide}, guid: {rig.Mixer}"), text);
+        Assert.Equal(new AudioMixerUsageCount(0, 1), rig.Usage.Count(rig.Mixer, new HashSet<long> { Wide }));
     }
 }
