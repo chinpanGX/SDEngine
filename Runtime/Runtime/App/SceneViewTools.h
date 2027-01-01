@@ -5,6 +5,7 @@
 #include "Runtime/CommandLine.h"
 #include "Core/Math.h"
 #include "Core/Result.h"
+#include "EditorLink/AnimatorStateService.h"
 #include "EditorLink/AudioMeterService.h"
 #include "EditorLink/AudioPreviewService.h"
 #include "EditorLink/ChildWindowSurface.h"
@@ -47,6 +48,7 @@ namespace SDEngine::App
         std::optional<EditorLink::NodeTreeService> node_tree_service;
         std::optional<EditorLink::AudioPreviewService> audio_preview;
         std::optional<EditorLink::AudioMeterService> audio_meters;
+        std::optional<EditorLink::AnimatorStateService> animator_state;
         ModelLibrary* gizmo_models = nullptr;
         std::optional<EditorLink::GizmoController> gizmo;
         std::optional<EditorLink::ViewCameraService> camera_service;
@@ -71,8 +73,9 @@ namespace SDEngine::App
     std::optional<Bounds> FindMeshLocalBounds(ModelLibrary* models, const AssetRef& reference);
     Bounds ComputeEditorSelectionBounds(Scene::SceneHolder& scene_holder, ModelLibrary* models);
     RenderPipeline::Camera MakeSceneViewCamera(const EditorLink::SceneCameraController& controller);
-    // 音の 2 つの受け口（試し聞きと、鳴っている大きさ）へ渡す。まだ作っていない受け口には渡さない。
-    void HandleAudioMessage(SceneViewTools& view_tools, const EditorLink::Envelope& envelope);
-    // フレームの終わり（音を進めたあと）に、毎回呼ぶ。
-    void UpdateAudioServices(SceneViewTools& view_tools, EditorLink::AudioMeterService::Clock::time_point now);
+    // 音の 2 つの受け口（試し聞きと、鳴っている大きさ）と、Animator の状態の受け口へ渡す。
+    // まだ作っていない受け口には渡さない。
+    void HandleServiceMessage(SceneViewTools& view_tools, const EditorLink::Envelope& envelope);
+    // フレームの終わり（システムを更新し、音を進めたあと）に、毎回呼ぶ。
+    void UpdateServices(SceneViewTools& view_tools, EditorLink::AudioMeterService::Clock::time_point now);
 } // namespace SDEngine::App

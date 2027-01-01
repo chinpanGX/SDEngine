@@ -52,6 +52,7 @@ public partial class MainWindow : Window
     private readonly InspectorViewModel _inspector;
     private readonly LightingViewModel _lighting;
     private readonly SDEngine.Editor.Core.AudioMixer.AudioMixerViewModel _audioMixer;
+    private readonly AnimatorServices _animator;
     private readonly HierarchyViewModel _hierarchy;
     private readonly PlayHierarchyView _playHierarchy;
     private readonly CreateMenuViewModel _createMenu;
@@ -153,12 +154,7 @@ public partial class MainWindow : Window
         saveService.Failed += ReportSceneError;
         _sceneFiles.Failed += ReportSceneError;
         _sceneFiles.SceneReplaced += (_, _) => _sync.Session.RequestFullResync(SyncReason.SceneOpen);
-        // Prefab Mode: 開いている間は、シーンを退避して、同じドキュメントに Prefab の中身を入れる。開閉のたびに、ランタイムへ全体を送り直す。
-        var prefabStage = assets.Database is null ? null : new PrefabStage(Scene, UndoStack, Selection, assets.Database, schema, WriteWarning);
-        if (prefabStage is not null)
-        {
-            prefabStage.Changed += () => _sync.Session.RequestFullResync(SyncReason.SceneOpen);
-        }
+        var prefabStage = CreatePrefabStage(assets, schema);
         _sceneFiles.PrefabStage = _createMenu.PrefabStage = _inspector.PrefabStage = sceneView.PrefabStage = prefabStage;
         _title = new WindowTitleViewModel(Scene, DirtyAssets);
         // Hierarchy:シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
@@ -205,6 +201,9 @@ public partial class MainWindow : Window
         // Active Override の節は、Volume パネルを自分の購読（別の選択）で引く（FR-LGT-03）。
         var activeOverride = new ActiveOverrideViewModel(debugger, Selection, schema);
         _lighting = new LightingViewModel(Scene, UndoStack, realtimeGi, activeOverride);
+        // Animator:1 つだけ作る。閉じたパネルを開き直しても、同じ Controller を出すため。
+        _animator = new AnimatorServices(
+            assets, Scene, Selection, UndoStack, connection.Channel, playback, _runtime.Events, _runtime.PlayEntity, _inspector.ShowAnimatorSelection);
         // Audio Mixer:パネルを閉じても持ち続け、窓を閉じるときに購読を外す。
         _audioMixer = AudioMixerServices.Create(this, assets, Scene, UndoStack, prefabStage, connection.Channel, logs);
         panels.ViewModelProvider = type =>
@@ -212,6 +211,7 @@ public partial class MainWindow : Window
             : type == typeof(RenderingDebuggerViewModel) ? debugger
             : type == typeof(LightingViewModel) ? _lighting
             : type == typeof(SDEngine.Editor.Core.AudioMixer.AudioMixerViewModel) ? _audioMixer
+            : type == typeof(SDEngine.Editor.Core.Animator.AnimatorWindowViewModel) ? _animator.Window
             : type == typeof(SceneViewViewModel) ? sceneView
             : type == typeof(SDEngine.Editor.Core.GameView.GameViewViewModel) ? gameView
             : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
@@ -231,6 +231,17 @@ public partial class MainWindow : Window
         SetBinding(TitleProperty, new Binding(nameof(WindowTitleViewModel.Title)) { Source = _title });
         BindShortcuts(_shortcuts);
         BindFileMenuGestures(viewModel.Menu);
+    }
+
+    // Prefab Mode: 開いている間は、シーンを退避して、同じドキュメントに Prefab の中身を入れる。開閉のたびに、ランタイムへ全体を送り直す。
+    private PrefabStage? CreatePrefabStage(AssetServices assets, SchemaDocument schema)
+    {
+        var prefabStage = assets.Database is null ? null : new PrefabStage(Scene, UndoStack, Selection, assets.Database, schema, WriteWarning);
+        if (prefabStage is not null)
+        {
+            prefabStage.Changed += () => _sync.Session.RequestFullResync(SyncReason.SceneOpen);
+        }
+        return prefabStage;
     }
 
     /// <summary>シーンを開く。開けないときは、Console と画面に理由を出し、今のシーンのまま続ける。</summary>
@@ -352,6 +363,8 @@ public partial class MainWindow : Window
         _sync.EnvironmentSender.Dispose();
         _watch?.DocumentReloader.Dispose();
         _watch?.EditorBuildSettingsReloader.Dispose();
+        _watch?.AnimatorControllerReloader.Dispose();
+        _animator.Dispose();
         _watch?.AudioMixerReloader.Dispose();
         _watch?.AssetWatcher.Dispose();
         _watch?.Source.Dispose();

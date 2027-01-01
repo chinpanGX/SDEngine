@@ -40,6 +40,14 @@ public readonly record struct TransitionOwner
     }
 }
 
+/// <summary>図に 1 つずつある、状態でない箱。</summary>
+public enum AnimatorFixedNode
+{
+    Entry,
+    AnyState,
+    Exit,
+}
+
 /// <summary>
 /// Animator Controller の編集。どの関数も、渡した値を変えずに、新しい値を返す。index は持ち主の一覧の 0 からの番号。
 /// 断るときは、どれも <see cref="AnimatorControllerEditException"/> を投げる。
@@ -75,6 +83,63 @@ public static class AnimatorControllerEdit
         var places = PlacesOf(data, name).ToList();
         Require(places.Count == 0, $"パラメータ {name} は使われている: {string.Join("、", places)}");
         return data with { Parameters = RemoveAt(data.Parameters, IndexOf(data.Parameters, parameter)) };
+    }
+
+    /// <summary>名前を変える。条件と Speed の参照も、同じ名前に直す。</summary>
+    public static AnimatorControllerData RenameParameter(AnimatorControllerData data, string name, string newName)
+    {
+        var parameter = FindParameter(data, name);
+        Require(newName.Length > 0, "パラメータの名前が空");
+        Require(
+            data.Parameters.All(other => ReferenceEquals(other, parameter) || other.Name != newName), $"同じ名前のパラメータがある: {newName}");
+        if (name == newName)
+        {
+            return data;
+        }
+        return data with
+        {
+            Parameters = ReplaceAt(data.Parameters, IndexOf(data.Parameters, parameter), parameter with { Name = newName }),
+            States =
+            [
+                .. data.States.Select(state => state with
+                {
+                    SpeedParameter = state.SpeedParameter == name ? newName : state.SpeedParameter,
+                    Transitions = [.. state.Transitions.Select(transition => transition with { Conditions = Renamed(transition.Conditions) })],
+                }),
+            ],
+            AnyStateTransitions =
+                [.. data.AnyStateTransitions.Select(transition => transition with { Conditions = Renamed(transition.Conditions) })],
+            EntryTransitions = [.. data.EntryTransitions.Select(transition => transition with { Conditions = Renamed(transition.Conditions) })],
+        };
+
+        IReadOnlyList<AnimatorConditionData> Renamed(IReadOnlyList<AnimatorConditionData> conditions)
+        {
+            return [.. conditions.Select(condition => condition.Parameter == name ? condition with { Parameter = newName } : condition)];
+        }
+    }
+
+    public static AnimatorControllerData SetFixedNodePosition(AnimatorControllerData data, AnimatorFixedNode node, GraphPosition position)
+    {
+        RequirePosition(position);
+        return node switch
+        {
+            AnimatorFixedNode.Entry => data with { EntryPosition = position },
+            AnimatorFixedNode.AnyState => data with { AnyStatePosition = position },
+            AnimatorFixedNode.Exit => data with { ExitPosition = position },
+            _ => throw new AnimatorControllerEditException($"箱の種類が無い: {(int)node}"),
+        };
+    }
+
+    /// <summary>重なれば、後ろに空白と 0 からの番号を付ける。</summary>
+    internal static string MakeUniqueName(string name, IEnumerable<string> used)
+    {
+        var names = used.ToHashSet();
+        var unique = name;
+        for (var number = 0; names.Contains(unique); number++)
+        {
+            unique = string.Create(CultureInfo.InvariantCulture, $"{name} {number}");
+        }
+        return unique;
     }
 
     /// <param name="change">種類に合う初めの値だけを変えてよい。渡された値の <c>with</c> で書く。</param>
@@ -225,31 +290,90 @@ public static class AnimatorControllerEdit
         AnimatorControllerData data, TransitionOwner owner, int index, AnimatorConditionData condition)
     {
         var conditions = Conditions(data, owner, index);
-        var type = FindParameter(data, condition.Parameter).Type;
-        Require(IsModeAllowed(type, condition.Mode), $"比べ方 {condition.Mode} は、{type} のパラメータ {condition.Parameter} に使えない");
-        Require(float.IsFinite(condition.Threshold), "しきい値が有限の数でない");
+        RequireConditionMode(data, condition);
+        RequireThreshold(condition);
         return WithConditions(data, owner, index, [.. conditions, condition]);
     }
 
     public static AnimatorControllerData RemoveCondition(AnimatorControllerData data, TransitionOwner owner, int index, int condition)
     {
+        RequireCondition(data, owner, index, condition);
+        return WithConditions(data, owner, index, RemoveAt(Conditions(data, owner, index), condition));
+    }
+
+    /// <summary>条件を入れ替える。読んだ要素の知らない項目は残す。</summary>
+    public static AnimatorControllerData SetCondition(
+        AnimatorControllerData data, TransitionOwner owner, int index, int condition, AnimatorConditionData value)
+    {
         var conditions = Conditions(data, owner, index);
-        Require(condition >= 0 && condition < conditions.Count,
-            $"条件の番号が無い: {condition}（{OwnerName(data, owner)} の遷移 {index} の条件は {conditions.Count} 個）");
-        return WithConditions(data, owner, index, RemoveAt(conditions, condition));
+        RequireCondition(data, owner, index, condition);
+        var before = conditions[condition];
+        if (before.Parameter != value.Parameter || before.Mode != value.Mode)
+        {
+            RequireConditionMode(data, value);
+        }
+        // != だと、NaN がいつも「変わった」になる。
+        if (!before.Threshold.Equals(value.Threshold))
+        {
+            RequireThreshold(value);
+        }
+        return WithConditions(data, owner, index, ReplaceAt(conditions, condition, value with { Source = before.Source }));
+    }
+
+    /// <summary>条件のパラメータを替える。比べ方は、その種類の 1 つ目にする。Int なら、しきい値を切り下げる。</summary>
+    public static AnimatorControllerData SetConditionParameter(
+        AnimatorControllerData data, TransitionOwner owner, int index, int condition, string parameter)
+    {
+        RequireCondition(data, owner, index, condition);
+        var before = Conditions(data, owner, index)[condition];
+        if (before.Parameter == parameter)
+        {
+            return data;
+        }
+        var type = FindParameter(data, parameter).Type;
+        return SetCondition(data, owner, index, condition, before with
+        {
+            Parameter = parameter,
+            Mode = AllowedModes(type)[0],
+            Threshold = type == AnimatorParameterType.Int ? MathF.Floor(before.Threshold) : before.Threshold,
+        });
+    }
+
+    /// <summary><paramref name="from"/> の条件を抜いて、<paramref name="to"/> に入れる。</summary>
+    public static AnimatorControllerData MoveCondition(AnimatorControllerData data, TransitionOwner owner, int index, int from, int to)
+    {
+        RequireCondition(data, owner, index, from);
+        RequireCondition(data, owner, index, to);
+        return WithConditions(data, owner, index, Move(Conditions(data, owner, index), from, to));
+    }
+
+    /// <summary><paramref name="from"/> の遷移を抜いて、<paramref name="to"/> に入れる。</summary>
+    public static AnimatorControllerData MoveTransition(AnimatorControllerData data, TransitionOwner owner, int from, int to)
+    {
+        RequireTransition(data, owner, from);
+        RequireTransition(data, owner, to);
+        return owner.IsEntry
+            ? data with { EntryTransitions = Move(data.EntryTransitions, from, to) }
+            : WithTransitions(data, owner, Move(Transitions(data, owner), from, to));
+    }
+
+    /// <summary>その種類で使える比べ方。並びは、画面の選択肢の順。</summary>
+    public static IReadOnlyList<AnimatorConditionMode> AllowedModes(AnimatorParameterType type)
+    {
+        return type switch
+        {
+            AnimatorParameterType.Float => [AnimatorConditionMode.Greater, AnimatorConditionMode.Less],
+            AnimatorParameterType.Int =>
+                [AnimatorConditionMode.Greater, AnimatorConditionMode.Less, AnimatorConditionMode.Equals, AnimatorConditionMode.NotEqual],
+            AnimatorParameterType.Bool => [AnimatorConditionMode.If, AnimatorConditionMode.IfNot],
+            AnimatorParameterType.Trigger => [AnimatorConditionMode.If],
+            _ => [],
+        };
     }
 
     public static bool IsModeAllowed(AnimatorParameterType type, AnimatorConditionMode mode)
     {
-        return type switch
-        {
-            AnimatorParameterType.Float => mode is AnimatorConditionMode.Greater or AnimatorConditionMode.Less,
-            AnimatorParameterType.Int => mode is AnimatorConditionMode.Greater or AnimatorConditionMode.Less
-                or AnimatorConditionMode.Equals or AnimatorConditionMode.NotEqual,
-            AnimatorParameterType.Bool => mode is AnimatorConditionMode.If or AnimatorConditionMode.IfNot,
-            AnimatorParameterType.Trigger => mode is AnimatorConditionMode.If,
-            _ => false,
-        };
+        return AllowedModes(type).Contains(mode);
     }
 
     private static void Require(bool condition, string message)
@@ -283,7 +407,12 @@ public static class AnimatorControllerEdit
 
     private static void RequireStatePosition(AnimatorStateData state)
     {
-        Require(float.IsFinite(state.Position.X) && float.IsFinite(state.Position.Y), "位置が有限の数でない");
+        RequirePosition(state.Position);
+    }
+
+    private static void RequirePosition(GraphPosition position)
+    {
+        Require(float.IsFinite(position.X) && float.IsFinite(position.Y), "位置が有限の数でない");
     }
 
     private static void RequireSpeedParameter(AnimatorControllerData data, AnimatorStateData state)
@@ -307,6 +436,17 @@ public static class AnimatorControllerEdit
         Require(after >= 0, string.Create(CultureInfo.InvariantCulture, $"{field} は 0 以上にする: {after}"));
     }
 
+    private static void RequireConditionMode(AnimatorControllerData data, AnimatorConditionData condition)
+    {
+        var type = FindParameter(data, condition.Parameter).Type;
+        Require(IsModeAllowed(type, condition.Mode), $"比べ方 {condition.Mode} は、{type} のパラメータ {condition.Parameter} に使えない");
+    }
+
+    private static void RequireThreshold(AnimatorConditionData condition)
+    {
+        Require(float.IsFinite(condition.Threshold), "しきい値が有限の数でない");
+    }
+
     private static void RequireDestination(AnimatorControllerData data, TransitionOwner owner, long? destination)
     {
         if (destination is { } state)
@@ -323,6 +463,13 @@ public static class AnimatorControllerEdit
         Require(index >= 0 && index < count, $"遷移の番号が無い: {index}（{OwnerName(data, owner)} の遷移は {count} 個）");
     }
 
+    private static void RequireCondition(AnimatorControllerData data, TransitionOwner owner, int index, int condition)
+    {
+        var count = Conditions(data, owner, index).Count;
+        Require(condition >= 0 && condition < count,
+            $"条件の番号が無い: {condition}（{OwnerName(data, owner)} の遷移 {index} の条件は {count} 個）");
+    }
+
     private static int StateIndex(AnimatorControllerData data, long fileId)
     {
         for (var i = 0; i < data.States.Count; i++)
@@ -335,13 +482,33 @@ public static class AnimatorControllerEdit
         throw new AnimatorControllerEditException($"状態が無い: {fileId}");
     }
 
-    private static string OwnerName(AnimatorControllerData data, TransitionOwner owner)
+    internal static string OwnerName(AnimatorControllerData data, TransitionOwner owner)
     {
         return owner.IsAnyState ? "Any State" : owner.IsEntry ? "Entry" : data.States[StateIndex(data, owner.FileId)].Name;
     }
 
+    /// <summary>その番号の遷移の、持ち主の一覧での位置。持ち主か遷移が無ければ -1。</summary>
+    internal static int TransitionIndex(AnimatorControllerData data, TransitionOwner owner, long fileId)
+    {
+        return TransitionsOf(data, owner).Select(transition => transition.FileId).ToList().IndexOf(fileId);
+    }
+
+    /// <summary>持ち主の遷移の、どの持ち主でも同じ形の部分。持ち主の状態が無ければ空。</summary>
+    internal static IReadOnlyList<(long FileId, long? Destination, IReadOnlyList<AnimatorConditionData> Conditions)> TransitionsOf(
+        AnimatorControllerData data, TransitionOwner owner)
+    {
+        if (owner.IsEntry)
+        {
+            return [.. data.EntryTransitions.Select(transition => (transition.FileId, (long?)transition.Destination, transition.Conditions))];
+        }
+        var transitions = owner.IsAnyState
+            ? data.AnyStateTransitions
+            : data.States.FirstOrDefault(state => state.FileId == owner.FileId)?.Transitions ?? [];
+        return [.. transitions.Select(transition => (transition.FileId, transition.Destination, transition.Conditions))];
+    }
+
     // Entry の遷移は型が違うので、呼ぶ側で分ける。
-    private static IReadOnlyList<AnimatorTransitionData> Transitions(AnimatorControllerData data, TransitionOwner owner)
+    internal static IReadOnlyList<AnimatorTransitionData> Transitions(AnimatorControllerData data, TransitionOwner owner)
     {
         return owner.IsAnyState ? data.AnyStateTransitions : data.States[StateIndex(data, owner.FileId)].Transitions;
     }
@@ -399,6 +566,13 @@ public static class AnimatorControllerEdit
     private static List<T> RemoveAt<T>(IReadOnlyList<T> list, int index)
     {
         return [.. list.Where((_, i) => i != index)];
+    }
+
+    private static List<T> Move<T>(IReadOnlyList<T> list, int from, int to)
+    {
+        var moved = RemoveAt(list, from);
+        moved.Insert(to, list[from]);
+        return moved;
     }
 
     private static List<T> ReplaceAt<T>(IReadOnlyList<T> list, int index, T value)

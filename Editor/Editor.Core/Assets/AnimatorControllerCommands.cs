@@ -16,6 +16,32 @@ public static class AnimatorControllerCommands
         return new SetCommand(document, name, change);
     }
 
+    /// <summary>中身を全部、読み直したものに入れ替える（外部の変更の取り込み）。</summary>
+    public static IUndoableCommand Replace(AnimatorControllerDocument document, AnimatorControllerDocument loaded)
+    {
+        return new ReplaceCommand(document, loaded);
+    }
+
+    [EditorCommand("AnimatorController.Replace")]
+    private sealed class ReplaceCommand(AnimatorControllerDocument document, AnimatorControllerDocument loaded) : IUndoableCommand
+    {
+        private readonly AnimatorControllerData _data = document.Data;
+        private readonly AnimatorControllerSource _source = document.Source;
+        private readonly long _stateMachineFileId = document.StateMachineFileId;
+
+        public string Name => "Reload Animator Controller";
+
+        public void Do()
+        {
+            document.Load(loaded.Data, loaded.Source, loaded.StateMachineFileId, 1);
+        }
+
+        public void Undo()
+        {
+            document.Load(_data, _source, _stateMachineFileId, -1);
+        }
+    }
+
     [EditorCommand("AnimatorController.Set")]
     private sealed class SetCommand(
         AnimatorControllerDocument document, string name, Func<AnimatorControllerData, AnimatorControllerData> change)

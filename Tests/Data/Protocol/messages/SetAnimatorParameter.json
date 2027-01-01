@@ -1,0 +1,9 @@
+{
+  "kind": "cmd",
+  "type": "SetAnimatorParameter",
+  "body": {
+    "entity": "0123456789abcdef0123456789abcdef",
+    "name": "Count",
+    "value": 2
+  }
+}

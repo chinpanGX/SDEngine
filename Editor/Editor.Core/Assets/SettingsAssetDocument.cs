@@ -20,7 +20,7 @@ public abstract class SettingsAssetDocument<T> : ISavableAsset
         Value = value;
     }
 
-    public string? Path { get; }
+    public string? Path { get; private set; }
 
     private protected T Value { get; private set; }
 
@@ -59,6 +59,16 @@ public abstract class SettingsAssetDocument<T> : ISavableAsset
         {
             DirtyChanged?.Invoke(this, EventArgs.Empty);
         }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// ファイルを動かしたあとに、文書のパスだけを替える。未保存の印は変えない。
+    /// 名前を出している画面が読み直せるように、<see cref="Changed"/> を出す。
+    /// </summary>
+    internal void MoveTo(string path)
+    {
+        Path = path;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

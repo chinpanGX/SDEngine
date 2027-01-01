@@ -89,6 +89,9 @@ TEST_CASE("the sample of each audio message round trips through its C++ struct")
     CheckSampleRoundTripsThroughStruct<AudioPreviewEnded>("AudioPreviewEnded");
     CheckSampleRoundTripsThroughStruct<SubscribeAudioMeters>("SubscribeAudioMeters");
     CheckSampleRoundTripsThroughStruct<AudioMeters>("AudioMeters");
+    CheckSampleRoundTripsThroughStruct<SubscribeAnimatorState>("SubscribeAnimatorState");
+    CheckSampleRoundTripsThroughStruct<AnimatorStateChanged>("AnimatorStateChanged");
+    CheckSampleRoundTripsThroughStruct<SetAnimatorParameter>("SetAnimatorParameter");
 }
 
 // 「実装で確かめること」: C# が "G9" で書いた float の文字列を C++ が読み、ビット列まで一致する。

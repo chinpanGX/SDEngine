@@ -33,9 +33,9 @@ public sealed class AnimatorControllerDocument : SettingsAssetDocument<AnimatorC
 
     public AnimatorControllerData Data => Value;
 
-    internal long StateMachineFileId { get; }
+    internal long StateMachineFileId { get; private set; }
 
-    internal AnimatorControllerSource Source { get; }
+    internal AnimatorControllerSource Source { get; private set; }
 
     private protected override string Label => "Animator Controller";
 
@@ -50,6 +50,16 @@ public sealed class AnimatorControllerDocument : SettingsAssetDocument<AnimatorC
         }
         while (used.Contains(id));
         return id;
+    }
+
+    /// <summary>
+    /// 読み直したファイルの中身に、全部を入れ替える。値だけを替えると、外で足した知らない項目が、次の保存で消える。
+    /// </summary>
+    internal void Load(AnimatorControllerData data, AnimatorControllerSource source, long stateMachineFileId, int revisionDelta)
+    {
+        Source = source;
+        StateMachineFileId = stateMachineFileId;
+        Apply(data, revisionDelta);
     }
 
     private protected override string Write()

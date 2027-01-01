@@ -103,6 +103,18 @@ namespace SDEngine::Asset
         bool operator==(const AnimatorEntryTransitionDesc&) const = default;
     };
 
+    // .controller の中の fileID。エディタに、状態と遷移を知らせるために使う。計算には使わない。
+    struct AnimatorControllerIds
+    {
+        // どれも AnimatorControllerDesc の同じ名前の並びと、同じ順と数。
+        std::vector<int64_t> states;
+        std::vector<int64_t> any_state_transitions;
+        // 状態ごとの transitions。
+        std::vector<std::vector<int64_t>> state_transitions;
+
+        bool operator==(const AnimatorControllerIds&) const = default;
+    };
+
     // Animator Controller（.controller）の Base Layer の中身。
     // 図の位置は持たない。位置だけの変更で、再生中の状態を初めに戻さないため。
     struct AnimatorControllerDesc
@@ -113,6 +125,8 @@ namespace SDEngine::Asset
         std::vector<AnimatorEntryTransitionDesc> entry_transitions;
         // 状態が無ければ -1。
         int32_t default_state = -1;
+        // コードで組んだ Controller では空でよい。
+        AnimatorControllerIds ids;
 
         bool operator==(const AnimatorControllerDesc&) const = default;
     };

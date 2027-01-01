@@ -8,6 +8,7 @@
              xmlns:particles="clr-namespace:SDEngine.Editor.Inspector.Particles"
              xmlns:rpa="clr-namespace:SDEngine.Editor.Inspector.RenderPipeline"
              xmlns:input="clr-namespace:SDEngine.Editor.Inspector.InputManager"
+             xmlns:animator="clr-namespace:SDEngine.Editor.Inspector.Animator"
              xmlns:physics="clr-namespace:SDEngine.Editor.Inspector.PhysicsManager"
              xmlns:physicsMaterial="clr-namespace:SDEngine.Editor.Inspector.PhysicsMaterial"
              xmlns:buildSettings="clr-namespace:SDEngine.Editor.Inspector.EditorBuildSettings"
@@ -33,6 +34,7 @@
                 <physicsMaterial:PhysicsMaterialInspectorView />
                 <buildSettings:EditorBuildSettingsInspectorView />
                 <projectSettings:ProjectSettingsInspectorView />
+                <animator:AnimatorInspectorView />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         </ResourceDictionary>
