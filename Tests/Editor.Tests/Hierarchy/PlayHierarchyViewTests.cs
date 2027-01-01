@@ -161,8 +161,11 @@ public sealed class PlayHierarchyViewTests
         rig.Select(rig.Id("D1"));
         rig.Play();
         rig.Select(rig.Id("R2"));
+        // 選択が変わらないことだけを見ると、木が切り替わらなくても通る。
+        Assert.True(rig.ShowsPlay);
         rig.Stop();
 
+        Assert.False(rig.ShowsPlay);
         Assert.Equal([rig.Id("R2")], rig.Selection.Selected);
     }
 
@@ -185,8 +188,10 @@ public sealed class PlayHierarchyViewTests
         rig.Select(rig.Id("D1"));
         rig.Play();
         rig.Select();
+        Assert.True(rig.ShowsPlay);
         rig.Stop();
 
+        Assert.False(rig.ShowsPlay);
         Assert.Empty(rig.Selection.Selected);
     }
 
@@ -250,6 +255,8 @@ public sealed class PlayHierarchyViewTests
         rig.Play();
         var x = rig.Spawn("X");
         var shown = rig.View.Current;
+        // 編集用の木に対して操作すると、X の行が無いので、何も変わらないまま通る。
+        Assert.NotNull(shown.FindRow(x));
         var undoCount = rig.Undo.UndoCount;
         var sceneRows = rig.Scene.Entities().Select(entity => (entity.Id, entity.Parent)).ToList();
 

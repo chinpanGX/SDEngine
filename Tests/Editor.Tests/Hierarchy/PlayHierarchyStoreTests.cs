@@ -174,12 +174,14 @@ public sealed class PlayHierarchyStoreTests(ITestOutputHelper output)
         {
             Assert.Equal([ids["R1"].ToString()], diff.Removed);
             Assert.Empty(diff.Entities);
-            return;
         }
-        Assert.Empty(diff.Removed);
-        var moved = Assert.Single(diff.Entities);
-        Assert.Equal(ids[scenario == 1 ? "R5" : "R1"].ToString(), moved.Id);
-        Assert.Equal(scenario == 1 ? 0 : 4, moved.Index);
+        else
+        {
+            Assert.Empty(diff.Removed);
+            var moved = Assert.Single(diff.Entities);
+            Assert.Equal(ids[scenario == 1 ? "R5" : "R1"].ToString(), moved.Id);
+            Assert.Equal(scenario == 1 ? 0 : 4, moved.Index);
+        }
 
         // 送らない兄弟が残る場合も、同じ木になる。
         var rig = new Rig();
@@ -375,6 +377,8 @@ public sealed class PlayHierarchyStoreTests(ITestOutputHelper output)
 
         Assert.Equal(removesSelected ? [y] : [x, y], rig.Selection.Selected);
         Assert.False(rig.Store.LostSelection);
+        // 選択が変わらない場合も、消えた行は木から外れている。
+        Assert.Equal(removesSelected ? [z] : [x], rig.Store.Document.Roots);
     }
 
     [Fact]
