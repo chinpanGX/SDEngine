@@ -114,27 +114,6 @@ namespace SDEngine::Scene
             return shape;
         }
 
-        // 調べる世界。無ければ nullptr。世界が無いか、設定をまだ入れていないときは、再生中だけ作る。
-        [[nodiscard]] PhysicsScene* FindQueryScene(Scene& scene)
-        {
-            PhysicsScene* physics = scene.GetPhysicsScene();
-            if (physics == nullptr || !physics->HasAppliedSettings())
-            {
-                const Asset::PhysicsManagerSettings* const settings = scene.GetPlayPhysicsSettings();
-                if (settings == nullptr)
-                {
-                    return nullptr;
-                }
-                physics = PreparePhysicsScene(scene, *settings);
-                if (physics == nullptr)
-                {
-                    return nullptr;
-                }
-            }
-            physics->SyncForQuery(scene);
-            return physics;
-        }
-
         [[nodiscard]] auto GetOrder(const QueryBuffers::Entry& entry)
         {
             return std::tie(entry.distance, entry.target.entity, entry.target.collider, entry.target.type);
@@ -147,6 +126,35 @@ namespace SDEngine::Scene
             std::ranges::sort(buffers.entries, [](const QueryBuffers::Entry& a, const QueryBuffers::Entry& b) {
                 return GetOrder(a) < GetOrder(b);
             });
+        }
+
+        [[nodiscard]] bool IsSameTarget(const QueryBuffers::Entry& a, const QueryBuffers::Entry& b)
+        {
+            return std::tie(a.target.entity, a.target.collider, a.target.type) ==
+                   std::tie(b.target.entity, b.target.collider, b.target.type);
+        }
+
+        // 三角形の形は、三角形ごとに当たりを返す。同じ Collider の 2 つ目からを消して、いちばん近い当たりだけを残す。
+        // SortEntries のあとに呼ぶ。is_adjacent が真なら、同じ Collider が隣り合う並び（距離が全部同じ）。
+        // 並びの中で詰めるので、ヒープを確保しない。
+        void RemoveRepeatedColliders(QueryBuffers& buffers, bool is_adjacent)
+        {
+            size_t kept = 0;
+            for (size_t index = 0; index < buffers.entries.size(); ++index)
+            {
+                bool is_repeated = false;
+                for (size_t previous = is_adjacent && kept > 0 ? kept - 1 : 0; previous < kept && !is_repeated;
+                     ++previous)
+                {
+                    is_repeated = IsSameTarget(buffers.entries[previous], buffers.entries[index]);
+                }
+                if (!is_repeated)
+                {
+                    buffers.entries[kept] = buffers.entries[index];
+                    ++kept;
+                }
+            }
+            buffers.entries.resize(kept);
         }
 
         // shape が空なら線、あれば形を動かして調べる。
@@ -185,6 +193,7 @@ namespace SDEngine::Scene
                 }
             }
             SortEntries(buffers);
+            RemoveRepeatedColliders(buffers, false);
             const size_t count = std::min(hits.size(), buffers.entries.size());
             for (size_t index = 0; index < count; ++index)
             {
@@ -234,6 +243,7 @@ namespace SDEngine::Scene
                 }
             }
             SortEntries(buffers);
+            RemoveRepeatedColliders(buffers, true);
             const size_t count = std::min(hits.size(), buffers.entries.size());
             for (size_t index = 0; index < count; ++index)
             {
@@ -241,6 +251,26 @@ namespace SDEngine::Scene
             }
             return static_cast<uint32_t>(count);
         }
+    }
+
+    PhysicsScene* FindQueryScene(Scene& scene)
+    {
+        PhysicsScene* physics = scene.GetPhysicsScene();
+        if (physics == nullptr || !physics->HasAppliedSettings())
+        {
+            const Asset::PhysicsManagerSettings* const settings = scene.GetPlayPhysicsSettings();
+            if (settings == nullptr)
+            {
+                return nullptr;
+            }
+            physics = PreparePhysicsScene(scene, *settings);
+            if (physics == nullptr)
+            {
+                return nullptr;
+            }
+        }
+        physics->SyncForQuery(scene);
+        return physics;
     }
 
     std::optional<RaycastHit> Raycast(Scene& scene, const Vector3& origin, const Vector3& direction, float max_distance,

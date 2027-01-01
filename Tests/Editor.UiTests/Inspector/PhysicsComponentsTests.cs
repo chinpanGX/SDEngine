@@ -24,7 +24,9 @@ public class PhysicsComponentsTests
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(["BoxCollider", "CapsuleCollider", "Rigidbody", "SphereCollider"], items);
+        Assert.Equal(
+            ["BoxCollider", "CapsuleCollider", "CharacterController", "MeshCollider", "Rigidbody", "SphereCollider"],
+            items);
         // ポップアップが開いたままだと、窓への Close が効かない。Esc では閉じないので、項目を選んで閉じる。
         rigidbody.Patterns.Invoke.Pattern.Invoke();
         app.CloseNormally();

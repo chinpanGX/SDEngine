@@ -29,3 +29,6 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/demo_ui_input.scene
     guid: 6480c22576d840a99bffe8b975e47e41
+  - enabled: 1
+    path: Assets/Scenes/CharacterController.scene
+    guid: de000000000000000000000000000008

@@ -135,7 +135,7 @@ public sealed class SceneMigratorTests
     [Fact]
     public void TypesTheSchemaDoesNotKnow_AreLeftAlone()
     {
-        var yaml = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!64 &9\nMeshCollider:\n  serializedVersion: 2\n  m_GameObject: {fileID: 1}\n";
+        var yaml = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!59 &9\nHingeJoint:\n  serializedVersion: 2\n  m_GameObject: {fileID: 1}\n";
 
         var result = new SceneMigrator().Migrate(yaml, _schema, out var changed);
 

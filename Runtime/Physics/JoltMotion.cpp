@@ -142,7 +142,8 @@ namespace SDEngine::Physics
         }
         JPH::MotionProperties* const motion = body.GetMotionProperties();
         JPH::MassProperties mass = body.GetShape()->GetMassProperties();
-        if (is_trigger_only)
+        // 三角形の形と平らな凸の形は、質量が 0。ScaleToMass に渡すと、0 で割る。
+        if (is_trigger_only || mass.mMass <= 0.0f)
         {
             // ScaleToMass は、慣性にも質量を掛ける。Trigger だけの体の慣性は、質量に関係なく決まった値にする。
             mass.mMass = desc.mass;

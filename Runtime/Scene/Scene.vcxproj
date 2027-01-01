@@ -109,6 +109,9 @@
     <ClCompile Include="InputAxisSettings.cpp" />
     <ClCompile Include="Physics\BoxCollider.cpp" />
     <ClCompile Include="Physics\CapsuleCollider.cpp" />
+    <ClCompile Include="Physics\CharacterControl.cpp" />
+    <ClCompile Include="Physics\CharacterController.cpp" />
+    <ClCompile Include="Physics\CharacterScene.cpp" />
     <ClCompile Include="Physics\ColliderShape.cpp" />
     <ClCompile Include="Physics\PhysicsHierarchy.cpp" />
     <ClCompile Include="Physics\PhysicsMaterialProvider.cpp" />
@@ -120,6 +123,8 @@
     <ClCompile Include="Physics\Rigidbody.cpp" />
     <ClCompile Include="Physics\RigidbodyControl.cpp" />
     <ClCompile Include="Physics\RigidbodyInterpolationSystem.cpp" />
+    <ClCompile Include="Physics\MeshCollider.cpp" />
+    <ClCompile Include="Physics\PhysicsMeshProvider.cpp" />
     <ClCompile Include="Physics\SphereCollider.cpp" />
     <ClCompile Include="PhysicsSettings.cpp" />
     <ClCompile Include="ProjectSettings.cpp" />
@@ -283,6 +288,9 @@
     <ClInclude Include="InputAxisSettings.h" />
     <ClInclude Include="Physics\BoxCollider.h" />
     <ClInclude Include="Physics\CapsuleCollider.h" />
+    <ClInclude Include="Physics\CharacterControl.h" />
+    <ClInclude Include="Physics\CharacterController.h" />
+    <ClInclude Include="Physics\CharacterScene.h" />
     <ClInclude Include="Physics\ColliderShape.h" />
     <ClInclude Include="Physics\PhysicsHierarchy.h" />
     <ClInclude Include="Physics\PhysicsMaterialProvider.h" />
@@ -294,6 +302,8 @@
     <ClInclude Include="Physics\Rigidbody.h" />
     <ClInclude Include="Physics\RigidbodyControl.h" />
     <ClInclude Include="Physics\RigidbodyInterpolationSystem.h" />
+    <ClInclude Include="Physics\MeshCollider.h" />
+    <ClInclude Include="Physics\PhysicsMeshProvider.h" />
     <ClInclude Include="Physics\SphereCollider.h" />
     <ClInclude Include="PhysicsSettings.h" />
     <ClInclude Include="ProjectSettings.h" />

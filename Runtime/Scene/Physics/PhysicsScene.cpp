@@ -7,7 +7,10 @@
 #include "Scene/Hierarchy.h"
 #include "Scene/Physics/BoxCollider.h"
 #include "Scene/Physics/CapsuleCollider.h"
+#include "Scene/Physics/CharacterController.h"
+#include "Physics/MeshShape.h"
 #include "Scene/Physics/ColliderShape.h"
+#include "Scene/Physics/MeshCollider.h"
 #include "Scene/Physics/PhysicsMaterialProvider.h"
 #include "Scene/Physics/PoseInterpolation.h"
 #include "Scene/Physics/Rigidbody.h"
@@ -23,8 +26,10 @@ namespace SDEngine::Scene
         constexpr uint8_t BOX_BIT = 1;
         constexpr uint8_t SPHERE_BIT = 2;
         constexpr uint8_t CAPSULE_BIT = 3;
-        constexpr std::array<std::string_view, 4> COMPONENT_NAMES{"Rigidbody", "BoxCollider", "SphereCollider",
-                                                                  "CapsuleCollider"};
+        constexpr uint8_t MESH_BIT = 4;
+        constexpr uint8_t CHARACTER_BIT = 5;
+        constexpr std::array<std::string_view, 6> COMPONENT_NAMES{
+            "Rigidbody", "BoxCollider", "SphereCollider", "CapsuleCollider", "MeshCollider", "CharacterController"};
         // 形を作り直す差の下限（大きさに対する割合）。float の行列を数段掛けた丸めの差（約 1e-6）の 10 倍。
         // 親が回るたびに、丸めの差だけで形を作り直すのを防ぐ。
         constexpr float SHAPE_TOLERANCE = 1.0e-5f;
@@ -41,6 +46,10 @@ namespace SDEngine::Scene
                 return "質量が 0 以下";
             case PhysicsProblem::ParentScaleZero:
                 return "親の拡大が 0";
+            case PhysicsProblem::TriangleTrigger:
+                return "Convex がオフの Mesh Collider は、Trigger にできない";
+            case PhysicsProblem::TriangleOnDynamic:
+                return "Convex がオフの Mesh Collider は、Is Kinematic がオフの Rigidbody に使えない";
             case PhysicsProblem::None:
                 break;
             }
@@ -117,6 +126,20 @@ namespace SDEngine::Scene
                 extent = MaxAbs(a.half_extents);
                 difference = MaxAbs({a.half_extents.x - b.half_extents.x, a.half_extents.y - b.half_extents.y,
                                      a.half_extents.z - b.half_extents.z});
+            }
+            else if (a.type == Physics::ShapeType::Mesh)
+            {
+                // 拡大は形に入っている。同じメッシュと拡大なら、同じ形を引く。
+                if (a.mesh != b.mesh)
+                {
+                    return false;
+                }
+                if (a.mesh != nullptr)
+                {
+                    const Bounds& bounds = a.mesh->GetBounds();
+                    extent = std::max(MaxAbs({bounds.min.x, bounds.min.y, bounds.min.z}),
+                                      MaxAbs({bounds.max.x, bounds.max.y, bounds.max.z}));
+                }
             }
             else
             {
@@ -205,6 +228,11 @@ namespace SDEngine::Scene
             return Physics::ShapeType::Capsule;
         }
 
+        [[nodiscard]] constexpr Physics::ShapeType GetColliderType(const MeshCollider&)
+        {
+            return Physics::ShapeType::Mesh;
+        }
+
         [[nodiscard]] uint32_t GetLayer(const Entity& entity)
         {
             if (!entity.Has<EntityInfo>())
@@ -216,7 +244,7 @@ namespace SDEngine::Scene
         }
     }
 
-    PhysicsScene::PhysicsScene() : world(Physics::PhysicsWorldDesc{})
+    PhysicsScene::PhysicsScene() : world(Physics::PhysicsWorldDesc{}), characters(world, next_mark)
     {
         // 当たる数がこれを超えるまで、検索はヒープを確保しない。
         this->query_buffers.hits.reserve(QUERY_BUFFER_COUNT);
@@ -297,10 +325,14 @@ namespace SDEngine::Scene
         SortShapes(layout);
         // 消す、変える、足すの順にする。体の上限に空きを作ってから足す。足す順は階層だけで決まり、同じシーンで
         // 同じ結果になる。
+        // どの段でも、今の体のあとにキャラクターを扱う。
         this->RemoveStaleBodies(layout);
+        this->characters.RemoveUnused();
         this->ResolveSurfaces(layout, false);
         this->UpdateBodies(layout);
+        this->characters.UpdateBodies(false, this->step_end_revision);
         this->AddBodies(layout);
+        this->characters.AddBodies();
         this->ApplyEarlyMotion(layout, false);
         for (const BodySlot& slot : layout.slots)
         {
@@ -313,10 +345,105 @@ namespace SDEngine::Scene
             }
         }
         this->world.Step(delta_seconds);
+        this->AddPushOutVelocity(delta_seconds);
         this->events.Step(*this, this->world.GetContacts());
         this->step_end_revision = TrackedBool::GetLatestRevision();
         this->WriteTransforms();
         this->RecordStepTransforms();
+    }
+
+    void PhysicsScene::AddPushOutVelocity(float delta_seconds)
+    {
+        // Jolt は、重なりを位置だけで少しずつ直す。そのままだと、押し出された体は、離れた所で止まる。
+        // キャラクターに重なった Dynamic の体の決まりは、ここだけにある。
+        // - 近づいて当たった体は、離れるまで押し出さない。当たった勢いのめり込みは Jolt が直す。押し出すと、
+        //   Bounciness 0 の体が跳ね返る。
+        // - ほかの重なった体は、1 刻みに MAX_PUSH_SPEED の速さまで位置を押し出し、離れる向きの速度を
+        //   PUSH_OUT_SPEED まで上げる。どちらも Unity で測った値。
+        // Jolt が許すめり込み（0.02）の近くでは押し出さない。キャラクターに乗っただけの体が跳ねるため。
+        constexpr float MIN_DEPTH = 0.04f;
+        constexpr float MAX_PUSH_SPEED = 10.0f;
+        constexpr float PUSH_OUT_SPEED = 1.2f;
+        // 刻みの始めの速度で、1 刻みにこれより近づく体を、近づいて当たったとみなす。
+        constexpr float MIN_APPROACH = 1.0e-4f;
+        // これより短い押し出しは、位置を書かない。
+        constexpr float MIN_PUSH = 1.0e-5f;
+        for (const Physics::ContactInfo& contact : this->world.GetContacts())
+        {
+            if (contact.is_trigger)
+            {
+                continue;
+            }
+            const bool is_a_character = this->characters.FindUsableEntity(contact.body_a).has_value();
+            const bool is_b_character = this->characters.FindUsableEntity(contact.body_b).has_value();
+            if (is_a_character == is_b_character)
+            {
+                continue;
+            }
+            const Physics::BodyId body = is_a_character ? contact.body_b : contact.body_a;
+            const auto entity = this->body_entities.find(body.value);
+            if (entity == this->body_entities.end())
+            {
+                continue;
+            }
+            const auto found = this->records.find(entity->second);
+            if (found == this->records.end() || found->second.desc.motion != Physics::BodyMotion::Dynamic)
+            {
+                continue;
+            }
+            BodyRecord& record = found->second;
+            // normal は b から a への向き。away は、キャラクターから離れる向き。
+            const float sign = is_a_character ? -1.0f : 1.0f;
+            const Vector3 away{contact.normal.x * sign, contact.normal.y * sign, contact.normal.z * sign};
+            const auto dot = [&away](const Vector3& value) {
+                return value.x * away.x + value.y * away.y + value.z * away.z;
+            };
+            // 前の刻みに触れていなければ、新しい触れ方として決め直す。
+            if (record.character_touch_stamp == 0 || record.character_touch_stamp + 1 < this->stamp)
+            {
+                record.has_hit_character_by_speed = -dot(record.step_velocity) * delta_seconds > MIN_APPROACH;
+            }
+            record.character_touch_stamp = this->stamp;
+            if (record.has_hit_character_by_speed || contact.penetration_depth < MIN_DEPTH)
+            {
+                continue;
+            }
+            // 位置の変化から、速度で動いた分を引くと、Jolt が位置の直しで押し出した分が残る。
+            Physics::BodyPose pose = this->world.GetBodyPose(body);
+            const Vector3& previous = record.previous_pose.position;
+            Physics::BodyVelocity velocity = this->world.GetBodyVelocity(body);
+            const float pushed = dot({pose.position.x - previous.x - velocity.linear.x * delta_seconds,
+                                      pose.position.y - previous.y - velocity.linear.y * delta_seconds,
+                                      pose.position.z - previous.z - velocity.linear.z * delta_seconds});
+            const float push = std::min(contact.penetration_depth, MAX_PUSH_SPEED * delta_seconds) - pushed;
+            // 位置を直接書くので、Freeze Position の軸は、ここで消す。
+            const std::array<bool, 3>& frozen = record.desc.freeze_position;
+            const Vector3 offset{frozen[0] ? 0.0f : away.x * push, frozen[1] ? 0.0f : away.y * push,
+                                 frozen[2] ? 0.0f : away.z * push};
+            const float length = std::sqrt(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
+            if (push > 0.0f && length > MIN_PUSH)
+            {
+                // 押し出す先に Static か Kinematic の体があれば、手前で止める。位置を書くと、床や壁の中へ入るため。
+                const Vector3 direction{offset.x / length, offset.y / length, offset.z / length};
+                const float free = this->world.GetFreeDistance(body, direction, length);
+                if (free > MIN_PUSH)
+                {
+                    pose.position.x += direction.x * free;
+                    pose.position.y += direction.y * free;
+                    pose.position.z += direction.z * free;
+                    this->world.SetBodyPose(body, pose);
+                }
+            }
+            // 足さずに、下限にする。重なっているあいだ、刻みのたびに速くならないようにするため。
+            const float added = PUSH_OUT_SPEED - dot(velocity.linear);
+            if (added > 0.0f)
+            {
+                velocity.linear.x += away.x * added;
+                velocity.linear.y += away.y * added;
+                velocity.linear.z += away.z * added;
+                this->world.SetBodyVelocity(body, velocity);
+            }
+        }
     }
 
     void PhysicsScene::WriteDisplayPoses(const FixedStepClock& clock)
@@ -463,6 +590,7 @@ namespace SDEngine::Scene
         std::erase_if(this->reports, [&scene](const auto& item) { return !scene.FindEntity(item.first).has_value(); });
         std::erase_if(this->early_motions,
                       [&scene](const auto& item) { return !scene.FindEntity(item.first).has_value(); });
+        this->characters.RemoveDestroyed(scene);
         this->events.RemoveDestroyed(scene);
     }
 
@@ -496,6 +624,19 @@ namespace SDEngine::Scene
         {
             return;
         }
+        if constexpr (std::same_as<Collider, MeshCollider>)
+        {
+            const Rigidbody* const owner =
+                node.owner >= 0 ? &nodes[static_cast<size_t>(node.owner)].entity.Read<Rigidbody>() : nullptr;
+            const MeshColliderProblem pair_problem = GetMeshColliderProblem(collider, owner);
+            if (pair_problem != MeshColliderProblem::None)
+            {
+                problems = static_cast<uint8_t>(problems | (1u << bit));
+                reason = pair_problem == MeshColliderProblem::TriangleTrigger ? PhysicsProblem::TriangleTrigger
+                                                                              : PhysicsProblem::TriangleOnDynamic;
+                return;
+            }
+        }
         const uint32_t owner_index = node.owner >= 0 ? static_cast<uint32_t>(node.owner) : node_index;
         int32_t slot_index = layout.node_slots[owner_index];
         const bool is_rigidbody = slot_index >= 0 && layout.slots[static_cast<size_t>(slot_index)].is_rigidbody;
@@ -518,6 +659,11 @@ namespace SDEngine::Scene
         const auto shape = MakeShapeDesc(collider, matrix);
         if (!shape.has_value())
         {
+            // 読めないメッシュの警告は、形を引く側が出す。空のメッシュは警告しない。
+            if (shape.error() == ColliderProblem::NoShape)
+            {
+                return;
+            }
             problems = static_cast<uint8_t>(problems | (1u << bit));
             reason =
                 shape.error() == ColliderProblem::NotFinite ? PhysicsProblem::NotFinite : PhysicsProblem::NotPositive;
@@ -555,6 +701,7 @@ namespace SDEngine::Scene
         layout.slots.clear();
         layout.pending_shapes.clear();
         layout.node_slots.assign(nodes.size(), -1);
+        this->characters.BeginCollect();
         size_t seen_reports = 0;
         for (uint32_t index = 0; index < nodes.size(); ++index)
         {
@@ -564,7 +711,7 @@ namespace SDEngine::Scene
                 continue;
             }
             uint8_t problems = 0;
-            std::array<PhysicsProblem, 4> reasons{};
+            std::array<PhysicsProblem, 6> reasons{};
             if (node.has_rigidbody)
             {
                 layout.node_slots[index] = static_cast<int32_t>(layout.slots.size());
@@ -580,6 +727,12 @@ namespace SDEngine::Scene
             this->CollectCollider<SphereCollider>(layout, is_query, index, SPHERE_BIT, problems, reasons[SPHERE_BIT]);
             this->CollectCollider<CapsuleCollider>(layout, is_query, index, CAPSULE_BIT, problems,
                                                    reasons[CAPSULE_BIT]);
+            this->CollectCollider<MeshCollider>(layout, is_query, index, MESH_BIT, problems, reasons[MESH_BIT]);
+            reasons[CHARACTER_BIT] = this->characters.Collect(nodes, index, GetLayer(node.entity));
+            if (reasons[CHARACTER_BIT] != PhysicsProblem::None)
+            {
+                problems |= static_cast<uint8_t>(1u << CHARACTER_BIT);
+            }
             // 検索では警告を出さず、次の刻みで出す。印の表が、同じ変更で 2 回動かないようにするため。
             if (is_query)
             {
@@ -1051,7 +1204,13 @@ namespace SDEngine::Scene
         const auto entity = this->body_entities.find(body.value);
         if (entity == this->body_entities.end())
         {
-            return std::nullopt;
+            // キャラクターの体は、エンティティも Collider も、キャラクターのエンティティ。
+            const std::optional<Guid> character = this->characters.FindUsableEntity(body);
+            if (!character.has_value() || !scene.FindEntity(*character).has_value())
+            {
+                return std::nullopt;
+            }
+            return QueryTarget{*character, *character, Physics::ShapeType::Capsule};
         }
         const auto record = this->records.find(entity->second);
         if (record == this->records.end() || shape_index >= record->second.sources.size())
@@ -1084,6 +1243,56 @@ namespace SDEngine::Scene
             }
         }
         return nullptr;
+    }
+
+    void PhysicsScene::CollectOwnShapes(Scene& scene, const Entity& entity, std::vector<Physics::IgnoredShape>& output)
+    {
+        const Guid root = entity.GetGuid();
+        // 自分と子孫の体。その体の形は、全部が自分か子孫の Collider。
+        this->walk_buffer.clear();
+        this->walk_buffer.push_back(root);
+        for (size_t index = 0; index < this->walk_buffer.size(); ++index)
+        {
+            const Guid guid = this->walk_buffer[index];
+            if (const auto record = this->records.find(guid); record != this->records.end())
+            {
+                for (uint32_t shape = 0; shape < record->second.sources.size(); ++shape)
+                {
+                    output.push_back(Physics::IgnoredShape{record->second.id, shape});
+                }
+            }
+            const std::optional<Entity> found = scene.FindEntity(guid);
+            if (found.has_value() && found->Has<Children>())
+            {
+                const std::vector<Guid>& children = found->Read<Children>().children;
+                this->walk_buffer.insert(this->walk_buffer.end(), children.begin(), children.end());
+            }
+        }
+        // 自分より上で、いちばん近い Rigidbody の体。親と兄弟の形も入っているので、自分と子孫の形だけを選ぶ。
+        const std::span<const Guid> own(this->walk_buffer);
+        Entity current = entity;
+        while (current.Has<Parent>())
+        {
+            const Guid parent_guid = current.Read<Parent>().parent;
+            const std::optional<Entity> parent = scene.FindEntity(parent_guid);
+            if (!parent.has_value())
+            {
+                break;
+            }
+            const auto record = this->records.find(parent_guid);
+            if (record != this->records.end() && record->second.is_rigidbody)
+            {
+                for (uint32_t shape = 0; shape < record->second.sources.size(); ++shape)
+                {
+                    if (std::ranges::find(own, record->second.sources[shape].collider) != own.end())
+                    {
+                        output.push_back(Physics::IgnoredShape{record->second.id, shape});
+                    }
+                }
+                break;
+            }
+            current = *parent;
+        }
     }
 
     void PhysicsScene::MarkSource(ShapeSource& source)
@@ -1128,9 +1337,12 @@ namespace SDEngine::Scene
         this->CollectBodies(layout, true);
         SortShapes(layout);
         this->MatchQueryBodies(layout);
+        this->characters.MarkUnused();
         this->ResolveSurfaces(layout, true);
         this->UpdateQueryBodies(layout);
+        this->characters.UpdateBodies(true, this->step_end_revision);
         this->AddBodies(layout);
+        this->characters.AddBodies();
         this->ApplyEarlyMotion(layout, true);
         // 次の刻みが消す記録を、指し続けない。
         layout.slots.clear();
@@ -1248,7 +1460,8 @@ namespace SDEngine::Scene
         // 世界は大きなメモリを取るので、物理の部品が出てくるまで作らない。
         // 作ったあとは、部品が全部消えた刻みにも、残った体を消すために進める。
         if (scene.GetPhysicsScene() == nullptr && !scene.HasAny<Rigidbody>() && !scene.HasAny<BoxCollider>() &&
-            !scene.HasAny<SphereCollider>() && !scene.HasAny<CapsuleCollider>())
+            !scene.HasAny<SphereCollider>() && !scene.HasAny<CapsuleCollider>() && !scene.HasAny<MeshCollider>() &&
+            !scene.HasAny<CharacterController>())
         {
             return nullptr;
         }

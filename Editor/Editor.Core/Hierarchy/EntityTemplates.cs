@@ -44,7 +44,7 @@ public static class EntityTemplates
         new("CreateEmpty", "GameObject", schema => Basic(schema, "GameObject")),
         new("Cube", "Cube", schema => Primitive(schema, "Cube", BuiltinAssets.Cube, "BoxCollider")),
         new("Sphere", "Sphere", schema => Primitive(schema, "Sphere", BuiltinAssets.Sphere, "SphereCollider")),
-        new("Plane", "Plane", schema => Primitive(schema, "Plane", BuiltinAssets.Plane)),
+        new("Plane", "Plane", schema => Primitive(schema, "Plane", BuiltinAssets.Plane, "MeshCollider")),
         new("DirectionalLight", "Directional Light", schema => Light(schema, "Directional Light", "Directional")),
         new("PointLight", "Point Light", schema => Light(schema, "Point Light", "Point")),
         new("SpotLight", "Spot Light", schema => Light(schema, "Spot Light", "Spot")),
@@ -157,8 +157,14 @@ public static class EntityTemplates
         components.Add(renderer);
         if (collider is not null)
         {
-            // 既定値が、内蔵のメッシュの大きさと同じ。
-            components.Add(ComponentData.CreateDefault(schema, collider));
+            // Box と Sphere は、既定値が、内蔵のメッシュの大きさと同じ。
+            var shape = ComponentData.CreateDefault(schema, collider);
+            if (collider == "MeshCollider")
+            {
+                // Mesh Collider は、MeshFilter のメッシュを見ない。同じメッシュを入れる。
+                shape.Set("mesh", mesh.ToJson());
+            }
+            components.Add(shape);
         }
         return components;
     }

@@ -135,6 +135,17 @@ namespace SDEngine::Scene
             this->gravity = value;
         }
 
+        // 今動いている段階の経過時間（秒）。FixedUpdate では 1 刻みの時間。システムを動かしていないあいだは 0。
+        // SystemRunner が入れる値で、シーンのファイルにも digest にも入れない。
+        [[nodiscard]] float GetStageDeltaSeconds() const noexcept
+        {
+            return this->stage_delta_seconds;
+        }
+        void SetStageDeltaSeconds(float value) noexcept
+        {
+            this->stage_delta_seconds = value;
+        }
+
         // 型の名前とフィールドの名前で指した、固定の値。値があるあいだ、その型のシステムは値を進めず、この値にする
         // （Time Of Day の時刻）。ヘッドレスの検証のための状態で、シーンのファイルには書かない。
         // 読むほうは毎フレーム呼べる（ヒープを確保しない）。同じ名前にもう一度書くと、値が替わる。
@@ -223,6 +234,7 @@ namespace SDEngine::Scene
         UiScreenSize ui_screen_size;
         UiInputRect ui_input_rect;
         Vector3 gravity{0.0f, -9.81f, 0.0f};
+        float stage_delta_seconds = 0.0f;
         struct FixedFloatField
         {
             std::string type_name;

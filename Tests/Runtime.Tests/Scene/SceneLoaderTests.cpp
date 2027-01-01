@@ -223,10 +223,10 @@ TEST_CASE("documents the runtime does not know are skipped, and broken files are
 {
     const std::string text = ReadScene("ecs06_three_levels.scene");
 
-    // MeshRenderer は型情報に入ったので、知らない型の見本には、まだ無い MeshCollider（クラス ID 64）を使う
-    SUBCASE("a MeshCollider document and RenderSettings are skipped")
+    // 知らない型の見本には、型情報に無い HingeJoint（クラス ID 59）を使う
+    SUBCASE("a HingeJoint document and RenderSettings are skipped")
     {
-        const std::string extra = "--- !u!64 &99\nMeshCollider:\n  serializedVersion: 2\n  m_GameObject: {fileID: " +
+        const std::string extra = "--- !u!59 &99\nHingeJoint:\n  serializedVersion: 2\n  m_GameObject: {fileID: " +
                                   std::to_string(EntityFileId(Root())) + "}\n  m_Convex: 1\n" +
                                   "--- !u!104 &2\nRenderSettings:\n  serializedVersion: 1\n";
         Scene scene;
@@ -238,7 +238,7 @@ TEST_CASE("documents the runtime does not know are skipped, and broken files are
     {
         Scene scene;
         const auto loaded = LoadSceneYaml(
-            scene, text + "--- !u!64 &99\nMeshCollider:\n  serializedVersion: 2\n  m_GameObject: {fileID: 12345}\n");
+            scene, text + "--- !u!59 &99\nHingeJoint:\n  serializedVersion: 2\n  m_GameObject: {fileID: 12345}\n");
         REQUIRE_FALSE(loaded.has_value());
         CHECK(loaded.error().line > 0);
     }

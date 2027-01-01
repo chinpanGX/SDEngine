@@ -10,6 +10,7 @@
 #include "Asset/PhysicsManagerFile.h"
 #include "Core/Guid.h"
 #include "Physics/PhysicsWorld.h"
+#include "Scene/Physics/CharacterScene.h"
 #include "Scene/Physics/PhysicsEvents.h"
 #include "Scene/Physics/PhysicsHierarchy.h"
 
@@ -21,7 +22,9 @@ namespace SDEngine::Scene
     enum class RigidbodyWarning : uint8_t
     {
         InvalidValue,
-        KinematicVelocity
+        KinematicVelocity,
+        // CharacterControl の Move と SimpleMove に、数でない値か無限大を渡した。
+        InvalidCharacterMotion
     };
 
     struct RigidbodyBody
@@ -81,9 +84,14 @@ namespace SDEngine::Scene
 
     class PhysicsScene;
 
-    // 世界を作る条件（世界がもうあるか、Rigidbody か Collider が 1 つでもある）に合えば、作って設定を入れる。
+    // 世界を作る条件（世界がもうあるか、Rigidbody か Collider か Character Controller が 1 つでもある）に合えば、
+    // 作って設定を入れる。
     // 合わなければ nullptr。最初の刻みと、それより前の検索が、同じ条件と設定で世界を作るために使う。
     [[nodiscard]] PhysicsScene* PreparePhysicsScene(Scene& scene, const Asset::PhysicsManagerSettings& settings);
+
+    // 検索と CharacterControl が調べる世界。無ければ nullptr。世界が無いか、設定をまだ入れていないときは、
+    // 再生中だけ作る。返す前に、SyncForQuery で世界と合わせる。
+    [[nodiscard]] PhysicsScene* FindQueryScene(Scene& scene);
 
     // 物理の世界 1 つと、エンティティと体の対応。Scene が 1 つ持ち、Scene と一緒に捨てる。
     // 毎刻み、階層の全体を回って世界と合わせる。部品の変更の知らせは使わない（Entity::Get は変わった型を教えず、
@@ -152,7 +160,15 @@ namespace SDEngine::Scene
         // 下の 2 つは、PhysicsEventLists だけが使う。体か形が無ければ nullopt。
         [[nodiscard]] std::optional<ContactSide> FindContactSide(Physics::BodyId body, uint32_t shape_index) const;
         [[nodiscard]] std::optional<ContactSide> FindContactSide(const Guid& entity, const Guid& collider,
-                                                                 Physics::ShapeType type) const;
+                                                                 Physics::ShapeType type, bool is_character) const;
+
+        [[nodiscard]] CharacterScene& GetCharacters()
+        {
+            return this->characters;
+        }
+        // entity と子孫の Collider の形を、output の後ろに足す。CharacterScene だけが使う。
+        // Collider は、いちばん近い祖先の Rigidbody の 1 つの体にまとまるので、体ではなく形ごとに足す。
+        void CollectOwnShapes(Scene& scene, const Entity& entity, std::vector<Physics::IgnoredShape>& output);
 
         // Rigidbody のエンティティか、Rigidbody の無い Collider のエンティティの体。無ければ nullopt。
         // 祖先の Rigidbody にまとまった Collider のエンティティは、nullopt。
@@ -226,6 +242,9 @@ namespace SDEngine::Scene
             // 最後の刻みの始めの速度と、物理の計算が動かしていたか。
             Vector3 step_velocity;
             bool was_active = false;
+            // キャラクターに最後に触れた刻みの番号と、その触れ方が、勢いで当たって始まったか。
+            uint64_t character_touch_stamp = 0;
+            bool has_hit_character_by_speed = false;
         };
 
         // この刻みに要る体。並びは階層の順。
@@ -301,6 +320,8 @@ namespace SDEngine::Scene
         void ApplyEarlyPose(const BodyRecord& record, EarlyMotion& motion);
         void ApplyEarlyForces(const BodyRecord& record, const EarlyMotion& motion);
         void WriteTransforms();
+        // 刻みのすぐあとに呼ぶ。キャラクターの体に深く重なった Dynamic の体に、押し出された分の速度を付ける。
+        void AddPushOutVelocity(float delta_seconds);
         // 刻みのあとの Transform の値を、補間の比べる元として覚える。
         void RecordStepTransforms();
         // このフレームに見せるワールドの姿勢。最後の刻みの姿勢のままなら nullopt。
@@ -347,5 +368,9 @@ namespace SDEngine::Scene
         Vector3 applied_gravity;
         std::array<uint32_t, Asset::LAYER_COUNT> applied_matrix{};
         bool has_applied_settings = false;
+        // CollectOwnShapes が、子孫をたどるのに使う並び。
+        std::vector<Guid> walk_buffer;
+        // world と next_mark を指すので、それらよりあとに置く。動かす物を、世界より先に捨てる。
+        CharacterScene characters;
     };
 }

@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "Scene/Physics/ColliderShape.h"
 
+#include "Scene/Physics/PhysicsMeshProvider.h"
+
 namespace SDEngine::Scene
 {
     namespace
@@ -228,6 +230,44 @@ namespace SDEngine::Scene
         {
             return std::unexpected(ColliderProblem::NotPositive);
         }
+        return Finish(shape);
+    }
+
+    Result<Physics::ShapeDesc, ColliderProblem> MakeShapeDesc(const MeshCollider& collider,
+                                                              const DirectX::XMFLOAT4X4& matrix)
+    {
+        const Frame frame = MakeFrame(matrix, Vector3{});
+        if (!frame.is_finite)
+        {
+            return std::unexpected(ColliderProblem::NotFinite);
+        }
+        if (frame.scale.x <= 0.0f || frame.scale.y <= 0.0f || frame.scale.z <= 0.0f)
+        {
+            return std::unexpected(ColliderProblem::NotPositive);
+        }
+        // MakeFrame の回転の Z は、X と Y の外積。鏡写しの行列では、行列の Z の軸と逆を向く。
+        // その符号を Z の拡大に付けて、鏡写しを形に入れる。
+        const XMVECTOR axis_z = DirectX::XMVector3Rotate(
+            DirectX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f),
+            DirectX::XMVectorSet(frame.rotation.x, frame.rotation.y, frame.rotation.z, frame.rotation.w));
+        const XMVECTOR row_z = DirectX::XMVectorSet(matrix._31, matrix._32, matrix._33, 0.0f);
+        const bool is_mirrored = DirectX::XMVectorGetX(DirectX::XMVector3Dot(row_z, axis_z)) < 0.0f;
+        const Vector3 scale{frame.scale.x, frame.scale.y, is_mirrored ? -frame.scale.z : frame.scale.z};
+
+        IPhysicsMeshProvider* const provider = GetPhysicsMeshProvider();
+        if (provider == nullptr || collider.mesh == AssetRef{})
+        {
+            return std::unexpected(ColliderProblem::NoShape);
+        }
+        Physics::ShapeDesc shape;
+        shape.type = Physics::ShapeType::Mesh;
+        shape.mesh = provider->Find(collider.mesh, collider.convex, scale);
+        if (shape.mesh == nullptr)
+        {
+            return std::unexpected(ColliderProblem::NoShape);
+        }
+        shape.position = frame.position;
+        shape.rotation = frame.rotation;
         return Finish(shape);
     }
 }

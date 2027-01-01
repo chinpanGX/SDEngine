@@ -94,6 +94,7 @@
     <ClCompile Include="TestScenes\EcsSceneResult.cpp" />
     <ClCompile Include="TestScenes\EcsSceneSetup.cpp" />
     <ClCompile Include="TestScenes\EcsScenes.cpp" />
+    <ClCompile Include="TestScenes\MeshColliderScenes.cpp" />
     <ClCompile Include="TestScenes\PostProcessScenes.cpp" />
     <ClCompile Include="TestScenes\RenderGraphScene.cpp" />
     <ClCompile Include="TestScenes\SceneReadback.cpp" />
@@ -103,6 +104,8 @@
     <ClCompile Include="AnimationLibrary.cpp" />
     <ClCompile Include="AudioClipLibrary.cpp" />
     <ClCompile Include="PhysicsMaterialLibrary.cpp" />
+    <ClCompile Include="PhysicsMeshLibrary.cpp" />
+    <ClCompile Include="ModelFile.cpp" />
     <ClCompile Include="ModelLibrary.cpp" />
     <ClCompile Include="SceneAssetLoader.cpp" />
     <ClCompile Include="UnusedAssetRelease.cpp" />
@@ -202,6 +205,8 @@
     <ClInclude Include="AnimationLibrary.h" />
     <ClInclude Include="AudioClipLibrary.h" />
     <ClInclude Include="PhysicsMaterialLibrary.h" />
+    <ClInclude Include="PhysicsMeshLibrary.h" />
+    <ClInclude Include="ModelFile.h" />
     <ClInclude Include="ModelLibrary.h" />
     <ClInclude Include="LatencyMeasurement.h" />
     <ClInclude Include="ColliderGizmoExtract.h" />

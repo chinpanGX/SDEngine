@@ -73,6 +73,8 @@ namespace SDEngine::Scene
         Guid entity;
         Guid collider;
         Physics::ShapeType type = Physics::ShapeType::Box;
+        // Character Controller の体か。同じエンティティの Capsule Collider と分ける。
+        bool is_character = false;
         // 形を足したときと、切って戻したときに変わる番号。
         uint64_t shape_mark = 0;
         // Is Kinematic を変えたときに変わる番号。
@@ -111,9 +113,10 @@ namespace SDEngine::Scene
             Physics::ShapeType type = Physics::ShapeType::Box;
             uint64_t shape_mark = 0;
             uint64_t motion_mark = 0;
+            bool is_character = false;
         };
 
-        // 触れている組の鍵。a の entity は b より小さい。
+        // 触れている組の鍵。a の entity は b より小さい。同じエンティティの組は、Character Controller の体が b。
         struct Pair
         {
             Side a;
@@ -130,6 +133,8 @@ namespace SDEngine::Scene
             Vector3 normal;
             float penetration_depth = 0.0f;
             Vector3 relative_velocity;
+            // 世界の a が、組の b だったか。
+            bool is_swapped = false;
         };
 
         struct Row
@@ -155,7 +160,9 @@ namespace SDEngine::Scene
         void CollectTouches(const PhysicsScene& physics, std::span<const Physics::ContactInfo> contacts);
         // 今の刻みに無い、前の刻みの組。
         void HandleGonePair(const PhysicsScene& physics, const Pair& pair);
-        void AddRow(const Pair& pair, PhysicsEventType type, const Vector3& relative_velocity, const Touch* touch);
+        // faces は、同じ組の接触。全部の点を、接触ごとの法線で足す。
+        void AddRow(const Pair& pair, PhysicsEventType type, const Vector3& relative_velocity,
+                    std::span<const Touch> faces);
         static void Rebuild(List& list);
 
         List step_list;

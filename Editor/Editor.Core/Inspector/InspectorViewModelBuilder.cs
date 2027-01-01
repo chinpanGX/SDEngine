@@ -166,6 +166,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     private readonly Uri? _helpUrl;
     private bool _isExpanded = true;
     private bool _isUnusedScaler;
+    private string _meshColliderNotice;
 
     /// <param name="allowCustomEditor">偽のとき、手書きの Inspector を探さない（手書きの Inspector が、中で型情報からの自動表示を使うとき）。</param>
     /// <param name="sink">編集を、シーンのコンポーネントでなく別の入れ物（Volume Profile）に書くとき。無ければシーンに書く。</param>
@@ -191,6 +192,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         }
         Fields = fields;
         _isUnusedScaler = IsUnusedScaler();
+        _meshColliderNotice = FindMeshColliderNotice();
         HasEnabledToggle = _fieldsByName.TryGetValue(EnabledFieldName, out var enabled) && enabled.Schema.FieldType == "bool";
         // 手書きの Inspector（Transform など）があれば、その行を使う。無ければ、型情報から自動で作る。
         CustomEditor = allowCustomEditor ? CustomEditorFactory.TryCreate(schema.TypeName, data, context) : null;
@@ -404,8 +406,9 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     /// <summary>
     /// 見出しと行の間に出す注意の文。無ければ空。
     /// World Space の Canvas は Canvas Scaler を使わないので、その Canvas Scaler で文を返す。
+    /// 使えない組の Mesh Collider でも文を返す。こちらは、欄を無効にしない（直すのに欄が要るため）。
     /// </summary>
-    public string Notice => _isUnusedScaler ? UnusedScalerNotice : "";
+    public string Notice => _isUnusedScaler ? UnusedScalerNotice : _meshColliderNotice;
 
     /// <summary>行の編集を受け付けるか。履歴につないでいないときは常に可。つないでいるときは、データに値があるときだけ。</summary>
     internal bool CanEdit(FieldViewModel field)
@@ -545,6 +548,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     {
         var context = _context!;
         UpdateUnusedScaler();
+        UpdateMeshColliderNotice();
         if (!e.Changes.OfType<FieldsChanged>().Any(change => change.Id == context.Entity && change.TypeName == TypeName))
         {
             return;
@@ -574,6 +578,23 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         {
             row.NotifyIsEnabledChanged();
         }
+    }
+
+    private string FindMeshColliderNotice()
+    {
+        return TypeName == MeshColliderNotice.TypeName && _context is { } context ? MeshColliderNotice.Find(context.Scene, context.Entity) : "";
+    }
+
+    // 文は、自分の値、自分と祖先の Rigidbody の増減と値、親の付け替えで変わる。変更の種類を見ずに求め直す。
+    private void UpdateMeshColliderNotice()
+    {
+        var notice = FindMeshColliderNotice();
+        if (notice == _meshColliderNotice)
+        {
+            return;
+        }
+        _meshColliderNotice = notice;
+        OnPropertyChanged(nameof(Notice));
     }
 
     // 条件が比べるのは値そのもの。Volume のフィールドは、override ではなく value を比べる。

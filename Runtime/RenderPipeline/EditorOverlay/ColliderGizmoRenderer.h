@@ -29,6 +29,8 @@ namespace SDEngine::RenderPipeline
         Box,
         Sphere,
         Capsule,
+        // 線分の並びをそのまま描く。
+        Mesh,
     };
 
     // 拡大を掛けたあとの形。長さはメートル。
@@ -44,6 +46,9 @@ namespace SDEngine::RenderPipeline
         float radius = 0.0f;
         // カプセルの円筒の部分の長さの半分。半球を含まない。0 以下のカプセルは、球として描く。
         float half_height = 0.0f;
+        // Mesh だけが使う。線分の両端を 2 点ずつ、形のローカルの位置で持つ。空なら描かない。
+        // 物理の形と持ち主を共有する。点を写さないので、集めるたびのヒープの確保が無い。
+        std::shared_ptr<const std::vector<Float3>> line_points;
     };
 
     // 線分の両端を 2 点ずつ、ワールドの位置で足す。描くクラスは、この関数の点だけを描く。

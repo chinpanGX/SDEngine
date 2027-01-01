@@ -76,7 +76,7 @@ namespace SDEngine::Scene
         const auto entity = this->body_entities.find(body.value);
         if (entity == this->body_entities.end())
         {
-            return std::nullopt;
+            return this->characters.FindContactSide(body);
         }
         const auto found = this->records.find(entity->second);
         if (found == this->records.end() || shape_index >= found->second.sources.size())
@@ -87,8 +87,12 @@ namespace SDEngine::Scene
     }
 
     std::optional<ContactSide> PhysicsScene::FindContactSide(const Guid& entity, const Guid& collider,
-                                                             Physics::ShapeType type) const
+                                                             Physics::ShapeType type, bool is_character) const
     {
+        if (is_character)
+        {
+            return this->characters.FindContactSide(entity);
+        }
         const auto found = this->records.find(entity);
         if (found == this->records.end())
         {
@@ -131,7 +135,7 @@ namespace SDEngine::Scene
     void PhysicsEventLists::CollectTouches(const PhysicsScene& physics, std::span<const Physics::ContactInfo> contacts)
     {
         const auto make_side = [](const ContactSide& side) {
-            return Side{side.entity, side.collider, side.type, side.shape_mark, side.motion_mark};
+            return Side{side.entity, side.collider, side.type, side.shape_mark, side.motion_mark, side.is_character};
         };
         this->touches.clear();
         for (const Physics::ContactInfo& contact : contacts)
@@ -143,11 +147,15 @@ namespace SDEngine::Scene
                 continue;
             }
             // 世界は GUID を知らないので、ここで GUID の順に直す。
-            const bool is_swapped = side_b->entity < side_a->entity;
+            // 同じエンティティの組は、Character Controller の体を 2 つ目にする。世界の渡す順で向きが替わると、
+            // 触れたままでも Exit と Enter が出る。
+            const bool is_swapped = side_b->entity < side_a->entity ||
+                                    (side_b->entity == side_a->entity && side_a->is_character && !side_b->is_character);
             const ContactSide& first = is_swapped ? *side_b : *side_a;
             const ContactSide& second = is_swapped ? *side_a : *side_b;
             Touch touch;
             touch.pair = Pair{make_side(first), make_side(second), contact.is_trigger};
+            touch.is_swapped = is_swapped;
             touch.penetration_depth = contact.penetration_depth;
             touch.relative_velocity = Subtract(second.velocity, first.velocity);
             if (!contact.is_trigger)
@@ -165,19 +173,19 @@ namespace SDEngine::Scene
     }
 
     void PhysicsEventLists::AddRow(const Pair& pair, PhysicsEventType type, const Vector3& relative_velocity,
-                                   const Touch* touch)
+                                   std::span<const Touch> faces)
     {
         Row row{.pair = pair,
                 .type = type,
                 .step = this->step_index,
                 .point_begin = static_cast<uint32_t>(this->step_list.points.size()),
                 .relative_velocity = relative_velocity};
-        if (touch != nullptr)
+        for (const Touch& face : faces)
         {
-            row.point_count = touch->point_count;
-            for (uint32_t i = 0; i < touch->point_count; ++i)
+            row.point_count += face.point_count;
+            for (uint32_t i = 0; i < face.point_count; ++i)
             {
-                this->step_list.points.push_back(ContactPoint{touch->points[i], touch->normal});
+                this->step_list.points.push_back(ContactPoint{face.points[i], face.normal});
             }
         }
         this->step_list.rows.push_back(row);
@@ -185,8 +193,10 @@ namespace SDEngine::Scene
 
     void PhysicsEventLists::HandleGonePair(const PhysicsScene& physics, const Pair& pair)
     {
-        const std::optional<ContactSide> side_a = physics.FindContactSide(pair.a.entity, pair.a.collider, pair.a.type);
-        const std::optional<ContactSide> side_b = physics.FindContactSide(pair.b.entity, pair.b.collider, pair.b.type);
+        const std::optional<ContactSide> side_a =
+            physics.FindContactSide(pair.a.entity, pair.a.collider, pair.a.type, pair.a.is_character);
+        const std::optional<ContactSide> side_b =
+            physics.FindContactSide(pair.b.entity, pair.b.collider, pair.b.type, pair.b.is_character);
         // 形が無くなったか、切って戻した。離れたのではないので、知らせない。
         if (!side_a.has_value() || !side_b.has_value() || side_a->shape_mark != pair.a.shape_mark ||
             side_b->shape_mark != pair.b.shape_mark)
@@ -202,24 +212,27 @@ namespace SDEngine::Scene
             this->next.push_back(pair);
             return;
         }
-        this->AddRow(pair, PhysicsEventType::Exit, Subtract(side_b->velocity, side_a->velocity), nullptr);
+        this->AddRow(pair, PhysicsEventType::Exit, Subtract(side_b->velocity, side_a->velocity), {});
     }
 
     void PhysicsEventLists::Step(const PhysicsScene& physics, std::span<const Physics::ContactInfo> contacts)
     {
         const auto get_side_key = [](const Side& side) { return std::tie(side.shape_mark, side.motion_mark); };
         const auto is_pair_less = [&get_side_key](const Pair& a, const Pair& b) {
-            return std::tie(a.a.entity, a.b.entity, a.a.collider, a.b.collider, a.a.type, a.b.type) <
-                       std::tie(b.a.entity, b.b.entity, b.a.collider, b.b.collider, b.a.type, b.b.type) ||
-                   (std::tie(a.a.entity, a.b.entity, a.a.collider, a.b.collider, a.a.type, a.b.type) ==
-                        std::tie(b.a.entity, b.b.entity, b.a.collider, b.b.collider, b.a.type, b.b.type) &&
+            return std::tie(a.a.entity, a.b.entity, a.a.collider, a.b.collider, a.a.type, a.b.type, a.a.is_character,
+                            a.b.is_character) < std::tie(b.a.entity, b.b.entity, b.a.collider, b.b.collider, b.a.type,
+                                                         b.b.type, b.a.is_character, b.b.is_character) ||
+                   (std::tie(a.a.entity, a.b.entity, a.a.collider, a.b.collider, a.a.type, a.b.type, a.a.is_character,
+                             a.b.is_character) == std::tie(b.a.entity, b.b.entity, b.a.collider, b.b.collider, b.a.type,
+                                                           b.b.type, b.a.is_character, b.b.is_character) &&
                     std::tuple(get_side_key(a.a), get_side_key(a.b), a.is_trigger) <
                         std::tuple(get_side_key(b.a), get_side_key(b.b), b.is_trigger));
         };
 
         this->CollectTouches(physics, contacts);
-        // 同じ組は、めり込みの深いほうを前にして、前の 1 つだけを残す。6 つを固定した体どうしと、Trigger を持つ
-        // 体どうしは、両方の側から調べるので 2 回来る。点は混ぜない。
+        // 同じ組は、めり込みの深いほうを前にする。向きの違う面に触れた組は、面の組ごとに接触が来る。
+        // 6 つを固定した体どうしと、Trigger を持つ体どうしは、両方の側から調べるので 2 回来る。
+        // 両方の側の点は混ぜずに、いちばん深い接触と同じ側のものだけを残す。
         std::sort(this->touches.begin(), this->touches.end(), [&is_pair_less](const Touch& a, const Touch& b) {
             if (is_pair_less(a.pair, b.pair) || is_pair_less(b.pair, a.pair))
             {
@@ -229,20 +242,47 @@ namespace SDEngine::Scene
             {
                 return a.penetration_depth > b.penetration_depth;
             }
-            return IsPointLess(a.points[0], b.points[0]);
+            // 角に同じ深さで触れた形は、2 つの面の先頭の点が同じ辺の上に来る。std::sort は、同じとみなした
+            // ものの順を保たないので、法線まで比べる。
+            if (IsPointLess(a.points[0], b.points[0]) || IsPointLess(b.points[0], a.points[0]))
+            {
+                return IsPointLess(a.points[0], b.points[0]);
+            }
+            return IsPointLess(a.normal, b.normal);
         });
-        this->touches.erase(std::unique(this->touches.begin(), this->touches.end(),
-                                        [&is_pair_less](const Touch& a, const Touch& b) {
-                                            return !is_pair_less(a.pair, b.pair) && !is_pair_less(b.pair, a.pair);
-                                        }),
-                            this->touches.end());
+        const auto is_same_pair = [&is_pair_less](const Touch& a, const Touch& b) {
+            return !is_pair_less(a.pair, b.pair) && !is_pair_less(b.pair, a.pair);
+        };
+        size_t kept_count = 0;
+        size_t head = 0;
+        for (size_t i = 0; i < this->touches.size(); ++i)
+        {
+            if (kept_count == 0 || !is_same_pair(this->touches[head], this->touches[i]))
+            {
+                head = kept_count;
+            }
+            else if (this->touches[i].is_swapped != this->touches[head].is_swapped)
+            {
+                continue;
+            }
+            this->touches[kept_count] = this->touches[i];
+            ++kept_count;
+        }
+        this->touches.resize(kept_count);
 
         this->step_list.rows.clear();
         this->step_list.points.clear();
         this->next.clear();
         size_t previous_index = 0;
-        for (const Touch& touch : this->touches)
+        for (size_t begin = 0, end = 0; begin < this->touches.size(); begin = end)
         {
+            end = begin + 1;
+            while (end < this->touches.size() && is_same_pair(this->touches[begin], this->touches[end]))
+            {
+                ++end;
+            }
+            const std::span<const Touch> faces(this->touches.data() + begin, end - begin);
+            const Touch& touch = faces[0];
             while (previous_index < this->previous.size() && is_pair_less(this->previous[previous_index], touch.pair))
             {
                 this->HandleGonePair(physics, this->previous[previous_index]);
@@ -256,12 +296,12 @@ namespace SDEngine::Scene
             }
             else
             {
-                this->AddRow(touch.pair, PhysicsEventType::Enter, touch.relative_velocity, &touch);
+                this->AddRow(touch.pair, PhysicsEventType::Enter, touch.relative_velocity, faces);
             }
             // Trigger は、触れ始めた刻みにも Stay を出す。Collision は出さない。
             if (was_touching || touch.pair.is_trigger)
             {
-                this->AddRow(touch.pair, PhysicsEventType::Stay, touch.relative_velocity, &touch);
+                this->AddRow(touch.pair, PhysicsEventType::Stay, touch.relative_velocity, faces);
             }
             this->next.push_back(touch.pair);
         }
@@ -292,7 +332,7 @@ namespace SDEngine::Scene
         const auto get_key = [](const Row& row) {
             return std::tuple(
                 std::tie(row.pair.a.entity, row.pair.b.entity, row.pair.a.collider, row.pair.b.collider,
-                         row.pair.a.type, row.pair.b.type, row.step),
+                         row.pair.a.type, row.pair.b.type, row.pair.a.is_character, row.pair.b.is_character, row.step),
                 GetTypeOrder(row.type),
                 std::tie(row.pair.a.shape_mark, row.pair.b.shape_mark, row.pair.a.motion_mark, row.pair.b.motion_mark));
         };

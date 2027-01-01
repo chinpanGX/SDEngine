@@ -363,7 +363,7 @@ SDENGINE_PLAY_TEST(PlayModeFakeInput, "Assets/Scenes/main.scene")
         if (-not $result.ok) { throw "デモの test ${mode}: ok が真でない: $output" }
         $result.tests
     }
-    foreach ($script in 'TimeOfDay', 'ClipKeyInput', 'OrbitCamera', 'SceneSwitcher', 'WalkInput') {
+    foreach ($script in 'TimeOfDay', 'ClipKeyInput', 'OrbitCamera', 'SceneSwitcher', 'WalkInput', 'CharacterWalk') {
         if (@($demoTests | Where-Object { $_.name -clike "*$script*" }).Count -eq 0) {
             throw "デモのテストに、名前に $script を含むものが無い"
         }
