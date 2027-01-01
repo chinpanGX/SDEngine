@@ -455,6 +455,7 @@
     <ClCompile Include="Scene\ApplicationTests.cpp" />
     <ClCompile Include="Scene\JsonUtilityTests.cpp" />
     <ClCompile Include="Scene\PlayerPrefsTests.cpp" />
+    <ClCompile Include="Scene\SaveFileAsyncTests.cpp" />
     <ClCompile Include="Scene\SaveFileTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
     <ClCompile Include="Scene\InputTests.cpp" />

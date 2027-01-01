@@ -16,7 +16,8 @@ namespace SDEngine::App
       public:
         // --persistent-data-dir があれば、そのフォルダを SetPersistentDataPath に渡す。無ければ何もしない。
         explicit PersistentDataScope(const CommandLineOptions& options);
-        // RemoveTemporaryDataPath を呼ぶ。消せなくても、終了コードは変えない。
+        // 裏のセーブを書き終えてから、PlayerPrefs を保存し、RemoveTemporaryDataPath を呼ぶ。
+        // 消せなくても、終了コードは変えない。
         ~PersistentDataScope();
         PersistentDataScope(const PersistentDataScope&) = delete;
         PersistentDataScope& operator=(const PersistentDataScope&) = delete;

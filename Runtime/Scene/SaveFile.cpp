@@ -2,15 +2,24 @@
 #include "Scene/SaveFile.h"
 
 #include <algorithm>
+#include <condition_variable>
+#include <deque>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <iterator>
+#include <mutex>
+#include <new>
 #include <optional>
 #include <system_error>
 
+#include "Core/Async.h"
 #include "Core/AtomicFile.h"
+#include "Core/FrameTiming.h"
 #include "Core/Log.h"
 #include "Core/StringConversion.h"
+#include "Core/TaskCompletionSource.h"
+#include "Core/TaskVoid.h"
 #include "Scene/Application.h"
 
 namespace SDEngine::Scene
@@ -236,63 +245,220 @@ namespace SDEngine::Scene
             }
             return std::nullopt;
         }
+
+        Result<std::string, SaveError> MakeSaveBytes(std::string_view name, const StructInfo& info, const void* value,
+                                                     int32_t version, std::chrono::sys_seconds saved_at)
+        {
+            auto data = Detail::StructToJson(info, value);
+            if (!data)
+            {
+                return Fail(SaveErrorCode::BadValue,
+                            std::format("セーブ「{}」に書けない値がある: {}", name, data.error()));
+            }
+            nlohmann::ordered_json json;
+            json["version"] = version;
+            json["savedAt"] = static_cast<int64_t>(saved_at.time_since_epoch().count());
+            json["data"] = std::move(*data);
+            std::string bytes = json.dump(-1, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+            if (bytes.size() > MAX_FILE_SIZE)
+            {
+                return Fail(SaveErrorCode::BadValue, std::format("セーブ「{}」が 64 MB を超えるので、書かない", name));
+            }
+            return bytes;
+        }
+
+        // 保存のフォルダを自分で調べない。ワーカーからも呼ぶので、パスは呼ぶ側がメインスレッドで決める。
+        Result<void, SaveError> WriteSaveBytes(std::string_view name, const SavePaths& paths, std::string_view bytes,
+                                               int32_t version, const Detail::ReadSaveValue& read_value)
+        {
+            std::error_code error;
+            std::filesystem::create_directories(paths.current.parent_path(), error);
+            if (error)
+            {
+                return Fail(SaveErrorCode::Io,
+                            std::format("セーブ「{}」のフォルダを作れない: {}", name, error.message()));
+            }
+            const auto current = LoadFile(paths.current);
+            if (!current)
+            {
+                return FailIo(name, "の前のファイルを開けないので、上書きしない", current.error());
+            }
+            // 壊れたファイルを .bak に移すと、読める最後のセーブを失う。
+            // 版が違えば、種類が合わなくても壊れていない。前の構造体で読める。
+            const std::optional<Envelope>& envelope = current->envelope;
+            const bool is_good = envelope && (envelope->header.version != version || read_value(envelope->data));
+            const auto written = is_good ? WriteFileAtomically(paths.current, bytes, paths.backup)
+                                         : WriteFileAtomically(paths.current, bytes);
+            if (!written)
+            {
+                return FailIo(name, "を書けない", written.error());
+            }
+            return {};
+        }
+
+        std::chrono::sys_seconds GetNow()
+        {
+            return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+        }
+
+        struct SaveJob
+        {
+            std::string name;
+            SavePaths paths;
+            const StructInfo* info = nullptr;
+            std::shared_ptr<const void> value;
+            int32_t version = 1;
+            Detail::ReadSaveValue read_value;
+            std::chrono::sys_seconds saved_at;
+            TaskCompletionSource<Result<void, SaveError>> completion;
+        };
+
+        // 名前が違っても 1 つの列で順に書く。大文字と小文字だけが違う名前も、頼んだ順になる。
+        struct SaveQueue
+        {
+            std::mutex mutex;
+            std::deque<SaveJob> jobs;
+            bool is_writing = false;
+            std::condition_variable written;
+        };
+
+        SaveQueue save_queue;
+
+        void FinishWriting()
+        {
+            {
+                const std::scoped_lock lock(save_queue.mutex);
+                save_queue.is_writing = false;
+            }
+            save_queue.written.notify_all();
+        }
+
+        Result<void, SaveError> WriteJob(const SaveJob& job)
+        {
+            const auto bytes = MakeSaveBytes(job.name, *job.info, job.value.get(), job.version, job.saved_at);
+            if (!bytes)
+            {
+                return std::unexpected(bytes.error());
+            }
+            return WriteSaveBytes(job.name, job.paths, *bytes, job.version, job.read_value);
+        }
+
+        // 列が空になるまで書く。waits が偽なら、ほかのスレッドが書いているときは、そのスレッドに任せて戻る。
+        // 真なら、自分でも書く。ワーカーが全部ふさがっていても、待つ側が固まらないようにするため。
+        void RunSaveJobs(bool waits)
+        {
+            while (true)
+            {
+                std::optional<SaveJob> job;
+                {
+                    std::unique_lock lock(save_queue.mutex);
+                    if (save_queue.is_writing && !waits)
+                    {
+                        return;
+                    }
+                    save_queue.written.wait(lock, [] { return !save_queue.is_writing; });
+                    if (save_queue.jobs.empty())
+                    {
+                        return;
+                    }
+                    job.emplace(std::move(save_queue.jobs.front()));
+                    save_queue.jobs.pop_front();
+                    save_queue.is_writing = true;
+                }
+
+                Result<void, SaveError> result;
+                try
+                {
+                    result = WriteJob(*job);
+                }
+                catch (const std::bad_alloc&)
+                {
+                    FinishWriting();
+                    throw;
+                }
+                catch (const std::exception& exception)
+                {
+                    result = Fail(SaveErrorCode::Io,
+                                  std::format("セーブ「{}」を書く途中で例外が出た: {}", job->name, exception.what()));
+                }
+                FinishWriting();
+                // ロックの外で渡す。再開した続きが、また WriteAsync を呼べるようにするため。
+                job->completion.TrySetResult(std::move(result));
+            }
+        }
+
+        TaskVoid RunSaveJobsOnWorker()
+        {
+            co_await Async::SwitchToThreadPool();
+            RunSaveJobs(false);
+        }
     }
 
     Result<void, SaveError> Detail::WriteSave(std::string_view name, const StructInfo& info, const void* value,
                                               int32_t version, const ReadSaveValue& read_value)
     {
+        FlushSaveFiles();
         const auto wide_name = CheckName(name);
         if (!wide_name)
         {
             return std::unexpected(wide_name.error());
         }
-        auto data = StructToJson(info, value);
-        if (!data)
+        const auto bytes = MakeSaveBytes(name, info, value, version, GetNow());
+        if (!bytes)
         {
-            return Fail(SaveErrorCode::BadValue, std::format("セーブ「{}」に書けない値がある: {}", name, data.error()));
+            return std::unexpected(bytes.error());
         }
-        const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-        nlohmann::ordered_json json;
-        json["version"] = version;
-        json["savedAt"] = static_cast<int64_t>(now.time_since_epoch().count());
-        json["data"] = std::move(*data);
-        const std::string bytes = json.dump(-1, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
-        if (bytes.size() > MAX_FILE_SIZE)
-        {
-            return Fail(SaveErrorCode::BadValue, std::format("セーブ「{}」が 64 MB を超えるので、書かない", name));
-        }
-
         const auto paths = FindPaths(name, *wide_name);
         if (!paths)
         {
             return std::unexpected(paths.error());
         }
-        std::error_code error;
-        std::filesystem::create_directories(paths->current.parent_path(), error);
-        if (error)
+        return WriteSaveBytes(name, *paths, *bytes, version, read_value);
+    }
+
+    Task<Result<void, SaveError>> Detail::WriteSaveAsync(std::string name, const StructInfo& info,
+                                                         std::shared_ptr<const void> value, int32_t version,
+                                                         ReadSaveValue read_value)
+    {
+        const auto wide_name = CheckName(name);
+        if (!wide_name)
         {
-            return Fail(SaveErrorCode::Io, std::format("セーブ「{}」のフォルダを作れない: {}", name, error.message()));
+            co_return std::unexpected(wide_name.error());
         }
-        const auto current = LoadFile(paths->current);
-        if (!current)
+        auto paths = FindPaths(name, *wide_name);
+        if (!paths)
         {
-            return FailIo(name, "の前のファイルを開けないので、上書きしない", current.error());
+            co_return std::unexpected(paths.error());
         }
-        // 壊れたファイルを .bak に移すと、読める最後のセーブを失う。
-        // 版が違えば、種類が合わなくても壊れていない。前の構造体で読める。
-        const std::optional<Envelope>& envelope = current->envelope;
-        const bool is_good = envelope && (envelope->header.version != version || read_value(envelope->data));
-        const auto written = is_good ? WriteFileAtomically(paths->current, bytes, paths->backup)
-                                     : WriteFileAtomically(paths->current, bytes);
-        if (!written)
+        TaskCompletionSource<Result<void, SaveError>> completion;
+        Task<Result<void, SaveError>> written = completion.GetTask();
         {
-            return FailIo(name, "を書けない", written.error());
+            const std::scoped_lock lock(save_queue.mutex);
+            save_queue.jobs.push_back(SaveJob{.name = std::move(name),
+                                              .paths = std::move(*paths),
+                                              .info = &info,
+                                              .value = std::move(value),
+                                              .version = version,
+                                              .read_value = std::move(read_value),
+                                              .saved_at = GetNow(),
+                                              .completion = std::move(completion)});
         }
-        return {};
+        RunSaveJobsOnWorker().Forget();
+        Result<void, SaveError> result = co_await written;
+        // 書き終わりは、ワーカーか FlushSaveFiles の中で届く。SwitchToMainThread は、メインスレッドでは止まらず、
+        // FlushSaveFiles の中で続きが動くので使わない。
+        co_await Async::WaitForTiming(FrameTiming::Simulation);
+        co_return result;
+    }
+
+    void FlushSaveFiles()
+    {
+        RunSaveJobs(true);
     }
 
     Result<Detail::SaveHeader, SaveError> Detail::ReadSave(std::string_view name, const ReadSaveValue& read_value)
     {
+        FlushSaveFiles();
         const auto wide_name = CheckName(name);
         if (!wide_name)
         {
@@ -335,6 +501,7 @@ namespace SDEngine::Scene
 
     bool SaveFile::Exists(std::string_view name)
     {
+        FlushSaveFiles();
         const std::optional<std::wstring> wide_name = ToWideStrict(name);
         if (!wide_name || !IsUsableName(*wide_name))
         {
@@ -353,6 +520,7 @@ namespace SDEngine::Scene
 
     Result<void, SaveError> SaveFile::Delete(std::string_view name)
     {
+        FlushSaveFiles();
         const auto wide_name = CheckName(name);
         if (!wide_name)
         {
@@ -383,6 +551,7 @@ namespace SDEngine::Scene
 
     std::vector<std::string> SaveFile::List()
     {
+        FlushSaveFiles();
         const std::filesystem::path folder = GetSaveFolder();
         if (folder.empty())
         {
