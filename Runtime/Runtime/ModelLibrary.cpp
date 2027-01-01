@@ -247,6 +247,16 @@ namespace SDEngine
         return known != this->model_by_path.end() && (!known->second || this->models[*known->second].is_loaded);
     }
 
+    const LoadedModel* ModelLibrary::FindLoadedByPath(const std::string& path) const
+    {
+        const auto known = this->model_by_path.find(path);
+        if (known == this->model_by_path.end() || !known->second || !this->models[*known->second].is_loaded)
+        {
+            return nullptr;
+        }
+        return &this->models[*known->second];
+    }
+
     bool ModelLibrary::IsLoaded(uint32_t model) const
     {
         return this->models.at(model).is_loaded;

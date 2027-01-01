@@ -33,6 +33,10 @@ namespace SDEngine::App
         {
             this->manager->SetAssetPreloader(nullptr);
         }
+        if (this->physics_meshes != nullptr)
+        {
+            this->physics_meshes->SetModels(nullptr);
+        }
     }
 
     ExtractContextReset::~ExtractContextReset()

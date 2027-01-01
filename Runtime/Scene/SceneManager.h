@@ -154,6 +154,7 @@ namespace SDEngine::Scene
         // Captured は、エディタの再生で使う。保存していない変更を、読み直しで失わないため。
         void SetStartScene(std::string path, StartSceneContents contents = StartSceneContents::File);
         // 今の scene で、1 回でも切り替えたか。全体送りで Scene が替わると偽に戻る。
+        // シーンを足すか閉じただけでも真になる。
         [[nodiscard]] bool HasSwitched(const Scene& scene) const noexcept;
         // 全体送りで作った Scene が、次のフレームの入れ替えを待っているか。SyncReceiver が毎フレーム渡す。既定は偽。
         void SetScenePending(bool is_pending) noexcept;
@@ -173,6 +174,7 @@ namespace SDEngine::Scene
         [[nodiscard]] const RenderSettings& GetRenderSettings(const Scene& scene, uint32_t handle) const;
         void SetRenderSettings(Scene& scene, uint32_t handle, const RenderSettings& settings);
         // 起動してからの、成功した切り替えの回数。描画の側が、履歴を捨てるかを決めるために比べる。
+        // 重ねない切り替えだけを数える。シーンを足すか閉じても増えない。
         [[nodiscard]] uint32_t GetSwitchCount() const noexcept;
 
       private:

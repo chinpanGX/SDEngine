@@ -7,6 +7,7 @@
 #include "Asset/BuiltinAssets.h"
 #include "Core/Log.h"
 #include "Runtime/ModelFile.h"
+#include "Runtime/ModelLibrary.h"
 
 namespace SDEngine
 {
@@ -52,6 +53,11 @@ namespace SDEngine
         }
         this->watcher = std::move(*created);
         return {};
+    }
+
+    void PhysicsMeshLibrary::SetModels(const ModelLibrary* models_) noexcept
+    {
+        this->render_models = models_;
     }
 
     bool PhysicsMeshLibrary::Update()
@@ -196,6 +202,11 @@ namespace SDEngine
         return count;
     }
 
+    uint32_t PhysicsMeshLibrary::GetFileReadCount() const noexcept
+    {
+        return this->file_read_count;
+    }
+
     bool PhysicsMeshLibrary::IsFileChanged(const Model& model) const
     {
         if (model.path_key.empty())
@@ -253,13 +264,24 @@ namespace SDEngine
             {
                 model.bin_directory_key = model.path_key.substr(0, model.path_key.find_last_of('/') + 1);
             }
-            return this->Load(model);
+            return this->Load(model, force_load);
         }
-        return force_load && this->Load(model);
+        return force_load && this->Load(model, true);
     }
 
-    bool PhysicsMeshLibrary::Load(Model& model)
+    bool PhysicsMeshLibrary::Load(Model& model, bool is_file_changed)
     {
+        if (const LoadedModel* known = !is_file_changed && this->render_models != nullptr
+                                           ? this->render_models->FindLoadedByPath(model.registry_path)
+                                           : nullptr)
+        {
+            model.is_warned = false;
+            model.is_loaded = true;
+            SetGeometries(model, known->data, known->mesh_file_ids);
+            model.requests.clear();
+            return true;
+        }
+        ++this->file_read_count;
         const auto loaded = LoadModelFile(this->project_root, model.registry_path);
         if (!loaded)
         {

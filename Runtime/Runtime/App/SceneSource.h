@@ -128,6 +128,8 @@ namespace SDEngine::App
     struct ScenePreloaderReset
     {
         Scene::SceneManager* manager = nullptr;
+        // 描画のモデルの表を渡した先。表が壊れる前に外す。
+        PhysicsMeshLibrary* physics_meshes = nullptr;
 
         ~ScenePreloaderReset();
     };

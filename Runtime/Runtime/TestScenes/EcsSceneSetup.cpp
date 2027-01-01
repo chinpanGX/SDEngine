@@ -76,6 +76,8 @@ namespace SDEngine::TestScenes
         Scene::SetAnimationProvider(&*this->animation_library);
         this->physics_materials.emplace(this->registry, this->project_root);
         this->physics_meshes.emplace(this->registry, this->project_root);
+        // library は physics_meshes より前に宣言してあり、あとに壊れる。
+        this->physics_meshes->SetModels(&*this->library);
         // Deferred 描画。出力は、仮の出力のパスが sRGB にして Rgba8Unorm へ書く。
         auto created_deferred = Report(
             RenderPipeline::DeferredRenderer::Create(this->device, *this->heap, *this->frames, Rhi::Format::Rgba8Unorm),
