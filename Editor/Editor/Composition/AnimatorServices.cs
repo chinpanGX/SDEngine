@@ -1,5 +1,6 @@
 using SDEngine.Editor.Core.Animator;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Inspector.Animator;
 using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Protocol;
@@ -16,7 +17,7 @@ internal sealed class AnimatorServices : IDisposable
 
     public AnimatorServices(
         AssetServices assets, SceneDocument scene, SelectionService selection, UndoStack undo,
-        IRuntimeChannel channel, PlaybackViewModel playback, RuntimeEventRouter events,
+        IRuntimeChannel channel, PlaybackViewModel playback, RuntimeEventRouter events, PlayEntityStore playEntity,
         Action<AnimatorGraphInspectorViewModel?> showInspector)
     {
         _live = new AnimatorLiveState(channel, playback);
@@ -24,7 +25,7 @@ internal sealed class AnimatorServices : IDisposable
         _live.Attach(events);
         Window = new AnimatorWindowViewModel(
             assets.Documents, undo, assets.Selection, assets.FullPath, selection, assets.Catalog, showInspector,
-            scene, assets.PathOfGuid, _live);
+            scene, assets.PathOfGuid, _live, playEntity);
     }
 
     /// <summary>1 つだけ作る。閉じたパネルを開き直しても、同じ Controller を出すため。</summary>

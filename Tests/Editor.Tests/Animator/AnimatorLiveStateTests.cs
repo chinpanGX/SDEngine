@@ -3,12 +3,15 @@ using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Animator;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Hierarchy;
+using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Tests.Fakes;
+using SDEngine.Editor.Tests.Inspector;
 using Xunit;
 
 namespace SDEngine.Editor.Tests.Animator;
@@ -452,6 +455,55 @@ public sealed class AnimatorLiveStateTests : IDisposable
         Assert.Equal(_files.Full(Hero), window.Document!.Path, ignoreCase: true);
         Assert.Equal(_hero.Id, _live.Target);
         Assert.Equal(sent, Subscriptions().Count);
+    }
+
+    [Fact]
+    public void SelectingAPlayOnlyEntity_ShowsItsController()
+    {
+        var schema = InspectorFixture.Create().Schema;
+        var hierarchy = new PlayHierarchyStore(_scene, _entities, schema);
+        using var playEntity = new PlayEntityStore(hierarchy, _scene, _entities, schema, _channel, TimeProvider.System, null);
+        using var window = new AnimatorWindowViewModel(
+            _documents, _undo, _assets, _files.Full, _entities, null, _ => { }, _scene, PathOfGuid, _live, playEntity);
+        _entities.Set([_hero.Id], _hero.Id);
+        window.IsVisible = true;
+        _playback.OnPlayStateChanged(PlaybackViewModel.Playing);
+        var spawned = EntityId.NewId();
+        hierarchy.Apply(new PlayHierarchy
+        {
+            Reset = true,
+            Scenes = [new PlaySceneItem { Handle = 0, Name = "A", IsActive = true, IsLoaded = true }],
+            Entities =
+            [
+                new PlayEntityItem { Id = _hero.Id.ToString(), Index = 0, Name = "Hero", Components = ["Animator"] },
+                new PlayEntityItem { Id = spawned.ToString(), Index = 1, Name = "Spawned", Components = ["Animator"] },
+            ],
+        });
+        PlayEntityValues Values(string guid) => new()
+        {
+            Entity = spawned.ToString(),
+            Components = new JsonObject
+            {
+                ["Animator"] = new JsonObject { ["controller"] = new JsonObject { ["guid"] = guid, ["fileID"] = 9100000 } },
+            },
+        };
+        _channel.Clear();
+
+        _entities.Set([spawned], spawned);
+
+        Assert.Equal(spawned, _live.Target);
+        Assert.Equal([spawned.ToString()], Subscriptions());
+        // 木には型の名前しか無いので、値が届くまでは前のまま。
+        Assert.Equal(_files.Full(Hero), window.Document!.Path, ignoreCase: true);
+
+        playEntity.Apply(Values(OtherGuid));
+        Assert.Equal(_files.Full(Other), window.Document!.Path, ignoreCase: true);
+        _live.Receive(State(101, controller: OtherGuid) with { Entity = spawned.ToString() });
+        Assert.True(Node(window, 101).IsActive);
+
+        playEntity.Apply(Values(HeroGuid));
+        Assert.Equal(_files.Full(Hero), window.Document!.Path, ignoreCase: true);
+        Assert.Equal([spawned.ToString()], Subscriptions());
     }
 
     [Fact]

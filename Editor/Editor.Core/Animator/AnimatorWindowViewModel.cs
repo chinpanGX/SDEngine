@@ -49,15 +49,22 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
     /// <param name="scene">選んだエンティティの Animator を引く。</param>
     /// <param name="pathOfGuid">Controller の GUID から、相対パスを引く。null のときは、エンティティを選んでも表示を替えず、強調も出さない。</param>
     /// <param name="live">再生中の値。このクラスは破棄しない。</param>
+    /// <param name="playEntity">再生中だけあるエンティティの Animator を引く。null のときは、編集中のシーンだけを見る。</param>
     public AnimatorWindowViewModel(
         OpenAssetDocuments documents, UndoStack undo, AssetSelectionService assetSelection, Func<string, string> fullPath,
         SelectionService selection, AssetReferenceCatalog? assets, Action<AnimatorGraphInspectorViewModel?> showInspector,
-        SceneDocument scene, Func<string, string?>? pathOfGuid, AnimatorLiveState live)
+        SceneDocument scene, Func<string, string?>? pathOfGuid, AnimatorLiveState live, PlayEntityStore? playEntity = null)
     {
         _scene = scene;
         _pathOfGuid = pathOfGuid;
         _live = live;
         _live.PropertyChanged += OnLiveChanged;
+        _playEntity = playEntity;
+        if (_playEntity is not null)
+        {
+            _playEntity.TargetChanged += ShowPrimary;
+            _playEntity.ValuesChanged += ShowPrimary;
+        }
         _documents = documents;
         _undo = undo;
         _assetSelection = assetSelection;
@@ -133,6 +140,12 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
                 return;
             }
             Select(null, value, null);
+            if (value.Kind == AnimatorNodeKind.Exit)
+            {
+                // Exit には Inspector が無い。外さないと、前に選んだものの Inspector が残る。
+                _selection?.Clear();
+                _assetSelection?.Clear();
+            }
         }
     }
 
@@ -157,6 +170,11 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
         if (_live is not null)
         {
             _live.PropertyChanged -= OnLiveChanged;
+        }
+        if (_playEntity is not null)
+        {
+            _playEntity.TargetChanged -= ShowPrimary;
+            _playEntity.ValuesChanged -= ShowPrimary;
         }
         if (_assetSelection is not null)
         {

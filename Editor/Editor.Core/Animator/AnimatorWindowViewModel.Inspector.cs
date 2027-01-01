@@ -81,6 +81,7 @@ public sealed partial class AnimatorWindowViewModel
         {
             Select(_selectedParameter, null, null);
         }
+        _openedGuid = null;
         ShowPrimary();
     }
 

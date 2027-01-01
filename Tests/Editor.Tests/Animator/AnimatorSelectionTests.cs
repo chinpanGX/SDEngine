@@ -118,6 +118,23 @@ public sealed class AnimatorSelectionTests : IDisposable
     }
 
     [Fact]
+    public void Exit_ClearsEntityAndAssetSelection()
+    {
+        _entities.Set([_entity.Id], _entity.Id);
+        _window.SelectedNode = Node("Exit");
+        Assert.Empty(_entities.Selected);
+        Assert.Null(_inspector.Header);
+        Assert.Same(Node("Exit"), _window.SelectedNode);
+
+        _assets.Select(Wood);
+        Assert.NotNull(_inspector.Material);
+        _window.SelectedNode = Node("Exit");
+        Assert.Null(_assets.Path);
+        Assert.Null(_inspector.Material);
+        Assert.Same(Node("Exit"), _window.SelectedNode);
+    }
+
+    [Fact]
     public void UndoingTheAddedState_ClosesItsInspector()
     {
         _window.AddState();

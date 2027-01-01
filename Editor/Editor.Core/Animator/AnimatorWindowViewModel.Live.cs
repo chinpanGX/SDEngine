@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Inspector;
 
 namespace SDEngine.Editor.Core.Animator;
 
@@ -14,6 +15,9 @@ public sealed partial class AnimatorWindowViewModel
     private readonly SceneDocument? _scene;
     private readonly Func<string, string?>? _pathOfGuid;
     private readonly AnimatorLiveState? _live;
+    private readonly PlayEntityStore? _playEntity;
+    // 今の選択で、最後に開こうとした Controller。値は再生中に何度も届くので、同じものを開き直さないために持つ。
+    private string? _openedGuid;
     private AnimatorActiveTransition? _activeTransition;
     private bool _wasHighlighting;
 
@@ -62,9 +66,11 @@ public sealed partial class AnimatorWindowViewModel
 
     // 選んだエンティティに Animator があれば、値を受ける対象にし、その Controller を出す。
     // Animator の無いエンティティと、選択を外したときは、前のまま。
+    // 再生中だけあるエンティティの Controller は、値が届くまで空なので、届いたときにも呼ぶ。
     private void ShowPrimary()
     {
-        if (_live is null || _selection?.Primary is not { } id || _scene?.Find(id)?.FindComponent("Animator") is not { } animator)
+        if (_live is null || _selection?.Primary is not { } id
+            || (_scene?.Find(id)?.FindComponent("Animator") ?? _playEntity?.Document.Find(id)?.FindComponent("Animator")) is not { } animator)
         {
             return;
         }
@@ -72,10 +78,12 @@ public sealed partial class AnimatorWindowViewModel
         if (animator.Get("controller") is not JsonObject reference
             || reference["guid"] is not JsonValue guidNode
             || !guidNode.TryGetValue<string>(out var guid)
+            || guid == _openedGuid
             || _pathOfGuid?.Invoke(guid) is not { } path)
         {
             return;
         }
+        _openedGuid = guid;
         var document = _documents!.OpenAnimatorController(_fullPath!(path));
         if (document is not null && !ReferenceEquals(document, _document))
         {

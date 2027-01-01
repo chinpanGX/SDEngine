@@ -203,7 +203,7 @@ public partial class MainWindow : Window
         _lighting = new LightingViewModel(Scene, UndoStack, realtimeGi, activeOverride);
         // Animator:1 つだけ作る。閉じたパネルを開き直しても、同じ Controller を出すため。
         _animator = new AnimatorServices(
-            assets, Scene, Selection, UndoStack, connection.Channel, playback, _runtime.Events, _inspector.ShowAnimatorSelection);
+            assets, Scene, Selection, UndoStack, connection.Channel, playback, _runtime.Events, _runtime.PlayEntity, _inspector.ShowAnimatorSelection);
         // Audio Mixer:パネルを閉じても持ち続け、窓を閉じるときに購読を外す。
         _audioMixer = AudioMixerServices.Create(this, assets, Scene, UndoStack, prefabStage, connection.Channel, logs);
         panels.ViewModelProvider = type =>
