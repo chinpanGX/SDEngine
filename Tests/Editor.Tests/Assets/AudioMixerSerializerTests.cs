@@ -211,4 +211,115 @@ public sealed class AudioMixerSerializerTests
     {
         return yaml[yaml.IndexOf("--- !u!245", StringComparison.Ordinal)..];
     }
+
+    private static void Do(AudioMixerDocument document, Func<AudioMixerData, AudioMixerData> change)
+    {
+        AudioMixerCommands.Set(document, "test", change).Do();
+    }
+
+    [Fact]
+    public void AddedGroupAndSnapshot_SurviveSaveAndReload()
+    {
+        var document = AudioMixerSamples.Editor();
+        var first = document.NewGroup();
+        Do(document, data => AudioMixerEdit.AddGroup(data, AudioMixerSamples.Master, first));
+        var second = document.NewGroup();
+        Do(document, data => AudioMixerEdit.AddGroup(data, first.FileId, second));
+        Do(document, data => AudioMixerEdit.SetVolume(data, first.FileId, AudioMixerEdit.SelectedSnapshot(data), -6));
+        var snapshot = document.NewSnapshot();
+        Do(document, data => AudioMixerEdit.AddSnapshot(data, snapshot));
+
+        var text = AudioMixerSerializer.Write(document);
+        Assert.Equal(text, AudioMixerSerializer.Write(document));
+
+        var read = AudioMixerSerializer.Read(text).Data;
+        Assert.Equal(["Master", "A", "A1", "A2", "B", "New Group", "New Group"], read.Groups.Select(group => group.Name));
+        Assert.Equal([AudioMixerSamples.Master, first.FileId], read.Groups.Skip(5).Select(group => group.Parent));
+        Assert.Equal([first.FileId, second.FileId], read.Groups.Skip(5).Select(group => group.FileId));
+        Assert.Equal(["Snapshot", "Quiet", "New Snapshot"], read.Snapshots.Select(item => item.Name));
+        Assert.False(read.Snapshots[0].Volumes.ContainsKey(first.FileId));
+        Assert.Equal(-6, read.Snapshots[1].Volumes[first.FileId]);
+        Assert.Equal(-6, read.Snapshots[2].Volumes[first.FileId]);
+        Assert.Equal(-20, read.Snapshots[2].Volumes[AudioMixerSamples.Master]);
+        Assert.Equal(snapshot.FileId, read.Snapshots[2].FileId);
+
+        foreach (var created in new[] { first, second })
+        {
+            Assert.Contains($"--- !u!243 &{created.FileId}\n", text);
+            Assert.Contains($"--- !u!244 &{created.AttenuationFileId}\n", text);
+            Assert.Contains($"  m_Effects:\n  - {{fileID: {created.AttenuationFileId}}}\n", text);
+            Assert.Contains($"  m_EffectID: {created.EffectGuid}\n  m_EffectName: Attenuation\n  m_MixLevel: {created.MixLevelGuid}\n", text);
+        }
+        long[] ids = [first.FileId, first.AttenuationFileId, second.FileId, second.AttenuationFileId, snapshot.FileId];
+        Assert.Equal(ids.Length, ids.Distinct().Count());
+        Assert.DoesNotContain(0, ids);
+        Assert.DoesNotContain(ids, id => text.Split($"&{id}\n").Length != 2);
+        string[] guids =
+        [
+            first.GroupGuid, first.VolumeGuid, first.PitchGuid, first.EffectGuid, first.MixLevelGuid,
+            second.GroupGuid, second.VolumeGuid, second.PitchGuid, second.EffectGuid, second.MixLevelGuid, snapshot.SnapshotGuid,
+        ];
+        Assert.Equal(guids.Length, guids.Distinct().Count());
+        Assert.All(guids, guid => Assert.Matches("^[0-9a-f]{32}$", guid));
+        Assert.DoesNotContain(new string('0', 32), guids);
+    }
+
+    [Fact]
+    public void AddedSnapshot_CopiesPitchAndEffectValues()
+    {
+        const string volume = "    b0000000000000000000000000000004: 3\n";
+        const string pitch = "    c0000000000000000000000000000001: 1.5\n";
+        var document = AudioMixerSerializer.Read(AudioMixerSamples.EditorSample().Replace(volume, volume + pitch));
+        var first = document.NewSnapshot();
+        Do(document, data => AudioMixerEdit.AddSnapshot(data, first));
+        Do(document, data => AudioMixerEdit.SelectSnapshot(data, first.FileId));
+        var second = document.NewSnapshot();
+        Do(document, data => AudioMixerEdit.AddSnapshot(data, second));
+        Do(document, data => AudioMixerEdit.RemoveSnapshot(data, first.FileId));
+
+        var text = AudioMixerSerializer.Write(document);
+        Assert.DoesNotContain(first.FileId.ToString(), text);
+        var copy = text[text.IndexOf($"&{second.FileId}\n", StringComparison.Ordinal)..];
+        copy = copy[..(copy.IndexOf("\n--- ", StringComparison.Ordinal) is var end and >= 0 ? end : copy.Length)];
+        Assert.Contains(pitch, copy);
+        Assert.Contains($"  m_SnapshotID: {second.SnapshotGuid}\n", copy);
+        Assert.NotEqual("f0000000000000000000000000000002", second.SnapshotGuid);
+        Assert.Equal(["Snapshot", "Quiet", "New Snapshot 1"], AudioMixerSerializer.Read(text).Data.Snapshots.Select(item => item.Name));
+    }
+
+    [Fact]
+    public void RemovedGroup_LeavesNoDocuments()
+    {
+        const string exposed = "    name: MasterVolume\n";
+        const string value = "    b0000000000000000000000000000002: -6\n";
+        const string effect = "  - {fileID: 24400011}\n";
+        var yaml = AudioMixerSamples.EditorSample()
+            .Replace(exposed, exposed + "  - guid: c0000000000000000000000000000002\n    name: APitch\n")
+            .Replace(value, value + "    c0000000000000000000000000000002: 2\n")
+            .Replace(effect, effect + "  - {fileID: 24400099}\n")
+            + "--- !u!244 &24400099\nAudioMixerEffectController:\n  m_EffectID: d0000000000000000000000000000099\n"
+            + "  m_EffectName: Lowpass\n  m_MixLevel: e0000000000000000000000000000099\n"
+            + "--- !u!243 &24300098\nAudioMixerGroupController:\n  m_Name: Orphan\n  m_Volume: b0000000000000000000000000000098\n";
+        var document = AudioMixerSerializer.Read(yaml);
+        var before = AudioMixerSerializer.Write(document);
+        var command = AudioMixerCommands.Set(document, "test", data => AudioMixerEdit.RemoveGroup(data, AudioMixerSamples.A));
+        command.Do();
+
+        var text = AudioMixerSerializer.Write(document);
+        string[] gone =
+        [
+            "24300010", "24300012", "24300014", "24400011", "24400013", "24400015", "24400099",
+            "b0000000000000000000000000000002", "b0000000000000000000000000000003", "b0000000000000000000000000000004",
+            "c0000000000000000000000000000002", "MusicVolume", "APitch",
+        ];
+        Assert.All(gone, item => Assert.DoesNotContain(item, text));
+        Assert.Contains("--- !u!243 &24300098\n", text);
+        Assert.Contains("name: MasterVolume\n", text);
+        var read = AudioMixerSerializer.Read(text).Data;
+        Assert.Equal(["Master", "B"], read.Groups.Select(group => group.Name));
+        Assert.Equal(20, read.Snapshots[0].Volumes[AudioMixerSamples.B]);
+
+        command.Undo();
+        Assert.Equal(before, AudioMixerSerializer.Write(document));
+    }
 }

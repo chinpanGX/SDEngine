@@ -20,7 +20,17 @@ public sealed record AudioMixerGroupData
 
     /// <summary><c>m_Volume</c> の GUID。Snapshot と名前を付けた音量の、ファイルの中の鍵。</summary>
     public required string VolumeGuid { get; init; }
+
+    /// <summary>エディタで足したグループだけが持つ。読んだものでは null。</summary>
+    public AudioMixerNewGroup? Created { get; init; }
 }
+
+/// <summary>エディタで足したグループの、ファイルの中の番号と GUID。GUID は、どれも 32 桁の小文字の 16 進。</summary>
+public sealed record AudioMixerNewGroup(
+    long FileId, long AttenuationFileId, string GroupGuid, string VolumeGuid, string PitchGuid, string EffectGuid, string MixLevelGuid);
+
+/// <summary>エディタで足した Snapshot の、ファイルの中の番号と GUID。</summary>
+public sealed record AudioMixerNewSnapshot(long FileId, string SnapshotGuid);
 
 /// <summary>Audio Mixer の Snapshot 1 つ。グループごとの音量を持つ。</summary>
 public sealed record AudioMixerSnapshotData
@@ -31,6 +41,12 @@ public sealed record AudioMixerSnapshotData
 
     /// <summary>グループの fileID ごとの音量（dB）。-80〜20 に収めてある。無い鍵は 0 dB。</summary>
     public IReadOnlyDictionary<long, float> Volumes { get; init; } = new Dictionary<long, float>();
+
+    /// <summary>エディタで足した Snapshot だけが持つ。読んだものでは null。</summary>
+    public AudioMixerNewSnapshot? Created { get; init; }
+
+    /// <summary>写しの元の、読んだ Snapshot の fileID。足した Snapshot を写したときは、その CopiedFrom を引き継ぐ。</summary>
+    public long? CopiedFrom { get; init; }
 }
 
 /// <summary>スクリプトから名前で変えられる値。</summary>

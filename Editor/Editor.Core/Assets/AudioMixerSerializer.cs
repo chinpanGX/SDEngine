@@ -22,7 +22,7 @@ public sealed class AudioMixerException : Exception
 /// ランタイム側の LoadAudioMixer（Asset）が同じファイルを読む。読める値と読めない値の決まりは、C++ と同じにする
 /// （違うと、エディタの表示と Runtime の動きが違うため）。知らない項目とドキュメントは、往復で残す。
 /// </summary>
-public static class AudioMixerSerializer
+public static partial class AudioMixerSerializer
 {
     /// <summary>参照と <c>.meta</c> が指す、ファイルの中の番号。</summary>
     public const long ControllerFileId = 24100000;
@@ -102,44 +102,6 @@ public static class AudioMixerSerializer
     public static IReadOnlyList<MetaSubAsset> ReadGroups(string yaml)
     {
         return Read(yaml).Data.Groups.Select(group => new MetaSubAsset("AudioMixerGroup", group.Name, group.FileId)).ToList();
-    }
-
-    /// <summary>読んだ木の写しを作り、値に入れた項目のうち、変わったものだけを差し替える。元の木は変えない。</summary>
-    public static string Write(AudioMixerDocument document)
-    {
-        var data = document.Data;
-        var groups = data.Groups.ToDictionary(group => group.FileId);
-        var snapshots = data.Snapshots.ToDictionary(snapshot => snapshot.FileId);
-        var builder = new StringBuilder("%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n");
-        foreach (var source in document.Source)
-        {
-            var body = YamlNode.Map(false);
-            body.Entries.AddRange(source.Body.Entries);
-            if (source.ClassId == ControllerClassId)
-            {
-                SetReference(body, "m_StartSnapshot", data.StartSnapshot);
-                SetReference(body, "m_TargetSnapshot", data.TargetSnapshot);
-                var exposed = YamlNode.Seq(false);
-                exposed.Items.AddRange(data.ExposedParameters.Select(parameter => Exposed(parameter, groups)));
-                Set(body, "m_ExposedParameters", exposed);
-            }
-            else if (source.ClassId == GroupClassId && groups.TryGetValue(source.FileId, out var group))
-            {
-                SetScalar(body, "m_Name", Text(group.Name));
-                SetScalar(body, "m_Mute", Flag(group.IsMuted));
-                SetScalar(body, "m_Solo", Flag(group.IsSolo));
-                SetScalar(body, "m_BypassEffects", Flag(group.IsBypassed));
-            }
-            else if (source.ClassId == SnapshotClassId && snapshots.TryGetValue(source.FileId, out var snapshot))
-            {
-                SetScalar(body, "m_Name", Text(snapshot.Name));
-                SetVolumes(body, snapshot, data.Groups);
-            }
-            builder.Append(CultureInfo.InvariantCulture, $"--- !u!{source.ClassId} &{source.FileId}{(source.Stripped ? " stripped" : "")}\n");
-            // Unity が書いたファイルは、空の値を引用符なしで持つ。触っていない行を、保存で変えない。
-            YamlTree.EmitEntries(builder, [new(source.TopKey, body)], 0, keepBareEmpty: true);
-        }
-        return builder.ToString();
     }
 
     // Master から、m_Children の順に、深さを先に回る。無い子、2 つ目の親から指された子、輪になる子は外す。
@@ -273,94 +235,5 @@ public static class AudioMixerSerializer
     private static Exception Error(string message, int line)
     {
         return new AudioMixerException(message, line);
-    }
-
-    private static YamlNode Exposed(AudioMixerExposedParameter parameter, Dictionary<long, AudioMixerGroupData> groups)
-    {
-        // 読んだ木をそのまま渡すと、値がスカラーだけの辞書は 1 行で書かれる。Unity と同じ複数行にするため、写す。
-        var node = YamlNode.Map(false);
-        if (parameter.Source is null)
-        {
-            var guid = parameter.Group is { } group && groups.TryGetValue(group, out var found) ? found.VolumeGuid : string.Empty;
-            node.Entries.Add(new("guid", YamlNode.Scalar(guid)));
-        }
-        else
-        {
-            node.Entries.AddRange(parameter.Source.Entries);
-        }
-        if (node.GetText("name") != parameter.Name)
-        {
-            Set(node, "name", Text(parameter.Name));
-        }
-        return node;
-    }
-
-    // Volumes にある鍵だけを書く。鍵の無いファイルが、往復で変わらないようにするため。
-    private static void SetVolumes(YamlNode body, AudioMixerSnapshotData snapshot, IReadOnlyList<AudioMixerGroupData> groups)
-    {
-        var values = YamlNode.Map(false);
-        values.Entries.AddRange(body.Get("m_FloatValues")?.Entries ?? []);
-        foreach (var group in groups)
-        {
-            if (group.VolumeGuid.Length == 0 || !snapshot.Volumes.TryGetValue(group.FileId, out var volume))
-            {
-                continue;
-            }
-            // 同じ値は、読んだ書き方（-6.0 など）のまま残す。
-            if (values.Get(group.VolumeGuid) is { Kind: YamlNodeKind.Scalar } old
-                && float.TryParse(old.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var oldVolume) && oldVolume == volume)
-            {
-                continue;
-            }
-            Set(values, group.VolumeGuid, YamlNode.Scalar(volume.ToString("R", CultureInfo.InvariantCulture)));
-        }
-        // 空のときは、読んだ {} のまま残す。中身があれば、Unity と同じ複数行で書く。
-        if (values.Entries.Count > 0)
-        {
-            Set(body, "m_FloatValues", values);
-        }
-    }
-
-    private static void SetReference(YamlNode map, string key, long fileId)
-    {
-        if (map.Get(key) is { } old && SceneYaml.TryFileId(old, out var oldId) && oldId == fileId)
-        {
-            return;
-        }
-        var node = YamlNode.Map(true);
-        node.Entries.Add(new("fileID", YamlNode.Scalar(fileId.ToString(CultureInfo.InvariantCulture))));
-        Set(map, key, node);
-    }
-
-    private static void SetScalar(YamlNode map, string key, YamlNode value)
-    {
-        if (map.Get(key) is not { Kind: YamlNodeKind.Scalar } old || old.Text != value.Text)
-        {
-            Set(map, key, value);
-        }
-    }
-
-    private static void Set(YamlNode map, string key, YamlNode value)
-    {
-        var index = map.Entries.FindIndex(entry => entry.Key == key);
-        if (index >= 0)
-        {
-            map.Entries[index] = new(key, value);
-        }
-        else
-        {
-            map.Entries.Add(new(key, value));
-        }
-    }
-
-    // 引用符が無いと、- は並びの印に、Null は空の値に読まれる。
-    private static YamlNode Text(string text)
-    {
-        return YamlNode.Scalar(text, quoted: text.StartsWith('-') || text.Equals("null", StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static YamlNode Flag(bool value)
-    {
-        return YamlNode.Scalar(value ? "1" : "0");
     }
 }

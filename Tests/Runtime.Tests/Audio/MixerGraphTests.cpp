@@ -304,3 +304,64 @@ TEST_CASE("mixer graph: bad groups are refused")
     CHECK_THROWS(engine.SetMixerGroups(std::array<MixerGroupDesc, 1>{{{.id = 1, .gain = -1.0f}}}));
     CHECK_THROWS(engine.SetMixerGroups(std::array<MixerGroupDesc, 1>{{{.id = 1, .gain = std::nanf("")}}}));
 }
+
+TEST_CASE("mixer graph: a reused place starts from zero")
+{
+    const std::array<MixerGroupDesc, 1> first{{{.id = 1, .gain = 1.0f}}};
+    const std::array<MixerGroupDesc, 1> second{{{.id = 2, .gain = 1.0f}}};
+    MixerGraph graph;
+    std::vector<float> output(960, 0.0f);
+
+    graph.BeginSegment(first, 480);
+    std::fill_n(graph.FindInput(1), 960, 0.5f);
+    graph.MixInto(output);
+    // 添字で引くと、グループ 1 の値が返る。
+    CHECK(graph.TakePeak(2) == 0.0f);
+
+    graph.BeginSegment(second, 480);
+    graph.MixInto(output);
+    CHECK(graph.TakePeak(2) == 0.0f);
+    // 上書きされた添字の、まだ読んでいない値は捨てる。
+    CHECK(graph.TakePeak(1) == 0.0f);
+    CHECK(graph.TakePeak(0) == 0.0f);
+}
+
+TEST_CASE("mixer graph: silent advance keeps the peak")
+{
+    AudioEngine engine{AudioEngineDesc{}};
+    std::array<MixerGroupDesc, 1> groups{{{.id = 1, .gain = 1.0f}}};
+    engine.SetMixerGroups(groups);
+    const VoiceId voice = PlayLoop(engine, 0.5f, 1);
+    REQUIRE(voice.IsValid());
+    const std::array<uint32_t, 2> frame_counts{480, 480};
+    const std::vector<float> rendered = RenderSegments(engine, frame_counts);
+    REQUIRE(std::abs(rendered.back() - 0.5f) <= 0.001f);
+
+    groups[0].gain = 0.25f;
+    engine.SetMixerGroups(groups);
+    // 装置が無いので、音を出さずに 480 フレーム進む。
+    engine.Update(0.01);
+
+    CHECK(std::abs(engine.TakeGroupPeak(1) - 0.5f) <= 0.001f);
+    CHECK(engine.TakeGroupPeak(1) == 0.0f);
+}
+
+TEST_CASE("mixer graph: taking a peak resets it")
+{
+    const std::array<MixerGroupDesc, 1> groups{{{.id = 1, .gain = 0.5f}}};
+    MixerGraph graph;
+    std::vector<float> output(960, 0.0f);
+    const auto mix = [&](float value) {
+        graph.BeginSegment(groups, 480);
+        std::fill_n(graph.FindInput(1), 960, value);
+        graph.MixInto(output);
+    };
+
+    mix(-0.8f);
+    mix(0.2f);
+    CHECK(std::abs(graph.TakePeak(1) - 0.4f) <= 0.001f);
+    CHECK(graph.TakePeak(1) == 0.0f);
+
+    mix(0.2f);
+    CHECK(std::abs(graph.TakePeak(1) - 0.1f) <= 0.001f);
+}

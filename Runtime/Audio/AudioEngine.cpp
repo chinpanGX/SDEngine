@@ -520,6 +520,11 @@ namespace SDEngine::Audio
         }
     }
 
+    float AudioEngine::TakeGroupPeak(uint32_t group_id) noexcept
+    {
+        return this->mixer->TakePeak(group_id);
+    }
+
     void AudioEngine::SetMixerGroups(std::span<const MixerGroupDesc> groups)
     {
         Check(groups.size() <= MAX_MIXER_GROUPS, "There are too many mixer groups");

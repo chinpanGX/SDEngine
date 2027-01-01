@@ -79,6 +79,10 @@ namespace SDEngine::Audio
         // 枠を使い終えた世代。この値を書いたあと、音のスレッドは、その世代の波形を読まない。
         [[nodiscard]] uint32_t GetFinishedGeneration(uint32_t slot) const noexcept;
 
+        // グループを出た波形の、前に呼んでからの最大値を返し、0 に戻す。メインスレッドがいつでも呼べる。
+        // 知らない番号と 0 では 0。Advance は、この値を変えない。
+        [[nodiscard]] float TakePeak(uint32_t group_id) noexcept;
+
       private:
         struct SlotRuntime
         {

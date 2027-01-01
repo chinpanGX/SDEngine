@@ -1,0 +1,15 @@
+{
+  "kind": "evt",
+  "type": "AudioMeters",
+  "body": {
+    "guid": "0123456789abcdef0123456789abcdef",
+    "fileIds": [
+      24300002,
+      24300010
+    ],
+    "peaks": [
+      0.5,
+      0.25
+    ]
+  }
+}

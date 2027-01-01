@@ -1,0 +1,80 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using SDEngine.Editor.Core.Assets;
+
+namespace SDEngine.Editor.Core.AudioMixer;
+
+/// <summary>Audio Mixer のパネルの、グループ 1 つの列。値を変える操作は、パネルの ViewModel へ渡す。</summary>
+public sealed partial class AudioMixerGroupViewModel : ObservableObject
+{
+    private readonly AudioMixerViewModel _owner;
+
+    /// <summary>つまみと欄の値（dB）。入れただけでは、アセットは変わらない。<see cref="CommitVolume"/> で 1 回だけ書く。</summary>
+    [ObservableProperty]
+    private double _volume;
+
+    /// <summary>鳴っている大きさ（dB）。-80〜20。</summary>
+    [ObservableProperty]
+    private double _meter = AudioMixerSerializer.MinVolume;
+
+    [ObservableProperty]
+    private string _name = string.Empty;
+
+    [ObservableProperty]
+    private int _depth;
+
+    [ObservableProperty]
+    private bool _canExposeVolume;
+
+    private bool _isMuted;
+    private bool _isSolo;
+    private bool _isBypassed;
+
+    internal AudioMixerGroupViewModel(AudioMixerViewModel owner, long fileId, bool isMaster)
+    {
+        _owner = owner;
+        FileId = fileId;
+        IsMaster = isMaster;
+    }
+
+    public long FileId { get; }
+
+    /// <summary>Master は消せず、親も変えられない。</summary>
+    public bool IsMaster { get; }
+
+    public bool CanRemove => !IsMaster;
+
+    public bool IsMuted
+    {
+        get => _isMuted;
+        set => _owner.SetMute(FileId, value);
+    }
+
+    public bool IsSolo
+    {
+        get => _isSolo;
+        set => _owner.SetSolo(FileId, value);
+    }
+
+    public bool IsBypassed
+    {
+        get => _isBypassed;
+        set => _owner.SetBypass(FileId, value);
+    }
+
+    /// <summary>つまみを離したときと、欄を確定したときに呼ぶ。途中の値を Undo の履歴に積まないため。</summary>
+    public void CommitVolume()
+    {
+        _owner.SetVolume(FileId, (float)Volume);
+    }
+
+    internal void Update(AudioMixerGroupData group, int depth, float volume, bool canExpose)
+    {
+        Name = group.Name;
+        Depth = depth;
+        Volume = volume;
+        CanExposeVolume = canExpose;
+        SetProperty(ref _isMuted, group.IsMuted, nameof(IsMuted));
+        SetProperty(ref _isSolo, group.IsSolo, nameof(IsSolo));
+        SetProperty(ref _isBypassed, group.IsBypassed, nameof(IsBypassed));
+    }
+}

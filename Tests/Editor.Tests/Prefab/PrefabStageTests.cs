@@ -250,6 +250,42 @@ public sealed class PrefabStageTests
         return asset.Guid.ToString();
     }
 
+    [Theory]
+    [InlineData("none")]
+    [InlineData("read")]
+    [InlineData("discard")]
+    public void StashedScene_KeepsTheRest(string action)
+    {
+        using var ctx = PrefabTestContext.WithInstance("Box");
+        ctx.Edit("Ground", Transform, "localPosition.0", 5f);
+        var content = SceneYaml.Write(ctx.Scene, PrefabTestContext.Schema);
+        var dirty = ctx.Scene.IsDirty;
+        var history = ctx.Undo.UndoCount;
+        Assert.True(history > 0);
+        Assert.Null(ctx.Stage.StashedScene);
+        ctx.Stage.DiscardSceneHistory();
+        Assert.True(ctx.Stage.Open(PrefabPath(ctx)));
+
+        if (action == "read")
+        {
+            var stashed = ctx.Stage.StashedScene;
+            Assert.NotNull(stashed);
+            Assert.Same(stashed, ctx.Stage.StashedScene);
+            Assert.False(stashed.IsDirty);
+            Assert.Equal(content, SceneYaml.Write(stashed, PrefabTestContext.Schema));
+        }
+        else if (action == "discard")
+        {
+            ctx.Stage.DiscardSceneHistory();
+        }
+        Assert.True(ctx.Stage.Close());
+
+        Assert.Equal(content, SceneYaml.Write(ctx.Scene, PrefabTestContext.Schema));
+        Assert.Equal(dirty, ctx.Scene.IsDirty);
+        Assert.Equal(action == "discard" ? 0 : history, ctx.Undo.UndoCount);
+        Assert.Null(ctx.Stage.StashedScene);
+    }
+
     private static string PrefabPath(PrefabTestContext ctx)
     {
         return ctx.PathOfGuid(ctx.Instance("Box").SourcePrefab)!;

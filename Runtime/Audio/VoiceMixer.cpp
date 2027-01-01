@@ -88,6 +88,11 @@ namespace SDEngine::Audio
         this->shared[slot].position.store(position, std::memory_order_release);
     }
 
+    float VoiceMixer::TakePeak(uint32_t group_id) noexcept
+    {
+        return this->graph.TakePeak(group_id);
+    }
+
     uint32_t VoiceMixer::GetFinishedGeneration(uint32_t slot) const noexcept
     {
         return this->shared[slot].finished_generation.load(std::memory_order_acquire);

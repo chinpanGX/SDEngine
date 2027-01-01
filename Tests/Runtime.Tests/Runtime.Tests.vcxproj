@@ -340,6 +340,7 @@
     <ClCompile Include="EditorLink\SelectionBoundsTests.cpp" />
     <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />
     <ClCompile Include="EditorLink\NodeTreeServiceTests.cpp" />
+    <ClCompile Include="EditorLink\AudioMeterServiceTests.cpp" />
     <ClCompile Include="EditorLink\AudioPreviewServiceTests.cpp" />
     <ClCompile Include="EditorLink\PlayerPrefsCommandsTests.cpp" />
     <ClCompile Include="EditorLink\ViewOptionsTests.cpp" />

@@ -13,6 +13,7 @@ public sealed class AudioMixerDocument : SettingsAssetDocument<AudioMixerData>
         : base(path, data)
     {
         Source = source;
+        ReadData = data;
     }
 
     public AudioMixerData Data => Value;
@@ -20,10 +21,76 @@ public sealed class AudioMixerDocument : SettingsAssetDocument<AudioMixerData>
     /// <summary>読んだドキュメント。ファイルの中の順。</summary>
     internal List<SceneYaml.Document> Source { get; }
 
+    /// <summary>読んだときの値。書くときに、今の値と比べて、消したものと木の変更を決める。</summary>
+    internal AudioMixerData ReadData { get; }
+
+    /// <summary>
+    /// 新しいグループの番号と GUID。番号は、文書の中のどの番号とも、互いにも重ならない。
+    /// 編集のコマンドを作る前に 1 回だけ呼び、結果を値に持たせる（Redo と保存のたびに変わらないようにするため）。
+    /// </summary>
+    public AudioMixerNewGroup NewGroup()
+    {
+        var used = UsedFileIds();
+        var group = NewFileId(used);
+        return new AudioMixerNewGroup(group, NewFileId(used), NewGuid(), NewGuid(), NewGuid(), NewGuid(), NewGuid());
+    }
+
+    /// <summary>新しい Snapshot の番号と GUID。決まりは <see cref="NewGroup"/> と同じ。</summary>
+    public AudioMixerNewSnapshot NewSnapshot()
+    {
+        return new AudioMixerNewSnapshot(NewFileId(UsedFileIds()), NewGuid());
+    }
+
     private protected override string Label => "Audio Mixer";
 
     private protected override string Write()
     {
         return AudioMixerSerializer.Write(this);
+    }
+
+    private static string NewGuid()
+    {
+        return Guid.NewGuid().ToString("N");
+    }
+
+    private static long NewFileId(HashSet<long> used)
+    {
+        long id;
+        do
+        {
+            id = Random.Shared.NextInt64(long.MinValue, long.MaxValue);
+        }
+        while (!used.Add(id));
+        return id;
+    }
+
+    // 読んだ木の中の参照も入れる。中身の無い参照と同じ番号にすると、その参照が新しいものを指すため。
+    private HashSet<long> UsedFileIds()
+    {
+        HashSet<long> used = [0, Data.StartSnapshot, Data.TargetSnapshot];
+        foreach (var document in Source)
+        {
+            used.Add(document.FileId);
+            AddReferences(used, document.Body);
+        }
+        foreach (var group in Data.Groups)
+        {
+            used.Add(group.FileId);
+            used.Add(group.Created?.AttenuationFileId ?? 0);
+        }
+        used.UnionWith(Data.Snapshots.Select(snapshot => snapshot.FileId));
+        return used;
+    }
+
+    private static void AddReferences(HashSet<long> used, YamlNode node)
+    {
+        if (SceneYaml.TryFileId(node, out var id))
+        {
+            used.Add(id);
+        }
+        foreach (var child in node.Entries.Select(entry => entry.Value).Concat(node.Items))
+        {
+            AddReferences(used, child);
+        }
     }
 }

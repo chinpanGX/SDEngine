@@ -1,11 +1,29 @@
 #include "pch.h"
 #include "Audio/MixerGraph.h"
 
+#include <bit>
+
 namespace SDEngine::Audio
 {
     namespace
     {
         constexpr size_t INPUT_SAMPLES = static_cast<size_t>(MIX_SEGMENT_FRAMES) * OUTPUT_CHANNEL_COUNT;
+        constexpr uint32_t PEAK_ID_SHIFT = 32;
+
+        [[nodiscard]] uint64_t PackPeak(uint32_t group_id, float peak) noexcept
+        {
+            return (static_cast<uint64_t>(group_id) << PEAK_ID_SHIFT) | std::bit_cast<uint32_t>(peak);
+        }
+
+        [[nodiscard]] uint32_t UnpackPeakId(uint64_t packed) noexcept
+        {
+            return static_cast<uint32_t>(packed >> PEAK_ID_SHIFT);
+        }
+
+        [[nodiscard]] float UnpackPeak(uint64_t packed) noexcept
+        {
+            return std::bit_cast<float>(static_cast<uint32_t>(packed));
+        }
     }
 
     void MixerGraph::Ramp::SetTarget(float new_target) noexcept
@@ -125,6 +143,7 @@ namespace SDEngine::Audio
             const float* const input = this->GetInput(index);
             float* const destination =
                 group.parent >= 0 ? this->GetInput(static_cast<uint32_t>(group.parent)) : output.data();
+            float peak = 0.0f;
             if (group.gain.frames_left == 0)
             {
                 const float gain = group.gain.value;
@@ -132,16 +151,75 @@ namespace SDEngine::Audio
                 {
                     for (size_t sample = 0; sample < sample_count; ++sample)
                     {
-                        destination[sample] += input[sample] * gain;
+                        const float value = input[sample] * gain;
+                        destination[sample] += value;
+                        peak = std::max(peak, std::abs(value));
                     }
                 }
-                continue;
             }
-            for (uint32_t frame = 0; frame < frames; ++frame)
+            else
             {
-                const float gain = group.gain.Next();
-                destination[frame * 2] += input[frame * 2] * gain;
-                destination[frame * 2 + 1] += input[frame * 2 + 1] * gain;
+                for (uint32_t frame = 0; frame < frames; ++frame)
+                {
+                    const float gain = group.gain.Next();
+                    const float left = input[frame * 2] * gain;
+                    const float right = input[frame * 2 + 1] * gain;
+                    destination[frame * 2] += left;
+                    destination[frame * 2 + 1] += right;
+                    peak = std::max({peak, std::abs(left), std::abs(right)});
+                }
+            }
+            // 無音でも呼ぶ。添字に別の番号が残っていると、消えたグループの値が読まれるため。
+            this->RaisePeak(index, group.id, peak);
+        }
+        // 並びが短くなったら、使わなくなった添字の値を捨てる。
+        for (uint32_t index = this->group_count; index < this->peak_count; ++index)
+        {
+            this->peaks[index].store(0, std::memory_order_relaxed);
+        }
+        this->peak_count = this->group_count;
+    }
+
+    float MixerGraph::TakePeak(uint32_t group_id) noexcept
+    {
+        if (group_id == 0)
+        {
+            return 0.0f;
+        }
+        float peak = 0.0f;
+        for (std::atomic<uint64_t>& slot : this->peaks)
+        {
+            uint64_t packed = slot.load(std::memory_order_relaxed);
+            // 音のスレッドが先に書き換えたら、読み直す。番号が替わっていれば、この添字は見ない。
+            while (UnpackPeakId(packed) == group_id)
+            {
+                if (slot.compare_exchange_weak(packed, PackPeak(group_id, 0.0f), std::memory_order_relaxed))
+                {
+                    peak = std::max(peak, UnpackPeak(packed));
+                    break;
+                }
+            }
+        }
+        return peak;
+    }
+
+    void MixerGraph::RaisePeak(uint32_t index, uint32_t group_id, float peak) noexcept
+    {
+        std::atomic<uint64_t>& slot = this->peaks[index];
+        uint64_t packed = slot.load(std::memory_order_relaxed);
+        for (;;)
+        {
+            const bool is_same_group = UnpackPeakId(packed) == group_id;
+            const float old_peak = is_same_group ? UnpackPeak(packed) : 0.0f;
+            if (is_same_group && peak <= old_peak)
+            {
+                return;
+            }
+            // 読む側が 0 に戻した直後なら外れる。読む側は 0.1 秒に 1 回なので、続けては外れない。
+            if (slot.compare_exchange_weak(packed, PackPeak(group_id, std::max(peak, old_peak)),
+                                           std::memory_order_relaxed))
+            {
+                return;
             }
         }
     }

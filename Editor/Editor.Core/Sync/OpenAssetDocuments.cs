@@ -65,6 +65,9 @@ public sealed class OpenAssetDocuments(
         return OpenSettings(_physicsMaterials, fullPath, PhysicsMaterialSerializer.ReadFile, "Physics Material ");
     }
 
+    /// <summary><see cref="Close"/> が Audio Mixer の文書を閉じたあとに、文書ごとに 1 回出す。未保存の一覧から外したあとに出す。</summary>
+    public event Action<AudioMixerDocument>? AudioMixerClosed;
+
     /// <summary>Audio Mixer を開く。決まりは <see cref="OpenPhysicsMaterial"/> と同じ。</summary>
     public AudioMixerDocument? OpenAudioMixer(string fullPath)
     {
@@ -133,7 +136,12 @@ public sealed class OpenAssetDocuments(
         CloseSettings(_editorBuildSettings, root);
         CloseSettings(_projectSettings, root);
         CloseSettings(_physicsMaterials, root);
-        CloseSettings(_audioMixers, root);
+        foreach (var key in _audioMixers.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
+        {
+            _audioMixers.Remove(key, out var mixer);
+            tracker.Unregister(mixer!);
+            AudioMixerClosed?.Invoke(mixer!);
+        }
         foreach (var key in _vrms.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
         {
             _vrms.Remove(key, out var vrm);

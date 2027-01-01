@@ -234,6 +234,7 @@ namespace SDEngine::App
                                                  *scene.project_directory);
         }
         view_tools.audio_preview.emplace(MakeSendFn(connection), scene.system_runner->GetAudioOutput());
+        view_tools.audio_meters.emplace(MakeSendFn(connection), scene.system_runner->GetAudioOutput());
         view_tools.gizmo.emplace(
             MakeSendFn(connection), [&scene]() -> Scene::Scene& { return scene.scene_holder.Get(); },
             [&view_tools](const auto& ref) { return FindMeshLocalBounds(view_tools.gizmo_models, ref); });
@@ -265,5 +266,29 @@ namespace SDEngine::App
             }
         });
         return created;
+    }
+
+    void HandleAudioMessage(SceneViewTools& view_tools, const EditorLink::Envelope& envelope)
+    {
+        if (view_tools.audio_preview)
+        {
+            view_tools.audio_preview->HandleMessage(envelope);
+        }
+        if (view_tools.audio_meters)
+        {
+            view_tools.audio_meters->HandleMessage(envelope);
+        }
+    }
+
+    void UpdateAudioServices(SceneViewTools& view_tools, EditorLink::AudioMeterService::Clock::time_point now)
+    {
+        if (view_tools.audio_preview)
+        {
+            view_tools.audio_preview->Update();
+        }
+        if (view_tools.audio_meters)
+        {
+            view_tools.audio_meters->Update(now);
+        }
     }
 } // namespace SDEngine::App

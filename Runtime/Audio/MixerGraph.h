@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -31,8 +32,13 @@ namespace SDEngine::Audio
         // 倍率を掛けて親へ渡し、出力へ足す。output は切らない。長さは frame_count × 2。
         void MixInto(std::span<float> output) noexcept;
 
-        // 音を出さないとき。倍率を、すぐに groups の値にする。
+        // 音を出さないとき。倍率を、すぐに groups の値にする。最大値は変えない。
         void SnapGains(std::span<const MixerGroupDesc> groups) noexcept;
+
+        // グループを出た波形（倍率を掛けたあと）の絶対値の、前に呼んでからの最大を返し、0 に戻す。
+        // 音のスレッドが混ぜているあいだに、メインスレッドから呼べる。知らない番号と 0 では 0。
+        // 新しい並びは、音のスレッドに遅れて届く。そのため、並びの添字ではなく番号で引く。
+        [[nodiscard]] float TakePeak(uint32_t group_id) noexcept;
 
       private:
         // 直線に変わる倍率。
@@ -59,6 +65,8 @@ namespace SDEngine::Audio
         };
 
         [[nodiscard]] float* GetInput(uint32_t index) noexcept;
+        // 並びの添字の最大値を、peak 以上にする。別の番号が入っていたら、0 から始める。
+        void RaisePeak(uint32_t index, uint32_t group_id, float peak) noexcept;
 
         std::array<GroupRuntime, MAX_MIXER_GROUPS> groups{};
         // 前の区切りの値。番号から、倍率の続きを引く。
@@ -67,5 +75,10 @@ namespace SDEngine::Audio
         uint32_t frame_count = 0;
         // MAX_MIXER_GROUPS 個の入れ物を、続けて並べたもの。
         std::unique_ptr<float[]> inputs;
+        // 並びの添字ごとの、グループの番号（上の 32 ビット）と最大値（下の 32 ビット。float のビット）。
+        // 2 つを 1 つの値にして、番号と最大値が食い違わないようにする。ロックは使わない。
+        std::array<std::atomic<uint64_t>, MAX_MIXER_GROUPS> peaks{};
+        // 最大値を入れてある添字の数。並びが短くなったときに、残りを消すために持つ。
+        uint32_t peak_count = 0;
     };
 }

@@ -108,4 +108,70 @@ public sealed class AudioMixerEditTests
 
         Assert.Throws<AudioMixerEditException>(() => AudioMixerEdit.SetStartSnapshot(data, snapshot));
     }
+
+    public static TheoryData<string, Func<AudioMixerData, AudioMixerData>> RefusedTreeEdits => new()
+    {
+        { "Master を消す", data => AudioMixerEdit.RemoveGroup(data, AudioMixerSamples.Master) },
+        { "Master を移す", data => AudioMixerEdit.SetParent(data, AudioMixerSamples.Master, AudioMixerSamples.B) },
+        { "自分へ移す", data => AudioMixerEdit.SetParent(data, AudioMixerSamples.A, AudioMixerSamples.A) },
+        { "子孫へ移す", data => AudioMixerEdit.SetParent(data, AudioMixerSamples.A, AudioMixerSamples.A1) },
+        { "無い親", data => AudioMixerEdit.SetParent(data, AudioMixerSamples.A, AudioMixerSamples.MissingGroup) },
+        { "空のグループ名", data => AudioMixerEdit.RenameGroup(data, AudioMixerSamples.A, string.Empty) },
+        { "空の Snapshot 名", data => AudioMixerEdit.RenameSnapshot(data, AudioMixerSamples.Quiet, string.Empty) },
+        { "同じ Snapshot 名", data => AudioMixerEdit.RenameSnapshot(data, AudioMixerSamples.Quiet, "Snapshot") },
+        { "同じ音量の名前", data => AudioMixerEdit.RenameExposed(data, 0, "MasterVolume") },
+        { "空の音量の名前", data => AudioMixerEdit.RenameExposed(data, 0, string.Empty) },
+        { "範囲の外", data => AudioMixerEdit.UnexposeVolume(data, 2) },
+        { "2 つ目の名前", data => AudioMixerEdit.ExposeVolume(data, AudioMixerSamples.A) },
+        {
+            "最後の Snapshot",
+            data => AudioMixerEdit.RemoveSnapshot(AudioMixerEdit.RemoveSnapshot(data, AudioMixerSamples.Quiet), AudioMixerSamples.Snapshot)
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedTreeEdits))]
+    public void TreeEdits_RefuseBadInput(string name, Func<AudioMixerData, AudioMixerData> change)
+    {
+        Assert.NotEmpty(name);
+        Assert.Throws<AudioMixerEditException>(() => change(AudioMixerSamples.Editor().Data));
+    }
+
+    [Fact]
+    public void TreeEdits_KeepTheDepthFirstOrder()
+    {
+        var data = AudioMixerSamples.Editor().Data;
+
+        var moved = AudioMixerEdit.SetParent(data, AudioMixerSamples.A, AudioMixerSamples.B);
+        Assert.Equal(["Master", "B", "A", "A1", "A2"], moved.Groups.Select(group => group.Name));
+        Assert.Equal(AudioMixerSamples.B, moved.Groups[2].Parent);
+
+        var created = new AudioMixerNewGroup(1, 2, "g", "v", "p", "e", "m");
+        var added = AudioMixerEdit.AddGroup(data, AudioMixerSamples.A, created);
+        Assert.Equal(["Master", "A", "A1", "A2", "New Group", "B"], added.Groups.Select(group => group.Name));
+        Assert.All(added.Snapshots, snapshot => Assert.False(snapshot.Volumes.ContainsKey(1)));
+
+        var removed = AudioMixerEdit.RemoveGroup(data, AudioMixerSamples.A);
+        Assert.Equal(["Master", "B"], removed.Groups.Select(group => group.Name));
+        Assert.Equal(["MasterVolume"], removed.ExposedParameters.Select(parameter => parameter.Name));
+        Assert.All(removed.Snapshots, snapshot => Assert.DoesNotContain(AudioMixerSamples.A1, snapshot.Volumes.Keys));
+
+        // 今と同じになる操作は、同じ値を返す（履歴を増やさないため）。
+        Assert.Equal(data, AudioMixerEdit.SetParent(data, AudioMixerSamples.B, AudioMixerSamples.Master));
+        Assert.Equal(data, AudioMixerEdit.RenameGroup(data, AudioMixerSamples.A, "A"));
+        Assert.Equal(data, AudioMixerEdit.RenameSnapshot(data, AudioMixerSamples.Quiet, "Quiet"));
+        Assert.Equal(data, AudioMixerEdit.RenameExposed(data, 0, "MusicVolume"));
+    }
+
+    [Fact]
+    public void RemovingTheStartSnapshot_PicksTheFirst()
+    {
+        var data = AudioMixerSamples.Editor().Data;
+
+        var withoutStart = AudioMixerEdit.RemoveSnapshot(data, AudioMixerSamples.Snapshot);
+        Assert.Equal(AudioMixerSamples.Quiet, withoutStart.StartSnapshot);
+        var withoutTarget = AudioMixerEdit.RemoveSnapshot(data, AudioMixerSamples.Quiet);
+        Assert.Equal(AudioMixerSamples.Snapshot, withoutTarget.TargetSnapshot);
+        Assert.Equal(AudioMixerSamples.Snapshot, AudioMixerEdit.SelectedSnapshot(withoutTarget));
+    }
 }

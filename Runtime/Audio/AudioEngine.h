@@ -72,6 +72,11 @@ namespace SDEngine::Audio
         // 呼ぶ側のバグとして Check で止める。
         void SetMixerGroups(std::span<const MixerGroupDesc> groups);
 
+        // グループを出た波形（倍率を掛けたあと）の絶対値の、前に呼んでからの最大を返し、0 に戻す。1 が 0 dB。
+        // group_id は MixerGroupDesc::id。まだ音のスレッドに届いていない番号、知らない番号、0 では 0。
+        // 音を出さずに位置を進めたあいだは、値が変わらない。
+        [[nodiscard]] float TakeGroupPeak(uint32_t group_id) noexcept;
+
         // フレームに 1 回呼ぶ。変わった値を、音のスレッドに渡す。
         // 装置を開いていないときと、装置が止まったとみなしているあいだは、elapsed_seconds
         // だけ、音を出さずに位置を進める。

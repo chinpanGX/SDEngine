@@ -47,6 +47,10 @@ namespace SDEngine::Scene
         void Advance(const FrameTime& time);
         // 今の値を engine へ渡す。
         void Publish(Audio::AudioEngine& engine);
+        // 一覧にある .mixer の、全部のグループの fileID と最大値を、AudioMixerDesc::groups の順で書く。最大値は 0
+        // に戻す。 mixer は GUID だけを見る。一覧に無ければ、2 つを空にして偽を返す。一覧には足さない。警告も出さない。
+        bool TakePeaks(const AssetRef& mixer, Audio::AudioEngine& engine, std::vector<int64_t>& file_ids,
+                       std::vector<float>& peaks) const;
         // 全部の Audio Mixer と、警告の記録を忘れる。次に使うとき、アセットの値から始める。
         void Reset();
 

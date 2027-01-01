@@ -109,6 +109,9 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(StopAudioPreview, MessageKind::Command)
     SDENGINE_MESSAGE(ClearPlayerPrefs, MessageKind::Command)
     SDENGINE_MESSAGE(AudioPreviewEnded, MessageKind::Event, SDENGINE_FIELD(preview_id), SDENGINE_FIELD(error))
+    SDENGINE_MESSAGE(SubscribeAudioMeters, MessageKind::Command, SDENGINE_FIELD(guid))
+    SDENGINE_MESSAGE(AudioMeters, MessageKind::Event, SDENGINE_FIELD(guid), SDENGINE_FIELD(file_ids),
+                     SDENGINE_FIELD(peaks))
     SDENGINE_MESSAGE(DumpWorld, MessageKind::Query, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(DumpWorldResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(entity_count),
                      SDENGINE_FIELD(components))

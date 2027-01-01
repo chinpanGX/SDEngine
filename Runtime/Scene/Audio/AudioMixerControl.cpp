@@ -143,6 +143,27 @@ namespace SDEngine::Scene
         return state != nullptr && state->TransitionTo(snapshot, std::isfinite(seconds) ? seconds : 0.0f);
     }
 
+    bool AudioMixerControl::TakePeaks(const AssetRef& mixer, Audio::AudioEngine& engine, std::vector<int64_t>& file_ids,
+                                      std::vector<float>& peaks) const
+    {
+        file_ids.clear();
+        peaks.clear();
+        for (const Entry& entry : this->mixers)
+        {
+            if (entry.guid != mixer.guid)
+            {
+                continue;
+            }
+            for (const auto& group : entry.state.GetDesc()->groups)
+            {
+                file_ids.push_back(group.file_id);
+                peaks.push_back(engine.TakeGroupPeak(entry.state.FindGroupId(group.file_id)));
+            }
+            return true;
+        }
+        return false;
+    }
+
     void AudioMixerControl::Advance(const FrameTime& time)
     {
         for (size_t index = 0; index < this->mixers.size();)

@@ -104,9 +104,27 @@ public sealed class MainMenuViewModelTests
         // Lighting は Window > Rendering の下（利用者の決定 2026-11-25）。ほかのパネルは Window の直下に並ぶ。
         var rendering = window.Children.Single(item => item.Header == "Rendering");
         Assert.Equal(["Lighting"], rendering.Children.Select(item => item.Header));
-        var titles = window.Children.Where(item => item != rendering).Concat(rendering.Children).Select(item => item.Header);
+        var audio = window.Children.Single(item => item.Header == "Audio");
+        var titles = window.Children.Where(item => item != rendering && item != audio)
+            .Concat(rendering.Children).Concat(audio.Children).Select(item => item.Header);
         Assert.Equal(registry.Panels.Select(panel => panel.Title).Order(), titles.Order());
-        Assert.Equal(PanelIds.All.Count + 1, titles.Count());
+        Assert.Equal(PanelIds.All.Count + 2, titles.Count());
+    }
+
+    // Audio Mixer は、Window の直下ではなく、Window > Audio の下に出る。
+    [Fact]
+    public void WindowMenu_OpensTheAudioMixer()
+    {
+        var registry = EditorRegistry.Scan([typeof(PanelIds).Assembly]);
+        var commands = new FakeShellCommands();
+        var window = MainMenuViewModel.Create(commands, registry.Panels).Items.Single(item => item.Header == "Window");
+
+        var audio = window.Children.Single(item => item.Header == "Audio");
+
+        var mixer = Assert.Single(audio.Children);
+        Assert.Equal("Audio Mixer", mixer.Header);
+        Assert.NotNull(mixer.Command);
+        Assert.DoesNotContain(window.Children, item => item.Header == "Audio Mixer");
     }
 }
 
