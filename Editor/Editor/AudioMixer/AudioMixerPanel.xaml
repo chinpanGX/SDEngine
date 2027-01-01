@@ -12,7 +12,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <local:DepthIndentConverter x:Key="DepthIndent" />
     </UserControl.Resources>
-    <!-- 左に Snapshot、グループの木、名前を付けた音量。右にグループごとの縦の列。色は指定せず、テーマの既定の見た目を使う。 -->
+    <!-- 左に Snapshot、グループの木、名前を付けた値。右にグループごとの縦の列（音量と、加工の並び）。色は指定せず、テーマの既定の見た目を使う。 -->
     <Grid>
         <!-- TextBlock は UI Automation の制御ビューに出ないので、読み取り専用の欄で出す。 -->
         <TextBox x:Name="EmptyText" Text="No Audio Mixer Selected" IsReadOnly="True" BorderThickness="0"
@@ -76,15 +76,15 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <TextBlock Text="Exposed Volumes" Margin="0,8,0,2" />
-                    <ItemsControl ItemsSource="{Binding ExposedVolumes}" AutomationProperties.AutomationId="AudioMixer.Exposed">
+                    <TextBlock Text="Exposed Parameters" Margin="0,8,0,2" />
+                    <ItemsControl ItemsSource="{Binding ExposedParameters}" AutomationProperties.AutomationId="AudioMixer.Exposed">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel Margin="0,1">
                                     <Button DockPanel.Dock="Right" Content="-" MinWidth="24" Click="OnUnexposeVolume" ToolTip="Unexpose"
                                             AutomationProperties.Name="Unexpose"
                                             AutomationProperties.AutomationId="{Binding Index, StringFormat='AudioMixer.Exposed.{0}.Remove'}" />
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding GroupName}" VerticalAlignment="Center" Margin="4,0" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Target}" VerticalAlignment="Center" Margin="4,0" />
                                     <TextBox Text="{Binding Name, Mode=OneWay}" LostFocus="OnBoxLostFocus" KeyDown="OnBoxKey"
                                              AutomationProperties.Name="Exposed Volume Name"
                                              AutomationProperties.AutomationId="{Binding Index, StringFormat='AudioMixer.Exposed.{0}.Name'}" />
@@ -102,7 +102,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Width="96" Margin="4,8">
+                            <StackPanel Width="220" Margin="4,8">
                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
                                 <!-- 範囲（-80〜20 dB）は、アセットの音量の範囲と同じ。外の値は、モデルが収める。 -->
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="160" Margin="0,4">
@@ -127,6 +127,7 @@
                                 </StackPanel>
                                 <Button Content="Expose Volume" Click="OnExposeVolume" IsEnabled="{Binding CanExposeVolume}"
                                         AutomationProperties.AutomationId="{Binding FileId, StringFormat='AudioMixer.Group.{0}.Expose'}" />
+                                <local:AudioMixerEffectList />
                             </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

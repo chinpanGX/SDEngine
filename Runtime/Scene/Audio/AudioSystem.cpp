@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Scene/Audio/AudioSystem.h"
 
+#include "Audio/AudioEngine.h"
 #include "Scene/Audio/AudioOutput.h"
 #include "Scene/Audio/AudioScene.h"
 #include "Scene/Audio/AudioSource.h"
@@ -43,7 +44,11 @@ namespace SDEngine::Scene
         }
         if (context.audio_output->HasEngine())
         {
-            context.audio_output->GetMixers().Publish(*context.audio_output->GetOrCreateEngine());
+            Audio::AudioEngine& engine = *context.audio_output->GetOrCreateEngine();
+            context.audio_output->GetMixers().Publish(engine);
+            // 声を止めるのと同じときに、加工の残りも止める。止めないと、止めたあとも Echo が鳴り続ける。
+            engine.SetMixerEffectsPaused(!context.is_playing || context.is_step ||
+                                         (audio != nullptr && audio->IsGloballyPaused()));
         }
         // 音は Time Scale に関わらず進める。
         context.audio_output->Advance(context.time.unscaled_delta_seconds);

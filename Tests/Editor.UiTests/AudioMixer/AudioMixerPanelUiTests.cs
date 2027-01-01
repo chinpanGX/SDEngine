@@ -47,6 +47,62 @@ public sealed class AudioMixerPanelUiTests
         app.CloseNormally();
     }
 
+    [DesktopFact]
+    public void AddingAnEffect_IsSaved()
+    {
+        using var folder = TempFolder.Create();
+        var project = Path.Combine(folder.Path, "project");
+        var mixer = Path.Combine(project, "Assets", "Main.mixer");
+        // 保存の確認の窓を出さないために、ファイルのあるシーンを開く。
+        var scene = Path.Combine(project, "Assets", "Scenes", "inspector_basic.scene");
+        CopyFromRepository(Path.Combine("Tests", "Data", "AudioMixer", "editor_sample.mixer"), mixer);
+        CopyFromRepository(Path.Combine("Tests", "Scenes", "inspector_basic.scene"), scene);
+        Assert.DoesNotContain("m_EffectName: Lowpass", MixerLines(mixer));
+        Assert.DoesNotContain(MixerLines(mixer), line => line.EndsWith(": 1000", StringComparison.Ordinal));
+
+        using var app = EditorApp.LaunchProject(
+            Path.Combine(folder.Path, "settings"), project,
+            "--runtime-arg", "--null-render", "--test-scene", scene, "--select-asset", "Assets/Main.mixer");
+        app.WaitForElementAnywhere("Menu.Window", s_wait)!.AsMenuItem().Expand();
+        app.WaitForElementAnywhere("Menu.Audio", s_wait)!.AsMenuItem().Expand();
+        app.WaitForElementAnywhere("Menu.Audio Mixer", s_wait)!.AsMenuItem().Invoke();
+
+        var add = app.WaitForElementAnywhere(MasterId + ".AddEffect", s_wait);
+        Assert.NotNull(add);
+        add.AsButton().Invoke();
+        var item = app.WaitForElementAnywhere(MasterId + ".AddEffect.Lowpass", s_wait);
+        Assert.NotNull(item);
+        item.AsMenuItem().Invoke();
+
+        // 足した加工の番号は、エディタが決める。欄は、ID の終わりで探す。
+        var panel = app.WaitForElementAnywhere("Panel_AudioMixer", s_wait);
+        Assert.NotNull(panel);
+        AutomationElement? box = null;
+        Assert.True(
+            SpinWait.SpinUntil(
+                () =>
+                {
+                    box = panel.FindAllDescendants().FirstOrDefault(element =>
+                        element.Properties.AutomationId.ValueOrDefault is { } id
+                        && id.StartsWith("AudioMixer.Effect.", StringComparison.Ordinal) && id.EndsWith(".Cutoff freq", StringComparison.Ordinal));
+                    return box is not null;
+                },
+                s_wait),
+            "足した Lowpass の Cutoff freq の欄が出ない");
+        Assert.Equal("5000", box!.Patterns.Value.Pattern.Value.Value);
+        box.Patterns.Value.Pattern.SetValue("1000");
+
+        app.WaitForElementAnywhere("Menu.File", s_wait)!.AsMenuItem().Expand();
+        app.WaitForElementAnywhere("Menu.Save", s_wait)!.AsMenuItem().Invoke();
+        Assert.True(
+            SpinWait.SpinUntil(
+                () => MixerLines(mixer) is var lines && lines.Contains("m_EffectName: Lowpass")
+                    && lines.Any(line => line.EndsWith(": 1000", StringComparison.Ordinal)),
+                s_wait),
+            "保存した .mixer に、Lowpass と Cutoff freq の 1000 が無い");
+        app.CloseNormally();
+    }
+
     private static List<string> MixerLines(string path)
     {
         try

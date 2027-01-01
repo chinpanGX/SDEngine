@@ -243,6 +243,8 @@
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Audio\AudioEngineTests.cpp" />
     <ClCompile Include="Audio\MixerGraphTests.cpp" />
+    <ClCompile Include="Audio\MixerEffectTests.cpp" />
+    <ClCompile Include="Audio\MixerEffectEngineTests.cpp" />
     <ClCompile Include="Audio\AudioDeviceTests.cpp" />
     <ClCompile Include="Audio\AudioClipDataTests.cpp" />
     <ClCompile Include="Audio\AudioStreamTests.cpp" />
@@ -514,6 +516,7 @@
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\AudioMixerControlTests.cpp" />
+    <ClCompile Include="Scene\AudioMixerEffectTests.cpp" />
     <ClCompile Include="Scene\AudioMixerTests.cpp" />
     <ClCompile Include="Scene\AudioSystemTests.cpp" />
     <ClCompile Include="Scene\AudioPauseTests.cpp" />
@@ -722,6 +725,7 @@
     <ClInclude Include="Common\Tolerances.h" />
     <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
     <ClInclude Include="Audio\AudioTestSupport.h" />
+    <ClInclude Include="Audio\MixerEffectTestSupport.h" />
     <ClInclude Include="Audio\AudioFileTestSupport.h" />
     <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />
     <ClInclude Include="RenderPipeline\ColorGradingTestUtilities.h" />

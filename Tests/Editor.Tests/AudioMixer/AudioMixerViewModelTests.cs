@@ -146,8 +146,8 @@ public sealed class AudioMixerViewModelTests
         { "Snapshot の選択", model => model.SelectSnapshot(Snapshot) },
         { "初めの指定", model => model.SetStartSnapshot(Quiet) },
         { "音量の名前の追加", model => model.ExposeVolume(B) },
-        { "音量の名前の変更", model => model.RenameExposedVolume(0, "Music") },
-        { "音量の名前を外す", model => model.UnexposeVolume(0) },
+        { "音量の名前の変更", model => model.RenameExposed(0, "Music") },
+        { "音量の名前を外す", model => model.Unexpose(0) },
     };
 
     [Theory]
@@ -235,7 +235,7 @@ public sealed class AudioMixerViewModelTests
         Assert.True(rig.Model.RenameGroup(B, "Bgm"));
         Assert.True(rig.Model.ExposeVolume(A1));
         Assert.True(rig.Model.ExposeVolume(B));
-        Assert.Equal(["BgmVolume", "BgmVolume 1"], rig.Model.ExposedVolumes.Skip(2).Select(row => row.Name));
+        Assert.Equal(["BgmVolume", "BgmVolume 1"], rig.Model.ExposedParameters.Skip(2).Select(row => row.Name));
         Assert.Equal(6, rig.Undo.UndoCount);
         Assert.False(rig.Group(B).CanExposeVolume);
     }
@@ -280,22 +280,22 @@ public sealed class AudioMixerViewModelTests
         var yaml = AudioMixerSamples.EditorSample().Replace(old, replaced);
         Assert.Contains(replaced, yaml);
         using var rig = new AudioMixerRig(yaml);
-        Assert.Equal([(0, "Level", "A"), (1, "Level", "B")], rig.Model.ExposedVolumes.Select(row => (row.Index, row.Name, row.GroupName)));
+        Assert.Equal([(0, "Level", "A"), (1, "Level", "B")], rig.Model.ExposedParameters.Select(row => (row.Index, row.Name, row.Target)));
 
-        Assert.True(rig.Model.RenameExposedVolume(1, "SeLevel"));
+        Assert.True(rig.Model.RenameExposed(1, "SeLevel"));
         Assert.Equal(["Level", "SeLevel", "Pitch"], rig.Data.ExposedParameters.Select(parameter => parameter.Name));
 
         rig.Undo.Undo();
-        Assert.True(rig.Model.UnexposeVolume(1));
+        Assert.True(rig.Model.Unexpose(1));
         Assert.Equal(["Level", "Pitch"], rig.Data.ExposedParameters.Select(parameter => parameter.Name));
         Assert.Contains("  - guid: c0000000000000000000000000000002\n    name: Pitch\n", rig.Text);
 
         // 音量でない項目の名前とも、重ねない。
         var count = rig.Undo.UndoCount;
         var before = rig.Text;
-        Assert.False(rig.Model.RenameExposedVolume(0, "Pitch"));
-        Assert.False(rig.Model.RenameExposedVolume(1, "Other"));
-        Assert.False(rig.Model.UnexposeVolume(1));
+        Assert.False(rig.Model.RenameExposed(0, "Pitch"));
+        Assert.False(rig.Model.RenameExposed(1, "Other"));
+        Assert.False(rig.Model.Unexpose(1));
         Assert.Equal(count, rig.Undo.UndoCount);
         Assert.Equal(before, rig.Text);
     }
@@ -314,8 +314,8 @@ public sealed class AudioMixerViewModelTests
         Assert.False(rig.Model.RemoveSnapshot(Quiet));
         Assert.False(rig.Model.RenameGroup(A, string.Empty));
         Assert.False(rig.Model.RenameSnapshot(Quiet, string.Empty));
-        Assert.False(rig.Model.RenameExposedVolume(0, string.Empty));
-        Assert.False(rig.Model.RenameExposedVolume(0, "MasterVolume"));
+        Assert.False(rig.Model.RenameExposed(0, string.Empty));
+        Assert.False(rig.Model.RenameExposed(0, "MasterVolume"));
         Assert.False(rig.Model.RenameGroup(A, "A"));
 
         Assert.Equal(before, rig.Text);

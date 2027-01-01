@@ -1,0 +1,25 @@
+[
+  {
+    "name": "Lowpass",
+    "parameters": [
+      {"name": "Cutoff freq", "default": 5000},
+      {"name": "Resonance", "default": 1}
+    ]
+  },
+  {
+    "name": "Highpass",
+    "parameters": [
+      {"name": "Cutoff freq", "default": 5000},
+      {"name": "Resonance", "default": 1}
+    ]
+  },
+  {
+    "name": "Echo",
+    "parameters": [
+      {"name": "Delay", "default": 500},
+      {"name": "Decay", "default": 0},
+      {"name": "Drymix", "default": 1},
+      {"name": "Wetmix", "default": 1}
+    ]
+  }
+]

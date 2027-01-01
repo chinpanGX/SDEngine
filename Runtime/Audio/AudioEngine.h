@@ -70,7 +70,16 @@ namespace SDEngine::Audio
         // グループの並びを入れ替える。次の Update から使う。声は、VoiceParameters::group_id の番号のグループへ出る。
         // MAX_MIXER_GROUPS を超える数、0 の id、id の重なり、子より後ろの親、有限でないか負の gain は、
         // 呼ぶ側のバグとして Check で止める。
-        void SetMixerGroups(std::span<const MixerGroupDesc> groups);
+        // effects は、グループの添字の小さい順。同じグループの中では、掛ける順。
+        // MAX_MIXER_EFFECTS を超える数、0 の id、id の重なり、グループの外の添字、順の乱れ、有限でない値、
+        // 前と違う種類の同じ id は、呼ぶ側のバグとして Check で止める。
+        // 初めて見た id の入れ物は、ここで確保する。Echo は 1 つで約 2 MB。
+        // 並びから外した加工の残りの音は、捨てる。音のスレッドが使い終える前に同じ id を戻すと、残りは続く。
+        void SetMixerGroups(std::span<const MixerGroupDesc> groups, std::span<const MixerEffectDesc> effects = {});
+        // 真のあいだ、加工の残りを止めて黙らせる。偽に戻すと、続きから鳴らす。次の Update から使う。
+        void SetMixerEffectsPaused(bool is_paused) noexcept;
+        // 持っている加工の入れ物の数。音のスレッドが使い終えるのを待っているものも数える。
+        [[nodiscard]] uint32_t GetMixerEffectCount() const noexcept;
 
         // グループを出た波形（倍率を掛けたあと）の絶対値の、前に呼んでからの最大を返し、0 に戻す。1 が 0 dB。
         // group_id は MixerGroupDesc::id。まだ音のスレッドに届いていない番号、知らない番号、0 では 0。
@@ -116,6 +125,17 @@ namespace SDEngine::Audio
             uint32_t voice = NO_INDEX;
         };
 
+        struct EffectRecord
+        {
+            uint32_t id = 0;
+            MixerEffectType type = MixerEffectType::LowPass;
+            std::unique_ptr<MixerEffectRunner> runner;
+            bool is_listed = false;
+            // 並びから外れた。音のスレッドが retired_serial 以上の値を使い終えたら、捨てる。
+            bool is_retired = false;
+            uint64_t retired_serial = 0;
+        };
+
         [[nodiscard]] VoiceRecord& GetRecord(VoiceId voice);
         [[nodiscard]] const VoiceRecord& GetRecord(VoiceId voice) const;
         void StartOpeningDevice(bool closes_first);
@@ -123,6 +143,7 @@ namespace SDEngine::Audio
         void OnDeviceRender(std::span<float> interleaved) noexcept;
         [[nodiscard]] bool ShouldAdvanceWithoutDevice(double elapsed_seconds, double& advance_seconds);
         void CollectFinishedSlots();
+        void CollectRetiredEffects();
         void RefuseReversedStreams();
         void FadeOutSlot(uint32_t slot) noexcept;
         void BindRequestedPositions();
@@ -140,6 +161,9 @@ namespace SDEngine::Audio
         uint32_t voice_count = 0;
         uint64_t next_creation_order = 0;
         bool has_warned_voice_limit = false;
+        std::vector<EffectRecord> effects;
+        // 音のスレッドが最後に使い終えた MixState::serial。
+        std::atomic<uint64_t> mixed_serial = 0;
 
         // メインスレッドが持つ、枠とグループのいちばん新しい値。Update が、まるごと音のスレッドに渡す。
         std::unique_ptr<MixState> mix_state;

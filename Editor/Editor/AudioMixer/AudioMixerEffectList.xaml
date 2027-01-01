@@ -1,0 +1,70 @@
+<UserControl x:Class="SDEngine.Editor.AudioMixer.AudioMixerEffectList"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SDEngine.Editor.Core.AudioMixer;assembly=Editor.Core"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:AudioMixerGroupViewModel}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+    <!-- グループ 1 つの加工の並び。上から、掛ける順。色は指定せず、テーマの既定の見た目を使う。 -->
+    <StackPanel>
+        <ItemsControl ItemsSource="{Binding Effects}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="0,6,0,0">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="-" MinWidth="20" Click="OnRemove" ToolTip="Remove Effect"
+                                    IsEnabled="{Binding CanRemove}" AutomationProperties.Name="Remove Effect"
+                                    AutomationProperties.AutomationId="{Binding FileId, StringFormat='AudioMixer.Effect.{0}.Remove'}" />
+                            <Button DockPanel.Dock="Right" Content="v" MinWidth="20" Click="OnMoveDown" ToolTip="Move Down"
+                                    IsEnabled="{Binding CanMoveDown}" AutomationProperties.Name="Move Down"
+                                    AutomationProperties.AutomationId="{Binding FileId, StringFormat='AudioMixer.Effect.{0}.Down'}" />
+                            <Button DockPanel.Dock="Right" Content="^" MinWidth="20" Click="OnMoveUp" ToolTip="Move Up"
+                                    IsEnabled="{Binding CanMoveUp}" AutomationProperties.Name="Move Up"
+                                    AutomationProperties.AutomationId="{Binding FileId, StringFormat='AudioMixer.Effect.{0}.Up'}" />
+                            <!-- 音量を掛ける位置と、知らない加工は、掛けないので出さない。 -->
+                            <ToggleButton DockPanel.Dock="Right" Content="B" MinWidth="20" IsChecked="{Binding IsBypassed}" ToolTip="Bypass"
+                                          Visibility="{Binding CanBypass, Converter={StaticResource BoolToVisibility}}"
+                                          AutomationProperties.Name="Bypass Effect"
+                                          AutomationProperties.AutomationId="{Binding FileId, StringFormat='AudioMixer.Effect.{0}.Bypass'}" />
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Parameters}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,1">
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" Width="72" TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                        <Button DockPanel.Dock="Right" Content="E" MinWidth="20" Click="OnExpose" ToolTip="Expose"
+                                                IsEnabled="{Binding CanExpose}" AutomationProperties.Name="Expose Parameter">
+                                            <AutomationProperties.AutomationId>
+                                                <MultiBinding StringFormat="AudioMixer.Effect.{0}.{1}.Expose">
+                                                    <Binding Path="EffectId" /><Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.AutomationId>
+                                        </Button>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Unit}" Width="20" Margin="2,0" VerticalAlignment="Center" />
+                                        <!-- 鍵の無い項目は、値を書く先が無いので変えられない。 -->
+                                        <TextBox Text="{Binding Value, Mode=OneWay}" IsEnabled="{Binding CanEdit}"
+                                                 LostFocus="OnBoxLostFocus" KeyDown="OnBoxKey" TextChanged="OnBoxTextChanged"
+                                                 AutomationProperties.Name="{Binding Name}">
+                                            <AutomationProperties.AutomationId>
+                                                <MultiBinding StringFormat="AudioMixer.Effect.{0}.{1}">
+                                                    <Binding Path="EffectId" /><Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.AutomationId>
+                                        </TextBox>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Content="Add Effect" Margin="0,6,0,0" Click="OnAddEffect"
+                AutomationProperties.AutomationId="{Binding FileId, StringFormat='AudioMixer.Group.{0}.AddEffect'}" />
+    </StackPanel>
+</UserControl>
