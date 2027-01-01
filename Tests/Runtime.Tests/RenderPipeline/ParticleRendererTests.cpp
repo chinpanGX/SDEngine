@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <span>
 #include <string>
 #include <string_view>
@@ -14,6 +15,10 @@
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ParticleMaterialTestFixture.h"
 #include "RenderPipeline/Particles/ParticleDraw.h"
+#include "Runtime/ParticleExtract.h"
+#include "Scene/ParticleSceneTestHelpers.h"
+#include "Scene/Particles/ParticleControl.h"
+#include "Scene/Particles/ParticleSystemRenderer.h"
 
 namespace
 {
@@ -233,6 +238,29 @@ namespace
             }
         }
         return count;
+    }
+
+    // スクリプトが書いた粒を 1 フレーム進め、寿命が 0 の粒を足して、描く一覧にする。
+    // 進めるのは、速度が有限でない粒の位置を、有限でない値にするため。
+    RenderScene ExtractWritten(std::vector<Scene::Particle> particles, Scene::ParticleSortMode sort_mode)
+    {
+        Tests::ParticleFixture fixture;
+        Scene::ParticleSystem system = Tests::MakeSystem();
+        system.rate_over_time = Tests::MakeConstant(0.0f);
+        Scene::Entity entity = fixture.Add(1, system);
+        entity.Add(Scene::ParticleSystemRenderer{.material = MaterialFileRef(SOLID_GUID), .sort_mode = sort_mode});
+        Scene::ParticleControl control(fixture.scene, entity);
+        control.SetParticles(particles);
+        fixture.Run();
+        particles.resize(control.GetParticleCount());
+        REQUIRE(control.GetParticles(particles) == particles.size());
+        Scene::Particle ending = Tests::MakeValidParticle();
+        ending.lifetime = 0.0f;
+        particles.push_back(ending);
+        control.SetParticles(particles);
+        RenderScene scene = MakeScene();
+        ExtractParticles(fixture.scene, scene);
+        return scene;
     }
 }
 
@@ -616,5 +644,40 @@ TEST_CASE("ParticleRenderer: a tiny cell keeps its color")
         const FloatImage image = DrawSheet(fixture, center, 0.5f * PIXEL, item.columns, 2, item.sheet_frame);
         CHECK(image.At(200, 199, item.channel) > 0.5f);
         CHECK(CountPurePixels(image, background, item.channel) == 1);
+    }
+}
+
+TEST_CASE("ParticleRenderer: invalid particles from a script")
+{
+    Scene::Particle origin = Tests::MakeValidParticle();
+    origin.position = {0.0f, 0.0f, 0.0f};
+    origin.start_size = 2.0f;
+    std::vector<Scene::Particle> invalid = {origin};
+    for (const Tests::InvalidParticleCase& item : Tests::MakeInvalidParticleCases())
+    {
+        invalid.push_back(item.particle);
+    }
+    // 有限でない粒を入れた側で、描かれる粒だけ。
+    Scene::Particle endless = Tests::MakeValidParticle();
+    endless.lifetime = std::numeric_limits<float>::infinity();
+    Scene::Particle ageless = endless;
+    ageless.age = std::numeric_limits<float>::quiet_NaN();
+    const std::vector<Scene::Particle> finite = {origin, endless, ageless};
+
+    DeferredFixture fixture(400, 400);
+    for (const Scene::ParticleSortMode sort_mode :
+         {Scene::ParticleSortMode::None, Scene::ParticleSortMode::ByDistance, Scene::ParticleSortMode::OldestInFront,
+          Scene::ParticleSortMode::YoungestInFront})
+    {
+        CAPTURE(static_cast<int>(sort_mode));
+        RenderScene invalid_scene = ExtractWritten(invalid, sort_mode);
+        RenderScene finite_scene = ExtractWritten(finite, sort_mode);
+        REQUIRE(invalid_scene.particles.size() == 4);
+        REQUIRE(finite_scene.particles.size() == 4);
+        const DeferredFrame invalid_frame = fixture.Render(invalid_scene);
+        const DeferredFrame finite_frame = fixture.Render(finite_scene);
+        CHECK(finite_frame.scene_color.At(200, 200, 0) > 0.5f);
+        CHECK(invalid_frame.scene_color.values == finite_frame.scene_color.values);
+        CHECK(fixture.GetDebugMessageCount() == 0);
     }
 }

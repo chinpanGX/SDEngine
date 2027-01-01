@@ -30,7 +30,7 @@ namespace SDEngine::Scene
             if (system.velocity_over_lifetime_enabled || system.force_over_lifetime_enabled ||
                 system.limit_velocity_over_lifetime_enabled || system.noise_enabled)
             {
-                const float progress = std::max(particle.age - seconds, 0.0f) / particle.lifetime;
+                const float progress = GetParticleProgress(std::max(particle.age - seconds, 0.0f), particle.lifetime);
                 const Vector3 force = GetForceOverLifetime(system, step, particle, progress);
                 const Vector3 velocity = GetVelocityOverLifetime(system, step, particle, progress);
                 const Vector3 noise = GetNoiseVelocity(system, system_seed, particle, progress);
@@ -46,10 +46,11 @@ namespace SDEngine::Scene
             particle.position.z += total.z * seconds;
             if (system.rotation_over_lifetime_enabled)
             {
-                particle.rotation += EvaluateParticleCurve(
-                                         system.rotation_over_lifetime, particle.age / particle.lifetime, particle.seed,
-                                         ParticleRandomItem::RotationOverLifetime, PARTICLE_ROTATION_OVER_LIFETIME) *
-                                     seconds;
+                particle.rotation +=
+                    EvaluateParticleCurve(system.rotation_over_lifetime,
+                                          GetParticleProgress(particle.age, particle.lifetime), particle.seed,
+                                          ParticleRandomItem::RotationOverLifetime, PARTICLE_ROTATION_OVER_LIFETIME) *
+                    seconds;
             }
         }
 
@@ -242,6 +243,39 @@ namespace SDEngine::Scene
         this->particles.clear();
     }
 
+    void ParticleSimulation::SetParticles(std::span<const Particle> values)
+    {
+        // 容量は残す。毎フレーム呼ばれても、確保し直さないため。
+        this->particles.clear();
+        for (Particle particle : values)
+        {
+            // 負の無限大も、ここで 0 になる。
+            if (particle.age < 0.0f)
+            {
+                particle.age = 0.0f;
+            }
+            if (particle.lifetime == 0.0f)
+            {
+                // 次の更新で消える。それまでは描く。
+                particle.age = 0.0f;
+            }
+            else if (particle.lifetime == std::numeric_limits<float>::infinity())
+            {
+                // 消えない粒。年齢が決まらないと描けないので、0 から数え直す。
+                if (!std::isfinite(particle.age))
+                {
+                    particle.age = 0.0f;
+                }
+            }
+            else if (particle.age >= particle.lifetime)
+            {
+                // NaN との比べは偽になるので、age か lifetime が NaN の粒は残る。
+                continue;
+            }
+            this->particles.push_back(particle);
+        }
+    }
+
     bool ParticleSimulation::IsEmitting() const noexcept
     {
         return this->emission.IsEmitting();
@@ -286,15 +320,21 @@ namespace SDEngine::Scene
         return static_cast<float>(cycles * duration);
     }
 
+    float GetParticleProgress(float age, float lifetime) noexcept
+    {
+        const float progress = age / lifetime;
+        return std::isfinite(progress) ? progress : 0.0f;
+    }
+
     float GetParticleSize(const ParticleSystem& system, const Particle& particle)
     {
         if (!system.size_over_lifetime_enabled)
         {
             return particle.start_size;
         }
-        return particle.start_size * EvaluateParticleCurve(system.size_over_lifetime, particle.age / particle.lifetime,
-                                                           particle.seed, ParticleRandomItem::SizeOverLifetime,
-                                                           PARTICLE_SIZE_OVER_LIFETIME);
+        return particle.start_size *
+               EvaluateParticleCurve(system.size_over_lifetime, GetParticleProgress(particle.age, particle.lifetime),
+                                     particle.seed, ParticleRandomItem::SizeOverLifetime, PARTICLE_SIZE_OVER_LIFETIME);
     }
 
     Color GetParticleColor(const ParticleSystem& system, const Particle& particle)
@@ -304,7 +344,7 @@ namespace SDEngine::Scene
             return particle.start_color;
         }
         const Color color =
-            EvaluateMinMaxGradient(system.color_over_lifetime, particle.age / particle.lifetime,
+            EvaluateMinMaxGradient(system.color_over_lifetime, GetParticleProgress(particle.age, particle.lifetime),
                                    GetParticleRatio(particle.seed, ParticleRandomItem::ColorOverLifetime));
         return {MultiplyInSrgb(particle.start_color.r, color.r), MultiplyInSrgb(particle.start_color.g, color.g),
                 MultiplyInSrgb(particle.start_color.b, color.b), particle.start_color.a * color.a};
@@ -319,9 +359,9 @@ namespace SDEngine::Scene
         // double で計算する。回数が大きいと、コマの番号が int32_t に収まらないため。
         const double count = static_cast<double>(LimitTextureSheetTiles(system.texture_sheet_tiles_x)) *
                              static_cast<double>(LimitTextureSheetTiles(system.texture_sheet_tiles_y));
-        const double curve =
-            EvaluateParticleCurve(system.texture_sheet_frame_over_time, particle.age / particle.lifetime, particle.seed,
-                                  ParticleRandomItem::TextureSheetFrame, PARTICLE_TEXTURE_SHEET_FRAME_OVER_TIME);
+        const double curve = EvaluateParticleCurve(
+            system.texture_sheet_frame_over_time, GetParticleProgress(particle.age, particle.lifetime), particle.seed,
+            ParticleRandomItem::TextureSheetFrame, PARTICLE_TEXTURE_SHEET_FRAME_OVER_TIME);
         // 始めのコマは、粒が出たときの値で決まる。
         const double start =
             EvaluateParticleCurve(system.texture_sheet_start_frame, 0.0f, particle.seed,

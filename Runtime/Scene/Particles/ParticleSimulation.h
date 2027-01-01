@@ -20,6 +20,7 @@ namespace SDEngine::Scene
         float rotation = 0.0f;
         Color start_color;
         // over lifetime の割合を、項目ごとに引くための種。
+        // 自分で作った粒では、粒ごとに違う値を入れる。同じ値だと、寿命での乱数がそろう。
         uint32_t seed = 0;
     };
 
@@ -63,6 +64,10 @@ namespace SDEngine::Scene
         // 止めた時刻の続きから、また出し始める。Looping がオフで出し終わっていれば、何もしない。
         void ResumeEmitting();
         void Clear();
+        // 粒を、渡したものに全部置き換える。並びは渡した順。Max Particles を超えても全部入る。
+        // age が負なら 0 にする。age が lifetime 以上の粒は入れない。ただし、lifetime が 0 の粒は age を 0 にして入れる。
+        // 有限でない値の粒も入る。values は、この配列を指さないこと。
+        void SetParticles(std::span<const Particle> values);
         [[nodiscard]] bool IsEmitting() const noexcept;
         // 古い順。
         [[nodiscard]] std::span<const Particle> GetParticles() const noexcept;
@@ -81,6 +86,9 @@ namespace SDEngine::Scene
 
     // Prewarm で進める秒数。Prewarm がオフでも、オンのときの長さを返す。
     [[nodiscard]] float GetPrewarmSeconds(const ParticleSystem& system);
+
+    // 寿命の進み。割った値が有限でなければ 0。寿命が 0、無限大、NaN の粒でも、曲線に有限の値を渡すため。
+    [[nodiscard]] float GetParticleProgress(float age, float lifetime) noexcept;
 
     // 寿命の進みで決まる、今の大きさと色（リニア）。描く側と、粒の一覧を読む側が使う。
     [[nodiscard]] float GetParticleSize(const ParticleSystem& system, const Particle& particle);

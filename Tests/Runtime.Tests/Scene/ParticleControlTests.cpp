@@ -33,6 +33,7 @@ namespace
     using SDEngine::Tests::IsActive;
     using SDEngine::Tests::MakeBurst;
     using SDEngine::Tests::MakeConstant;
+    using SDEngine::Tests::ParticleCategoryWarningCounter;
     using SDEngine::Tests::ParticleFixture;
     using SDEngine::Tests::SetActive;
     using SDEngine::Tests::TestGuid;
@@ -139,33 +140,6 @@ namespace
         Entity parent;
         Entity middle;
         Entity grandchild;
-    };
-
-    class ParticleWarningCounter
-    {
-      public:
-        ParticleWarningCounter()
-        {
-            this->handle = SDEngine::AddLogSink([this](const SDEngine::LogEntry& entry) {
-                if (entry.category == "Particles" && entry.level == SDEngine::LogLevel::Warning)
-                {
-                    ++this->count;
-                }
-            });
-        }
-
-        ~ParticleWarningCounter()
-        {
-            SDEngine::RemoveLogSink(this->handle);
-        }
-
-        ParticleWarningCounter(const ParticleWarningCounter&) = delete;
-        ParticleWarningCounter& operator=(const ParticleWarningCounter&) = delete;
-
-        int count = 0;
-
-      private:
-        SDEngine::LogSinkHandle handle{};
     };
 
     void CheckState(const ParticleControl& control, bool is_playing, bool is_emitting, bool is_alive, uint32_t count)
@@ -588,7 +562,7 @@ TEST_CASE("ParticleControl: children")
 
 TEST_CASE("ParticleControl: a disabled child is skipped without a warning")
 {
-    const ParticleWarningCounter warnings;
+    const ParticleCategoryWarningCounter warnings;
     FamilyFixture fixture(MakeSystem());
     SetActive(fixture.grandchild, false);
     fixture.Parent().Play();
@@ -769,7 +743,7 @@ TEST_CASE("ParticleControl: invalid targets warn once")
     ParticleSystem system = MakeSystem();
     system.enabled = false;
     const Entity disabled = fixture.Add(3, system);
-    const ParticleWarningCounter warnings;
+    const ParticleCategoryWarningCounter warnings;
     for (int i = 0; i < 100; ++i)
     {
         for (const Entity entity : {destroyed, plain, disabled})

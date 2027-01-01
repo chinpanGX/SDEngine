@@ -1,5 +1,6 @@
 #include "Runtime/ParticleExtract.h"
 
+#include <cmath>
 #include <cstdint>
 
 #include "Scene/Hierarchy.h"
@@ -26,6 +27,16 @@ namespace SDEngine
                       static_cast<int32_t>(Scene::ParticleSortMode::OldestInFront));
         static_assert(static_cast<int32_t>(RenderPipeline::ParticleSortMode::YoungestInFront) ==
                       static_cast<int32_t>(Scene::ParticleSortMode::YoungestInFront));
+
+        // スクリプトは、有限でない値の粒を書ける。GPU に渡すと、四角が画面の全部に広がることがある。
+        [[nodiscard]] bool IsDrawable(const RenderPipeline::ParticleDrawData& data, float lifetime) noexcept
+        {
+            return std::isfinite(data.position.x) && std::isfinite(data.position.y) &&
+                   std::isfinite(data.position.z) && std::isfinite(data.width) && std::isfinite(data.height) &&
+                   std::isfinite(data.color.r) && std::isfinite(data.color.g) && std::isfinite(data.color.b) &&
+                   std::isfinite(data.color.a) && std::isfinite(data.rotation) && std::isfinite(data.age) &&
+                   !std::isnan(lifetime);
+        }
     }
 
     void ExtractParticles(Scene::Scene& scene, RenderPipeline::RenderScene& out)
@@ -67,7 +78,6 @@ namespace SDEngine
             const bool is_local = system.simulation_space == Scene::ParticleSimulationSpace::Local;
             RenderPipeline::ParticleBatch batch;
             batch.first_particle = static_cast<uint32_t>(out.particles.size());
-            batch.particle_count = static_cast<uint32_t>(particles.size());
             batch.material = renderer.material;
             batch.sort_mode = static_cast<RenderPipeline::ParticleSortMode>(renderer.sort_mode);
             batch.min_screen_size = renderer.min_particle_size;
@@ -99,9 +109,17 @@ namespace SDEngine
                 data.rotation = particle.rotation * RADIANS_PER_DEGREE;
                 data.age = particle.age;
                 data.frame = static_cast<float>(Scene::GetParticleFrame(system, particle));
-                out.particles.push_back(data);
+                // 世界の値に直したあとで見る。拡大や行列を掛けて、有限でなくなることがあるため。
+                if (IsDrawable(data, particle.lifetime))
+                {
+                    out.particles.push_back(data);
+                }
             }
-            out.particle_batches.push_back(batch);
+            batch.particle_count = static_cast<uint32_t>(out.particles.size()) - batch.first_particle;
+            if (batch.particle_count > 0)
+            {
+                out.particle_batches.push_back(batch);
+            }
         }
     }
 }

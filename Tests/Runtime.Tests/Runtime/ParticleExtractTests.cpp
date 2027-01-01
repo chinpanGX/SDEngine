@@ -1,4 +1,5 @@
 #include <cmath>
+#include <limits>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -7,6 +8,7 @@
 #include "RenderPipeline/RenderScene.h"
 #include "Runtime/ParticleExtract.h"
 #include "Scene/ParticleSceneTestHelpers.h"
+#include "Scene/Particles/ParticleControl.h"
 #include "Scene/Particles/ParticleSystemRenderer.h"
 
 namespace
@@ -221,5 +223,75 @@ TEST_CASE("ParticleExtract: invalid texture sheet tiles")
         CHECK(out.particle_batches[0].sheet_rows == item.rows);
         CHECK(entity.Read<Scene::ParticleSystem>().texture_sheet_tiles_x == item.tiles_x);
         CHECK(entity.Read<Scene::ParticleSystem>().texture_sheet_tiles_y == item.tiles_y);
+    }
+}
+
+TEST_CASE("ParticleExtract: invalid particles are not drawn")
+{
+    for (const bool is_local : {true, false})
+    {
+        CAPTURE(is_local);
+        ParticleFixture fixture;
+        Scene::ParticleSystem system = Tests::MakeSystem();
+        system.rate_over_time = MakeConstant(0.0f);
+        system.simulation_space =
+            is_local ? Scene::ParticleSimulationSpace::Local : Scene::ParticleSimulationSpace::World;
+        Scene::Entity first = fixture.Add(1, system);
+        first.Add(MakeRenderer());
+        Scene::Entity second = fixture.Add(2, system);
+        second.Add(MakeRenderer());
+
+        std::vector<Scene::Particle> particles = {Tests::MakeValidParticle()};
+        for (const Tests::InvalidParticleCase& item : Tests::MakeInvalidParticleCases())
+        {
+            if (!item.is_drawn)
+            {
+                particles.push_back(item.particle);
+            }
+        }
+        Scene::Particle endless = Tests::MakeValidParticle();
+        endless.lifetime = std::numeric_limits<float>::infinity();
+        particles.push_back(endless);
+        Scene::ParticleControl control(fixture.scene, first);
+        control.SetParticles(particles);
+        Scene::Particle lost = Tests::MakeValidParticle();
+        lost.position.x = std::numeric_limits<float>::quiet_NaN();
+        Scene::ParticleControl(fixture.scene, second).SetParticles({&lost, 1});
+
+        // 速度が有限でない粒の位置を、有限でない値にする。
+        fixture.Run();
+        particles.resize(control.GetParticleCount());
+        REQUIRE(control.GetParticles(particles) == particles.size());
+        // 寿命が 0 の粒は、次の更新で消えるので、進めたあとに足す。
+        Scene::Particle ending = Tests::MakeValidParticle();
+        ending.lifetime = 0.0f;
+        particles.push_back(ending);
+        control.SetParticles(particles);
+        const size_t row_count = fixture.Count(first);
+        REQUIRE(row_count == particles.size());
+
+        RenderPipeline::RenderScene out;
+        ExtractParticles(fixture.scene, out);
+        REQUIRE(out.particles.size() == 3);
+        for (const RenderPipeline::ParticleDrawData& particle : out.particles)
+        {
+            CHECK(std::isfinite(particle.position.x));
+            CHECK(std::isfinite(particle.position.y));
+            CHECK(std::isfinite(particle.position.z));
+            CHECK(std::isfinite(particle.width));
+            CHECK(std::isfinite(particle.height));
+            CHECK(std::isfinite(particle.color.r));
+            CHECK(std::isfinite(particle.color.g));
+            CHECK(std::isfinite(particle.color.b));
+            CHECK(std::isfinite(particle.color.a));
+            CHECK(std::isfinite(particle.rotation));
+            CHECK(std::isfinite(particle.age));
+            CHECK(std::isfinite(particle.frame));
+        }
+        REQUIRE(out.particle_batches.size() == 1);
+        CHECK(out.particle_batches[0].first_particle == 0);
+        CHECK(out.particle_batches[0].particle_count == 3);
+        CHECK(fixture.Count(first) == row_count);
+        CHECK(fixture.Count(second) == 1);
     }
 }
