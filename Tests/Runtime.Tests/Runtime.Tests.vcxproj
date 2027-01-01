@@ -438,6 +438,7 @@
     <ClCompile Include="Scene\HierarchyTests.cpp" />
     <ClCompile Include="Scene\TransformSystemTests.cpp" />
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />
+    <ClCompile Include="Scene\SceneLoadAsyncTests.cpp" />
     <ClCompile Include="Scene\SceneManagerTests.cpp" />
     <ClCompile Include="Scene\StartSceneContentsTests.cpp" />
     <ClCompile Include="Scene\DontDestroyOnLoadTests.cpp" />
@@ -616,6 +617,12 @@
     <ClCompile Include="..\..\Runtime\Runtime\ModelLibrary.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\SceneAssetLoader.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\UnusedAssetRelease.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <!-- デモのシーンで Animator がポーズを書くことを確かめるため、Runtime.exe のクリップの表も同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\AnimationLibrary.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
@@ -664,6 +671,8 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Runtime\VolumeProfileFilesTests.cpp" />
+    <ClCompile Include="Runtime\SceneAssetLoaderTests.cpp" />
+    <ClCompile Include="Runtime\UnusedAssetReleaseTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\VolumeProfileFiles.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>

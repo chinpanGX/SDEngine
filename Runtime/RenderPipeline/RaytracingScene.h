@@ -78,6 +78,16 @@ namespace SDEngine::RenderPipeline
         {
             return this->blases.size();
         }
+        // スキニングしない BLAS を構築した回数。
+        [[nodiscard]] uint64_t GetStaticBlasBuildCount() const noexcept
+        {
+            return this->static_blas_build_count;
+        }
+        // 作り直しで外し、まだ残している BLAS の数。
+        [[nodiscard]] size_t GetRetiredBlasCount() const noexcept
+        {
+            return this->retired_blases.size();
+        }
 
         // --- スキニングしたメッシュの BLAS（FR-GI-06）---
         // スキンのあるメッシュ項目（RenderMeshItem::bone_count > 0）ごとに、変形後の頂点バッファ（SkinningPass）から
@@ -121,6 +131,8 @@ namespace SDEngine::RenderPipeline
             RenderHardwareInterface::DescriptorIndex vertex_srv = 0;
             RenderHardwareInterface::Buffer* indices = nullptr;
             uint32_t index_count = 0;
+            // 元のプリミティブの GpuPrimitive::upload_id。
+            uint64_t upload_id = 0;
         };
         // スキンのあるメッシュ項目の BLAS。model と mesh は、項目の番号が別のメッシュを指すようになったかの照合用。
         struct SkinnedBlas
@@ -144,7 +156,8 @@ namespace SDEngine::RenderPipeline
         // scene.meshes の番号を鍵にする。keep_frames 回の更新のあいだ TLAS に入らなかったものは捨てる。
         std::unordered_map<uint32_t, SkinnedBlas> skinned_blases;
         // 作り直しで外した古い BLAS（外したときの update_count と組にする）。飛行中のフレームが使い終えるまで残す。
-        std::vector<std::pair<uint64_t, std::unique_ptr<RenderHardwareInterface::BottomLevelAS>>> retired_skinned;
+        // スキニングした BLAS も、しない BLAS も入る。
+        std::vector<std::pair<uint64_t, std::unique_ptr<RenderHardwareInterface::BottomLevelAS>>> retired_blases;
         // ProcessSkinnedBlas が使い回す（毎フレーム確保しない）。
         std::vector<SkinnedGeometry> skinned_scratch;
 
@@ -153,16 +166,19 @@ namespace SDEngine::RenderPipeline
         // slot ごとのインスタンスの表（Upload ヒープ）。
         std::vector<std::unique_ptr<RenderHardwareInterface::Buffer>> tables;
         // プリミティブのインデックスバッファを鍵にする。モデルを解放してアドレスが再利用されても古い BLAS を使わない
-        // ように、頂点バッファと数も覚えて照合する。keep_frames 回の更新のあいだ使われなかったものは捨てる。
+        // ように、頂点バッファ、数、載せた番号も覚えて照合する。頂点バッファのアドレスまで同じになることがあるので、
+        // 載せた番号が要る。keep_frames 回の更新のあいだ使われなかったものは捨てる。
         struct BlasEntry
         {
             std::unique_ptr<RenderHardwareInterface::BottomLevelAS> blas;
             const RenderHardwareInterface::Buffer* vertices = nullptr;
             uint32_t index_count = 0;
+            uint64_t upload_id = 0;
             uint64_t last_used = 0;
         };
         std::unordered_map<const RenderHardwareInterface::Buffer*, BlasEntry> blases;
         uint64_t update_count = 0;
+        uint64_t static_blas_build_count = 0;
         uint32_t keep_frames = 0;
         bool overflow_warned = false;
         // 毎フレーム使い回す（確保しない）。

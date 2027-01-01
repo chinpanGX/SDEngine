@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -394,6 +395,10 @@ namespace SDEngine::Tests
         {
             namespace Rhi = RenderHardwareInterface;
             REQUIRE(this->frames->BeginFrame().has_value());
+            if (this->on_frame_begin)
+            {
+                this->on_frame_begin();
+            }
             if (this->ui != nullptr)
             {
                 // 字がそろうまで待つ（読み戻す絵に、字の欠けを残さないため）。
@@ -402,7 +407,6 @@ namespace SDEngine::Tests
             Rhi::CommandList& commands = this->PrepareFrame(scene);
             // 作ったままの描画先は、使う前にクリアで中身を決める（D3D12 の約束。Debug Layer のエラーになる）。
             commands.ClearRenderTarget(*this->output, {0.0f, 0.0f, 0.0f, 1.0f});
-            const RenderPipeline::GpuModel* model_pointer = &*this->builtin_model;
             this->graph.Reset();
             const RenderGraph::TextureHandle output_handle =
                 this->graph.ImportTexture("Output", {.width = this->width,
@@ -421,9 +425,8 @@ namespace SDEngine::Tests
             view.particle_materials = this->use_particle_materials ? this->particle_materials.get() : nullptr;
             view.ui = this->ui;
             view.draw_world_ui = this->ui != nullptr;
-            this->renderer->Render(this->graph, scene, view,
-                                   std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials,
-                                   output_handle, this->volume_stack, this->view_state);
+            this->renderer->Render(this->graph, scene, view, this->GetDrawnModels(), *this->materials, output_handle,
+                                   this->volume_stack, this->view_state);
             const RenderGraph::TextureHandle scene_color = this->renderer->GetSceneColor();
             const RenderGraph::TextureHandle motion = this->renderer->GetGBufferTargets().motion_vectors;
             const RenderGraph::TextureHandle debug_view_handle = this->renderer->GetDebugView();
@@ -780,11 +783,7 @@ namespace SDEngine::Tests
             }
             this->pending_toon_materials.clear();
             Rhi::CommandList& commands = this->frames->GetCommandList();
-            const RenderPipeline::GpuModel* model_pointer = &*this->builtin_model;
-            REQUIRE(this->renderer
-                        ->CaptureReflectionProbes(commands, scene,
-                                                  std::span<const RenderPipeline::GpuModel>(model_pointer, 1),
-                                                  *this->materials)
+            REQUIRE(this->renderer->CaptureReflectionProbes(commands, scene, this->GetDrawnModels(), *this->materials)
                         .has_value());
             return commands;
         }
@@ -869,6 +868,51 @@ namespace SDEngine::Tests
         std::unique_ptr<RenderPipeline::MaterialCache> materials;
 
       public:
+        // 裏で読む入口を、この土台の表につなぐための口。
+        [[nodiscard]] RenderPipeline::TextureUploader& GetTextureUploader() noexcept
+        {
+            return *this->textures;
+        }
+        [[nodiscard]] RenderPipeline::ModelUploader& GetModelUploader() noexcept
+        {
+            return *this->models;
+        }
+        [[nodiscard]] RenderPipeline::MaterialCache& GetMaterialCache() noexcept
+        {
+            return *this->materials;
+        }
+        // GPU のメモリと、記述子の数を測るための口。
+        [[nodiscard]] RenderHardwareInterface::Device& GetDevice() noexcept
+        {
+            return *this->device;
+        }
+        [[nodiscard]] RenderHardwareInterface::DescriptorHeap& GetHeap() noexcept
+        {
+            return *this->heap;
+        }
+        // GPU が終わるのを待って、解放の列を空にする（描かない。測る前に呼ぶ）。
+        void CollectAll()
+        {
+            REQUIRE(this->frames->WaitIdle().has_value());
+            REQUIRE(this->frames->BeginFrame().has_value());
+            this->textures->Collect();
+            this->models->Collect();
+            // 組み直しで外れた中間の描画先。Render は終わりに GPU を待つので、ここで捨ててよい。
+            this->pool->Collect(this->frames->GetCompletedFenceValue());
+            REQUIRE(this->frames->EndFrame().has_value());
+            REQUIRE(this->frames->WaitIdle().has_value());
+        }
+        // Render が、フレームを始めた直後に呼ぶ（転送を、描画の記録と同じフレームに入れるため）。
+        std::function<void()> on_frame_begin;
+        // 置くと、Render（最初のビュー）は内蔵のモデルの代わりに、これが返すモデルを描く。RenderScene の model の
+        // 番号は、返した列の番号。on_frame_begin のあとに呼ぶ。
+        std::function<std::span<const RenderPipeline::GpuModel>()> model_source;
+        [[nodiscard]] std::span<const RenderPipeline::GpuModel> GetDrawnModels() const
+        {
+            return this->model_source ? this->model_source()
+                                      : std::span<const RenderPipeline::GpuModel>(&*this->builtin_model, 1);
+        }
+
         // 粒の材質。materials と registry を使うので、そのあとに宣言して先に壊す。
         std::unique_ptr<RenderPipeline::ParticleMaterialCache> particle_materials;
         // false なら、メインのビューの RenderView::particle_materials を nullptr にする。

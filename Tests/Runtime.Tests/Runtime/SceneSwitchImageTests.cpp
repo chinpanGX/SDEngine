@@ -1,11 +1,14 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -28,6 +31,7 @@
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Runtime/SceneAssetLoader.h"
 #include "Scene/Camera.h"
 #include "Scene/Light.h"
 #include "Scene/MeshFilter.h"
@@ -83,6 +87,12 @@ namespace
         float sun_degrees = 10.0f;
         // 1 フレームごとに太陽を下げる角度（度）。
         float sun_degrees_per_frame = 0.0f;
+        // 球の材質の GUID。空なら、SharedSetup で決まる材質。
+        std::string_view sphere_material;
+        // 球の代わりに置くモデルの GUID。空なら、内蔵の球。モデルは、自分の材質で描く。
+        std::string_view sphere_model;
+        // 真なら、球もモデルも置かない（モデルが絵に出ていることを、比べて確かめるため）。
+        bool hides_sphere = false;
     };
 
     struct Case
@@ -146,7 +156,24 @@ namespace
 
         add_mesh("Cube", {0.0f, -0.1f, 0.0f}, {6.0f, 0.2f, 6.0f}, white);
         add_mesh("Cube", {0.0f, 1.5f, 2.0f}, {6.0f, 3.0f, 0.2f}, white);
-        add_mesh("Sphere", {0.0f, 0.5f, 0.0f}, {1.0f, 1.0f, 1.0f}, shared.has_metal_sphere ? metal : white);
+        if (values.hides_sphere)
+        {
+        }
+        else if (values.sphere_model.empty())
+        {
+            add_mesh("Sphere", {0.0f, 0.5f, 0.0f}, {1.0f, 1.0f, 1.0f},
+                     !values.sphere_material.empty() ? MaterialOf(values.sphere_material)
+                     : shared.has_metal_sphere       ? metal
+                                                     : white);
+        }
+        else
+        {
+            constexpr int64_t MESH_FILE_ID = 4300000;
+            Scene::Entity model = *scene.CreateEntity(TestGuid(next_id++));
+            model.Add(Scene::Transform{.local_position = {0.0f, 0.5f, 0.0f}});
+            model.Add(Scene::MeshFilter{.mesh = {.guid = *Guid::Parse(values.sphere_model), .file_id = MESH_FILE_ID}});
+            model.Add(Scene::MeshRenderer{});
+        }
 
         Scene::Entity lamp = *scene.CreateEntity(TestGuid(605));
         lamp.Add(Scene::Transform{.local_position = {-1.5f, 2.0f, -1.0f}});
@@ -221,12 +248,18 @@ namespace
         Switched,
         // A を描き、履歴を捨てずに、B の 1 フレーム目（対照）。
         Control,
+        // A を描き、B を裏で読み、履歴を捨て、B の 1 フレーム目。
+        Async,
     };
 
     struct RunResult
     {
         DeferredFrame frame;
         uint64_t debug_messages = 0;
+        // 描画の材質の表が、メインスレッドでファイルを読んだ回数。
+        uint32_t material_reads = 0;
+        // モデルの表が、メインスレッドでファイルを読んだ回数。
+        uint32_t model_reads = 0;
     };
 
     // DXR 1.1 が要るのに無いときは、nullopt を返す。
@@ -235,7 +268,11 @@ namespace
         const SharedSetup& shared = test_case.shared;
         const std::filesystem::path root = Tests::FindRepositoryRoot();
         Asset::AssetRegistry registry;
-        registry.Scan(root, "Samples/Demo/Assets/VisualTests/Data/Material");
+        // モデルを置く回は、内蔵のモデルも ModelLibrary から描く。
+        const bool uses_model =
+            !test_case.a.sphere_model.empty() || !test_case.b.sphere_model.empty() || test_case.b.hides_sphere;
+        const std::array<std::string, 2> folders{"Samples/Demo/Assets/VisualTests/Data/Material", "Tests/Data/Toon"};
+        registry.Scan(root, std::span<const std::string>(folders).first(uses_model ? 2 : 1));
         ModelLibrary models(registry, root);
         RenderExtractContext& extract = GetRenderExtractContext();
         extract.models = &models;
@@ -260,11 +297,11 @@ namespace
                 extra_view = gpu.CreateViewRenderState();
                 gpu.view_state = extra_view.get();
             }
-            const auto render = [&gpu, &extract, &shared]() {
+            const auto render = [&gpu, &extract, &shared, uses_model]() {
                 // 抽出の結果は、次のフレームの抽出が使い回す。写しに、テスト用の環境だけを足す。
                 RenderPipeline::RenderScene scene = extract.scene;
                 REQUIRE(scene.camera.has_value());
-                REQUIRE(scene.meshes.size() == 3);
+                REQUIRE((uses_model || scene.meshes.size() == 3));
                 if (!shared.has_sky)
                 {
                     scene.uniform_environment = Float3{0.0f, 0.0f, 0.0f};
@@ -272,7 +309,25 @@ namespace
                 return gpu.Render(scene);
             };
 
+            // 裏で読む入口は、描画の表に渡す。転送は、描画と同じフレームに入れる。
+            SceneAssetLoader loader(registry, root, models, gpu.GetTextureUploader(), gpu.GetModelUploader());
+            loader.SetMaterials(&gpu.GetMaterialCache(), gpu.particle_materials.get());
+            gpu.on_frame_begin = [&loader, &models, &gpu, uses_model]() {
+                (void)loader.Update();
+                if (uses_model)
+                {
+                    REQUIRE(models.UploadPending(gpu.GetModelUploader()).has_value());
+                }
+            };
+            if (uses_model)
+            {
+                gpu.model_source = [&models]() { return models.GetGpuModels(); };
+            }
             SceneSwitchFixture fixture(true);
+            if (kind == RunKind::Async)
+            {
+                fixture.manager.SetAssetPreloader(&loader);
+            }
             fixture.AddScene("A", MakeYaml(shared, test_case.a));
             fixture.AddScene("B", MakeYaml(shared, test_case.b));
             if (kind == RunKind::Fresh)
@@ -284,7 +339,7 @@ namespace
                 fixture.Start("A");
                 uint32_t frame = 0;
                 constexpr size_t SIMULATION = static_cast<size_t>(FrameTiming::Simulation);
-                fixture.on_stage[SIMULATION] = [&frame, &test_case](Scene::SystemContext& context) {
+                fixture.on_stage[SIMULATION] = [&frame, &test_case, kind](Scene::SystemContext& context) {
                     if (frame >= FRAMES_BEFORE_SWITCH)
                     {
                         return;
@@ -296,7 +351,14 @@ namespace
                     }
                     if (++frame == FRAMES_BEFORE_SWITCH)
                     {
-                        context.scene_manager->LoadScene("B");
+                        if (kind == RunKind::Async)
+                        {
+                            (void)context.scene_manager->LoadSceneAsync("B");
+                        }
+                        else
+                        {
+                            context.scene_manager->LoadScene("B");
+                        }
                     }
                 };
                 for (uint32_t index = 0; index < FRAMES_BEFORE_SWITCH; ++index)
@@ -304,17 +366,44 @@ namespace
                     fixture.RunFrame();
                     (void)render();
                 }
-                if (kind == RunKind::Switched)
+                if (kind == RunKind::Async)
+                {
+                    // 読み終わるまで A を描き続ける。固定の時間は待たない。
+                    constexpr uint32_t FRAME_LIMIT = 200000;
+                    for (uint32_t index = 0; index < FRAME_LIMIT; ++index)
+                    {
+                        fixture.RunFrame();
+                        if (fixture.manager.GetActiveScene().name == "B")
+                        {
+                            break;
+                        }
+                        (void)render();
+                        std::this_thread::yield();
+                    }
+                }
+                if (kind != RunKind::Control)
                 {
                     gpu.DiscardHistory();
                 }
             }
-            fixture.RunFrame();
+            if (kind != RunKind::Async)
+            {
+                fixture.RunFrame();
+            }
             REQUIRE(fixture.manager.GetActiveScene().name == "B");
             result.emplace();
             result->frame = render();
             result->debug_messages = gpu.GetDebugMessageCount();
+            result->material_reads = gpu.GetMaterialCache().GetFileReadCount();
+            result->model_reads = models.GetFileReadCount();
             gpu.view_state = nullptr;
+            gpu.on_frame_begin = {};
+            gpu.model_source = {};
+            if (uses_model)
+            {
+                models.ReleaseAll(gpu.GetModelUploader());
+            }
+            fixture.manager.SetAssetPreloader(nullptr);
         }
         extract.models = nullptr;
         extract.scene = {};
@@ -555,6 +644,44 @@ TEST_CASE("scene switch: the first image matches a fresh start")
         test_case.a.sun_degrees_per_frame = 1.0f;
         CheckCase(test_case, true);
     }
+}
+
+TEST_CASE("scene asset loader: the image matches a plain LoadScene")
+{
+    // TAA なし、固定の露出。B だけが、画像を持つ材質か、MToon のモデルを使う。
+    Case test_case;
+    SUBCASE("a material with an image")
+    {
+        test_case.b.sphere_material = "7b02000000000000000000000000000e";
+    }
+    SUBCASE("a VRM model")
+    {
+        test_case.b.sphere_model = "5a1e7c0d3b6f4e2a8c9d1f0b2a3c4d5e";
+    }
+    const auto plain = RunCase(test_case, RunKind::Switched);
+    const auto loaded = RunCase(test_case, RunKind::Async);
+    REQUIRE(plain.has_value());
+    REQUIRE(loaded.has_value());
+    CHECK(MeanOf(plain->frame.scene_color) > 0.0);
+    const ImageDifference difference = Compare(loaded->frame.output, plain->frame.output);
+    CHECK(difference.max == 0.0);
+    // 裏で読んだ回は、B の材質と画像、モデルを、メインスレッドで読まない。
+    if (test_case.b.sphere_model.empty())
+    {
+        CHECK(loaded->material_reads < plain->material_reads);
+    }
+    else
+    {
+        CHECK(loaded->model_reads < plain->model_reads);
+        // モデルが絵に出ていること。
+        Case hidden_case;
+        hidden_case.b.hides_sphere = true;
+        const auto hidden = RunCase(hidden_case, RunKind::Switched);
+        REQUIRE(hidden.has_value());
+        CHECK(Compare(plain->frame.output, hidden->frame.output).max > 0.0);
+    }
+    CHECK(plain->debug_messages == 0);
+    CHECK(loaded->debug_messages == 0);
 }
 
 TEST_CASE("scene switch: the first skinned frame has no old vertices")

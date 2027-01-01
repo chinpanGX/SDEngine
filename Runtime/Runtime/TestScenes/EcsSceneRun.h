@@ -46,6 +46,8 @@
 #include "Runtime/PhysicsMeshLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Runtime/SceneAssetLoader.h"
+#include "Runtime/UnusedAssetRelease.h"
 #include "Runtime/UiContentLibrary.h"
 #include "Runtime/TestScenes.h"
 #include "Runtime/TestScenes/TestSceneCommon.h"
@@ -146,6 +148,9 @@ namespace SDEngine::TestScenes
         void ConnectSceneManager(const std::filesystem::path& root, std::string start_scene);
         // 前のシーンのエンティティに結びつく値を、切り替えたあとのシーンに合わせる。
         void ResetSwitchedState();
+        // 裏で読むシーンのアセットの転送を進める。frames の BeginFrame のあとで呼ぶ。
+        void UpdateScenePreload();
+        [[nodiscard]] Scene::SceneReadSources MakeReadSources(const std::filesystem::path& root) const;
         // --indirect-diffuse-frames で、線形の色を集めるフレームか。
         [[nodiscard]] bool KeepsLinearFrame(uint32_t frame) const;
 
@@ -205,6 +210,9 @@ namespace SDEngine::TestScenes
         std::unique_ptr<RenderPipeline::MaterialCache> material_cache;
         // 粒用の材質の表。画像を material_cache から引くので、すぐ後ろに宣言して、先に壊す。
         std::unique_ptr<RenderPipeline::ParticleMaterialCache> particle_materials;
+        UnusedAssetRelease unused_assets;
+        // 裏で読むシーンのアセット。2 つの材質の表を指すので、そのあとに宣言して、先に壊す。
+        std::optional<SceneAssetLoader> asset_loader;
         // エディタ用の表示の選択マスクと ID バッファを描く（Editor Overlay のときだけ）。
         std::unique_ptr<RenderPipeline::EditorMeshRenderer> renderer;
         std::unique_ptr<RenderPipeline::EditorOverlay> overlay;

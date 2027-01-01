@@ -1,12 +1,17 @@
 #include "pch.h"
 #include "Scene/SceneManager.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <concepts>
+#include <expected>
 #include <exception>
 #include <format>
 #include <fstream>
 #include <iterator>
 #include <new>
+#include <ranges>
 #include <utility>
 
 #include <nlohmann/json.hpp>
@@ -14,6 +19,9 @@
 #include "Asset/SceneGuidRemap.h"
 #include "Core/Log.h"
 #include "Core/Reflection/TypeRegistry.h"
+#include "Core/Result.h"
+#include "Core/Async.h"
+#include "Core/TaskVoid.h"
 #include "Core/TerminateHandler.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/Entity.h"
@@ -22,6 +30,9 @@
 #include "Scene/Physics/PhysicsScene.h"
 #include "Scene/RenderSettings.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneAssetPreloader.h"
+#include "Scene/SceneAssetReferences.h"
+#include "Scene/SceneLoadOperation.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SceneMembership.h"
 #include "Scene/SceneWriter.h"
@@ -32,6 +43,9 @@ namespace SDEngine::Scene
     namespace
     {
         constexpr std::string_view LOG_CATEGORY = "Scene";
+        // 文書を確かめ終えたときと、エンティティを作る前までの進み。
+        constexpr float DOCUMENT_PROGRESS = 0.1f;
+        constexpr float READY_PROGRESS = 0.9f;
 
         // std::filesystem::path を通さない。char の文字列を、Windows の既定のコードページで読んでしまうため。
         [[nodiscard]] std::string GetSceneName(std::string_view path)
@@ -128,6 +142,92 @@ namespace SDEngine::Scene
             return is_changed;
         }
 
+        // 読む元から文字列を引いて、解析する。どのスレッドからも呼べる。失敗の値は、ログに出す文。
+        // start_text が空でなければ、読む元の代わりに使う。
+        // ファイルを読む関数の境目。想定外の例外（ryml、nlohmann、標準ライブラリ、読む元の関数）は、ここで捕まえる。
+        [[nodiscard]] Result<Asset::SceneFileData, std::string> ReadSceneDocument(const SceneReadSources& sources,
+                                                                                  std::string_view path,
+                                                                                  const std::string* start_text)
+        {
+            try
+            {
+                const std::optional<std::string> file_text =
+                    start_text != nullptr || !sources.scenes ? std::optional<std::string>() : sources.scenes(path);
+                if (start_text == nullptr && !file_text.has_value())
+                {
+                    return std::unexpected(std::format("シーンのファイルを読めない: {}", path));
+                }
+                auto file = Asset::ParseSceneYaml(start_text != nullptr ? *start_text : *file_text, sources.prefabs,
+                                                  sources.scripts);
+                if (!file)
+                {
+                    return std::unexpected(std::format("シーンを読めない: {}（{} 行目）: {}", path, file.error().line,
+                                                       file.error().message));
+                }
+                return std::move(*file);
+            }
+            catch (const std::bad_alloc&)
+            {
+                throw;
+            }
+            catch (...)
+            {
+                return std::unexpected(std::format("シーンを読む途中で例外が起きた: {}: {}", path,
+                                                   DescribeException(std::current_exception())));
+            }
+        }
+
+        // 文字列の読み込みと解析を、ワーカーで行う。メインスレッドは、is_done を見てから結果を受け取る。
+        // load だけに触る。SceneManager には触らない。
+        template <typename Load> TaskVoid RunDocumentLoad(std::shared_ptr<Load> load)
+        {
+            co_await Async::SwitchToThreadPool();
+            auto file =
+                ReadSceneDocument(load->sources, load->path, load->start_text.empty() ? nullptr : &load->start_text);
+            if (file)
+            {
+                load->file = std::move(*file);
+            }
+            else
+            {
+                load->error = std::move(file.error());
+            }
+            load->is_done.store(true, std::memory_order_release);
+        }
+
+        // 一覧のオンの行から引く。引けなければ、ログに出して空を返す。
+        template <typename Key>
+        [[nodiscard]] std::optional<Asset::BuildSceneMatch> FindListedScene(bool is_playing,
+                                                                            const Asset::BuildSceneList* build_scenes,
+                                                                            const Key& key)
+        {
+            if (!is_playing)
+            {
+                LogWarning(LOG_CATEGORY, std::format("再生していないので、シーンを切り替えない: {}", key));
+                return std::nullopt;
+            }
+            if (build_scenes == nullptr)
+            {
+                LogError(LOG_CATEGORY, std::format("書き出すシーンの一覧が無いので、シーンを切り替えない: {}", key));
+                return std::nullopt;
+            }
+            Result<Asset::BuildSceneMatch, std::string> match;
+            if constexpr (std::integral<Key>)
+            {
+                match = build_scenes->FindByIndex(key);
+            }
+            else
+            {
+                match = build_scenes->FindByName(key);
+            }
+            if (!match)
+            {
+                LogError(LOG_CATEGORY, match.error());
+                return std::nullopt;
+            }
+            return std::move(*match);
+        }
+
         // 残したエンティティの、消えたエンティティへの参照を空にする。
         void ClearDeadRefsOfPersistent(Scene& scene)
         {
@@ -176,6 +276,18 @@ namespace SDEngine::Scene
         }
     }
 
+    struct SceneManager::DocumentLoad
+    {
+        std::string path;
+        SceneReadSources sources;
+        // 最初のシーンを読み直すときの中身。使わなければ空。
+        std::string start_text;
+        // 下の 2 つは、is_done が真になるまでワーカーだけが触る。
+        std::optional<Asset::SceneFileData> file;
+        std::string error;
+        std::atomic<bool> is_done = false;
+    };
+
     SceneTextSource MakeSceneTextSource(std::filesystem::path project_root)
     {
         return [root = std::move(project_root)](std::string_view path) -> std::optional<std::string> {
@@ -197,46 +309,44 @@ namespace SDEngine::Scene
 
     void SceneManager::LoadScene(std::string_view name_or_path)
     {
-        if (!this->is_playing)
+        if (auto match = FindListedScene(this->is_playing, this->sources.build_scenes, name_or_path))
         {
-            LogWarning(LOG_CATEGORY, std::format("再生していないので、シーンを切り替えない: {}", name_or_path));
-            return;
+            this->pending.push_back(Request{.path = std::move(match->path), .build_index = match->build_index});
         }
-        if (this->sources.build_scenes == nullptr)
-        {
-            LogError(LOG_CATEGORY,
-                     std::format("書き出すシーンの一覧が無いので、シーンを切り替えない: {}", name_or_path));
-            return;
-        }
-        auto match = this->sources.build_scenes->FindByName(name_or_path);
-        if (!match)
-        {
-            LogError(LOG_CATEGORY, match.error());
-            return;
-        }
-        this->pending.push_back(Request{std::move(match->path), match->build_index});
     }
 
     void SceneManager::LoadScene(int32_t build_index)
     {
-        if (!this->is_playing)
+        if (auto match = FindListedScene(this->is_playing, this->sources.build_scenes, build_index))
         {
-            LogWarning(LOG_CATEGORY, std::format("再生していないので、シーンを切り替えない: {}", build_index));
-            return;
+            this->pending.push_back(Request{.path = std::move(match->path), .build_index = match->build_index});
         }
-        if (this->sources.build_scenes == nullptr)
-        {
-            LogError(LOG_CATEGORY,
-                     std::format("書き出すシーンの一覧が無いので、シーンを切り替えない: {}", build_index));
-            return;
-        }
-        auto match = this->sources.build_scenes->FindByIndex(build_index);
+    }
+
+    std::shared_ptr<SceneLoadOperation> SceneManager::LoadSceneAsync(std::string_view name_or_path)
+    {
+        auto match = FindListedScene(this->is_playing, this->sources.build_scenes, name_or_path);
         if (!match)
         {
-            LogError(LOG_CATEGORY, match.error());
-            return;
+            return nullptr;
         }
-        this->pending.push_back(Request{std::move(match->path), match->build_index});
+        auto operation = std::make_shared<SceneLoadOperation>();
+        this->pending.push_back(
+            Request{.path = std::move(match->path), .build_index = match->build_index, .operation = operation});
+        return operation;
+    }
+
+    std::shared_ptr<SceneLoadOperation> SceneManager::LoadSceneAsync(int32_t build_index)
+    {
+        auto match = FindListedScene(this->is_playing, this->sources.build_scenes, build_index);
+        if (!match)
+        {
+            return nullptr;
+        }
+        auto operation = std::make_shared<SceneLoadOperation>();
+        this->pending.push_back(
+            Request{.path = std::move(match->path), .build_index = match->build_index, .operation = operation});
+        return operation;
     }
 
     void SceneManager::DontDestroyOnLoad(Entity entity)
@@ -274,6 +384,20 @@ namespace SDEngine::Scene
         this->sources = std::move(new_sources);
     }
 
+    void SceneManager::SetAssetPreloader(ISceneAssetPreloader* new_preloader) noexcept
+    {
+        if (new_preloader == this->preloader)
+        {
+            return;
+        }
+        // 前の入口は、これから壊れる。途中の読み込みは、入口が自分で捨てる。
+        for (Request& request : this->pending)
+        {
+            request.is_preloading = false;
+        }
+        this->preloader = new_preloader;
+    }
+
     void SceneManager::SetStartScene(std::string path, StartSceneContents contents)
     {
         this->start_contents = contents;
@@ -294,7 +418,7 @@ namespace SDEngine::Scene
         this->events.clear();
         if (advance.restarts_play)
         {
-            this->pending.clear();
+            this->CancelRequests();
             this->pending_persistent.clear();
             this->load_count = 0;
             this->active_scene = this->start_scene;
@@ -324,12 +448,164 @@ namespace SDEngine::Scene
         {
             return;
         }
-        this->running.clear();
-        this->running.swap(this->pending);
-        for (const Request& request : this->running)
+        this->AdvanceRequests(scene);
+    }
+
+    void SceneManager::AdvanceRequests(Scene& scene)
+    {
+        while (!this->pending.empty())
         {
-            this->Switch(scene, request);
+            Request& front = this->pending.front();
+            if (front.operation == nullptr)
+            {
+                const Request request = this->TakeFrontRequest();
+                this->Switch(scene, request);
+                continue;
+            }
+            // 後ろに LoadScene があれば、待ちを終わらせる。ワーカーは待たない。メインスレッドを止めないため。
+            const bool is_forced = std::ranges::any_of(this->pending | std::views::drop(1),
+                                                       [](const Request& other) { return other.operation == nullptr; });
+            if (is_forced)
+            {
+                Request request = this->TakeFrontRequest();
+                if (request.is_preloading)
+                {
+                    this->preloader->Commit();
+                }
+                if (!request.file.has_value())
+                {
+                    request.file = this->ReadScene(request.path);
+                }
+                if (request.file.has_value() && this->Activate(scene, request, *request.file))
+                {
+                    request.operation->Complete();
+                }
+                else
+                {
+                    request.operation->Fail(std::format("シーンを読めない: {}", request.path));
+                }
+                continue;
+            }
+            if (!front.file.has_value())
+            {
+                if (front.load == nullptr)
+                {
+                    this->StartDocumentLoad(front);
+                    return;
+                }
+                if (!front.load->is_done.load(std::memory_order_acquire))
+                {
+                    return;
+                }
+                if (std::optional<std::string> error = this->ReceiveDocument(front); error.has_value())
+                {
+                    const Request request = this->TakeFrontRequest();
+                    LogError(LOG_CATEGORY, *error);
+                    request.operation->Fail(std::move(*error));
+                    continue;
+                }
+            }
+            const float preload_progress = front.is_preloading ? this->preloader->GetProgress() : 1.0f;
+            front.operation->RaiseProgress(DOCUMENT_PROGRESS + (READY_PROGRESS - DOCUMENT_PROGRESS) *
+                                                                   std::clamp(preload_progress, 0.0f, 1.0f));
+            if (preload_progress < 1.0f || !front.operation->IsSceneActivationAllowed())
+            {
+                return;
+            }
+            Request request = this->TakeFrontRequest();
+            if (request.is_preloading)
+            {
+                this->preloader->Commit();
+            }
+            if (this->Activate(scene, request, *request.file))
+            {
+                request.operation->Complete();
+            }
+            else
+            {
+                request.operation->Fail(std::format("シーンを読めない: {}", request.path));
+            }
         }
+    }
+
+    SceneManager::Request SceneManager::TakeFrontRequest()
+    {
+        // 行う前に外す。例外が外へ出ても、同じ依頼をくり返さないため。
+        Request request = std::move(this->pending.front());
+        this->pending.erase(this->pending.begin());
+        // 失敗した回も数える。印の値が、読み込みごとに違うようにするため。
+        ++this->load_count;
+        return request;
+    }
+
+    void SceneManager::CancelRequests()
+    {
+        bool is_preloading = false;
+        for (Request& request : this->pending)
+        {
+            is_preloading |= request.is_preloading;
+            if (request.operation != nullptr)
+            {
+                request.operation->Cancel();
+            }
+        }
+        // ワーカーは最後まで読む。結果は、状態と一緒に消える。
+        this->pending.clear();
+        if (is_preloading)
+        {
+            this->preloader->Cancel();
+        }
+    }
+
+    SceneReadSources SceneManager::MakeReadSources() const
+    {
+        if (this->sources.make_read_sources)
+        {
+            return this->sources.make_read_sources();
+        }
+        return SceneReadSources{this->sources.scenes, this->sources.prefabs, this->sources.scripts};
+    }
+
+    bool SceneManager::UsesStartText(std::string_view path) const
+    {
+        // 最初のシーンは、保存していない変更を失わないように、再生を始めたときの中身から作る。
+        return !this->start_text.empty() && EqualsIgnoreCase(path, this->start_scene.path);
+    }
+
+    void SceneManager::StartDocumentLoad(Request& request)
+    {
+        request.load = std::make_shared<DocumentLoad>();
+        request.load->path = request.path;
+        request.load->sources = this->MakeReadSources();
+        if (this->UsesStartText(request.path))
+        {
+            request.load->start_text = this->start_text;
+        }
+        RunDocumentLoad(request.load).Forget();
+    }
+
+    std::optional<std::string> SceneManager::ReceiveDocument(Request& request)
+    {
+        const std::shared_ptr<DocumentLoad> load = std::move(request.load);
+        request.load = nullptr;
+        if (!load->file.has_value())
+        {
+            return std::move(load->error);
+        }
+        std::vector<AssetRef> references;
+        if (std::optional<std::string> error =
+                this->VerifyScene(*load->file, request.path, this->preloader != nullptr ? &references : nullptr);
+            error.has_value())
+        {
+            return error;
+        }
+        request.file = std::move(load->file);
+        if (this->preloader != nullptr)
+        {
+            this->preloader->Begin(references);
+            request.is_preloading = true;
+        }
+        return std::nullopt;
     }
 
     bool SceneManager::HasSwitched(const Scene& scene) const noexcept
@@ -368,35 +644,41 @@ namespace SDEngine::Scene
 
     std::optional<Asset::SceneFileData> SceneManager::ReadScene(std::string_view path) const
     {
-        // ファイルを読む関数の境目。想定外の例外（ryml、nlohmann、標準ライブラリ、読む元の関数）は、ここで捕まえる。
+        const bool uses_start_text = this->UsesStartText(path);
+        auto file =
+            ReadSceneDocument(SceneReadSources{this->sources.scenes, this->sources.prefabs, this->sources.scripts},
+                              path, uses_start_text ? &this->start_text : nullptr);
+        if (!file)
+        {
+            LogError(LOG_CATEGORY, file.error());
+            return std::nullopt;
+        }
+        if (const std::optional<std::string> error = this->VerifyScene(*file, path, nullptr); error.has_value())
+        {
+            LogError(LOG_CATEGORY, *error);
+            return std::nullopt;
+        }
+        return std::move(*file);
+    }
+
+    std::optional<std::string> SceneManager::VerifyScene(const Asset::SceneFileData& file, std::string_view path,
+                                                         std::vector<AssetRef>* references) const
+    {
         try
         {
-            // 最初のシーンは、保存していない変更を失わないように、再生を始めたときの中身から作る。
-            const bool uses_start_text = !this->start_text.empty() && EqualsIgnoreCase(path, this->start_scene.path);
-            const std::optional<std::string> file_text =
-                uses_start_text || !this->sources.scenes ? std::optional<std::string>() : this->sources.scenes(path);
-            if (!uses_start_text && !file_text.has_value())
-            {
-                LogError(LOG_CATEGORY, std::format("シーンのファイルを読めない: {}", path));
-                return std::nullopt;
-            }
-            auto file = Asset::ParseSceneYaml(uses_start_text ? this->start_text : *file_text, this->sources.prefabs,
-                                              this->sources.scripts);
-            if (!file)
-            {
-                LogError(LOG_CATEGORY, std::format("シーンを読めない: {}（{} 行目）: {}", path, file.error().line,
-                                                   file.error().message));
-                return std::nullopt;
-            }
             // 今のシーンを消す前に、作れることまで確かめる。BuildWorld は、失敗すると作りかけを残すため。
+            // ワーカーでは作らない。エンティティには、メインスレッドだけが触るため。
             Scene trial;
-            if (const auto built = BuildWorld(trial, *file); !built)
+            if (const auto built = BuildWorld(trial, file); !built)
             {
-                LogError(LOG_CATEGORY, std::format("シーンを読めない: {}（{} 行目）: {}", path, built.error().line,
-                                                   built.error().message));
-                return std::nullopt;
+                return std::format("シーンを読めない: {}（{} 行目）: {}", path, built.error().line,
+                                   built.error().message);
             }
-            return std::move(*file);
+            if (references != nullptr)
+            {
+                *references = CollectAssetReferences(trial);
+            }
+            return std::nullopt;
         }
         catch (const std::bad_alloc&)
         {
@@ -404,9 +686,8 @@ namespace SDEngine::Scene
         }
         catch (...)
         {
-            LogError(LOG_CATEGORY, std::format("シーンを読む途中で例外が起きた: {}: {}", path,
-                                               DescribeException(std::current_exception())));
-            return std::nullopt;
+            return std::format("シーンを読む途中で例外が起きた: {}: {}", path,
+                               DescribeException(std::current_exception()));
         }
     }
 
@@ -464,16 +745,18 @@ namespace SDEngine::Scene
 
     void SceneManager::Switch(Scene& scene, const Request& request)
     {
-        // 失敗した回も数える。印の値が、読み込みごとに違うようにするため。
-        ++this->load_count;
         std::optional<Asset::SceneFileData> file = this->ReadScene(request.path);
-        if (!file.has_value())
+        if (file.has_value())
         {
-            return;
+            static_cast<void>(this->Activate(scene, request, *file));
         }
+    }
+
+    bool SceneManager::Activate(Scene& scene, const Request& request, Asset::SceneFileData& file)
+    {
         // 残すエンティティの GUID は変えずに、読む方を付け直す。これから消すエンティティとの重なりは数えない。
         const std::vector<Asset::GuidRemap> remaps = Asset::RemapSceneGuids(
-            *file,
+            file,
             [&scene](const Guid& guid) {
                 const std::optional<Entity> entity = scene.FindEntity(guid);
                 return entity.has_value() && IsPersistent(*entity);
@@ -490,10 +773,10 @@ namespace SDEngine::Scene
         }
         // 設定のドキュメントが無いシーンで、前のシーンの値を残さない。
         scene.SetRenderSettings(RenderSettings{});
-        if (!this->Build(scene, *file, request.path))
+        if (!this->Build(scene, file, request.path))
         {
             this->DestroyRoots(scene);
-            return;
+            return false;
         }
         // Sun Source は GUID から作る fileID で持つので、付け直した GUID に合わせる。
         RenderSettings settings = scene.GetRenderSettings();
@@ -505,7 +788,7 @@ namespace SDEngine::Scene
             settings.sun_file_id = EntityFileId(sun->to);
             scene.SetRenderSettings(settings);
         }
-        for (const Asset::SceneDocumentData& document : file->documents)
+        for (const Asset::SceneDocumentData& document : file.documents)
         {
             if (!document.entity_guid.has_value())
             {
@@ -526,5 +809,6 @@ namespace SDEngine::Scene
         this->events.push_back(SceneEvent{SceneEventType::Loaded, this->active_scene});
         ++this->switch_count;
         this->has_switched = true;
+        return true;
     }
 }

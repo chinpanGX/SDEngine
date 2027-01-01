@@ -22,6 +22,9 @@ $PRODUCT_NAME = 'プレイヤー確認'
 $DATA_PATH = 'PlayerCheckSystem data path '
 $CHOSEN_DATA_PATH = '保存のフォルダ: '
 $SWITCHED = 'シーンを切り替えたので、描画の履歴を捨てた: Assets/Scenes/switch_to.scene'
+$RELEASED_UNUSED = '使わないモデルとテクスチャを捨てた: モデル 1、テクスチャ 0'
+$SWITCHED_ASYNC = 'シーンを切り替えたので、描画の履歴を捨てた: Assets/Scenes/switch_async_to.scene'
+$PRELOADED = 'シーンのアセットを裏で読んだ: モデル 0、画像 1'
 
 $BinDir = (Resolve-Path $BinDir).Path
 $cli = Join-Path $BinDir 'Editor.Cli.exe'
@@ -230,12 +233,31 @@ try {
     # シーンの切り替えを確かめる 2 つのシーン。切り替える先は、エンティティの名前で渡す。
     Invoke-Cli asset create scene Assets/Scenes --name switch_from | Out-Null
     Invoke-Cli create Assets/Scenes/switch_from.scene Cube | Out-Null
+    # 切り替える前のシーンだけが使うモデル。切り替えたあとに、使わないモデルとして捨てられる。
+    $models = Join-Path $project 'Assets\Models'
+    New-Item -ItemType Directory -Force -Path $models | Out-Null
+    foreach ($name in 'barrel.gltf', 'barrel.gltf.meta', 'barrel.bin', 'hexagons_medieval.png') {
+        Copy-Item (Join-Path $PSScriptRoot "Data\Placement\$name") $models
+    }
+    $barrel = ((Invoke-Cli create Assets/Scenes/switch_from.scene Cube) -join "`n" | ConvertFrom-Json).id
+    Invoke-Cli set-field Assets/Scenes/switch_from.scene $barrel MeshFilter.mesh '{"guid":"b4a11e10000000000000000000000001","fileID":4300000}' | Out-Null
     $switcher = ((Invoke-Cli create Assets/Scenes/switch_from.scene CreateEmpty) -join "`n" | ConvertFrom-Json).id
     Invoke-Cli rename Assets/Scenes/switch_from.scene $switcher 'SwitchTo:switch_to' | Out-Null
     Invoke-Cli asset create scene Assets/Scenes --name switch_to | Out-Null
     Invoke-Cli create Assets/Scenes/switch_to.scene Sphere | Out-Null
+    # 裏で読む切り替え。始めるシーンには、メッシュ、カメラ、UI を置かない。シーンを描かないフレームでも、転送が進むことを見る。
+    # 移る先の Button は内蔵の画像を使うので、転送が 1 枚ある。
+    Invoke-Cli asset create scene Assets/Scenes --name switch_async_from | Out-Null
+    $entities = ((Invoke-Cli list Assets/Scenes/switch_async_from.scene) -join "`n" | ConvertFrom-Json).entities
+    $camera = @($entities | Where-Object { $_.name -eq 'Main Camera' })
+    if ($camera.Count -ne 1) { throw "新しいシーンの Main Camera が $($camera.Count) 個ある" }
+    Invoke-Cli delete Assets/Scenes/switch_async_from.scene $camera[0].id | Out-Null
+    $switcher = ((Invoke-Cli create Assets/Scenes/switch_async_from.scene CreateEmpty) -join "`n" | ConvertFrom-Json).id
+    Invoke-Cli rename Assets/Scenes/switch_async_from.scene $switcher 'SwitchAsyncTo:switch_async_to' | Out-Null
+    Invoke-Cli asset create scene Assets/Scenes --name switch_async_to | Out-Null
+    Invoke-Cli create Assets/Scenes/switch_async_to.scene Button | Out-Null
     # 書き出すシーンの一覧。build player が player.json に写す。最初のシーンの main を最後に置き、並びが保たれることも分かる。
-    $listed = 'switch_from', 'switch_to', 'main' | ForEach-Object { "Assets/Scenes/$_.scene" }
+    $listed = 'switch_from', 'switch_to', 'switch_async_to', 'main' | ForEach-Object { "Assets/Scenes/$_.scene" }
     foreach ($scene in $listed) { Invoke-Cli buildscene add $scene | Out-Null }
 
     # 再生中だけ動くシステム。シーンを読んだこと、アニメーションの提供者があること、音を読めたこと、
@@ -370,6 +392,8 @@ namespace PlayerCheck
 #include "Core/FrameTiming.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Scene.h"
+#include <memory>
+#include "Scene/SceneLoadOperation.h"
 #include "Scene/SceneManager.h"
 #include "Scene/System.h"
 #include "Scene/SystemRegistry.h"
@@ -381,18 +405,28 @@ namespace PlayerCheck
         void Update(SDEngine::Scene::SystemContext& context) override
         {
             constexpr std::string_view PREFIX = "SwitchTo:";
+            constexpr std::string_view ASYNC_PREFIX = "SwitchAsyncTo:";
             if (context.scene_manager == nullptr)
             {
                 return;
             }
-            context.scene.ForEach<SDEngine::Scene::EntityInfo>([&context, PREFIX](SDEngine::Scene::Entity entity) {
+            context.scene.ForEach<SDEngine::Scene::EntityInfo>([this, &context, PREFIX, ASYNC_PREFIX](SDEngine::Scene::Entity entity) {
                 const std::string_view name = entity.Read<SDEngine::Scene::EntityInfo>().name;
                 if (name.starts_with(PREFIX))
                 {
                     context.scene_manager->LoadScene(name.substr(PREFIX.size()));
                 }
+                // 毎フレーム頼むと、読み終わるまでのフレームの数だけ依頼が貯まる。
+                if (name.starts_with(ASYNC_PREFIX) && !this->is_async_requested)
+                {
+                    this->is_async_requested = true;
+                    this->async_operation = context.scene_manager->LoadSceneAsync(name.substr(ASYNC_PREFIX.size()));
+                }
             });
         }
+
+        bool is_async_requested = false;
+        std::shared_ptr<SDEngine::Scene::SceneLoadOperation> async_operation;
     };
 
     SDENGINE_SYSTEM(SceneSwitchCheckSystem, SDEngine::FrameTiming::Simulation, .after = {"TransformSystem"})
@@ -582,7 +616,25 @@ namespace PlayerCheckTests
     Set-PlayerJson ($playerConfig | ConvertTo-Json -Compress)
     $lines = Invoke-Player 'switch' 0
     Assert-LineCount 'switch' $lines $SWITCHED 1
+    # 窓の入口が、使わないモデルを捨てる。樽の画像はモデルが持つので、テクスチャの数に入らない。
+    Assert-LineCount 'switch' $lines $RELEASED_UNUSED 1
     Assert-LineCount 'switch' $lines '[ERROR]' 0
+
+    # 裏で読む切り替え。読み終わるフレームは決まらないので、切り替えたログを待ってから窓を閉じる。
+    $playerConfig.startScene = 'Assets/Scenes/switch_async_from.scene'
+    Set-PlayerJson ($playerConfig | ConvertTo-Json -Compress)
+    Start-Player 'switch-async' @()
+    Wait-PlayerLog 'switch-async' $SWITCHED_ASYNC
+    $process.Refresh()
+    [SDEngineCheck.PlayerWindow]::PostMessageW($process.MainWindowHandle, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    if (-not $process.WaitForExit($TIMEOUT_SECONDS * 1000)) { throw "switch-async: 窓を閉じても、$TIMEOUT_SECONDS 秒で終わらない" }
+    $lines = Get-PlayerLog 'switch-async'
+    if ($process.ExitCode -ne 0) {
+        throw "switch-async: 終了コードが $($process.ExitCode)（最後の行: $(($lines | Select-Object -Last 5) -join ' / ')）"
+    }
+    Assert-LineCount 'switch-async' $lines $SWITCHED_ASYNC 1
+    Assert-LineCount 'switch-async' $lines $PRELOADED 1
+    Assert-LineCount 'switch-async' $lines '[ERROR]' 0
 
     # 切り替えた直後の絵が、切り替える先のシーンから始めた絵と同じか。開発用の Runtime.exe を、窓なしで動かす。
     $devRuntime = Join-Path $BinDir 'Runtime.exe'
@@ -601,6 +653,7 @@ namespace PlayerCheckTests
     if (Test-Path -LiteralPath $dataPath) { throw "switch-fresh: 一時の保存のフォルダが残っている: $dataPath" }
     $lines = Invoke-Player 'switch-headless' 0 (@('--scene', $switchFrom, '--frames', '2', '--compare', "`"$fresh`"") + $headless) $devRuntime
     Assert-LineCount 'switch-headless' $lines $SWITCHED 1
+    Assert-LineCount 'switch-headless' $lines $RELEASED_UNUSED 1
     # 2 つのシーンの絵が同じなら、上の比べは何も確かめていない。切り替える前の絵は、合わないこと。
     Invoke-Player 'switch-differs' 1 (@('--scene', $switchFrom, '--frames', '1', '--compare', "`"$fresh`"") + $headless) $devRuntime | Out-Null
 

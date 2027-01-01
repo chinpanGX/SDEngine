@@ -2,10 +2,13 @@
 
 #include <array>
 #include <format>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <utility>
 
+#include "Asset/PrefabExpander.h"
 #include "Core/TaskScheduler.h"
 #include "Core/TextBoundary.h"
 #include "Scene/BuildSceneSettings.h"
@@ -44,7 +47,7 @@ namespace SDEngine
     RuntimePlayContext::RuntimePlayContext(std::filesystem::path project_directory,
                                            const Scene::SystemSchedule& schedule,
                                            const Asset::PrefabTextSource& prefabs,
-                                           const Asset::ScriptTypeSource& scripts)
+                                           const Asset::ScriptTypeSource& scripts, const Asset::AssetRegistry* registry)
         : project_directory(std::move(project_directory)), prefabs(prefabs), scripts(scripts), runner(schedule)
     {
         this->play_input.play_state = Scene::PlayState::Playing;
@@ -53,10 +56,28 @@ namespace SDEngine
         this->play_input.axis_settings = Scene::LoadInputAxisSettings(this->project_directory);
         this->runner.SetPhysicsSettings(Scene::LoadPhysicsSettings(this->project_directory));
         (void)Scene::BuildSceneListReloader::Load(this->project_directory, this->build_scenes);
+        std::function<Scene::SceneReadSources()> make_read_sources;
+        if (registry != nullptr)
+        {
+            // ワーカーには、表の写しを渡す。表は、ここで 1 回だけ写す。テストのあいだ、表は変わらないため。
+            const auto copy = std::make_shared<const Asset::AssetRegistry>(*registry);
+            make_read_sources = [copy, root = this->project_directory]() {
+                Scene::SceneReadSources read;
+                read.scenes = Scene::MakeSceneTextSource(root);
+                read.prefabs = [copy, inner = Asset::MakePrefabTextSource(*copy, root)](std::string_view guid) {
+                    return inner(guid);
+                };
+                read.scripts = [copy, inner = Asset::MakeScriptTypeSource(*copy)](std::string_view guid) {
+                    return inner(guid);
+                };
+                return read;
+            };
+        }
         // 読む元は写して渡す。SceneManager が、関数を値で持つため。
         this->scene_manager.SetSources({.scenes = Scene::MakeSceneTextSource(this->project_directory),
                                         .prefabs = this->prefabs,
                                         .scripts = this->scripts,
+                                        .make_read_sources = std::move(make_read_sources),
                                         .build_scenes = &this->build_scenes});
         this->runner.SetSceneManager(&this->scene_manager);
         // フォーカスが無いと、入力はいつも空になる。

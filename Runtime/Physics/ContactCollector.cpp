@@ -39,11 +39,6 @@ namespace SDEngine::Physics
         // これより近い 2 つの点は、同じ点とみなす。辺を共有する三角形は、同じ点を 1 つずつ出す。
         constexpr float SAME_POINT_DISTANCE_SQUARED = 1.0e-4f * 1.0e-4f;
 
-        [[nodiscard]] float Dot(const Vector3& a, const Vector3& b)
-        {
-            return a.x * b.x + a.y * b.y + a.z * b.z;
-        }
-
         [[nodiscard]] bool IsSameShapePair(const ContactInfo& a, const ContactInfo& b)
         {
             return a.is_trigger == b.is_trigger && a.body_a.value == b.body_a.value &&
@@ -90,7 +85,8 @@ namespace SDEngine::Physics
                     {
                         const Vector3& on_a = face.points_on_a[i];
                         const Vector3& on_b = face.points_on_b[i];
-                        const float depth = Dot({on_b.x - on_a.x, on_b.y - on_a.y, on_b.z - on_a.z}, merged.normal);
+                        const float depth = Dot(Float3{on_b.x - on_a.x, on_b.y - on_a.y, on_b.z - on_a.z},
+                                                Float3{merged.normal.x, merged.normal.y, merged.normal.z});
                         if (depth > deepest)
                         {
                             deepest = depth;
@@ -258,10 +254,11 @@ namespace SDEngine::Physics
             while (first != pair_end)
             {
                 // いちばん深い接触（並べてあるので、先頭）の法線に近いものを、1 つの組にする。
-                const Vector3 normal = first->normal;
+                const Float3 normal{first->normal.x, first->normal.y, first->normal.z};
                 const auto group_end =
                     std::partition(first + 1, pair_end, [&normal, cos_max_delta](const ContactInfo& contact) {
-                        return Dot(contact.normal, normal) >= cos_max_delta;
+                        return Dot(Float3{contact.normal.x, contact.normal.y, contact.normal.z}, normal) >=
+                               cos_max_delta;
                     });
                 // std::partition は順を保たないので、並べ直す。
                 std::sort(first + 1, group_end, IsContactBefore);

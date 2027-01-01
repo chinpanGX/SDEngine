@@ -1,5 +1,6 @@
 #include "Runtime/ModelLibrary.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cstring>
 #include <format>
@@ -47,6 +48,56 @@ namespace SDEngine
             buffer << stream.rdbuf();
             return buffer.str();
         }
+
+        // マテリアルのテクスチャの項目（key）を、guid のテクスチャのファイルに差し替える。guid が空なら、
+        // 上書きを外して元のテクスチャへ戻す。失敗の値は警告の文。文が空の失敗は、警告の要らないもの。
+        // どのスレッドからも呼べる。
+        Result<void, std::string> OverrideTexture(LoadedModel& model, const Asset::AssetRegistry& registry,
+                                                  const std::filesystem::path& project_root, size_t material,
+                                                  std::string_view key, const std::string& guid)
+        {
+            Asset::MToonTextureRef* slot = Asset::FindMToonTextureSlot(model.mtoon_materials[material], key);
+            if (slot == nullptr)
+            {
+                return std::unexpected(std::string());
+            }
+            int32_t index = -1;
+            if (guid.empty())
+            {
+                // 上書きを外す: .vrm を読んだときの番号へ戻す。
+                index = Asset::FindMToonTextureSlot(model.original_mtoon_materials[material], key)->texture;
+            }
+            else if (const auto known = model.override_textures.find(guid); known != model.override_textures.end())
+            {
+                index = known->second;
+            }
+            else
+            {
+                const auto path = registry.FindPath(guid);
+                const std::string extension = path ? ToLowerExtension(std::string(*path)) : std::string();
+                if (path && extension != ".png" && extension != ".dds")
+                {
+                    return std::unexpected(std::format(
+                        "{} の {} のアセット（GUID {}）はテクスチャでない（上書きしない）", model.path, key, guid));
+                }
+                const auto bytes = path ? ReadText(project_root / FromUtf8(std::string(*path))) : std::nullopt;
+                if (!bytes)
+                {
+                    return std::unexpected(std::format("{} の {} のテクスチャ（GUID {}）を読めない（上書きしない）",
+                                                       model.path, key, guid));
+                }
+                Asset::TextureRef texture;
+                texture.name = std::string(*path);
+                texture.kind = Asset::TextureRef::Kind::Embedded;
+                texture.data.assign(reinterpret_cast<const std::byte*>(bytes->data()),
+                                    reinterpret_cast<const std::byte*>(bytes->data()) + bytes->size());
+                index = static_cast<int32_t>(model.data.textures.size());
+                model.data.textures.push_back(std::move(texture));
+                model.override_textures.emplace(guid, index);
+            }
+            slot->texture = index;
+            return {};
+        }
     }
 
     size_t ModelLibrary::KeyHash::operator()(const Key& key) const noexcept
@@ -86,23 +137,16 @@ namespace SDEngine
         return this->models.at(model).uploaded;
     }
 
-    std::optional<uint32_t> ModelLibrary::LoadModel(const std::string& path)
+    Result<LoadedModel, std::string> ReadModelFile(const Asset::AssetRegistry& registry,
+                                                   const std::filesystem::path& project_root, const std::string& path)
     {
-        if (const auto known = this->model_by_path.find(path); known != this->model_by_path.end())
-        {
-            return known->second;
-        }
-        // 読めなかったことも覚える（警告は最初の 1 回だけ）。
-        this->model_by_path.emplace(path, std::nullopt);
-
-        auto loaded = LoadModelFile(this->project_root, path);
+        auto loaded = LoadModelFile(project_root, path);
         if (!loaded)
         {
-            LogWarning(LOG_CATEGORY, loaded.error() + "（描かない）");
-            return std::nullopt;
+            return std::unexpected(loaded.error() + "（描かない）");
         }
 
-        Model model;
+        LoadedModel model;
         model.path = path;
         model.data = std::move(loaded->model);
         model.original_mtoon_materials = loaded->mtoon_materials;
@@ -128,23 +172,173 @@ namespace SDEngine
             const auto material = static_cast<size_t>(override_values.material_index);
             if (override_values.material_index < 0 || material >= model.mtoon_materials.size())
             {
-                LogWarning(LOG_CATEGORY,
-                           std::format("{} の vrmMaterialOverrides の materialIndex {} は範囲の外（無視する）",
-                                       meta_path, override_values.material_index));
+                model.warnings.push_back(
+                    std::format("{} の vrmMaterialOverrides の materialIndex {} は範囲の外（無視する）", meta_path,
+                                override_values.material_index));
                 continue;
             }
             Asset::ApplyVrmMaterialOverrides(model.mtoon_materials[material], override_values);
             for (const auto& [key, guid] : override_values.texture_guids)
             {
-                (void)this->ApplyTextureOverride(model, material, key, guid);
+                if (const auto applied = OverrideTexture(model, registry, project_root, material, key, guid);
+                    !applied && !applied.error().empty())
+                {
+                    model.warnings.push_back(applied.error());
+                }
             }
         }
 
-        const uint32_t index = static_cast<uint32_t>(this->models.size());
-        this->models.push_back(std::move(model));
-        this->gpu_models.emplace_back();
-        this->model_by_path[path] = index;
+        return model;
+    }
+
+    std::optional<uint32_t> ModelLibrary::LoadModel(const std::string& path)
+    {
+        // 中身を捨てた行は、読み直して同じ番号に入れる。
+        if (const auto known = this->model_by_path.find(path);
+            known != this->model_by_path.end() && (!known->second || this->models[*known->second].is_loaded))
+        {
+            return known->second;
+        }
+        ++this->file_read_count;
+        return this->Store(path, ReadModelFile(this->registry, this->project_root, path));
+    }
+
+    std::optional<uint32_t> ModelLibrary::Store(const std::string& path, Result<LoadedModel, std::string>&& loaded)
+    {
+        if (!loaded)
+        {
+            // 読めなかったことも覚える（警告は最初の 1 回だけ）。
+            LogWarning(LOG_CATEGORY, loaded.error());
+            this->model_by_path[path] = std::nullopt;
+            return std::nullopt;
+        }
+        for (const std::string& warning : loaded->warnings)
+        {
+            LogWarning(LOG_CATEGORY, warning);
+        }
+        // 中身を捨てた行があれば、同じ番号に入れる（番号を覚えている側が、別のモデルを指さないように）。
+        const auto known = this->model_by_path.find(path);
+        const bool has_row = known != this->model_by_path.end() && known->second.has_value();
+        const uint32_t index = has_row ? *known->second : static_cast<uint32_t>(this->models.size());
+        if (!has_row)
+        {
+            this->models.emplace_back();
+            this->gpu_models.emplace_back();
+            this->model_by_path[path] = index;
+        }
+        Model& model = this->models[index];
+        static_cast<LoadedModel&>(model) = std::move(*loaded);
+        model.is_loaded = true;
+        // 保存していない編集を、.meta の値のあとで当てる。
+        for (const auto& [doc_path, text] : model.vrm_edits)
+        {
+            const nlohmann::json value = nlohmann::json::parse(text, nullptr, false);
+            if (!value.is_discarded())
+            {
+                (void)this->ApplyVrmEdit(index, doc_path, value);
+            }
+        }
         return index;
+    }
+
+    bool ModelLibrary::IsKnown(std::string_view path) const
+    {
+        const auto known = this->model_by_path.find(std::string(path));
+        return known != this->model_by_path.end() && (!known->second || this->models[*known->second].is_loaded);
+    }
+
+    bool ModelLibrary::IsLoaded(uint32_t model) const
+    {
+        return this->models.at(model).is_loaded;
+    }
+
+    std::optional<uint32_t> ModelLibrary::FindLoadedModel(const AssetRef& reference) const
+    {
+        if (reference == AssetRef{})
+        {
+            return std::nullopt;
+        }
+        if (Asset::AssetGuid(reference.guid) == Asset::BuiltinAssets::GetGuid())
+        {
+            return this->builtin_model;
+        }
+        const auto path = this->registry.FindPath(reference.guid.ToString());
+        if (!path)
+        {
+            return std::nullopt;
+        }
+        const auto known = this->model_by_path.find(std::string(*path));
+        if (known == this->model_by_path.end() || !known->second || !this->models[*known->second].is_loaded)
+        {
+            return std::nullopt;
+        }
+        return known->second;
+    }
+
+    uint32_t ModelLibrary::ReleaseUnused(std::span<const uint32_t> used, RenderPipeline::ModelUploader& uploader)
+    {
+        uint32_t released = 0;
+        for (uint32_t index = 0; index < this->models.size(); ++index)
+        {
+            Model& model = this->models[index];
+            if (!model.is_loaded || this->builtin_model == index || std::ranges::contains(used, index))
+            {
+                continue;
+            }
+            if (model.uploaded)
+            {
+                uploader.Release(std::move(this->gpu_models[index]));
+            }
+            this->gpu_models[index] = {};
+            Model emptied;
+            emptied.path = std::move(model.path);
+            emptied.vrm_edits = std::move(model.vrm_edits);
+            model = std::move(emptied);
+            ++released;
+        }
+        if (released > 0)
+        {
+            // 捨てたモデルを指す引きの結果を消す。次に引いたときに、読み直す。
+            std::erase_if(this->resolved, [this](const auto& entry) {
+                return entry.second.found && !this->models[entry.second.model].is_loaded;
+            });
+        }
+        return released;
+    }
+
+    bool ModelLibrary::AddLoaded(const std::string& path, Result<LoadedModel, std::string>&& loaded,
+                                 Result<RenderPipeline::GpuModel, RenderPipeline::TextureDecodeError>&& gpu)
+    {
+        if (this->IsKnown(path))
+        {
+            return false;
+        }
+        const std::optional<uint32_t> index = this->Store(path, std::move(loaded));
+        if (!index)
+        {
+            return true;
+        }
+        if (gpu)
+        {
+            this->gpu_models[*index] = std::move(*gpu);
+            this->models[*index].uploaded = true;
+            // 受け取った GPU の物は、保存していない編集を当てる前の中身。次の UploadPending で載せ直す。
+            this->models[*index].reupload = !this->models[*index].vrm_edits.empty();
+            return true;
+        }
+        this->models[*index].upload_failed = true;
+        if (!gpu.error().message.empty())
+        {
+            LogError(gpu.error().message);
+        }
+        LogError(LOG_CATEGORY,
+                 std::format("{} を GPU に載せられない: 0x{:08X}", path, static_cast<uint32_t>(gpu.error().code)));
+        return true;
+    }
+
+    uint32_t ModelLibrary::GetFileReadCount() const noexcept
+    {
+        return this->file_read_count;
     }
 
     uint32_t ModelLibrary::LoadBuiltinModel()
@@ -154,6 +348,7 @@ namespace SDEngine
             return *this->builtin_model;
         }
         Model model;
+        model.is_loaded = true;
         model.path = "(builtin)";
         model.data = Asset::BuiltinAssets::CreateModelData();
         // CreateModelData は、表の順に、種類ごとに並べる。
@@ -311,49 +506,12 @@ namespace SDEngine
     bool ModelLibrary::ApplyTextureOverride(Model& model, size_t material, std::string_view key,
                                             const std::string& guid)
     {
-        Asset::MToonTextureRef* slot = Asset::FindMToonTextureSlot(model.mtoon_materials[material], key);
-        if (slot == nullptr)
+        const auto applied = OverrideTexture(model, this->registry, this->project_root, material, key, guid);
+        if (!applied && !applied.error().empty())
         {
-            return false;
+            LogWarning(LOG_CATEGORY, applied.error());
         }
-        int32_t index = -1;
-        if (guid.empty())
-        {
-            // 上書きを外す: .vrm を読んだときの番号へ戻す。
-            index = Asset::FindMToonTextureSlot(model.original_mtoon_materials[material], key)->texture;
-        }
-        else if (const auto known = model.override_textures.find(guid); known != model.override_textures.end())
-        {
-            index = known->second;
-        }
-        else
-        {
-            const auto path = this->registry.FindPath(guid);
-            const std::string extension = path ? ToLowerExtension(std::string(*path)) : std::string();
-            if (path && extension != ".png" && extension != ".dds")
-            {
-                LogWarning(LOG_CATEGORY, std::format("{} の {} のアセット（GUID {}）はテクスチャでない（上書きしない）",
-                                                     model.path, key, guid));
-                return false;
-            }
-            const auto bytes = path ? ReadText(this->project_root / FromUtf8(std::string(*path))) : std::nullopt;
-            if (!bytes)
-            {
-                LogWarning(LOG_CATEGORY, std::format("{} の {} のテクスチャ（GUID {}）を読めない（上書きしない）",
-                                                     model.path, key, guid));
-                return false;
-            }
-            Asset::TextureRef texture;
-            texture.name = std::string(*path);
-            texture.kind = Asset::TextureRef::Kind::Embedded;
-            texture.data.assign(reinterpret_cast<const std::byte*>(bytes->data()),
-                                reinterpret_cast<const std::byte*>(bytes->data()) + bytes->size());
-            index = static_cast<int32_t>(model.data.textures.size());
-            model.data.textures.push_back(std::move(texture));
-            model.override_textures.emplace(guid, index);
-        }
-        slot->texture = index;
-        return true;
+        return applied.has_value();
     }
 
     bool ModelLibrary::ApplyVrmMaterialPatch(const std::string& path, std::string_view doc_path,
@@ -365,6 +523,27 @@ namespace SDEngine
             return false;
         }
         Model& model = this->models[*known->second];
+        // 中身を捨てているあいだに届いた値は、控えるだけにする。読み直したときに当てる。
+        if (model.is_loaded && !this->ApplyVrmEdit(*known->second, doc_path, value))
+        {
+            return false;
+        }
+        std::string text = value.dump();
+        if (const auto same = std::ranges::find(model.vrm_edits, doc_path, &std::pair<std::string, std::string>::first);
+            same != model.vrm_edits.end())
+        {
+            same->second = std::move(text);
+        }
+        else
+        {
+            model.vrm_edits.emplace_back(std::string(doc_path), std::move(text));
+        }
+        return true;
+    }
+
+    bool ModelLibrary::ApplyVrmEdit(uint32_t index, std::string_view doc_path, const nlohmann::json& value)
+    {
+        Model& model = this->models[index];
         // テクスチャの参照は guid を持つ object。null は上書きを外す印（元のテクスチャへ戻す）。
         const auto texture_guid =
             value.is_null() ? std::optional<std::string>(std::string()) : Asset::ReadVrmTextureGuid(value);
@@ -392,7 +571,7 @@ namespace SDEngine
         // 載せたモデルは、GPU 側の値だけを書き直す（テクスチャは変えない）。
         if (model.uploaded)
         {
-            auto& gpu_materials = this->gpu_models[*known->second].mtoon_materials;
+            auto& gpu_materials = this->gpu_models[index].mtoon_materials;
             for (size_t i = 0; i < gpu_materials.size() && i < model.mtoon_materials.size(); ++i)
             {
                 RenderPipeline::ApplyMToonScalars(gpu_materials[i], model.mtoon_materials[i]);
@@ -407,6 +586,11 @@ namespace SDEngine
         for (size_t index = 0; index < this->models.size(); ++index)
         {
             Model& model = this->models[index];
+            // 中身を捨てた行は載せない。載せると、空の中身で「載せた」になり、読み直した中身が載らない。
+            if (!model.is_loaded)
+            {
+                continue;
+            }
             if (model.reupload && model.uploaded)
             {
                 uploader.Release(std::move(this->gpu_models[index]));

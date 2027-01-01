@@ -2,6 +2,7 @@
 
 #include "RenderPipeline/MaterialCache.h"
 
+#include <algorithm>
 #include <format>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -29,6 +30,19 @@ namespace SDEngine::RenderPipeline
             return image;
         }
 
+        // 欄ごとの色の扱い。BuildGpu と ListTextures が同じ表を使う（先に読む側と描く側で、色の扱いをそろえるため）。
+        struct TextureSlot
+        {
+            AssetRef Asset::LitMaterialDesc::* map;
+            bool is_srgb;
+        };
+        constexpr TextureSlot BASE_MAP{&Asset::LitMaterialDesc::base_map, true};
+        constexpr TextureSlot METALLIC_GLOSS_MAP{&Asset::LitMaterialDesc::metallic_gloss_map, false};
+        constexpr TextureSlot OCCLUSION_MAP{&Asset::LitMaterialDesc::occlusion_map, false};
+        constexpr TextureSlot EMISSION_MAP{&Asset::LitMaterialDesc::emission_map, true};
+        constexpr TextureSlot BUMP_MAP{&Asset::LitMaterialDesc::bump_map, false};
+        constexpr std::array TEXTURE_SLOTS{BASE_MAP, METALLIC_GLOSS_MAP, OCCLUSION_MAP, EMISSION_MAP, BUMP_MAP};
+
         // registry のパス（UTF-8）を project_root の下の絶対パスにして、UTF-8 の文字列で返す。
         std::string FullPathUtf8(const std::filesystem::path& root, std::string_view relative)
         {
@@ -36,6 +50,19 @@ namespace SDEngine::RenderPipeline
             const std::u8string utf8 = (root / std::filesystem::path(relative_utf8)).generic_u8string();
             return std::string(utf8.begin(), utf8.end());
         }
+    }
+
+    std::vector<MaterialTextureUse> ListTextures(const Asset::LitMaterialDesc& desc)
+    {
+        std::vector<MaterialTextureUse> uses;
+        for (const TextureSlot& slot : TEXTURE_SLOTS)
+        {
+            if ((desc.*slot.map).guid != Guid{})
+            {
+                uses.push_back({.reference = desc.*slot.map, .is_srgb = slot.is_srgb});
+            }
+        }
+        return uses;
     }
 
     MaterialCache::MaterialCache(TextureUploader& uploader_, const Asset::AssetRegistry& registry_,
@@ -84,6 +111,78 @@ namespace SDEngine::RenderPipeline
         this->materials.clear();
         this->edits.clear();
         this->other_shaders.clear();
+        this->received_documents.clear();
+    }
+
+    bool MaterialCache::HasTexture(const AssetRef& reference, bool srgb) const
+    {
+        return reference.guid == Guid{} || this->textures[srgb ? 1 : 0].contains(MakeTextureKey(reference));
+    }
+
+    bool MaterialCache::HasDocument(const Asset::AssetGuid& guid) const
+    {
+        return this->materials.contains(guid) || this->edits.contains(guid) || this->other_shaders.contains(guid) ||
+               this->received_documents.contains(guid);
+    }
+
+    const Asset::LitMaterialDesc* MaterialCache::FindEditedDesc(const Asset::AssetGuid& guid) const
+    {
+        const auto edited = this->edits.find(guid);
+        return edited == this->edits.end() ? nullptr : &edited->second;
+    }
+
+    void MaterialCache::AddTexture(const AssetRef& reference, bool srgb, Result<UploadedTexture, std::string> texture)
+    {
+        const TextureKey key = MakeTextureKey(reference);
+        auto& loaded = this->textures[srgb ? 1 : 0];
+        if (loaded.contains(key))
+        {
+            if (texture)
+            {
+                this->uploader.Release(std::move(texture->texture));
+            }
+            return;
+        }
+        if (!texture)
+        {
+            // 読めなかったことも覚える（空の GpuTexture）。
+            loaded[key] = {};
+            LogWarning(LOG_CATEGORY, texture.error());
+            return;
+        }
+        loaded[key] = std::move(texture->texture);
+        this->texture_infos[srgb ? 1 : 0][key] = texture->info;
+    }
+
+    void MaterialCache::AddResourceTexture(const std::filesystem::path& path,
+                                           Result<UploadedTexture, std::string> texture)
+    {
+        const std::string key = path.generic_string();
+        if (this->resource_textures.contains(key))
+        {
+            if (texture)
+            {
+                this->uploader.Release(std::move(texture->texture));
+            }
+            return;
+        }
+        if (!texture)
+        {
+            this->resource_textures[key] = {};
+            LogWarning(LOG_CATEGORY, texture.error());
+            return;
+        }
+        this->resource_textures[key] = std::move(texture->texture);
+    }
+
+    void MaterialCache::AddDocument(const Asset::AssetGuid& guid, Result<Asset::LitMaterialDesc, std::string> desc)
+    {
+        this->received_documents.try_emplace(guid, std::move(desc));
+    }
+
+    uint32_t MaterialCache::GetFileReadCount() const noexcept
+    {
+        return this->file_read_count;
     }
 
     MaterialCache::TextureKey MaterialCache::MakeTextureKey(const AssetRef& reference)
@@ -134,6 +233,7 @@ namespace SDEngine::RenderPipeline
             }
             full_path = FullPathUtf8(this->project_root, *path);
         }
+        ++this->file_read_count;
         const auto image = Asset::ImportTexture(full_path, srgb ? Asset::ColorSpace::Srgb : Asset::ColorSpace::Linear);
         if (!image)
         {
@@ -169,6 +269,7 @@ namespace SDEngine::RenderPipeline
             return known->second.IsValid() ? known->second.GetSrvIndex() : 0;
         }
         GpuTexture& slot = this->resource_textures[key]; // 読めなかったことも覚える
+        ++this->file_read_count;
         const auto image = Asset::ImportTexture(key, Asset::ColorSpace::Linear);
         if (!image)
         {
@@ -204,6 +305,15 @@ namespace SDEngine::RenderPipeline
             LogWarning(LOG_CATEGORY, std::format("GUID {} のマテリアルは Lit でない（描かない）", guid.ToString()));
             return std::nullopt;
         }
+        if (const auto received = this->received_documents.find(guid); received != this->received_documents.end())
+        {
+            if (!received->second)
+            {
+                LogWarning(LOG_CATEGORY, received->second.error());
+                return std::nullopt;
+            }
+            return *received->second;
+        }
         const auto path = this->registry.FindPath(guid);
         if (!path)
         {
@@ -211,6 +321,7 @@ namespace SDEngine::RenderPipeline
                        std::format("GUID {} のマテリアルが GUID の表に無い（描かない）", guid.ToString()));
             return std::nullopt;
         }
+        ++this->file_read_count;
         const auto desc = Asset::LoadMaterialFile(std::filesystem::path(
             std::u8string(reinterpret_cast<const char8_t*>(FullPathUtf8(this->project_root, *path).c_str()))));
         if (!desc)
@@ -230,12 +341,15 @@ namespace SDEngine::RenderPipeline
         material.smoothness = desc.smoothness;
         material.occlusion_strength = desc.occlusion_strength;
         material.alpha_cutoff = desc.alpha_clip ? desc.alpha_cutoff : 0.0f;
-        material.base_texture = this->LoadTexture(desc.base_map, true);
-        material.metallic_gloss_texture = this->LoadTexture(desc.metallic_gloss_map, false);
-        material.occlusion_texture = this->LoadTexture(desc.occlusion_map, false);
-        material.emission_texture = this->LoadTexture(desc.emission_map, true);
+        const auto load = [this, &desc](const TextureSlot& slot) {
+            return this->LoadTexture(desc.*slot.map, slot.is_srgb);
+        };
+        material.base_texture = load(BASE_MAP);
+        material.metallic_gloss_texture = load(METALLIC_GLOSS_MAP);
+        material.occlusion_texture = load(OCCLUSION_MAP);
+        material.emission_texture = load(EMISSION_MAP);
         material.has_metallic_gloss_map = desc.metallic_gloss_map.guid != Guid{};
-        material.normal_texture = this->LoadTexture(desc.bump_map, false);
+        material.normal_texture = load(BUMP_MAP);
         material.normal_scale = desc.bump_scale;
         // 読めなかったマップ（白）で法線を傾けない。
         material.has_normal_map = material.normal_texture != this->GetWhiteTextureIndex();
@@ -287,17 +401,71 @@ namespace SDEngine::RenderPipeline
         const Asset::AssetGuid guid(reference.guid);
         if (const auto known = this->materials.find(guid); known != this->materials.end())
         {
-            return known->second ? &*known->second : nullptr;
+            return known->second.gpu ? &*known->second.gpu : nullptr;
         }
         // 読めなかったことも覚える（警告は最初の 1 回だけ）。
-        this->materials[guid] = std::nullopt;
+        this->materials[guid] = {};
         const auto desc = this->ResolveDesc(guid);
         if (!desc)
         {
             return nullptr;
         }
         auto& stored = this->materials[guid];
-        stored = this->BuildGpu(*desc);
-        return &*stored;
+        stored.gpu = this->BuildGpu(*desc);
+        stored.textures = ListTextures(*desc);
+        return &*stored.gpu;
+    }
+
+    bool MaterialCache::Contains(const AssetRef& reference) const
+    {
+        const Asset::AssetGuid guid(reference.guid);
+        if (const auto row = this->materials.find(guid); row != this->materials.end() && row->second.gpu)
+        {
+            return true;
+        }
+        const auto received = this->received_documents.find(guid);
+        return this->edits.contains(guid) || (received != this->received_documents.end() && received->second);
+    }
+
+    uint32_t MaterialCache::ReleaseUnused(std::span<const AssetRef> used_materials,
+                                          std::span<const MaterialTextureUse> used_textures)
+    {
+        const auto is_used_material = [used_materials](const Asset::AssetGuid& guid) {
+            return std::ranges::any_of(used_materials, [&guid](const AssetRef& reference) {
+                return Asset::AssetGuid(reference.guid) == guid;
+            });
+        };
+        // 受け取った控えは、失敗の控えも消す。残すと HasDocument が真のままで、次の裏の読み込みがその .mat を読まない
+        // （.mat は粒用の表にも渡され、使わない方の表には失敗の控えが入る）。
+        std::erase_if(this->received_documents, [&](const auto& entry) { return !is_used_material(entry.first); });
+        std::erase_if(this->materials, [&](const auto& entry) {
+            return entry.second.gpu.has_value() && !is_used_material(entry.first);
+        });
+
+        std::array<std::unordered_set<TextureKey, TextureKeyHash>, 2> kept;
+        const auto keep = [&kept](const MaterialTextureUse& use) {
+            kept[use.is_srgb ? 1 : 0].insert(MakeTextureKey(use.reference));
+        };
+        std::ranges::for_each(used_textures, keep);
+        for (const auto& [guid, row] : this->materials)
+        {
+            std::ranges::for_each(row.textures, keep);
+        }
+        uint32_t released = 0;
+        for (size_t srgb = 0; srgb < this->textures.size(); ++srgb)
+        {
+            std::erase_if(this->textures[srgb], [&](auto& entry) {
+                // 読めなかった記録（空）は残す。消すと、次に引いたときに警告をもう 1 回出す。
+                if (!entry.second.IsValid() || kept[srgb].contains(entry.first))
+                {
+                    return false;
+                }
+                this->uploader.Release(std::move(entry.second));
+                this->texture_infos[srgb].erase(entry.first);
+                ++released;
+                return true;
+            });
+        }
+        return released;
     }
 }

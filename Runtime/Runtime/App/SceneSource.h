@@ -126,6 +126,13 @@ namespace SDEngine::App
     {
         ~ExtractContextReset();
     };
+    // SceneManager が、壊れた scene_view の asset_loader を指したままにならないようにする。
+    struct ScenePreloaderReset
+    {
+        Scene::SceneManager* manager = nullptr;
+
+        ~ScenePreloaderReset();
+    };
 
     // 描画用に GPU へ上げたシーン（scene_view）と、その表示元の解除。scene_view は device より先に壊すので、
     // GraphicsContext より後ろに置く。
@@ -149,6 +156,8 @@ namespace SDEngine::App
 
         bool gltf_mode = false;
         std::optional<SceneView> scene_view;
+        // scene_view より先に壊す。
+        ScenePreloaderReset preloader_reset;
         MaterialLightingPanelReset material_lighting_panel_reset;
         std::vector<PendingMaterialEdit> pending_material_edits;
         // 描画データの取り出しが引くので、extract_reset より前に宣言して、引く関数を外したあとに壊す。

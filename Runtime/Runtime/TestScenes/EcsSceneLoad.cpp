@@ -71,6 +71,8 @@ namespace SDEngine::TestScenes
 
     EcsSceneRun::~EcsSceneRun()
     {
+        // asset_loader は scene_manager より先に壊れる。
+        this->scene_manager.SetAssetPreloader(nullptr);
         // 呼び出し元に残さないよう、どの終わり方でも外す。途中の段で失敗して終わるときも、ここを通る。
         this->extract.models = nullptr;
         this->extract.fonts = nullptr;
@@ -240,9 +242,27 @@ namespace SDEngine::TestScenes
         this->scene_manager.SetSources({.scenes = Scene::MakeSceneTextSource(root),
                                         .prefabs = this->prefab_source,
                                         .scripts = this->script_source,
+                                        .make_read_sources = [this, root]() { return this->MakeReadSources(root); },
                                         .build_scenes = &this->build_scenes});
         this->scene_manager.SetStartScene(std::move(start_scene));
         this->system_runner->SetSceneManager(&this->scene_manager);
+    }
+
+    Scene::SceneReadSources EcsSceneRun::MakeReadSources(const std::filesystem::path& root) const
+    {
+        // ワーカーには、表の写しを渡す。引く順は、script_source と同じ。
+        const auto assets = std::make_shared<const Asset::AssetRegistry>(this->registry);
+        const auto script_assets = std::make_shared<const Asset::AssetRegistry>(this->script_registry);
+        Scene::SceneReadSources read;
+        read.scenes = Scene::MakeSceneTextSource(root);
+        read.prefabs = [assets, inner = Asset::MakePrefabTextSource(*assets, this->project_root)](
+                           std::string_view guid) { return inner(guid); };
+        read.scripts = [assets, script_assets, scene_scripts = Asset::MakeScriptTypeSource(*assets),
+                        project_scripts = Asset::MakeScriptTypeSource(*script_assets)](std::string_view guid) {
+            auto type_name = scene_scripts(guid);
+            return type_name ? type_name : project_scripts(guid);
+        };
+        return read;
     }
 
     void EcsSceneRun::ResetSwitchedState()
