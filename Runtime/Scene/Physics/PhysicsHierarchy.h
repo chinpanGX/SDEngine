@@ -81,6 +81,10 @@ namespace SDEngine::Scene
         bool is_displaced = false;
     };
 
+    // 体の拡大とゆがみ。ワールドの行列から、平行移動とワールドの回転を取り除く。
+    // Collider と体のワールドの行列の差からは作らない。原点から遠いと、誤差が増えるため。
+    [[nodiscard]] DirectX::XMFLOAT4X4 MakeBodyScale(const PhysicsNode& node);
+
     // 階層を 1 回回り、ワールドの姿勢と持ち主の体を求める。
     // 並びと走査用のスタックをメンバに持って使い回し、定常状態ではヒープを確保しない。
     class PhysicsHierarchy

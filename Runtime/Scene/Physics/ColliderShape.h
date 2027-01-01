@@ -34,6 +34,8 @@ namespace SDEngine::Scene
                                                                             const DirectX::XMFLOAT4X4& matrix);
     [[nodiscard]] Result<Physics::ShapeDesc, ColliderProblem> MakeShapeDesc(const CapsuleCollider& collider,
                                                                             const DirectX::XMFLOAT4X4& matrix);
+    // Mesh Collider の形を引くときの拡大。鏡写しの行列は、Z の拡大を負にして表す。
+    [[nodiscard]] Result<Vector3, ColliderProblem> FindMeshScale(const DirectX::XMFLOAT4X4& matrix);
     // 形は、GetPhysicsMeshProvider から引く。拡大は、引いた形に入っている。鏡写しの行列は、Z の拡大を負にして表す。
     // 使えない組（GetMeshColliderProblem）は見ない。呼ぶ側が先に確かめる。
     [[nodiscard]] Result<Physics::ShapeDesc, ColliderProblem> MakeShapeDesc(const MeshCollider& collider,

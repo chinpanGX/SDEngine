@@ -152,6 +152,18 @@ namespace SDEngine::Scene
         return nullptr;
     }
 
+    DirectX::XMFLOAT4X4 MakeBodyScale(const PhysicsNode& node)
+    {
+        DirectX::XMFLOAT4X4 linear = node.world;
+        linear._41 = 0.0f;
+        linear._42 = 0.0f;
+        linear._43 = 0.0f;
+        DirectX::XMFLOAT4X4 inverse_rotation;
+        DirectX::XMStoreFloat4x4(&inverse_rotation, DirectX::XMMatrixRotationQuaternion(
+                                                        DirectX::XMQuaternionInverse(Load(node.world_rotation))));
+        return MultiplyMatrices(linear, inverse_rotation);
+    }
+
     std::span<PhysicsNode> PhysicsHierarchy::GetNodes() noexcept
     {
         return this->nodes;

@@ -140,6 +140,7 @@ namespace SDEngine::TestScenes
                                    *this->uploader);
         this->asset_loader->SetMaterials(this->material_cache.get(), this->particle_materials.get());
         this->asset_loader->SetUiContent(&*this->ui_content);
+        this->asset_loader->SetPhysicsMeshes(&*this->physics_meshes);
         this->scene_manager.SetAssetPreloader(&*this->asset_loader);
         // エディタ用の表示の選択マスクと ID バッファは、EditorMeshRenderer が描く（Editor Overlay のときだけ）。
         if (this->request.editor_overlay || this->options.always_editor_overlay)
