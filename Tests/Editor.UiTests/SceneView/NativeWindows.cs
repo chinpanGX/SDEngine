@@ -65,6 +65,9 @@ internal static class NativeWindows
     /// <summary>窓が見えているか（親が隠れていれば false）。</summary>
     public static bool IsVisible(IntPtr handle) => IsWindowVisible(handle);
 
+    /// <summary>窓が入力を受け付けるか（モーダルの画面が出ている間の親の窓は false）。</summary>
+    public static bool IsEnabled(IntPtr handle) => IsWindowEnabled(handle);
+
     /// <summary>窓が属する最上位の窓（メインの窓か、フロートの窓）。</summary>
     public static IntPtr GetRootWindow(IntPtr handle) => GetAncestor(handle, 2);
 
@@ -195,6 +198,9 @@ internal static class NativeWindows
 
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr h);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowEnabled(IntPtr h);
 
     public static IntPtr GetParentWindow(IntPtr handle) => GetParent(handle);
 
