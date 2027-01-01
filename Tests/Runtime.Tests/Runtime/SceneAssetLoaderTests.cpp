@@ -21,6 +21,7 @@
 #include "Asset/AssetRegistry.h"
 #include "Asset/BuiltinAssets.h"
 #include "Asset/Font/FontLibrary.h"
+#include "Asset/ImageFile.h"
 #include "Common/TemporaryDirectory.h"
 #include "Common/TestData.h"
 #include "Core/Async.h"
@@ -1096,8 +1097,8 @@ TEST_CASE("scene asset loader: a changed image file gets its size from the file 
     bool is_readable = true;
     SUBCASE("the file is saved with another size")
     {
-        std::filesystem::copy_file(SDEngine::Tests::TestDataPath("Sponza/glTF/white.png"), file,
-                                   std::filesystem::copy_options::overwrite_existing);
+        const std::vector<uint8_t> pixels(4 * 4 * 4, 255);
+        REQUIRE(SDEngine::Asset::SaveImagePng(file, pixels, 4, 4).has_value());
     }
     SUBCASE("the file is saved broken")
     {
