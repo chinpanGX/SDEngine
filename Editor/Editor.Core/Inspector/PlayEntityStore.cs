@@ -415,9 +415,24 @@ public sealed class PlayEntityStore : IDisposable
         {
             return;
         }
-        foreach (var typeName in _editedAt.Keys.Where(typeName => _time.GetElapsedTime(_editedAt[typeName]) >= EditQuietTime).ToList())
+        var remaining = TimeSpan.Zero;
+        foreach (var (typeName, at) in _editedAt.ToList())
         {
-            _editedAt.Remove(typeName);
+            var left = EditQuietTime - _time.GetElapsedTime(at);
+            if (left <= TimeSpan.Zero)
+            {
+                _editedAt.Remove(typeName);
+            }
+            else if (remaining == TimeSpan.Zero || left < remaining)
+            {
+                remaining = left;
+            }
+        }
+        if (remaining > TimeSpan.Zero)
+        {
+            // タイマーは、期限より少し早く鳴ることがある。1 回きりなので、かけ直さないと、残った型の控えがいつまでも入らない。
+            // ミリ秒に切り上げる。切り捨てると、0 になってまた早く鳴る。
+            _timer.Change(TimeSpan.FromMilliseconds(Math.Ceiling(remaining.TotalMilliseconds)), Timeout.InfiniteTimeSpan);
         }
         Flush();
     }

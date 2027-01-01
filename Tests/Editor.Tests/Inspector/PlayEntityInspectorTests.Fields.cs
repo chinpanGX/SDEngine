@@ -243,4 +243,42 @@ public sealed partial class PlayEntityInspectorTests
         played.Clear();
         Assert.Equal(stored.Guid.ToString(), editor.Profile.Path);
     }
+
+    [Fact]
+    public void EditedVolume_ShowsTheAssignedProfile()
+    {
+        const string PathA = "Assets/Profiles/A.volumeprofile";
+        const string PathB = "Assets/Profiles/B.volumeprofile";
+        using var files = new VolumeFixtures.Rig(PathA);
+        files.WriteFile(PathB, VolumeSamples.SampleText);
+        var database = new AssetDatabase(files.Root);
+        database.Refresh();
+        Assert.True(database.TryGetGuid(PathA, out var guidA));
+        Assert.True(database.TryGetGuid(PathB, out var guidB));
+        var store = new VolumeProfileStore(VolumeFixtures.Schema, files.Root, database: database);
+        var rig = new Rig(VolumeFixtures.Schema, store);
+        var volume = ComponentData.CreateDefault(VolumeFixtures.Schema, "Volume");
+        volume.Set("profile", JsonValue.Create(guidA.ToString()));
+        rig.Edited.AddComponent(rig.Cube, volume);
+        rig.StartPlaying();
+        rig.Select(rig.Cube);
+        VolumeEditorViewModel Editor() =>
+            Assert.IsType<VolumeEditorViewModel>(rig.Inspector.Components.Single(component => component.TypeName == "Volume").CustomEditor);
+
+        rig.Entities.Apply(Values(rig.Cube, "Cube", 5f, ("Volume", Component("Volume", ("profile", JsonValue.Create(guidB.ToString()))))));
+        Assert.Equal(guidB.ToString(), Editor().Profile.Path);
+        Assert.Same(store.Find(guidB.ToString()), Editor().Overrides.Profile);
+        var undoBefore = rig.Undo.UndoCount;
+        rig.Channel.Clear();
+
+        Editor().Profile.Assign(new AssetDragData(guidA, AssetDragData.MainAssetFileId, AssetTypeResolver.VolumeProfile));
+
+        var sent = Assert.Single(rig.Channel.SentEnvelopes);
+        Assert.Equal(SetFields.MessageType, sent.Type);
+        Assert.Equal(guidA.ToString(), FieldsOf(sent)["profile"]!.GetValue<string>());
+        Assert.Equal(undoBefore + 1, rig.Undo.UndoCount);
+        Assert.Equal(guidA.ToString(), Editor().Profile.Path);
+        Assert.NotNull(Editor().Overrides.Profile);
+        Assert.Same(store.Find(guidA.ToString()), Editor().Overrides.Profile);
+    }
 }

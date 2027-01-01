@@ -177,6 +177,8 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     public const string EnabledFieldName = "enabled";
 
     private IDisposable? _dragHold;
+    // 最後に始めたドラッグ。終わっていても持っている。
+    private FieldDragSession? _drag;
 
     private const string CanvasScalerType = "CanvasScaler";
     private const string UnusedScalerNotice = "World Space の Canvas では使いません";
@@ -332,7 +334,8 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        // ドラッグの途中で欄が作り直されると、ドラッグの終わりが来ないことがある。
+        // ドラッグの途中で欄が作り直されると、ドラッグの終わりが来ないことがある。履歴のまとまりも、ここで閉じる。
+        _drag?.Abandon();
         _dragHold?.Dispose();
         CustomEditor?.Dispose();
         foreach (var row in _rowsByName.Values.OfType<IDisposable>())
@@ -478,11 +481,12 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         // ドラッグのあいだは、届いた値を止める。スライダーに届いた値が、利用者の操作として書かれるため。
         _dragHold?.Dispose();
         _dragHold = _context?.HoldPlayValues?.Invoke(TypeName);
-        return _sink is not null
+        _drag = _sink is not null
             ? new FieldDragSession(field, _sink.Undo, value => _sink.CreateSetValue(field, value), storedInData: true, _dragHold)
             : _context is null
                 ? new FieldDragSession(field, _context, TypeName)
                 : new FieldDragSession(field, _context.Undo, value => CreateContextCommand(_context, field, value), field.IsStored, _dragHold);
+        return _drag;
     }
 
     /// <summary>

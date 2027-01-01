@@ -18,6 +18,7 @@ internal sealed class FieldDragSession
     private readonly bool _inert;
     private readonly IDisposable? _hold;
     private bool _closed;
+    private bool _abandoned;
 
     public FieldDragSession(FieldViewModel field, ComponentEditContext? context, string typeName)
         : this(
@@ -49,8 +50,31 @@ internal sealed class FieldDragSession
         }
     }
 
+    /// <summary>
+    /// 欄が捨てられるときに呼ぶ。まだ終わっていなければ、ここまでの値で確定する。開いたままだと、同じ履歴のほかの編集が全部できなくなるため。
+    /// このあとに届く <see cref="Update"/>、<see cref="Commit"/>、<see cref="Cancel"/> は、何もしない。
+    /// </summary>
+    public void Abandon()
+    {
+        try
+        {
+            if (!_closed)
+            {
+                Commit();
+            }
+        }
+        finally
+        {
+            _abandoned = true;
+        }
+    }
+
     public void Update(JsonNode? value)
     {
+        if (_abandoned)
+        {
+            return;
+        }
         ThrowIfClosed();
         if (_inert)
         {
@@ -66,6 +90,10 @@ internal sealed class FieldDragSession
 
     public void Commit()
     {
+        if (_abandoned)
+        {
+            return;
+        }
         ThrowIfClosed();
         _closed = true;
         try
@@ -80,6 +108,10 @@ internal sealed class FieldDragSession
 
     public void Cancel()
     {
+        if (_abandoned)
+        {
+            return;
+        }
         ThrowIfClosed();
         _closed = true;
         try

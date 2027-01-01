@@ -20,17 +20,21 @@ public sealed partial class PlayEntityInspectorTests
 
     private sealed class Rig
     {
-        public Rig()
+        /// <param name="schema">null のときは、リポジトリの型情報。</param>
+        /// <param name="profiles">Volume Profile の置き場。渡すと、Volume は手書きの Inspector になる。</param>
+        /// <param name="earlyTimer">真のとき、編集のあとの待ちのタイマーを、期限より少し早く鳴らす。</param>
+        public Rig(SchemaDocument? schema = null, SDEngine.Editor.Core.Assets.VolumeProfileStore? profiles = null, bool earlyTimer = false)
         {
+            schema ??= Schema.Value;
             Cube = Edited.CreateEntity("Cube").Id;
             Edited.SetFields(Cube, "Transform", [("localPosition", new JsonArray(5, 0, 0))]);
             Edited.MarkSaved();
-            Hierarchy = new PlayHierarchyStore(Edited, Selection, Schema.Value);
+            Hierarchy = new PlayHierarchyStore(Edited, Selection, schema);
             // 窓と同じ順に作る。選択の変化を、Inspector より先に PlayEntityStore が受ける。
-            Entities = new PlayEntityStore(Hierarchy, Edited, Selection, Schema.Value, Channel, Time, null);
+            Entities = new PlayEntityStore(Hierarchy, Edited, Selection, schema, Channel, earlyTimer ? new EarlyTimeProvider(Time) : Time, null);
             PlayValues.Connect(Entities);
             _ = new EditCommandBuilder(Edited, Channel);
-            Inspector = new InspectorViewModel(Edited, Selection, Undo, Schema.Value, playValues: PlayValues, playEntity: Entities);
+            Inspector = new InspectorViewModel(Edited, Selection, Undo, schema, profiles: profiles, playValues: PlayValues, playEntity: Entities);
         }
 
         public SceneDocument Edited { get; } = new();
@@ -89,6 +93,35 @@ public sealed partial class PlayEntityInspectorTests
         public System.Numerics.Vector3 EditedPosition => new TransformView(Edited.Find(Cube)!.FindComponent("Transform")!).LocalPosition;
 
         public float EditedX => EditedPosition.X;
+    }
+
+    /// <summary>本物のタイマーと同じに、0.3 秒のタイマーを期限より少し早く鳴らす。時刻は、元のものと同じ。</summary>
+    private sealed class EarlyTimeProvider(TestTimeProvider inner) : TimeProvider
+    {
+        public static readonly TimeSpan Early = TimeSpan.FromMilliseconds(11);
+
+        public override long TimestampFrequency => inner.TimestampFrequency;
+
+        public override DateTimeOffset GetUtcNow() => inner.GetUtcNow();
+
+        public override long GetTimestamp() => inner.GetTimestamp();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            return new EarlyTimer(inner.CreateTimer(callback, state, dueTime, period));
+        }
+
+        private sealed class EarlyTimer(ITimer timer) : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                return timer.Change(dueTime == PlayEntityStore.EditQuietTime ? dueTime - Early : dueTime, period);
+            }
+
+            public void Dispose() => timer.Dispose();
+
+            public ValueTask DisposeAsync() => timer.DisposeAsync();
+        }
     }
 
     private static JsonObject Json(ComponentData data)
@@ -350,6 +383,23 @@ public sealed partial class PlayEntityInspectorTests
     }
 
     [Fact]
+    public void ArrivedValues_ReturnWhenTheTimerFiresEarly()
+    {
+        var rig = new Rig(earlyTimer: true);
+        rig.StartPlaying();
+        rig.Select(rig.Spawned);
+        rig.Entities.Apply(Values(rig.Spawned, "Spawned", 1f));
+
+        rig.Inspector.Transform!.Position.X.Commit(2f);
+        rig.Time.Advance(PlayEntityStore.EditQuietTime - EarlyTimeProvider.Early);
+        Assert.Equal(2f, rig.Inspector.Transform.Position.X.Value);
+
+        // 早く鳴ったあとは、ランタイムから何も届かない。残りの時間が過ぎたら、控えが入る。
+        rig.Time.Advance(EarlyTimeProvider.Early);
+        Assert.Equal(1f, rig.Inspector.Transform.Position.X.Value);
+    }
+
+    [Fact]
     public void ArrivedValues_WaitAfterAnEdit()
     {
         var rig = new Rig();
@@ -424,12 +474,22 @@ public sealed partial class PlayEntityInspectorTests
                 // コンポーネントが増えると、欄が作り直される。ドラッグの終わりは来ない。
                 rig.Entities.Apply(Values(rig.Cube, "Cube", 5f, Light(), ("Camera", Component("Camera"))));
                 Assert.NotSame(intensity, rig.Field<FloatFieldViewModel>("Light", "intensity"));
+                // 欄が外れたときに、履歴のまとまりは閉じている。あとからドラッグの終わりが届いても、何も起きない。
+                Assert.False(rig.Undo.IsTransactionOpen);
+                intensity.EndDrag(commit: true);
                 break;
         }
+        Assert.False(rig.Undo.IsTransactionOpen);
         rig.Entities.Apply(Values(rig.Cube, "Cube", 5f, Light(9f), ("Camera", Component("Camera"))));
         rig.Time.Advance(PlayEntityStore.EditQuietTime);
 
         Assert.Equal(9f, rig.Field<FloatFieldViewModel>("Light", "intensity").Value);
+
+        // 履歴が閉じているので、次の編集ができる。
+        var undoBefore = rig.Undo.UndoCount;
+        rig.Field<FloatFieldViewModel>("Light", "intensity").Commit(7f);
+        Assert.Equal(undoBefore + 1, rig.Undo.UndoCount);
+        Assert.Equal(7f, rig.Field<FloatFieldViewModel>("Light", "intensity").Value);
     }
 
     [Theory]
