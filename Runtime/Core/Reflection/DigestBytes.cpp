@@ -323,6 +323,8 @@ namespace SDEngine
             return {};
         }
         case FieldType::Json:
+        // double はコンポーネントに使えないので、digest の並びを決めていない。
+        case FieldType::Double:
             return BAD_VALUE;
         }
         return BAD_VALUE;

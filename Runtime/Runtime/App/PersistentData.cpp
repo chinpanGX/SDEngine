@@ -12,6 +12,7 @@
 #include "Core/StringConversion.h"
 #include "Scene/Application.h"
 #include "Scene/PlayerPrefs.h"
+#include "Scene/SaveFile.h"
 
 namespace SDEngine::App
 {
@@ -51,6 +52,8 @@ namespace SDEngine::App
 
     PersistentDataScope::~PersistentDataScope()
     {
+        // 一時のフォルダを消す前に書き終える。後で書くと、消したフォルダを作り直す。
+        Scene::FlushSaveFiles();
         Scene::ReleasePlayerPrefs();
         Scene::RemoveTemporaryDataPath();
     }

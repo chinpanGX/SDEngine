@@ -67,6 +67,12 @@ namespace SDEngine
         static constexpr FieldType TYPE = FieldType::Float;
     };
 
+    // 構造体とメッセージだけで使える。コンポーネントでは使えない。
+    template <> struct FieldTraits<double>
+    {
+        static constexpr FieldType TYPE = FieldType::Double;
+    };
+
     template <> struct FieldTraits<Vector2>
     {
         static constexpr FieldType TYPE = FieldType::Vec2;
@@ -165,6 +171,8 @@ namespace SDEngine
     [[nodiscard]] nlohmann::json FieldToJson(int32_t value);
     [[nodiscard]] nlohmann::json FieldToJson(int64_t value);
     [[nodiscard]] nlohmann::json FieldToJson(float value);
+    // 読み直すと同じ値になる桁で書く。NaN と無限大は null。
+    [[nodiscard]] nlohmann::json FieldToJson(double value);
     [[nodiscard]] nlohmann::json FieldToJson(const Vector2& value);
     [[nodiscard]] nlohmann::json FieldToJson(const Vector3& value);
     [[nodiscard]] nlohmann::json FieldToJson(const Vector4& value);
@@ -189,6 +197,8 @@ namespace SDEngine
     // 整数だけを受ける（int64 に収まる範囲）。
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, int64_t& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, float& out);
+    // 有限の数だけを受ける。整数の形の数も受ける。
+    [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, double& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Vector2& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Vector3& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Vector4& out);

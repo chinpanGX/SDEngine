@@ -57,42 +57,6 @@ namespace SDEngine::Scene
             return text.substr(0, text.find('\0'));
         }
 
-        // 無いファイルは、空の optional を返す。
-        Result<std::optional<std::string>> ReadWholeFile(const std::filesystem::path& path)
-        {
-            const HANDLE file =
-                CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (file == INVALID_HANDLE_VALUE)
-            {
-                const DWORD error = GetLastError();
-                if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND)
-                {
-                    return std::nullopt;
-                }
-                return std::unexpected(HRESULT_FROM_WIN32(error));
-            }
-            std::string text;
-            std::array<char, 4096> buffer;
-            DWORD size = 0;
-            HRESULT result = S_OK;
-            do
-            {
-                if (!ReadFile(file, buffer.data(), static_cast<DWORD>(buffer.size()), &size, nullptr))
-                {
-                    result = HRESULT_FROM_WIN32(GetLastError());
-                    break;
-                }
-                text.append(buffer.data(), size);
-            } while (size > 0);
-            CloseHandle(file);
-            if (FAILED(result))
-            {
-                return std::unexpected(result);
-            }
-            return text;
-        }
-
         nlohmann::json ToJson(int32_t value)
         {
             return {{"int", value}};

@@ -3,6 +3,7 @@
 #include "Scene/ScriptTest.h"
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -12,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -19,6 +21,7 @@
 
 #include "Asset/AssetGuid.h"
 #include "Asset/Font/TextLayout.h"
+#include "Common/SaveFileGuard.h"
 #include "Common/TestFiles.h"
 #include "Common/TestGuid.h"
 #include "Core/Async.h"
@@ -40,6 +43,7 @@
 #include "Scene/Physics/PhysicsMaterialProvider.h"
 #include "Scene/Physics/PhysicsScene.h"
 #include "Scene/Physics/Rigidbody.h"
+#include "Scene/SaveFile.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneManager.h"
 #include "Scene/SceneWriter.h"
@@ -287,6 +291,30 @@ namespace
     {
         ctx.Step(3);
         SDENGINE_CHECK(!pending_resumed);
+    }
+
+    struct PlayTestSaved
+    {
+        int32_t value = 0;
+    };
+    SDENGINE_STRUCT(PlayTestSaved, SDENGINE_FIELD(value))
+
+    // 合図でなく時間で終わる。ランナーが書き込みを待つ所とスケジューラを壊す所の間に、合図を送る所が無いため。
+    SDEngine::TaskVoid HoldWorkerForTwoSeconds()
+    {
+        co_await SDEngine::Async::SwitchToThreadPool();
+        std::this_thread::sleep_for(std::chrono::seconds(2));
+    }
+
+    // ワーカーを全部ふさいで、書き込みを列に残したまま終わる。
+    SDENGINE_PLAY_TEST(PlayTestSaveAsync, "Assets/Counter.scene")
+    {
+        const uint32_t worker_count = SDEngine::TaskScheduler::GetCurrent().GetWorkerCount();
+        for (uint32_t index = 0; index < worker_count; ++index)
+        {
+            HoldWorkerForTwoSeconds().Forget();
+        }
+        const auto task = SDEngine::Scene::SaveFile::WriteAsync("play", PlayTestSaved{7});
     }
 
     SDENGINE_PLAY_TEST(PlayTestSwitchScene, "Assets/Switcher.scene")
@@ -869,4 +897,19 @@ TEST_CASE("PlayTest: Input Field にフォントとクリップボードがつ�
     CHECK(run.results["tests"][0]["failures"].empty());
     // 実行のあとに、消えた FontLibrary を指したままにしない。
     CHECK(SDEngine::Scene::GetUiFonts() == nullptr);
+}
+
+TEST_CASE("PlayTest: 裏の書き込みを待ってから終わる")
+{
+    const TemporaryProject project;
+    const SDEngine::Tests::SaveFileGuard guard;
+
+    const TestRun run = RunTests(project.root, SDEngine::ScriptTestMode::Play, "PlayTestSaveAsync");
+
+    INFO(Dump(run));
+    CHECK(run.exit_code == SDEngine::ExitCode::PASS);
+    REQUIRE(std::filesystem::exists(guard.GetFile("play")));
+    const auto save = SDEngine::Scene::SaveFile::Read<PlayTestSaved>("play");
+    REQUIRE(save.has_value());
+    CHECK(save->value.value == 7);
 }

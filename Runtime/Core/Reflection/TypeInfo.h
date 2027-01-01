@@ -25,7 +25,8 @@ namespace SDEngine
 
     // 型情報の ftype の値。LayerMask、Curve は、C++ の型を足すときに使う。
     // Int64、List、Struct、Json は、メッセージの本文で最初に使う。Json はメッセージだけで、
-    // コンポーネントのフィールドには使えない。
+    // コンポーネントのフィールドには使えない。Double も、構造体とメッセージだけで使える。
+    // 新しい値は終わりに足す。今の番号を変えないため。
     enum class FieldType
     {
         Bool,
@@ -46,6 +47,7 @@ namespace SDEngine
         Int64,
         Json,
         Gradient,
+        Double,
     };
 
     struct FieldRange
@@ -149,6 +151,12 @@ namespace SDEngine
         // 書き込みは、失敗したときに実体を変えない。
         std::function<nlohmann::json(const void* component)> read;
         std::function<Result<void, FieldError>(void* component, const nlohmann::json& value)> write;
+
+        // Unity の JsonUtility と同じ形の JSON で読み書きする。構造体とメッセージのフィールドだけが持つ。
+        // 失敗の値は、合わない項目の名前（入れ子は "player.speed" の形）。このフィールドそのものが合わなければ空。
+        // 書き込みは、失敗したときに、実体が途中まで書き換わっていることがある。
+        std::function<Result<nlohmann::ordered_json, std::string>(const void* owner)> read_unity;
+        std::function<Result<void, std::string>(void* owner, const nlohmann::json& value)> write_unity;
     };
 
     struct EnumValueInfo
