@@ -1,3 +1,4 @@
+using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Undo;
 
@@ -13,6 +14,32 @@ public static class AudioMixerCommands
     public static IUndoableCommand Set(AudioMixerDocument document, string name, Func<AudioMixerData, AudioMixerData> change)
     {
         return new SetCommand(document, name, change);
+    }
+
+    /// <summary>中身を全部、読み直したものに入れ替える（外部の変更の取り込み）。</summary>
+    internal static IUndoableCommand Replace(AudioMixerDocument document, AudioMixerDocument loaded)
+    {
+        return new ReplaceCommand(document, loaded);
+    }
+
+    [EditorCommand("AudioMixer.Replace")]
+    private sealed class ReplaceCommand(AudioMixerDocument document, AudioMixerDocument loaded) : IUndoableCommand
+    {
+        private readonly AudioMixerData _data = document.Data;
+        private readonly List<SceneYaml.Document> _source = document.Source;
+        private readonly AudioMixerData _readData = document.ReadData;
+
+        public string Name => "Reload Audio Mixer";
+
+        public void Do()
+        {
+            document.Load(loaded.Data, loaded.Source, loaded.ReadData, 1);
+        }
+
+        public void Undo()
+        {
+            document.Load(_data, _source, _readData, -1);
+        }
     }
 
     [EditorCommand("AudioMixer.Set")]

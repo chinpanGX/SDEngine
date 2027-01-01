@@ -19,10 +19,22 @@ public sealed class AudioMixerDocument : SettingsAssetDocument<AudioMixerData>
     public AudioMixerData Data => Value;
 
     /// <summary>読んだドキュメント。ファイルの中の順。</summary>
-    internal List<SceneYaml.Document> Source { get; }
+    internal List<SceneYaml.Document> Source { get; private set; }
 
     /// <summary>読んだときの値。書くときに、今の値と比べて、消したものと木の変更を決める。</summary>
-    internal AudioMixerData ReadData { get; }
+    internal AudioMixerData ReadData { get; private set; }
+
+    /// <summary>
+    /// 読んだ木ごと中身を入れ替える（外部の変更の取り込みと、その Undo）。
+    /// 値だけを替えると、書くときに古い木と比べて、外部で足したものを消してしまう。
+    /// </summary>
+    internal void Load(AudioMixerData data, List<SceneYaml.Document> source, AudioMixerData readData, int revisionDelta)
+    {
+        // 値が変わった知らせの受け手が書き出しても合うように、木を先に替える。
+        Source = source;
+        ReadData = readData;
+        Apply(data, revisionDelta);
+    }
 
     /// <summary>
     /// 新しいグループの番号と GUID。番号は、文書の中のどの番号とも、互いにも重ならない。

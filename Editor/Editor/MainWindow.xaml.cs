@@ -345,6 +345,7 @@ public partial class MainWindow : Window
         _sync.EnvironmentSender.Dispose();
         _watch?.DocumentReloader.Dispose();
         _watch?.EditorBuildSettingsReloader.Dispose();
+        _watch?.AudioMixerReloader.Dispose();
         _watch?.AssetWatcher.Dispose();
         _watch?.Source.Dispose();
         _runtime.Events.Dispose();

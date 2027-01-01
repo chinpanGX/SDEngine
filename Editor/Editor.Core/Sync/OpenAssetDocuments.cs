@@ -74,6 +74,12 @@ public sealed class OpenAssetDocuments(
         return OpenSettings(_audioMixers, fullPath, AudioMixerSerializer.ReadFile, "Audio Mixer ");
     }
 
+    /// <summary>すでに開いている Audio Mixer。開いていなければ、開かずに null。</summary>
+    public AudioMixerDocument? FindAudioMixer(string fullPath)
+    {
+        return _audioMixers.GetValueOrDefault(Path.GetFullPath(fullPath));
+    }
+
     /// <summary>VRM のマテリアルの上書きを開く。VRM ごとに、文書と送り手を 1 つだけ持つ。</summary>
     public VrmMaterialOverrides OpenVrm(string fullPath)
     {
