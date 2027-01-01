@@ -115,6 +115,15 @@ internal static class NativeWindows
         PostMouse(handle, 0x0205, x, y);
     }
 
+    /// <summary>窓へ WM_CLOSE を直接送る。窓を前面に出さず、フォーカスも動かさない。送れなければ例外を投げる。</summary>
+    public static void PostClose(IntPtr handle)
+    {
+        if (!PostMessage(handle, 0x0010, IntPtr.Zero, IntPtr.Zero))
+        {
+            throw new InvalidOperationException("窓へ WM_CLOSE を送れない");
+        }
+    }
+
     /// <summary>窓へ WM_KEYDOWN を直接送る（実際のキーボードは使わない。修飾キーの状態は、受け手のテスト用の入口で別に決める）。</summary>
     public static void PostKeyDown(IntPtr handle, int virtualKey)
     {
