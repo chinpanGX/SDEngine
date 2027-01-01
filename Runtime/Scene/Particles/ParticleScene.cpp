@@ -49,6 +49,18 @@ namespace SDEngine::Scene
         return created;
     }
 
+    void ParticleScene::Remove(entt::entity entity)
+    {
+        const uint32_t index = this->FindIndex(entity);
+        if (index == this->instances.size())
+        {
+            return;
+        }
+        this->instances.erase(this->instances.begin() + index);
+        // 消した行の次の行が、同じ番号に詰まる。
+        this->next_index = index;
+    }
+
     void ParticleScene::RemoveMissing(Scene& scene)
     {
         std::erase_if(this->instances, [&scene](const ParticleInstance& row) {

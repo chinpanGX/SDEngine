@@ -251,6 +251,13 @@ namespace SDEngine::RenderPipeline
                         this->has_warned_audio_limit, target, depth);
     }
 
+    void ColliderGizmoRenderer::RenderParticleShapes(const RenderScene& scene, Rhi::Texture& target,
+                                                     Rhi::Texture& depth)
+    {
+        this->DrawLines(scene, scene.particle_shapes, PARTICLE_SHAPE_COLOR, PARTICLE_SHAPE_ALPHA, "粒の出る形の線",
+                        this->has_warned_particle_limit, target, depth);
+    }
+
     void ColliderGizmoRenderer::DrawLines(const RenderScene& scene, std::span<const ColliderGizmoInput> inputs,
                                           const OverlayColor8& color, float alpha, std::string_view lines_name,
                                           bool& has_warned, Rhi::Texture& target, Rhi::Texture& depth)

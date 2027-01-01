@@ -62,6 +62,8 @@ public class SceneFileUiTests
         Assert.NotNull(app.WaitForElementAnywhere("UnsavedChangesDialog", s_wait));
         Assert.NotNull(app.WaitForElementAnywhere("Unsaved.Save", s_wait));
         Assert.NotNull(app.WaitForElementAnywhere("Unsaved.DontSave", s_wait));
+        // 確認が出ている間は、閉じる命令を送らない（送ると、確認が重ねて呼ばれるおそれがある）。
+        Assert.Throws<FlaUI.Core.Exceptions.ElementNotEnabledException>(() => EditorApp.PostClose(app.MainWindow));
         app.WaitForElementAnywhere("Unsaved.Cancel", s_wait)!.AsButton().Invoke();
         Assert.False(app.WaitForExit(TimeSpan.FromSeconds(2)));
         Assert.Equal("Untitled* - SDEngine Editor", app.MainWindow.Title);

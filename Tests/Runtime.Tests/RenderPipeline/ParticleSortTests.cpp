@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <limits>
+#include <numeric>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -118,4 +121,54 @@ TEST_CASE("ParticleSort: the distance is a length")
     std::vector<uint32_t> order;
     SortParticles(particles, ParticleSortMode::ByDistance, {0, 0, 0}, order);
     CHECK(order == std::vector<uint32_t>{1, 0});
+}
+
+TEST_CASE("ParticleSort: invalid keys keep a strict order")
+{
+    constexpr uint32_t COUNT = 1000;
+    constexpr float NOT_A_NUMBER = std::numeric_limits<float>::quiet_NaN();
+    std::vector<ParticleDrawData> particles;
+    std::vector<uint32_t> invalid;
+    std::vector<uint32_t> finite;
+    for (uint32_t index = 0; index < COUNT; ++index)
+    {
+        if (index % 3 == 0)
+        {
+            particles.push_back(MakeParticle({NOT_A_NUMBER, 0, 0}, NOT_A_NUMBER));
+            invalid.push_back(index);
+            continue;
+        }
+        // 鍵が大きいほど、遠く、古い。
+        const float key = static_cast<float>(index % 7 + 1);
+        particles.push_back(MakeParticle({0, 0, key}, key));
+        finite.push_back(index);
+    }
+    // 有限の粒だけを、鍵の順に並べる。同じ鍵の中は、番号の順。
+    const auto sort_finite = [&](bool descending) {
+        std::vector<uint32_t> result = finite;
+        std::stable_sort(result.begin(), result.end(), [&](uint32_t a, uint32_t b) {
+            return descending ? particles[a].age > particles[b].age : particles[a].age < particles[b].age;
+        });
+        return result;
+    };
+    const auto join = [](std::vector<uint32_t> head, const std::vector<uint32_t>& tail) {
+        head.insert(head.end(), tail.begin(), tail.end());
+        return head;
+    };
+    std::vector<uint32_t> identity(COUNT);
+    std::iota(identity.begin(), identity.end(), 0u);
+
+    std::vector<uint32_t> order;
+    SortParticles(particles, ParticleSortMode::None, {0, 0, 0}, order);
+    CHECK(order == identity);
+    // 鍵が決まらない粒は、いちばん遠く、いちばん古いものとして並ぶ。
+    SortParticles(particles, ParticleSortMode::ByDistance, {0, 0, 0}, order);
+    CHECK(order == join(invalid, sort_finite(true)));
+    SortParticles(particles, ParticleSortMode::OldestInFront, {0, 0, 0}, order);
+    CHECK(order == join(sort_finite(false), invalid));
+    SortParticles(particles, ParticleSortMode::YoungestInFront, {0, 0, 0}, order);
+    CHECK(order == join(invalid, sort_finite(true)));
+    // カメラの位置が有限でないと、どの粒の長さも決まらない。
+    SortParticles(particles, ParticleSortMode::ByDistance, {NOT_A_NUMBER, 0, 0}, order);
+    CHECK(order == identity);
 }

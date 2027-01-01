@@ -235,6 +235,7 @@ namespace SDEngine::App
         }
         view_tools.audio_preview.emplace(MakeSendFn(connection), scene.system_runner->GetAudioOutput());
         view_tools.audio_meters.emplace(MakeSendFn(connection), scene.system_runner->GetAudioOutput());
+        view_tools.particle_preview.emplace(MakeSendFn(connection));
         view_tools.animator_state.emplace(MakeSendFn(connection), scene.scene_holder, scene.play_controller);
         view_tools.gizmo.emplace(
             MakeSendFn(connection), [&scene]() -> Scene::Scene& { return scene.scene_holder.Get(); },
@@ -282,6 +283,24 @@ namespace SDEngine::App
         if (view_tools.animator_state)
         {
             view_tools.animator_state->HandleMessage(envelope);
+        }
+    }
+
+    void HandleParticlePreviewMessage(SceneViewTools& view_tools, const EditorLink::Envelope& envelope)
+    {
+        if (view_tools.particle_preview)
+        {
+            view_tools.particle_preview->HandleMessage(envelope);
+        }
+    }
+
+    void UpdateParticlePreview(SceneViewTools& view_tools, Scene::Scene& scene, std::span<const Guid> selection,
+                               bool is_stopped, std::optional<float> fixed_delta_seconds)
+    {
+        if (view_tools.particle_preview)
+        {
+            view_tools.particle_preview->Update(scene, selection, is_stopped,
+                                                EditorLink::ParticlePreviewService::Clock::now(), fixed_delta_seconds);
         }
     }
 

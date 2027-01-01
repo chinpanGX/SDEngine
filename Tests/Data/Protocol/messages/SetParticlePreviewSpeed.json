@@ -1,0 +1,7 @@
+{
+  "kind": "cmd",
+  "type": "SetParticlePreviewSpeed",
+  "body": {
+    "speed": 2.5
+  }
+}

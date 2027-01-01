@@ -48,6 +48,9 @@ namespace SDEngine::RenderPipeline
         float max_screen_size = 0.5f;
         // 半透明の並びで使う、部品の位置。
         Vector3 center;
+        // 絵を分ける数（Texture Sheet Animation）。1 と 1 なら、絵の全体を貼る。
+        uint32_t sheet_columns = 1;
+        uint32_t sheet_rows = 1;
     };
 
     // 部品ごとにリングへ 1 つ書く。Particles.hlsl と同じ並び。
@@ -66,6 +69,9 @@ namespace SDEngine::RenderPipeline
         uint32_t blend_mode = 0;
         // リングの中の、並べたあとの最初の粒の場所。
         uint32_t particle_offset = 0;
+        uint32_t sheet_columns = 1;
+        uint32_t sheet_rows = 1;
+        uint32_t padding[2] = {};
     };
-    static_assert(sizeof(ParticleBatchConstants) == 80);
+    static_assert(sizeof(ParticleBatchConstants) == 96);
 }

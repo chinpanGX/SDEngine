@@ -588,6 +588,37 @@ namespace SDEngine::EditorLink
         std::vector<float> peaks;
     };
 
+    // エディタからランタイムへ。停止中に選んだ Particle System の試し再生を操作する。
+    struct ControlParticlePreview
+    {
+        static constexpr std::string_view TYPE_NAME = "ControlParticlePreview";
+
+        // "play"、"pause"、"restart"、"stop"。
+        std::string action;
+    };
+
+    // エディタからランタイムへ。試し再生の速さ。ランタイムが 0〜100 に収める。
+    struct SetParticlePreviewSpeed
+    {
+        static constexpr std::string_view TYPE_NAME = "SetParticlePreviewSpeed";
+
+        float speed = 1.0f;
+    };
+
+    // ランタイムからエディタへ。is_active、play_state、speed が変わったらすぐ、時刻だけなら 0.1 秒に 1 回まで。
+    struct ParticlePreviewState
+    {
+        static constexpr std::string_view TYPE_NAME = "ParticlePreviewState";
+
+        // 選んだ組があるか。偽なら、エディタは窓を消す。
+        bool is_active = false;
+        // "stopped"、"playing"、"paused"。
+        std::string play_state = "stopped";
+        // 組を始めてから進めた秒数。速さを掛けたあとの値。
+        float time = 0.0f;
+        float speed = 1.0f;
+    };
+
     // エディタからランタイムへ。再生中の状態を送る Animator のエンティティ。空なら止める。前の購読は、置き換える。
     struct SubscribeAnimatorState
     {

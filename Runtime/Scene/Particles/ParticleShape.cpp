@@ -51,6 +51,15 @@ namespace SDEngine::Scene
         }
     }
 
+    Vector3 TransformParticleShapePoint(const ParticleSystem& system, const Vector3& point)
+    {
+        const Vector3 scale = Limit(system.shape_scale, PARTICLE_SHAPE_SCALE);
+        const Vector3 offset = Limit(system.shape_position, PARTICLE_SHAPE_POSITION);
+        const DirectX::XMVECTOR rotation = MakeShapeRotation(Limit(system.shape_rotation, PARTICLE_SHAPE_ROTATION));
+        const Vector3 position = Rotate(Multiply(point, scale), rotation);
+        return {position.x + offset.x, position.y + offset.y, position.z + offset.z};
+    }
+
     ParticleShapeSample SampleParticleShape(const ParticleSystem& system, ParticleRandom& random)
     {
         if (!system.shape_enabled)
@@ -110,10 +119,8 @@ namespace SDEngine::Scene
         }
 
         const Vector3 scale = Limit(system.shape_scale, PARTICLE_SHAPE_SCALE);
-        const Vector3 offset = Limit(system.shape_position, PARTICLE_SHAPE_POSITION);
         const DirectX::XMVECTOR rotation = MakeShapeRotation(Limit(system.shape_rotation, PARTICLE_SHAPE_ROTATION));
-        const Vector3 position = Rotate(Multiply(sample.position, scale), rotation);
-        return {.position = {position.x + offset.x, position.y + offset.y, position.z + offset.z},
+        return {.position = TransformParticleShapePoint(system, sample.position),
                 .direction = Rotate(NormalizeDirection(Multiply(sample.direction, scale)), rotation)};
     }
 }

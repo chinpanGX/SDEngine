@@ -359,6 +359,7 @@ namespace SDEngine
         ExtractAudioRanges(scene, extract.selection, out.audio_ranges);
         ExtractAudioIcons(scene, out);
         ExtractParticles(scene, out);
+        this->particle_shape_gizmos.Extract(scene, extract.selection, out.particle_shapes);
     }
 
     // Presentation は、Simulation（Transform の計算）のあと。停止中の編集も画面に出すので、Always。

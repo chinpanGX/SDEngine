@@ -94,6 +94,14 @@ TEST_CASE("the sample of each audio message round trips through its C++ struct")
     CheckSampleRoundTripsThroughStruct<SetAnimatorParameter>("SetAnimatorParameter");
 }
 
+TEST_CASE("the sample of each particle preview message round trips through its C++ struct")
+{
+    using namespace SDEngine::EditorLink;
+    CheckSampleRoundTripsThroughStruct<ControlParticlePreview>("ControlParticlePreview");
+    CheckSampleRoundTripsThroughStruct<SetParticlePreviewSpeed>("SetParticlePreviewSpeed");
+    CheckSampleRoundTripsThroughStruct<ParticlePreviewState>("ParticlePreviewState");
+}
+
 // 「実装で確かめること」: C# が "G9" で書いた float の文字列を C++ が読み、ビット列まで一致する。
 TEST_CASE("floats written by C# with 9 digits are read back bit for bit, and written again with the same bits")
 {

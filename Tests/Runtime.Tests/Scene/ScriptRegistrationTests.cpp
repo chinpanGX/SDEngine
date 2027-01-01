@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <cmath>
 #include <string>
+#include <vector>
 
 #include <Windows.h>
 
@@ -15,6 +17,7 @@
 #include "Scene/ComponentRegistry.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/ParticleSceneTestHelpers.h"
+#include "Scene/Particles/ParticleControl.h"
 #include "Scene/PlayerPrefs.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
@@ -259,4 +262,54 @@ TEST_CASE("ScriptRegistration: the fixture emits particles from the DLL")
     fixture->Update(context);
 
     CHECK(SDEngine::Tests::CopyParticles(scene, *entity).size() == expected);
+}
+
+TEST_CASE("ScriptRegistration: the fixture rewrites particles from the DLL")
+{
+    REQUIRE(LoadScriptFixture());
+    const char* name = "FixtureParticleList";
+    float expected_x = 7.0f;
+    float expected_size = 1.0f;
+    float expected_alpha = 0.4f;
+    SUBCASE("名前が合う")
+    {
+    }
+    SUBCASE("ほかの名前")
+    {
+        name = "Other";
+        expected_x = 0.0f;
+        expected_size = 2.0f;
+        expected_alpha = 0.8f;
+    }
+    SDEngine::Scene::Scene scene;
+    const auto entity = scene.CreateEntity(*SDEngine::Guid::Parse("00000000000000000000000000000001"));
+    REQUIRE(entity.has_value());
+    entity->Add(SDEngine::Scene::EntityInfo{.name = name});
+    SDEngine::Scene::ParticleSystem system = SDEngine::Tests::MakeSystem();
+    system.play_on_awake = false;
+    system.start_size = SDEngine::Tests::MakeConstant(2.0f);
+    system.start_color.max_color = {1.0f, 1.0f, 1.0f, 0.8f};
+    // 既定の曲線は 0 から始まり、出した直後の大きさが 0 になるので、一定の値にする。
+    system.size_over_lifetime_enabled = true;
+    system.size_over_lifetime = SDEngine::Tests::MakeConstant(0.5f);
+    system.color_over_lifetime_enabled = true;
+    system.color_over_lifetime.min_max_state = SDEngine::MinMaxGradientMode::Color;
+    system.color_over_lifetime.max_color = {1.0f, 1.0f, 1.0f, 0.5f};
+    entity->Add(system);
+    SDEngine::Scene::ParticleControl(scene, *entity).Emit(3);
+    const auto fixture_desc = SDEngine::Scene::SystemRegistry::Get().Find("FixtureSystem");
+    REQUIRE(fixture_desc.has_value());
+    const auto fixture = fixture_desc->get().factory();
+    SDEngine::Scene::SystemContext context{scene, SDEngine::Scene::FrameTime{0.1f, 0}};
+
+    fixture->Update(context);
+
+    const std::vector<SDEngine::Scene::Particle> particles = SDEngine::Tests::CopyParticles(scene, *entity);
+    REQUIRE(particles.size() == 3);
+    for (const SDEngine::Scene::Particle& particle : particles)
+    {
+        CHECK(std::abs(particle.position.x - expected_x) <= 0.001f);
+        CHECK(std::abs(particle.start_size - expected_size) <= 0.001f);
+        CHECK(std::abs(particle.start_color.a - expected_alpha) <= 0.001f);
+    }
 }

@@ -163,6 +163,8 @@ namespace SDEngine::RenderPipeline
         std::vector<ColliderGizmoInput> colliders;
         // エディタで選んでいる Audio Source の、Min Distance と Max Distance の球（Scene View の線）。
         std::vector<ColliderGizmoInput> audio_ranges;
+        // エディタで選んでいる Particle System の、粒の出る形（Scene View の線）。
+        std::vector<ColliderGizmoInput> particle_shapes;
         // Audio Source と Audio Listener のアイコン。ライト、カメラ、Volume のアイコンが出るエンティティは入れない。
         std::vector<RenderAudioIcon> audio_icons;
         // Volume パネルの Camera の候補（有効でアクティブな ECS のカメラ。Tag が MainCamera のものを先頭にする）。

@@ -1,5 +1,7 @@
+#include <array>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,6 +16,8 @@
 #include "Scene/EntityInfo.h"
 #include "Scene/JsonUtility.h"
 #include "Scene/Particles/ParticleControl.h"
+#include "Scene/Particles/ParticleSimulation.h"
+#include "Scene/Particles/ParticleSystem.h"
 #include "Scene/Physics/CharacterControl.h"
 #include "Scene/Physics/PhysicsEvents.h"
 #include "Scene/Physics/PhysicsQueries.h"
@@ -64,6 +68,23 @@ namespace ScriptFixture
                 if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureParticles")
                 {
                     SDEngine::Scene::ParticleControl(context.scene, entity).Emit(5);
+                }
+                // スクリプトの DLL から粒の一覧を読み書きし、今の大きさと色を求められることを、テストが確かめるため。
+                if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureParticleList")
+                {
+                    SDEngine::Scene::ParticleControl control(context.scene, entity);
+                    std::array<SDEngine::Scene::Particle, 8> particles;
+                    const uint32_t count = control.GetParticles(particles);
+                    const SDEngine::Scene::ParticleSystem& system = entity.Read<SDEngine::Scene::ParticleSystem>();
+                    for (uint32_t i = 0; i < count; ++i)
+                    {
+                        const float size = SDEngine::Scene::GetParticleSize(system, particles[i]);
+                        const SDEngine::Color color = SDEngine::Scene::GetParticleColor(system, particles[i]);
+                        particles[i].position.x = 7.0f;
+                        particles[i].start_size = size;
+                        particles[i].start_color = color;
+                    }
+                    control.SetParticles(std::span(particles).first(count));
                 }
                 // スクリプトの DLL から物理の体の関数を呼べることを、テストが確かめるため。
                 if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureAddForce")

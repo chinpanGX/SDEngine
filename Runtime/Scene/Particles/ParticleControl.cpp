@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Scene/Particles/ParticleControl.h"
 
+#include <algorithm>
 #include <format>
 
 #include "Core/Log.h"
@@ -226,8 +227,9 @@ namespace SDEngine::Scene
     {
         bool is_alive = false;
         VisitTargets(this->scene, this->entity, targets, [&is_alive](Entity, const ParticleInstance& instance) {
-            // 停止なら、粒は必ず 0。
-            is_alive = instance.play_state != ParticlePlayState::Stopped;
+            // 停止でも、スクリプトが書いた粒は残る。
+            is_alive =
+                instance.play_state != ParticlePlayState::Stopped || !instance.simulation.GetParticles().empty();
             return !is_alive;
         });
         return is_alive;
@@ -237,5 +239,42 @@ namespace SDEngine::Scene
     {
         const ParticleInstance* const instance = FindTarget(this->scene, this->entity);
         return instance == nullptr ? 0 : static_cast<uint32_t>(instance->simulation.GetParticles().size());
+    }
+
+    uint32_t ParticleControl::GetParticles(std::span<Particle> particles) const
+    {
+        const ParticleInstance* const instance = FindTarget(this->scene, this->entity);
+        if (instance == nullptr)
+        {
+            return 0;
+        }
+        const std::span<const Particle> source = instance->simulation.GetParticles();
+        const size_t count = std::min(source.size(), particles.size());
+        std::copy_n(source.begin(), count, particles.begin());
+        return static_cast<uint32_t>(count);
+    }
+
+    void ParticleControl::SetParticles(std::span<const Particle> particles)
+    {
+        ParticleInstance* const instance = FindTarget(this->scene, this->entity);
+        if (instance == nullptr)
+        {
+            return;
+        }
+        if (!instance->has_started)
+        {
+            // 粒の配列と種を用意するために始めるが、再生の状態は変えない。
+            const ParticlePlayState play_state = instance->play_state;
+            const bool restarts_on_play = instance->restarts_on_play;
+            StartParticleInstance(this->scene, this->entity, *instance, this->scene.GetGravity());
+            instance->simulation.StopEmitting();
+            // Prewarm の粒を残さない。
+            instance->simulation.Clear();
+            instance->play_state = play_state;
+            instance->restarts_on_play = restarts_on_play;
+            // 再生していない部品で、粒が 0 になっても、Stop Action を行わない。
+            instance->is_stop_action_pending = false;
+        }
+        instance->simulation.SetParticles(particles);
     }
 }

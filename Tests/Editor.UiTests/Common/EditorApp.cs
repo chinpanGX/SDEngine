@@ -420,9 +420,23 @@ public sealed class EditorApp : IDisposable
     {
         CloseWhenFound(
             () => _application.GetAllTopLevelWindows(_automation).FirstOrDefault(w => IsMainWindow(() => w.AutomationId)),
-            window => window.Close(),
+            PostClose,
             TimeSpan.FromSeconds(10),
             TimeSpan.FromMilliseconds(100));
+    }
+
+    // FlaUI の Window.Close は使わない。タイトルバーの閉じるボタンを UI Automation で押すので、窓を前面にしてから命令を送る。
+    // Scene View のクリックの直後など、フォーカスが動いている間だと、エラーを返さずに、命令が窓へ届かないことがある。
+    internal static void PostClose(Window window)
+    {
+        // WM_CLOSE は、確認の画面が出ていて無効な窓にも届く。無効な間は送らず、呼び出し元に繰り返させる。
+        // UI Automation の IsEnabled は WPF 側の値なので、ShowDialog が無効にした窓でも true になる。Win32 の値を見る。
+        var handle = window.Properties.NativeWindowHandle.Value;
+        if (!SceneView.NativeWindows.IsEnabled(handle))
+        {
+            throw new FlaUI.Core.Exceptions.ElementNotEnabledException();
+        }
+        SceneView.NativeWindows.PostClose(handle);
     }
 
     /// <summary>

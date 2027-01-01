@@ -65,6 +65,9 @@ internal static class NativeWindows
     /// <summary>窓が見えているか（親が隠れていれば false）。</summary>
     public static bool IsVisible(IntPtr handle) => IsWindowVisible(handle);
 
+    /// <summary>窓が入力を受け付けるか（モーダルの画面が出ている間の親の窓は false）。</summary>
+    public static bool IsEnabled(IntPtr handle) => IsWindowEnabled(handle);
+
     /// <summary>窓が属する最上位の窓（メインの窓か、フロートの窓）。</summary>
     public static IntPtr GetRootWindow(IntPtr handle) => GetAncestor(handle, 2);
 
@@ -113,6 +116,15 @@ internal static class NativeWindows
         var (x, y) = (rect.Width / 2, rect.Height / 2);
         PostMouse(handle, 0x0204, x, y, 0x0002);
         PostMouse(handle, 0x0205, x, y);
+    }
+
+    /// <summary>窓へ WM_CLOSE を直接送る。窓を前面に出さず、フォーカスも動かさない。送れなければ例外を投げる。</summary>
+    public static void PostClose(IntPtr handle)
+    {
+        if (!PostMessage(handle, 0x0010, IntPtr.Zero, IntPtr.Zero))
+        {
+            throw new InvalidOperationException("窓へ WM_CLOSE を送れない");
+        }
     }
 
     /// <summary>窓へ WM_KEYDOWN を直接送る（実際のキーボードは使わない。修飾キーの状態は、受け手のテスト用の入口で別に決める）。</summary>
@@ -186,6 +198,9 @@ internal static class NativeWindows
 
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr h);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowEnabled(IntPtr h);
 
     public static IntPtr GetParentWindow(IntPtr handle) => GetParent(handle);
 

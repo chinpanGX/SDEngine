@@ -22,12 +22,14 @@ namespace SDEngine::Scene
         Paused,
     };
 
-    // スクリプトの操作が効かなかった理由。
+    // 警告かエラーを、部品ごとに 1 回だけ出す理由。
     enum class ParticleWarningReason : uint8_t
     {
         Destroyed,
         NoParticleSystem,
         Disabled,
+        // Velocity over Lifetime の X、Y、Z の決め方が違う。
+        MixedVelocityModes,
     };
 
     // 部品 1 つの、粒と再生の状態。
@@ -62,6 +64,8 @@ namespace SDEngine::Scene
         [[nodiscard]] ParticleInstance* Find(entt::entity entity) noexcept;
         [[nodiscard]] const ParticleInstance* Find(entt::entity entity) const noexcept;
         ParticleInstance& GetOrCreate(entt::entity entity);
+        // 無ければ何もしない。前に受け取った行の参照は、使えなくなる。
+        void Remove(entt::entity entity);
         // 部品かエンティティが無くなった行を消す。
         void RemoveMissing(Scene& scene);
         [[nodiscard]] std::span<const ParticleInstance> GetInstances() const noexcept;

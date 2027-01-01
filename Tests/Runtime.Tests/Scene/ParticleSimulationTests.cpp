@@ -4,6 +4,7 @@
 #include <iterator>
 #include <limits>
 #include <set>
+#include <string_view>
 
 #include <doctest/doctest.h>
 
@@ -783,8 +784,10 @@ TEST_CASE("ParticleSimulation: a steady state does not allocate")
 
 TEST_CASE("ParticleSimulation: ten thousand particles")
 {
-    for (const bool is_heavy : {false, true})
+    for (const std::string_view name : {"light", "heavy", "forces", "noise", "noise4"})
     {
+        const bool has_forces = name == "forces";
+        const bool is_heavy = has_forces || name == "heavy";
         SimulationRun run = MakeBurstRun({}, 10.0f);
         run.system.max_particles = 10000;
         run.system.start_speed = MakeConstant(5.0f);
@@ -795,6 +798,21 @@ TEST_CASE("ParticleSimulation: ten thousand particles")
         run.system.size_over_lifetime = MakeLine(1.0f);
         run.system.rotation_over_lifetime_enabled = is_heavy;
         run.system.rotation_over_lifetime = MakeLine(90.0f);
+        run.system.velocity_over_lifetime_enabled = has_forces;
+        run.system.velocity_over_lifetime_x = MakeLine(1.0f);
+        run.system.velocity_over_lifetime_y = MakeLine(2.0f);
+        run.system.velocity_over_lifetime_z = MakeLine(3.0f);
+        run.system.force_over_lifetime_enabled = has_forces;
+        run.system.force_over_lifetime_x = MakeLine(1.0f);
+        run.system.force_over_lifetime_y = MakeLine(2.0f);
+        run.system.force_over_lifetime_z = MakeLine(3.0f);
+        run.system.force_over_lifetime_randomized = has_forces;
+        run.system.limit_velocity_over_lifetime_enabled = has_forces;
+        run.system.limit_velocity_speed = MakeLine(1.0f);
+        run.system.limit_velocity_dampen = 0.5f;
+        run.system.limit_velocity_drag = MakeLine(0.1f);
+        run.system.noise_enabled = name.starts_with("noise");
+        run.system.noise_octaves = name == "noise4" ? 4 : 1;
         run.Start();
         REQUIRE(run.Emit(10000) == 10000);
         constexpr int COUNT = 100;
@@ -809,7 +827,7 @@ TEST_CASE("ParticleSimulation: ten thousand particles")
             max = std::max(max, elapsed.count());
         }
         CHECK(run.simulation.GetParticles().size() == 10000);
-        MESSAGE((is_heavy ? "heavy" : "light"), ": average ", total / COUNT, " ms, max ", max, " ms");
+        MESSAGE(name, ": average ", total / COUNT, " ms, max ", max, " ms");
     }
 }
 

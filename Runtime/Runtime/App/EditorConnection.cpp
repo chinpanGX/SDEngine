@@ -198,6 +198,8 @@ namespace SDEngine::App
         SDEngine::EditorLink::AudioMeterService audio_meters(
             [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
             system_runner.GetAudioOutput());
+        SDEngine::EditorLink::ParticlePreviewService particle_preview(
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
         SDEngine::EditorLink::AnimatorStateService animator_state(
             [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
             scene_holder, play_controller);
@@ -220,6 +222,7 @@ namespace SDEngine::App
                                        camera_service.HandleMessage(envelope);
                                        audio_preview.HandleMessage(envelope);
                                        audio_meters.HandleMessage(envelope);
+                                       particle_preview.HandleMessage(envelope);
                                        animator_state.HandleMessage(envelope);
                                    });
             if (fault_injector)
@@ -251,7 +254,11 @@ namespace SDEngine::App
                 // ファイルの見張りが無いので、変わった GUID は渡さない。
                 audio_clip_library->Update({});
             }
-            system_runner.Run(scene_holder.Get(), play_controller.BeginFrame(), &play_input);
+            const SDEngine::Scene::FrameAdvance advance = play_controller.BeginFrame();
+            // システムを回す前に呼ぶ。再生を始めたフレームに、試し再生の粒を残さないため。
+            particle_preview.Update(scene_holder.Get(), SDEngine::GetRenderExtractContext().selection,
+                                    play_controller.GetState() == SDEngine::Scene::PlayState::Stopped, Clock::now());
+            system_runner.Run(scene_holder.Get(), advance, &play_input);
             // システムが頼んだ生成と削除を済ませてから送る。同じフレームで作ったものを、Hierarchy に出すため。
             scene_holder.Get().FlushEntityCommands(prefab_source, script_source);
             play_hierarchy.Update(Clock::now(), scene_holder.Get(), scene_manager, play_controller.GetState());
