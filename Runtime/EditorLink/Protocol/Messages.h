@@ -307,6 +307,51 @@ namespace SDEngine::EditorLink
         std::vector<PlayValueEntry> values;
     };
 
+    // 実行中のシーンの 1 つの見出し。
+    struct PlaySceneItem
+    {
+        // SceneInfo::handle。DontDestroyOnLoad は -1。
+        int32_t handle = 0;
+        // 保存していないシーンは空。
+        std::string name;
+        bool is_loaded = true;
+        // 今のシーンか。
+        bool is_active = false;
+    };
+
+    // 実行中のエンティティ 1 つ。
+    struct PlayEntityItem
+    {
+        std::string id;
+        // 根は空。
+        std::string parent;
+        // 兄弟の中の位置。根は、見出しの順に並べた全部の根の中の位置。
+        int32_t index = 0;
+        // 見出しの handle。
+        int32_t scene = 0;
+        std::string name;
+        bool is_active = true;
+        // EntityInfo を除く、保存するコンポーネントの型名。
+        std::vector<std::string> components;
+    };
+
+    // 実行中の木の、変わった分。停止中は送らない。
+    struct PlayHierarchy
+    {
+        static constexpr std::string_view TYPE_NAME = "PlayHierarchy";
+
+        // 真なら、前の木を捨てて作り直す。分けたときは、最初の 1 つだけが真。
+        bool reset = false;
+        // 真なら、続きのメッセージがある。受ける側は、最後の 1 つを受けてから、まとめて反映する。
+        bool more = false;
+        // いつも全部の見出し。
+        std::vector<PlaySceneItem> scenes;
+        // 消えたエンティティ。子孫は書かない。
+        std::vector<std::string> removed;
+        // 増えたものと、変わったもの。親が先、兄弟は位置の順。
+        std::vector<PlayEntityItem> entities;
+    };
+
     // 1 つだけ選んだ UI の Rect Transform の、並べる部品が決めた値と親の大きさ。停止中も送る。
     // エディタは、Inspector の表示と、四角を保つ編集の計算だけに使う。
     struct UiDrivenRect

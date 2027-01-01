@@ -10,11 +10,14 @@ public sealed class SelectionPruner : IDisposable
 {
     private readonly SceneDocument _document;
     private readonly SelectionService _selection;
+    private readonly Func<EntityId, bool>? _isPlaying;
 
-    public SelectionPruner(SceneDocument document, SelectionService selection)
+    /// <param name="isPlaying">真を返した ID は、シーンに無くても外さない（再生中だけあるエンティティの選択を保つ）。</param>
+    public SelectionPruner(SceneDocument document, SelectionService selection, Func<EntityId, bool>? isPlaying = null)
     {
         _document = document;
         _selection = selection;
+        _isPlaying = isPlaying;
         _document.Changed += OnChanged;
     }
 
@@ -29,7 +32,7 @@ public sealed class SelectionPruner : IDisposable
         {
             return;
         }
-        var remaining = _selection.Selected.Where(_document.Contains).ToList();
+        var remaining = _selection.Selected.Where(id => _document.Contains(id) || _isPlaying?.Invoke(id) == true).ToList();
         if (remaining.Count == _selection.Selected.Count)
         {
             return;

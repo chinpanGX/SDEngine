@@ -1,5 +1,5 @@
 {
-  "protocolHash": "3e99e7c06b306775",
+  "protocolHash": "2dd57d9dd2f49592",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -1618,6 +1618,75 @@
     {
       "fields": [
         {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "reset"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "more"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "handle": 0,
+              "isActive": false,
+              "isLoaded": true,
+              "name": ""
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "PlaySceneItem"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "scenes"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": "",
+            "ftype": "string",
+            "meta": {},
+            "name": ""
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "removed"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "components": [],
+              "id": "",
+              "index": 0,
+              "isActive": true,
+              "name": "",
+              "parent": "",
+              "scene": 0
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "PlayEntityItem"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "entities"
+        }
+      ],
+      "kind": "evt",
+      "type": "PlayHierarchy"
+    },
+    {
+      "fields": [
+        {
           "default": "stopped",
           "ftype": "string",
           "meta": {},
@@ -3024,6 +3093,88 @@
         }
       ],
       "name": "LogEntryMessage"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "id"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "parent"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "index"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "scene"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "name"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isActive"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": "",
+            "ftype": "string",
+            "meta": {},
+            "name": ""
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "components"
+        }
+      ],
+      "name": "PlayEntityItem"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "handle"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "name"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isLoaded"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isActive"
+        }
+      ],
+      "name": "PlaySceneItem"
     },
     {
       "fields": [

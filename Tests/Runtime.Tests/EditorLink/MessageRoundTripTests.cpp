@@ -72,6 +72,7 @@ TEST_CASE("the sample of each connection message round trips through its C++ str
     CheckSampleRoundTripsThroughStruct<PixCaptured>("PixCaptured");
     CheckSampleRoundTripsThroughStruct<GameViewState>("GameViewState");
     CheckSampleRoundTripsThroughStruct<UiDrivenRect>("UiDrivenRect");
+    CheckSampleRoundTripsThroughStruct<PlayHierarchy>("PlayHierarchy");
 }
 
 TEST_CASE("the sample of each audio message round trips through its C++ struct")
