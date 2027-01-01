@@ -348,6 +348,7 @@
     <ClCompile Include="EditorLink\NodeTreeServiceTests.cpp" />
     <ClCompile Include="EditorLink\AudioMeterServiceTests.cpp" />
     <ClCompile Include="EditorLink\AudioPreviewServiceTests.cpp" />
+    <ClCompile Include="EditorLink\AnimatorStateServiceTests.cpp" />
     <ClCompile Include="EditorLink\PlayerPrefsCommandsTests.cpp" />
     <ClCompile Include="EditorLink\ViewOptionsTests.cpp" />
     <ClCompile Include="EditorLink\PickingTests.cpp" />

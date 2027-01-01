@@ -211,4 +211,19 @@ public sealed class AnimatorGraphGeometryTests
     {
         Assert.True(Distance(expected, actual) <= 0.01, $"{expected} と {actual} が離れている");
     }
+
+    [Fact]
+    public void TakeFraction_MeasuresTheWholeLength()
+    {
+        // 自分への遷移と同じ形。全長は 100。
+        GraphPosition[] points = [new(0, 0), new(0, 30), new(-40, 30), new(-40, 0)];
+
+        Assert.Empty(AnimatorGraphGeometry.TakeFraction(points, 0));
+        Assert.Empty(AnimatorGraphGeometry.TakeFraction([], 0.5));
+        Assert.Empty(AnimatorGraphGeometry.TakeFraction([new(1, 1)], 0.5));
+        Assert.Equal([new(0, 0), new(0, 30)], AnimatorGraphGeometry.TakeFraction(points, 0.3));
+        Assert.Equal([new(0, 0), new(0, 30), new(-20, 30)], AnimatorGraphGeometry.TakeFraction(points, 0.5));
+        Assert.Equal(points, AnimatorGraphGeometry.TakeFraction(points, 1));
+        Assert.Equal(points, AnimatorGraphGeometry.TakeFraction(points, 1.5));
+    }
 }

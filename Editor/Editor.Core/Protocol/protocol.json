@@ -1,5 +1,5 @@
 {
-  "protocolHash": "e5be5194fc758103",
+  "protocolHash": "10211216a5c65c52",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -387,6 +387,76 @@
       ],
       "kind": "cmd",
       "type": "AddComponent"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "entity"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "controller"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "currentState"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "currentProgress"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "nextState"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "nextProgress"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "transition"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "weight"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "name": "",
+              "value": null
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "AnimatorParameterEntry"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "parameters"
+        }
+      ],
+      "kind": "evt",
+      "type": "AnimatorStateChanged"
     },
     {
       "fields": [
@@ -2204,6 +2274,30 @@
     {
       "fields": [
         {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "entity"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "name"
+        },
+        {
+          "default": null,
+          "ftype": "json",
+          "meta": {},
+          "name": "value"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetAnimatorParameter"
+    },
+    {
+      "fields": [
+        {
           "default": false,
           "ftype": "bool",
           "meta": {},
@@ -2547,6 +2641,18 @@
       "fields": [],
       "kind": "cmd",
       "type": "StopAudioPreview"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "entity"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SubscribeAnimatorState"
     },
     {
       "fields": [
@@ -2930,6 +3036,23 @@
     }
   ],
   "structs": [
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "name"
+        },
+        {
+          "default": null,
+          "ftype": "json",
+          "meta": {},
+          "name": "value"
+        }
+      ],
+      "name": "AnimatorParameterEntry"
+    },
     {
       "fields": [
         {

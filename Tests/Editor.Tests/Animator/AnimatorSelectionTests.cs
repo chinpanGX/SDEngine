@@ -1,3 +1,4 @@
+using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Animator;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
@@ -37,7 +38,8 @@ public sealed class AnimatorSelectionTests : IDisposable
         _entity = scene.CreateEntity("Cube");
         _inspector = new InspectorViewModel(scene, selection, undo, schema, materials: new MaterialStore(_files.Root), assetSelection: _assets);
         var documents = new OpenAssetDocuments(new DirtyAssetTracker(), new FakeRuntimeChannel(connected: true), null, null);
-        _window = new AnimatorWindowViewModel(documents, undo, _assets, _files.Full, selection, null, _inspector.ShowAnimatorSelection);
+        _window = new AnimatorWindowViewModel(documents, undo, _assets, _files.Full, selection, null, _inspector.ShowAnimatorSelection,
+            new SceneDocument(), null, new AnimatorLiveState(new FakeRuntimeChannel(), new PlaybackViewModel(new FakeRuntimeChannel())));
         _assets.Select(Hero);
     }
 

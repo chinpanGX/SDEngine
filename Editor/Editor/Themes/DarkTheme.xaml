@@ -42,6 +42,9 @@
     <!-- Animator の図の箱と、箱の文字 -->
     <SolidColorBrush x:Key="AnimatorDefaultStateBrush" Color="#B06018" />
     <SolidColorBrush x:Key="AnimatorStateBrush" Color="#4A4A4A" />
+    <!-- 再生中の、今の状態と途中の遷移、遷移の行き先 -->
+    <SolidColorBrush x:Key="AnimatorActiveBrush" Color="#3D8BFD" />
+    <SolidColorBrush x:Key="AnimatorNextBrush" Color="#8AB8FF" />
     <SolidColorBrush x:Key="AnimatorEntryBrush" Color="#2E7D32" />
     <SolidColorBrush x:Key="AnimatorAnyStateBrush" Color="#2A7F8E" />
     <SolidColorBrush x:Key="AnimatorExitBrush" Color="#A33A3A" />

@@ -588,6 +588,61 @@ namespace SDEngine::EditorLink
         std::vector<float> peaks;
     };
 
+    // エディタからランタイムへ。再生中の状態を送る Animator のエンティティ。空なら止める。前の購読は、置き換える。
+    struct SubscribeAnimatorState
+    {
+        static constexpr std::string_view TYPE_NAME = "SubscribeAnimatorState";
+
+        // エンティティの GUID。
+        std::string entity;
+    };
+
+    // Animator のパラメータ 1 つの、今の値。
+    struct AnimatorParameterEntry
+    {
+        std::string name;
+        // Float と Int は数、Bool と Trigger は真偽。有限でない Float は null。
+        nlohmann::json value;
+
+        bool operator==(const AnimatorParameterEntry&) const = default;
+    };
+
+    // ランタイムからエディタへ。0.1 秒に 1 回まで。前と同じ値なら送らない。
+    // 状態と遷移は、.controller の中の fileID で指す。Controller が動いていなければ、状態 0、controller 空、
+    // parameters 空を 1 回だけ送る。
+    struct AnimatorStateChanged
+    {
+        static constexpr std::string_view TYPE_NAME = "AnimatorStateChanged";
+
+        std::string entity;
+        // 動いている Controller の GUID（32 桁）。
+        std::string controller;
+        int64_t current_state = 0;
+        // 1 周が 1。
+        float current_progress = 0.0f;
+        // 遷移の途中でなければ 0。
+        int64_t next_state = 0;
+        float next_progress = 0.0f;
+        // 途中の遷移。無いときと、CrossFade で始めた遷移では 0。
+        int64_t transition = 0;
+        // 行き先を混ぜる割合。0〜1。
+        float weight = 0.0f;
+        std::vector<AnimatorParameterEntry> parameters;
+
+        bool operator==(const AnimatorStateChanged&) const = default;
+    };
+
+    // エディタからランタイムへ。再生中の Animator のパラメータを書く。停止中は何もしない。
+    struct SetAnimatorParameter
+    {
+        static constexpr std::string_view TYPE_NAME = "SetAnimatorParameter";
+
+        std::string entity;
+        std::string name;
+        // Float は数、Int は整数の形の数、Bool と Trigger は真偽。Trigger の偽は、下げる。
+        nlohmann::json value;
+    };
+
     // ランタイムのワールドの要約か、特定のエンティティの全コンポーネントの値を返す（テストと診断用）。
     // guid が空ならエンティティ数（entityCount）、そうでなければ、そのエンティティの全コンポーネントを components
     // に入れる。

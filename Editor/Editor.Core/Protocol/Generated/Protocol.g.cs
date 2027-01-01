@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "e5be5194fc758103";
+    public const string ProtocolHash = "10211216a5c65c52";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -140,6 +140,16 @@ public enum SyncReason
     SchemaReload = 7,
     Manual = 8,
     DocumentReload = 9,
+}
+
+public sealed record AnimatorParameterEntry
+{
+
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = "";
+
+    [JsonPropertyName("value")]
+    public JsonNode? Value { get; init; }
 }
 
 public sealed record BatchItem
@@ -400,6 +410,39 @@ public sealed record AddComponent
 
     [JsonPropertyName("data")]
     public JsonNode? Data { get; init; }
+}
+
+public sealed record AnimatorStateChanged
+{
+    public const string MessageType = "AnimatorStateChanged";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("entity")]
+    public string Entity { get; init; } = "";
+
+    [JsonPropertyName("controller")]
+    public string Controller { get; init; } = "";
+
+    [JsonPropertyName("currentState")]
+    public long CurrentState { get; init; } = 0;
+
+    [JsonPropertyName("currentProgress")]
+    public float CurrentProgress { get; init; } = 0f;
+
+    [JsonPropertyName("nextState")]
+    public long NextState { get; init; } = 0;
+
+    [JsonPropertyName("nextProgress")]
+    public float NextProgress { get; init; } = 0f;
+
+    [JsonPropertyName("transition")]
+    public long Transition { get; init; } = 0;
+
+    [JsonPropertyName("weight")]
+    public float Weight { get; init; } = 0f;
+
+    [JsonPropertyName("parameters")]
+    public IReadOnlyList<AnimatorParameterEntry> Parameters { get; init; } = [];
 }
 
 public sealed record AssetReloaded
@@ -1350,6 +1393,21 @@ public sealed record RuntimeReady
     public string AgilitySdk { get; init; } = "";
 }
 
+public sealed record SetAnimatorParameter
+{
+    public const string MessageType = "SetAnimatorParameter";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("entity")]
+    public string Entity { get; init; } = "";
+
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = "";
+
+    [JsonPropertyName("value")]
+    public JsonNode? Value { get; init; }
+}
+
 public sealed record SetAudioMute
 {
     public const string MessageType = "SetAudioMute";
@@ -1549,6 +1607,15 @@ public sealed record StopAudioPreview
 {
     public const string MessageType = "StopAudioPreview";
     public const string MessageKind = "cmd";
+}
+
+public sealed record SubscribeAnimatorState
+{
+    public const string MessageType = "SubscribeAnimatorState";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("entity")]
+    public string Entity { get; init; } = "";
 }
 
 public sealed record SubscribeAudioMeters

@@ -153,6 +153,21 @@ TEST_CASE("animator controller: reads the file written by the editor")
     CHECK(file.desc.default_state == 1);
 }
 
+TEST_CASE("animator controller: ids follow the kept transitions")
+{
+    // 2 つの正しい遷移の間に、読めない遷移を置く。
+    const auto file = Load(Replace(EditorSample(), IDLE, "  m_Transitions:\n  - {fileID: 201}\n",
+                                   "  m_Transitions:\n  - {fileID: 201}\n  - {fileID: 999}\n  - {fileID: 202}\n"));
+
+    CHECK(file.desc.ids.states == std::vector<int64_t>{101, 102, 103});
+    CHECK(file.desc.ids.any_state_transitions == std::vector<int64_t>{203});
+    REQUIRE(file.desc.ids.state_transitions.size() == file.desc.states.size());
+    CHECK(file.desc.ids.state_transitions[0] == std::vector<int64_t>{201, 202});
+    CHECK(file.desc.ids.state_transitions[0].size() == file.desc.states[0].transitions.size());
+    CHECK(file.desc.ids.state_transitions[1] == std::vector<int64_t>{202});
+    CHECK(file.desc.ids.state_transitions[2].empty());
+}
+
 TEST_CASE("animator controller: reads the unity sample")
 {
     const auto file = Load(ReadSample("unity_sample.controller"));

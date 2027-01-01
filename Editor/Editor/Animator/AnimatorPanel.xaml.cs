@@ -40,6 +40,7 @@ public partial class AnimatorPanel : UserControl
         {
             if (e.OldValue is AnimatorWindowViewModel old)
             {
+                old.IsVisible = false;
                 old.PropertyChanged -= OnModelChanged;
                 old.Viewport.PropertyChanged -= OnViewportChanged;
                 old.Nodes.CollectionChanged -= OnNodesChanged;
@@ -47,6 +48,7 @@ public partial class AnimatorPanel : UserControl
             }
             if (e.NewValue is AnimatorWindowViewModel model)
             {
+                model.IsVisible = IsLoaded;
                 model.PropertyChanged += OnModelChanged;
                 model.Viewport.PropertyChanged += OnViewportChanged;
                 model.Nodes.CollectionChanged += OnNodesChanged;
@@ -55,6 +57,9 @@ public partial class AnimatorPanel : UserControl
             StopPointer();
             Refresh();
         };
+        // ドックのタブの裏に回ったパネルは Unloaded になる。見えないあいだは、ランタイムに値を送らせない。
+        Loaded += (_, _) => SetVisible(true);
+        Unloaded += (_, _) => SetVisible(false);
         Refresh();
     }
 
@@ -96,6 +101,7 @@ public partial class AnimatorPanel : UserControl
                 break;
             case nameof(AnimatorWindowViewModel.Edges):
             case nameof(AnimatorWindowViewModel.SelectedEdge):
+            case nameof(AnimatorWindowViewModel.ActiveTransition):
                 ShowEdges();
                 break;
             case nameof(AnimatorWindowViewModel.SelectedNode):
@@ -119,7 +125,7 @@ public partial class AnimatorPanel : UserControl
 
     private void ShowEdges()
     {
-        EdgeLayer.Show(Model?.Edges ?? [], Model?.SelectedEdge);
+        EdgeLayer.Show(Model?.Edges ?? [], Model?.SelectedEdge, Model?.ActiveTransition);
     }
 
     // 一覧の選択は、結び付けずにここで写す。遷移を作る途中は、入れた箱と違う箱が選ばれ、TwoWay の結び付きでは画面に戻らないため。
@@ -348,13 +354,50 @@ public partial class AnimatorPanel : UserControl
         }
     }
 
+    private void SetVisible(bool isVisible)
+    {
+        if (Model is { } model)
+        {
+            model.IsVisible = isVisible;
+        }
+    }
+
     private void OnNumberKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && sender is TextBox box)
+        if (e.Key != Key.Enter || sender is not TextBox box)
         {
-            box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
-            e.Handled = true;
+            return;
         }
+        e.Handled = true;
+        // 再生中は、フォーカスを行へ移して確定する。欄に残すと、入力中とみなして、受けた値を出さないため。
+        if (Model is { Document: not null, CanAddParameter: false } && FindAncestor<ListBoxItem>(box) is { } item)
+        {
+            item.Focus();
+            return;
+        }
+        box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+    }
+
+    private void OnNumberGotFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox { DataContext: AnimatorParameterRowViewModel row })
+        {
+            row.IsEditing = true;
+        }
+    }
+
+    private void OnNumberLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: AnimatorParameterRowViewModel row } box)
+        {
+            return;
+        }
+        // 先に IsEditing を偽にすると、受けた値で欄が書き換わり、入力した文字が消える。
+        if (box.GetBindingExpression(TextBox.TextProperty) is { IsDirty: true } binding)
+        {
+            binding.UpdateSource();
+        }
+        row.IsEditing = false;
     }
 
     private void OnGraphMouseDown(object sender, MouseButtonEventArgs e)

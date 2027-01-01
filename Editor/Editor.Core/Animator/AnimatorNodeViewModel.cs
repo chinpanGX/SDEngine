@@ -20,6 +20,9 @@ public sealed class AnimatorNodeViewModel : ObservableObject
     private double _y;
     private bool _isDefault;
     private bool _isRenaming;
+    private bool _isActive;
+    private bool _isNext;
+    private double? _progress;
 
     internal AnimatorNodeViewModel(AnimatorWindowViewModel owner, AnimatorNodeKind kind, long fileId)
     {
@@ -66,6 +69,45 @@ public sealed class AnimatorNodeViewModel : ObservableObject
         private set => SetProperty(ref _isDefault, value);
     }
 
+    /// <summary>再生中の、今の状態。</summary>
+    public bool IsActive
+    {
+        get => _isActive;
+        private set
+        {
+            if (SetProperty(ref _isActive, value))
+            {
+                OnPropertyChanged(nameof(ItemStatus));
+            }
+        }
+    }
+
+    /// <summary>再生中の、遷移の行き先。同じ状態への遷移では、<see cref="IsActive"/> も真。</summary>
+    public bool IsNext
+    {
+        get => _isNext;
+        private set => SetProperty(ref _isNext, value);
+    }
+
+    /// <summary>進みの帯の長さ。0〜1。今の状態でも行き先でもなければ null で、帯を出さない。</summary>
+    public double? Progress
+    {
+        get => _progress;
+        private set
+        {
+            if (SetProperty(ref _progress, value))
+            {
+                OnPropertyChanged(nameof(ProgressWidth));
+            }
+        }
+    }
+
+    /// <summary>進みの帯の幅。図の座標。帯を出さないときは 0。</summary>
+    public double ProgressWidth => Width * (Progress ?? 0);
+
+    /// <summary>UI Automation で読む印。今の状態なら "Active"、ほかは空。</summary>
+    public string ItemStatus => IsActive ? "Active" : string.Empty;
+
     /// <summary>状態でなければ、真にならない。</summary>
     public bool IsRenaming
     {
@@ -78,6 +120,13 @@ public sealed class AnimatorNodeViewModel : ObservableObject
     {
         IsRenaming = false;
         _owner.RenameState(this, text);
+    }
+
+    internal void ReadLive(bool isActive, bool isNext, double? progress)
+    {
+        IsActive = isActive;
+        IsNext = isNext;
+        Progress = progress;
     }
 
     internal void Read(string name, GraphPosition position, bool isDefault)

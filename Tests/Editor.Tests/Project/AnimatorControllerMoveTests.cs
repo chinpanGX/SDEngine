@@ -1,3 +1,5 @@
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Animator;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Project;
@@ -71,7 +73,8 @@ public sealed class AnimatorControllerMoveTests : IDisposable, IReloadConflictPr
     [Fact]
     public void RenamedController_KeepsTheEditsAndSavesToTheNewName()
     {
-        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full, new SelectionService(), null, _ => { });
+        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full, new SelectionService(), null, _ => { },
+            new SceneDocument(), null, new AnimatorLiveState(new FakeRuntimeChannel(), new PlaybackViewModel(new FakeRuntimeChannel())));
         Create();
         var document = model.Document!;
         var count = document.Data.States.Count;
@@ -98,7 +101,8 @@ public sealed class AnimatorControllerMoveTests : IDisposable, IReloadConflictPr
     [Fact]
     public void CreatingTwice_ShowsTheSecondController()
     {
-        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full, new SelectionService(), null, _ => { });
+        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full, new SelectionService(), null, _ => { },
+            new SceneDocument(), null, new AnimatorLiveState(new FakeRuntimeChannel(), new PlaybackViewModel(new FakeRuntimeChannel())));
         Create();
         var first = model.Document!;
         RenameTo("Hero");

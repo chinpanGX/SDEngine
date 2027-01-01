@@ -81,6 +81,7 @@ public sealed partial class AnimatorWindowViewModel
         {
             Select(_selectedParameter, null, null);
         }
+        ShowPrimary();
     }
 
     // 番号だけで比べると、別のファイルの同じ番号を、同じ対象とみなす。

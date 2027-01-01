@@ -101,6 +101,9 @@ public class MessageRoundTripTests
         CheckBodyRoundTrips<AudioPreviewEnded>(AudioPreviewEnded.MessageType);
         CheckBodyRoundTrips<SubscribeAudioMeters>(SubscribeAudioMeters.MessageType);
         CheckBodyRoundTrips<AudioMeters>(AudioMeters.MessageType);
+        CheckBodyRoundTrips<SubscribeAnimatorState>(SubscribeAnimatorState.MessageType);
+        CheckBodyRoundTrips<AnimatorStateChanged>(AnimatorStateChanged.MessageType);
+        CheckBodyRoundTrips<SetAnimatorParameter>(SetAnimatorParameter.MessageType);
     }
 
     private static void CheckBodyRoundTrips<T>(string type)

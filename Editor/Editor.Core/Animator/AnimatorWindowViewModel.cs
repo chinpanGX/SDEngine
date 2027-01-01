@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Inspector.Animator;
 using SDEngine.Editor.Core.Layout;
@@ -45,10 +46,18 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
     /// <param name="selection">エンティティの選択。1 つでも選ばれたら、図の選択を外す。</param>
     /// <param name="assets">Motion の名前を引く窓口。null のときは、名前の代わりに GUID を出す。</param>
     /// <param name="showInspector">図の選択に合う Inspector を出す。null で消す。渡したものは、受け取った側が Dispose する。</param>
+    /// <param name="scene">選んだエンティティの Animator を引く。</param>
+    /// <param name="pathOfGuid">Controller の GUID から、相対パスを引く。null のときは、エンティティを選んでも表示を替えず、強調も出さない。</param>
+    /// <param name="live">再生中の値。このクラスは破棄しない。</param>
     public AnimatorWindowViewModel(
         OpenAssetDocuments documents, UndoStack undo, AssetSelectionService assetSelection, Func<string, string> fullPath,
-        SelectionService selection, AssetReferenceCatalog? assets, Action<AnimatorGraphInspectorViewModel?> showInspector)
+        SelectionService selection, AssetReferenceCatalog? assets, Action<AnimatorGraphInspectorViewModel?> showInspector,
+        SceneDocument scene, Func<string, string?>? pathOfGuid, AnimatorLiveState live)
     {
+        _scene = scene;
+        _pathOfGuid = pathOfGuid;
+        _live = live;
+        _live.PropertyChanged += OnLiveChanged;
         _documents = documents;
         _undo = undo;
         _assetSelection = assetSelection;
@@ -61,6 +70,7 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
         _documents.AnimatorControllerClosed += OnControllerClosed;
         // 起動の引数での選択は、このクラスを作るより前に入るので、Changed だけでは受け取れない。
         ShowSelected();
+        ShowPrimary();
     }
 
     public AnimatorControllerDocument? Document => _document;
@@ -144,6 +154,10 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
 
     public void Dispose()
     {
+        if (_live is not null)
+        {
+            _live.PropertyChanged -= OnLiveChanged;
+        }
         if (_assetSelection is not null)
         {
             _assetSelection.Changed -= OnAssetSelectionChanged;
@@ -162,9 +176,10 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
         }
     }
 
+    /// <summary>再生中と一時停止中は、何もしない。</summary>
     public void AddParameter(AnimatorParameterType type)
     {
-        if (_document is null)
+        if (!CanAddParameter || _document is null)
         {
             return;
         }
@@ -313,6 +328,12 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
     /// <returns>断ったら偽。呼ぶ側が、欄を前の値に戻す。</returns>
     internal bool SetParameterNumber(AnimatorParameterRowViewModel row, double value)
     {
+        if (IsHighlighting)
+        {
+            // 送っただけでは値は変わらない。欄を今の値に戻させる。
+            SendParameterNumber(row, value);
+            return false;
+        }
         var name = row.Name;
         if (row.Type == AnimatorParameterType.Float)
         {
@@ -344,6 +365,11 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
 
     internal void SetParameterBool(AnimatorParameterRowViewModel row, bool value)
     {
+        if (IsHighlighting)
+        {
+            SendParameterBool(row, value);
+            return;
+        }
         var name = row.Name;
         if (row.Type is AnimatorParameterType.Bool or AnimatorParameterType.Trigger && value != row.BoolValue)
         {
@@ -417,6 +443,7 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
         Sync();
         OnPropertyChanged(nameof(Document));
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(CanAddParameter));
     }
 
     /// <summary>どの編集も、ここを通す。断られたら <see cref="Message"/> に文を入れる。値と履歴は変わらない。</summary>

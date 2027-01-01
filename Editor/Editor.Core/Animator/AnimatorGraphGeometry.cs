@@ -82,6 +82,49 @@ public static class AnimatorGraphGeometry
     }
 
     /// <summary>矢じりを置く点と、その向き（長さ 1）。点の無い矢印には使わない。直線は線の中央、自分への遷移は 2 本目の線分の中央。</summary>
+    /// <summary>
+    /// 折れ線の、初めの点から全長の fraction の分だけの点。fraction は 0〜1 に切る。割合は、線分ごとではなく全長で測る。
+    /// 0 と、点が 2 つ未満のときは空。
+    /// </summary>
+    public static IReadOnlyList<GraphPosition> TakeFraction(IReadOnlyList<GraphPosition> points, double fraction)
+    {
+        // NaN も、ここで空にする。
+        if (points.Count < 2 || !(fraction > 0))
+        {
+            return [];
+        }
+        double total = 0;
+        for (var i = 1; i < points.Count; i++)
+        {
+            total += Distance(points[i - 1], points[i]);
+        }
+        var remaining = total * Math.Min(fraction, 1);
+        List<GraphPosition> taken = [points[0]];
+        // 端がちょうど点に乗ったときに、長さ 0 の線分を足さないための幅。
+        const double Epsilon = 1e-6;
+        for (var i = 1; i < points.Count && remaining > Epsilon; i++)
+        {
+            var length = Distance(points[i - 1], points[i]);
+            if (remaining >= length - Epsilon)
+            {
+                taken.Add(points[i]);
+            }
+            else
+            {
+                var t = (float)(remaining / length);
+                taken.Add(new GraphPosition(
+                    points[i - 1].X + ((points[i].X - points[i - 1].X) * t), points[i - 1].Y + ((points[i].Y - points[i - 1].Y) * t)));
+            }
+            remaining -= length;
+        }
+        return taken;
+
+        static double Distance(GraphPosition from, GraphPosition to)
+        {
+            return Math.Sqrt(((to.X - from.X) * (double)(to.X - from.X)) + ((to.Y - from.Y) * (double)(to.Y - from.Y)));
+        }
+    }
+
     public static (GraphPosition Point, GraphPosition Direction) Arrow(AnimatorEdge edge)
     {
         var start = edge.Points.Count == 2 ? 0 : 1;

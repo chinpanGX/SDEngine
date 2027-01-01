@@ -18,6 +18,7 @@ public sealed partial class AnimatorWindowViewModel
             Parameters.Clear();
             Edges = [];
             Select(null, null, null);
+            ApplyLive();
             return;
         }
         SyncNodes(data);
@@ -43,6 +44,7 @@ public sealed partial class AnimatorWindowViewModel
         {
             EndTransition();
         }
+        ApplyLive();
     }
 
     // 並びは、状態（ファイルの順）、Entry、Any State、Exit。状態の箱は番号で、ほかの 3 つは種類で対応させる。

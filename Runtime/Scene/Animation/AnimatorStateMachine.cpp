@@ -196,6 +196,11 @@ namespace SDEngine::Scene
         return this->parameters;
     }
 
+    const Asset::AnimatorTransitionDesc* AnimatorStateMachine::GetActiveTransition() const noexcept
+    {
+        return this->active_transition ? this->active_transition->source : nullptr;
+    }
+
     double AnimatorStateMachine::GetClipTime(const AnimatorStatePlayback& playback) const
     {
         if (playback.state < 0)

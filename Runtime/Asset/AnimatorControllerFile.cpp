@@ -189,6 +189,7 @@ namespace SDEngine::Asset
                     else
                     {
                         states.push_back(state);
+                        this->file.desc.ids.states.push_back(id);
                     }
                 }
                 if (this->ReadList(body, "m_ChildStateMachines").size() > 0)
@@ -196,7 +197,8 @@ namespace SDEngine::Asset
                     this->Warn("Sub-State Machine は使わない");
                 }
                 this->file.desc.any_state_transitions =
-                    this->ReadTransitions(document, "m_AnyStateTransitions", "Any State");
+                    this->ReadTransitions(document, "m_AnyStateTransitions", "Any State",
+                                          this->file.desc.ids.any_state_transitions);
                 this->ReadEntryTransitions(document);
                 for (const ParsedDocument* state : states)
                 {
@@ -243,7 +245,8 @@ namespace SDEngine::Asset
                     }
                 }
                 state.transitions =
-                    this->ReadTransitions(document, "m_Transitions", std::format("状態 {}", state.name));
+                    this->ReadTransitions(document, "m_Transitions", std::format("状態 {}", state.name),
+                                          this->file.desc.ids.state_transitions.emplace_back());
                 return state;
             }
 
@@ -282,8 +285,10 @@ namespace SDEngine::Asset
                 return {};
             }
 
+            // ids には、残した遷移の fileID を、返す並びと同じ順に入れる。
             std::vector<AnimatorTransitionDesc> ReadTransitions(const ParsedDocument& owner, std::string_view key,
-                                                                const std::string& owner_name)
+                                                                const std::string& owner_name,
+                                                                std::vector<int64_t>& ids)
             {
                 std::vector<AnimatorTransitionDesc> transitions;
                 int32_t number = 0;
@@ -298,6 +303,7 @@ namespace SDEngine::Asset
                     else if (auto transition = this->ReadTransition(*document, name))
                     {
                         transitions.push_back(std::move(*transition));
+                        ids.push_back(id);
                     }
                 }
                 return transitions;

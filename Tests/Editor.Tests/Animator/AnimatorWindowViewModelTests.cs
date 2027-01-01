@@ -1,3 +1,5 @@
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Animator;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Selection;
@@ -40,7 +42,8 @@ public sealed class AnimatorWindowViewModelTests : IDisposable
 
     private AnimatorWindowViewModel Open(string? path = Hero)
     {
-        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full, new SelectionService(), null, _ => { });
+        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full, new SelectionService(), null, _ => { },
+            new SceneDocument(), null, new AnimatorLiveState(new FakeRuntimeChannel(), new PlaybackViewModel(new FakeRuntimeChannel())));
         if (path is not null)
         {
             _selection.Select(path);

@@ -26,7 +26,7 @@
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="4">
                     <Button x:Name="AddParameterButton" DockPanel.Dock="Right" Content="+" MinWidth="24" Click="OnAddParameterButtonClick"
-                            ToolTip="Add Parameter"
+                            ToolTip="Add Parameter" IsEnabled="{Binding CanAddParameter}"
                             AutomationProperties.Name="Add Parameter" AutomationProperties.AutomationId="Animator.AddParameter">
                         <Button.ContextMenu>
                             <ContextMenu>
@@ -54,11 +54,14 @@
                         <DataTemplate>
                             <DockPanel Margin="0,1">
                                 <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center" IsChecked="{Binding BoolValue}"
+                                          IsEnabled="{Binding IsValueEnabled}"
                                           Visibility="{Binding IsBool, Converter={StaticResource BoolToVisibility}}"
                                           AutomationProperties.Name="Default Value" />
                                 <!-- Inspector の数の欄と同じく、フォーカスが外れたときと Enter で確定する。 -->
                                 <TextBox DockPanel.Dock="Right" Width="60" Tag="Number" PreviewKeyDown="OnNumberKeyDown"
-                                         Text="{Binding NumberValue, UpdateSourceTrigger=LostFocus, Converter={x:Static inspector:NumberTextConverter.Instance}}"
+                                         GotFocus="OnNumberGotFocus" LostFocus="OnNumberLostFocus"
+                                         IsEnabled="{Binding IsValueEnabled}"
+                                         Text="{Binding NumberValue, UpdateSourceTrigger=LostFocus, Converter={x:Static local:AnimatorNumberConverter.Instance}}"
                                          inspector:IntegerInput.IsEnabled="{Binding IsInteger}"
                                          Visibility="{Binding IsNumber, Converter={StaticResource BoolToVisibility}}"
                                          AutomationProperties.Name="Default Value" />
@@ -116,9 +119,15 @@
                                     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                                     <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
                                     <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                                    <Setter Property="AutomationProperties.ItemStatus" Value="{Binding ItemStatus}" />
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="ListBoxItem">
+                                                <Grid>
+                                                <!-- 再生中の強調の枠。選択の枠（Box の枠）の外側に出し、両方が見えるようにする。 -->
+                                                <Border x:Name="Highlight" Margin="-3" CornerRadius="7" BorderThickness="3"
+                                                        BorderBrush="{DynamicResource AnimatorActiveBrush}"
+                                                        IsHitTestVisible="False" Visibility="Collapsed" />
                                                 <Border x:Name="Box" CornerRadius="4" BorderThickness="1"
                                                         BorderBrush="{DynamicResource BorderColorBrush}"
                                                         Background="{DynamicResource AnimatorStateBrush}">
@@ -135,7 +144,26 @@
                                                                  AutomationProperties.Name="State Name" />
                                                     </Grid>
                                                 </Border>
+                                                <!-- 進みの帯。文字の上に描く。 -->
+                                                <Rectangle x:Name="ProgressBar" Height="4" Width="{Binding ProgressWidth}"
+                                                           HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                                           Fill="{DynamicResource AnimatorActiveBrush}"
+                                                           IsHitTestVisible="False" Visibility="Collapsed" />
+                                                </Grid>
                                                 <ControlTemplate.Triggers>
+                                                    <!-- 同じ状態への遷移では、後ろの IsActive が勝ち、今の状態の色で 1 つだけ出す。 -->
+                                                    <DataTrigger Binding="{Binding IsNext}" Value="True">
+                                                        <Setter TargetName="Highlight" Property="Visibility" Value="Visible" />
+                                                        <Setter TargetName="Highlight" Property="BorderBrush" Value="{DynamicResource AnimatorNextBrush}" />
+                                                        <Setter TargetName="ProgressBar" Property="Visibility" Value="Visible" />
+                                                        <Setter TargetName="ProgressBar" Property="Fill" Value="{DynamicResource AnimatorNextBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                        <Setter TargetName="Highlight" Property="Visibility" Value="Visible" />
+                                                        <Setter TargetName="Highlight" Property="BorderBrush" Value="{DynamicResource AnimatorActiveBrush}" />
+                                                        <Setter TargetName="ProgressBar" Property="Visibility" Value="Visible" />
+                                                        <Setter TargetName="ProgressBar" Property="Fill" Value="{DynamicResource AnimatorActiveBrush}" />
+                                                    </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsDefault}" Value="True">
                                                         <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorDefaultStateBrush}" />
                                                     </DataTrigger>

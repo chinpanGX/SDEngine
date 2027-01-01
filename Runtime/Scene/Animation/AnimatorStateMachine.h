@@ -73,6 +73,9 @@ namespace SDEngine::Scene
         // 並びは AnimatorControllerDesc::parameters と同じ。
         [[nodiscard]] std::span<const AnimatorParameterValue> GetParameters() const noexcept;
         [[nodiscard]] std::span<AnimatorParameterValue> GetParameters() noexcept;
+        // 途中の遷移。controller の中を指す。
+        // 遷移の途中でないときと、CrossFade で始めた遷移では nullptr。
+        [[nodiscard]] const Asset::AnimatorTransitionDesc* GetActiveTransition() const noexcept;
         // 状態の姿勢を取る、クリップの位置（秒）。
         [[nodiscard]] double GetClipTime(const AnimatorStatePlayback& playback) const;
 

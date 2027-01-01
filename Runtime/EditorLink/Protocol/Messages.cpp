@@ -38,6 +38,7 @@ namespace SDEngine::EditorLink
                     SDENGINE_FIELD(ctrl), SDENGINE_FIELD(shift), SDENGINE_FIELD(alt))
     SDENGINE_STRUCT(PlayValueEntry, SDENGINE_FIELD(entity), SDENGINE_FIELD(component), SDENGINE_FIELD(field),
                     SDENGINE_FIELD(value))
+    SDENGINE_STRUCT(AnimatorParameterEntry, SDENGINE_FIELD(name), SDENGINE_FIELD(value))
     SDENGINE_STRUCT(PlaySceneItem, SDENGINE_FIELD(handle), SDENGINE_FIELD(name), SDENGINE_FIELD(is_loaded),
                     SDENGINE_FIELD(is_active))
     SDENGINE_STRUCT(PlayEntityItem, SDENGINE_FIELD(id), SDENGINE_FIELD(parent), SDENGINE_FIELD(index),
@@ -122,6 +123,13 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(SubscribeAudioMeters, MessageKind::Command, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(AudioMeters, MessageKind::Event, SDENGINE_FIELD(guid), SDENGINE_FIELD(file_ids),
                      SDENGINE_FIELD(peaks))
+    SDENGINE_MESSAGE(SubscribeAnimatorState, MessageKind::Command, SDENGINE_FIELD(entity))
+    SDENGINE_MESSAGE(AnimatorStateChanged, MessageKind::Event, SDENGINE_FIELD(entity), SDENGINE_FIELD(controller),
+                     SDENGINE_FIELD(current_state), SDENGINE_FIELD(current_progress), SDENGINE_FIELD(next_state),
+                     SDENGINE_FIELD(next_progress), SDENGINE_FIELD(transition), SDENGINE_FIELD(weight),
+                     SDENGINE_FIELD(parameters))
+    SDENGINE_MESSAGE(SetAnimatorParameter, MessageKind::Command, SDENGINE_FIELD(entity), SDENGINE_FIELD(name),
+                     SDENGINE_FIELD(value))
     SDENGINE_MESSAGE(DumpWorld, MessageKind::Query, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(DumpWorldResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(entity_count),
                      SDENGINE_FIELD(components))

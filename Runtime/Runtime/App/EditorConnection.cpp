@@ -198,6 +198,9 @@ namespace SDEngine::App
         SDEngine::EditorLink::AudioMeterService audio_meters(
             [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
             system_runner.GetAudioOutput());
+        SDEngine::EditorLink::AnimatorStateService animator_state(
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
+            scene_holder, play_controller);
         SDEngine::EditorLink::PlayHierarchySender play_hierarchy(
             [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
         SDEngine::EditorLink::PlayEntitySender play_entity(
@@ -217,6 +220,7 @@ namespace SDEngine::App
                                        camera_service.HandleMessage(envelope);
                                        audio_preview.HandleMessage(envelope);
                                        audio_meters.HandleMessage(envelope);
+                                       animator_state.HandleMessage(envelope);
                                    });
             if (fault_injector)
             {
@@ -255,6 +259,7 @@ namespace SDEngine::App
                                play_controller.GetState());
             audio_preview.Update();
             audio_meters.Update(Clock::now());
+            animator_state.Update(Clock::now());
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
             ++frame;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));

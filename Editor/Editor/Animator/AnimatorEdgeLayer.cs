@@ -9,21 +9,25 @@ public sealed class AnimatorEdgeLayer : FrameworkElement
 {
     private const double Thickness = 1.5;
     private const double SelectedThickness = 3;
+    private const double ActiveThickness = 4;
     private const double ArrowLength = 12;
     private const double ArrowWidth = 10;
 
     private IReadOnlyList<AnimatorEdge> _edges = [];
     private AnimatorEdge? _selected;
+    private AnimatorActiveTransition? _active;
 
     public AnimatorEdgeLayer()
     {
         IsHitTestVisible = false;
     }
 
-    public void Show(IReadOnlyList<AnimatorEdge> edges, AnimatorEdge? selected)
+    /// <param name="active">再生中の、途中の遷移。根元から割合の分だけ、色を変える。</param>
+    public void Show(IReadOnlyList<AnimatorEdge> edges, AnimatorEdge? selected, AnimatorActiveTransition? active = null)
     {
         _edges = edges;
         _selected = selected;
+        _active = active;
         InvalidateVisual();
     }
 
@@ -32,6 +36,7 @@ public sealed class AnimatorEdgeLayer : FrameworkElement
         var normal = Brush("SubTextColorBrush");
         var selected = Brush("TextColorBrush");
         var defaultState = Brush("AnimatorDefaultStateBrush");
+        var activePen = new Pen(Brush("AnimatorActiveBrush"), ActiveThickness);
         foreach (var edge in _edges)
         {
             // 行き先の状態が無い遷移は、点を持たない。
@@ -46,6 +51,15 @@ public sealed class AnimatorEdgeLayer : FrameworkElement
             for (var index = 1; index < edge.Points.Count; ++index)
             {
                 drawingContext.DrawLine(pen, ToPoint(edge.Points[index - 1]), ToPoint(edge.Points[index]));
+            }
+            if (edge.FileId != 0 && _active is { } active && active.FileId == edge.FileId)
+            {
+                // 今の線の上に重ねる。残りの部分と矢じりは、色を変えない。
+                var taken = AnimatorGraphGeometry.TakeFraction(edge.Points, active.Weight);
+                for (var index = 1; index < taken.Count; ++index)
+                {
+                    drawingContext.DrawLine(activePen, ToPoint(taken[index - 1]), ToPoint(taken[index]));
+                }
             }
             drawingContext.DrawGeometry(brush, null, ArrowHead(edge));
         }
