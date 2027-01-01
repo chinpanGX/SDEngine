@@ -145,44 +145,82 @@ namespace SDEngine::Scene
             return parameter == nullptr ? T{} : *parameter;
         }
 
+        // 無い番号なら、警告を出して偽を返す。毎フレーム呼ばれてもヒープを確保しないように、固定の大きさに書く。
+        bool CheckLayer(const AnimatorControllerPlayback& playback, int32_t layer)
+        {
+            if (layer >= 0 && static_cast<size_t>(layer) <= playback.upper_layers.size())
+            {
+                return true;
+            }
+            std::array<char, 64> buffer;
+            const auto result = std::format_to_n(buffer.data(), static_cast<std::ptrdiff_t>(buffer.size()),
+                                                 "AnimatorControl: layer {} does not exist", layer);
+            LogWarning("Animation", std::string_view(buffer.data(), result.out));
+            return false;
+        }
+
+        // layer は、CheckLayer を通った番号。
+        AnimatorStateMachine& GetMachine(AnimatorControllerPlayback& playback, int32_t layer)
+        {
+            return layer == 0 ? playback.machine : playback.upper_layers[static_cast<size_t>(layer) - 1].machine;
+        }
+
+        std::span<const uint64_t> GetStateIds(const AnimatorControllerPlayback& playback, int32_t layer)
+        {
+            return layer == 0 ? playback.state_ids : playback.upper_layers[static_cast<size_t>(layer) - 1].state_ids;
+        }
+
         // request は、machine と状態の番号を受ける。
         template <typename Request>
-        void RequestState(Scene& scene, Entity entity, AnimatorId id, std::string_view name, Request request)
+        void RequestState(Scene& scene, Entity entity, AnimatorId id, std::string_view name, int32_t layer,
+                          Request request)
         {
             AnimatorControllerPlayback* playback = FindPlayback(scene, entity, CallKind::Request);
-            if (playback == nullptr)
+            if (playback == nullptr || (layer != AnimatorControl::ANY_LAYER && !CheckLayer(*playback, layer)))
             {
                 return;
             }
-            const std::optional<uint32_t> index = FindIndex(playback->state_ids, id);
-            if (!index)
+            const bool is_any = layer == AnimatorControl::ANY_LAYER;
+            const int32_t last = is_any ? static_cast<int32_t>(playback->upper_layers.size()) : layer;
+            for (int32_t i = is_any ? 0 : layer; i <= last; ++i)
             {
-                WarnName("the state does not exist", id, name);
-                return;
+                if (const std::optional<uint32_t> index = FindIndex(GetStateIds(*playback, i), id))
+                {
+                    request(GetMachine(*playback, i), static_cast<int32_t>(*index));
+                    return;
+                }
             }
-            request(playback->machine, static_cast<int32_t>(*index));
+            WarnName("the state does not exist", id, name);
         }
 
         void RequestPlay(Scene& scene, Entity entity, AnimatorId id, std::string_view name,
-                         std::optional<float> progress)
+                         std::optional<float> progress, int32_t layer)
         {
-            RequestState(scene, entity, id, name, [progress](AnimatorStateMachine& machine, int32_t state) {
+            RequestState(scene, entity, id, name, layer, [progress](AnimatorStateMachine& machine, int32_t state) {
                 machine.RequestPlay(state, progress);
             });
         }
 
         void RequestCrossFade(Scene& scene, Entity entity, AnimatorId id, std::string_view name, float duration,
-                              bool is_fixed_duration)
+                              bool is_fixed_duration, int32_t layer)
         {
-            RequestState(scene, entity, id, name, [=](AnimatorStateMachine& machine, int32_t state) {
+            RequestState(scene, entity, id, name, layer, [=](AnimatorStateMachine& machine, int32_t state) {
                 machine.RequestCrossFade(state, duration, is_fixed_duration);
             });
         }
 
-        AnimatorStateInfo MakeStateInfo(const AnimatorControllerPlayback& playback, const AnimatorStatePlayback& state)
+        // 使えない相手か、無い番号なら nullptr。
+        AnimatorControllerPlayback* FindLayerPlayback(Scene& scene, Entity entity, CallKind kind, int32_t layer)
         {
-            return {.name = AnimatorId(playback.controller->states[static_cast<size_t>(state.state)].name),
-                    .progress = state.progress};
+            AnimatorControllerPlayback* playback = FindPlayback(scene, entity, kind);
+            return playback != nullptr && CheckLayer(*playback, layer) ? playback : nullptr;
+        }
+
+        AnimatorStateInfo MakeStateInfo(const AnimatorControllerPlayback& playback, int32_t layer,
+                                        const AnimatorStatePlayback& state)
+        {
+            const Asset::AnimatorLayerView view = Asset::GetLayer(*playback.controller, static_cast<size_t>(layer));
+            return {.name = AnimatorId(view.states[static_cast<size_t>(state.state)].name), .progress = state.progress};
         }
     }
 
@@ -288,59 +326,82 @@ namespace SDEngine::Scene
                              &AnimatorParameterValue::bool_value);
     }
 
-    void AnimatorControl::Play(AnimatorId state, std::optional<float> progress)
+    void AnimatorControl::Play(AnimatorId state, std::optional<float> progress, int32_t layer)
     {
-        RequestPlay(this->scene, this->entity, state, {}, progress);
+        RequestPlay(this->scene, this->entity, state, {}, progress, layer);
     }
 
-    void AnimatorControl::Play(std::string_view state, std::optional<float> progress)
+    void AnimatorControl::Play(std::string_view state, std::optional<float> progress, int32_t layer)
     {
-        RequestPlay(this->scene, this->entity, AnimatorId(state), state, progress);
+        RequestPlay(this->scene, this->entity, AnimatorId(state), state, progress, layer);
     }
 
-    void AnimatorControl::CrossFade(AnimatorId state, float duration)
+    void AnimatorControl::CrossFade(AnimatorId state, float duration, int32_t layer)
     {
-        RequestCrossFade(this->scene, this->entity, state, {}, duration, false);
+        RequestCrossFade(this->scene, this->entity, state, {}, duration, false, layer);
     }
 
-    void AnimatorControl::CrossFade(std::string_view state, float duration)
+    void AnimatorControl::CrossFade(std::string_view state, float duration, int32_t layer)
     {
-        RequestCrossFade(this->scene, this->entity, AnimatorId(state), state, duration, false);
+        RequestCrossFade(this->scene, this->entity, AnimatorId(state), state, duration, false, layer);
     }
 
-    void AnimatorControl::CrossFadeInFixedTime(AnimatorId state, float duration)
+    void AnimatorControl::CrossFadeInFixedTime(AnimatorId state, float duration, int32_t layer)
     {
-        RequestCrossFade(this->scene, this->entity, state, {}, duration, true);
+        RequestCrossFade(this->scene, this->entity, state, {}, duration, true, layer);
     }
 
-    void AnimatorControl::CrossFadeInFixedTime(std::string_view state, float duration)
+    void AnimatorControl::CrossFadeInFixedTime(std::string_view state, float duration, int32_t layer)
     {
-        RequestCrossFade(this->scene, this->entity, AnimatorId(state), state, duration, true);
+        RequestCrossFade(this->scene, this->entity, AnimatorId(state), state, duration, true, layer);
     }
 
-    std::optional<AnimatorStateInfo> AnimatorControl::GetCurrentState() const
+    std::optional<AnimatorStateInfo> AnimatorControl::GetCurrentState(int32_t layer) const
     {
-        const AnimatorControllerPlayback* playback = FindPlayback(this->scene, this->entity, CallKind::StateQuery);
-        if (playback == nullptr || playback->machine.GetOutput().current.state < 0)
+        AnimatorControllerPlayback* playback =
+            FindLayerPlayback(this->scene, this->entity, CallKind::StateQuery, layer);
+        if (playback == nullptr || GetMachine(*playback, layer).GetOutput().current.state < 0)
         {
             return std::nullopt;
         }
-        return MakeStateInfo(*playback, playback->machine.GetOutput().current);
+        return MakeStateInfo(*playback, layer, GetMachine(*playback, layer).GetOutput().current);
     }
 
-    std::optional<AnimatorStateInfo> AnimatorControl::GetNextState() const
+    std::optional<AnimatorStateInfo> AnimatorControl::GetNextState(int32_t layer) const
     {
-        const AnimatorControllerPlayback* playback = FindPlayback(this->scene, this->entity, CallKind::StateQuery);
-        if (playback == nullptr || !playback->machine.GetOutput().next)
+        AnimatorControllerPlayback* playback =
+            FindLayerPlayback(this->scene, this->entity, CallKind::StateQuery, layer);
+        if (playback == nullptr || !GetMachine(*playback, layer).GetOutput().next)
         {
             return std::nullopt;
         }
-        return MakeStateInfo(*playback, *playback->machine.GetOutput().next);
+        return MakeStateInfo(*playback, layer, *GetMachine(*playback, layer).GetOutput().next);
     }
 
-    bool AnimatorControl::IsInTransition() const
+    bool AnimatorControl::IsInTransition(int32_t layer) const
     {
-        const AnimatorControllerPlayback* playback = FindPlayback(this->scene, this->entity, CallKind::StateQuery);
-        return playback != nullptr && playback->machine.GetOutput().next.has_value();
+        AnimatorControllerPlayback* playback =
+            FindLayerPlayback(this->scene, this->entity, CallKind::StateQuery, layer);
+        return playback != nullptr && GetMachine(*playback, layer).GetOutput().next.has_value();
+    }
+
+    void AnimatorControl::SetLayerWeight(int32_t layer, float weight)
+    {
+        AnimatorControllerPlayback* playback = FindLayerPlayback(this->scene, this->entity, CallKind::Parameter, layer);
+        if (playback != nullptr && layer > 0)
+        {
+            playback->upper_layers[static_cast<size_t>(layer) - 1].weight = weight;
+        }
+    }
+
+    float AnimatorControl::GetLayerWeight(int32_t layer) const
+    {
+        const AnimatorControllerPlayback* playback =
+            FindLayerPlayback(this->scene, this->entity, CallKind::StateQuery, layer);
+        if (playback == nullptr)
+        {
+            return 0.0f;
+        }
+        return layer == 0 ? 1.0f : playback->upper_layers[static_cast<size_t>(layer) - 1].weight;
     }
 }

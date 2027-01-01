@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
@@ -49,10 +50,10 @@ namespace SDEngine::Asset
             AnimatorConditionDesc desc;
         };
 
-        // m_Motion の値。どちらも空なら、Motion が無い。
-        struct RawMotion
+        // m_Motion と m_Mask の値。どちらも空なら、何も指していない。
+        struct RawReference
         {
-            AssetRef clip;
+            AssetRef asset;
             // 同じファイルの中の番号。
             int64_t local_id = 0;
         };
@@ -158,23 +159,102 @@ namespace SDEngine::Asset
                     this->ReadParameter(element);
                 }
                 const auto layers = this->ReadMaps(body, "m_AnimatorLayers");
-                if (layers.size() > 1)
-                {
-                    this->Warn("2 つ目以降のレイヤーは使わない");
-                }
                 if (layers.empty())
                 {
                     this->Warn("状態が無い");
                     return;
                 }
-                const int64_t id = this->ReadReference(layers.front(), "m_StateMachine");
+                this->ReadBaseLayer(layers.front());
+                for (const c4::yml::ConstNodeRef element : std::span(layers).subspan(1))
+                {
+                    this->line = this->controller->line;
+                    this->ReadUpperLayer(element);
+                }
+            }
+
+            void ReadBaseLayer(c4::yml::ConstNodeRef element)
+            {
+                int32_t synced_layer = -1;
+                const AnimatorLayerDesc settings = this->ReadLayerSettings(element, synced_layer);
+                this->file.desc.base_mask = settings.mask;
+                if (settings.blending == AnimatorLayerBlending::Additive)
+                {
+                    this->Warn("Base Layer の Blending は Override にする");
+                }
+                if (synced_layer >= 0)
+                {
+                    this->Warn("Base Layer の Sync は使えない");
+                }
+                const int64_t id = this->ReadReference(element, "m_StateMachine");
                 const ParsedDocument* state_machine = this->Find(id, STATE_MACHINE_CLASS_ID);
                 if (state_machine == nullptr)
                 {
                     this->Fail(this->line, std::format("m_StateMachine: fileID {} の AnimatorStateMachine が無い", id));
                     return;
                 }
-                this->ReadStateMachine(*state_machine);
+                this->used_layer_ids.insert(id);
+                AnimatorLayerDesc layer = this->ReadStateMachine(*state_machine);
+                this->file.desc.states = std::move(layer.states);
+                this->file.desc.any_state_transitions = std::move(layer.any_state_transitions);
+                this->file.desc.entry_transitions = std::move(layer.entry_transitions);
+                this->file.desc.default_state = layer.default_state;
+                this->file.desc.ids = std::move(layer.ids);
+            }
+
+            // 使えないレイヤーも足す。除くと、後ろのレイヤーの番号がずれるため。
+            void ReadUpperLayer(c4::yml::ConstNodeRef element)
+            {
+                int32_t synced_layer = -1;
+                AnimatorLayerDesc layer = this->ReadLayerSettings(element, synced_layer);
+                this->warning_prefix = std::format("レイヤー {}: ", layer.name);
+                const int64_t id = this->ReadReference(element, "m_StateMachine");
+                const ParsedDocument* state_machine = this->Find(id, STATE_MACHINE_CLASS_ID);
+                // 1 つの状態の並びを多くのレイヤーが指すファイルで、読む量が掛け算で増えるのを防ぐ。
+                const bool is_first_use = state_machine != nullptr && this->used_layer_ids.insert(id).second;
+                if (synced_layer >= 0)
+                {
+                    this->Warn("Sync は使えない");
+                    if (is_first_use)
+                    {
+                        // 使わなくても読むのは、値の形の違いを、どこにあってもエラーにするため。
+                        const size_t warning_count = this->file.warnings.size();
+                        const size_t tree_count = this->file.desc.blend_trees.size();
+                        static_cast<void>(this->ReadStateMachine(*state_machine));
+                        this->file.warnings.resize(warning_count);
+                        this->file.desc.blend_trees.resize(tree_count);
+                    }
+                }
+                else if (state_machine == nullptr)
+                {
+                    this->Warn(std::format("m_StateMachine: fileID {} の AnimatorStateMachine が無い", id));
+                }
+                else if (!is_first_use)
+                {
+                    this->Warn(std::format("m_StateMachine: fileID {} は、ほかのレイヤーが使っている", id));
+                }
+                else
+                {
+                    AnimatorLayerDesc read = this->ReadStateMachine(*state_machine);
+                    read.name = std::move(layer.name);
+                    read.weight = layer.weight;
+                    read.blending = layer.blending;
+                    read.mask = layer.mask;
+                    layer = std::move(read);
+                }
+                this->file.desc.upper_layers.push_back(std::move(layer));
+                this->warning_prefix.clear();
+            }
+
+            // 状態のほかの項目。
+            AnimatorLayerDesc ReadLayerSettings(c4::yml::ConstNodeRef element, int32_t& synced_layer)
+            {
+                AnimatorLayerDesc layer;
+                layer.name = this->ReadString(element, "m_Name");
+                layer.weight = this->ReadNumber(element, "m_DefaultWeight", layer.weight);
+                layer.blending = this->ReadEnum(element, "m_BlendingMode", AnimatorLayerBlending::Override, {0, 1});
+                layer.mask = this->ReadAssetReference(element, "m_Mask").asset;
+                synced_layer = this->ReadInt(element, "m_SyncedLayerIndex", -1);
+                return layer;
             }
 
             void ReadParameter(c4::yml::ConstNodeRef element)
@@ -193,8 +273,12 @@ namespace SDEngine::Asset
                 this->file.desc.parameters.push_back(std::move(parameter));
             }
 
-            void ReadStateMachine(const ParsedDocument& document)
+            // 返す値の、名前、重み、Blending、Mask は既定の値。
+            AnimatorLayerDesc ReadStateMachine(const ParsedDocument& document)
             {
+                AnimatorLayerDesc layer;
+                // 別のレイヤーの状態へは遷移できない。
+                this->state_indices.clear();
                 const c4::yml::ConstNodeRef body = document.GetBody();
                 this->line = document.line;
                 // 遷移は、後ろにある状態も指す。先に全部の状態に番号を付ける。
@@ -207,45 +291,51 @@ namespace SDEngine::Asset
                     {
                         this->Warn(std::format("m_ChildStates: fileID {} の AnimatorState が無い", id));
                     }
-                    else if (!this->state_indices.try_emplace(id, static_cast<int32_t>(states.size())).second)
+                    else if (!this->used_layer_ids.insert(id).second)
                     {
                         this->Warn(std::format("m_ChildStates: fileID {} の AnimatorState が 2 つ以上ある", id));
                     }
                     else
                     {
+                        this->state_indices.emplace(id, static_cast<int32_t>(states.size()));
                         states.push_back(state);
-                        this->file.desc.ids.states.push_back(id);
+                        layer.ids.states.push_back(id);
                     }
                 }
                 if (this->ReadList(body, "m_ChildStateMachines").size() > 0)
                 {
                     this->Warn("Sub-State Machine は使わない");
                 }
-                this->file.desc.any_state_transitions = this->ReadTransitions(
-                    document, "m_AnyStateTransitions", "Any State", this->file.desc.ids.any_state_transitions);
-                this->ReadEntryTransitions(document);
+                layer.any_state_transitions = this->ReadTransitions(document, "m_AnyStateTransitions", "Any State",
+                                                                    layer.ids.any_state_transitions);
+                layer.entry_transitions = this->ReadEntryTransitions(document);
                 for (const ParsedDocument* state : states)
                 {
-                    this->file.desc.states.push_back(this->ReadState(*state));
+                    layer.states.push_back(this->ReadState(*state, layer.ids.state_transitions.emplace_back()));
                 }
 
                 this->line = document.line;
                 const int64_t default_id = this->ReadReference(body, "m_DefaultState");
                 if (states.empty())
                 {
-                    this->Warn("状態が無い");
-                    return;
+                    // 作った直後の上のレイヤーは空なので、知らせない。
+                    if (this->warning_prefix.empty())
+                    {
+                        this->Warn("状態が無い");
+                    }
+                    return layer;
                 }
                 const auto found = this->state_indices.find(default_id);
                 if (found == this->state_indices.end())
                 {
                     this->Warn(std::format("m_DefaultState: fileID {} の状態が無い（{} を既定の状態にする）",
-                                           default_id, this->file.desc.states.front().name));
+                                           default_id, layer.states.front().name));
                 }
-                this->file.desc.default_state = found == this->state_indices.end() ? 0 : found->second;
+                layer.default_state = found == this->state_indices.end() ? 0 : found->second;
+                return layer;
             }
 
-            AnimatorStateDesc ReadState(const ParsedDocument& document)
+            AnimatorStateDesc ReadState(const ParsedDocument& document, std::vector<int64_t>& transition_ids)
             {
                 const c4::yml::ConstNodeRef body = document.GetBody();
                 this->line = document.line;
@@ -269,14 +359,14 @@ namespace SDEngine::Asset
                     }
                 }
                 state.transitions = this->ReadTransitions(document, "m_Transitions", std::format("状態 {}", state.name),
-                                                          this->file.desc.ids.state_transitions.emplace_back());
+                                                          transition_ids);
                 return state;
             }
 
             void ReadMotion(c4::yml::ConstNodeRef body, AnimatorStateDesc& state)
             {
-                const RawMotion motion = this->ReadMotionReference(body);
-                state.motion = motion.clip;
+                const RawReference motion = this->ReadAssetReference(body, "m_Motion");
+                state.motion = motion.asset;
                 if (this->Find(motion.local_id, BLEND_TREE_CLASS_ID) != nullptr)
                 {
                     state.blend_tree = this->ReadBlendTrees(motion.local_id, state.name);
@@ -288,20 +378,20 @@ namespace SDEngine::Asset
                 }
             }
 
-            RawMotion ReadMotionReference(c4::yml::ConstNodeRef map)
+            RawReference ReadAssetReference(c4::yml::ConstNodeRef map, std::string_view key)
             {
-                const int64_t file_id = this->ReadReference(map, "m_Motion");
-                if (!IsContainer(map, "m_Motion"))
+                const int64_t file_id = this->ReadReference(map, key);
+                if (!IsContainer(map, key))
                 {
                     return {};
                 }
-                const c4::yml::ConstNodeRef motion = map["m_Motion"];
-                if (!motion.is_map())
+                const c4::yml::ConstNodeRef reference = map[ToSubstr(key)];
+                if (!reference.is_map())
                 {
                     return {}; // ReadReference がエラーにしている。
                 }
-                static_cast<void>(this->ReadInt(motion, "type", 0));
-                const std::string guid_text = this->ReadString(motion, "guid");
+                static_cast<void>(this->ReadInt(reference, "type", 0));
+                const std::string guid_text = this->ReadString(reference, "guid");
                 if (guid_text.empty())
                 {
                     return {.local_id = file_id};
@@ -309,10 +399,10 @@ namespace SDEngine::Asset
                 const auto guid = Guid::Parse(guid_text);
                 if (!guid)
                 {
-                    this->Fail(this->line, std::format("m_Motion の guid が GUID の形でない: {}", guid_text));
+                    this->Fail(this->line, std::format("{} の guid が GUID の形でない: {}", key, guid_text));
                     return {};
                 }
-                return {.clip = {.guid = *guid, .file_id = file_id}};
+                return {.asset = {.guid = *guid, .file_id = file_id}};
             }
 
             // root_id の木と、その下の全部の木を読んで、外の木の添字を返す。外の木が使えなければ -1。
@@ -401,9 +491,9 @@ namespace SDEngine::Asset
                 for (const c4::yml::ConstNodeRef element : this->ReadMaps(body, "m_Childs"))
                 {
                     const size_t number = children.size();
-                    const RawMotion motion = this->ReadMotionReference(element);
+                    const RawReference motion = this->ReadAssetReference(element, "m_Motion");
                     BlendTreeChildDesc& child = children.emplace_back();
-                    child.motion = motion.clip;
+                    child.motion = motion.asset;
                     child.threshold = this->ReadNumber(element, "m_Threshold", child.threshold);
                     child.position = this->ReadPosition(element);
                     child.speed = this->ReadNumber(element, "m_TimeScale", child.speed);
@@ -411,7 +501,7 @@ namespace SDEngine::Asset
                     if (child.speed == 0.0f)
                     {
                         child.speed = MIN_CHILD_SPEED;
-                        if (!(motion.clip == AssetRef{}))
+                        if (!(motion.asset == AssetRef{}))
                         {
                             problem = std::format("の Speed が 0（{} にする）", MIN_CHILD_SPEED);
                         }
@@ -521,8 +611,9 @@ namespace SDEngine::Asset
                 return transition;
             }
 
-            void ReadEntryTransitions(const ParsedDocument& owner)
+            std::vector<AnimatorEntryTransitionDesc> ReadEntryTransitions(const ParsedDocument& owner)
             {
+                std::vector<AnimatorEntryTransitionDesc> transitions;
                 constexpr std::string_view KEY = "m_EntryTransitions";
                 int32_t number = 0;
                 for (const int64_t id : this->ReadReferenceList(owner, KEY))
@@ -539,10 +630,11 @@ namespace SDEngine::Asset
                     if (const auto index =
                             this->FindDestination(this->ReadReference(document->GetBody(), "m_DstState"), name))
                     {
-                        this->file.desc.entry_transitions.push_back(
+                        transitions.push_back(
                             {.destination = *index, .conditions = this->ResolveConditions(conditions, name)});
                     }
                 }
+                return transitions;
             }
 
             std::vector<RawCondition> ReadConditions(c4::yml::ConstNodeRef body)
@@ -742,9 +834,9 @@ namespace SDEngine::Asset
                 return static_cast<T>(value);
             }
 
-            void Warn(std::string message)
+            void Warn(const std::string& message)
             {
-                this->file.warnings.push_back(std::move(message));
+                this->file.warnings.push_back(this->warning_prefix + message);
             }
 
             // 最初のエラーだけを残す。いつも false を返す。
@@ -759,12 +851,33 @@ namespace SDEngine::Asset
 
             std::unordered_map<int64_t, ParsedDocument> documents;
             const ParsedDocument* controller = nullptr;
+            // 読んでいるレイヤーの状態だけ。
             std::unordered_map<int64_t, int32_t> state_indices;
+            // どれかのレイヤーが使った、状態の並びと状態の fileID。
+            std::unordered_set<int64_t> used_layer_ids;
+            // 上のレイヤーを読むあいだだけ、レイヤーの名前。
+            std::string warning_prefix;
             // 読んでいるドキュメントの区切りの行。
             uint32_t line = 0;
             AnimatorControllerFile file;
             std::optional<AnimatorControllerError> error;
         };
+    }
+
+    AnimatorLayerView GetLayer(const AnimatorControllerDesc& controller, size_t layer)
+    {
+        if (layer == 0)
+        {
+            return {.states = controller.states,
+                    .any_state_transitions = controller.any_state_transitions,
+                    .entry_transitions = controller.entry_transitions,
+                    .default_state = controller.default_state};
+        }
+        const AnimatorLayerDesc& upper = controller.upper_layers.at(layer - 1);
+        return {.states = upper.states,
+                .any_state_transitions = upper.any_state_transitions,
+                .entry_transitions = upper.entry_transitions,
+                .default_state = upper.default_state};
     }
 
     Result<AnimatorControllerFile, AnimatorControllerError> LoadAnimatorController(std::string_view yaml)

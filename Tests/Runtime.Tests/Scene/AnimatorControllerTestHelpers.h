@@ -241,6 +241,25 @@ namespace SDEngine::Tests::AnimatorTesting
             return nullptr;
         }
 
+        std::shared_ptr<const Asset::AvatarMaskData> FindMask(const AssetRef& ref) override
+        {
+            for (const auto& [key, mask] : this->masks)
+            {
+                if (key == ref)
+                {
+                    return mask;
+                }
+            }
+            return nullptr;
+        }
+
+        // 同じ参照で呼ぶと、新しいポインタに替える。
+        void AddMask(const AssetRef& ref, const Asset::AvatarMaskData& data)
+        {
+            std::erase_if(this->masks, [&ref](const auto& entry) { return entry.first == ref; });
+            this->masks.emplace_back(ref, std::make_shared<const Asset::AvatarMaskData>(data));
+        }
+
         // 返したポインタは、あとから足しても変わらない。
         void AddClip(const AssetRef& ref, Asset::AnimationClip clip)
         {
@@ -265,6 +284,7 @@ namespace SDEngine::Tests::AnimatorTesting
       private:
         std::vector<std::pair<AssetRef, std::unique_ptr<Asset::AnimationClip>>> clips;
         std::vector<std::pair<AssetRef, std::shared_ptr<const Asset::AnimatorControllerDesc>>> controllers;
+        std::vector<std::pair<AssetRef, std::shared_ptr<const Asset::AvatarMaskData>>> masks;
     };
 
     // ボーンごとに、同じ回転のキーを時刻 0 と 1 に置いたクリップ。長さは 1 秒。移動のキーは無い。

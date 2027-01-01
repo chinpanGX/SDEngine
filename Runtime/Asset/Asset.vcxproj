@@ -187,6 +187,7 @@
     <ClCompile Include="InputManagerFile.cpp" />
     <ClCompile Include="PhysicsManagerFile.cpp" />
     <ClCompile Include="ProjectSettingsFile.cpp" />
+    <ClCompile Include="AvatarMaskFile.cpp" />
     <ClCompile Include="PhysicsMaterialFile.cpp" />
     <ClCompile Include="AnimatorControllerFile.cpp" />
     <ClCompile Include="AudioMixerFile.cpp" />
@@ -229,6 +230,7 @@
     <ClInclude Include="InputManagerFile.h" />
     <ClInclude Include="PhysicsManagerFile.h" />
     <ClInclude Include="ProjectSettingsFile.h" />
+    <ClInclude Include="AvatarMaskFile.h" />
     <ClInclude Include="PhysicsMaterialFile.h" />
     <ClInclude Include="AnimatorControllerFile.h" />
     <ClInclude Include="AudioMixerFile.h" />

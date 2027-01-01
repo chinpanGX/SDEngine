@@ -33,10 +33,14 @@ namespace SDEngine::Scene
     // メインスレッドで、システムの Update から呼ぶ。AnimatorSystem より前に呼べば、同じフレームに効く。
     // 使えない相手と、無い名前では、警告を出して何もしない。読む関数は 0、偽、空を返す。
     // 無効なエンティティに書いた値と頼みは残らない。
+    // layer は、レイヤーの一覧の上から 0、1、2…。無い番号は、無い名前と同じ扱い。
     // std::string_view を受ける形は、AnimatorId の形と同じ動きで、警告に名前が出る。
     class AnimatorControl
     {
       public:
+        // その名前の状態を持つ、番号が一番小さいレイヤー。
+        static constexpr int32_t ANY_LAYER = -1;
+
         AnimatorControl(Scene& target_scene, Entity target_entity);
 
         void SetFloat(AnimatorId parameter, float value);
@@ -59,20 +63,26 @@ namespace SDEngine::Scene
 
         // 次の 3 つは、次の更新で効く。同じ更新までに何度も呼んだら、最後の 1 つだけが効く。
         // progress が空なら、今と同じ状態では続きから、違う状態では 0 から動く。
-        void Play(AnimatorId state, std::optional<float> progress = std::nullopt);
-        void Play(std::string_view state, std::optional<float> progress = std::nullopt);
+        // 最後の 1 つは、レイヤーごとに残る。
+        void Play(AnimatorId state, std::optional<float> progress = std::nullopt, int32_t layer = ANY_LAYER);
+        void Play(std::string_view state, std::optional<float> progress = std::nullopt, int32_t layer = ANY_LAYER);
         // duration は、元の状態の 1 周に対する割合。元の状態の Speed が 0 なら、混ぜる割合は増えない。
-        void CrossFade(AnimatorId state, float duration);
-        void CrossFade(std::string_view state, float duration);
+        void CrossFade(AnimatorId state, float duration, int32_t layer = ANY_LAYER);
+        void CrossFade(std::string_view state, float duration, int32_t layer = ANY_LAYER);
         // duration は秒。状態の Speed は効かない。
-        void CrossFadeInFixedTime(AnimatorId state, float duration);
-        void CrossFadeInFixedTime(std::string_view state, float duration);
+        void CrossFadeInFixedTime(AnimatorId state, float duration, int32_t layer = ANY_LAYER);
+        void CrossFadeInFixedTime(std::string_view state, float duration, int32_t layer = ANY_LAYER);
 
         // 動いていなければ空。
-        [[nodiscard]] std::optional<AnimatorStateInfo> GetCurrentState() const;
+        [[nodiscard]] std::optional<AnimatorStateInfo> GetCurrentState(int32_t layer = 0) const;
         // 遷移の途中でなければ空。
-        [[nodiscard]] std::optional<AnimatorStateInfo> GetNextState() const;
-        [[nodiscard]] bool IsInTransition() const;
+        [[nodiscard]] std::optional<AnimatorStateInfo> GetNextState(int32_t layer = 0) const;
+        [[nodiscard]] bool IsInTransition(int32_t layer = 0) const;
+
+        // 0 の重みは、いつも 1。値は収めずに覚える。使うときに、Override は 0〜1 に、Additive は 0 以上に収める。
+        // 次の更新で効く。
+        void SetLayerWeight(int32_t layer, float weight);
+        [[nodiscard]] float GetLayerWeight(int32_t layer) const;
 
       private:
         Scene& scene;

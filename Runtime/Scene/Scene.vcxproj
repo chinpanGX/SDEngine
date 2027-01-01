@@ -87,6 +87,8 @@
     <ClCompile Include="Animation\PoseBlend.cpp" />
     <ClCompile Include="Animation\AnimatorBones.cpp" />
     <ClCompile Include="Animation\AnimatorControllerPlayback.cpp" />
+    <ClCompile Include="Animation\AnimatorLayers.cpp" />
+    <ClCompile Include="Animation\AnimatorMotionPose.cpp" />
     <ClCompile Include="Animation\AnimatorControl.cpp" />
     <ClCompile Include="Animator.cpp" />
     <ClCompile Include="AnimatorSystem.cpp" />
@@ -228,6 +230,8 @@
     <ClInclude Include="Animation\PoseBlend.h" />
     <ClInclude Include="Animation\AnimatorBones.h" />
     <ClInclude Include="Animation\AnimatorControllerPlayback.h" />
+    <ClInclude Include="Animation\AnimatorLayers.h" />
+    <ClInclude Include="Animation\AnimatorMotionPose.h" />
     <ClInclude Include="Animation\AnimatorControl.h" />
     <ClInclude Include="Animation\AnimationProvider.h" />
     <ClInclude Include="Audio\AudioClipProvider.h" />

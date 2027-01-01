@@ -18,5 +18,6 @@
     <sys:String x:Key="AssetIcon.PhysicsMaterial">&#xE1C4;</sys:String>  <!-- texture -->
     <sys:String x:Key="AssetIcon.AnimatorController">&#xE71C;</sys:String> <!-- animation -->
     <sys:String x:Key="AssetIcon.AudioMixer">&#xE429;</sys:String>         <!-- tune -->
+    <sys:String x:Key="AssetIcon.AvatarMask">&#xE92C;</sys:String>         <!-- accessibility_new -->
     <sys:String x:Key="AssetIcon.Mesh">&#xE9FE;</sys:String>             <!-- view_in_ar（t:Mesh のサブアセットの行） -->
 </ResourceDictionary>

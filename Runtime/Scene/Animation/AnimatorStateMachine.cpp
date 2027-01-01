@@ -71,11 +71,13 @@ namespace SDEngine::Scene
     }
 
     void AnimatorStateMachine::Reset(std::shared_ptr<const Asset::AnimatorControllerDesc> new_controller,
-                                     std::span<const float> motion_lengths)
+                                     std::span<const float> motion_lengths, size_t new_layer)
     {
         Check(new_controller != nullptr, "Animator Controller が無い");
-        Check(motion_lengths.size() == new_controller->states.size(), "Motion の長さの数が、状態の数と違う");
+        Check(motion_lengths.size() == Asset::GetLayer(*new_controller, new_layer).states.size(),
+              "Motion の長さの数が、状態の数と違う");
         this->controller = std::move(new_controller);
+        this->layer = new_layer;
 
         this->cycle_lengths.assign(motion_lengths.begin(), motion_lengths.end());
         for (float& length : this->cycle_lengths)
@@ -126,7 +128,7 @@ namespace SDEngine::Scene
     {
         this->output.should_hold_pose = false;
         this->output.has_finished_transition = false;
-        if (!this->controller || this->controller->states.empty())
+        if (!this->controller || this->GetStates().states.empty())
             return this->output;
 
         const double seconds = ToUsableStep(ToUsableStep(delta_seconds) * ToUsableStep(playback_speed));
@@ -134,7 +136,7 @@ namespace SDEngine::Scene
         if (current.state < 0)
         {
             const Asset::AnimatorEntryTransitionDesc* entry = this->FindEntry(this->initial_parameters);
-            current.state = entry ? entry->destination : this->controller->default_state;
+            current.state = entry ? entry->destination : this->GetStates().default_state;
         }
 
         const auto taken = std::exchange(this->request, {});
@@ -159,10 +161,10 @@ namespace SDEngine::Scene
         if (!this->active_transition)
         {
             std::optional<TransitionCandidate> found =
-                this->FindTransition(this->controller->any_state_transitions, current_range, true);
+                this->FindTransition(this->GetStates().any_state_transitions, current_range, true);
             if (!found)
             {
-                const auto& transitions = this->controller->states[static_cast<size_t>(current.state)].transitions;
+                const auto& transitions = this->GetStates().states[static_cast<size_t>(current.state)].transitions;
                 found = this->FindTransition(transitions, current_range, false);
             }
             if (found)
@@ -214,7 +216,7 @@ namespace SDEngine::Scene
     {
         if (playback.state < 0)
             return 0.0;
-        const Asset::AnimatorStateDesc& state = this->controller->states[static_cast<size_t>(playback.state)];
+        const Asset::AnimatorStateDesc& state = this->GetStates().states[static_cast<size_t>(playback.state)];
         const float length = this->cycle_lengths[static_cast<size_t>(playback.state)];
         const double time = WrapClipTime(playback.progress * length, length, state.loop);
         // 読む向きは状態の Speed だけで決める。パラメータの符号も見ると、途中で変わったときに姿勢が飛ぶため。
@@ -225,9 +227,14 @@ namespace SDEngine::Scene
     {
         if (playback.state < 0)
             return 0.0;
-        const Asset::AnimatorStateDesc& state = this->controller->states[static_cast<size_t>(playback.state)];
+        const Asset::AnimatorStateDesc& state = this->GetStates().states[static_cast<size_t>(playback.state)];
         const double position = WrapClipTime(playback.progress, 1.0f, state.loop);
         return state.speed < 0.0f ? 1.0 - position : position;
+    }
+
+    Asset::AnimatorLayerView AnimatorStateMachine::GetStates() const
+    {
+        return Asset::GetLayer(*this->controller, this->layer);
     }
 
     double AnimatorStateMachine::GetCycleLength(int32_t state) const
@@ -238,7 +245,7 @@ namespace SDEngine::Scene
     // 1 秒に進む秒。パラメータが負なら負。有限でなければ、数でない値を広げないために 0。
     double AnimatorStateMachine::GetProgressSpeed(int32_t state) const
     {
-        const Asset::AnimatorStateDesc& desc = this->controller->states[static_cast<size_t>(state)];
+        const Asset::AnimatorStateDesc& desc = this->GetStates().states[static_cast<size_t>(state)];
         double speed = std::abs(static_cast<double>(desc.speed));
         if (desc.speed_parameter >= 0)
             speed *= this->parameters[static_cast<size_t>(desc.speed_parameter)].float_value;
@@ -261,7 +268,7 @@ namespace SDEngine::Scene
     const Asset::AnimatorEntryTransitionDesc* AnimatorStateMachine::FindEntry(
         std::span<const AnimatorParameterValue> values) const
     {
-        for (const Asset::AnimatorEntryTransitionDesc& entry : this->controller->entry_transitions)
+        for (const Asset::AnimatorEntryTransitionDesc& entry : this->GetStates().entry_transitions)
         {
             if (this->AreConditionsMet(entry.conditions, values))
                 return &entry;
@@ -304,7 +311,7 @@ namespace SDEngine::Scene
         if (source == Source::None)
             return std::nullopt;
 
-        const auto& states = this->controller->states;
+        const auto states = this->GetStates().states;
         const auto find_in_current = [&] {
             return this->FindTransition(states[static_cast<size_t>(this->output.current.state)].transitions,
                                         current_range, false);
@@ -315,7 +322,7 @@ namespace SDEngine::Scene
         };
 
         std::optional<TransitionCandidate> found =
-            this->FindTransition(this->controller->any_state_transitions, current_range, true);
+            this->FindTransition(this->GetStates().any_state_transitions, current_range, true);
         if (!found && source != Source::NextState && source != Source::NextStateThenCurrentState)
             found = find_in_current();
         if (!found && source != Source::CurrentState)
@@ -335,7 +342,7 @@ namespace SDEngine::Scene
         if (destination == Asset::AnimatorTransitionDesc::EXIT)
         {
             const Asset::AnimatorEntryTransitionDesc* entry = this->FindEntry(this->parameters);
-            destination = entry ? entry->destination : this->controller->default_state;
+            destination = entry ? entry->destination : this->GetStates().default_state;
             if (entry)
                 this->ConsumeTriggers(entry->conditions);
         }

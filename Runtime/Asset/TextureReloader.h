@@ -67,6 +67,13 @@ namespace SDEngine::Asset
             return this->changed_animator_controllers;
         }
 
+        // 直近の Update で変わった Avatar Mask（.mask）の GUID。入る条件と有効な期間は GetChangedFonts と同じ。
+        // ファイルは開かない。読み直しは AnimationLibrary::UpdateMasks が行う。
+        [[nodiscard]] std::span<const AssetGuid> GetChangedAvatarMasks() const noexcept
+        {
+            return this->changed_avatar_masks;
+        }
+
         // 直近の Update で変わった Audio Mixer（.mixer）の GUID。入る条件と有効な期間は GetChangedFonts と同じ。
         // ファイルは開かない。読み直しは AudioMixerLibrary が行う。
         [[nodiscard]] std::span<const AssetGuid> GetChangedAudioMixers() const noexcept
@@ -107,6 +114,7 @@ namespace SDEngine::Asset
         std::vector<Retry> retries;
         std::vector<AssetGuid> changed_fonts;
         std::vector<AssetGuid> changed_animator_controllers;
+        std::vector<AssetGuid> changed_avatar_masks;
         std::vector<AssetGuid> changed_audio_clips;
         std::vector<AssetGuid> changed_audio_mixers;
         uint32_t skipped_count = 0;
