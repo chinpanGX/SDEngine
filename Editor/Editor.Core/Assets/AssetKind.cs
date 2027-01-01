@@ -14,4 +14,5 @@ public enum AssetKind
     AnimatorController,
     EditorBuildSettings,
     ProjectSettings,
+    AudioMixer,
 }

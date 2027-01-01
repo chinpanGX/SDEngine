@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "edb00458b59f027f";
+    public const string ProtocolHash = "3e99e7c06b306775";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -361,6 +361,21 @@ public sealed record AssetReloaded
 
     [JsonPropertyName("kind")]
     public string Kind { get; init; } = "";
+}
+
+public sealed record AudioMeters
+{
+    public const string MessageType = "AudioMeters";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("fileIds")]
+    public IReadOnlyList<long> FileIds { get; init; } = [];
+
+    [JsonPropertyName("peaks")]
+    public IReadOnlyList<float> Peaks { get; init; } = [];
 }
 
 public sealed record AudioPreviewEnded
@@ -1438,6 +1453,15 @@ public sealed record StopAudioPreview
 {
     public const string MessageType = "StopAudioPreview";
     public const string MessageKind = "cmd";
+}
+
+public sealed record SubscribeAudioMeters
+{
+    public const string MessageType = "SubscribeAudioMeters";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
 }
 
 public sealed record SyncApplied

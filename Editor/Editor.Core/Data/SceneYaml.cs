@@ -43,7 +43,7 @@ public static partial class SceneYaml
     private const string Header = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
 
     /// <summary>本体が YAML のアセットの種類。ほかは、インポートしたアセット。</summary>
-    internal static readonly string[] YamlAssetTypes = ["Material", "VolumeProfile", "RenderPipelineAsset", "AnimatorController"];
+    internal static readonly string[] YamlAssetTypes = ["Material", "VolumeProfile", "RenderPipelineAsset", "AnimatorController", "AudioMixer", "AudioMixerGroup"];
 
     [GeneratedRegex(@"^--- !u!(\d+) &(-?\d+)( stripped)?$")]
     private static partial Regex DocumentHeader();
@@ -359,12 +359,12 @@ public static partial class SceneYaml
         }
         if (reference["guid"] is not JsonValue guid || !guid.TryGetValue<string>(out var guidText)
             || !EntityId.TryParse(guidText, out _)
-            || !SchemaValueCheck.TryGetNumber(reference["fileID"], out var fileId))
+            || !SchemaValueCheck.TryGetFileId(reference["fileID"], out var fileId))
         {
             return null;
         }
         var type = YamlAssetTypes.Contains(field.Reference.AssetType) ? 2 : 3;
-        return string.Create(CultureInfo.InvariantCulture, $"{{fileID: {(long)fileId}, guid: {guidText}, type: {type}}}");
+        return string.Create(CultureInfo.InvariantCulture, $"{{fileID: {fileId}, guid: {guidText}, type: {type}}}");
     }
 
     // ---- 読む ----

@@ -193,6 +193,9 @@ namespace SDEngine::App
         SDEngine::EditorLink::AudioPreviewService audio_preview(
             [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
             system_runner.GetAudioOutput());
+        SDEngine::EditorLink::AudioMeterService audio_meters(
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
+            system_runner.GetAudioOutput());
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
         Clock::time_point previous_frame = Clock::now();
@@ -207,6 +210,7 @@ namespace SDEngine::App
                                        debug_service.HandleMessage(envelope);
                                        camera_service.HandleMessage(envelope);
                                        audio_preview.HandleMessage(envelope);
+                                       audio_meters.HandleMessage(envelope);
                                    });
             if (fault_injector)
             {
@@ -239,6 +243,7 @@ namespace SDEngine::App
             }
             system_runner.Run(scene_holder.Get(), play_controller.BeginFrame(), &play_input);
             audio_preview.Update();
+            audio_meters.Update(Clock::now());
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
             ++frame;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));

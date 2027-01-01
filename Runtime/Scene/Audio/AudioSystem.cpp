@@ -15,6 +15,11 @@ namespace SDEngine::Scene
         {
             return;
         }
+        // 鳴っている音が無いフレームとコマ送りでも、読み直した中身を取り込む。次に鳴る音が、初めから新しい値で鳴るようにするため。
+        if (context.is_playing)
+        {
+            context.audio_output->GetMixers().Advance(context.time);
+        }
         Scene& scene = context.scene;
         AudioScene* audio = scene.GetAudioScene();
         // 作ったあとは、部品が全部消えたフレームにも、残った声を消すために進める。
@@ -35,6 +40,10 @@ namespace SDEngine::Scene
                 audio->Synchronize(scene, *context.audio_output, context.time);
                 audio->DestroyFinishedClipEntities(scene);
             }
+        }
+        if (context.audio_output->HasEngine())
+        {
+            context.audio_output->GetMixers().Publish(*context.audio_output->GetOrCreateEngine());
         }
         // 音は Time Scale に関わらず進める。
         context.audio_output->Advance(context.time.unscaled_delta_seconds);

@@ -238,6 +238,12 @@
     <ClInclude Include="Audio\AudioVelocity.h" />
     <ClCompile Include="Audio\AudioVelocity.cpp" />
     <ClCompile Include="Audio\AudioListener.cpp" />
+    <ClInclude Include="Audio\AudioMixerControl.h" />
+    <ClCompile Include="Audio\AudioMixerControl.cpp" />
+    <ClInclude Include="Audio\AudioMixerProvider.h" />
+    <ClCompile Include="Audio\AudioMixerProvider.cpp" />
+    <ClInclude Include="Audio\AudioMixerState.h" />
+    <ClCompile Include="Audio\AudioMixerState.cpp" />
     <ClInclude Include="Audio\AudioOutput.h" />
     <ClCompile Include="Audio\AudioOutput.cpp" />
     <ClInclude Include="Audio\AudioScene.h" />

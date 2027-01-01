@@ -494,6 +494,27 @@ namespace SDEngine::EditorLink
         std::string error;
     };
 
+    // エディタからランタイムへ。鳴っている大きさを送る Audio Mixer。空なら止める。前の購読は、置き換える。
+    struct SubscribeAudioMeters
+    {
+        static constexpr std::string_view TYPE_NAME = "SubscribeAudioMeters";
+
+        // .mixer の GUID。
+        std::string guid;
+    };
+
+    // ランタイムからエディタへ。0.1 秒に 1 回まで。file_ids と peaks は、同じ並び。
+    // その Audio Mixer を使っていなければ、空の並びを 1 回だけ送る。
+    struct AudioMeters
+    {
+        static constexpr std::string_view TYPE_NAME = "AudioMeters";
+
+        std::string guid;
+        std::vector<int64_t> file_ids;
+        // 前に送ってからの、グループを出た波形の絶対値の最大。1 が 0 dB。
+        std::vector<float> peaks;
+    };
+
     // ランタイムのワールドの要約か、特定のエンティティの全コンポーネントの値を返す（テストと診断用）。
     // guid が空ならエンティティ数（entityCount）、そうでなければ、そのエンティティの全コンポーネントを components
     // に入れる。

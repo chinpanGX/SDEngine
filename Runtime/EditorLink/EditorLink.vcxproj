@@ -78,6 +78,7 @@
     <ClCompile Include="StatsSender.cpp" />
     <ClCompile Include="InputInjector.cpp" />
     <ClCompile Include="NodeTreeService.cpp" />
+    <ClCompile Include="AudioMeterService.cpp" />
     <ClCompile Include="AudioPreviewService.cpp" />
     <ClCompile Include="PlayerPrefsCommands.cpp" />
     <ClCompile Include="Picking.cpp" />
@@ -122,6 +123,7 @@
     <ClInclude Include="StatsSender.h" />
     <ClInclude Include="InputInjector.h" />
     <ClInclude Include="NodeTreeService.h" />
+    <ClInclude Include="AudioMeterService.h" />
     <ClInclude Include="AudioPreviewService.h" />
     <ClInclude Include="PlayerPrefsCommands.h" />
     <ClInclude Include="Picking.h" />

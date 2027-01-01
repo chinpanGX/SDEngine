@@ -189,6 +189,7 @@
     <ClCompile Include="ProjectSettingsFile.cpp" />
     <ClCompile Include="PhysicsMaterialFile.cpp" />
     <ClCompile Include="AnimatorControllerFile.cpp" />
+    <ClCompile Include="AudioMixerFile.cpp" />
     <ClCompile Include="YamlDocuments.cpp" />
     <ClCompile Include="SettingsYaml.cpp" />
     <ClCompile Include="RenderPipelineAssetLoader.cpp" />
@@ -229,6 +230,7 @@
     <ClInclude Include="ProjectSettingsFile.h" />
     <ClInclude Include="PhysicsMaterialFile.h" />
     <ClInclude Include="AnimatorControllerFile.h" />
+    <ClInclude Include="AudioMixerFile.h" />
     <ClInclude Include="YamlDocuments.h" />
     <ClInclude Include="SettingsYaml.h" />
     <ClInclude Include="RenderPipelineAssetLoader.h" />

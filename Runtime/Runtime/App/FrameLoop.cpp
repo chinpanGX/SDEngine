@@ -73,10 +73,7 @@ namespace SDEngine::App
             {
                 view_tools.node_tree_service->HandleMessage(envelope);
             }
-            if (view_tools.audio_preview)
-            {
-                view_tools.audio_preview->HandleMessage(envelope);
-            }
+            HandleAudioMessage(view_tools, envelope);
             if (view_tools.gizmo)
             {
                 const auto& back = context.ActiveSwapChain().GetCurrentBackBuffer();
@@ -302,10 +299,7 @@ namespace SDEngine::App
             scene.system_runner->Run(scene.scene_holder.Get(), advance, &scene.play_input);
         }
         SendTextInput(context);
-        if (context.view_tools.audio_preview)
-        {
-            context.view_tools.audio_preview->Update();
-        }
+        UpdateAudioServices(context.view_tools, EditorLink::AudioMeterService::Clock::now());
         // システムが頼んだ生成と削除は、すべての Update が終わったここで行う。描画の抽出とエディタへの値の送りが、
         // 同じフレームで新しいエンティティを見られるように、その前に置く。
         scene.scene_holder.Get().FlushEntityCommands(scene.prefab_source, scene.script_source);

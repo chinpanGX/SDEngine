@@ -150,6 +150,28 @@ TEST_CASE("script assembly: animator functions work from a script")
     CHECK(second->progress == 0.0);
 }
 
+TEST_CASE("script assembly: audio mixer functions work from a script")
+{
+    REQUIRE(LoadScriptFixture());
+    constexpr int64_t BGM_FILE_ID = 24300010;
+    const SDEngine::AssetRef bgm{SDEngine::Tests::TestGuid(4960), BGM_FILE_ID};
+    auto desc = std::make_shared<SDEngine::Asset::AudioMixerDesc>();
+    desc->groups = {{.file_id = 24300002, .name = "Master"}, {.file_id = BGM_FILE_ID, .name = "Bgm", .parent = 0}};
+    desc->snapshots = {{.file_id = 24500006, .name = "Snapshot", .volumes = {0.0f, 0.0f}}};
+    desc->exposed_parameters = {{.name = "BgmVolume", .group = 1}};
+
+    SDEngine::Tests::AudioFixture fixture;
+    fixture.mixers.Set(bgm.guid, std::move(desc));
+    fixture.AddListener();
+    const SDEngine::Scene::Entity source = fixture.AddSource(
+        SDEngine::Scene::AudioSource{.audio_clip = SDEngine::Tests::DEFAULT_AUDIO_CLIP, .output = bgm, .loop = true});
+    source.Get<SDEngine::Scene::EntityInfo>().name = "FixtureMixer";
+    fixture.Run(3);
+
+    CHECK(fixture.runner->GetAudioOutput().GetMixers().GetFloat(bgm, "BgmVolume") == -20.0f);
+    CHECK(SDEngine::Tests::Near(fixture.LastPair().left, 0.1f * SDEngine::Tests::CENTER_LEVEL));
+}
+
 TEST_CASE("ScriptRegistration: the fixture plays a one shot from the DLL")
 {
     REQUIRE(LoadScriptFixture());

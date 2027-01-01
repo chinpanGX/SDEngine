@@ -16,6 +16,9 @@ public static class PanelIds
     /// <summary>Lighting は既定レイアウトに入れず、Window メニューから開く。</summary>
     public const string Lighting = "Lighting";
 
+    /// <summary>Audio Mixer は既定レイアウトに入れず、Window メニューから開く。</summary>
+    public const string AudioMixer = "AudioMixer";
+
     /// <summary>7 つのパネルすべて。</summary>
     public static IReadOnlyList<string> All { get; } =
     [

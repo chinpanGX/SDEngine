@@ -20,6 +20,7 @@
 #include "Asset/Font/FontLibrary.h"
 #include "Runtime/UiContentLibrary.h"
 #include "Runtime/AudioClipLibrary.h"
+#include "Runtime/AudioMixerLibrary.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/Sync/SyncReceiver.h"
 #include "RenderPipeline/RenderPipelineAsset.h"
@@ -78,6 +79,7 @@ namespace SDEngine::App
         // 音を引く。asset_registry を参照するので、それより後に宣言して先に壊す。
         // プロジェクトが無いときは空（どの音も引けない）。壊すときに、Scene の入口から自分で外れる。
         std::optional<AudioClipLibrary> audio_clip_library;
+        std::optional<AudioMixerLibrary> audio_mixer_library;
         // Prefab の GUID から YAML を引く。プロジェクトが無いときは空（どの Prefab も引けない）。
         Asset::PrefabTextSource prefab_source;
         // スクリプトの .h の GUID から型名を引く。プロジェクトが無いときは空（m_Script のコンポーネントは読まない）。

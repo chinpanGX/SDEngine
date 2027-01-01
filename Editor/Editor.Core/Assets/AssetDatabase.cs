@@ -84,6 +84,19 @@ public sealed class AssetDatabase
     /// </summary>
     public IReadOnlyList<MetaSubAsset> GetSubAssets(string path)
     {
+        // Audio Mixer のグループは、.meta ではなくファイルの中にある。
+        if (path.EndsWith(".mixer", StringComparison.OrdinalIgnoreCase))
+        {
+            var mixerPath = FullPath(path);
+            try
+            {
+                return File.Exists(mixerPath) ? AudioMixerSerializer.ReadGroups(File.ReadAllText(mixerPath)) : [];
+            }
+            catch (Exception exception) when (exception is AudioMixerException or IOException or UnauthorizedAccessException)
+            {
+                return [];
+            }
+        }
         var metaPath = FullPath(path + MetaFile.MetaExtension);
         try
         {

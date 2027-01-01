@@ -99,6 +99,8 @@ public class MessageRoundTripTests
         CheckBodyRoundTrips<StopAudioPreview>(StopAudioPreview.MessageType);
         CheckBodyRoundTrips<ClearPlayerPrefs>(ClearPlayerPrefs.MessageType);
         CheckBodyRoundTrips<AudioPreviewEnded>(AudioPreviewEnded.MessageType);
+        CheckBodyRoundTrips<SubscribeAudioMeters>(SubscribeAudioMeters.MessageType);
+        CheckBodyRoundTrips<AudioMeters>(AudioMeters.MessageType);
     }
 
     private static void CheckBodyRoundTrips<T>(string type)

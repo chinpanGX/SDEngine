@@ -24,6 +24,11 @@ namespace SDEngine::Scene
         this->has_device = this->device != nullptr;
     }
 
+    AudioMixerControl& AudioOutput::GetMixers() noexcept
+    {
+        return this->mixers;
+    }
+
     bool AudioOutput::HasEngine() const noexcept
     {
         return this->engine != nullptr;

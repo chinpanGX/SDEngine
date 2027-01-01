@@ -220,8 +220,8 @@ public static class PrefabOverrides
             return default(PrefabObjectReference);
         }
         return value is JsonObject reference && reference["guid"] is JsonValue guid && guid.TryGetValue<string>(out var text)
-            && SchemaValueCheck.TryGetNumber(reference["fileID"], out var fileId)
-            ? new PrefabObjectReference((long)fileId, text, SceneYaml.YamlAssetTypes.Contains(info.AssetType) ? 2 : 3)
+            && SchemaValueCheck.TryGetFileId(reference["fileID"], out var fileId)
+            ? new PrefabObjectReference(fileId, text, SceneYaml.YamlAssetTypes.Contains(info.AssetType) ? 2 : 3)
             : null;
     }
 

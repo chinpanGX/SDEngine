@@ -19,6 +19,7 @@ public static class NewAssetTemplates
     public const string PhysicsManagerName = "PhysicsManager";
     public const string PhysicsMaterialName = "New Physics Material";
     public const string AnimatorControllerName = "New Animator Controller";
+    public const string AudioMixerName = "NewAudioMixer";
     public const string EditorBuildSettingsName = "EditorBuildSettings";
     public const string ProjectSettingsName = "ProjectSettings";
     public const string ScriptHeaderExtension = ".h";
@@ -54,6 +55,7 @@ public static class NewAssetTemplates
             AssetKind.PhysicsManager => (PhysicsManagerName, ".asset"),
             AssetKind.PhysicsMaterial => (PhysicsMaterialName, ".physicMaterial"),
             AssetKind.AnimatorController => (AnimatorControllerName, ".controller"),
+            AssetKind.AudioMixer => (AudioMixerName, ".mixer"),
             AssetKind.EditorBuildSettings => (EditorBuildSettingsName, ".asset"),
             AssetKind.ProjectSettings => (ProjectSettingsName, ".asset"),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -107,6 +109,84 @@ public static class NewAssetTemplates
     public static AnimatorControllerDocument AnimatorController(string fullPath)
     {
         return new AnimatorControllerDocument(fullPath);
+    }
+
+    /// <summary>
+    /// Master のグループと Snapshot を 1 つずつ持つ Audio Mixer。ドキュメントの並びと fileID は、Unity が新しく作るファイルと同じ。
+    /// グループ、音量、Snapshot などを見分ける GUID は、作るたびに新しくする（写したファイルどうしで重ならないように）。
+    /// </summary>
+    public static AudioMixerDocument AudioMixer(string fullPath)
+    {
+        static string NewId() => Guid.NewGuid().ToString("N");
+        var yaml = $$"""
+            %YAML 1.1
+            %TAG !u! tag:unity3d.com,2011:
+            --- !u!241 &24100000
+            AudioMixerController:
+              m_ObjectHideFlags: 0
+              m_CorrespondingSourceObject: {fileID: 0}
+              m_PrefabInstance: {fileID: 0}
+              m_PrefabAsset: {fileID: 0}
+              m_Name: {{Path.GetFileNameWithoutExtension(fullPath)}}
+              m_OutputGroup: {fileID: 0}
+              m_MasterGroup: {fileID: 24300002}
+              m_Snapshots:
+              - {fileID: 24500006}
+              m_StartSnapshot: {fileID: 24500006}
+              m_SuspendThreshold: -80
+              m_EnableSuspend: 1
+              m_UpdateMode: 0
+              m_ExposedParameters: []
+              m_AudioMixerGroupViews: []
+              m_CurrentViewIndex: 0
+              m_TargetSnapshot: {fileID: 24500006}
+            --- !u!243 &24300002
+            AudioMixerGroupController:
+              m_ObjectHideFlags: 0
+              m_CorrespondingSourceObject: {fileID: 0}
+              m_PrefabInstance: {fileID: 0}
+              m_PrefabAsset: {fileID: 0}
+              m_Name: Master
+              m_AudioMixer: {fileID: 24100000}
+              m_GroupID: {{NewId()}}
+              m_Children: []
+              m_Volume: {{NewId()}}
+              m_Pitch: {{NewId()}}
+              m_Send: 00000000000000000000000000000000
+              m_Effects:
+              - {fileID: 24400004}
+              m_UserColorIndex: 0
+              m_Mute: 0
+              m_Solo: 0
+              m_BypassEffects: 0
+            --- !u!244 &24400004
+            AudioMixerEffectController:
+              m_ObjectHideFlags: 3
+              m_CorrespondingSourceObject: {fileID: 0}
+              m_PrefabInstance: {fileID: 0}
+              m_PrefabAsset: {fileID: 0}
+              m_Name: ""
+              m_EffectID: {{NewId()}}
+              m_EffectName: Attenuation
+              m_MixLevel: {{NewId()}}
+              m_Parameters: []
+              m_SendTarget: {fileID: 0}
+              m_EnableWetMix: 0
+              m_Bypass: 0
+            --- !u!245 &24500006
+            AudioMixerSnapshotController:
+              m_ObjectHideFlags: 0
+              m_CorrespondingSourceObject: {fileID: 0}
+              m_PrefabInstance: {fileID: 0}
+              m_PrefabAsset: {fileID: 0}
+              m_Name: Snapshot
+              m_AudioMixer: {fileID: 24100000}
+              m_SnapshotID: {{NewId()}}
+              m_FloatValues: {}
+              m_TransitionOverrides: {}
+
+            """;
+        return AudioMixerSerializer.Read(yaml.ReplaceLineEndings("\n"), fullPath);
     }
 
     /// <summary>

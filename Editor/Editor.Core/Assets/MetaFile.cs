@@ -66,6 +66,7 @@ public sealed class MetaFile
             [".asset"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(1))]),
             [".physicMaterial"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(PhysicsMaterialSerializer.MainFileId))]),
             [".controller"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(AnimatorControllerSerializer.ControllerFileId))]),
+            [".mixer"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(AudioMixerSerializer.ControllerFileId))]),
             [".png"] = (TextureImporter, TextureDefaults),
             [".dds"] = (TextureImporter, TextureDefaults),
             [".gltf"] = (ModelImporter, ModelDefaults),

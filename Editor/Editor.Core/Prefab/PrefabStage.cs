@@ -31,6 +31,8 @@ public sealed class PrefabStage : ObservableObject
     private IReadOnlyList<PrefabBreadcrumb> _breadcrumbs = [];
     private bool _swapping;
     private int _writeCount;
+    private SceneDocument? _stashed;
+    private bool _discardSceneHistory;
 
     public PrefabStage(
         SceneDocument document, UndoStack undo, SelectionService selection, AssetDatabase database, SchemaDocument schema,
@@ -52,6 +54,29 @@ public sealed class PrefabStage : ObservableObject
         });
         _document.Changed += (_, _) => AutoSaveIfNeeded();
         _undo.Changed += (_, _) => AutoSaveIfNeeded();
+    }
+
+    /// <summary>
+    /// Prefab を開いているあいだの、退避しているシーン。変えると、閉じたときのシーンに入る。開いていなければ null。
+    /// 初めに読まれたときに作り、シーンに戻るまで同じものを返す。
+    /// </summary>
+    public SceneDocument? StashedScene
+    {
+        get
+        {
+            if (!IsOpen)
+            {
+                return null;
+            }
+            if (_stashed is null)
+            {
+                // 退避した中身と同じエンティティを持たせる。ここでの編集が、そのまま閉じたときのシーンに入る。
+                _stashed = new SceneDocument();
+                _stashed.ReplaceAll(_frames[0].Entities, _frames[0].Environment);
+                _stashed.MarkSaved();
+            }
+            return _stashed;
+        }
     }
 
     /// <summary>開いたあとと、閉じたあとに出す（ランタイムへ全体を送り直す合図）。</summary>
@@ -154,6 +179,15 @@ public sealed class PrefabStage : ObservableObject
         return true;
     }
 
+    /// <summary>
+    /// 閉じたときに、退避しているシーンの Undo の履歴を捨てる。開いていなければ何もしない。
+    /// 退避しているシーンを、シーンの履歴に無い編集で変えたあとに呼ぶ（前の履歴の Undo で、編集の前の値が戻るのを防ぐ）。
+    /// </summary>
+    public void DiscardSceneHistory()
+    {
+        _discardSceneHistory = IsOpen;
+    }
+
     /// <summary>1 段戻る。開いていない、保存できなかったときは false。</summary>
     public bool Close()
     {
@@ -217,6 +251,14 @@ public sealed class PrefabStage : ObservableObject
         var frame = _frames[^1];
         _frames.RemoveAt(_frames.Count - 1);
         var written = frame.WriteCount != _writeCount;
+        var toScene = _frames.Count == 0;
+        var stashChanged = toScene && _stashed is { IsDirty: true };
+        var discardHistory = toScene && _discardSceneHistory;
+        if (toScene)
+        {
+            _stashed = null;
+            _discardSceneHistory = false;
+        }
         var entities = written ? Reinstantiate(frame) : frame.Entities;
         _swapping = true;
         try
@@ -224,12 +266,12 @@ public sealed class PrefabStage : ObservableObject
             _selection.Clear();
             _document.SetFilePath(frame.FilePath);
             _document.ReplaceAll(entities, frame.Environment);
-            if (!frame.WasDirty)
+            if (!frame.WasDirty && !stashChanged)
             {
                 _document.MarkSaved();
             }
             // インスタンスを作り直したときは、履歴のコマンドが持つエンティティが無くなるので、履歴を捨てる。
-            _undo.Restore(written ? new UndoHistory([], []) : frame.History);
+            _undo.Restore(written || discardHistory ? new UndoHistory([], []) : frame.History);
             var selected = frame.Selected.Where(_document.Contains).ToList();
             _selection.Set(selected, frame.Primary is { } primary && _document.Contains(primary) ? primary : null);
         }
