@@ -19,7 +19,7 @@ public class PanelCatalogTests
     {
         var catalog = Scan();
         // Lighting は既定レイアウトに入れず Window メニューから開くので、PanelIds.All の外で登録される。
-        Assert.Equal(PanelIds.All.Append(PanelIds.Lighting).Append(PanelIds.AudioMixer).Order(StringComparer.Ordinal), catalog.Panels.Select(panel => panel.Id));
+        Assert.Equal(PanelIds.All.Append(PanelIds.Lighting).Append(PanelIds.AudioMixer).Append(PanelIds.Animator).Order(StringComparer.Ordinal), catalog.Panels.Select(panel => panel.Id));
         foreach (var panel in catalog.Panels)
         {
             // Hierarchy、Console、Inspector、Project、Rendering Debugger、Scene、Game は中身を作った。ほかは、中身を作るまで入れ物。
@@ -34,6 +34,7 @@ public class PanelCatalogTests
                 PanelIds.Lighting => typeof(SDEngine.Editor.Lighting.LightingPanel),
                 PanelIds.Game => typeof(SDEngine.Editor.GameView.GameViewPanel),
                 PanelIds.AudioMixer => typeof(SDEngine.Editor.AudioMixer.AudioMixerPanel),
+                PanelIds.Animator => typeof(SDEngine.Editor.Animator.AnimatorPanel),
                 _ => typeof(PlaceholderPanel),
             };
             Assert.True(expected.IsAssignableFrom(catalog.GetViewType(panel.Id)), panel.Id);
@@ -89,6 +90,18 @@ public class PanelCatalogTests
             var view = Scan().CreateView(PanelIds.AudioMixer);
             Assert.IsType<SDEngine.Editor.AudioMixer.AudioMixerPanel>(view);
             Assert.IsType<SDEngine.Editor.Core.AudioMixer.AudioMixerViewModel>(view.DataContext);
+        });
+    }
+
+    // Animator の画面は、XAML を読み込んで作れ、Controller が無いときの形で出る。
+    [Fact]
+    public void CreateViewBuildsTheAnimatorPanel()
+    {
+        StaTest.Run(() =>
+        {
+            var view = Scan().CreateView(PanelIds.Animator);
+            Assert.IsType<SDEngine.Editor.Animator.AnimatorPanel>(view);
+            Assert.IsType<SDEngine.Editor.Core.Animator.AnimatorWindowViewModel>(view.DataContext);
         });
     }
 

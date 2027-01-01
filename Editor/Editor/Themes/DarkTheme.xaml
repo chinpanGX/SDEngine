@@ -39,6 +39,14 @@
     <SolidColorBrush x:Key="PrefabTextColorBrush" Color="#7FD6FD" />
     <SolidColorBrush x:Key="MissingPrefabTextColorBrush" Color="#FF6767" />
 
+    <!-- Animator の図の箱と、箱の文字 -->
+    <SolidColorBrush x:Key="AnimatorDefaultStateBrush" Color="#B06018" />
+    <SolidColorBrush x:Key="AnimatorStateBrush" Color="#4A4A4A" />
+    <SolidColorBrush x:Key="AnimatorEntryBrush" Color="#2E7D32" />
+    <SolidColorBrush x:Key="AnimatorAnyStateBrush" Color="#2A7F8E" />
+    <SolidColorBrush x:Key="AnimatorExitBrush" Color="#A33A3A" />
+    <SolidColorBrush x:Key="AnimatorNodeTextBrush" Color="#FFFFFF" />
+
     <!-- Scene View と Game View の、再生中と一時停止中の枠。色と太さを変えるのは、この 2 行だけ -->
     <SolidColorBrush x:Key="PlayFrameBrush" Color="{StaticResource SelectionBackground}" />
     <Thickness x:Key="PlayFrameThickness">3</Thickness>

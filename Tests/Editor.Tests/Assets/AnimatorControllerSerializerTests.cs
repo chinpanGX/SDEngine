@@ -82,6 +82,13 @@ internal static class AnimatorControllerSamples
             ExitPosition = new GraphPosition(500, 60),
         }, 401);
     }
+
+    /// <summary>途中で切れたファイル。状態のドキュメントの中で終わる。</summary>
+    public static string Broken()
+    {
+        var text = AnimatorControllerSerializer.Write(Full());
+        return text[..(text.IndexOf("--- !u!1102", StringComparison.Ordinal) + 40)];
+    }
 }
 
 public sealed class AnimatorControllerSerializerTests

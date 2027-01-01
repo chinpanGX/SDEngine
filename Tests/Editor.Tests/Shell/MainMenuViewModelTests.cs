@@ -105,10 +105,15 @@ public sealed class MainMenuViewModelTests
         var rendering = window.Children.Single(item => item.Header == "Rendering");
         Assert.Equal(["Lighting"], rendering.Children.Select(item => item.Header));
         var audio = window.Children.Single(item => item.Header == "Audio");
-        var titles = window.Children.Where(item => item != rendering && item != audio)
-            .Concat(rendering.Children).Concat(audio.Children).Select(item => item.Header);
+        // Animator は Window > Animation の下。Window の直下には無い。
+        var animation = window.Children.Single(item => item.Header == "Animation");
+        Assert.Equal(["Animator"], animation.Children.Select(item => item.Header));
+        Assert.NotNull(animation.Children[0].Command);
+        Assert.DoesNotContain(window.Children, item => item.Header == "Animator");
+        var titles = window.Children.Where(item => item != rendering && item != audio && item != animation)
+            .Concat(rendering.Children).Concat(audio.Children).Concat(animation.Children).Select(item => item.Header);
         Assert.Equal(registry.Panels.Select(panel => panel.Title).Order(), titles.Order());
-        Assert.Equal(PanelIds.All.Count + 2, titles.Count());
+        Assert.Equal(PanelIds.All.Count + 3, titles.Count());
     }
 
     // Audio Mixer は、Window の直下ではなく、Window > Audio の下に出る。

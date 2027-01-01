@@ -169,4 +169,48 @@ public sealed class OpenAssetDocumentsTests : IDisposable
         RenderPipelineAssetCommands.Set(pipeline, "HDR Output", values => values with { HdrOutput = 1 }).Do();
         Assert.Same(pipeline, Assert.Single(_tracker.DirtyAssets));
     }
+
+    [Fact]
+    public void ClosedAnimatorControllerIsReadAgain()
+    {
+        _files.Write("Assets/Animation/Hero.controller", AnimatorControllerSerializer.Write(AnimatorControllerSamples.Full()));
+        _files.Write("Assets/Animation/Broken.controller", AnimatorControllerSamples.Broken());
+        var path = _files.Full("Assets/Animation/Hero.controller");
+        var documents = new OpenAssetDocuments(_tracker, _channel, null, null);
+        List<AnimatorControllerDocument> closed = [];
+        documents.AnimatorControllerClosed += closed.Add;
+        Assert.Null(documents.FindAnimatorController(path));
+        var first = documents.OpenAnimatorController(path)!;
+        Assert.Same(first, documents.FindAnimatorController(path));
+        AnimatorControllerCommands.Set(first, "Remove State", data => AnimatorControllerEdit.RemoveState(data, 103)).Do();
+        Assert.Single(_tracker.DirtyAssets);
+
+        documents.Close(_files.Full("Assets/Animation"));
+        Assert.Empty(_tracker.DirtyAssets);
+        Assert.Same(first, Assert.Single(closed));
+        Assert.Null(documents.FindAnimatorController(path));
+        var second = documents.OpenAnimatorController(path)!;
+
+        Assert.NotSame(first, second);
+        Assert.Equal(3, second.Data.States.Count);
+        Assert.Same(second, documents.OpenAnimatorController(path));
+        Assert.Null(documents.OpenAnimatorController(_files.Full("Assets/Animation/Broken.controller")));
+        Assert.Null(documents.OpenAnimatorController(_files.Full("Assets/Animation/None.controller")));
+    }
+
+    [Fact]
+    public void SavedAnimatorController_ReportsTheWrittenFile()
+    {
+        _files.Write("Assets/Hero.controller", AnimatorControllerSerializer.Write(AnimatorControllerSamples.Full()));
+        var path = _files.Full("Assets/Hero.controller");
+        var documents = new OpenAssetDocuments(_tracker, _channel, null, null);
+        List<string> written = [];
+        documents.FileWritten += written.Add;
+        var document = documents.OpenAnimatorController(path)!;
+        Assert.Same(document, documents.OpenAnimatorController(path));
+
+        document.Save();
+
+        Assert.Equal([path], written);
+    }
 }

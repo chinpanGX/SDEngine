@@ -19,6 +19,7 @@ public sealed class OpenAssetDocuments(
     private readonly Dictionary<string, ProjectSettingsDocument> _projectSettings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PhysicsMaterialDocument> _physicsMaterials = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, AudioMixerDocument> _audioMixers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, AnimatorControllerDocument> _animatorControllers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (VrmMaterialOverrides Document, VrmMaterialSyncBridge Bridge)> _vrms = new(StringComparer.OrdinalIgnoreCase);
     private bool _pipelineClosed;
 
@@ -78,6 +79,62 @@ public sealed class OpenAssetDocuments(
     public AudioMixerDocument? FindAudioMixer(string fullPath)
     {
         return _audioMixers.GetValueOrDefault(Path.GetFullPath(fullPath));
+    }
+
+    /// <summary><see cref="Close"/> が Animator Controller の文書を閉じたあとに、文書ごとに 1 回出す。未保存の一覧から外したあとに出す。</summary>
+    public event Action<AnimatorControllerDocument>? AnimatorControllerClosed;
+
+    /// <summary>
+    /// 開いている文書が、ファイルを保存したか、動かされたとき。引数は、そのファイルの絶対パス。
+    /// ファイル監視が、自分の書き込みを外部の変更とみなさないための控えに使う。
+    /// </summary>
+    public event Action<string>? FileWritten;
+
+    /// <summary>Animator Controller を開く。決まりは <see cref="OpenPhysicsMaterial"/> と同じ。</summary>
+    public AnimatorControllerDocument? OpenAnimatorController(string fullPath)
+    {
+        var isOpen = _animatorControllers.ContainsKey(Path.GetFullPath(fullPath));
+        var document = OpenSettings(_animatorControllers, fullPath, AnimatorControllerSerializer.ReadFile, "Animator Controller ");
+        if (document is not null && !isOpen)
+        {
+            // パスは、動かしたあとに替わる。保存したときのパスを読む。
+            document.Saved += (_, _) => FileWritten?.Invoke(document.Path!);
+        }
+        return document;
+    }
+
+    /// <summary>すでに開いている Animator Controller。開いていなければ、開かずに null。</summary>
+    public AnimatorControllerDocument? FindAnimatorController(string fullPath)
+    {
+        return _animatorControllers.GetValueOrDefault(Path.GetFullPath(fullPath));
+    }
+
+    /// <summary>
+    /// ファイルかフォルダを動かしたあとに、<paramref name="from"/> と同じか、その下の Animator Controller の文書のパスを移す。
+    /// 文書は同じものを使い続けるので、未保存の編集と Undo の履歴が残る。先のパスに別の文書が残っていれば、それを先に閉じる。
+    /// </summary>
+    public void MoveAnimatorControllers(string from, string to)
+    {
+        var root = Path.GetFullPath(from);
+        var destination = Path.GetFullPath(to);
+        var moved = _animatorControllers.Where(pair => AssetDatabase.IsSameOrUnder(pair.Key, root)).ToList();
+        // 先に全部を外す。大文字と小文字だけの変更では、先の鍵が元の鍵と同じとみなされ、自分を閉じてしまう。
+        foreach (var (key, _) in moved)
+        {
+            _animatorControllers.Remove(key);
+        }
+        foreach (var (key, document) in moved)
+        {
+            var path = destination + key[root.Length..];
+            if (_animatorControllers.Remove(path, out var stale))
+            {
+                CloseAnimatorController(stale);
+            }
+            _animatorControllers.Add(path, document);
+            document.MoveTo(path);
+            // 出さないと、ファイル監視が新しいファイルを外部の変更とみなし、未保存の編集があるときに確認が出る。
+            FileWritten?.Invoke(path);
+        }
     }
 
     /// <summary>VRM のマテリアルの上書きを開く。VRM ごとに、文書と送り手を 1 つだけ持つ。</summary>
@@ -148,6 +205,11 @@ public sealed class OpenAssetDocuments(
             tracker.Unregister(mixer!);
             AudioMixerClosed?.Invoke(mixer!);
         }
+        foreach (var key in _animatorControllers.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
+        {
+            _animatorControllers.Remove(key, out var controller);
+            CloseAnimatorController(controller!);
+        }
         foreach (var key in _vrms.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
         {
             _vrms.Remove(key, out var vrm);
@@ -181,7 +243,7 @@ public sealed class OpenAssetDocuments(
             return document;
         }
         catch (Exception exception) when (exception is InputManagerAssetException or PhysicsManagerAssetException
-            or PhysicsMaterialException or AudioMixerException or EditorBuildSettingsException or ProjectSettingsException or IOException or UnauthorizedAccessException)
+            or PhysicsMaterialException or AudioMixerException or AnimatorControllerException or EditorBuildSettingsException or ProjectSettingsException or IOException or UnauthorizedAccessException)
         {
             Trace.TraceError($"{label}を読めない: {key}: {exception.Message}");
             return null;
@@ -196,6 +258,12 @@ public sealed class OpenAssetDocuments(
             documents.Remove(key, out var document);
             tracker.Unregister(document!);
         }
+    }
+
+    private void CloseAnimatorController(AnimatorControllerDocument document)
+    {
+        tracker.Unregister(document);
+        AnimatorControllerClosed?.Invoke(document);
     }
 
     private static bool IsSameFile(string left, string right)

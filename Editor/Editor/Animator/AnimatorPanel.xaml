@@ -1,0 +1,167 @@
+<UserControl x:Class="SDEngine.Editor.Animator.AnimatorPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:SDEngine.Editor.Animator"
+             xmlns:inspector="clr-namespace:SDEngine.Editor.Inspector"
+             xmlns:vm="clr-namespace:SDEngine.Editor.Core.Animator;assembly=Editor.Core"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:AnimatorWindowViewModel}"
+             AutomationProperties.AutomationId="Panel_Animator"
+             KeyDown="OnPanelKeyDown">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <ContextMenu x:Key="ParameterMenu">
+            <MenuItem Header="Rename" InputGestureText="F2" Click="OnRenameParameterClick" />
+            <MenuItem Header="Delete" InputGestureText="Del" Click="OnDeleteParameterClick" />
+        </ContextMenu>
+    </UserControl.Resources>
+    <Grid Background="{DynamicResource PanelBackgroundBrush}">
+        <!-- TextBlock は UI Automation の制御ビューに出ないので、読み取り専用の欄で出す。 -->
+        <TextBox x:Name="EmptyText" Text="Project で Animator Controller を選ぶ" IsReadOnly="True" BorderThickness="0"
+                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                 AutomationProperties.AutomationId="Animator.Empty" />
+        <Grid x:Name="Body">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="220" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="4">
+                    <Button x:Name="AddParameterButton" DockPanel.Dock="Right" Content="+" MinWidth="24" Click="OnAddParameterButtonClick"
+                            ToolTip="Add Parameter"
+                            AutomationProperties.Name="Add Parameter" AutomationProperties.AutomationId="Animator.AddParameter">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Float" Tag="Float" Click="OnAddParameterClick" />
+                                <MenuItem Header="Int" Tag="Int" Click="OnAddParameterClick" />
+                                <MenuItem Header="Bool" Tag="Bool" Click="OnAddParameterClick" />
+                                <MenuItem Header="Trigger" Tag="Trigger" Click="OnAddParameterClick" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <TextBlock Text="Parameters" VerticalAlignment="Center" />
+                </DockPanel>
+                <ListBox x:Name="ParameterList" ItemsSource="{Binding Parameters}" SelectionChanged="OnParameterSelectionChanged"
+                         BorderThickness="0" HorizontalContentAlignment="Stretch"
+                         AutomationProperties.AutomationId="Animator.Parameters">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                            <Setter Property="ContextMenu" Value="{StaticResource ParameterMenu}" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,1">
+                                <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center" IsChecked="{Binding BoolValue}"
+                                          Visibility="{Binding IsBool, Converter={StaticResource BoolToVisibility}}"
+                                          AutomationProperties.Name="Default Value" />
+                                <!-- Inspector の数の欄と同じく、フォーカスが外れたときと Enter で確定する。 -->
+                                <TextBox DockPanel.Dock="Right" Width="60" Tag="Number" PreviewKeyDown="OnNumberKeyDown"
+                                         Text="{Binding NumberValue, UpdateSourceTrigger=LostFocus, Converter={x:Static inspector:NumberTextConverter.Instance}}"
+                                         inspector:IntegerInput.IsEnabled="{Binding IsInteger}"
+                                         Visibility="{Binding IsNumber, Converter={StaticResource BoolToVisibility}}"
+                                         AutomationProperties.Name="Default Value" />
+                                <Grid Margin="0,0,4,0">
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBox Tag="Rename" Visibility="{Binding IsRenaming, Converter={StaticResource BoolToVisibility}}"
+                                             IsVisibleChanged="OnRenameBoxVisibleChanged" PreviewKeyDown="OnRenameBoxKeyDown"
+                                             LostKeyboardFocus="OnRenameBoxLostFocus" LostFocus="OnRenameBoxLostFocus"
+                                             AutomationProperties.Name="Parameter Name" />
+                                </Grid>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <DockPanel Grid.Column="1">
+                <!-- 右クリックのメニューと同じ操作。キーボードと UI Automation だけでも操作できるように、ボタンでも出す。 -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4">
+                    <Button Content="Add State" Click="OnAddStateClick" AutomationProperties.AutomationId="Animator.AddState" />
+                    <Button Content="Make Transition" Margin="4,0" Click="OnMakeTransitionClick"
+                            AutomationProperties.AutomationId="Animator.MakeTransition" />
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" Margin="8,0" />
+                </StackPanel>
+                <TextBox x:Name="MessageText" DockPanel.Dock="Bottom" Text="{Binding Message, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                         TextWrapping="Wrap" AutomationProperties.AutomationId="Animator.Message" />
+                <!-- 切るのは、この外の枠だけ。中の一覧で切ると、負の座標の箱と遠い箱が出ない。 -->
+                <!-- マウスは Preview で受ける。ListBox が押した時点でマウスを捕まえ、ドラッグの途中で別の箱を選ぶのを防ぐ。 -->
+                <Border x:Name="GraphHost" Background="{DynamicResource InputBackgroundBrush}" ClipToBounds="True"
+                        SizeChanged="OnGraphSizeChanged"
+                        PreviewMouseDown="OnGraphMouseDown" PreviewMouseMove="OnGraphMouseMove" PreviewMouseUp="OnGraphMouseUp"
+                        PreviewMouseWheel="OnGraphMouseWheel" LostMouseCapture="OnGraphLostMouseCapture">
+                    <Canvas>
+                        <Canvas.RenderTransform>
+                            <MatrixTransform x:Name="GraphTransform" />
+                        </Canvas.RenderTransform>
+                        <local:AnimatorEdgeLayer x:Name="EdgeLayer" />
+                        <ListBox x:Name="NodeList" ItemsSource="{Binding Nodes}" SelectionChanged="OnNodeSelectionChanged"
+                                 Background="{x:Null}" BorderThickness="0" AutomationProperties.AutomationId="Animator.Nodes">
+                            <ListBox.Template>
+                                <ControlTemplate TargetType="ListBox">
+                                    <ItemsPresenter />
+                                </ControlTemplate>
+                            </ListBox.Template>
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                    <Setter Property="Width" Value="{Binding Width}" />
+                                    <Setter Property="Height" Value="{Binding Height}" />
+                                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                    <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Box" CornerRadius="4" BorderThickness="1"
+                                                        BorderBrush="{DynamicResource BorderColorBrush}"
+                                                        Background="{DynamicResource AnimatorStateBrush}">
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding Name}" Margin="6,0"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   FontSize="{DynamicResource BodyFontSize}"
+                                                                   Foreground="{DynamicResource AnimatorNodeTextBrush}" />
+                                                        <TextBox Tag="Rename" Margin="4" VerticalAlignment="Center"
+                                                                 Visibility="{Binding IsRenaming, Converter={StaticResource BoolToVisibility}}"
+                                                                 IsVisibleChanged="OnRenameBoxVisibleChanged" PreviewKeyDown="OnRenameBoxKeyDown"
+                                                                 LostKeyboardFocus="OnRenameBoxLostFocus" LostFocus="OnRenameBoxLostFocus"
+                                                                 AutomationProperties.Name="State Name" />
+                                                    </Grid>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                                                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorDefaultStateBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="Entry">
+                                                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorEntryBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="AnyState">
+                                                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorAnyStateBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="Exit">
+                                                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorExitBrush}" />
+                                                    </DataTrigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Box" Property="BorderThickness" Value="2" />
+                                                        <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextColorBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                    </Canvas>
+                </Border>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</UserControl>

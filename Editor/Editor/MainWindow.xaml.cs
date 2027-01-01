@@ -52,6 +52,7 @@ public partial class MainWindow : Window
     private readonly InspectorViewModel _inspector;
     private readonly LightingViewModel _lighting;
     private readonly SDEngine.Editor.Core.AudioMixer.AudioMixerViewModel _audioMixer;
+    private readonly SDEngine.Editor.Core.Animator.AnimatorWindowViewModel _animator;
     private readonly HierarchyViewModel _hierarchy;
     private readonly CreateMenuViewModel _createMenu;
     private readonly SceneFileCommands _sceneFiles;
@@ -199,6 +200,8 @@ public partial class MainWindow : Window
         // Active Override の節は、Volume パネルを自分の購読（別の選択）で引く（FR-LGT-03）。
         var activeOverride = new ActiveOverrideViewModel(debugger, Selection, schema);
         _lighting = new LightingViewModel(Scene, UndoStack, realtimeGi, activeOverride);
+        // Animator:1 つだけ作る。閉じたパネルを開き直しても、同じ Controller を出すため。
+        _animator = new SDEngine.Editor.Core.Animator.AnimatorWindowViewModel(assets.Documents, UndoStack, assets.Selection, assets.FullPath);
         // Audio Mixer:パネルを閉じても持ち続け、窓を閉じるときに購読を外す。
         _audioMixer = AudioMixerServices.Create(this, assets, Scene, UndoStack, prefabStage, connection.Channel, logs);
         panels.ViewModelProvider = type =>
@@ -206,6 +209,7 @@ public partial class MainWindow : Window
             : type == typeof(RenderingDebuggerViewModel) ? debugger
             : type == typeof(LightingViewModel) ? _lighting
             : type == typeof(SDEngine.Editor.Core.AudioMixer.AudioMixerViewModel) ? _audioMixer
+            : type == typeof(SDEngine.Editor.Core.Animator.AnimatorWindowViewModel) ? _animator
             : type == typeof(SceneViewViewModel) ? sceneView
             : type == typeof(SDEngine.Editor.Core.GameView.GameViewViewModel) ? gameView
             : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
@@ -345,6 +349,8 @@ public partial class MainWindow : Window
         _sync.EnvironmentSender.Dispose();
         _watch?.DocumentReloader.Dispose();
         _watch?.EditorBuildSettingsReloader.Dispose();
+        _watch?.AnimatorControllerReloader.Dispose();
+        _animator.Dispose();
         _watch?.AudioMixerReloader.Dispose();
         _watch?.AssetWatcher.Dispose();
         _watch?.Source.Dispose();

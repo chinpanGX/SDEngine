@@ -6,6 +6,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SDEngine.Editor;
+using SDEngine.Editor.Core.Animator;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Console;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Hierarchy;
@@ -19,6 +21,7 @@ using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
+using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Platform;
 using SDEngine.Editor.Registration;
@@ -80,8 +83,8 @@ internal static class EditorPanelCapture
         var selection = new SelectionService();
         var undo = new UndoStack();
         var arguments = new List<string> { "--test-scene", Path.Combine(root, shot.Scene) };
-        // Project の select はフォルダ。エンティティの名前ではない。
-        if (shot.Select is not null && shot.Panel != PanelIds.Project)
+        // Project の select はフォルダ、Animator の select は Controller のパス。エンティティの名前ではない。
+        if (shot.Select is not null && shot.Panel is not (PanelIds.Project or PanelIds.Animator))
         {
             arguments.AddRange(["--select", shot.Select]);
         }
@@ -93,6 +96,7 @@ internal static class EditorPanelCapture
             PanelIds.Project => CreateProject(Path.Combine(root, item.EditorProject!), shot),
             PanelIds.Inspector => CreateInspector(scene, selection, undo, schema, shot),
             PanelIds.Console => CreateConsole(shot),
+            PanelIds.Animator => CreateAnimator(Path.Combine(root, item.EditorProject!), undo, shot),
             MainToolbarId => CreateToolbar(),
             _ => throw new InvalidOperationException($"撮れないパネル: {shot.Panel}"),
         };
@@ -134,6 +138,20 @@ internal static class EditorPanelCapture
         var catalog = PanelCatalog.Scan([typeof(App).Assembly, typeof(EditorRegistry).Assembly]);
         catalog.ViewModelProvider = type => type == viewModel.GetType() ? viewModel : null;
         return catalog.CreateView(panel);
+    }
+
+    private static AnimatorWindowViewModel CreateAnimator(string projectFolder, UndoStack undo, EditorShot shot)
+    {
+        // 選択を入れてから作る。エディタが、起動の引数で選んだアセットを出すときと同じ順。
+        var selection = new AssetSelectionService();
+        selection.Select(shot.Select ?? throw new InvalidOperationException("Animator の項目には、select に Controller のパスを書く"));
+        var documents = new OpenAssetDocuments(new DirtyAssetTracker(), new DisconnectedChannel(), null, null);
+        var animator = new AnimatorWindowViewModel(documents, undo, selection, relative => Path.Combine(projectFolder, relative));
+        if (animator.Document is null)
+        {
+            throw new InvalidOperationException($"select の Controller を開けない: {shot.Select}");
+        }
+        return animator;
     }
 
     private static ToolbarViewModel CreateToolbar()

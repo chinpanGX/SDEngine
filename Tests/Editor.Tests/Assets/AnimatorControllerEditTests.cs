@@ -377,4 +377,65 @@ public sealed class AnimatorControllerEditTests
     {
         return AnimatorControllerEdit.AddCondition(data, s_fromIdle, 0, new AnimatorConditionData(parameter, mode, threshold));
     }
+
+    [Fact]
+    public void RenameParameter_FixesTheReferences()
+    {
+        var sample = AnimatorControllerSamples.Full().Data;
+        var anyState = sample.AnyStateTransitions[0];
+        var entry = sample.EntryTransitions[0];
+        var data = sample with
+        {
+            AnyStateTransitions =
+                [anyState with { Conditions = [.. anyState.Conditions, new AnimatorConditionData("Speed", AnimatorConditionMode.Less, 2)] }],
+            EntryTransitions =
+                [entry with { Conditions = [.. entry.Conditions, new AnimatorConditionData("Speed", AnimatorConditionMode.Greater, 1)] }],
+        };
+
+        var renamed = AnimatorControllerEdit.RenameParameter(data, "Speed", "Velocity");
+
+        Assert.Equal(["Velocity", "Count", "Grounded", "Jump"], renamed.Parameters.Select(parameter => parameter.Name));
+        Assert.Equal(["Velocity", "Count"], renamed.States[0].Transitions[0].Conditions.Select(condition => condition.Parameter));
+        Assert.Equal("Velocity", renamed.States[1].SpeedParameter);
+        Assert.Equal(["Jump", "Velocity"], renamed.AnyStateTransitions[0].Conditions.Select(condition => condition.Parameter));
+        Assert.Equal(["Count", "Velocity"], renamed.EntryTransitions[0].Conditions.Select(condition => condition.Parameter));
+        Assert.Equal(data.Parameters[0] with { Name = "Velocity" }, renamed.Parameters[0]);
+        Assert.Equal(
+            data.States[0].Transitions[0].Conditions[0] with { Parameter = "Velocity" }, renamed.States[0].Transitions[0].Conditions[0]);
+
+        Assert.Equal("パラメータの名前が空", Refused(() => AnimatorControllerEdit.RenameParameter(data, "Speed", string.Empty)));
+        Assert.Equal("同じ名前のパラメータがある: Count", Refused(() => AnimatorControllerEdit.RenameParameter(data, "Speed", "Count")));
+        Assert.Equal("パラメータが無い: None", Refused(() => AnimatorControllerEdit.RenameParameter(data, "None", "Other")));
+        Assert.Same(data, AnimatorControllerEdit.RenameParameter(data, "Speed", "Speed"));
+    }
+
+    [Fact]
+    public void SetFixedNodePosition_ChangesOnlyOneNode()
+    {
+        var data = AnimatorControllerSamples.Full().Data;
+        var position = new GraphPosition(-7.5f, 900);
+
+        Assert.Equal(
+            data with { EntryPosition = position }, AnimatorControllerEdit.SetFixedNodePosition(data, AnimatorFixedNode.Entry, position));
+        Assert.Equal(
+            data with { AnyStatePosition = position }, AnimatorControllerEdit.SetFixedNodePosition(data, AnimatorFixedNode.AnyState, position));
+        Assert.Equal(
+            data with { ExitPosition = position }, AnimatorControllerEdit.SetFixedNodePosition(data, AnimatorFixedNode.Exit, position));
+        Assert.Equal(
+            "位置が有限の数でない",
+            Refused(() => AnimatorControllerEdit.SetFixedNodePosition(data, AnimatorFixedNode.Exit, new GraphPosition(float.NaN, 0))));
+    }
+
+    [Fact]
+    public void MakeUniqueName_NumbersFromZero()
+    {
+        Assert.Equal("New State", AnimatorControllerEdit.MakeUniqueName("New State", ["Idle"]));
+        Assert.Equal("New State 0", AnimatorControllerEdit.MakeUniqueName("New State", ["New State"]));
+        Assert.Equal("New State 1", AnimatorControllerEdit.MakeUniqueName("New State", ["New State", "New State 0"]));
+    }
+
+    private static string Refused(Action action)
+    {
+        return Assert.Throws<AnimatorControllerEditException>(action).Message;
+    }
 }

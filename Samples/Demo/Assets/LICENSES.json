@@ -212,6 +212,13 @@
       "checkedBy": "実装者"
     },
     {
+      "path": "Tests/Data/EditorAnimator/",
+      "source": "自作（Animator のパネルの画像テスト用の Animator Controller）",
+      "license": "自作",
+      "checkedOn": "2027-01-01",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/EditorPanels/",
       "source": "自作（エディタのパネルの画像テスト用のシーンと、名前だけを使う空のファイル）",
       "license": "自作",

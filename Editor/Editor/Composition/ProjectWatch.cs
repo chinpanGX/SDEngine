@@ -43,6 +43,7 @@ internal sealed class ProjectWatch
         assets.Profiles.FileWritten += AssetWatcher.Ledger.Record;
         assets.Materials.FileWritten += AssetWatcher.Ledger.Record;
         saveService.FileWritten += AssetWatcher.Ledger.Record;
+        assets.Documents.FileWritten += AssetWatcher.Ledger.Record;
         if (assets.PrefabOverrides is not null)
         {
             assets.PrefabOverrides.FileWritten += AssetWatcher.Ledger.Record;
@@ -69,6 +70,7 @@ internal sealed class ProjectWatch
         DocumentReloader = new DocumentReloader(
             assets.Profiles, AssetWatcher, reloadPrompt, _ => sync.RequestFullResync(SyncReason.DocumentReload), undo, logs);
         EditorBuildSettingsReloader = new EditorBuildSettingsReloader(assets.Documents, database, AssetWatcher, reloadPrompt, undo, logs);
+        AnimatorControllerReloader = new AnimatorControllerReloader(assets.Documents, database, AssetWatcher, reloadPrompt, undo, logs);
         AudioMixerReloader = new AudioMixerReloader(assets.Documents, database, AssetWatcher, reloadPrompt, undo, logs);
         // スクリプト:保存のたびではなく、エディタにフォーカスが戻ったときにまとめてビルドし、結果を Console に出す。
         ScriptChanges = new ScriptChangeRecorder(source);
@@ -100,6 +102,8 @@ internal sealed class ProjectWatch
     public DocumentReloader DocumentReloader { get; }
 
     public EditorBuildSettingsReloader EditorBuildSettingsReloader { get; }
+
+    public AnimatorControllerReloader AnimatorControllerReloader { get; }
 
     public AudioMixerReloader AudioMixerReloader { get; }
 

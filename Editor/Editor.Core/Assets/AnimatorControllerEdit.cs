@@ -40,6 +40,14 @@ public readonly record struct TransitionOwner
     }
 }
 
+/// <summary>図に 1 つずつある、状態でない箱。</summary>
+public enum AnimatorFixedNode
+{
+    Entry,
+    AnyState,
+    Exit,
+}
+
 /// <summary>
 /// Animator Controller の編集。どの関数も、渡した値を変えずに、新しい値を返す。index は持ち主の一覧の 0 からの番号。
 /// 断るときは、どれも <see cref="AnimatorControllerEditException"/> を投げる。
@@ -75,6 +83,63 @@ public static class AnimatorControllerEdit
         var places = PlacesOf(data, name).ToList();
         Require(places.Count == 0, $"パラメータ {name} は使われている: {string.Join("、", places)}");
         return data with { Parameters = RemoveAt(data.Parameters, IndexOf(data.Parameters, parameter)) };
+    }
+
+    /// <summary>名前を変える。条件と Speed の参照も、同じ名前に直す。</summary>
+    public static AnimatorControllerData RenameParameter(AnimatorControllerData data, string name, string newName)
+    {
+        var parameter = FindParameter(data, name);
+        Require(newName.Length > 0, "パラメータの名前が空");
+        Require(
+            data.Parameters.All(other => ReferenceEquals(other, parameter) || other.Name != newName), $"同じ名前のパラメータがある: {newName}");
+        if (name == newName)
+        {
+            return data;
+        }
+        return data with
+        {
+            Parameters = ReplaceAt(data.Parameters, IndexOf(data.Parameters, parameter), parameter with { Name = newName }),
+            States =
+            [
+                .. data.States.Select(state => state with
+                {
+                    SpeedParameter = state.SpeedParameter == name ? newName : state.SpeedParameter,
+                    Transitions = [.. state.Transitions.Select(transition => transition with { Conditions = Renamed(transition.Conditions) })],
+                }),
+            ],
+            AnyStateTransitions =
+                [.. data.AnyStateTransitions.Select(transition => transition with { Conditions = Renamed(transition.Conditions) })],
+            EntryTransitions = [.. data.EntryTransitions.Select(transition => transition with { Conditions = Renamed(transition.Conditions) })],
+        };
+
+        IReadOnlyList<AnimatorConditionData> Renamed(IReadOnlyList<AnimatorConditionData> conditions)
+        {
+            return [.. conditions.Select(condition => condition.Parameter == name ? condition with { Parameter = newName } : condition)];
+        }
+    }
+
+    public static AnimatorControllerData SetFixedNodePosition(AnimatorControllerData data, AnimatorFixedNode node, GraphPosition position)
+    {
+        RequirePosition(position);
+        return node switch
+        {
+            AnimatorFixedNode.Entry => data with { EntryPosition = position },
+            AnimatorFixedNode.AnyState => data with { AnyStatePosition = position },
+            AnimatorFixedNode.Exit => data with { ExitPosition = position },
+            _ => throw new AnimatorControllerEditException($"箱の種類が無い: {(int)node}"),
+        };
+    }
+
+    /// <summary>重なれば、後ろに空白と 0 からの番号を付ける。</summary>
+    internal static string MakeUniqueName(string name, IEnumerable<string> used)
+    {
+        var names = used.ToHashSet();
+        var unique = name;
+        for (var number = 0; names.Contains(unique); number++)
+        {
+            unique = string.Create(CultureInfo.InvariantCulture, $"{name} {number}");
+        }
+        return unique;
     }
 
     /// <param name="change">種類に合う初めの値だけを変えてよい。渡された値の <c>with</c> で書く。</param>
@@ -283,7 +348,12 @@ public static class AnimatorControllerEdit
 
     private static void RequireStatePosition(AnimatorStateData state)
     {
-        Require(float.IsFinite(state.Position.X) && float.IsFinite(state.Position.Y), "位置が有限の数でない");
+        RequirePosition(state.Position);
+    }
+
+    private static void RequirePosition(GraphPosition position)
+    {
+        Require(float.IsFinite(position.X) && float.IsFinite(position.Y), "位置が有限の数でない");
     }
 
     private static void RequireSpeedParameter(AnimatorControllerData data, AnimatorStateData state)

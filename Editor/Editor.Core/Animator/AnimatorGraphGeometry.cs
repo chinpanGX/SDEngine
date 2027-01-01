@@ -1,0 +1,167 @@
+using SDEngine.Editor.Core.Assets;
+
+namespace SDEngine.Editor.Core.Animator;
+
+/// <summary>矢印 1 本。FileId が 0 なら、Entry から既定の状態への線で、選べない。</summary>
+/// <param name="Points">図の座標の折れ線。2 点なら直線、4 点なら自分への遷移。</param>
+public sealed record AnimatorEdge(TransitionOwner Owner, long FileId, IReadOnlyList<GraphPosition> Points);
+
+/// <summary>Animator の図の、箱の大きさ、矢印の点、当たり判定。値は図の座標で、拡大の倍率は呼ぶ側が掛ける。</summary>
+public static class AnimatorGraphGeometry
+{
+    public const float StateWidth = 200;
+    public const float StateHeight = 40;
+    public const float FixedNodeWidth = 160;
+    public const float FixedNodeHeight = 30;
+
+    // 同じ持ち主と行き先の遷移を、重ならないように離す幅。
+    private const float FirstOffset = 6;
+    private const float OffsetStep = 12;
+    private const float LoopHalfWidth = 20;
+    private const float LoopHalfWidthStep = 8;
+    private const float LoopDepth = 24;
+    private const float LoopDepthStep = 12;
+
+    /// <summary>
+    /// 描く順の矢印。既定の状態への線、状態の遷移（状態の順、遷移の順）、Any State の遷移、Entry の遷移。
+    /// 行き先の状態が無い遷移は、値に残っていても描かない。
+    /// </summary>
+    public static IReadOnlyList<AnimatorEdge> CreateEdges(AnimatorControllerData data)
+    {
+        var centers = new Dictionary<long, GraphPosition>();
+        foreach (var state in data.States)
+        {
+            centers[state.FileId] = Center(state.Position, StateWidth, StateHeight);
+        }
+        var entry = Center(data.EntryPosition, FixedNodeWidth, FixedNodeHeight);
+        var anyState = Center(data.AnyStatePosition, FixedNodeWidth, FixedNodeHeight);
+        var exit = Center(data.ExitPosition, FixedNodeWidth, FixedNodeHeight);
+        List<AnimatorEdge> edges = [];
+        // 持ち主と行き先の組が同じ遷移の中での、0 からの番号。
+        var counts = new Dictionary<(TransitionOwner Owner, long? Destination), int>();
+
+        if (centers.TryGetValue(data.DefaultState, out var defaultState))
+        {
+            edges.Add(new AnimatorEdge(TransitionOwner.Entry, 0, [entry, defaultState]));
+        }
+        foreach (var state in data.States)
+        {
+            foreach (var transition in state.Transitions)
+            {
+                Add(TransitionOwner.State(state.FileId), centers[state.FileId], transition.FileId, transition.Destination);
+            }
+        }
+        foreach (var transition in data.AnyStateTransitions)
+        {
+            Add(TransitionOwner.AnyState, anyState, transition.FileId, transition.Destination);
+        }
+        foreach (var transition in data.EntryTransitions)
+        {
+            Add(TransitionOwner.Entry, entry, transition.FileId, transition.Destination);
+        }
+        return edges;
+
+        void Add(TransitionOwner owner, GraphPosition from, long fileId, long? destination)
+        {
+            GraphPosition to;
+            if (destination is not { } state)
+            {
+                to = exit;
+            }
+            else if (!centers.TryGetValue(state, out to))
+            {
+                return;
+            }
+            var key = (owner, destination);
+            var number = counts.GetValueOrDefault(key);
+            counts[key] = number + 1;
+            var isLoop = !owner.IsAnyState && !owner.IsEntry && owner.FileId == destination;
+            edges.Add(new AnimatorEdge(owner, fileId, isLoop ? Loop(from, number) : Line(from, to, number)));
+        }
+    }
+
+    /// <summary>矢じりを置く点と、その向き（長さ 1）。直線は線の中央、自分への遷移は 2 本目の線分の中央。</summary>
+    public static (GraphPosition Point, GraphPosition Direction) Arrow(AnimatorEdge edge)
+    {
+        var start = edge.Points.Count == 2 ? 0 : 1;
+        var from = edge.Points[start];
+        var to = edge.Points[start + 1];
+        return (new GraphPosition((from.X + to.X) / 2, (from.Y + to.Y) / 2), Direction(from, to));
+    }
+
+    /// <summary>
+    /// <paramref name="point"/> に一番近い遷移。<paramref name="tolerance"/>（図の座標）より遠ければ null。
+    /// 同じ近さなら、後に描いたもの。Entry から既定の状態への線は、遷移ではないので返さない。
+    /// </summary>
+    public static AnimatorEdge? HitTest(IReadOnlyList<AnimatorEdge> edges, GraphPosition point, float tolerance)
+    {
+        AnimatorEdge? nearest = null;
+        var nearestDistance = tolerance;
+        foreach (var edge in edges)
+        {
+            if (edge.FileId == 0)
+            {
+                continue;
+            }
+            var distance = float.MaxValue;
+            for (var i = 0; i + 1 < edge.Points.Count; i++)
+            {
+                distance = MathF.Min(distance, DistanceToSegment(point, edge.Points[i], edge.Points[i + 1]));
+            }
+            if (distance <= nearestDistance)
+            {
+                nearest = edge;
+                nearestDistance = distance;
+            }
+        }
+        return nearest;
+    }
+
+    private static GraphPosition Center(GraphPosition position, float width, float height)
+    {
+        return new GraphPosition(position.X + (width / 2), position.Y + (height / 2));
+    }
+
+    // 中心が重なる 2 つの箱では、向きを決められないので、右向きとみなす。
+    private static GraphPosition Direction(GraphPosition from, GraphPosition to)
+    {
+        var dx = to.X - from.X;
+        var dy = to.Y - from.Y;
+        var length = MathF.Sqrt((dx * dx) + (dy * dy));
+        return length > 0 ? new GraphPosition(dx / length, dy / length) : new GraphPosition(1, 0);
+    }
+
+    // 進む向きの右へずらす。逆向きの遷移は右が反対になるので、反対の側に離れる。
+    private static GraphPosition[] Line(GraphPosition from, GraphPosition to, int number)
+    {
+        var direction = Direction(from, to);
+        var offset = FirstOffset + (OffsetStep * number);
+        var x = -direction.Y * offset;
+        var y = direction.X * offset;
+        return [new GraphPosition(from.X + x, from.Y + y), new GraphPosition(to.X + x, to.Y + y)];
+    }
+
+    // 箱の下の辺から出て、同じ辺に戻る。
+    private static GraphPosition[] Loop(GraphPosition center, int number)
+    {
+        var bottom = center.Y + (StateHeight / 2);
+        var half = LoopHalfWidth + (LoopHalfWidthStep * number);
+        var low = bottom + LoopDepth + (LoopDepthStep * number);
+        return
+        [
+            new GraphPosition(center.X + half, bottom), new GraphPosition(center.X + half, low),
+            new GraphPosition(center.X - half, low), new GraphPosition(center.X - half, bottom),
+        ];
+    }
+
+    private static float DistanceToSegment(GraphPosition point, GraphPosition from, GraphPosition to)
+    {
+        var dx = to.X - from.X;
+        var dy = to.Y - from.Y;
+        var lengthSquared = (dx * dx) + (dy * dy);
+        var t = lengthSquared > 0 ? Math.Clamp((((point.X - from.X) * dx) + ((point.Y - from.Y) * dy)) / lengthSquared, 0, 1) : 0;
+        var x = from.X + (dx * t) - point.X;
+        var y = from.Y + (dy * t) - point.Y;
+        return MathF.Sqrt((x * x) + (y * y));
+    }
+}
