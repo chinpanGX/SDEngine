@@ -15,4 +15,5 @@ public enum AssetKind
     EditorBuildSettings,
     ProjectSettings,
     AudioMixer,
+    AvatarMask,
 }

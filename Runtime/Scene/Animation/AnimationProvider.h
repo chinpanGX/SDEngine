@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "Asset/AnimatorControllerFile.h"
+#include "Asset/AvatarMaskFile.h"
 #include "Asset/Vrm/AnimationClip.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Scene/Animation/HumanoidRetarget.h"
@@ -26,6 +27,13 @@ namespace SDEngine::Scene
         // 既定の中身を持つのは、Controller を使わない提供の実装を変えずに済ませるため。
         [[nodiscard]] virtual std::shared_ptr<const Asset::AnimatorControllerDesc> FindController(
             [[maybe_unused]] const AssetRef& controller)
+        {
+            return nullptr;
+        }
+        // .mask のアセットの参照から、Avatar Mask を引く。空の参照は nullptr。中身が変わると、別のポインタを返す。
+        // 毎フレーム呼ばれる。
+        [[nodiscard]] virtual std::shared_ptr<const Asset::AvatarMaskData> FindMask(
+            [[maybe_unused]] const AssetRef& mask)
         {
             return nullptr;
         }

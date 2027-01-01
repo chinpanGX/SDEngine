@@ -29,6 +29,7 @@ public static class AssetTypeResolver
     public const string PhysicsMaterial = "PhysicsMaterial";
     public const string AnimatorController = "AnimatorController";
     public const string AudioMixer = "AudioMixer";
+    public const string AvatarMask = "AvatarMask";
 
     /// <summary>
     /// <c>t:</c> に書ける種類名。検索の型のフィルタは、この順に並べる。
@@ -36,7 +37,7 @@ public static class AssetTypeResolver
     /// </summary>
     public static IReadOnlyList<string> KnownTypes { get; } =
         [Scene, Prefab, VolumeProfile, Material, RenderPipelineAsset, Texture2D, Model, Mesh, Vrm, AnimationClip, AudioClip, Font,
-         Script, AssemblyDefinition, PhysicsMaterial, AnimatorController, AudioMixer];
+         Script, AssemblyDefinition, PhysicsMaterial, AnimatorController, AudioMixer, AvatarMask];
 
     private static readonly Dictionary<string, string> ByExtension = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -64,6 +65,7 @@ public static class AssetTypeResolver
         [".physicMaterial"] = PhysicsMaterial,
         [".controller"] = AnimatorController,
         [".mixer"] = AudioMixer,
+        [".mask"] = AvatarMask,
     };
 
     /// <summary>種類の名前。決まらない拡張子（<c>.hlsl</c> など）は null（汎用のアイコンで並べる）。</summary>

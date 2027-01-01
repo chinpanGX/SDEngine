@@ -55,9 +55,10 @@ namespace SDEngine::Scene
       public:
         // motion_lengths は、状態ごとの Motion の長さ（秒）。Motion が空の状態は 0 を渡す。
         // 0 以下と有限でない長さは、1 秒として扱う。ここでだけヒープを確保する。
+        // new_layer は、動かすレイヤーの番号（0 が Base Layer）。
         // 既定の状態と遷移の行き先は、states の添字であること（読み込んだ Animator Controller は満たす）。
         void Reset(std::shared_ptr<const Asset::AnimatorControllerDesc> new_controller,
-                   std::span<const float> motion_lengths);
+                   std::span<const float> motion_lengths, size_t new_layer = 0);
         // 状態、進み、パラメータを初めに戻し、残った頼みを捨てる。確保しない。
         void Restart();
         // 状態の 1 周の長さ（秒）を替える。進みは変えない。0 以下と有限でない長さは 1 秒。確保しない。
@@ -123,6 +124,8 @@ namespace SDEngine::Scene
             Asset::TransitionInterruptionSource interruption_source = Asset::TransitionInterruptionSource::None;
         };
 
+        // controller の中を指す。Reset のあとに呼ぶ。
+        [[nodiscard]] Asset::AnimatorLayerView GetStates() const;
         [[nodiscard]] double GetCycleLength(int32_t state) const;
         [[nodiscard]] double GetProgressSpeed(int32_t state) const;
         [[nodiscard]] double GetProgressDelta(int32_t state, double seconds) const;
@@ -143,6 +146,7 @@ namespace SDEngine::Scene
         void UpdateTransitionWeight();
 
         std::shared_ptr<const Asset::AnimatorControllerDesc> controller;
+        size_t layer = 0;
         std::vector<float> cycle_lengths;
         std::vector<AnimatorParameterValue> initial_parameters;
         std::vector<AnimatorParameterValue> parameters;

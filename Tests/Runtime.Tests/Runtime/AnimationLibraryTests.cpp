@@ -202,3 +202,50 @@ TEST_CASE("animation library: finding again does not allocate")
     CHECK(after == before);
     CHECK(missing == 0);
 }
+
+TEST_CASE("animation library: masks are cached and reloaded")
+{
+    constexpr std::string_view MASK_GUID = "44444444444444444444444444444444";
+    constexpr std::string_view ALL_ON = "--- !u!319 &31900000\nAvatarMask:\n  m_Mask: 01000000\n";
+    constexpr std::string_view ROOT_OFF = "--- !u!319 &31900000\nAvatarMask:\n  m_Mask: 00000000\n";
+    ControllerProject project;
+    const std::filesystem::path path = project.directory.GetPath() / "Assets" / "M.mask";
+    WriteTextFile(path, std::string(ALL_ON));
+    WriteTextFile(path.string() + ".meta",
+                  std::format("fileFormatVersion: 2\nguid: {}\nNativeFormatImporter:\n  mainObjectFileID: 31900000\n",
+                              MASK_GUID));
+    project.registry.Scan(project.directory.GetPath());
+    const AssetRef reference{.guid = *SDEngine::Guid::Parse(MASK_GUID), .file_id = 31900000};
+    const std::array changed = {*AssetGuid::Parse(MASK_GUID)};
+    const AnimationLogCapture log;
+
+    const auto before = project.library.FindMask(reference);
+    REQUIRE(before != nullptr);
+    CHECK(before->parts[0]);
+    WriteTextFile(path, std::string(ROOT_OFF));
+    const uint64_t allocations = GetThreadAllocationCount();
+    CHECK(project.library.FindMask(reference) == before);
+    CHECK(GetThreadAllocationCount() == allocations);
+
+    project.library.UpdateMasks(changed);
+    const auto after = project.library.FindMask(reference);
+    REQUIRE(after != nullptr);
+    CHECK(after != before);
+    CHECK_FALSE(after->parts[0]);
+
+    project.library.UpdateMasks(changed);
+    CHECK(project.library.FindMask(reference) == after);
+    CHECK(log.errors.empty());
+
+    WriteTextFile(path, "--- !u!319 &31900000\nAvatarMask:\n  m_Mask: 012\n");
+    project.library.UpdateMasks(changed);
+    CHECK(project.library.FindMask(reference) == after);
+    CHECK(log.errors.size() == 1);
+
+    CHECK(log.warnings.empty());
+    const AssetRef unknown{.guid = *SDEngine::Guid::Parse("33333333333333333333333333333333"), .file_id = 31900000};
+    CHECK(project.library.FindMask(unknown) == nullptr);
+    CHECK(project.library.FindMask(unknown) == nullptr);
+    CHECK(project.library.FindMask(AssetRef{}) == nullptr);
+    CHECK(log.warnings.size() == 1);
+}

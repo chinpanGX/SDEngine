@@ -201,7 +201,13 @@ internal sealed class AnimatorControllerWriter
         foreach (var document in _output.Values)
         {
             builder.Append(CultureInfo.InvariantCulture, $"--- !u!{document.ClassId} &{document.FileId}{(document.Stripped ? " stripped" : "")}\n");
-            YamlTree.EmitEntries(builder, [new(document.TopKey, Copy(document.Body))], 0);
+            var body = Copy(document.Body);
+            // 2 つ目からのレイヤーの遷移は、読んだドキュメントのまま書く。条件を 1 行にして、触っていない行を変えないようにする。
+            if (body.Get("m_Conditions") is { Kind: YamlNodeKind.Seq } conditions)
+            {
+                Set(body, "m_Conditions", Sequence(conditions.Items.Select(item => item.Kind == YamlNodeKind.Map ? Copy(item) : item)));
+            }
+            YamlTree.EmitEntries(builder, [new(document.TopKey, body)], 0);
         }
         return builder.ToString();
     }

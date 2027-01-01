@@ -291,6 +291,7 @@ namespace SDEngine::App
             if (context.scene.animation_library)
             {
                 context.scene.animation_library->Update(graphics.texture_reloader->GetChangedAnimatorControllers());
+                context.scene.animation_library->UpdateMasks(graphics.texture_reloader->GetChangedAvatarMasks());
             }
             // 差し替わった音は、次に鳴らす声から使う。
             if (context.scene.audio_clip_library)
