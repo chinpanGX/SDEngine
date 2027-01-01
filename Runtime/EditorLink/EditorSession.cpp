@@ -14,6 +14,8 @@
 #include "Core/TaskScheduler.h"
 #include "Core/Thread.h"
 #include "Core/TerminateHandler.h"
+#include "EditorLink/PlayEntityEdits.h"
+#include "EditorLink/PlayEntitySender.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/Sync/SyncReceiver.h"
 #include "Scene/ComponentRegistry.h"
@@ -352,6 +354,10 @@ namespace SDEngine::EditorLink
                 {
                     this->AnswerDumpWorld(scene, envelope);
                 }
+                else if (envelope.kind == MessageKind::Command && envelope.type == EditPlayEntity::TYPE_NAME)
+                {
+                    this->HandleEditPlayEntity(scene, envelope);
+                }
                 else if (other)
                 {
                     other(envelope);
@@ -377,6 +383,7 @@ namespace SDEngine::EditorLink
     {
         CommandSummary summary;
         std::vector<Envelope> dump_worlds;
+        std::vector<Envelope> play_edits;
         summary.received = this->ProcessReceived([&](const Envelope& envelope) {
             try
             {
@@ -403,6 +410,10 @@ namespace SDEngine::EditorLink
                 {
                     dump_worlds.push_back(envelope);
                 }
+                else if (envelope.kind == MessageKind::Command && envelope.type == EditPlayEntity::TYPE_NAME)
+                {
+                    play_edits.push_back(envelope);
+                }
                 else if (other)
                 {
                     other(envelope);
@@ -423,6 +434,11 @@ namespace SDEngine::EditorLink
         for (const Envelope& reply : receiver.TakeOutgoing())
         {
             static_cast<void>(this->Send(reply));
+        }
+        // 同じフレームで停止と全体送りが届いたときに、編集中のシーンの値を変えないため、反映のあとに当てる。
+        for (const Envelope& edit : play_edits)
+        {
+            this->HandleEditPlayEntity(receiver.GetScene(), edit);
         }
         for (const Envelope& query : dump_worlds)
         {
@@ -484,6 +500,19 @@ namespace SDEngine::EditorLink
         }
     }
 
+    void EditorSession::HandleEditPlayEntity(Scene::Scene& scene, const Envelope& envelope)
+    {
+        const auto message = ReadMessage<EditPlayEntity>(envelope);
+        if (!message)
+        {
+            LogWarning("[EditorLink] EditPlayEntity の本文を読めない");
+            return;
+        }
+        // 再生の状態を持たない実行は、再生中にならない。
+        ApplyPlayEntityEdit(scene, *message,
+                            this->play_controller ? this->play_controller->GetState() : Scene::PlayState::Stopped);
+    }
+
     void EditorSession::AnswerDumpWorld(Scene::Scene& scene, const Envelope& envelope)
     {
         DumpWorldResult result;
@@ -501,15 +530,7 @@ namespace SDEngine::EditorLink
             {
                 result.found = true;
                 result.entity_count = static_cast<int32_t>(scene.GetEntityCount());
-                // 保存と通信の対象外のコンポーネント（EntityGuid、Parent、Children）は書かない。
-                for (const Scene::ComponentOps& ops : Scene::ComponentRegistry::Get().GetAll())
-                {
-                    const auto info = TypeRegistry::Get().FindComponent(ops.GetTypeName());
-                    if (info && !info->get().runtime_only && ops.Has(*entity))
-                    {
-                        result.components[std::string(ops.GetTypeName())] = ops.ToJson(*entity);
-                    }
-                }
+                result.components = CollectComponents(*entity);
             }
         }
         Envelope response = MakeEnvelope(result);

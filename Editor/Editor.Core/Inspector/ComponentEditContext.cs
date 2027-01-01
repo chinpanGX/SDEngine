@@ -22,13 +22,21 @@ namespace SDEngine.Editor.Core.Inspector;
 /// <param name="Assets">アセット参照の欄が、名前と選択リストを引く窓口。無いとき、欄は名前を引けず、選択リストは None だけになる。</param>
 /// <param name="UiDrivenRects">並べる部品が決めた Rect Transform の値。あれば、止めた欄はこの値を表示する。無くてもよい。</param>
 /// <param name="Layers">LayerMask の欄が使う Layer の一覧。無いとき、組み込みの 5 つだけになる。</param>
+/// <param name="HoldPlayValues">閉じるまで、その型に届いた再生中の値を止める。引数は型名。再生中の値を出さない欄では null。</param>
+/// <param name="IsPlayEntity"><paramref name="Scene"/> が実行中の木（再生中だけあるエンティティ）のとき真。</param>
 public sealed record ComponentEditContext(
     SceneDocument Scene, EntityId Entity, UndoStack Undo, IExternalBrowser? Browser,
     SchemaDocument? Schema = null, VolumeProfileStore? Profiles = null, AssetReferenceCatalog? Assets = null,
     Action<string>? OpenAsset = null, Action<string, int>? OpenVrmMaterial = null, PlayValueStore? PlayValues = null,
     PrefabApplyRevert? Prefabs = null, Func<Vector2>? UiScreenSize = null, LayerNames? Layers = null,
-    UiDrivenRectStore? UiDrivenRects = null)
+    UiDrivenRectStore? UiDrivenRects = null, Func<string, IDisposable>? HoldPlayValues = null, bool IsPlayEntity = false)
 {
+    /// <summary>欄が実行中の値を出しているか。真のとき、変えた成分だけを書く（ほかの成分の実行中の値を、データに入れないため）。</summary>
+    internal bool ShowsPlayValues(string typeName)
+    {
+        return IsPlayEntity || PlayValues?.FindComponent(Entity, typeName) is not null;
+    }
+
     /// <summary>
     /// コンポーネント（<paramref name="fieldName"/> があれば、そのプロパティだけ）の上書きを、元の Prefab に書く（<paramref name="apply"/> が真）か、捨てる。
     /// </summary>

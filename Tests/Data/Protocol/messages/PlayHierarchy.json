@@ -1,0 +1,48 @@
+{
+  "kind": "evt",
+  "type": "PlayHierarchy",
+  "body": {
+    "reset": true,
+    "more": false,
+    "scenes": [
+      {
+        "handle": 0,
+        "name": "A",
+        "isLoaded": true,
+        "isActive": true
+      },
+      {
+        "handle": -1,
+        "name": "DontDestroyOnLoad",
+        "isLoaded": true,
+        "isActive": false
+      }
+    ],
+    "removed": [
+      "000000000000000000000000000000c3"
+    ],
+    "entities": [
+      {
+        "id": "000000000000000000000000000000a1",
+        "parent": "",
+        "index": 0,
+        "scene": 0,
+        "name": "Root",
+        "isActive": true,
+        "components": [
+          "Light",
+          "Transform"
+        ]
+      },
+      {
+        "id": "000000000000000000000000000000a2",
+        "parent": "000000000000000000000000000000a1",
+        "index": 0,
+        "scene": 0,
+        "name": "Child",
+        "isActive": false,
+        "components": []
+      }
+    ]
+  }
+}

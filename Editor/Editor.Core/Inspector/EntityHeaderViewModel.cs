@@ -18,16 +18,49 @@ public sealed class EntityHeaderViewModel : ObservableObject, IDisposable
     private readonly EntityId _id;
     private readonly UndoStack _undo;
     private readonly LayerNames _layerNames;
+    private readonly PlayValueStore? _playValues;
     private string? _pendingName;
+    private bool _isTyping;
+    private (bool IsActive, string Name, bool IsStatic, string Tag, int Layer) _notified;
 
     /// <param name="layerNames">Layer の一覧。null のときは、組み込みの 5 つだけになる。</param>
-    public EntityHeaderViewModel(SceneDocument scene, EntityId id, UndoStack undo, LayerNames? layerNames = null)
+    /// <param name="playValues">再生中にランタイムが返した値。あれば、データの値より先にこの値を見せる（書き込み先は変えない）。</param>
+    public EntityHeaderViewModel(
+        SceneDocument scene, EntityId id, UndoStack undo, LayerNames? layerNames = null, PlayValueStore? playValues = null)
     {
         _scene = scene;
         _id = id;
         _undo = undo;
         _layerNames = layerNames ?? LayerNames.Default;
+        _playValues = playValues;
+        _notified = Shown();
         _scene.Changed += OnSceneChanged;
+        if (_playValues is not null)
+        {
+            _playValues.Changed += OnPlayValuesChanged;
+        }
+    }
+
+    /// <summary>
+    /// 利用者が名前を打っている途中のとき真。真のあいだは、<see cref="Name"/> の変更を知らせない（届いた値で、打ちかけの文字を消さないため）。
+    /// 偽に戻すと、今の名前を知らせる。
+    /// </summary>
+    public bool IsTyping
+    {
+        get => _isTyping;
+        set
+        {
+            if (_isTyping == value)
+            {
+                return;
+            }
+            _isTyping = value;
+            if (!value)
+            {
+                _notified.Name = Info.Name;
+                OnPropertyChanged(nameof(Name));
+            }
+        }
     }
 
     public bool IsActive
@@ -91,23 +124,85 @@ public sealed class EntityHeaderViewModel : ObservableObject, IDisposable
     {
         var text = _pendingName;
         _pendingName = null;
+        // 確定したら、打っている途中ではない。
+        var wasTyping = _isTyping;
+        _isTyping = false;
         if (text is null)
         {
+            if (wasTyping)
+            {
+                NotifyName();
+            }
             return;
         }
         Apply("name", Info.Name, text, JsonValue.Create(text));
-        OnPropertyChanged(nameof(Name));
+        NotifyName();
     }
 
     /// <summary>シーンの変更の通知の購読をやめる。</summary>
     public void Dispose()
     {
         _scene.Changed -= OnSceneChanged;
+        if (_playValues is not null)
+        {
+            _playValues.Changed -= OnPlayValuesChanged;
+        }
     }
 
+    // 再生中の値が届いていれば、その値を見せる。同じ値かの判定も、見えている値で行う。
     private EntityInfoView Info =>
-        new(_scene.Find(_id)?.FindComponent(EntityInfoView.TypeName)
+        new(_playValues?.FindComponent(_id, EntityInfoView.TypeName)
+            ?? _scene.Find(_id)?.FindComponent(EntityInfoView.TypeName)
             ?? throw new InvalidOperationException($"EntityInfo の無いエンティティ: {_id}"));
+
+    private (bool IsActive, string Name, bool IsStatic, string Tag, int Layer) Shown()
+    {
+        var info = Info;
+        return (info.IsActive, info.Name, info.IsStatic, info.Tag, info.Layer);
+    }
+
+    private void NotifyName()
+    {
+        if (!_isTyping)
+        {
+            _notified.Name = Info.Name;
+            OnPropertyChanged(nameof(Name));
+        }
+    }
+
+    // どのコンポーネントの値が届いても呼ばれるので、変わった欄だけに知らせる。打ちかけの名前（_pendingName）は消さない。
+    private void OnPlayValuesChanged()
+    {
+        // 選択が替わる途中で、エンティティが消えていることがある。
+        if (_playValues?.FindComponent(_id, EntityInfoView.TypeName) is null && _scene.Find(_id)?.FindComponent(EntityInfoView.TypeName) is null)
+        {
+            return;
+        }
+        var before = _notified;
+        var shown = Shown();
+        _notified = shown with { Name = before.Name };
+        if (shown.IsActive != before.IsActive)
+        {
+            OnPropertyChanged(nameof(IsActive));
+        }
+        if (shown.Name != before.Name)
+        {
+            NotifyName();
+        }
+        if (shown.IsStatic != before.IsStatic)
+        {
+            OnPropertyChanged(nameof(IsStatic));
+        }
+        if (shown.Tag != before.Tag)
+        {
+            OnPropertyChanged(nameof(Tag));
+        }
+        if (shown.Layer != before.Layer)
+        {
+            OnPropertyChanged(nameof(Layer));
+            OnPropertyChanged(nameof(UnnamedLayerText));
+        }
+    }
 
     private void Apply<T>(string field, T current, T value, JsonNode? json)
     {
@@ -124,8 +219,9 @@ public sealed class EntityHeaderViewModel : ObservableObject, IDisposable
         if (e.Changes.Any(change => change is FieldsChanged fields && fields.Id == _id && fields.TypeName == EntityInfoView.TypeName))
         {
             _pendingName = null;
+            _notified = Shown() with { Name = _notified.Name };
             OnPropertyChanged(nameof(IsActive));
-            OnPropertyChanged(nameof(Name));
+            NotifyName();
             OnPropertyChanged(nameof(IsStatic));
             OnPropertyChanged(nameof(Tag));
             OnPropertyChanged(nameof(Layer));
