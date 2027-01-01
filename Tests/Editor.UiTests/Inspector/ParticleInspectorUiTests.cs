@@ -38,6 +38,10 @@ public class ParticleInspectorUiTests
         inspector.Invoke(Gradient + ".Alpha0");
         Enter(inspector, "A", "0.5", "Time");
 
+        // 当たる面の並びに、要素を足せる。
+        inspector.Invoke("Inspector.ParticleSystem.collisionPlanes.Add");
+        Assert.NotNull(app.WaitForElementAnywhere("Inspector.ParticleSystem.collisionPlanes.Element0.Pick", s_wait));
+
         app.WaitForElementAnywhere("Menu.File", s_wait)!.AsMenuItem().Expand();
         app.WaitForElementAnywhere("Menu.Save", s_wait)!.AsMenuItem().Invoke();
 
@@ -48,6 +52,7 @@ public class ParticleInspectorUiTests
         ];
         Assert.True(
             SpinWait.SpinUntil(() => expected.All(Saved(scene).Contains), s_wait), $"保存した色の変化が違う: {Saved(scene)}");
+        Assert.Contains("m_CollisionPlanes:\n  - {fileID: 0}\n", File.ReadAllText(scene));
         app.CloseNormally();
     }
 

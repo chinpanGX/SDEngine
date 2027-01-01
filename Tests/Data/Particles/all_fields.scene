@@ -95,6 +95,16 @@ ParticleSystem:
   m_NoiseFrequency: 0.75
   m_NoiseOctaves: 3
   m_NoiseDamping: 0
+  m_CollisionEnabled: 1
+  m_CollisionType: 1
+  m_CollisionPlanes:
+  - {fileID: 81985529216486895}
+  m_CollisionDampen: {minMaxState: 0, scalar: 0.25, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_CollisionBounce: {minMaxState: 3, scalar: 0.75, minScalar: 0.5, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_CollisionLifetimeLoss: {minMaxState: 0, scalar: 0.125, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_CollisionRadiusScale: 0.5
+  m_CollisionCollidesWith: 261
+  m_CollisionSendMessages: 1
 --- !u!199 &-5653805727154456683
 ParticleSystemRenderer:
   serializedVersion: 1

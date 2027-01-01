@@ -230,7 +230,7 @@ namespace SDEngine::Scene
             if (!instance.has_started)
             {
                 // Play On Awake は見ない。選ぶと、いつも動く。
-                StartParticleInstance(scene, entity, instance, gravity);
+                StartParticleInstance(scene, entity, instance, gravity, false);
             }
             // 試し再生は、エンティティを無効にも破棄にもしない。
             instance.is_stop_action_pending = false;
@@ -252,7 +252,7 @@ namespace SDEngine::Scene
             instance.position_scale = scales.draw_position;
             if (instance.play_state == ParticlePlayState::Playing)
             {
-                AdvanceParticleInstance(scene, entity, instance, gravity, frame_time);
+                AdvanceParticleInstance(scene, entity, instance, gravity, frame_time, false);
             }
             if (IsFinished(instance))
             {

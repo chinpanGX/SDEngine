@@ -44,6 +44,11 @@ public sealed class ParticleSystemEditorTests
         ("Size over Lifetime", "sizeOverLifetimeEnabled", ["sizeOverLifetime"]),
         ("Rotation over Lifetime", "rotationOverLifetimeEnabled", ["rotationOverLifetime"]),
         ("Noise", "noiseEnabled", ["noiseStrength", "noiseFrequency", "noiseOctaves", "noiseDamping"]),
+        ("Collision", "collisionEnabled",
+        [
+            "collisionType", "collisionPlanes", "collisionDampen", "collisionBounce", "collisionLifetimeLoss",
+            "collisionRadiusScale", "collisionCollidesWith", "collisionSendMessages",
+        ]),
         ("Texture Sheet Animation", "textureSheetAnimationEnabled",
         [
             "textureSheetTilesX", "textureSheetTilesY", "textureSheetFrameOverTime", "textureSheetStartFrame", "textureSheetCycles",

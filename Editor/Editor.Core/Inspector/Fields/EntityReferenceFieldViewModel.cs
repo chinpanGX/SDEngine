@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Inspector.Particles;
 using SDEngine.Editor.Core.Inspector.Rows;
 
 namespace SDEngine.Editor.Core.Inspector.Fields;
@@ -10,16 +11,29 @@ namespace SDEngine.Editor.Core.Inspector.Fields;
 /// エンティティ名か None を出す。Hierarchy の行のドロップ（<see cref="Drop"/>）と、選択リスト（シーンのエンティティの一覧。<see cref="CreatePicker"/>）の
 /// どちらでも割り当てられる。受けるのは、<see cref="RequiredComponents"/> のコンポーネントをすべて持つエンティティだけ。
 /// 値は <c>{"entity": GUID}</c> で、None は null。割り当ては Undo 1 回。参照先が消えたら None と出す（値は触らない）。
+/// 並び（<see cref="EntityListViewModel"/>）の要素の欄にも、同じクラスを使う（ラベルは「Element N」）。
 /// 画面につなぐ間だけシーンの変更を見るので、使い終わったら <see cref="Dispose"/> する（持ち主の <c>ComponentInspectorViewModel</c> が行う）。
 /// </summary>
 public sealed class EntityReferenceFieldViewModel : FieldRowViewModel, IDisposable
 {
-    public EntityReferenceFieldViewModel(FieldViewModel field) : base(field)
+    private readonly EntityListViewModel? _list;
+    private readonly int _index;
+
+    public EntityReferenceFieldViewModel(FieldViewModel field) : this(field, null, -1)
     {
-        if (field.Schema.Reference is not { Kind: Schema.ReferenceKind.Entity })
+    }
+
+    /// <summary>並びの <paramref name="index"/> 番目の要素の欄。<paramref name="field"/> は並びのフィールド。</summary>
+    internal EntityReferenceFieldViewModel(FieldViewModel field, EntityListViewModel? list, int index) : base(field)
+    {
+        _list = list;
+        _index = index;
+        var schema = list is null ? field.Schema.Reference : field.Schema.Element?.Reference;
+        if (schema is not { Kind: Schema.ReferenceKind.Entity })
         {
             throw new ArgumentException($"エンティティ参照でないフィールド: {field.Name}", nameof(field));
         }
+        RequiredComponents = schema.RequiredComponents;
         field.PropertyChanged += OnFieldChanged;
         if (field.Owner.Scene is { } scene)
         {
@@ -28,14 +42,19 @@ public sealed class EntityReferenceFieldViewModel : FieldRowViewModel, IDisposab
     }
 
     /// <summary>参照先が持っているべきコンポーネントの型名（型情報の <c>requires</c>）。</summary>
-    public IReadOnlyList<string> RequiredComponents => Field.Schema.Reference!.RequiredComponents;
+    public IReadOnlyList<string> RequiredComponents { get; }
+
+    public override string Label => _list is null ? base.Label : $"Element {_index}";
+
+    /// <summary>UI 自動化の ID。並びの要素は <c>Inspector.ParticleSystem.collisionPlanes.Element0</c>。</summary>
+    public override string AutomationId => _list is null ? base.AutomationId : $"{base.AutomationId}.Element{_index}";
 
     /// <summary>値のエンティティの GUID。None と、形の違う値は null。参照先がシーンに無くても返す。</summary>
     public EntityId? Target
     {
         get
         {
-            return Field.Value is JsonObject json && json["entity"] is JsonValue text && text.TryGetValue<string>(out var guid)
+            return (_list is null ? Field.Value : _list.GetElement(_index)) is JsonObject json && json["entity"] is JsonValue text && text.TryGetValue<string>(out var guid)
                 && EntityId.TryParse(guid, out var id)
                 ? id
                 : null;
@@ -61,7 +80,7 @@ public sealed class EntityReferenceFieldViewModel : FieldRowViewModel, IDisposab
     /// <summary>ドロップで受けられるか（欄が編集できて、エンティティがシーンにあり、<see cref="RequiredComponents"/> をすべて持つとき）。</summary>
     public bool CanAccept(EntityId id)
     {
-        return IsEnabled && Field.Owner.Scene?.Find(id) is { } entity
+        return IsEnabled && _list is null or { CanEditElements: true } && Field.Owner.Scene?.Find(id) is { } entity
             && RequiredComponents.All(type => entity.FindComponent(type) is not null);
     }
 
@@ -81,7 +100,15 @@ public sealed class EntityReferenceFieldViewModel : FieldRowViewModel, IDisposab
     /// <summary>割り当てる（None は null）。Undo 1 回。</summary>
     public void Assign(EntityId? id)
     {
-        CommitValue(id is { } value ? new JsonObject { ["entity"] = value.ToString() } : null);
+        var reference = id is { } value ? new JsonObject { ["entity"] = value.ToString() } : null;
+        if (_list is null)
+        {
+            CommitValue(reference);
+        }
+        else
+        {
+            _list.SetElement(_index, reference);
+        }
     }
 
     /// <summary>選択リスト。<see cref="RequiredComponents"/> を持つシーンのエンティティだけが並ぶ。</summary>

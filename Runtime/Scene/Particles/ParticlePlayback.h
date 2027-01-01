@@ -3,6 +3,7 @@
 #include "Core/Math.h"
 #include "Scene/Entity.h"
 #include "Scene/FrameTime.h"
+#include "Scene/Particles/ParticleCollision.h"
 #include "Scene/Particles/ParticleScene.h"
 #include "Scene/Particles/ParticleSimulation.h"
 
@@ -29,12 +30,21 @@ namespace SDEngine::Scene
     [[nodiscard]] ParticleStep MakeParticleStep(Scene& scene, Entity entity, const Matrix4x4& previous_world,
                                                 const Matrix4x4& world, const Vector3& gravity, float delta_seconds);
 
+    // 1 つの刻みの当たりの入力を作る。Collision がオフの部品では呼ばない。
+    // world は、同じ刻みの MakeParticleStep に渡す world（刻みの終わりの行列）と同じ値。
+    // 返した値の planes は、次に MakeParticleCollider を呼ぶまで使える。
+    [[nodiscard]] ParticleCollider MakeParticleCollider(Scene& scene, Entity entity, const Matrix4x4& world,
+                                                        bool sends_collision_messages);
+
     // 種を決め、時刻 0 から始めて、再生中にする。前の粒は消える。
-    void StartParticleInstance(Scene& scene, Entity entity, ParticleInstance& instance, const Vector3& gravity);
+    // sends_collision_messages が偽なら、Send Collision Messages がオンでも知らせをためない。
+    void StartParticleInstance(Scene& scene, Entity entity, ParticleInstance& instance, const Vector3& gravity,
+                               bool sends_collision_messages);
 
     // Simulation Speed を掛け、長いフレームは分けて進める。通った道のために、今の行列を覚える。
+    // sends_collision_messages は、StartParticleInstance と同じ。
     void AdvanceParticleInstance(Scene& scene, Entity entity, ParticleInstance& instance, const Vector3& gravity,
-                                 const FrameTime& time);
+                                 const FrameTime& time, bool sends_collision_messages);
 
     // 行を作り、有効になったか無効になったかを見て、Play On Awake を始める。無効なら nullptr。
     // Particle System を持つ、生きているエンティティだけを渡す。返す値は、次に行を足すか消すまで使える。

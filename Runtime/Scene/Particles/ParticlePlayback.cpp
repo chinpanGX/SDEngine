@@ -8,9 +8,11 @@
 #include "Core/Log.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/Particles/ParticleCollisionEvents.h"
 #include "Scene/Particles/ParticleForces.h"
 #include "Scene/Particles/ParticleLimits.h"
 #include "Scene/Particles/ParticleRandom.h"
+#include "Scene/Physics/PhysicsQueries.h"
 #include "Scene/Scene.h"
 #include "Scene/Transform.h"
 #include "Scene/TransformMath.h"
@@ -23,9 +25,6 @@ namespace SDEngine::Scene
         constexpr float MAX_STEP_SECONDS = 0.03f;
         // 1 フレームに分ける回数の上限。極端に長いフレームで、止まったように見えるのを防ぐ。
         constexpr float MAX_STEP_COUNT = 10000.0f;
-
-        // これより小さい拡大では割らない。
-        constexpr float MIN_POSITION_SCALE = 0.000001f;
 
         struct ParticlePose
         {
@@ -113,6 +112,82 @@ namespace SDEngine::Scene
             }
         }
 
+        // 見つからない面と、拡大が 0 で法線が決まらない面は入れない。
+        void CollectPlanes(Scene& scene, const ParticleSystem& system, const ParticleCollider& collider,
+                           std::vector<ParticlePlane>& planes)
+        {
+            Matrix4x4 rotation = collider.to_world;
+            rotation.m[3][0] = 0.0f;
+            rotation.m[3][1] = 0.0f;
+            rotation.m[3][2] = 0.0f;
+            const Matrix4x4 to_local = Transpose(rotation);
+            planes.clear();
+            for (const EntityRef& reference : system.collision_planes)
+            {
+                const std::optional<Entity> entity = scene.FindEntity(reference.guid);
+                if (!entity.has_value())
+                {
+                    continue;
+                }
+                const Matrix4x4 world = ComputeParticleWorld(scene, *entity);
+                const Float3 normal{world.m[1][0], world.m[1][1], world.m[1][2]};
+                const Float3 point = TransformPoint({world.m[3][0] - collider.to_world.m[3][0],
+                                                     world.m[3][1] - collider.to_world.m[3][1],
+                                                     world.m[3][2] - collider.to_world.m[3][2]},
+                                                    to_local);
+                const Float3 local_normal = TransformPoint(normal, to_local);
+                const Float3 scaled_normal =
+                    Normalize({local_normal.x * collider.scale.x, local_normal.y * collider.scale.y,
+                               local_normal.z * collider.scale.z},
+                              {});
+                if (scaled_normal == Float3{})
+                {
+                    continue;
+                }
+                planes.push_back(
+                    {.point = {DivideByScale(point.x, collider.scale.x), DivideByScale(point.y, collider.scale.y),
+                               DivideByScale(point.z, collider.scale.z)},
+                     .normal = ToVector3(scaled_normal),
+                     .world_normal = ToVector3(normal),
+                     .entity = reference.guid});
+            }
+        }
+
+        [[nodiscard]] std::optional<ParticleSweepHit> SweepScene(Scene& scene, uint32_t layer_mask,
+                                                                 const Vector3& origin, float radius,
+                                                                 const Vector3& displacement)
+        {
+            const QueryOptions options{.layer_mask = layer_mask, .hits_triggers = false};
+            const float distance = Length({displacement.x, displacement.y, displacement.z});
+            const std::optional<RaycastHit> hit =
+                radius > 0.0f ? SphereCast(scene, origin, radius, displacement, distance, options)
+                              : Raycast(scene, origin, displacement, distance, options);
+            if (!hit.has_value())
+            {
+                return std::nullopt;
+            }
+            return ParticleSweepHit{
+                .distance = hit->distance, .normal = hit->normal, .entity = hit->entity, .collider = hit->collider};
+        }
+
+        // 更新のたびに文を作るとヒープを確保するので、部品ごとに 1 回だけ出す。
+        void AddCollisionEvent(Scene& scene, Entity entity, const ParticleHit& hit)
+        {
+            ParticleScene& particles = scene.GetOrCreateParticleScene();
+            if (!particles.AddCollisionEvent({.particle_system = entity.GetGuid(),
+                                              .entity = hit.entity,
+                                              .collider = hit.collider,
+                                              .point = hit.point,
+                                              .normal = hit.normal,
+                                              .velocity = hit.velocity}) &&
+                particles.RecordWarning(entity, ParticleWarningReason::TooManyCollisionEvents))
+            {
+                LogWarning("Particles",
+                           std::format("粒の当たりの知らせが、1 フレームで {} 件を超えた。超えた分は捨てる。",
+                                       MAX_PARTICLE_COLLISION_EVENTS));
+            }
+        }
+
         // Auto Random Seed の種。始めるたびに違う値にする。同じフレームに始めた部品も、別の値になる。
         [[nodiscard]] uint32_t MakeAutomaticSeed()
         {
@@ -177,12 +252,51 @@ namespace SDEngine::Scene
         return step;
     }
 
-    void StartParticleInstance(Scene& scene, Entity entity, ParticleInstance& instance, const Vector3& gravity)
+    ParticleCollider MakeParticleCollider(Scene& scene, Entity entity, const Matrix4x4& world,
+                                          bool sends_collision_messages)
+    {
+        const ParticleSystem& system = entity.Read<ParticleSystem>();
+        ParticleCollider collider;
+        if (system.simulation_space == ParticleSimulationSpace::Local)
+        {
+            collider.to_world = world;
+            collider.scale = ComputeParticleScales(scene, entity).draw_position;
+        }
+        // 捕まえるものを増やすと、毎フレームのヒープ確保になる。std::function の中に収まる大きさに保つ。
+        if (system.collision_type == ParticleCollisionType::World)
+        {
+            collider.sweep = [&scene, layer_mask = system.collision_collides_with.bits](
+                                 const Vector3& origin, float radius, const Vector3& displacement) {
+                return SweepScene(scene, layer_mask, origin, radius, displacement);
+            };
+        }
+        else
+        {
+            std::vector<ParticlePlane>& planes = scene.GetOrCreateParticleScene().GetPlanes();
+            CollectPlanes(scene, system, collider, planes);
+            collider.planes = planes;
+        }
+        if (sends_collision_messages && system.collision_send_messages)
+        {
+            collider.on_hit = [&scene, entity](const ParticleHit& hit) { AddCollisionEvent(scene, entity, hit); };
+        }
+        return collider;
+    }
+
+    void StartParticleInstance(Scene& scene, Entity entity, ParticleInstance& instance, const Vector3& gravity,
+                               bool sends_collision_messages)
     {
         const ParticleSystem& system = entity.Read<ParticleSystem>();
         const uint32_t seed = system.auto_random_seed ? MakeAutomaticSeed() : static_cast<uint32_t>(system.random_seed);
         const Matrix4x4 world = ComputeParticleWorld(scene, entity);
-        instance.simulation.Start(system, seed, MakeParticleStep(scene, entity, world, world, gravity, 0.0f));
+        ParticleStep step = MakeParticleStep(scene, entity, world, world, gravity, 0.0f);
+        ParticleCollider collider;
+        if (system.collision_enabled)
+        {
+            collider = MakeParticleCollider(scene, entity, world, sends_collision_messages);
+            step.collider = &collider;
+        }
+        instance.simulation.Start(system, seed, step);
         instance.play_state = ParticlePlayState::Playing;
         instance.has_started = true;
         instance.is_stop_action_pending = true;
@@ -191,7 +305,7 @@ namespace SDEngine::Scene
     }
 
     void AdvanceParticleInstance(Scene& scene, Entity entity, ParticleInstance& instance, const Vector3& gravity,
-                                 const FrameTime& time)
+                                 const FrameTime& time, bool sends_collision_messages)
     {
         const ParticleSystem& system = entity.Read<ParticleSystem>();
         // 更新のたびに文を作るとヒープを確保するので、部品ごとに 1 回だけ出す。
@@ -218,8 +332,14 @@ namespace SDEngine::Scene
         for (uint32_t i = 0; i < step_count; ++i)
         {
             const Matrix4x4 step_end = InterpolateEmitter(previous, world, static_cast<float>(i + 1) / count);
-            instance.simulation.Advance(
-                system, MakeParticleStep(scene, entity, step_begin, step_end, gravity, seconds / count));
+            ParticleStep step = MakeParticleStep(scene, entity, step_begin, step_end, gravity, seconds / count);
+            ParticleCollider collider;
+            if (system.collision_enabled)
+            {
+                collider = MakeParticleCollider(scene, entity, step_end, sends_collision_messages);
+                step.collider = &collider;
+            }
+            instance.simulation.Advance(system, step);
             step_begin = step_end;
         }
         instance.previous_world = world;
@@ -248,7 +368,7 @@ namespace SDEngine::Scene
             particles.ForgetWarnings(entity);
             if (system.play_on_awake)
             {
-                StartParticleInstance(scene, entity, instance, gravity);
+                StartParticleInstance(scene, entity, instance, gravity, true);
             }
         }
         return &instance;

@@ -17,7 +17,9 @@ namespace SDEngine::Scene
         {
             return;
         }
-        scene.GetOrCreateParticleScene().RemoveMissing(scene);
+        ParticleScene& particles = scene.GetOrCreateParticleScene();
+        particles.RemoveMissing(scene);
+        particles.BeginUpdate();
         const Vector3 gravity =
             context.physics_settings != nullptr ? context.physics_settings->gravity : scene.GetGravity();
 
@@ -32,7 +34,7 @@ namespace SDEngine::Scene
             instance->position_scale = scales.draw_position;
             if (instance->play_state == ParticlePlayState::Playing)
             {
-                AdvanceParticleInstance(scene, entity, *instance, gravity, context.time);
+                AdvanceParticleInstance(scene, entity, *instance, gravity, context.time, true);
             }
             // 印が真になるのは再生を始めたときだけなので、1 回の再生で 1 度だけ行う。
             if (instance->play_state != ParticlePlayState::Paused && instance->is_stop_action_pending &&
@@ -47,6 +49,7 @@ namespace SDEngine::Scene
                 }
             }
         });
+        particles.EndUpdate();
 
         // 部品を回っているあいだは、部品を足せず、エンティティも消せない。
         for (const StopAction& stop : this->stop_actions)

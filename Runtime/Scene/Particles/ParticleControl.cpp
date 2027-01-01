@@ -109,7 +109,7 @@ namespace SDEngine::Scene
                 instance.play_state == ParticlePlayState::Playing && instance.simulation.IsEmitting();
             if (!instance.has_started || (entity.Read<ParticleSystem>().prewarm && !is_emitting))
             {
-                StartParticleInstance(scene, entity, instance, scene.GetGravity());
+                StartParticleInstance(scene, entity, instance, scene.GetGravity(), true);
                 return;
             }
             instance.simulation.Restart();
@@ -194,7 +194,7 @@ namespace SDEngine::Scene
         const Vector3 gravity = this->scene.GetGravity();
         if (!instance->has_started)
         {
-            StartParticleInstance(this->scene, this->entity, *instance, gravity);
+            StartParticleInstance(this->scene, this->entity, *instance, gravity, true);
             instance->simulation.StopEmitting();
             // Prewarm の粒を残さない。
             instance->simulation.Clear();
@@ -228,8 +228,7 @@ namespace SDEngine::Scene
         bool is_alive = false;
         VisitTargets(this->scene, this->entity, targets, [&is_alive](Entity, const ParticleInstance& instance) {
             // 停止でも、スクリプトが書いた粒は残る。
-            is_alive =
-                instance.play_state != ParticlePlayState::Stopped || !instance.simulation.GetParticles().empty();
+            is_alive = instance.play_state != ParticlePlayState::Stopped || !instance.simulation.GetParticles().empty();
             return !is_alive;
         });
         return is_alive;
@@ -266,7 +265,7 @@ namespace SDEngine::Scene
             // 粒の配列と種を用意するために始めるが、再生の状態は変えない。
             const ParticlePlayState play_state = instance->play_state;
             const bool restarts_on_play = instance->restarts_on_play;
-            StartParticleInstance(this->scene, this->entity, *instance, this->scene.GetGravity());
+            StartParticleInstance(this->scene, this->entity, *instance, this->scene.GetGravity(), true);
             instance->simulation.StopEmitting();
             // Prewarm の粒を残さない。
             instance->simulation.Clear();

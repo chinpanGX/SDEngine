@@ -15,6 +15,7 @@
 #include "Scene/EntityInfo.h"
 #include "Scene/ParticleSceneTestHelpers.h"
 #include "Scene/ParticleTestHelpers.h"
+#include "Scene/Particles/ParticleCollisionEvents.h"
 #include "Scene/Particles/ParticlePreview.h"
 #include "Scene/Particles/ParticleScene.h"
 #include "Scene/Particles/ParticleSystem.h"
@@ -609,4 +610,39 @@ TEST_CASE("ParticlePreview: no allocation in steady state")
     const uint64_t after = SDEngine::Tests::GetThreadAllocationCount();
     CHECK(after - before == 0);
     CHECK(fixture.Count(root) > 0);
+}
+
+TEST_CASE("ParticlePreview: collisions leave no events")
+{
+    for (const bool prewarm : {false, true})
+    {
+        CAPTURE(prewarm);
+        PreviewFixture fixture;
+        const Entity plane = *fixture.scene.CreateEntity(TestGuid(2));
+        plane.Add(Transform{});
+        ParticleSystem system = MakeSystem();
+        system.start_size = MakeConstant(0.2f);
+        system.gravity_modifier = MakeConstant(1.0f);
+        system.rate_over_time = MakeConstant(50.0f);
+        system.prewarm = prewarm;
+        system.collision_enabled = true;
+        system.collision_planes = {{plane.GetGuid()}};
+        system.collision_send_messages = true;
+        const Entity entity = fixture.Add(1, system, {.local_position = {0.0f, 1.0f, 0.0f}});
+        fixture.Select({entity});
+        bool has_bounced = false;
+        for (uint32_t frame = 0; frame < 100; ++frame)
+        {
+            CAPTURE(frame);
+            fixture.Step();
+            CHECK(SDEngine::Scene::GetParticleCollisionEvents(fixture.scene).empty());
+            for (const Particle& particle : fixture.Particles(entity))
+            {
+                // Local の粒なので、部品の高さを足す。
+                CHECK((prewarm || particle.position.y + 1.0f >= 0.0999f));
+                has_bounced = has_bounced || particle.velocity.y > 0.0f;
+            }
+        }
+        CHECK(has_bounced);
+    }
 }

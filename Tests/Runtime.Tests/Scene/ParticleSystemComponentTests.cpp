@@ -198,6 +198,15 @@ namespace
         system.noise_frequency = 0.75f;
         system.noise_octaves = 3;
         system.noise_damping = false;
+        system.collision_enabled = true;
+        system.collision_type = ParticleCollisionType::World;
+        system.collision_planes = {{*SDEngine::Guid::Parse("0123456789abcdef0123456789abcdef")}};
+        system.collision_dampen = {.scalar = 0.25f};
+        system.collision_bounce = {.min_max_state = MinMaxCurveMode::TwoConstants, .scalar = 0.75f, .min_scalar = 0.5f};
+        system.collision_lifetime_loss = {.scalar = 0.125f};
+        system.collision_radius_scale = 0.5f;
+        system.collision_collides_with.bits = 0x105u;
+        system.collision_send_messages = true;
         return system;
     }
 
@@ -292,6 +301,15 @@ TEST_CASE("ParticleSystem: defaults match Unity")
     CHECK(system.noise_frequency == 0.5f);
     CHECK(system.noise_octaves == 1);
     CHECK(system.noise_damping);
+    CHECK_FALSE(system.collision_enabled);
+    CHECK(system.collision_type == ParticleCollisionType::Planes);
+    CHECK(system.collision_planes.empty());
+    CHECK(system.collision_dampen == MinMaxCurve{});
+    CHECK(system.collision_bounce == MinMaxCurve{.scalar = 1.0f});
+    CHECK(system.collision_lifetime_loss == MinMaxCurve{});
+    CHECK(system.collision_radius_scale == 1.0f);
+    CHECK(system.collision_collides_with.bits == 0xFFFFFFFFu);
+    CHECK_FALSE(system.collision_send_messages);
 
     const ParticleBurst burst;
     CHECK(burst.time == 0.0f);
@@ -316,6 +334,8 @@ TEST_CASE("ParticleSystem: defaults match Unity")
     CHECK(static_cast<int32_t>(ParticleShapeType::Edge) == 12);
     CHECK(static_cast<int32_t>(ParticleScalingMode::Local) == 1);
     CHECK(static_cast<int32_t>(ParticleStopAction::Destroy) == 2);
+    CHECK(static_cast<int32_t>(ParticleCollisionType::Planes) == 0);
+    CHECK(static_cast<int32_t>(ParticleCollisionType::World) == 1);
     CHECK(static_cast<int32_t>(ParticleSortMode::YoungestInFront) == 3);
 }
 
@@ -497,6 +517,10 @@ TEST_CASE("ParticleLimits: defaults match the components")
     CHECK(PARTICLE_LIMIT_VELOCITY_DRAG.default_value == system.limit_velocity_drag.scalar);
     CHECK(PARTICLE_NOISE_STRENGTH.default_value == system.noise_strength.scalar);
     CHECK(PARTICLE_NOISE_FREQUENCY.default_value == system.noise_frequency);
+    CHECK(PARTICLE_COLLISION_DAMPEN.default_value == system.collision_dampen.scalar);
+    CHECK(PARTICLE_COLLISION_BOUNCE.default_value == system.collision_bounce.scalar);
+    CHECK(PARTICLE_COLLISION_LIFETIME_LOSS.default_value == system.collision_lifetime_loss.scalar);
+    CHECK(PARTICLE_COLLISION_RADIUS_SCALE.default_value == system.collision_radius_scale);
     CHECK(PARTICLE_MIN_SIZE.default_value == renderer.min_particle_size);
     CHECK(PARTICLE_MAX_SIZE.default_value == renderer.max_particle_size);
 }
@@ -510,11 +534,20 @@ TEST_CASE("ParticleSystem: fields are registered with their options")
     CHECK(system.class_id == 198);
     CHECK(renderer.class_id == 199);
     // 項目は、構造体の宣言の順に全部ある。
-    CHECK(system.fields.size() == 67);
+    CHECK(system.fields.size() == 76);
     CHECK(system.fields.front().name == "enabled");
-    CHECK(system.fields.back().name == "noiseDamping");
+    CHECK(system.fields.back().name == "collisionSendMessages");
     CHECK(renderer.fields.size() == 5);
 
+    CHECK(Field(system, "collisionRadiusScale").meta.min == 0.0001f);
+    for (const auto& [name, type] : {std::pair{"collisionPlanes", "Planes"}, {"collisionCollidesWith", "World"}})
+    {
+        const FieldInfo& field = Field(system, name);
+        REQUIRE(field.visible_if.has_value());
+        CHECK(field.visible_if->op == FieldCondition::Operator::Equal);
+        CHECK(field.visible_if->field == "collisionType");
+        CHECK(field.visible_if->GetValue() == type);
+    }
     CHECK(Field(system, "duration").meta.min == 0.05f);
     CHECK(Field(system, "simulationSpeed").meta.min == 0.0f);
     CHECK(Field(system, "maxParticles").meta.min == 0.0f);

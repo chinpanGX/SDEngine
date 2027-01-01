@@ -1,5 +1,5 @@
 {
-  "schemaHash": "120de2d25fb5a087",
+  "schemaHash": "9c5281cd237c907f",
   "builtinAssets": {
     "assets": [
       {
@@ -2592,6 +2592,127 @@
           "ftype": "bool",
           "meta": {},
           "name": "noiseDamping"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "collisionEnabled"
+        },
+        {
+          "default": "Planes",
+          "enum": "ParticleCollisionType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "collisionType"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": null,
+            "ftype": "ref",
+            "meta": {},
+            "name": "",
+            "ref": {
+              "kind": "entity"
+            }
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "collisionPlanes",
+          "visibleIf": {
+            "field": "collisionType",
+            "op": "==",
+            "value": "Planes"
+          }
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "collisionDampen",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 1.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "collisionBounce",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "collisionLifetimeLoss",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 9.99999975e-05
+          },
+          "name": "collisionRadiusScale"
+        },
+        {
+          "default": 4294967295,
+          "ftype": "layerMask",
+          "meta": {},
+          "name": "collisionCollidesWith",
+          "visibleIf": {
+            "field": "collisionType",
+            "op": "==",
+            "value": "World"
+          }
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "collisionSendMessages"
         }
       ],
       "formerNames": [],
@@ -4885,6 +5006,19 @@
         {
           "name": "BT2390",
           "value": 2
+        }
+      ]
+    },
+    {
+      "name": "ParticleCollisionType",
+      "values": [
+        {
+          "name": "Planes",
+          "value": 0
+        },
+        {
+          "name": "World",
+          "value": 1
         }
       ]
     },

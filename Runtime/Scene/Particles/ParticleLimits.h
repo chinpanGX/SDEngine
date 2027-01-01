@@ -52,6 +52,10 @@ namespace SDEngine::Scene
     inline constexpr ParticleLimit PARTICLE_LIMIT_VELOCITY_DRAG{.default_value = 0.0f, .min = 0.0f};
     inline constexpr ParticleLimit PARTICLE_NOISE_STRENGTH{.default_value = 1.0f};
     inline constexpr ParticleLimit PARTICLE_NOISE_FREQUENCY{.default_value = 0.5f, .min = 0.0001f};
+    inline constexpr ParticleLimit PARTICLE_COLLISION_DAMPEN{.default_value = 0.0f, .min = 0.0f, .max = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_COLLISION_BOUNCE{.default_value = 1.0f, .min = 0.0f, .max = 2.0f};
+    inline constexpr ParticleLimit PARTICLE_COLLISION_LIFETIME_LOSS{.default_value = 0.0f, .min = 0.0f, .max = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_COLLISION_RADIUS_SCALE{.default_value = 1.0f, .min = 0.0001f};
     inline constexpr ParticleLimit PARTICLE_MIN_SIZE{.default_value = 0.0f};
     inline constexpr ParticleLimit PARTICLE_MAX_SIZE{.default_value = 0.5f};
 

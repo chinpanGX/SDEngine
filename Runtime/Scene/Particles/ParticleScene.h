@@ -9,6 +9,8 @@
 #include "Core/Guid.h"
 #include "Core/Math.h"
 #include "Scene/Entity.h"
+#include "Scene/Particles/ParticleCollision.h"
+#include "Scene/Particles/ParticleCollisionEvents.h"
 #include "Scene/Particles/ParticleSimulation.h"
 
 namespace SDEngine::Scene
@@ -30,6 +32,8 @@ namespace SDEngine::Scene
         Disabled,
         // Velocity over Lifetime の X、Y、Z の決め方が違う。
         MixedVelocityModes,
+        // 1 フレームの当たりの知らせが、上限を超えた。
+        TooManyCollisionEvents,
     };
 
     // 部品 1 つの、粒と再生の状態。
@@ -75,6 +79,15 @@ namespace SDEngine::Scene
         void ForgetWarnings(Entity entity);
         // 子孫を回る作業用の配列。毎フレーム確保しないように、容量を使い回す。
         [[nodiscard]] std::vector<Guid>& GetWalkStack() noexcept;
+        // 当たる面を集める作業用の配列。容量を使い回す。
+        [[nodiscard]] std::vector<ParticlePlane>& GetPlanes() noexcept;
+
+        // 前の更新の知らせを捨て、更新の外でたまった知らせを読めるようにする。
+        void BeginUpdate() noexcept;
+        void EndUpdate() noexcept;
+        // 上限に届いていれば、捨てて偽を返す。
+        [[nodiscard]] bool AddCollisionEvent(const ParticleCollisionEvent& event);
+        [[nodiscard]] std::span<const ParticleCollisionEvent> GetCollisionEvents() const noexcept;
 
       private:
         struct Warning
@@ -93,5 +106,11 @@ namespace SDEngine::Scene
         size_t next_index = 0;
         std::vector<Warning> warnings;
         std::vector<Guid> walk_stack;
+        std::vector<ParticlePlane> planes;
+        // 読む側に返す知らせ。
+        std::vector<ParticleCollisionEvent> collision_events;
+        // 更新の外で始めた Prewarm の知らせ。返す並びに足すと、次の更新の初めに消えるので、分けて持つ。
+        std::vector<ParticleCollisionEvent> pending_collision_events;
+        bool is_updating = false;
     };
 }

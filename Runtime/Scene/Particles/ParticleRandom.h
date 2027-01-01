@@ -35,6 +35,9 @@ namespace SDEngine::Scene
         LimitVelocitySpeed = 23,
         LimitVelocityDrag = 24,
         NoiseStrength = 25,
+        CollisionDampen = 26,
+        CollisionBounce = 27,
+        CollisionLifetimeLoss = 28,
     };
 
     // 部品の種と通し番号から、粒の種を作る。

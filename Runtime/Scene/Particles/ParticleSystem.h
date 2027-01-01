@@ -44,6 +44,12 @@ namespace SDEngine::Scene
         Edge = 12,
     };
 
+    enum class ParticleCollisionType : int32_t
+    {
+        Planes,
+        World,
+    };
+
     // 決めた時刻に、まとめて粒を出す。
     struct ParticleBurst
     {
@@ -115,7 +121,7 @@ namespace SDEngine::Scene
         // 絵を分ける数。使うときに 1〜511 に収める。
         int32_t texture_sheet_tiles_x = 1;
         int32_t texture_sheet_tiles_y = 1;
-        // 全部のコマに対する割合。1 にすると最初のコマへ戻るので、倍率は 1 より少し小さい。
+        // 全部のコマに対する割合。使うときに 0〜0.9999 に収める。1 のままだと、最初のコマへ戻るため。
         MinMaxCurve texture_sheet_frame_over_time{
             .min_max_state = MinMaxCurveMode::Curve,
             .scalar = 0.9999f,
@@ -160,5 +166,21 @@ namespace SDEngine::Scene
         int32_t noise_octaves = 1;
         // オンなら、速さは Frequency によらない。オフなら、速さに Frequency を掛ける。
         bool noise_damping = true;
+
+        bool collision_enabled = false;
+        ParticleCollisionType collision_type = ParticleCollisionType::Planes;
+        // 面のエンティティ。位置を通り、+Y を表とする。見つからないものは飛ばす。
+        std::vector<EntityRef> collision_planes;
+        // 当たったときに、全体の速さから減らす割合。
+        MinMaxCurve collision_dampen;
+        // 面に垂直な速さに掛ける。
+        MinMaxCurve collision_bounce{.scalar = 1.0f};
+        // 当たったときに減らす、元の寿命に対する割合。
+        MinMaxCurve collision_lifetime_loss;
+        // 当たりの半径に掛ける倍率。1 なら、粒の大きさの半分。
+        float collision_radius_scale = 1.0f;
+        LayerMask collision_collides_with;
+        // GetParticleCollisionEvents で読める知らせをためる。
+        bool collision_send_messages = false;
     };
 }

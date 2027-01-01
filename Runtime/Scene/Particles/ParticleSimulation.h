@@ -9,6 +9,11 @@
 
 namespace SDEngine::Scene
 {
+    struct ParticleCollider;
+
+    // 絶対値がこれより小さい拡大では割らない。
+    inline constexpr float MIN_POSITION_SCALE = 0.000001f;
+
     struct Particle
     {
         Vector3 position;
@@ -22,6 +27,8 @@ namespace SDEngine::Scene
         // over lifetime の割合を、項目ごとに引くための種。
         // 自分で作った粒では、粒ごとに違う値を入れる。同じ値だと、寿命での乱数がそろう。
         uint32_t seed = 0;
+        // 直前の刻みで、位置を変えるときだけ足した速度。次の刻みで書き直す。
+        Vector3 added_velocity;
     };
 
     // 1 回の更新に渡す値。行列は、Local なら単位の行列、World ならエンティティの位置と回転だけの行列。
@@ -43,6 +50,8 @@ namespace SDEngine::Scene
         // 部品の空間の値と、世界の空間の値を、粒の空間に移す。部品の拡大を掛け、向きを合わせる。平行移動は 0。
         Matrix4x4 local_value_to_particle;
         Matrix4x4 world_value_to_particle;
+        // 当たらない部品では空。
+        const ParticleCollider* collider = nullptr;
     };
 
     // 位置と回転だけの行列の間を取る。ratio が 0 なら previous、1 なら current。
@@ -65,8 +74,8 @@ namespace SDEngine::Scene
         void ResumeEmitting();
         void Clear();
         // 粒を、渡したものに全部置き換える。並びは渡した順。Max Particles を超えても全部入る。
-        // age が負なら 0 にする。age が lifetime 以上の粒は入れない。ただし、lifetime が 0 の粒は age を 0 にして入れる。
-        // 有限でない値の粒も入る。values は、この配列を指さないこと。
+        // age が負なら 0 にする。age が lifetime 以上の粒は入れない。ただし、lifetime が 0 の粒は age を 0
+        // にして入れる。 有限でない値の粒も入る。values は、この配列を指さないこと。
         void SetParticles(std::span<const Particle> values);
         [[nodiscard]] bool IsEmitting() const noexcept;
         // 古い順。

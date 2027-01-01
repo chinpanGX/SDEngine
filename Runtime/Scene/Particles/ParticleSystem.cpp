@@ -11,6 +11,7 @@ namespace SDEngine::Scene
     SDENGINE_ENUM(ParticleScalingMode, Hierarchy, Local, Shape)
     SDENGINE_ENUM(ParticleStopAction, None, Disable, Destroy)
     SDENGINE_ENUM(ParticleShapeType, Sphere, Hemisphere, Cone, Box, Circle, Edge)
+    SDENGINE_ENUM(ParticleCollisionType, Planes, World)
 
     SDENGINE_STRUCT(ParticleBurst, SDENGINE_FIELD(time, .min = 0.0f), SDENGINE_FIELD(count),
                     SDENGINE_FIELD(cycles, .min = 0.0f), SDENGINE_FIELD(interval, .min = 0.01f),
@@ -49,5 +50,11 @@ namespace SDEngine::Scene
         SDENGINE_FIELD(limit_velocity_dampen, .range = FieldRange{0.0f, 1.0f}), SDENGINE_FIELD(limit_velocity_drag),
         SDENGINE_FIELD(limit_velocity_multiply_drag_by_size), SDENGINE_FIELD(limit_velocity_multiply_drag_by_velocity),
         SDENGINE_FIELD(noise_enabled), SDENGINE_FIELD(noise_strength), SDENGINE_FIELD(noise_frequency, .min = 0.0001f),
-        SDENGINE_FIELD(noise_octaves, .range = FieldRange{1.0f, 4.0f}), SDENGINE_FIELD(noise_damping))
+        SDENGINE_FIELD(noise_octaves, .range = FieldRange{1.0f, 4.0f}), SDENGINE_FIELD(noise_damping),
+        SDENGINE_FIELD(collision_enabled), SDENGINE_FIELD(collision_type),
+        SDENGINE_FIELD(collision_planes, .visible_if = FieldCondition::Equals("collisionType", "Planes")),
+        SDENGINE_FIELD(collision_dampen), SDENGINE_FIELD(collision_bounce), SDENGINE_FIELD(collision_lifetime_loss),
+        SDENGINE_FIELD(collision_radius_scale, .min = 0.0001f),
+        SDENGINE_FIELD(collision_collides_with, .visible_if = FieldCondition::Equals("collisionType", "World")),
+        SDENGINE_FIELD(collision_send_messages))
 }

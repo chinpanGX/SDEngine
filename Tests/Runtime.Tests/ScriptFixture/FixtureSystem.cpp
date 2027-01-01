@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -15,6 +16,7 @@
 #include "Scene/Audio/AudioSource.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/JsonUtility.h"
+#include "Scene/Particles/ParticleCollisionEvents.h"
 #include "Scene/Particles/ParticleControl.h"
 #include "Scene/Particles/ParticleSimulation.h"
 #include "Scene/Particles/ParticleSystem.h"
@@ -85,6 +87,18 @@ namespace ScriptFixture
                         particles[i].start_color = color;
                     }
                     control.SetParticles(std::span(particles).first(count));
+                }
+                // スクリプトの DLL から粒の当たりの知らせを読めることを、テストが確かめるため。
+                if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureParticleCollisions")
+                {
+                    const auto count =
+                        std::ranges::count(SDEngine::Scene::GetParticleCollisionEvents(context.scene), entity.GetGuid(),
+                                           &SDEngine::Scene::ParticleCollisionEvent::particle_system);
+                    if (count > 0)
+                    {
+                        entity.Get<SDEngine::Scene::EntityInfo>().name =
+                            "FixtureParticleCollisions:" + std::to_string(count);
+                    }
                 }
                 // スクリプトの DLL から物理の体の関数を呼べることを、テストが確かめるため。
                 if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureAddForce")

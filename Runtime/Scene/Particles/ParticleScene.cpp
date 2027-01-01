@@ -95,4 +95,38 @@ namespace SDEngine::Scene
     {
         return this->walk_stack;
     }
+
+    std::vector<ParticlePlane>& ParticleScene::GetPlanes() noexcept
+    {
+        return this->planes;
+    }
+
+    void ParticleScene::BeginUpdate() noexcept
+    {
+        this->collision_events.clear();
+        std::swap(this->collision_events, this->pending_collision_events);
+        this->is_updating = true;
+    }
+
+    void ParticleScene::EndUpdate() noexcept
+    {
+        this->is_updating = false;
+    }
+
+    bool ParticleScene::AddCollisionEvent(const ParticleCollisionEvent& event)
+    {
+        std::vector<ParticleCollisionEvent>& events =
+            this->is_updating ? this->collision_events : this->pending_collision_events;
+        if (events.size() >= MAX_PARTICLE_COLLISION_EVENTS)
+        {
+            return false;
+        }
+        events.push_back(event);
+        return true;
+    }
+
+    std::span<const ParticleCollisionEvent> ParticleScene::GetCollisionEvents() const noexcept
+    {
+        return this->collision_events;
+    }
 }

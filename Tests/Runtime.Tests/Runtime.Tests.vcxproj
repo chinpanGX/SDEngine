@@ -626,6 +626,8 @@
     <ClCompile Include="Scene\ParticleSimulationTests.cpp" />
     <ClCompile Include="Scene\ParticleForcesTests.cpp" />
     <ClCompile Include="Scene\ParticleNoiseTests.cpp" />
+    <ClCompile Include="Scene\ParticleCollisionTests.cpp" />
+    <ClCompile Include="Scene\ParticleWorldCollisionTests.cpp" />
     <ClCompile Include="Scene\ParticleShapeTests.cpp" />
     <ClCompile Include="Scene\ParticlePreviewTests.cpp" />
     <ClCompile Include="Scene\ParticleSystemSystemTests.cpp" />
@@ -749,6 +751,7 @@
     <ClInclude Include="Scene\AudioTestHelpers.h" />
     <ClInclude Include="Scene\ParticleTestHelpers.h" />
     <ClInclude Include="Scene\ParticleSceneTestHelpers.h" />
+    <ClInclude Include="Scene\ParticleCollisionTestHelpers.h" />
     <ClInclude Include="Common\GpuTestContext.h" />
     <ClInclude Include="Common\SurfaceCacheMeasurements.h" />
     <ClInclude Include="Common\Tolerances.h" />

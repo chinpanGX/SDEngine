@@ -3,6 +3,7 @@
 
 #include "Core/MinMaxCurve.h"
 #include "Core/SrgbConversion.h"
+#include "Scene/Particles/ParticleCollision.h"
 #include "Scene/Particles/ParticleEvaluate.h"
 #include "Scene/Particles/ParticleForces.h"
 #include "Scene/Particles/ParticleLimits.h"
@@ -27,6 +28,7 @@ namespace SDEngine::Scene
             particle.velocity.y += step.gravity.y * fall;
             particle.velocity.z += step.gravity.z * fall;
             Vector3 total = particle.velocity;
+            particle.added_velocity = {};
             if (system.velocity_over_lifetime_enabled || system.force_over_lifetime_enabled ||
                 system.limit_velocity_over_lifetime_enabled || system.noise_enabled)
             {
@@ -40,10 +42,18 @@ namespace SDEngine::Scene
                                                particle.velocity.y + force.y * seconds + added.y,
                                                particle.velocity.z + force.z * seconds + added.z});
                 particle.velocity = {total.x - added.x, total.y - added.y, total.z - added.z};
+                particle.added_velocity = added;
             }
-            particle.position.x += total.x * seconds;
-            particle.position.y += total.y * seconds;
-            particle.position.z += total.z * seconds;
+            if (step.collider != nullptr)
+            {
+                MoveWithCollision(system, *step.collider, total, seconds, particle);
+            }
+            else
+            {
+                particle.position.x += total.x * seconds;
+                particle.position.y += total.y * seconds;
+                particle.position.z += total.z * seconds;
+            }
             if (system.rotation_over_lifetime_enabled)
             {
                 particle.rotation +=
