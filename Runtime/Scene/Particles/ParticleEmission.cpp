@@ -15,6 +15,19 @@ namespace SDEngine::Scene
             constexpr float MAX_COUNT = 4294967040.0f;
             return static_cast<uint32_t>(std::clamp(value, 0.0f, MAX_COUNT));
         }
+
+        // 確率で外れると 0。
+        [[nodiscard]] uint32_t GetBurstCount(const ParticleBurst& burst, uint32_t seed, float progress)
+        {
+            const float probability = LimitParticleValue(burst.probability, PARTICLE_BURST_PROBABILITY);
+            if (GetParticleRatio(seed, ParticleRandomItem::BurstProbability) >= probability)
+            {
+                return 0;
+            }
+            const float value =
+                EvaluateMinMaxCurve(burst.count, progress, GetParticleRatio(seed, ParticleRandomItem::BurstCount));
+            return ToCount(std::round(LimitParticleValue(value, PARTICLE_BURST_COUNT)));
+        }
     }
 
     void ParticleEmission::Start(const ParticleSystem& system, uint32_t seed)
@@ -25,6 +38,43 @@ namespace SDEngine::Scene
         this->start_delay =
             LimitParticleValue(EvaluateMinMaxCurve(system.start_delay, 0.0f, ratio), PARTICLE_START_DELAY);
         this->Restart();
+    }
+
+    void ParticleEmission::StartForParticle(const ParticleSystem& system, uint32_t seed, float parent_age)
+    {
+        this->Start(system, seed);
+        this->is_for_particle = true;
+        if (!(parent_age > 0.0f))
+        {
+            return;
+        }
+        const float elapsed = parent_age - this->start_delay;
+        if (elapsed < 0.0f)
+        {
+            this->remaining_delay = -elapsed;
+            return;
+        }
+        this->remaining_delay = 0.0f;
+        this->time = elapsed;
+        this->is_cycle_start = false;
+        // 今の Rate で、時刻 0 から出していたときの端数にする。割合は、次の Advance と同じ番号で引く。
+        const float progress =
+            system.looping ? 0.0f : std::min(elapsed / LimitParticleValue(system.duration, PARTICLE_DURATION), 1.0f);
+        this->rate = LimitParticleValue(
+            EvaluateMinMaxCurve(system.rate_over_time, progress,
+                                GetParticleRatio(MakeParticleSeed(seed, 0), ParticleRandomItem::RateOverTime)),
+            PARTICLE_RATE_OVER_TIME);
+        this->Rebase(elapsed, elapsed);
+    }
+
+    bool ParticleEmission::IsForParticle() const noexcept
+    {
+        return this->is_for_particle;
+    }
+
+    uint32_t ParticleEmission::GetFirstBurstCount(const ParticleSystem& system, uint32_t seed, float progress)
+    {
+        return system.bursts.empty() ? 0 : GetBurstCount(system.bursts.front(), seed, progress);
     }
 
     void ParticleEmission::Restart()
@@ -66,11 +116,15 @@ namespace SDEngine::Scene
         {
             return;
         }
-        const float duration = LimitParticleValue(system.duration, PARTICLE_DURATION);
+        const float cycle_seconds = LimitParticleValue(system.duration, PARTICLE_DURATION);
+        // 無限大なら、周が終わらず、曲線を引く進みが 0 になる。
+        const float duration =
+            this->is_for_particle && system.looping ? std::numeric_limits<float>::infinity() : cycle_seconds;
         const uint32_t rate_seed = MakeParticleSeed(this->system_seed, this->rate_index++);
         Update update{.system = system,
                       .sink = sink,
                       .duration = duration,
+                      .burst_duration = cycle_seconds,
                       .rate_ratio = GetParticleRatio(rate_seed, ParticleRandomItem::RateOverTime),
                       .distance_ratio = GetParticleRatio(rate_seed, ParticleRandomItem::RateOverDistance),
                       .delta_seconds = delta_seconds,
@@ -166,7 +220,7 @@ namespace SDEngine::Scene
     {
         this->EmitRate(update, segment);
         this->EmitDistance(update, segment);
-        if (update.system.emission_enabled)
+        if (update.system.emission_enabled || this->is_for_particle)
         {
             for (const ParticleBurst& burst : update.system.bursts)
             {
@@ -179,7 +233,7 @@ namespace SDEngine::Scene
     void ParticleEmission::EmitRate(Update& update, const Segment& segment)
     {
         float new_rate = 0.0f;
-        if (update.system.emission_enabled)
+        if (update.system.emission_enabled || this->is_for_particle)
         {
             // 真ん中で引くと、直線の曲線では、出した量が積分と一致する。
             const float middle = segment.begin + (segment.end - segment.begin) * 0.5f;
@@ -215,7 +269,7 @@ namespace SDEngine::Scene
                                     ? std::clamp(1.0f - segment.seconds_after / update.delta_seconds, begin_ratio, 1.0f)
                                     : 1.0f;
         update.segment_ratio = end_ratio;
-        if (!update.system.emission_enabled)
+        if (!update.system.emission_enabled && !this->is_for_particle)
         {
             return;
         }
@@ -249,9 +303,12 @@ namespace SDEngine::Scene
 
     void ParticleEmission::EmitBurst(Update& update, const Segment& segment, const ParticleBurst& burst)
     {
+        if (segment.begin > update.burst_duration)
+        {
+            return;
+        }
         const float first_time = LimitParticleValue(burst.time, PARTICLE_BURST_TIME);
         const float interval = LimitParticleValue(burst.interval, PARTICLE_BURST_INTERVAL);
-        const float probability = LimitParticleValue(burst.probability, PARTICLE_BURST_PROBABILITY);
         const int32_t cycles = LimitParticleCount(burst.cycles);
 
         // 過ぎた番号は飛ばす。丸めの誤差で飛ばしすぎないように、1 つ前から見る。
@@ -260,7 +317,8 @@ namespace SDEngine::Scene
         {
             const float burst_time = first_time + interval * static_cast<float>(number);
             // くり返しは、周の終わりでは出さない。次の周の 0 秒と重なるため。
-            if (burst_time > segment.end || (number > 0 && burst_time >= update.duration))
+            if (burst_time > std::min(segment.end, update.burst_duration) ||
+                (number > 0 && burst_time >= update.burst_duration))
             {
                 return;
             }
@@ -269,14 +327,8 @@ namespace SDEngine::Scene
                 continue;
             }
             const uint32_t seed = MakeParticleSeed(this->system_seed, this->burst_index++);
-            if (GetParticleRatio(seed, ParticleRandomItem::BurstProbability) >= probability)
-            {
-                continue;
-            }
             const ParticleSpawn spawn = MakeSpawn(update, segment, burst_time);
-            const float value = EvaluateMinMaxCurve(burst.count, spawn.cycle_progress,
-                                                    GetParticleRatio(seed, ParticleRandomItem::BurstCount));
-            const uint32_t count = ToCount(std::round(LimitParticleValue(value, PARTICLE_BURST_COUNT)));
+            const uint32_t count = GetBurstCount(burst, seed, spawn.cycle_progress);
             for (uint32_t i = 0; i < count && update.is_accepting; ++i)
             {
                 update.is_accepting = update.sink(spawn);

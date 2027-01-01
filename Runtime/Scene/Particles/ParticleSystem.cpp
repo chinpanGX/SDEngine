@@ -12,10 +12,16 @@ namespace SDEngine::Scene
     SDENGINE_ENUM(ParticleStopAction, None, Disable, Destroy)
     SDENGINE_ENUM(ParticleShapeType, Sphere, Hemisphere, Cone, Box, Circle, Edge)
     SDENGINE_ENUM(ParticleCollisionType, Planes, World)
+    SDENGINE_ENUM(ParticleSubEmitterType, Birth, Collision, Death)
 
     SDENGINE_STRUCT(ParticleBurst, SDENGINE_FIELD(time, .min = 0.0f), SDENGINE_FIELD(count),
                     SDENGINE_FIELD(cycles, .min = 0.0f), SDENGINE_FIELD(interval, .min = 0.01f),
                     SDENGINE_FIELD(probability, .range = FieldRange{0.0f, 1.0f}))
+
+    SDENGINE_STRUCT(ParticleSubEmitter, SDENGINE_FIELD(system, .required_components = {"ParticleSystem"}),
+                    SDENGINE_FIELD(type), SDENGINE_FIELD(inherit_color), SDENGINE_FIELD(inherit_size),
+                    SDENGINE_FIELD(inherit_rotation), SDENGINE_FIELD(inherit_lifetime),
+                    SDENGINE_FIELD(emit_probability, .range = FieldRange{0.0f, 1.0f}))
 
     // min と range は、Inspector で入力した値だけを止める。MinMaxCurve の項目には効かないので、付けない。
     SDENGINE_COMPONENT(
@@ -56,5 +62,5 @@ namespace SDEngine::Scene
         SDENGINE_FIELD(collision_dampen), SDENGINE_FIELD(collision_bounce), SDENGINE_FIELD(collision_lifetime_loss),
         SDENGINE_FIELD(collision_radius_scale, .min = 0.0001f),
         SDENGINE_FIELD(collision_collides_with, .visible_if = FieldCondition::Equals("collisionType", "World")),
-        SDENGINE_FIELD(collision_send_messages))
+        SDENGINE_FIELD(collision_send_messages), SDENGINE_FIELD(sub_emitters_enabled), SDENGINE_FIELD(sub_emitters))
 }

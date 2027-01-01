@@ -105,6 +105,10 @@ ParticleSystem:
   m_CollisionRadiusScale: 0.5
   m_CollisionCollidesWith: 261
   m_CollisionSendMessages: 1
+  m_SubEmittersEnabled: 1
+  m_SubEmitters:
+  - {system: {fileID: 81985529216486895}, type: 2, inheritColor: 1, inheritSize: 0, inheritRotation: 1, inheritLifetime: 0, emitProbability: 0.25}
+  - {system: {fileID: 0}, type: 1, inheritColor: 0, inheritSize: 1, inheritRotation: 0, inheritLifetime: 1, emitProbability: 1}
 --- !u!199 &-5653805727154456683
 ParticleSystemRenderer:
   serializedVersion: 1

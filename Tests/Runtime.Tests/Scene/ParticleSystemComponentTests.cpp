@@ -207,6 +207,15 @@ namespace
         system.collision_radius_scale = 0.5f;
         system.collision_collides_with.bits = 0x105u;
         system.collision_send_messages = true;
+        system.sub_emitters_enabled = true;
+        system.sub_emitters = {
+            {.system = {*SDEngine::Guid::Parse("0123456789abcdef0123456789abcdef")},
+             .type = ParticleSubEmitterType::Death,
+             .inherit_color = true,
+             .inherit_rotation = true,
+             .emit_probability = 0.25f},
+            {.type = ParticleSubEmitterType::Collision, .inherit_size = true, .inherit_lifetime = true},
+        };
         return system;
     }
 
@@ -534,9 +543,9 @@ TEST_CASE("ParticleSystem: fields are registered with their options")
     CHECK(system.class_id == 198);
     CHECK(renderer.class_id == 199);
     // 項目は、構造体の宣言の順に全部ある。
-    CHECK(system.fields.size() == 76);
+    CHECK(system.fields.size() == 78);
     CHECK(system.fields.front().name == "enabled");
-    CHECK(system.fields.back().name == "collisionSendMessages");
+    CHECK(system.fields.back().name == "subEmitters");
     CHECK(renderer.fields.size() == 5);
 
     CHECK(Field(system, "collisionRadiusScale").meta.min == 0.0001f);

@@ -20,6 +20,8 @@ namespace SDEngine::Scene
         ParticleScene& particles = scene.GetOrCreateParticleScene();
         particles.RemoveMissing(scene);
         particles.BeginUpdate();
+        particles.ClearSubSpawns();
+        BuildSubEmitterLinks(scene);
         const Vector3 gravity =
             context.physics_settings != nullptr ? context.physics_settings->gravity : scene.GetGravity();
 
@@ -36,6 +38,22 @@ namespace SDEngine::Scene
             {
                 AdvanceParticleInstance(scene, entity, *instance, gravity, context.time, true);
             }
+        });
+        WarnSubEmitterCycles(scene);
+        // 全部の部品を進めてから出す。親と子のどちらを先に進めても、同じ結果にするため。
+        ApplySubSpawns(scene, gravity, context.time, true);
+        FinishSubEmitters(scene);
+
+        scene.ForEach<ParticleSystem>([&](Entity entity) {
+            ParticleInstance* const instance = particles.Find(static_cast<entt::entity>(entity.GetPickId() - 1u));
+            if (instance == nullptr)
+            {
+                return;
+            }
+            if (instance->is_registered)
+            {
+                instance->is_stop_action_pending = false;
+            }
             // 印が真になるのは再生を始めたときだけなので、1 回の再生で 1 度だけ行う。
             if (instance->play_state != ParticlePlayState::Paused && instance->is_stop_action_pending &&
                 !instance->simulation.IsEmitting() && instance->simulation.GetParticles().empty())
@@ -49,6 +67,7 @@ namespace SDEngine::Scene
                 }
             }
         });
+        particles.GetSubEmitterLinks().Clear();
         particles.EndUpdate();
 
         // 部品を回っているあいだは、部品を足せず、エンティティも消せない。

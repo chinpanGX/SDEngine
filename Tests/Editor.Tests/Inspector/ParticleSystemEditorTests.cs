@@ -49,6 +49,7 @@ public sealed class ParticleSystemEditorTests
             "collisionType", "collisionPlanes", "collisionDampen", "collisionBounce", "collisionLifetimeLoss",
             "collisionRadiusScale", "collisionCollidesWith", "collisionSendMessages",
         ]),
+        ("Sub Emitters", "subEmittersEnabled", ["subEmitters"]),
         ("Texture Sheet Animation", "textureSheetAnimationEnabled",
         [
             "textureSheetTilesX", "textureSheetTilesY", "textureSheetFrameOverTime", "textureSheetStartFrame", "textureSheetCycles",

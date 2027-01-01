@@ -37,6 +37,7 @@ namespace SDEngine::Scene
                                                         bool sends_collision_messages);
 
     // 種を決め、時刻 0 から始めて、再生中にする。前の粒は消える。
+    // ほかの部品の Sub Emitters に登録された部品は、自分では出さず、停止にする。
     // sends_collision_messages が偽なら、Send Collision Messages がオンでも知らせをためない。
     void StartParticleInstance(Scene& scene, Entity entity, ParticleInstance& instance, const Vector3& gravity,
                                bool sends_collision_messages);
@@ -45,6 +46,27 @@ namespace SDEngine::Scene
     // sends_collision_messages は、StartParticleInstance と同じ。
     void AdvanceParticleInstance(Scene& scene, Entity entity, ParticleInstance& instance, const Vector3& gravity,
                                  const FrameTime& time, bool sends_collision_messages);
+
+    // 停止か一時停止から、再生中にする。止まっているあいだに動いた道に、粒を並べない。
+    void EnterPlaying(ParticleInstance& instance);
+
+    // 登録された部品の一時停止を解く。粒があれば再生中、無ければ停止にする。
+    void ResumeRegisteredInstance(ParticleInstance& instance);
+
+    // シーンの全部の部品で、Sub Emitters の登録の表を作る。
+    void BuildSubEmitterLinks(Scene& scene);
+
+    // 登録が変わったときの切り替え。starts は、登録が無くなったときに自分で出し始めるか。
+    void UpdateRegistration(Scene& scene, Entity entity, ParticleInstance& instance, bool starts);
+
+    // 輪になっている行を持つ部品ごとに、警告を 1 回出す。全部の部品を用意したあとに呼ぶ。
+    void WarnSubEmitterCycles(Scene& scene);
+
+    // 要求を先頭から順に出す。出した粒が作った要求も、同じ呼び出しの中で出す。
+    void ApplySubSpawns(Scene& scene, const Vector3& gravity, const FrameTime& time, bool sends_collision_messages);
+
+    // 登録された部品で、再生中で粒が 0 のものを、停止にする。
+    void FinishSubEmitters(Scene& scene);
 
     // 行を作り、有効になったか無効になったかを見て、Play On Awake を始める。無効なら nullptr。
     // Particle System を持つ、生きているエンティティだけを渡す。返す値は、次に行を足すか消すまで使える。

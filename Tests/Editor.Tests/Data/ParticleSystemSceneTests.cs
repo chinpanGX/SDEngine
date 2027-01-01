@@ -55,7 +55,7 @@ public class ParticleSystemSceneTests
 
         foreach (var name in new[] { "prewarm", "colorOverLifetimeEnabled", "sizeOverLifetimeEnabled", "rotationOverLifetimeEnabled", "textureSheetAnimationEnabled",
             "velocityOverLifetimeEnabled", "forceOverLifetimeEnabled", "forceOverLifetimeRandomized", "limitVelocityOverLifetimeEnabled", "noiseEnabled",
-            "collisionEnabled", "collisionSendMessages" })
+            "collisionEnabled", "collisionSendMessages", "subEmittersEnabled" })
         {
             system.Set(name, true);
         }
@@ -122,6 +122,19 @@ public class ParticleSystemSceneTests
         system.Set("collisionLifetimeLoss", Constant(0.125));
         system.Set("collisionRadiusScale", 0.5);
         system.Set("collisionCollidesWith", 0x105);
+        system.Set("subEmitters", new JsonArray(
+            new JsonObject
+            {
+                ["system"] = new JsonObject { ["entity"] = SampleScenes.RootId.ToString() }, ["type"] = "Death",
+                ["inheritColor"] = true, ["inheritSize"] = false, ["inheritRotation"] = true, ["inheritLifetime"] = false,
+                ["emitProbability"] = 0.25,
+            },
+            new JsonObject
+            {
+                ["system"] = null, ["type"] = "Collision",
+                ["inheritColor"] = false, ["inheritSize"] = true, ["inheritRotation"] = false, ["inheritLifetime"] = true,
+                ["emitProbability"] = 1.0,
+            }));
         return system;
     }
 

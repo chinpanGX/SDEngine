@@ -628,6 +628,7 @@
     <ClCompile Include="Scene\ParticleNoiseTests.cpp" />
     <ClCompile Include="Scene\ParticleCollisionTests.cpp" />
     <ClCompile Include="Scene\ParticleWorldCollisionTests.cpp" />
+    <ClCompile Include="Scene\ParticleSubEmitterTests.cpp" />
     <ClCompile Include="Scene\ParticleShapeTests.cpp" />
     <ClCompile Include="Scene\ParticlePreviewTests.cpp" />
     <ClCompile Include="Scene\ParticleSystemSystemTests.cpp" />

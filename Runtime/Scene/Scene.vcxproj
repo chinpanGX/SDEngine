@@ -285,6 +285,8 @@
     <ClCompile Include="Particles\ParticleShape.cpp" />
     <ClInclude Include="Particles\ParticleSimulation.h" />
     <ClCompile Include="Particles\ParticleSimulation.cpp" />
+    <ClInclude Include="Particles\ParticleSubEmission.h" />
+    <ClCompile Include="Particles\ParticleSubEmission.cpp" />
     <ClInclude Include="Particles\ParticleSystem.h" />
     <ClCompile Include="Particles\ParticleSystem.cpp" />
     <ClInclude Include="Particles\ParticleSystemSystem.h" />

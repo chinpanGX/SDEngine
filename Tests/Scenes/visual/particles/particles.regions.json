@@ -19,5 +19,6 @@
   "shape_hemisphere": {"x": 436, "y": 75, "width": 80, "height": 80},
   "shape_box": {"x": 124, "y": 205, "width": 80, "height": 80},
   "shape_circle": {"x": 280, "y": 205, "width": 80, "height": 80},
-  "shape_edge": {"x": 444, "y": 236, "width": 66, "height": 18}
+  "shape_edge": {"x": 444, "y": 236, "width": 66, "height": 18},
+  "sub_emitters_center": {"x": 290, "y": 150, "width": 60, "height": 60}
 }

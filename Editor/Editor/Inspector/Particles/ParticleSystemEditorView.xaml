@@ -187,6 +187,36 @@
         </local:InspectorRow>
     </DataTemplate>
 
+    <!-- Sub Emitters の 1 行 -->
+    <DataTemplate DataType="{x:Type vm:SubEmitterRowViewModel}">
+        <local:InspectorRow>
+            <Border BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" Margin="8,2,8,2">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="-" Style="{DynamicResource ThemedButton}" Padding="8,1" Margin="0,4,4,0"
+                            VerticalAlignment="Top" Command="{Binding RemoveCommand}" ToolTip="Remove" AutomationProperties.Name="Remove"
+                            AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Remove}" />
+                    <local:InspectorRows ItemsSource="{Binding Fields}" />
+                </DockPanel>
+            </Border>
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:SubEmitterListViewModel}">
+        <local:InspectorRow>
+            <StackPanel Visibility="{Binding IsVisible, Converter={StaticResource ParticleBoolToVisibility}}">
+                <TextBlock Text="{Binding Label}" Margin="8,2,8,2" Foreground="{DynamicResource SubTextColorBrush}"
+                           AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
+                <TextBlock Text="{Binding LockedMessage}" Margin="8,2,8,2" TextWrapping="Wrap" Foreground="{DynamicResource SubTextColorBrush}"
+                           Visibility="{Binding IsLocked, Converter={StaticResource ParticleBoolToVisibility}}"
+                           AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Locked}" />
+                <local:InspectorRows ItemsSource="{Binding SubEmitters}" />
+                <Button Content="+" Style="{DynamicResource ThemedButton}" Padding="8,1" Margin="8,2,8,2" HorizontalAlignment="Right"
+                        Command="{Binding AddCommand}" ToolTip="Add" AutomationProperties.Name="Add"
+                        AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Add}" />
+            </StackPanel>
+        </local:InspectorRow>
+    </DataTemplate>
+
     <!-- エンティティ参照の並び（Collision の Planes）。要素の欄は FieldTemplates の、エンティティ参照の欄 -->
     <DataTemplate DataType="{x:Type vm:EntityListViewModel}">
         <local:InspectorRow>

@@ -71,6 +71,7 @@ namespace SDEngine::Scene
     // 位置を seconds だけ進める。total_velocity は、足す速度も含む速度。
     // 当たると、particle の位置、velocity、age を変える。1 回の呼び出しで当たるのは 1 回。
     // age は増やしたあと、added_velocity は書いたあとに呼ぶ。seconds が 0 以下なら、何もしない。
-    void MoveWithCollision(const ParticleSystem& system, const ParticleCollider& collider,
+    // 当たったら真を返す。
+    bool MoveWithCollision(const ParticleSystem& system, const ParticleCollider& collider,
                            const Vector3& total_velocity, float seconds, Particle& particle);
 }

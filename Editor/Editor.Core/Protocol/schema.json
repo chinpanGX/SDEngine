@@ -1,5 +1,5 @@
 {
-  "schemaHash": "9c5281cd237c907f",
+  "schemaHash": "159e5fa5ffb7be1e",
   "builtinAssets": {
     "assets": [
       {
@@ -2713,6 +2713,33 @@
           "ftype": "bool",
           "meta": {},
           "name": "collisionSendMessages"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "subEmittersEnabled"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "emitProbability": 1.0,
+              "inheritColor": false,
+              "inheritLifetime": false,
+              "inheritRotation": false,
+              "inheritSize": false,
+              "system": null,
+              "type": "Birth"
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "ParticleSubEmitter"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "subEmitters"
         }
       ],
       "formerNames": [],
@@ -5133,6 +5160,23 @@
       ]
     },
     {
+      "name": "ParticleSubEmitterType",
+      "values": [
+        {
+          "name": "Birth",
+          "value": 0
+        },
+        {
+          "name": "Collision",
+          "value": 1
+        },
+        {
+          "name": "Death",
+          "value": 2
+        }
+      ]
+    },
+    {
       "name": "PickMode",
       "values": [
         {
@@ -5675,6 +5719,65 @@
         }
       ],
       "name": "ParticleBurst"
+    },
+    {
+      "fields": [
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "system",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "ParticleSystem"
+            ]
+          }
+        },
+        {
+          "default": "Birth",
+          "enum": "ParticleSubEmitterType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "type"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "inheritColor"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "inheritSize"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "inheritRotation"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "inheritLifetime"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "emitProbability"
+        }
+      ],
+      "name": "ParticleSubEmitter"
     }
   ],
   "volumeOverrides": [

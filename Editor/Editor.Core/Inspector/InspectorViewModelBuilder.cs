@@ -188,6 +188,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     private readonly ComponentEditContext? _context;
     private readonly IFieldEditSink? _sink;
     private readonly AssetReferenceCatalog? _assets;
+    private readonly SceneDocument? _scene;
     private readonly Dictionary<string, FieldViewModel> _fieldsByName = [];
     private readonly Dictionary<string, FieldRowViewModel> _rowsByName = [];
     private readonly Uri? _helpUrl;
@@ -198,12 +199,14 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     /// <param name="allowCustomEditor">偽のとき、手書きの Inspector を探さない（手書きの Inspector が、中で型情報からの自動表示を使うとき）。</param>
     /// <param name="sink">編集を、シーンのコンポーネントでなく別の入れ物（Volume Profile）に書くとき。無ければシーンに書く。</param>
     /// <param name="assets">文脈が無い（別の入れ物に書く）ときの、アセット参照の欄の窓口。文脈があればその <c>Assets</c> を使う。</param>
+    /// <param name="scene">文脈が無い（構造体の中の欄を作る）ときの、エンティティの参照の欄が使うシーン。文脈があればその <c>Scene</c> を使う。</param>
     internal ComponentInspectorViewModel(
         ComponentSchema schema, ComponentData data, ComponentEditContext? context = null, SchemaDocument? document = null,
-        bool allowCustomEditor = true, IFieldEditSink? sink = null, AssetReferenceCatalog? assets = null)
+        bool allowCustomEditor = true, IFieldEditSink? sink = null, AssetReferenceCatalog? assets = null, SceneDocument? scene = null)
     {
         _sink = sink;
         _assets = assets;
+        _scene = scene;
         Document = document;
         _schema = schema;
         _data = data;
@@ -368,7 +371,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     internal Action<string, int>? OpenVrmMaterial => _context?.OpenVrmMaterial;
 
     /// <summary>エンティティ参照の欄が、参照先の名前と選択リストを引くシーン。履歴につないでいないときは null。</summary>
-    internal SceneDocument? Scene => _context?.Scene;
+    internal SceneDocument? Scene => _context?.Scene ?? _scene;
 
     /// <summary>
     /// 行からの確定。履歴につないであれば、<see cref="SetFieldsCommand"/> 1 つ（Undo 1 回）として実行し、つないでなければ値だけを書き換える。

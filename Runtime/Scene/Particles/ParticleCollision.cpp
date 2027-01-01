@@ -263,12 +263,12 @@ namespace SDEngine::Scene
         return MoveAlong({}, reflected, 1.0f - dampen);
     }
 
-    void MoveWithCollision(const ParticleSystem& system, const ParticleCollider& collider,
+    bool MoveWithCollision(const ParticleSystem& system, const ParticleCollider& collider,
                            const Vector3& total_velocity, float seconds, Particle& particle)
     {
         if (seconds <= 0.0f)
         {
-            return;
+            return false;
         }
         const float radius = GetRadius(system, particle);
         // 壊れた値の粒は、当てずに動かす。検索に渡すことも、捨てることもしない。
@@ -279,9 +279,10 @@ namespace SDEngine::Scene
                                      : HitPlanes(system, collider, total_velocity, seconds, radius, particle);
             if (has_hit)
             {
-                return;
+                return true;
             }
         }
         particle.position = MoveAlong(particle.position, total_velocity, seconds);
+        return false;
     }
 }

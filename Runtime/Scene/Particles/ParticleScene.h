@@ -12,6 +12,7 @@
 #include "Scene/Particles/ParticleCollision.h"
 #include "Scene/Particles/ParticleCollisionEvents.h"
 #include "Scene/Particles/ParticleSimulation.h"
+#include "Scene/Particles/ParticleSubEmission.h"
 
 namespace SDEngine::Scene
 {
@@ -34,6 +35,10 @@ namespace SDEngine::Scene
         MixedVelocityModes,
         // 1 フレームの当たりの知らせが、上限を超えた。
         TooManyCollisionEvents,
+        // Sub Emitters の行をたどると、自分に戻る。
+        SubEmitterCycle,
+        // 1 フレームの Sub Emitters の要求が、上限を超えた。
+        TooManySubSpawns,
     };
 
     // 部品 1 つの、粒と再生の状態。
@@ -49,6 +54,8 @@ namespace SDEngine::Scene
         bool restarts_on_play = false;
         // この再生の Stop Action を、まだ行っていない。
         bool is_stop_action_pending = false;
+        // 最後に調べたとき、ほかの部品の Sub Emitters に登録されていた。
+        bool is_registered = false;
         // 前のフレームの、位置と回転だけの行列。通った道に並べるために使う。
         Matrix4x4 previous_world;
         bool has_previous_world = false;
@@ -73,6 +80,7 @@ namespace SDEngine::Scene
         // 部品かエンティティが無くなった行を消す。
         void RemoveMissing(Scene& scene);
         [[nodiscard]] std::span<const ParticleInstance> GetInstances() const noexcept;
+        [[nodiscard]] std::span<ParticleInstance> GetInstances() noexcept;
 
         // 初めての組なら、記録して真を返す。毎フレーム呼ばれても、警告を 1 回だけにするため。
         [[nodiscard]] bool RecordWarning(Entity entity, ParticleWarningReason reason);
@@ -81,6 +89,17 @@ namespace SDEngine::Scene
         [[nodiscard]] std::vector<Guid>& GetWalkStack() noexcept;
         // 当たる面を集める作業用の配列。容量を使い回す。
         [[nodiscard]] std::vector<ParticlePlane>& GetPlanes() noexcept;
+
+        // どの部品が、どの部品の Sub Emitters に登録されているか。更新のあいだだけ作ってある。
+        [[nodiscard]] ParticleSubEmitterLinks& GetSubEmitterLinks() noexcept;
+        // 次の 4 つは、Sub Emitters の作業用。配列は容量を使い回す。
+        [[nodiscard]] std::vector<ParticleSubSpawn>& GetSubSpawns() noexcept;
+        [[nodiscard]] std::vector<ParticleSubTarget>& GetSubTargets() noexcept;
+        [[nodiscard]] std::vector<entt::entity>& GetLinkEntities() noexcept;
+        // このフレームで、要求の上限を超えたか。
+        [[nodiscard]] bool& GetIsSubSpawnsFull() noexcept;
+        // フレームの初めに、要求を空にする。
+        void ClearSubSpawns() noexcept;
 
         // 前の更新の知らせを捨て、更新の外でたまった知らせを読めるようにする。
         void BeginUpdate() noexcept;
@@ -112,5 +131,10 @@ namespace SDEngine::Scene
         // 更新の外で始めた Prewarm の知らせ。返す並びに足すと、次の更新の初めに消えるので、分けて持つ。
         std::vector<ParticleCollisionEvent> pending_collision_events;
         bool is_updating = false;
+        ParticleSubEmitterLinks sub_emitter_links;
+        std::vector<ParticleSubSpawn> sub_spawns;
+        std::vector<ParticleSubTarget> sub_targets;
+        std::vector<entt::entity> link_entities;
+        bool is_sub_spawns_full = false;
     };
 }

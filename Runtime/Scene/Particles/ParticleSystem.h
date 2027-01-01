@@ -61,6 +61,29 @@ namespace SDEngine::Scene
         float probability = 1.0f;
     };
 
+    enum class ParticleSubEmitterType : uint8_t
+    {
+        Birth = 0,
+        Collision = 1,
+        Death = 2,
+    };
+
+    // 粒の誕生、当たり、消滅のときに、ほかの Particle System の粒を出す。
+    struct ParticleSubEmitter
+    {
+        // 出す Particle System を持つエンティティ。見つからなければ、この行を使わない。
+        EntityRef system;
+        ParticleSubEmitterType type = ParticleSubEmitterType::Birth;
+        // 親の粒の今の値を、出す粒の Start の値に掛ける。回転だけは足す。
+        bool inherit_color = false;
+        bool inherit_size = false;
+        bool inherit_rotation = false;
+        // 残りの寿命の秒数を掛ける。
+        bool inherit_lifetime = false;
+        // 親の粒 1 つにつき、1 度だけ決まる。
+        float emit_probability = 1.0f;
+    };
+
     // 粒を出す部品（データだけ）。角度は度で持つ。
     // 範囲の外の値は、使うときに ParticleLimits で止める。部品の値は変えない。
     struct ParticleSystem
@@ -182,5 +205,9 @@ namespace SDEngine::Scene
         LayerMask collision_collides_with;
         // GetParticleCollisionEvents で読める知らせをためる。
         bool collision_send_messages = false;
+
+        // 登録された Particle System は、自分では粒を出さない。
+        bool sub_emitters_enabled = false;
+        std::vector<ParticleSubEmitter> sub_emitters;
     };
 }

@@ -102,6 +102,11 @@ public static class PrefabInstanceBuilder
             if (reference["entity"] is JsonValue value && value.TryGetValue<string>(out var text) && EntityId.TryParse(text, out var id))
             {
                 yield return (reference, id);
+                yield break;
+            }
+            foreach (var found in reference.Select(pair => pair.Value).SelectMany(Walk))
+            {
+                yield return found;
             }
         }
         else if (node is JsonArray array)

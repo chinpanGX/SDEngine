@@ -208,8 +208,10 @@ namespace SDEngine::Scene
         const FrameTime frame_time{.delta_seconds = seconds, .unscaled_delta_seconds = seconds};
         const Vector3 gravity = scene.GetGravity();
         ParticleScene& particles = scene.GetOrCreateParticleScene();
+        particles.ClearSubSpawns();
+        // 組の外の部品には出さない。
+        particles.GetSubEmitterLinks().Build(scene, this->targets);
         uint32_t enabled_count = 0;
-        uint32_t finished_count = 0;
         for (const entt::entity target : this->targets)
         {
             // このフレームに集めた番号なので、必ず見つかる。
@@ -232,6 +234,7 @@ namespace SDEngine::Scene
                 // Play On Awake は見ない。選ぶと、いつも動く。
                 StartParticleInstance(scene, entity, instance, gravity, false);
             }
+            UpdateRegistration(scene, entity, instance, true);
             // 試し再生は、エンティティを無効にも破棄にもしない。
             instance.is_stop_action_pending = false;
             if (IsFinished(instance))
@@ -254,16 +257,28 @@ namespace SDEngine::Scene
             {
                 AdvanceParticleInstance(scene, entity, instance, gravity, frame_time, false);
             }
-            if (IsFinished(instance))
-            {
-                ++finished_count;
-            }
         }
+        WarnSubEmitterCycles(scene);
+        ApplySubSpawns(scene, gravity, frame_time, false);
+        FinishSubEmitters(scene);
+        // 組だけの表を、再生に使わない。
+        particles.GetSubEmitterLinks().Clear();
         if (this->play_state != ParticlePlayState::Playing)
         {
             return;
         }
         this->time += seconds;
+        // 親の最後の粒が消えたフレームに、子の粒が出る。そのため、出したあとに数える。
+        uint32_t finished_count = 0;
+        for (const entt::entity target : this->targets)
+        {
+            // 無効な部品の行は、上で消した。
+            const ParticleInstance* const instance = particles.Find(target);
+            if (instance != nullptr && IsFinished(*instance))
+            {
+                ++finished_count;
+            }
+        }
         // 無効な部品は数えない。全部が無効なら、有効に戻したときに粒が出るように、再生中のままにする。
         if (enabled_count > 0 && finished_count == enabled_count)
         {
