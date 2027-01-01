@@ -455,6 +455,7 @@
     <ClCompile Include="Scene\ApplicationTests.cpp" />
     <ClCompile Include="Scene\JsonUtilityTests.cpp" />
     <ClCompile Include="Scene\PlayerPrefsTests.cpp" />
+    <ClCompile Include="Scene\SaveFileTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
     <ClCompile Include="Scene\InputTests.cpp" />
     <ClCompile Include="Scene\GamepadInputTests.cpp" />
@@ -705,6 +706,7 @@
     <ClInclude Include="Common\TemporaryDirectory.h" />
     <ClInclude Include="Common\PersistentDataGuard.h" />
     <ClInclude Include="Common\PlayerPrefsGuard.h" />
+    <ClInclude Include="Common\SaveFileGuard.h" />
     <ClInclude Include="Common\HeldFile.h" />
     <ClInclude Include="Common\LoopbackServer.h" />
     <ClInclude Include="Common\ProtocolSamples.h" />

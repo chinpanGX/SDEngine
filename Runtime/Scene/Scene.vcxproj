@@ -131,6 +131,7 @@
     <ClCompile Include="Application.cpp" />
     <ClCompile Include="JsonUtility.cpp" />
     <ClCompile Include="PlayerPrefs.cpp" />
+    <ClCompile Include="SaveFile.cpp" />
     <ClCompile Include="SettingsFileWatcher.cpp" />
     <ClCompile Include="GamepadPoller.cpp" />
     <ClCompile Include="InputAxisState.cpp" />
@@ -323,6 +324,7 @@
     <ClInclude Include="Application.h" />
     <ClInclude Include="JsonUtility.h" />
     <ClInclude Include="PlayerPrefs.h" />
+    <ClInclude Include="SaveFile.h" />
     <ClInclude Include="SettingsFileWatcher.h" />
     <ClInclude Include="GamepadPoller.h" />
     <ClInclude Include="InputAxisState.h" />
