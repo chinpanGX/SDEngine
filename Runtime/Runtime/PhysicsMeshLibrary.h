@@ -36,8 +36,9 @@ namespace SDEngine
         // 呼ばないか、失敗しても、Find と Update は使える。
         [[nodiscard]] Result<void> StartWatching();
         // 描画のモデルの表。渡すと、まだ読んでいないモデルは、表が中身を持っていればそれを使い、ファイルを読まない
-        // （裏で読んだシーンのモデルを、メインスレッドで読み直さないため）。ファイルが変わったあとの読み直しは、
-        // いつもファイルから読む。models は、nullptr を渡し直すまで残すこと。
+        // （裏で読んだシーンのモデルを、メインスレッドで読み直さないため）。表を使うのは、モデルを初めて読むときで、
+        // 監視を始めてからそのファイルが変わっていないときだけ。表の中身は、変わる前のものかもしれないため。
+        // 読み直しは、いつもファイルから読む。models は、nullptr を渡し直すまで残すこと。
         void SetModels(const ModelLibrary* models) noexcept;
         // フレームに 1 回呼ぶ。GUID の表とファイルの変更を見て、変わったメッシュを読み直す。
         // そのあと、前の Update から引かれず、ほかに持ち主のいない形を捨てる。形を捨てたか読み直したら true。
@@ -100,13 +101,16 @@ namespace SDEngine
             bool is_loaded = false;
             // 引けないか読めない警告を出した。読めたら戻す。
             bool is_warned = false;
+            // 一度読もうとした。表から消えても戻さない。戻ったときの中身は、描画のモデルの表と違うかもしれないため。
+            bool has_read = false;
         };
 
-        [[nodiscard]] bool IsFileChanged(const Model& model) const;
+        // keys のどれかが、model のファイル、その .meta、同じフォルダの .bin（.gltf のときだけ）なら true。
+        [[nodiscard]] static bool IsFileChanged(const Model& model, const std::vector<std::string>& keys);
         // 表を引き直し、パスが変わったか force_load のときに読む。形を外したら true。
         bool Refresh(Model& model, bool force_load);
-        // is_file_changed が真なら、描画のモデルの表を見ずに、ファイルから読む（表の中身は、変わる前のもの）。
-        bool Load(Model& model, bool is_file_changed);
+        // 初めて読むモデルで、ファイルが変わっていなければ、描画のモデルの表の中身を使う。ほかは、ファイルから読む。
+        bool Load(Model& model);
         static void SetGeometries(Model& model, const Asset::ModelData& data, const std::vector<int64_t>& file_ids);
         [[nodiscard]] std::string Describe(const Model& model, int64_t file_id) const;
 
@@ -118,5 +122,8 @@ namespace SDEngine
         std::unique_ptr<FileWatcher> watcher;
         // 変更の知らせのパスを、比べる鍵にそろえたもの。使い回す。
         std::vector<std::string> changed_keys;
+        // 監視を始めてから変わったパスの鍵（重ねない）。まだ引いていないモデルの変更も覚えて、
+        // 初めて引いたときに、描画のモデルの表の古い中身を使わないようにする。
+        std::vector<std::string> stale_keys;
     };
 }

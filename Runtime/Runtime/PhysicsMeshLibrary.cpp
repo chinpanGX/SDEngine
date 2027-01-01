@@ -69,6 +69,10 @@ namespace SDEngine
             for (const std::string& path : this->watcher->TakeChangedPaths())
             {
                 this->changed_keys.push_back(NormalizePathKey(path));
+                if (std::ranges::find(this->stale_keys, this->changed_keys.back()) == this->stale_keys.end())
+                {
+                    this->stale_keys.push_back(this->changed_keys.back());
+                }
             }
         }
         bool is_changed = false;
@@ -76,7 +80,7 @@ namespace SDEngine
         {
             if (!model.is_builtin)
             {
-                is_changed = this->Refresh(model, this->IsFileChanged(model)) || is_changed;
+                is_changed = this->Refresh(model, IsFileChanged(model, this->changed_keys)) || is_changed;
             }
             for (Request& request : model.requests)
             {
@@ -207,13 +211,13 @@ namespace SDEngine
         return this->file_read_count;
     }
 
-    bool PhysicsMeshLibrary::IsFileChanged(const Model& model) const
+    bool PhysicsMeshLibrary::IsFileChanged(const Model& model, const std::vector<std::string>& keys)
     {
         if (model.path_key.empty())
         {
             return false;
         }
-        for (const std::string& key : this->changed_keys)
+        for (const std::string& key : keys)
         {
             // .meta は subAssets の並びを持つので、変わったら fileID の対応が変わる。
             if (key == model.path_key ||
@@ -264,16 +268,18 @@ namespace SDEngine
             {
                 model.bin_directory_key = model.path_key.substr(0, model.path_key.find_last_of('/') + 1);
             }
-            return this->Load(model, force_load);
+            return this->Load(model);
         }
-        return force_load && this->Load(model, true);
+        return force_load && this->Load(model);
     }
 
-    bool PhysicsMeshLibrary::Load(Model& model, bool is_file_changed)
+    bool PhysicsMeshLibrary::Load(Model& model)
     {
-        if (const LoadedModel* known = !is_file_changed && this->render_models != nullptr
-                                           ? this->render_models->FindLoadedByPath(model.registry_path)
-                                           : nullptr)
+        const bool can_use_models =
+            !model.has_read && this->render_models != nullptr && !IsFileChanged(model, this->stale_keys);
+        model.has_read = true;
+        if (const LoadedModel* known =
+                can_use_models ? this->render_models->FindLoadedByPath(model.registry_path) : nullptr)
         {
             model.is_warned = false;
             model.is_loaded = true;
