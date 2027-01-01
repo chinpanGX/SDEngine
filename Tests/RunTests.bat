@@ -488,6 +488,10 @@ rem The audio sample scene passes validate and plays 300 frames without any warn
 >> "%LOG%" echo ===== L2 audio demo =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-DemoScene.ps1" -Scene Assets/Scenes/Audio.scene -Name Audio -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
 call :record "L2 audio sample scene validates and plays 300 frames without warnings"
+rem The checkpoint sample scene passes validate and a restarted Runtime.exe continues from the saved position and count.
+>> "%LOG%" echo ===== L2 checkpoint demo =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-CheckpointDemo.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
+call :record "L2 checkpoint sample scene continues from its save and survives a broken save"
 rem Script DLLs built in a temporary project are loaded by a headless Runtime.exe from a per-process copy (FR-SCR-07).
 >> "%LOG%" echo ===== L2 script load =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-ScriptLoad.ps1" -BinDir "%BUILD%\bin\%CONFIG%" >> "%LOG%" 2>&1
