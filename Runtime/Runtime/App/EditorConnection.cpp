@@ -44,6 +44,8 @@
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/FrameCaptureService.h"
+#include "EditorLink/PlayEntitySender.h"
+#include "EditorLink/PlayHierarchySender.h"
 #include "EditorLink/PixCaptureService.h"
 #include "EditorLink/PlayerPrefsCommands.h"
 #include "EditorLink/NodeTreeService.h"
@@ -147,15 +149,15 @@ namespace SDEngine::App
 
     // D3D12 もウィンドウも作らず、エディタとのやり取りだけを続ける（--null-render。統合テスト用）。
     // Shutdown、エディタの終了、切断（--no-exit-on-disconnect が無いとき）、--frames の数で終わる。
-    int32_t RunNullRender(const SDEngine::CommandLineOptions& options, SDEngine::EditorLink::EditorSession& editor,
-                          SDEngine::EditorLink::EditorLifetime& editor_lifetime,
-                          SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::SceneHolder& scene_holder,
-                          SDEngine::EditorLink::SyncReceiver& sync_receiver,
-                          std::optional<SDEngine::EditorLink::FaultInjector>& fault_injector,
-                          SDEngine::Scene::PlayController& play_controller,
-                          const SDEngine::Asset::AssetRegistry& asset_registry,
-                          const std::optional<std::filesystem::path>& project_directory,
-                          SDEngine::AudioClipLibrary* audio_clip_library)
+    int32_t RunNullRender(
+        const SDEngine::CommandLineOptions& options, SDEngine::EditorLink::EditorSession& editor,
+        SDEngine::EditorLink::EditorLifetime& editor_lifetime, SDEngine::Scene::SystemRunner& system_runner,
+        SDEngine::Scene::SceneHolder& scene_holder, SDEngine::EditorLink::SyncReceiver& sync_receiver,
+        std::optional<SDEngine::EditorLink::FaultInjector>& fault_injector,
+        SDEngine::Scene::PlayController& play_controller, const SDEngine::Asset::AssetRegistry& asset_registry,
+        const std::optional<std::filesystem::path>& project_directory, SDEngine::AudioClipLibrary* audio_clip_library,
+        const SDEngine::Scene::SceneManager& scene_manager, const SDEngine::Asset::PrefabTextSource& prefab_source,
+        const SDEngine::Asset::ScriptTypeSource& script_source)
     {
         ReportProgress(&editor, "Null", 100);
         if (options.init_delay_ms > 0)
@@ -198,6 +200,13 @@ namespace SDEngine::App
             system_runner.GetAudioOutput());
         SDEngine::EditorLink::ParticlePreviewService particle_preview(
             [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
+        SDEngine::EditorLink::AnimatorStateService animator_state(
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
+            scene_holder, play_controller);
+        SDEngine::EditorLink::PlayHierarchySender play_hierarchy(
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
+        SDEngine::EditorLink::PlayEntitySender play_entity(
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
         Clock::time_point previous_frame = Clock::now();
@@ -214,6 +223,7 @@ namespace SDEngine::App
                                        audio_preview.HandleMessage(envelope);
                                        audio_meters.HandleMessage(envelope);
                                        particle_preview.HandleMessage(envelope);
+                                       animator_state.HandleMessage(envelope);
                                    });
             if (fault_injector)
             {
@@ -249,8 +259,14 @@ namespace SDEngine::App
             particle_preview.Update(scene_holder.Get(), SDEngine::GetRenderExtractContext().selection,
                                     play_controller.GetState() == SDEngine::Scene::PlayState::Stopped, Clock::now());
             system_runner.Run(scene_holder.Get(), advance, &play_input);
+            // システムが頼んだ生成と削除を済ませてから送る。同じフレームで作ったものを、Hierarchy に出すため。
+            scene_holder.Get().FlushEntityCommands(prefab_source, script_source);
+            play_hierarchy.Update(Clock::now(), scene_holder.Get(), scene_manager, play_controller.GetState());
+            play_entity.Update(Clock::now(), scene_holder.Get(), SDEngine::GetRenderExtractContext().selection,
+                               play_controller.GetState());
             audio_preview.Update();
             audio_meters.Update(Clock::now());
+            animator_state.Update(Clock::now());
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
             ++frame;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -292,7 +308,8 @@ namespace SDEngine::App
             return std::unexpected(RunNullRender(
                 options, *connection.editor, connection.editor_lifetime, *scene.system_runner, scene.scene_holder,
                 scene.sync_receiver, scene.fault_injector, scene.play_controller, scene.asset_registry,
-                scene.project_directory, scene.audio_clip_library ? &*scene.audio_clip_library : nullptr));
+                scene.project_directory, scene.audio_clip_library ? &*scene.audio_clip_library : nullptr,
+                scene.scene_manager, scene.prefab_source, scene.script_source));
         }
         ReportProgress(connection.editor.get(), "Window", 10);
         return created;

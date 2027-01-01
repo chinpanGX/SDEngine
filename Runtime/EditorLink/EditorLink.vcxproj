@@ -73,6 +73,9 @@
     <ClCompile Include="Protocol\ProtocolWriter.cpp" />
     <ClCompile Include="RenderGraphSnapshotSender.cpp" />
     <ClCompile Include="SceneCommandApplier.cpp" />
+    <ClCompile Include="PlayEntityEdits.cpp" />
+    <ClCompile Include="PlayEntitySender.cpp" />
+    <ClCompile Include="PlayHierarchySender.cpp" />
     <ClCompile Include="PlayValuesSender.cpp" />
     <ClCompile Include="UiDrivenRectSender.cpp" />
     <ClCompile Include="StatsSender.cpp" />
@@ -81,6 +84,7 @@
     <ClCompile Include="AudioMeterService.cpp" />
     <ClCompile Include="ParticlePreviewService.cpp" />
     <ClCompile Include="AudioPreviewService.cpp" />
+    <ClCompile Include="AnimatorStateService.cpp" />
     <ClCompile Include="PlayerPrefsCommands.cpp" />
     <ClCompile Include="Picking.cpp" />
     <ClCompile Include="SceneCameraController.cpp" />
@@ -119,6 +123,9 @@
     <ClInclude Include="Protocol\ProtocolWriter.h" />
     <ClInclude Include="RenderGraphSnapshotSender.h" />
     <ClInclude Include="SceneCommandApplier.h" />
+    <ClInclude Include="PlayEntityEdits.h" />
+    <ClInclude Include="PlayEntitySender.h" />
+    <ClInclude Include="PlayHierarchySender.h" />
     <ClInclude Include="PlayValuesSender.h" />
     <ClInclude Include="UiDrivenRectSender.h" />
     <ClInclude Include="StatsSender.h" />
@@ -127,6 +134,7 @@
     <ClInclude Include="AudioMeterService.h" />
     <ClInclude Include="ParticlePreviewService.h" />
     <ClInclude Include="AudioPreviewService.h" />
+    <ClInclude Include="AnimatorStateService.h" />
     <ClInclude Include="PlayerPrefsCommands.h" />
     <ClInclude Include="Picking.h" />
     <ClInclude Include="SceneCameraController.h" />

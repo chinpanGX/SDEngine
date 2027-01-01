@@ -247,6 +247,15 @@ public sealed class VisualItemTests
     }
 
     [Fact]
+    public void Parse_ReadsAnimatorPanel()
+    {
+        var shot = Assert.Single(VisualItem.Parse(EditorItem(
+            variant: "\"panel\": \"Animator\", \"select\": \"Assets/Animation/Hero.controller\"")).EditorShots);
+
+        Assert.Equal(("Animator", "Assets/Animation/Hero.controller"), (shot.Panel, shot.Select));
+    }
+
+    [Fact]
     public void Parse_EditorShotDefaultsToWholePanelWithoutSelection()
     {
         var shot = Assert.Single(VisualItem.Parse(EditorItem()).EditorShots);

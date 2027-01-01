@@ -1,0 +1,14 @@
+{
+  "kind": "editor",
+  "project": "Tests/Data/EditorAnimator",
+  "width": 940,
+  "height": 400,
+  "variants": [
+    {
+      "name": "default",
+      "scene": "Tests/Data/EditorPanels/Assets/Scenes/panels.scene",
+      "panel": "Animator",
+      "select": "Assets/Animation/Hero.controller"
+    }
+  ]
+}

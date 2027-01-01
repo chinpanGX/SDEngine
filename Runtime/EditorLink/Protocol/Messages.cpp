@@ -38,6 +38,12 @@ namespace SDEngine::EditorLink
                     SDENGINE_FIELD(ctrl), SDENGINE_FIELD(shift), SDENGINE_FIELD(alt))
     SDENGINE_STRUCT(PlayValueEntry, SDENGINE_FIELD(entity), SDENGINE_FIELD(component), SDENGINE_FIELD(field),
                     SDENGINE_FIELD(value))
+    SDENGINE_STRUCT(AnimatorParameterEntry, SDENGINE_FIELD(name), SDENGINE_FIELD(value))
+    SDENGINE_STRUCT(PlaySceneItem, SDENGINE_FIELD(handle), SDENGINE_FIELD(name), SDENGINE_FIELD(is_loaded),
+                    SDENGINE_FIELD(is_active))
+    SDENGINE_STRUCT(PlayEntityItem, SDENGINE_FIELD(id), SDENGINE_FIELD(parent), SDENGINE_FIELD(index),
+                    SDENGINE_FIELD(scene), SDENGINE_FIELD(name), SDENGINE_FIELD(is_active), SDENGINE_FIELD(components))
+    SDENGINE_STRUCT(PlayEntityAncestor, SDENGINE_FIELD(entity), SDENGINE_FIELD(components))
     SDENGINE_STRUCT(ViewGizmos, SDENGINE_FIELD(grid), SDENGINE_FIELD(icons), SDENGINE_FIELD(volume))
     SDENGINE_STRUCT(GizmoEntityState, SDENGINE_FIELD(guid), SDENGINE_FIELD(local_position),
                     SDENGINE_FIELD(local_rotation), SDENGINE_FIELD(local_scale))
@@ -72,6 +78,7 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(SetFields, MessageKind::Command, SDENGINE_FIELD(guid), SDENGINE_FIELD(component),
                      SDENGINE_FIELD(fields))
     SDENGINE_MESSAGE(Batch, MessageKind::Command, SDENGINE_FIELD(commands))
+    SDENGINE_MESSAGE(EditPlayEntity, MessageKind::Command, SDENGINE_FIELD(commands))
     SDENGINE_MESSAGE(SetSelection, MessageKind::Command, SDENGINE_FIELD(ids), SDENGINE_FIELD(primary))
     SDENGINE_MESSAGE(SetPlayState, MessageKind::Command, SDENGINE_FIELD(state), SDENGINE_FIELD(step_frame))
     SDENGINE_MESSAGE(SetPlayScene, MessageKind::Command, SDENGINE_FIELD(path))
@@ -83,6 +90,10 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(debug_layer_enabled), SDENGINE_FIELD(debug_layer_error_count),
                      SDENGINE_FIELD(debug_layer_warning_count))
     SDENGINE_MESSAGE(PlayValues, MessageKind::Event, SDENGINE_FIELD(values))
+    SDENGINE_MESSAGE(PlayHierarchy, MessageKind::Event, SDENGINE_FIELD(reset), SDENGINE_FIELD(more),
+                     SDENGINE_FIELD(scenes), SDENGINE_FIELD(removed), SDENGINE_FIELD(entities))
+    SDENGINE_MESSAGE(PlayEntityValues, MessageKind::Event, SDENGINE_FIELD(entity), SDENGINE_FIELD(components),
+                     SDENGINE_FIELD(ancestors))
     SDENGINE_MESSAGE(UiDrivenRect, MessageKind::Event, SDENGINE_FIELD(entity), SDENGINE_FIELD(anchored_position),
                      SDENGINE_FIELD(size_delta), SDENGINE_FIELD(parent_size))
     SDENGINE_MESSAGE(GizmoBegin, MessageKind::Event, SDENGINE_FIELD(session), SDENGINE_FIELD(tool),
@@ -116,6 +127,13 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(SetParticlePreviewSpeed, MessageKind::Command, SDENGINE_FIELD(speed))
     SDENGINE_MESSAGE(ParticlePreviewState, MessageKind::Event, SDENGINE_FIELD(is_active), SDENGINE_FIELD(play_state),
                      SDENGINE_FIELD(time), SDENGINE_FIELD(speed))
+    SDENGINE_MESSAGE(SubscribeAnimatorState, MessageKind::Command, SDENGINE_FIELD(entity))
+    SDENGINE_MESSAGE(AnimatorStateChanged, MessageKind::Event, SDENGINE_FIELD(entity), SDENGINE_FIELD(controller),
+                     SDENGINE_FIELD(current_state), SDENGINE_FIELD(current_progress), SDENGINE_FIELD(next_state),
+                     SDENGINE_FIELD(next_progress), SDENGINE_FIELD(transition), SDENGINE_FIELD(weight),
+                     SDENGINE_FIELD(parameters))
+    SDENGINE_MESSAGE(SetAnimatorParameter, MessageKind::Command, SDENGINE_FIELD(entity), SDENGINE_FIELD(name),
+                     SDENGINE_FIELD(value))
     SDENGINE_MESSAGE(DumpWorld, MessageKind::Query, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(DumpWorldResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(entity_count),
                      SDENGINE_FIELD(components))

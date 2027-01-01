@@ -55,6 +55,14 @@ namespace SDEngine::Audio
         VoiceSlotStates slots{};
         std::array<MixerGroupDesc, MAX_MIXER_GROUPS> groups{};
         uint32_t group_count = 0;
+        // グループの添字の小さい順。同じグループの中では、掛ける順。
+        std::array<MixerEffectDesc, MAX_MIXER_EFFECTS> effects{};
+        // effects と同じ並び。入れ物は、音のスレッドがこの値を使い終えるまで、メインスレッドが生かしておく。
+        std::array<MixerEffectRunner*, MAX_MIXER_EFFECTS> effect_runners{};
+        uint32_t effect_count = 0;
+        bool is_effects_paused = false;
+        // 渡すたびに増える番号。音のスレッドがどこまで使ったかを、メインスレッドが知るために使う。
+        uint64_t serial = 0;
     };
 
     // 枠を混ぜる処理。音のスレッドが持つ値は、ここだけに置く。
@@ -66,7 +74,7 @@ namespace SDEngine::Audio
         // interleaved を、混ぜた波形で上書きする。合計は -1〜1 に切る。
         void Mix(const MixState& state, std::span<float> interleaved) noexcept;
 
-        // 音を出さずに、位置だけを進める。大きさは、すぐに目標の値にする。
+        // 音を出さずに、位置だけを進める。大きさは、すぐに目標の値にする。加工の残りは捨てる。
         void Advance(const MixState& state, uint64_t frame_count) noexcept;
 
         // 波形のフレームで数えた、枠の位置。

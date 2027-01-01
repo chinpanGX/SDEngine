@@ -1,0 +1,32 @@
+{
+  "kind": "evt",
+  "type": "AnimatorStateChanged",
+  "body": {
+    "entity": "0123456789abcdef0123456789abcdef",
+    "controller": "fedcba9876543210fedcba9876543210",
+    "currentState": 9007199254740993,
+    "currentProgress": 2.25,
+    "nextState": 102,
+    "nextProgress": 0.125,
+    "transition": -9007199254740995,
+    "weight": 0.5,
+    "parameters": [
+      {
+        "name": "Speed",
+        "value": 0.5
+      },
+      {
+        "name": "Count",
+        "value": 2
+      },
+      {
+        "name": "Walk",
+        "value": true
+      },
+      {
+        "name": "Broken",
+        "value": null
+      }
+    ]
+  }
+}

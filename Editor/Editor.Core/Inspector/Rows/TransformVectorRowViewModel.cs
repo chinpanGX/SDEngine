@@ -107,6 +107,21 @@ public sealed class TransformVectorRowViewModel : InspectorRowViewModel
         OnPropertyChanged(nameof(IsPrefabOverridden));
     }
 
+    /// <summary>値が、最後に知らせた値と違う欄だけに知らせる。打ちかけの文字を、関係の無い値の変化で消さないため。</summary>
+    internal bool NotifyIfChanged()
+    {
+        var changed = false;
+        foreach (var component in Components)
+        {
+            changed |= component.NotifyIfChanged();
+        }
+        if (changed)
+        {
+            OnPropertyChanged(nameof(IsPrefabOverridden));
+        }
+        return changed;
+    }
+
     private static float Axis(Vector3 value, int index)
     {
         return index switch

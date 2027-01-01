@@ -13,6 +13,8 @@ namespace SDEngine.Editor.Core.Inspector.Rows;
 /// </summary>
 public class FieldRowViewModel : InspectorRowViewModel
 {
+    private bool _isTyping;
+
     public FieldRowViewModel(FieldViewModel field)
     {
         Field = field;
@@ -39,6 +41,27 @@ public class FieldRowViewModel : InspectorRowViewModel
 
     public bool IsEnabled => Field.IsEnabled && Field.Owner.CanEdit(Field);
 
+    /// <summary>
+    /// 利用者が文字を打っている途中のとき真。真のあいだは、値の変更を知らせない（届いた値で、打ちかけの文字を消さないため）。
+    /// 偽に戻すと、今の値を知らせる。
+    /// </summary>
+    public bool IsTyping
+    {
+        get => _isTyping;
+        set
+        {
+            if (_isTyping == value)
+            {
+                return;
+            }
+            _isTyping = value;
+            if (!value)
+            {
+                NotifyValueChanged();
+            }
+        }
+    }
+
     public override bool IsPrefabOverridden => Field.Owner.IsPrefabOverride(Name);
 
     /// <summary>
@@ -48,6 +71,8 @@ public class FieldRowViewModel : InspectorRowViewModel
     protected void CommitValue(JsonNode? value)
     {
         Field.Owner.CommitField(Field, value);
+        // 書いたら、打っている途中ではない。同じ値で書かれなかったときも、欄を今の値に戻す。
+        IsTyping = false;
     }
 
     /// <summary>スライダーのドラッグ 1 回分を始める（<see cref="FieldDragSession"/>）。</summary>
@@ -81,11 +106,13 @@ public class FieldRowViewModel : InspectorRowViewModel
     {
         if (e.PropertyName is nameof(FieldViewModel.IsVisible) or nameof(FieldViewModel.IsEnabled) or nameof(FieldViewModel.Value))
         {
-            OnPropertyChanged(e.PropertyName);
-            if (e.PropertyName == nameof(FieldViewModel.Value))
+            if (e.PropertyName != nameof(FieldViewModel.Value))
             {
-                // 値の変更（編集、Undo、Redo）のたびに、Prefab の上書きの記録も変わりうる。
-                OnPropertyChanged(nameof(IsPrefabOverridden));
+                OnPropertyChanged(e.PropertyName);
+            }
+            else if (!_isTyping)
+            {
+                NotifyValueChanged();
             }
         }
         else if (e.PropertyName == nameof(FieldViewModel.IsOverridden))
@@ -93,6 +120,13 @@ public class FieldRowViewModel : InspectorRowViewModel
             // Volume のオーバーライドは、override のチェックが外れた行を編集できない（IsEnabled に含まれる）。
             OnPropertyChanged(nameof(IsEnabled));
         }
+    }
+
+    private void NotifyValueChanged()
+    {
+        OnPropertyChanged(nameof(FieldViewModel.Value));
+        // 値の変更（編集、Undo、Redo）のたびに、Prefab の上書きの記録も変わりうる。
+        OnPropertyChanged(nameof(IsPrefabOverridden));
     }
 
     protected override void ChangeOverride(bool apply)

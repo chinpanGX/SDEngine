@@ -166,7 +166,7 @@
                         <DataTrigger Binding="{Binding IsSelected}" Value="True">
                             <Setter TargetName="KindIcon" Property="Foreground" Value="{DynamicResource TextColorBrush}" />
                         </DataTrigger>
-                        <DataTrigger Binding="{Binding IsSceneRow}" Value="True">
+                        <DataTrigger Binding="{Binding IsActiveScene}" Value="True">
                             <Setter TargetName="NameText" Property="FontWeight" Value="SemiBold" />
                         </DataTrigger>
                     </DataTemplate.Triggers>

@@ -51,6 +51,8 @@ internal sealed class ProjectServices
             var deleter = new AssetDeleter(
                 database, new ShellRecycleBin(), new MessageBoxAssetDeletePrompt(window), scene, prefabStage, assets.Materials, assets.Profiles, assets.Selection, logs);
             AssetDeletion.Connect(Project, deleter, database, assets.Documents, inspector, hierarchy);
+            // 名前の変更と移動:開いている文書を閉じずに、パスだけを移す（未保存の編集と Undo の履歴を残すため）。
+            AssetMove.Connect(database, assets.Documents, assets.Selection);
         }
     }
 

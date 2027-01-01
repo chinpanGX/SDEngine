@@ -28,6 +28,22 @@ public sealed class PrefabOverridesTests
         Assert.Contains(ctx.Instance("Box").Modifications, m => m.PropertyPath == "m_LocalPosition.x");
     }
 
+    // 成分だけを書く編集（道の終わりが番号）も、そのフィールドの上書きとして見える。
+    [Theory]
+    [InlineData("Light", "color.1", "color", "m_Color.g")]
+    [InlineData("BoxCollider", "center.0", "center", "m_Center.x")]
+    [InlineData("RectTransform", "anchoredPosition.0", "anchoredPosition.x", "m_AnchoredPosition.x")]
+    public void EditingOneElement_IsSeenAsTheFieldOverride(string typeName, string path, string shownAs, string propertyPath)
+    {
+        using var ctx = PrefabTestContext.WithInstance("Box", null, ComponentData.CreateDefault(PrefabTestContext.Schema, typeName));
+        Assert.False(PrefabOverrides.IsOverridden(ctx.Entity("Box"), typeName, shownAs));
+
+        ctx.Edit("Box", typeName, path, 0.25f);
+
+        Assert.Equal("0.25", ctx.Instance("Box").Modifications.Single(m => m.PropertyPath == propertyPath).Value);
+        Assert.True(PrefabOverrides.IsOverridden(ctx.Entity("Box"), typeName, shownAs));
+    }
+
     [Fact]
     public void OnlyOverriddenRow_IsBold()
     {

@@ -1,0 +1,26 @@
+{
+  "kind": "cmd",
+  "type": "EditPlayEntity",
+  "body": {
+    "commands": [
+      {
+        "type": "SetFields",
+        "body": {
+          "guid": "000000000000000000000000000000a2",
+          "component": "Transform",
+          "fields": {
+            "localPosition.0": 12
+          }
+        }
+      },
+      {
+        "type": "AddComponent",
+        "body": {
+          "guid": "000000000000000000000000000000a2",
+          "component": "Light",
+          "data": {}
+        }
+      }
+    ]
+  }
+}

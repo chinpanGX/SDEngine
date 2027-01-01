@@ -164,4 +164,21 @@ public class ProjectViewModelTests
         Assert.True(root.IsSelected);
         Assert.False(profiles.IsSelected);
     }
+
+    [Fact]
+    public void ClickingAController_SelectsIt()
+    {
+        var selection = new SDEngine.Editor.Core.Selection.AssetSelectionService();
+        var project = new ProjectViewModel(new InMemoryAssetFileSystem("Assets/A.controller", "Assets/B.controller", "Assets/Wood.png"))
+        {
+            AssetSelection = selection,
+        };
+
+        project.SelectItem(project.Items.Single(item => item.Name == "A"));
+        Assert.Equal("Assets/A.controller", selection.Path);
+        project.SelectItem(project.Items.Single(item => item.Name == "Wood"));
+        Assert.Equal("Assets/A.controller", selection.Path);
+        project.SelectItem(project.Items.Single(item => item.Name == "B"));
+        Assert.Equal("Assets/B.controller", selection.Path);
+    }
 }

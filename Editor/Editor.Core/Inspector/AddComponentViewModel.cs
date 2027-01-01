@@ -15,14 +15,17 @@ namespace SDEngine.Editor.Core.Inspector;
 public sealed class AddComponentViewModel : ObservableObject, IDisposable
 {
     private readonly SceneDocument _scene;
+    private readonly SceneDocument? _running;
     private readonly EntityId _entity;
     private readonly UndoStack _undo;
     private readonly SchemaDocument _schema;
     private string _searchText = string.Empty;
     private string? _openCategory;
 
-    public AddComponentViewModel(SceneDocument scene, EntityId entity, UndoStack undo, SchemaDocument schema)
+    /// <param name="running">実行中の木。ここにある型も「追加済み」にする。ランタイムが断ると、全体の送り直しになるため。</param>
+    public AddComponentViewModel(SceneDocument scene, EntityId entity, UndoStack undo, SchemaDocument schema, SceneDocument? running = null)
     {
+        _running = running;
         _scene = scene;
         _entity = entity;
         _undo = undo;
@@ -46,6 +49,10 @@ public sealed class AddComponentViewModel : ObservableObject, IDisposable
         ];
         AddCommand = new RelayCommand<AddComponentItemViewModel>(Add, item => item is { IsEnabled: true });
         _scene.Changed += OnSceneChanged;
+        if (_running is not null)
+        {
+            _running.Changed += OnSceneChanged;
+        }
     }
 
     /// <summary>すべての項目（表示名の順）。</summary>
@@ -133,11 +140,17 @@ public sealed class AddComponentViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _scene.Changed -= OnSceneChanged;
+        if (_running is not null)
+        {
+            _running.Changed -= OnSceneChanged;
+        }
     }
 
     private HashSet<string> OwnedTypes()
     {
-        return _scene.Find(_entity)?.Components.Select(component => component.TypeName).ToHashSet() ?? [];
+        HashSet<string> owned = _scene.Find(_entity)?.Components.Select(component => component.TypeName).ToHashSet() ?? [];
+        owned.UnionWith(_running?.Find(_entity)?.Components.Select(component => component.TypeName) ?? []);
+        return owned;
     }
 
     private void Add(AddComponentItemViewModel? item)

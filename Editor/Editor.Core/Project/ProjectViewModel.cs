@@ -483,6 +483,7 @@ public sealed partial class ProjectViewModel : ObservableObject
 
     /// <summary>
     /// 一覧で 1 つ選んだときに呼ぶ。音のアセットは、開く先が無いので、選んだだけで Inspector に出す。
+    /// Animator Controller も、選んだだけで Animator のパネルに出す。
     /// ほかの種類は、ダブルクリックで出す形のまま。ただし、音を出しているあいだにほかの行を選んだら、音の選択は外す。
     /// 外さないと、ダブルクリックで開けない種類（Texture、モデルなど）を選んでも、試し聞きが止まらない。
     /// </summary>
@@ -492,7 +493,7 @@ public sealed partial class ProjectViewModel : ObservableObject
         {
             return;
         }
-        if (item is { IsFolder: false, SubAssetFileId: null, AssetType: AssetTypeResolver.AudioClip })
+        if (item is { IsFolder: false, SubAssetFileId: null, AssetType: AssetTypeResolver.AudioClip or AssetTypeResolver.AnimatorController })
         {
             AssetSelection?.Select(item.RelativePath);
         }

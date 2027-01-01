@@ -46,6 +46,12 @@ public sealed class AssetDatabase
     /// <summary>このクラスが <c>.meta</c> を書いたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う。</summary>
     public event Action<string>? FileWritten;
 
+    /// <summary>
+    /// <see cref="Rename"/> か <see cref="Move"/> が、ファイルかフォルダを動かしたとき。表を作り直したあとに出す。
+    /// 引数は、元と先の、プロジェクトの根からの相対パス。エディタの外での移動では出ない。
+    /// </summary>
+    public event Action<string, string>? Moved;
+
     /// <summary><see cref="Refresh"/> が表を作り終えたとき。シーンの移動と名前の変更でも呼ぶ。</summary>
     public event Action? Refreshed;
 
@@ -340,6 +346,7 @@ public sealed class AssetDatabase
         }
 
         Refresh();
+        Moved?.Invoke(source, destination);
         return AssetOperationResult.Success(destination);
     }
 

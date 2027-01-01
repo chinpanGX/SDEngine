@@ -13,8 +13,10 @@ namespace SDEngine.Editor.Core.AudioMixer;
 /// <summary>Snapshot の一覧の 1 行。</summary>
 public sealed record AudioMixerSnapshotRow(long FileId, string Name, bool IsStart, bool IsSelected);
 
-/// <summary>名前を付けた音量の一覧の 1 行。<paramref name="Index"/> は、アセットの一覧の添字（同じ名前が 2 つあっても引ける）。</summary>
-public sealed record AudioMixerExposedRow(int Index, string Name, string GroupName);
+/// <summary>名前を付けた値の一覧の 1 行。</summary>
+/// <param name="Index">アセットの一覧の添字（同じ名前が 2 つあっても引ける）。</param>
+/// <param name="Target">名前が指すもの。音量なら「グループ」、加工の項目なら「グループ / 加工 / 項目」。</param>
+public sealed record AudioMixerExposedRow(int Index, string Name, string Target);
 
 /// <summary>
 /// Audio Mixer のパネルの中身。Project で選んだ <c>.mixer</c> を出す。<c>.mixer</c> でないものやエンティティを選んでも、替えない。
@@ -91,7 +93,7 @@ public sealed partial class AudioMixerViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<AudioMixerSnapshotRow> Snapshots { get; } = [];
 
-    public ObservableCollection<AudioMixerExposedRow> ExposedVolumes { get; } = [];
+    public ObservableCollection<AudioMixerExposedRow> ExposedParameters { get; } = [];
 
     public void Dispose()
     {
@@ -242,15 +244,15 @@ public sealed partial class AudioMixerViewModel : ObservableObject, IDisposable
     }
 
     /// <param name="index"><see cref="AudioMixerExposedRow.Index"/>。</param>
-    public bool RenameExposedVolume(int index, string name)
+    public bool RenameExposed(int index, string name)
     {
-        return Apply("Rename Exposed Volume", data => AudioMixerEdit.RenameExposed(data, index, name));
+        return Apply("Rename Exposed Parameter", data => AudioMixerEdit.RenameExposed(data, index, name));
     }
 
     /// <param name="index"><see cref="AudioMixerExposedRow.Index"/>。</param>
-    public bool UnexposeVolume(int index)
+    public bool Unexpose(int index)
     {
-        return Apply("Unexpose Volume", data => AudioMixerEdit.UnexposeVolume(data, index));
+        return Apply("Unexpose Parameter", data => AudioMixerEdit.Unexpose(data, index));
     }
 
     private static AudioMixerData? Unless(AudioMixerData data, long group, Func<AudioMixerGroupData, bool> isSame)
@@ -339,7 +341,10 @@ public sealed partial class AudioMixerViewModel : ObservableObject, IDisposable
     {
         var data = Document?.Data ?? new AudioMixerData();
         var selected = data.Snapshots.Count > 0 ? AudioMixerEdit.SelectedSnapshot(data) : 0;
-        var volumes = data.Snapshots.FirstOrDefault(snapshot => snapshot.FileId == selected)?.Volumes;
+        var current = data.Snapshots.FirstOrDefault(snapshot => snapshot.FileId == selected);
+        var volumes = current?.Volumes;
+        var effectValues = current?.EffectValues ?? new Dictionary<string, float>();
+        var exposedGuids = data.ExposedParameters.Select(parameter => parameter.EffectParameterGuid).OfType<string>().ToHashSet();
 
         // 並びが同じなら、列を作り直さない（つまみの操作中に、画面の要素が入れ替わらないようにする）。
         if (!Groups.Select(group => group.FileId).SequenceEqual(data.Groups.Select(group => group.FileId)))
@@ -360,16 +365,22 @@ public sealed partial class AudioMixerViewModel : ObservableObject, IDisposable
             Groups[index].Update(
                 group, depth, volumes?.GetValueOrDefault(group.FileId) ?? 0,
                 data.ExposedParameters.All(parameter => parameter.Group != group.FileId));
+            Groups[index].UpdateEffects(group, effectValues, exposedGuids);
         }
 
         Reset(Snapshots, data.Snapshots.Select(
             snapshot => new AudioMixerSnapshotRow(snapshot.FileId, snapshot.Name, snapshot.FileId == data.StartSnapshot, snapshot.FileId == selected)));
         var names = data.Groups.ToDictionary(group => group.FileId, group => group.Name);
-        // グループの音量でない項目は、出さない（往復で残すだけ）。
-        Reset(ExposedVolumes, data.ExposedParameters
+        var targets = EffectTargets(data);
+        // 音量でも、知っている加工の項目でもないものは、出さない（往復で残すだけ）。
+        Reset(ExposedParameters, data.ExposedParameters
             .Select((parameter, index) => (parameter, index))
-            .Where(item => item.parameter.Group is not null)
-            .Select(item => new AudioMixerExposedRow(item.index, item.parameter.Name, names.GetValueOrDefault(item.parameter.Group!.Value, string.Empty))));
+            .Where(item => item.parameter.Group is not null || item.parameter.EffectParameterGuid is not null)
+            .Select(item => new AudioMixerExposedRow(
+                item.index, item.parameter.Name,
+                item.parameter.Group is { } owner
+                    ? names.GetValueOrDefault(owner, string.Empty)
+                    : targets.GetValueOrDefault(item.parameter.EffectParameterGuid!, string.Empty))));
         CanRemoveSnapshot = data.Snapshots.Count > 1;
     }
 

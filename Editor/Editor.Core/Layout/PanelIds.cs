@@ -19,6 +19,9 @@ public static class PanelIds
     /// <summary>Audio Mixer は既定レイアウトに入れず、Window メニューから開く。</summary>
     public const string AudioMixer = "AudioMixer";
 
+    /// <summary>Animator は既定レイアウトに入れず、Window メニューから開く。</summary>
+    public const string Animator = "Animator";
+
     /// <summary>7 つのパネルすべて。</summary>
     public static IReadOnlyList<string> All { get; } =
     [

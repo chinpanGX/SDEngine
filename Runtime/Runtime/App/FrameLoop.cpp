@@ -8,6 +8,7 @@
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/FrameContent.h"
 #include "Runtime/App/FrameSetup.h"
+#include "Runtime/App/PlayStateSend.h"
 #include "Runtime/App/UiRecord.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/ScriptTimeOfDayFields.h"
@@ -73,7 +74,7 @@ namespace SDEngine::App
             {
                 view_tools.node_tree_service->HandleMessage(envelope);
             }
-            HandleAudioMessage(view_tools, envelope);
+            HandleServiceMessage(view_tools, envelope);
             HandleParticlePreviewMessage(view_tools, envelope);
             if (view_tools.gizmo)
             {
@@ -235,31 +236,6 @@ namespace SDEngine::App
         return false;
     }
 
-    namespace
-    {
-        // 再生中の時刻をエディタへ返す（Inspector の表示だけに使う）。停止と一時停止では送らない。
-        void SendPlayValues(FrameContext& context)
-        {
-            auto& sender = context.debug.play_values_sender;
-            if (!sender)
-            {
-                return;
-            }
-            Scene::Scene& scene = context.scene.scene_holder.Get();
-            if (context.scene.play_controller.GetState() != Scene::PlayState::Playing)
-            {
-                sender->Reset();
-                return;
-            }
-            using namespace TimeOfDayFields;
-            const auto clock = Scene::FindFirstWithComponent(scene, COMPONENT, context.debug.play_values_stack);
-            if (const auto time = clock ? Scene::ReadFloatField(*clock, COMPONENT, TIME) : std::nullopt)
-            {
-                sender->Update(FrameClock::now(), clock->GetGuid(), *time);
-            }
-        }
-    } // namespace
-
     void UpdateScene(FrameContext& context)
     {
         if (!context.connection.editor)
@@ -304,11 +280,11 @@ namespace SDEngine::App
             scene.system_runner->Run(scene.scene_holder.Get(), advance, &scene.play_input);
         }
         SendTextInput(context);
-        UpdateAudioServices(context.view_tools, EditorLink::AudioMeterService::Clock::now());
+        UpdateServices(context.view_tools, EditorLink::AudioMeterService::Clock::now());
         // システムが頼んだ生成と削除は、すべての Update が終わったここで行う。描画の抽出とエディタへの値の送りが、
         // 同じフレームで新しいエンティティを見られるように、その前に置く。
         scene.scene_holder.Get().FlushEntityCommands(scene.prefab_source, scene.script_source);
-        SendPlayValues(context);
+        SendPlayStateToEditor(context);
         SendUiDrivenRects(context);
         // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く。
         // Game View は、上書きする前に抽出したメインカメラで描く。

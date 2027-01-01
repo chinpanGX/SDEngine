@@ -206,6 +206,15 @@ namespace SDEngine::EditorLink
         std::vector<BatchItem> commands;
     };
 
+    // 実行中だけのエンティティへの編集。ドキュメントの命令ではなく、seq は無い。当てられないときは捨てる。
+    struct EditPlayEntity
+    {
+        static constexpr std::string_view TYPE_NAME = "EditPlayEntity";
+
+        // SetFields、AddComponent、RemoveComponent だけ。
+        std::vector<BatchItem> commands;
+    };
+
     // ---- 制御のコマンド（seq 無し。最新が勝つ）----
 
     // 選択（Scene View のアウトライン用）。ドキュメントの命令ではなく、digest の対象外。
@@ -305,6 +314,70 @@ namespace SDEngine::EditorLink
         static constexpr std::string_view TYPE_NAME = "PlayValues";
 
         std::vector<PlayValueEntry> values;
+    };
+
+    // 実行中のシーンの 1 つの見出し。
+    struct PlaySceneItem
+    {
+        // SceneInfo::handle。DontDestroyOnLoad は -1。
+        int32_t handle = 0;
+        // 保存していないシーンは空。
+        std::string name;
+        bool is_loaded = true;
+        // 今のシーンか。
+        bool is_active = false;
+    };
+
+    // 実行中のエンティティ 1 つ。
+    struct PlayEntityItem
+    {
+        std::string id;
+        // 根は空。
+        std::string parent;
+        // 兄弟の中の位置。根は、見出しの順に並べた全部の根の中の位置。
+        int32_t index = 0;
+        // 見出しの handle。
+        int32_t scene = 0;
+        std::string name;
+        bool is_active = true;
+        // EntityInfo を除く、保存するコンポーネントの型名。
+        std::vector<std::string> components;
+    };
+
+    // 実行中の木の、変わった分。停止中は送らない。
+    struct PlayHierarchy
+    {
+        static constexpr std::string_view TYPE_NAME = "PlayHierarchy";
+
+        // 真なら、前の木を捨てて作り直す。分けたときは、最初の 1 つだけが真。
+        bool reset = false;
+        // 真なら、続きのメッセージがある。受ける側は、最後の 1 つを受けてから、まとめて反映する。
+        bool more = false;
+        // いつも全部の見出し。
+        std::vector<PlaySceneItem> scenes;
+        // 消えたエンティティ。子孫は書かない。
+        std::vector<std::string> removed;
+        // 増えたものと、変わったもの。親が先、兄弟は位置の順。
+        std::vector<PlayEntityItem> entities;
+    };
+
+    // 選んだエンティティの祖先 1 つの、Inspector の計算に要る型だけの値。
+    struct PlayEntityAncestor
+    {
+        std::string entity;
+        nlohmann::json components = nlohmann::json::object();
+    };
+
+    // 再生中に 1 つだけ選んだエンティティの、いまのコンポーネントと値。停止中は送らない。
+    struct PlayEntityValues
+    {
+        static constexpr std::string_view TYPE_NAME = "PlayEntityValues";
+
+        std::string entity;
+        // 型名から、シーンに保存する形の値。いつも全部を入れる。EntityInfo も入る。
+        nlohmann::json components = nlohmann::json::object();
+        // 直接の親から根まで。根を選んだときは空。
+        std::vector<PlayEntityAncestor> ancestors;
     };
 
     // 1 つだけ選んだ UI の Rect Transform の、並べる部品が決めた値と親の大きさ。停止中も送る。
@@ -544,6 +617,61 @@ namespace SDEngine::EditorLink
         // 組を始めてから進めた秒数。速さを掛けたあとの値。
         float time = 0.0f;
         float speed = 1.0f;
+    };
+
+    // エディタからランタイムへ。再生中の状態を送る Animator のエンティティ。空なら止める。前の購読は、置き換える。
+    struct SubscribeAnimatorState
+    {
+        static constexpr std::string_view TYPE_NAME = "SubscribeAnimatorState";
+
+        // エンティティの GUID。
+        std::string entity;
+    };
+
+    // Animator のパラメータ 1 つの、今の値。
+    struct AnimatorParameterEntry
+    {
+        std::string name;
+        // Float と Int は数、Bool と Trigger は真偽。有限でない Float は null。
+        nlohmann::json value;
+
+        bool operator==(const AnimatorParameterEntry&) const = default;
+    };
+
+    // ランタイムからエディタへ。0.1 秒に 1 回まで。前と同じ値なら送らない。
+    // 状態と遷移は、.controller の中の fileID で指す。Controller が動いていなければ、状態 0、controller 空、
+    // parameters 空を 1 回だけ送る。
+    struct AnimatorStateChanged
+    {
+        static constexpr std::string_view TYPE_NAME = "AnimatorStateChanged";
+
+        std::string entity;
+        // 動いている Controller の GUID（32 桁）。
+        std::string controller;
+        int64_t current_state = 0;
+        // 1 周が 1。
+        float current_progress = 0.0f;
+        // 遷移の途中でなければ 0。
+        int64_t next_state = 0;
+        float next_progress = 0.0f;
+        // 途中の遷移。無いときと、CrossFade で始めた遷移では 0。
+        int64_t transition = 0;
+        // 行き先を混ぜる割合。0〜1。
+        float weight = 0.0f;
+        std::vector<AnimatorParameterEntry> parameters;
+
+        bool operator==(const AnimatorStateChanged&) const = default;
+    };
+
+    // エディタからランタイムへ。再生中の Animator のパラメータを書く。停止中は何もしない。
+    struct SetAnimatorParameter
+    {
+        static constexpr std::string_view TYPE_NAME = "SetAnimatorParameter";
+
+        std::string entity;
+        std::string name;
+        // Float は数、Int は整数の形の数、Bool と Trigger は真偽。Trigger の偽は、下げる。
+        nlohmann::json value;
     };
 
     // ランタイムのワールドの要約か、特定のエンティティの全コンポーネントの値を返す（テストと診断用）。

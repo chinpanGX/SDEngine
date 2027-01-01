@@ -131,6 +131,7 @@ namespace SDEngine::EditorLink
         // ProcessCommands の、同期の受け手（SyncReceiver）を使う版。ドキュメントの命令、全体送り直し、
         // digest の確認は receiver に渡して、最後にまとめて反映する（ApplyFrame）。返事（Ack、SyncApplied、
         // DigestResult など）はここで送る。DumpWorld の問い合わせは、反映のあとのワールドで答える。
+        // EditPlayEntity も、反映のあとに当てる。そのとき停止していたら捨てる。
         // 反映で Scene が入れ替わることがあるので、呼んだあとは、持ってきた Scene& を使わず、receiver.GetScene()
         // を引き直す。 返す CommandSummary は received だけを入れる（反映の数と rejected は Ack で返る）。
         CommandSummary ProcessCommands(SyncReceiver& receiver, int32_t frame_index,
@@ -183,6 +184,7 @@ namespace SDEngine::EditorLink
 
         void HandleHelloReject(const Envelope& envelope);
         void AnswerDumpWorld(Scene::Scene& scene, const Envelope& envelope);
+        void HandleEditPlayEntity(Scene::Scene& scene, const Envelope& envelope);
         void HandleSetPlayState(const Envelope& envelope);
         void HandleSetTimeScale(const Envelope& envelope);
         void HandleSetPlayScene(const Envelope& envelope);

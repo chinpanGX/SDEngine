@@ -370,13 +370,14 @@ public sealed class VisualItem
                 throw new InvalidDataException($"variants の {name} に scene が無い");
             }
             var panel = ReadString(variant, "panel", $"variants の {name} の panel");
-            if (panel is not ("Hierarchy" or "Project" or "Inspector" or "Console" or "MainToolbar"))
+            if (panel is not ("Hierarchy" or "Project" or "Inspector" or "Console" or "MainToolbar" or "Animator"))
             {
-                throw new InvalidDataException($"variants の {name} の panel は、Hierarchy、Project、Inspector、Console、MainToolbar のどれかで書く: {panel}");
+                throw new InvalidDataException($"variants の {name} の panel は、Hierarchy、Project、Inspector、Console、MainToolbar、Animator のどれかで書く: {panel}");
             }
             // Console とツールバーには、開く行も、選ぶものも無い。使わない指定を、黙って捨てない。
-            if (panel is "Console" or "MainToolbar"
-                && new[] { "expand", "select" }.FirstOrDefault(key => variant.TryGetProperty(key, out _)) is { } unused)
+            // Animator には、開く行が無い。select は、出す Controller のパス。
+            string[] unusedKeys = panel is "Console" or "MainToolbar" ? ["expand", "select"] : panel == "Animator" ? ["expand"] : [];
+            if (unusedKeys.FirstOrDefault(key => variant.TryGetProperty(key, out _)) is { } unused)
             {
                 throw new InvalidDataException($"variants の {name} の {unused} は、{panel} では使えない");
             }

@@ -1,0 +1,256 @@
+<ResourceDictionary x:Class="SDEngine.Editor.Inspector.Animator.AnimatorInspectorView"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
+                    xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector.Animator;assembly=Editor.Core">
+    <!-- Animator の図で選んだ、状態、遷移の一覧（Any State と Entry）、遷移の Inspector。
+         UI 自動化の ID: Inspector.AnimatorState.<項目>、Inspector.AnimatorState.Transitions.<番号>、
+         Inspector.AnimatorTransition.<項目>、Inspector.AnimatorTransition.Conditions.<番号>.<項目>。色はテーマのキーだけを使う。 -->
+    <BooleanToVisibilityConverter x:Key="AnimatorInspectorVisibility" />
+
+    <!-- 文が無いあいだは、行の高さを取らない。 -->
+    <Style x:Key="AnimatorInspectorNotice" TargetType="TextBlock">
+        <Style.Triggers>
+            <Trigger Property="Text" Value="">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <DataTemplate DataType="{x:Type vm:AnimatorTransitionListViewModel}">
+        <StackPanel Margin="0,8,0,4">
+            <TextBlock Text="Transitions" Margin="8,0,8,4" FontWeight="SemiBold" />
+            <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" Margin="8,0" HorizontalContentAlignment="Stretch"
+                     AutomationProperties.Name="Transitions" AutomationProperties.AutomationId="Inspector.AnimatorState.Transitions">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Setter Property="AutomationProperties.AutomationId"
+                                Value="{Binding Index, StringFormat=Inspector.AnimatorState.Transitions.{0}}" />
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Up" Style="{DynamicResource ThemedButton}" Padding="6,0" Margin="2,0,0,0" Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
+                                        AutomationProperties.Name="Up" AutomationProperties.AutomationId="{Binding Index, StringFormat=Inspector.AnimatorState.Transitions.{0}.Up}" />
+                                <Button Content="Down" Style="{DynamicResource ThemedButton}" Padding="6,0" Margin="2,0,0,0" Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
+                                        AutomationProperties.Name="Down" AutomationProperties.AutomationId="{Binding Index, StringFormat=Inspector.AnimatorState.Transitions.{0}.Down}" />
+                                <Button Content="Remove" Style="{DynamicResource ThemedButton}" Padding="6,0" Margin="2,0,0,0" Command="{Binding RemoveCommand}"
+                                        AutomationProperties.Name="Remove" AutomationProperties.AutomationId="{Binding Index, StringFormat=Inspector.AnimatorState.Transitions.{0}.Remove}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="{Binding Message}" Margin="8,2" TextWrapping="Wrap" Style="{StaticResource AnimatorInspectorNotice}"
+                       AutomationProperties.AutomationId="Inspector.AnimatorState.Transitions.Message" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:AnimatorStateInspectorViewModel}">
+        <StackPanel Margin="0,8,0,0" AutomationProperties.AutomationId="Inspector.AnimatorState" Grid.IsSharedSizeScope="True">
+            <Grid Margin="8,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Name" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}" PreviewKeyDown="OnFieldKeyDown"
+                         Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
+                         AutomationProperties.Name="Name" AutomationProperties.AutomationId="Inspector.AnimatorState.Name" />
+            </Grid>
+            <Grid Margin="8,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Motion" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                <DockPanel Grid.Column="1">
+                    <Button DockPanel.Dock="Right" Content="&#xE5D3;" Style="{DynamicResource FieldIconButton}" Focusable="True" Click="OnMotionPickClick"
+                            ToolTip="Select Asset" AutomationProperties.Name="Select" AutomationProperties.AutomationId="Inspector.AnimatorState.Motion.Pick" />
+                    <Border BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" Padding="6,2" Margin="0,0,4,0"
+                            Background="{DynamicResource PanelBackgroundBrush}" AllowDrop="True" DragOver="OnMotionDragOver" Drop="OnMotionDrop">
+                        <TextBlock Text="{Binding MotionName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.Name="{Binding MotionName}" AutomationProperties.AutomationId="Inspector.AnimatorState.Motion" />
+                    </Border>
+                </DockPanel>
+            </Grid>
+            <Grid Margin="8,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Speed" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}" PreviewKeyDown="OnFieldKeyDown"
+                         Text="{Binding Speed, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
+                         AutomationProperties.Name="Speed" AutomationProperties.AutomationId="Inspector.AnimatorState.Speed" />
+            </Grid>
+            <Grid Margin="8,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Speed Parameter" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding SpeedParameters}" SelectedIndex="{Binding SpeedParameterIndex, Mode=TwoWay}"
+                          AutomationProperties.Name="Speed Parameter" AutomationProperties.AutomationId="Inspector.AnimatorState.SpeedParameter" />
+            </Grid>
+            <Grid Margin="8,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Loop" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                <CheckBox Grid.Column="1" IsChecked="{Binding Loop, Mode=TwoWay}" VerticalAlignment="Center" HorizontalAlignment="Left"
+                          AutomationProperties.Name="Loop" AutomationProperties.AutomationId="Inspector.AnimatorState.Loop" />
+            </Grid>
+            <TextBlock Text="{Binding Message}" Margin="8,2" TextWrapping="Wrap" Style="{StaticResource AnimatorInspectorNotice}"
+                       AutomationProperties.AutomationId="Inspector.AnimatorState.Message" />
+            <ContentControl Content="{Binding Transitions}" Focusable="False" IsTabStop="False" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:AnimatorTransitionInspectorViewModel}">
+        <StackPanel AutomationProperties.AutomationId="Inspector.AnimatorTransition" Grid.IsSharedSizeScope="True">
+            <TextBlock Text="{Binding Title}" Margin="8,8,8,4" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.Name="{Binding Title}" AutomationProperties.AutomationId="Inspector.AnimatorTransition.Title" />
+            <Grid Margin="8,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Destination" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding Destinations}" SelectedIndex="{Binding DestinationIndex, Mode=TwoWay}"
+                          AutomationProperties.Name="Destination" AutomationProperties.AutomationId="Inspector.AnimatorTransition.Destination" />
+            </Grid>
+            <!-- Entry の遷移が持つのは、行き先と条件だけ。 -->
+            <StackPanel>
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsEntry}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <Grid Margin="8,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Has Exit Time" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                    <CheckBox Grid.Column="1" IsChecked="{Binding HasExitTime, Mode=TwoWay}" VerticalAlignment="Center" HorizontalAlignment="Left"
+                              AutomationProperties.Name="Has Exit Time" AutomationProperties.AutomationId="Inspector.AnimatorTransition.HasExitTime" />
+                </Grid>
+                <Grid Margin="8,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Exit Time" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                    <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}" PreviewKeyDown="OnFieldKeyDown"
+                             Text="{Binding ExitTime, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
+                             AutomationProperties.Name="Exit Time" AutomationProperties.AutomationId="Inspector.AnimatorTransition.ExitTime" />
+                </Grid>
+                <Grid Margin="8,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Fixed Duration" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                    <CheckBox Grid.Column="1" IsChecked="{Binding HasFixedDuration, Mode=TwoWay}" VerticalAlignment="Center" HorizontalAlignment="Left"
+                              AutomationProperties.Name="Fixed Duration" AutomationProperties.AutomationId="Inspector.AnimatorTransition.FixedDuration" />
+                </Grid>
+                <Grid Margin="8,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Transition Duration" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                    <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}" PreviewKeyDown="OnFieldKeyDown"
+                             Text="{Binding Duration, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
+                             AutomationProperties.Name="Transition Duration" AutomationProperties.AutomationId="Inspector.AnimatorTransition.Duration" />
+                </Grid>
+                <Grid Margin="8,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Transition Offset" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                    <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}" PreviewKeyDown="OnFieldKeyDown"
+                             Text="{Binding Offset, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
+                             AutomationProperties.Name="Transition Offset" AutomationProperties.AutomationId="Inspector.AnimatorTransition.Offset" />
+                </Grid>
+                <Grid Margin="8,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Interruption Source" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding InterruptionSources}" SelectedIndex="{Binding InterruptionSourceIndex, Mode=TwoWay}"
+                              AutomationProperties.Name="Interruption Source" AutomationProperties.AutomationId="Inspector.AnimatorTransition.InterruptionSource" />
+                </Grid>
+                <Grid Margin="8,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Ordered Interruption" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                    <CheckBox Grid.Column="1" IsChecked="{Binding OrderedInterruption, Mode=TwoWay}" VerticalAlignment="Center" HorizontalAlignment="Left"
+                              AutomationProperties.Name="Ordered Interruption" AutomationProperties.AutomationId="Inspector.AnimatorTransition.OrderedInterruption" />
+                </Grid>
+                <Grid Margin="8,2" Visibility="{Binding IsAnyState, Converter={StaticResource AnimatorInspectorVisibility}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Can Transition To Self" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                    <CheckBox Grid.Column="1" IsChecked="{Binding CanTransitionToSelf, Mode=TwoWay}" VerticalAlignment="Center" HorizontalAlignment="Left"
+                              AutomationProperties.Name="Can Transition To Self" AutomationProperties.AutomationId="Inspector.AnimatorTransition.CanTransitionToSelf" />
+                </Grid>
+            </StackPanel>
+            <TextBlock Text="{Binding Warning}" Margin="8,4" TextWrapping="Wrap" Style="{StaticResource AnimatorInspectorNotice}"
+                       AutomationProperties.AutomationId="Inspector.AnimatorTransition.Warning" />
+            <DockPanel Margin="8,8,8,4">
+                <Button DockPanel.Dock="Right" Content="+" Style="{DynamicResource ThemedButton}" Padding="8,0" IsEnabled="{Binding CanAddCondition}"
+                        Click="OnAddConditionClick" ToolTip="Add Condition" AutomationProperties.Name="Add Condition"
+                        AutomationProperties.AutomationId="Inspector.AnimatorTransition.AddCondition" />
+                <TextBlock Text="Conditions" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Conditions}" Margin="8,0" Focusable="False"
+                          AutomationProperties.AutomationId="Inspector.AnimatorTransition.Conditions" />
+            <TextBlock Text="{Binding Message}" Margin="8,2" TextWrapping="Wrap" Style="{StaticResource AnimatorInspectorNotice}"
+                       AutomationProperties.AutomationId="Inspector.AnimatorTransition.Message" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:AnimatorConditionRowViewModel}">
+        <StackPanel Margin="0,2,0,6">
+            <UniformGrid Rows="1">
+                <ComboBox ItemsSource="{Binding Parameters}" SelectedIndex="{Binding ParameterIndex, Mode=TwoWay}" Margin="0,0,2,0"
+                          AutomationProperties.Name="Parameter"
+                          AutomationProperties.AutomationId="{Binding Index, StringFormat=Inspector.AnimatorTransition.Conditions.{0}.Parameter}" />
+                <ComboBox ItemsSource="{Binding Modes}" SelectedIndex="{Binding ModeIndex, Mode=TwoWay}" Margin="0,0,2,0"
+                          Visibility="{Binding HasMode, Converter={StaticResource AnimatorInspectorVisibility}}" AutomationProperties.Name="Mode"
+                          AutomationProperties.AutomationId="{Binding Index, StringFormat=Inspector.AnimatorTransition.Conditions.{0}.Mode}" />
+                <TextBox Style="{DynamicResource ThemedTextBox}" PreviewKeyDown="OnFieldKeyDown"
+                         Text="{Binding Threshold, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
+                         local:IntegerInput.IsEnabled="{Binding IsInteger}"
+                         Visibility="{Binding HasThreshold, Converter={StaticResource AnimatorInspectorVisibility}}" AutomationProperties.Name="Threshold"
+                         AutomationProperties.AutomationId="{Binding Index, StringFormat=Inspector.AnimatorTransition.Conditions.{0}.Threshold}" />
+            </UniformGrid>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
+                <Button Content="Up" Style="{DynamicResource ThemedButton}" Padding="6,0" Margin="2,0,0,0" Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
+                        AutomationProperties.Name="Up" AutomationProperties.AutomationId="{Binding Index, StringFormat=Inspector.AnimatorTransition.Conditions.{0}.Up}" />
+                <Button Content="Down" Style="{DynamicResource ThemedButton}" Padding="6,0" Margin="2,0,0,0" Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
+                        AutomationProperties.Name="Down" AutomationProperties.AutomationId="{Binding Index, StringFormat=Inspector.AnimatorTransition.Conditions.{0}.Down}" />
+                <Button Content="Remove" Style="{DynamicResource ThemedButton}" Padding="6,0" Margin="2,0,0,0" Command="{Binding RemoveCommand}"
+                        AutomationProperties.Name="Remove" AutomationProperties.AutomationId="{Binding Index, StringFormat=Inspector.AnimatorTransition.Conditions.{0}.Remove}" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

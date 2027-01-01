@@ -72,6 +72,9 @@ TEST_CASE("the sample of each connection message round trips through its C++ str
     CheckSampleRoundTripsThroughStruct<PixCaptured>("PixCaptured");
     CheckSampleRoundTripsThroughStruct<GameViewState>("GameViewState");
     CheckSampleRoundTripsThroughStruct<UiDrivenRect>("UiDrivenRect");
+    CheckSampleRoundTripsThroughStruct<PlayHierarchy>("PlayHierarchy");
+    CheckSampleRoundTripsThroughStruct<PlayEntityValues>("PlayEntityValues");
+    CheckSampleRoundTripsThroughStruct<EditPlayEntity>("EditPlayEntity");
 }
 
 TEST_CASE("the sample of each audio message round trips through its C++ struct")
@@ -86,6 +89,9 @@ TEST_CASE("the sample of each audio message round trips through its C++ struct")
     CheckSampleRoundTripsThroughStruct<AudioPreviewEnded>("AudioPreviewEnded");
     CheckSampleRoundTripsThroughStruct<SubscribeAudioMeters>("SubscribeAudioMeters");
     CheckSampleRoundTripsThroughStruct<AudioMeters>("AudioMeters");
+    CheckSampleRoundTripsThroughStruct<SubscribeAnimatorState>("SubscribeAnimatorState");
+    CheckSampleRoundTripsThroughStruct<AnimatorStateChanged>("AnimatorStateChanged");
+    CheckSampleRoundTripsThroughStruct<SetAnimatorParameter>("SetAnimatorParameter");
 }
 
 TEST_CASE("the sample of each particle preview message round trips through its C++ struct")

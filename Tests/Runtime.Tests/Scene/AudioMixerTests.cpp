@@ -180,13 +180,14 @@ TEST_CASE("audio mixer: mute and solo in every pair")
 {
     const std::array<std::vector<uint32_t>, GROUP_COUNT> lineages = {{{0}, {1, 0}, {2, 1, 0}, {3, 1, 0}, {4, 0}}};
     uint32_t next_group_id = 1;
+    uint32_t next_effect_id = 1;
     uint32_t mismatches = 0;
     for (uint32_t mute_mask = 0; mute_mask < 32; ++mute_mask)
     {
         for (uint32_t solo_mask = 0; solo_mask < 32; ++solo_mask)
         {
             Scene::AudioMixerState state;
-            state.SetDesc(MakeMixer(MakeTree(mute_mask, solo_mask)), next_group_id);
+            state.SetDesc(MakeMixer(MakeTree(mute_mask, solo_mask)), next_group_id, next_effect_id);
             std::vector<SDEngine::Audio::MixerGroupDesc> groups;
             state.AppendGroups(groups);
             REQUIRE(groups.size() == GROUP_COUNT);

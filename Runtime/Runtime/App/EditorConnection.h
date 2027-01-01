@@ -14,6 +14,7 @@
 #include "Runtime/CommandLine.h"
 #include "Scene/PlayController.h"
 #include "Scene/SceneHolder.h"
+#include "Scene/SceneManager.h"
 #include "Scene/SystemRunner.h"
 
 namespace SDEngine
@@ -62,5 +63,6 @@ namespace SDEngine::App
                           std::optional<EditorLink::FaultInjector>& fault_injector,
                           Scene::PlayController& play_controller, const Asset::AssetRegistry& asset_registry,
                           const std::optional<std::filesystem::path>& project_directory,
-                          AudioClipLibrary* audio_clip_library);
+                          AudioClipLibrary* audio_clip_library, const Scene::SceneManager& scene_manager,
+                          const Asset::PrefabTextSource& prefab_source, const Asset::ScriptTypeSource& script_source);
 } // namespace SDEngine::App

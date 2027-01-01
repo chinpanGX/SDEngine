@@ -126,6 +126,7 @@
     <ClCompile Include="App\EditorConnection.cpp" />
     <ClCompile Include="App\DebugTools.cpp" />
     <ClCompile Include="App\FrameLoop.cpp" />
+    <ClCompile Include="App\PlayStateSend.cpp" />
     <ClCompile Include="App\FrameRecord.cpp" />
     <ClCompile Include="App\GameViewRecord.cpp" />
     <ClCompile Include="App\GraphicsContext.cpp" />
@@ -165,6 +166,7 @@
     <ClInclude Include="App\EditorConnection.h" />
     <ClInclude Include="App\DebugTools.h" />
     <ClInclude Include="App\FrameLoop.h" />
+    <ClInclude Include="App\PlayStateSend.h" />
     <ClInclude Include="App\GraphicsContext.h" />
     <ClInclude Include="App\SceneSource.h" />
     <ClInclude Include="App\FrameSetup.h" />

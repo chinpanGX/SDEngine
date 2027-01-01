@@ -49,7 +49,7 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
         _view = new TransformView(data);
         _context = context;
         Position = new TransformVectorRowViewModel(
-            "Position", PositionField, () => _view.LocalPosition, (axis, value) => CommitVector(PositionField, _view.LocalPosition, axis, value),
+            "Position", PositionField, () => Shown.LocalPosition, (axis, value) => CommitVector(PositionField, Shown.LocalPosition, axis, value),
             () => IsOverridden(PositionPath()), apply => ChangeOverride(PositionPath(), apply));
         _positionAll = Position.Components;
         _positionZ = [Position.Z];
@@ -57,14 +57,23 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
         Rotation = new TransformVectorRowViewModel(
             "Rotation", RotationField, CurrentEuler, CommitEuler, () => IsOverridden(RotationField), apply => ChangeOverride(RotationField, apply));
         Scale = new TransformVectorRowViewModel(
-            "Scale", ScaleField, () => _view.LocalScale, (axis, value) => CommitVector(ScaleField, _view.LocalScale, axis, value),
+            "Scale", ScaleField, () => Shown.LocalScale, (axis, value) => CommitVector(ScaleField, Shown.LocalScale, axis, value),
             () => IsOverridden(ScaleField), apply => ChangeOverride(ScaleField, apply));
         Rows = [Position, Rotation, Scale];
         if (_context is not null)
         {
             _context.Scene.Changed += OnSceneChanged;
         }
+        if (_context?.PlayValues is { } playValues)
+        {
+            playValues.Changed += OnPlayValuesChanged;
+        }
     }
+
+    // 再生中の値が届いていれば、その値を見せる。編集の計算も、見えている値から行う。
+    private TransformView Shown => _context?.PlayValues?.FindComponent(_context.Entity, TypeName) is { } running
+        ? new TransformView(running)
+        : _view;
 
     public IReadOnlyList<InspectorRowViewModel> Rows { get; }
 
@@ -81,14 +90,24 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
         {
             _context.Scene.Changed -= OnSceneChanged;
         }
+        if (_context?.PlayValues is { } playValues)
+        {
+            playValues.Changed -= OnPlayValuesChanged;
+        }
     }
 
     // Rect Transform があるとき、X と Y は Rect Transform の行が出す。Position の行は Z だけにし、上書きも Z だけで見る。
     // World Space の根の Canvas は、Transform の位置がそのまま置き場所になるので、3 つの成分を出す。
     private bool IsPositionZOnly()
     {
-        return _context is { } context && context.Scene.Find(context.Entity)?.FindComponent(RectTransformView.TypeName) is not null
-            && !UiParentSize.IsWorldSpaceRoot(context.Scene, context.Entity);
+        if (_context is not { } context)
+        {
+            return false;
+        }
+        // 値が届いているあいだは、実行中の木で決める。スクリプトが Canvas や Rect Transform を変えていることがある。
+        var scene = context.PlayValues?.FindScene(context.Entity) ?? context.Scene;
+        return scene.Find(context.Entity)?.FindComponent(RectTransformView.TypeName) is not null
+            && !UiParentSize.IsWorldSpaceRoot(scene, context.Entity);
     }
 
     private string PositionPath()
@@ -107,7 +126,7 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
     /// </summary>
     private Vector3 CurrentEuler()
     {
-        var stored = _view.LocalRotation;
+        var stored = Shown.LocalRotation;
         if (_typedEuler is { } typed && IsSameRotation(EulerAngles.ToQuaternion(typed), stored))
         {
             return typed;
@@ -151,7 +170,14 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
         {
             return;
         }
-        Commit(field, JsonVectors.Write(next.X, next.Y, next.Z));
+        var written = JsonVectors.Write(next.X, next.Y, next.Z);
+        if (_context?.ShowsPlayValues(TypeName) == true)
+        {
+            // 変えた成分だけを書く。まとめて書くと、ほかの成分の実行中の値がデータに入る。
+            Commit($"{field}.{axis}", written[axis]!.DeepClone());
+            return;
+        }
+        Commit(field, written);
     }
 
     private void Commit(string field, JsonNode value)
@@ -201,6 +227,15 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
         Position.NotifyChanged();
         Rotation.NotifyChanged();
         Scale.NotifyChanged();
+    }
+
+    // どのコンポーネントの値が届いても呼ばれる。全部の欄に知らせると、打ちかけの文字が消える。
+    private void OnPlayValuesChanged()
+    {
+        ShowPositionAxes();
+        Position.NotifyIfChanged();
+        Rotation.NotifyIfChanged();
+        Scale.NotifyIfChanged();
     }
 
     private void OnSceneChanged(object? sender, SceneChangedEventArgs e)

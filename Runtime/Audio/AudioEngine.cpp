@@ -53,6 +53,8 @@ namespace SDEngine::Audio
             this->free_slots.push_back(slot - 1);
         }
         this->candidates.reserve(MAX_VOICES);
+        // 捨てるのを待っているものの分も取る。
+        this->effects.reserve(static_cast<size_t>(MAX_MIXER_EFFECTS) * 2);
     }
 
     AudioEngine::~AudioEngine()
@@ -132,7 +134,9 @@ namespace SDEngine::Audio
             std::ranges::fill(interleaved, 0.0f);
             return;
         }
-        this->mixer->Mix(this->published_states->Read(), interleaved);
+        const MixState& state = this->published_states->Read();
+        this->mixer->Mix(state, interleaved);
+        this->mixed_serial.store(state.serial, std::memory_order_release);
         this->is_mixer_busy.clear(std::memory_order_release);
         this->device_frame_count.fetch_add(static_cast<uint64_t>(interleaved.size()) / OUTPUT_CHANNEL_COUNT,
                                            std::memory_order_release);
@@ -273,6 +277,7 @@ namespace SDEngine::Audio
         const bool advances_without_device = this->ShouldAdvanceWithoutDevice(elapsed_seconds, advance_seconds);
 
         this->CollectFinishedSlots();
+        this->CollectRetiredEffects();
         this->RefuseReversedStreams();
         this->BindRequestedPositions();
         this->ChooseMixedVoices();
@@ -294,7 +299,9 @@ namespace SDEngine::Audio
             std::ranges::fill(interleaved, 0.0f);
             return;
         }
-        this->mixer->Mix(this->published_states->Read(), interleaved);
+        const MixState& state = this->published_states->Read();
+        this->mixer->Mix(state, interleaved);
+        this->mixed_serial.store(state.serial, std::memory_order_release);
         this->is_mixer_busy.clear(std::memory_order_release);
     }
 
@@ -525,7 +532,8 @@ namespace SDEngine::Audio
         return this->mixer->TakePeak(group_id);
     }
 
-    void AudioEngine::SetMixerGroups(std::span<const MixerGroupDesc> groups)
+    void AudioEngine::SetMixerGroups(std::span<const MixerGroupDesc> groups,
+                                     std::span<const MixerEffectDesc> new_effects)
     {
         Check(groups.size() <= MAX_MIXER_GROUPS, "There are too many mixer groups");
         for (size_t index = 0; index < groups.size(); ++index)
@@ -540,8 +548,77 @@ namespace SDEngine::Audio
                                        [&group](const MixerGroupDesc& other) { return other.id == group.id; }),
                   "The ids of mixer groups must be unique");
         }
+        Check(new_effects.size() <= MAX_MIXER_EFFECTS, "There are too many mixer effects");
+        for (size_t index = 0; index < new_effects.size(); ++index)
+        {
+            const MixerEffectDesc& effect = new_effects[index];
+            Check(effect.id != 0, "The id of a mixer effect must not be 0");
+            Check(effect.group < groups.size(), "A mixer effect must belong to a mixer group");
+            Check(index == 0 || new_effects[index - 1].group <= effect.group,
+                  "Mixer effects must be sorted by their groups");
+            Check(std::ranges::all_of(effect.parameters, [](float value) { return std::isfinite(value); }),
+                  "The parameters of a mixer effect must be finite numbers");
+            Check(std::ranges::none_of(new_effects.first(index),
+                                       [&effect](const MixerEffectDesc& other) { return other.id == effect.id; }),
+                  "The ids of mixer effects must be unique");
+            Check(std::ranges::none_of(this->effects,
+                                       [&effect](const EffectRecord& record) {
+                                           return record.id == effect.id && record.type != effect.type;
+                                       }),
+                  "The type of a mixer effect must not change");
+        }
         std::ranges::copy(groups, this->mix_state->groups.begin());
         this->mix_state->group_count = static_cast<uint32_t>(groups.size());
+
+        for (EffectRecord& record : this->effects)
+        {
+            record.is_listed = false;
+        }
+        for (size_t index = 0; index < new_effects.size(); ++index)
+        {
+            const MixerEffectDesc& effect = new_effects[index];
+            auto record = std::ranges::find(this->effects, effect.id, &EffectRecord::id);
+            if (record == this->effects.end())
+            {
+                this->effects.push_back(EffectRecord{
+                    .id = effect.id, .type = effect.type, .runner = std::make_unique<MixerEffectRunner>(effect.type)});
+                record = this->effects.end() - 1;
+            }
+            // 捨てる前に戻った加工は、中の音を残したまま使い続ける。
+            record->is_listed = true;
+            record->is_retired = false;
+            this->mix_state->effects[index] = effect;
+            this->mix_state->effect_runners[index] = record->runner.get();
+        }
+        this->mix_state->effect_count = static_cast<uint32_t>(new_effects.size());
+        for (EffectRecord& record : this->effects)
+        {
+            if (!record.is_listed && !record.is_retired)
+            {
+                record.is_retired = true;
+                // 外れた並びを初めて渡すのは、次の PublishSlotStates。
+                record.retired_serial = this->mix_state->serial + 1;
+            }
+        }
+    }
+
+    void AudioEngine::SetMixerEffectsPaused(bool is_paused) noexcept
+    {
+        this->mix_state->is_effects_paused = is_paused;
+    }
+
+    uint32_t AudioEngine::GetMixerEffectCount() const noexcept
+    {
+        return static_cast<uint32_t>(this->effects.size());
+    }
+
+    void AudioEngine::CollectRetiredEffects()
+    {
+        // 音のスレッドは、渡した値の古いものへ戻らない。外れた並びを使い終えたあとは、入れ物を読まない。
+        const uint64_t mixed = this->mixed_serial.load(std::memory_order_acquire);
+        std::erase_if(this->effects, [mixed](const EffectRecord& record) {
+            return record.is_retired && mixed >= record.retired_serial;
+        });
     }
 
     void AudioEngine::PublishSlotStates()
@@ -565,6 +642,7 @@ namespace SDEngine::Audio
             state.right_to_left_target =
                 voice.is_mixed ? voice.parameters.volume * voice.parameters.right_to_left_gain : 0.0f;
         }
+        ++this->mix_state->serial;
         this->published_states->GetWriteBuffer() = *this->mix_state;
         this->published_states->Publish();
     }
@@ -583,7 +661,9 @@ namespace SDEngine::Audio
             // 音のスレッドが混ぜている。両方で進めると 2 倍の速さになるので、この回は飛ばす。
             return;
         }
-        this->mixer->Advance(this->published_states->Read(), static_cast<uint64_t>(whole_frames));
+        const MixState& state = this->published_states->Read();
+        this->mixer->Advance(state, static_cast<uint64_t>(whole_frames));
+        this->mixed_serial.store(state.serial, std::memory_order_release);
         this->is_mixer_busy.clear(std::memory_order_release);
     }
 }
