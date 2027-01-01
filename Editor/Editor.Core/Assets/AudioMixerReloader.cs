@@ -23,6 +23,7 @@ public sealed class AudioMixerReloader : IDisposable
     private readonly Dictionary<string, string> _keptFileText = new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<string> _deferred = new();
     private bool _prompting;
+    private bool _reloading;
 
     public AudioMixerReloader(
         OpenAssetDocuments documents, AssetDatabase database, AssetWatcher watcher, IReloadConflictPrompt prompt, UndoStack undo, LogStore? logs = null)
@@ -34,11 +35,13 @@ public sealed class AudioMixerReloader : IDisposable
         _undo = undo;
         _logs = logs;
         _watcher.FileChanged += OnFileChanged;
+        _undo.Changed += OnUndoChanged;
     }
 
     public void Dispose()
     {
         _watcher.FileChanged -= OnFileChanged;
+        _undo.Changed -= OnUndoChanged;
     }
 
     private void OnFileChanged(AssetFileChange change)
@@ -47,16 +50,34 @@ public sealed class AudioMixerReloader : IDisposable
         {
             return;
         }
-        if (_prompting)
+        // 確認を出している間と、ドラッグの途中（履歴に積めない）に届いた変更は、終わってから読む。
+        _deferred.Enqueue(change.Path);
+        ReloadDeferred();
+    }
+
+    private void OnUndoChanged(object? sender, EventArgs e)
+    {
+        ReloadDeferred();
+    }
+
+    private void ReloadDeferred()
+    {
+        // 取り込みが履歴に積むと、ここへ戻ってくる。外側のループが残りを読む。
+        if (_reloading)
         {
-            // 確認を出している間に届いた変更は、確認が終わってから読む。
-            _deferred.Enqueue(change.Path);
             return;
         }
-        Reload(change.Path);
-        while (!_prompting && _deferred.TryDequeue(out var path))
+        _reloading = true;
+        try
         {
-            Reload(path);
+            while (!_prompting && !_undo.IsTransactionOpen && _deferred.TryDequeue(out var path))
+            {
+                Reload(path);
+            }
+        }
+        finally
+        {
+            _reloading = false;
         }
     }
 

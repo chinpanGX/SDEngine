@@ -48,6 +48,10 @@ public static class AudioMixerCommands
     {
         private AudioMixerData? _before;
         private AudioMixerData? _after;
+        // 読んだ木も組で覚える。このコマンドのあとの読み直しが履歴から捨てられると（Prefab Mode を閉じたとき）、
+        // 値だけを戻しても、木は読み直したあとのまま残り、保存したファイルが壊れる。
+        private List<SceneYaml.Document>? _source;
+        private AudioMixerData? _readData;
 
         public string Name => name;
 
@@ -55,12 +59,14 @@ public static class AudioMixerCommands
         {
             _before ??= document.Data;
             _after ??= change(_before);
-            document.Apply(_after, 1);
+            _source ??= document.Source;
+            _readData ??= document.ReadData;
+            document.Load(_after, _source, _readData, 1);
         }
 
         public void Undo()
         {
-            document.Apply(_before!, -1);
+            document.Load(_before!, _source!, _readData!, -1);
         }
     }
 }

@@ -129,6 +129,56 @@ public sealed class AudioMixerReloaderTests : IDisposable, IReloadConflictPrompt
         Assert.Contains(AudioMixerRig.MixerPath, Assert.Single(_rig.Context.Files.Warnings).Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ExternalChange_DuringAnUndoTransaction_LoadsOnceAfterItCloses()
+    {
+        var external = External(data => AudioMixerEdit.RenameGroup(data, B, "Music"));
+        var undoCount = _rig.Undo.UndoCount;
+
+        using (var drag = _rig.Undo.BeginTransaction("Drag"))
+        {
+            WriteExternally(external);
+            RaiseChanged();
+            Assert.Equal("B", _rig.Group(B).Name);
+            drag.Commit();
+        }
+
+        Assert.Equal(external, _rig.Text);
+        Assert.Equal(undoCount + 1, _rig.Undo.UndoCount);
+        Assert.False(_rig.Model.Document!.IsDirty);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UndoAfterReloadInPrefabMode_SavesAConsistentFile(bool externalAdds)
+    {
+        var context = _rig.Context;
+        context.Add("Box");
+        var prefab = context.PathOfGuid(context.Creator.CreateFromEntity(context.Entity("Box"), "Assets")!.Value.Guid.ToString())!;
+        var before = _rig.Text;
+        Assert.True(_rig.Model.RenameGroup(B, "Mine"));
+        _rig.Model.Document!.Save();
+        Assert.True(context.Stage.Open(prefab));
+        var external = External(data => externalAdds
+            ? AudioMixerEdit.AddGroup(data, B, AudioMixerSamples.Editor().NewGroup())
+            : AudioMixerEdit.RemoveGroup(data, A));
+
+        // 読み直しは Prefab の側の履歴に積まれ、閉じると履歴ごと捨てられる。
+        WriteExternally(external);
+        Assert.Equal(external, _rig.Text);
+        Assert.True(context.Stage.Close());
+        _rig.Undo.Undo();
+        _rig.Model.Document.Save();
+
+        Assert.Equal(before, _rig.Text);
+        var saved = AudioMixerSerializer.Read(context.Files.Read(AudioMixerRig.MixerPath)).Data;
+        var ids = saved.Groups.Select(group => group.FileId).ToList();
+        Assert.Equal(AudioMixerSamples.Editor().Data.Groups.Select(group => group.FileId), ids);
+        Assert.All(saved.Groups, group => Assert.True(group.Parent is not { } parent || ids.Contains(parent)));
+        Assert.Equal(before, context.Files.Read(AudioMixerRig.MixerPath));
+    }
+
     // 見本を別に読んで変えた、外部のツールが書く文字列。
     private static string External(Func<AudioMixerData, AudioMixerData> change)
     {
