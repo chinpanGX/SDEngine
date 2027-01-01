@@ -1,14 +1,18 @@
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Core/FrameTiming.h"
+#include "Core/Reflection/Reflect.h"
 #include "Core/TaskVoid.h"
 #include "Scene/Animation/AnimatorControl.h"
 #include "Scene/Audio/AudioOutput.h"
 #include "Scene/Audio/AudioScene.h"
 #include "Scene/Audio/AudioSource.h"
 #include "Scene/EntityInfo.h"
+#include "Scene/JsonUtility.h"
 #include "Scene/Particles/ParticleControl.h"
 #include "Scene/Physics/CharacterControl.h"
 #include "Scene/Physics/PhysicsEvents.h"
@@ -23,6 +27,23 @@
 
 namespace ScriptFixture
 {
+    struct FixtureSaveItem
+    {
+        std::string name;
+        int32_t count = 0;
+        [[nodiscard]] bool operator==(const FixtureSaveItem&) const = default;
+    };
+    SDENGINE_STRUCT(FixtureSaveItem, SDENGINE_FIELD(name), SDENGINE_FIELD(count))
+
+    struct FixtureSave
+    {
+        double time = 0.0;
+        FixtureSaveItem best;
+        std::vector<FixtureSaveItem> items;
+        [[nodiscard]] bool operator==(const FixtureSave&) const = default;
+    };
+    SDENGINE_STRUCT(FixtureSave, SDENGINE_FIELD(time), SDENGINE_FIELD(best), SDENGINE_FIELD(items))
+
     struct FixtureSystem final : SDEngine::Scene::ISystem
     {
         // 名前が FixtureLoadScene:<シーン> のエンティティがあれば、そのシーンへ切り替える。スクリプトの DLL から
@@ -88,6 +109,16 @@ namespace ScriptFixture
                 if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixturePlayerPrefs")
                 {
                     SDEngine::Scene::PlayerPrefs::SetInt("Fixture", 7);
+                }
+                // スクリプトの DLL で登録した構造体を、JSON にして読み戻せることを、テストが確かめるため。
+                if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureJson")
+                {
+                    const FixtureSave save{0.1, FixtureSaveItem{"a", 1}, {FixtureSaveItem{"b", 2}, FixtureSaveItem{}}};
+                    const auto text = SDEngine::Scene::JsonUtility::ToJson(save);
+                    if (text && SDEngine::Scene::JsonUtility::FromJson<FixtureSave>(*text) == save)
+                    {
+                        entity.Get<SDEngine::Scene::EntityInfo>().name = "FixtureJson:Ok";
+                    }
                 }
             });
             // 当てはまるものが無いシーンに、AudioScene を作らない。

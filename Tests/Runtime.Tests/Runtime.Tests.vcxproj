@@ -453,6 +453,7 @@
     <ClCompile Include="Scene\PhysicsSettingsTests.cpp" />
     <ClCompile Include="Scene\ProjectSettingsTests.cpp" />
     <ClCompile Include="Scene\ApplicationTests.cpp" />
+    <ClCompile Include="Scene\JsonUtilityTests.cpp" />
     <ClCompile Include="Scene\PlayerPrefsTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
     <ClCompile Include="Scene\InputTests.cpp" />

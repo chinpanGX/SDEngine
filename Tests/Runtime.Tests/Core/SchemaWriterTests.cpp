@@ -7,6 +7,7 @@
 
 #include "Common/TestFiles.h"
 #include "Core/Hash64.h"
+#include "Core/Reflection/Reflect.h"
 #include "Core/Reflection/SchemaWriter.h"
 #include "Core/Reflection/TypeRegistry.h"
 #include "Scene/ComponentRegistry.h"
@@ -39,6 +40,12 @@ namespace
         FAIL("フィールドが無い: " << name);
         return component;
     }
+
+    struct SchemaDoubleRow
+    {
+        double amount = 0.5;
+    };
+    SDENGINE_STRUCT(SchemaDoubleRow, SDENGINE_FIELD(amount))
 }
 
 // schema.json の内容。
@@ -155,4 +162,12 @@ TEST_CASE("the default value in the schema equals the C++ initializer for every 
         }
     }
     CHECK(checked >= 12);
+}
+
+TEST_CASE("SchemaWriter: double has a name")
+{
+    const nlohmann::json written =
+        SDEngine::StructInfoToSchemaJson(ReflectStructInfo(static_cast<const SchemaDoubleRow*>(nullptr)));
+    CHECK(FieldByName(written, "amount")["ftype"] == "double");
+    CHECK(FieldByName(written, "amount")["default"] == 0.5);
 }

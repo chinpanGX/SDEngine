@@ -129,6 +129,7 @@
     <ClCompile Include="PhysicsSettings.cpp" />
     <ClCompile Include="ProjectSettings.cpp" />
     <ClCompile Include="Application.cpp" />
+    <ClCompile Include="JsonUtility.cpp" />
     <ClCompile Include="PlayerPrefs.cpp" />
     <ClCompile Include="SettingsFileWatcher.cpp" />
     <ClCompile Include="GamepadPoller.cpp" />
@@ -320,6 +321,7 @@
     <ClInclude Include="PhysicsSettings.h" />
     <ClInclude Include="ProjectSettings.h" />
     <ClInclude Include="Application.h" />
+    <ClInclude Include="JsonUtility.h" />
     <ClInclude Include="PlayerPrefs.h" />
     <ClInclude Include="SettingsFileWatcher.h" />
     <ClInclude Include="GamepadPoller.h" />
