@@ -45,6 +45,10 @@ internal sealed class RuntimeServices
         // 再生中の木: Hierarchy の表示だけに使う。停止したら捨てる。
         PlayHierarchy = new PlayHierarchyStore(scene, selection, schema);
         PlayHierarchy.Attach(Events, playback);
+        // 再生中に選んだエンティティの値: Inspector の表示と、再生中だけあるエンティティの編集に使う。
+        PlayEntity = new PlayEntityStore(PlayHierarchy, scene, selection, schema, connection.Channel, TimeProvider.System, uiContext);
+        PlayEntity.Attach(Events);
+        PlayValues.Connect(PlayEntity);
         UiDrivenRects = new UiDrivenRectStore();
         UiDrivenRects.Attach(Events);
         // Scene View: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
@@ -71,6 +75,8 @@ internal sealed class RuntimeServices
     public PlayValueStore PlayValues { get; }
 
     public PlayHierarchyStore PlayHierarchy { get; }
+
+    public PlayEntityStore PlayEntity { get; }
 
     /// <summary>並べる部品が決めた Rect Transform の値。停止しても捨てない。</summary>
     public UiDrivenRectStore UiDrivenRects { get; }

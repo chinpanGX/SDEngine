@@ -206,6 +206,15 @@ namespace SDEngine::EditorLink
         std::vector<BatchItem> commands;
     };
 
+    // 実行中だけのエンティティへの編集。ドキュメントの命令ではなく、seq は無い。当てられないときは捨てる。
+    struct EditPlayEntity
+    {
+        static constexpr std::string_view TYPE_NAME = "EditPlayEntity";
+
+        // SetFields、AddComponent、RemoveComponent だけ。
+        std::vector<BatchItem> commands;
+    };
+
     // ---- 制御のコマンド（seq 無し。最新が勝つ）----
 
     // 選択（Scene View のアウトライン用）。ドキュメントの命令ではなく、digest の対象外。
@@ -350,6 +359,25 @@ namespace SDEngine::EditorLink
         std::vector<std::string> removed;
         // 増えたものと、変わったもの。親が先、兄弟は位置の順。
         std::vector<PlayEntityItem> entities;
+    };
+
+    // 選んだエンティティの祖先 1 つの、Inspector の計算に要る型だけの値。
+    struct PlayEntityAncestor
+    {
+        std::string entity;
+        nlohmann::json components = nlohmann::json::object();
+    };
+
+    // 再生中に 1 つだけ選んだエンティティの、いまのコンポーネントと値。停止中は送らない。
+    struct PlayEntityValues
+    {
+        static constexpr std::string_view TYPE_NAME = "PlayEntityValues";
+
+        std::string entity;
+        // 型名から、シーンに保存する形の値。いつも全部を入れる。EntityInfo も入る。
+        nlohmann::json components = nlohmann::json::object();
+        // 直接の親から根まで。根を選んだときは空。
+        std::vector<PlayEntityAncestor> ancestors;
     };
 
     // 1 つだけ選んだ UI の Rect Transform の、並べる部品が決めた値と親の大きさ。停止中も送る。

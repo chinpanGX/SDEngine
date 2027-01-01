@@ -21,6 +21,8 @@ public sealed class FieldViewModel : ObservableObject
     private readonly ComponentData _data;
     private bool _isVisible = true;
     private bool _isEnabled = true;
+    private JsonNode? _notified;
+    private bool _notifiedOverride;
 
     internal FieldViewModel(ComponentInspectorViewModel owner, FieldSchema schema, ComponentData data)
     {
@@ -29,6 +31,7 @@ public sealed class FieldViewModel : ObservableObject
         Schema = schema;
         // Volume のフィールドは {"override", "value"}。型情報の既定値の形で見分ける。
         HasOverride = IsOverrideShape(schema.DefaultValue) || IsOverrideShape(data.Get(schema.Name));
+        Remember();
     }
 
     public FieldSchema Schema { get; }
@@ -53,7 +56,7 @@ public sealed class FieldViewModel : ObservableObject
     public bool IsOverridden => HasOverride && Stored()?["override"]?.GetValue<bool>() == true;
 
     /// <summary>今の値。Volume のフィールドは、{"override", "value"} の value を返す。再生中にランタイムが返した値があれば、その値（表示だけ。データは変えない）。</summary>
-    public JsonNode? Value => !HasOverride && _owner.PlayValueOf(Name) is { } played ? played : HasOverride ? Stored()?["value"] : Raw();
+    public JsonNode? Value => !HasOverride && _owner.TryGetPlayValue(Name, out var played) ? played : HasOverride ? Stored()?["value"] : Raw();
 
     public bool IsVisible
     {
@@ -80,6 +83,7 @@ public sealed class FieldViewModel : ObservableObject
         {
             _data.Set(Name, copy);
         }
+        Remember();
         OnPropertyChanged(nameof(Value));
         // 条件は同じコンポーネントのほかの行の値を見るので、全行を計算し直す。
         _owner.Refresh();
@@ -94,14 +98,33 @@ public sealed class FieldViewModel : ObservableObject
         }
         EnsureStored()["override"] = JsonValue.Create(isOverridden);
         _data.Touch();
+        _notifiedOverride = isOverridden;
         OnPropertyChanged(nameof(IsOverridden));
     }
 
     /// <summary>データが Undo やリセットで外から書き換えられたとき、値を読み直させる。</summary>
     internal void NotifyDataChanged()
     {
+        Remember();
         OnPropertyChanged(nameof(Value));
         OnPropertyChanged(nameof(IsOverridden));
+    }
+
+    /// <summary>見えている値が、最後に知らせた値と違うときだけ知らせる。知らせたら真。</summary>
+    internal bool NotifyIfChanged()
+    {
+        if (IsOverridden == _notifiedOverride && JsonNode.DeepEquals(Value, _notified))
+        {
+            return false;
+        }
+        NotifyDataChanged();
+        return true;
+    }
+
+    private void Remember()
+    {
+        _notified = Value?.DeepClone();
+        _notifiedOverride = IsOverridden;
     }
 
     internal void Refresh(Func<string, JsonNode?> getValue)
@@ -152,6 +175,8 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 {
     /// <summary>有効チェックを表すフィールドの名前（bool。Unity の Behaviour.enabled と同じ）。</summary>
     public const string EnabledFieldName = "enabled";
+
+    private IDisposable? _dragHold;
 
     private const string CanvasScalerType = "CanvasScaler";
     private const string UnusedScalerNotice = "World Space の Canvas では使いません";
@@ -307,6 +332,8 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        // ドラッグの途中で欄が作り直されると、ドラッグの終わりが来ないことがある。
+        _dragHold?.Dispose();
         CustomEditor?.Dispose();
         foreach (var row in _rowsByName.Values.OfType<IDisposable>())
         {
@@ -364,6 +391,35 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         undo.Execute(CreateSetCommand(field, value));
     }
 
+    /// <summary>
+    /// 数の配列（ベクトル、色）の確定で、変えた成分だけを書くとき真。
+    /// 再生中の値を見せているあいだだけ。配列の全体を書くと、ほかの成分の再生中の値がデータに入るため。
+    /// データが要素の数の合う配列でないときは、成分の道が引けないので偽。
+    /// </summary>
+    internal bool WritesComponents(FieldViewModel field, int count)
+    {
+        return _sink is null && _context is { } context && !field.HasOverride && context.ShowsPlayValues(TypeName)
+            && _data.Get(field.Name) is JsonArray stored && stored.Count == count;
+    }
+
+    /// <summary>
+    /// <paramref name="next"/> のうち、見えている値（<paramref name="shown"/>）と違う成分だけを、<see cref="SetFieldsCommand"/> 1 つで書く。
+    /// <see cref="WritesComponents"/> が真のときだけ呼ぶ。
+    /// </summary>
+    internal void CommitFieldComponents(FieldViewModel field, IReadOnlyList<float> shown, IReadOnlyList<float> next)
+    {
+        var context = _context!;
+        var written = JsonValues.ToArray(next);
+        var changed = Enumerable.Range(0, next.Count)
+            .Where(index => !next[index].Equals(shown[index]))
+            .Select(index => ($"{field.Name}.{index}", written[index]?.DeepClone()))
+            .ToArray();
+        if (changed.Length > 0 && CanEdit(field))
+        {
+            context.Undo.Execute(SetFieldsCommand.Create(context.Scene, context.Entity, TypeName, changed));
+        }
+    }
+
     /// <summary>編集を積む履歴。履歴につないでいないときは null。</summary>
     internal UndoStack? Undo => _sink?.Undo ?? _context?.Undo;
 
@@ -419,11 +475,14 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 
     internal FieldDragSession BeginFieldDrag(FieldViewModel field)
     {
+        // ドラッグのあいだは、届いた値を止める。スライダーに届いた値が、利用者の操作として書かれるため。
+        _dragHold?.Dispose();
+        _dragHold = _context?.HoldPlayValues?.Invoke(TypeName);
         return _sink is not null
-            ? new FieldDragSession(field, _sink.Undo, value => _sink.CreateSetValue(field, value), storedInData: true)
+            ? new FieldDragSession(field, _sink.Undo, value => _sink.CreateSetValue(field, value), storedInData: true, _dragHold)
             : _context is null
                 ? new FieldDragSession(field, _context, TypeName)
-                : new FieldDragSession(field, _context.Undo, value => CreateContextCommand(_context, field, value), field.IsStored);
+                : new FieldDragSession(field, _context.Undo, value => CreateContextCommand(_context, field, value), field.IsStored, _dragHold);
     }
 
     /// <summary>
@@ -533,14 +592,30 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 
     internal JsonNode? PlayValueOf(string field)
     {
-        return _context?.PlayValues is { } store && store.TryGet(_context.Entity, TypeName, field, out var value) ? value : null;
+        return TryGetPlayValue(field, out var value) ? value : null;
     }
 
+    // 値が null でも、届いていれば真。外れた参照を、データの値で隠さないため。
+    internal bool TryGetPlayValue(string field, out JsonNode? value)
+    {
+        value = null;
+        return _context?.PlayValues is { } store && store.TryGet(_context.Entity, TypeName, field, out value);
+    }
+
+    // どのコンポーネントの値が届いても呼ばれる。全部の欄に知らせると、打ちかけの文字が消える。
     private void OnPlayValuesChanged()
     {
+        UpdateUnusedScaler();
+        var changed = false;
         foreach (var field in Fields)
         {
-            field.NotifyDataChanged();
+            changed |= field.NotifyIfChanged();
+        }
+        if (changed)
+        {
+            // 条件で出す行と、ヘッダのチェックを合わせる。
+            Refresh();
+            OnPropertyChanged(nameof(IsEnabled));
         }
     }
 
@@ -559,7 +634,9 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 
     private bool IsUnusedScaler()
     {
-        return TypeName == CanvasScalerType && _context is { } context && UiParentSize.IsWorldSpaceRoot(context.Scene, context.Entity);
+        // 値が届いているあいだは、実行中の木で決める。
+        return TypeName == CanvasScalerType && _context is { } context
+            && UiParentSize.IsWorldSpaceRoot(context.PlayValues?.FindScene(context.Entity) ?? context.Scene, context.Entity);
     }
 
     // 使われるかは、自分の Canvas の Render Mode、自分と祖先の Canvas の増減、親の付け替えで変わる。

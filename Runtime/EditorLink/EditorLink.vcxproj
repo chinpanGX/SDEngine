@@ -73,6 +73,8 @@
     <ClCompile Include="Protocol\ProtocolWriter.cpp" />
     <ClCompile Include="RenderGraphSnapshotSender.cpp" />
     <ClCompile Include="SceneCommandApplier.cpp" />
+    <ClCompile Include="PlayEntityEdits.cpp" />
+    <ClCompile Include="PlayEntitySender.cpp" />
     <ClCompile Include="PlayHierarchySender.cpp" />
     <ClCompile Include="PlayValuesSender.cpp" />
     <ClCompile Include="UiDrivenRectSender.cpp" />
@@ -119,6 +121,8 @@
     <ClInclude Include="Protocol\ProtocolWriter.h" />
     <ClInclude Include="RenderGraphSnapshotSender.h" />
     <ClInclude Include="SceneCommandApplier.h" />
+    <ClInclude Include="PlayEntityEdits.h" />
+    <ClInclude Include="PlayEntitySender.h" />
     <ClInclude Include="PlayHierarchySender.h" />
     <ClInclude Include="PlayValuesSender.h" />
     <ClInclude Include="UiDrivenRectSender.h" />

@@ -129,7 +129,7 @@ public partial class MainWindow : Window
                 : null, _runtime.UiDrivenRects,
             path => projectRoot is not null && assets.Documents.OpenProjectSettings(assets.FullPath(path)) is { } projectSettings
                 ? new ProjectSettingsInspectorViewModel(projectSettings, UndoStack, projectRoot)
-                : null);
+                : null, _runtime.PlayEntity);
         // モデルと Prefab のドロップは、Inspector のあとにつなぐ。問い合わせの答えを待つ側は、あとから UI スレッドに
         // 戻って続くので、問い合わせの窓口を Inspector より先に作っても、動きは変わらない。
         var modelDrop = assets.Database is { } database && assets.PathOfGuid is { } pathOfGuid

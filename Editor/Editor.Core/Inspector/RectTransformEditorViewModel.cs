@@ -20,7 +20,9 @@ namespace SDEngine.Editor.Core.Inspector;
 /// <remarks>
 /// 根の Canvas（祖先に Canvas の無い Canvas）の Rect Transform は、配置に値を使わないので、編集できないようにする。
 /// ただし、World Space の根の Canvas は、Width、Height、Pivot を編集できる。位置は Transform の Position で決める。
-/// 再生中の値は表示しない（Transform の欄と同じ）。編集は、いつもデータの値を元にする。
+/// 再生中に選んだエンティティの値が届いていれば、その値を表示し、編集もその値から計算する（Transform の欄と同じ）。
+/// このあいだは、見えている値と違う成分だけを書く。ほかの成分の再生中の値を、データに入れないため。
+/// 親の大きさ、根の Canvas かどうか、並べる部品の判定も、実行中の木から求める。届いていなければ、データの値とシーンを使う。
 /// 並べる部品（親の Layout Group、自分の Content Size Fitter）が決める値の欄は、編集できないようにして、ランタイムが決めた値を出す。
 /// どの欄を止めるかは、シーンのデータから決める（切断中も止めるため）。値がまだ届いていなければ、保存した値を出す。
 /// </remarks>
@@ -114,6 +116,10 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
             {
                 rects.Changed += OnDrivenRectChanged;
             }
+            if (_context.PlayValues is { } playValues)
+            {
+                playValues.Changed += OnPlayValuesChanged;
+            }
         }
     }
 
@@ -157,6 +163,10 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
             if (_context.UiDrivenRects is { } rects)
             {
                 rects.Changed -= OnDrivenRectChanged;
+            }
+            if (_context.PlayValues is { } playValues)
+            {
+                playValues.Changed -= OnPlayValuesChanged;
             }
         }
     }
@@ -218,13 +228,33 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         }
         var rotation = Quaternion.Identity;
         var scale = Vector3.One;
-        if (_context?.Scene.Find(_context.Entity)?.FindComponent(TransformView.TypeName) is { } transform)
+        if (FindTransform() is { } transform)
         {
             var view = new TransformView(transform);
             rotation = view.LocalRotation;
             scale = view.LocalScale;
         }
         return RectTransformMath.WithPivot(v, Clamp01(pivot), ParentSize(), rotation, scale);
+    }
+
+    // 値が届いているあいだは、実行中の木。親の大きさ、根の Canvas かどうか、並べる部品を、ここから求める。
+    private SceneDocument Tree(ComponentEditContext context)
+    {
+        return context.PlayValues?.FindScene(context.Entity) ?? context.Scene;
+    }
+
+    // 欄に出し、編集の計算の元にし、書くかどうかを比べる値。再生中の値が届いていれば、その値。
+    private RectTransformValues Source()
+    {
+        return _context?.PlayValues?.FindComponent(_context.Entity, TypeName) is { } running ? new RectTransformView(running).Values : _view.Values;
+    }
+
+    private ComponentData? FindTransform()
+    {
+        return _context is not { } context
+            ? null
+            : context.PlayValues?.FindComponent(context.Entity, TransformView.TypeName)
+                ?? context.Scene.Find(context.Entity)?.FindComponent(TransformView.TypeName);
     }
 
     private static Vector2 Clamp01(Vector2 value)
@@ -241,20 +271,21 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         {
             return Vector2.Zero;
         }
-        if (_context.UiDrivenRects is { } rects && UiDrivenValues.IsParentSizeDriven(_context.Scene, _context.Entity)
+        var tree = Tree(_context);
+        if (_context.UiDrivenRects is { } rects && UiDrivenValues.IsParentSizeDriven(tree, _context.Entity)
             && rects.TryGet(_context.Entity, out _, out _, out var parentSize))
         {
             return parentSize;
         }
         return UiParentSize.Compute(
-            _context.Scene, _context.Entity, _context.UiScreenSize?.Invoke() ?? GameViewViewModel.DefaultUiScreenSize);
+            tree, _context.Entity, _context.UiScreenSize?.Invoke() ?? GameViewViewModel.DefaultUiScreenSize);
     }
 
-    // 欄に出し、編集の計算の元にする値。保存した値のうち、部品が決める値を、ランタイムが決めた値に替える。
+    // 欄に出し、編集の計算の元にする値。元の値のうち、部品が決める値を、ランタイムが決めた値に替える。
     // 位置が決められる軸は、アンカーを親の左上にする（ランタイムの値は、親の左上から測ってあるため）。
     private RectTransformValues Shown()
     {
-        var values = _view.Values;
+        var values = Source();
         if (_driven == UiDrivenFields.None)
         {
             return values;
@@ -314,7 +345,7 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         {
             return false;
         }
-        var (fields, sources) = UiDrivenValues.Compute(_context.Scene, _context.Entity);
+        var (fields, sources) = UiDrivenValues.Compute(Tree(_context), _context.Entity);
         if (fields == _driven && sources.SequenceEqual(_drivenSources))
         {
             return false;
@@ -339,12 +370,12 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
 
     private bool IsRootCanvas()
     {
-        return _context is not null && UiParentSize.IsRootCanvas(_context.Scene, _context.Entity);
+        return _context is not null && UiParentSize.IsRootCanvas(Tree(_context), _context.Entity);
     }
 
     private bool IsWorldSpaceRoot()
     {
-        return _context is not null && UiParentSize.IsWorldSpaceRoot(_context.Scene, _context.Entity);
+        return _context is not null && UiParentSize.IsWorldSpaceRoot(Tree(_context), _context.Entity);
     }
 
     private string[] HorizontalOverridePaths()
@@ -358,9 +389,9 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
     }
 
     // World Space の根の Pivot を替えたときに、四角を保つために Transform の位置を動かすコマンド。動かさなくてよければ null。
-    private static SetFieldsCommand? MoveForPivot(ComponentEditContext context, RectTransformValues current, RectTransformValues next)
+    private SetFieldsCommand? MoveForPivot(ComponentEditContext context, RectTransformValues current, RectTransformValues next)
     {
-        if (current.Pivot == next.Pivot || context.Scene.Find(context.Entity)?.FindComponent(TransformView.TypeName) is not { } transform)
+        if (current.Pivot == next.Pivot || FindTransform() is not { } transform)
         {
             return null;
         }
@@ -371,8 +402,20 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         {
             return null;
         }
-        return SetFieldsCommand.Create(
-            context.Scene, context.Entity, TransformView.TypeName, ("localPosition", JsonVectors.Write(position.X, position.Y, position.Z)));
+        var written = JsonVectors.Write(position.X, position.Y, position.Z);
+        if (!context.ShowsPlayValues(TransformView.TypeName))
+        {
+            return SetFieldsCommand.Create(context.Scene, context.Entity, TransformView.TypeName, ("localPosition", written));
+        }
+        // 再生中の値を見せているあいだは、変わった成分だけを書く。
+        var before = view.LocalPosition;
+        float[] from = [before.X, before.Y, before.Z];
+        float[] to = [position.X, position.Y, position.Z];
+        var fields = Enumerable.Range(0, 3)
+            .Where(axis => from[axis] != to[axis])
+            .Select(axis => ($"localPosition.{axis}", written[axis]?.DeepClone()))
+            .ToArray();
+        return fields.Length == 0 ? null : SetFieldsCommand.Create(context.Scene, context.Entity, TransformView.TypeName, fields);
     }
 
     // 変わったフィールドだけを、1 つのコマンドで書く。変化が無ければ、Undo に積まない。
@@ -383,7 +426,8 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         {
             return;
         }
-        var current = _view.Values;
+        // 書くかどうかは、見えている元の値と比べる。データの値とは比べない。
+        var current = Source();
         next = KeepDriven(next, current);
         if (isWorldSpaceRoot)
         {
@@ -391,11 +435,27 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
             next = current with { Pivot = next.Pivot, SizeDelta = next.SizeDelta };
         }
         var fields = new List<(string Path, JsonNode? Value)>();
+        // 再生中の値を見せているあいだは、変わった成分だけを書く。まとめて書くと、ほかの成分の再生中の値がデータに入る。
+        var writesComponents = _context?.ShowsPlayValues(TypeName) == true;
         void Add(string field, Vector2 before, Vector2 after)
         {
-            if (before != after)
+            if (before == after)
             {
-                fields.Add((field, JsonVectors.Write(after.X, after.Y)));
+                return;
+            }
+            var written = JsonVectors.Write(after.X, after.Y);
+            if (!writesComponents)
+            {
+                fields.Add((field, written));
+                return;
+            }
+            if (before.X != after.X)
+            {
+                fields.Add(($"{field}.0", written[0]?.DeepClone()));
+            }
+            if (before.Y != after.Y)
+            {
+                fields.Add(($"{field}.1", written[1]?.DeepClone()));
             }
         }
         if (!IsFinite(next.AnchorMin) || !IsFinite(next.AnchorMax) || !IsFinite(next.Pivot)
@@ -456,6 +516,31 @@ public sealed class RectTransformEditorViewModel : ICustomComponentEditor
         {
             UpdateEnabled();
             NotifyAll();
+        }
+    }
+
+    // どのコンポーネントの値が届いても呼ばれる。結果が同じなら知らせない（入力の途中の文字を消さないため）。
+    // 祖先の値だけが変わっても、並べる部品と根の Canvas の判定が変わることがある。
+    private void OnPlayValuesChanged()
+    {
+        var isDrivenChanged = UpdateDriven();
+        var isWorldSpaceRoot = IsWorldSpaceRoot();
+        UpdateEnabled();
+        if (isDrivenChanged || isWorldSpaceRoot != _isWorldSpaceRoot)
+        {
+            _isWorldSpaceRoot = isWorldSpaceRoot;
+            NotifyAll();
+            return;
+        }
+        ShowAxisModes();
+        var changed = false;
+        foreach (var row in _vectorRows)
+        {
+            changed |= row.NotifyIfChanged();
+        }
+        if (changed)
+        {
+            Preset.NotifyChanged();
         }
     }
 

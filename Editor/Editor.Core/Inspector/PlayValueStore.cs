@@ -18,8 +18,34 @@ public sealed class PlayValueStore
     /// <summary>値が入れ替わったとき、または捨てたとき。</summary>
     public event Action? Changed;
 
+    private PlayEntityStore? _entities;
+
+    /// <summary>選んだエンティティの値（<c>PlayEntityValues</c>）も、ここから引けるようにする。</summary>
+    public void Connect(PlayEntityStore entities)
+    {
+        ArgumentNullException.ThrowIfNull(entities);
+        _entities = entities;
+        entities.ValuesChanged += () => Changed?.Invoke();
+    }
+
+    /// <summary>選んだエンティティの、実行中のコンポーネント。値が届いていないエンティティと、持っていない型では null。</summary>
+    public ComponentData? FindComponent(EntityId entity, string component)
+    {
+        return _entities?.FindComponent(entity, component);
+    }
+
+    /// <summary>値が届いているエンティティなら、実行中の木。ほかは null。祖先の値を読むのに使う。</summary>
+    public SceneDocument? FindScene(EntityId entity)
+    {
+        return _entities is { } entities && entities.Target == entity ? entities.Document : null;
+    }
+
     public bool TryGet(EntityId entity, string component, string field, out JsonNode? value)
     {
+        if (FindComponent(entity, component) is { } running && running.Values.TryGetValue(field, out value))
+        {
+            return true;
+        }
         return _values.TryGetValue((entity, component, field), out value);
     }
 

@@ -4,6 +4,7 @@
 
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/FrameLoop.h"
+#include "Runtime/RenderExtractSystem.h"
 #include "Runtime/ScriptTimeOfDayFields.h"
 #include "Scene/NamedFieldAccess.h"
 #include "Scene/PlayState.h"
@@ -41,6 +42,11 @@ namespace SDEngine::App
         if (auto& sender = context.debug.play_hierarchy_sender)
         {
             sender->Update(FrameClock::now(), context.scene.scene_holder.Get(), context.scene.scene_manager,
+                           context.scene.play_controller.GetState());
+        }
+        if (auto& sender = context.debug.play_entity_sender)
+        {
+            sender->Update(FrameClock::now(), context.scene.scene_holder.Get(), GetRenderExtractContext().selection,
                            context.scene.play_controller.GetState());
         }
     }

@@ -8,6 +8,8 @@ public sealed class VectorComponentViewModel : ObservableObject
     private readonly Func<float> _read;
     private readonly Action<float> _write;
     private bool _isEnabled = true;
+    private bool _isTyping;
+    private float _notified;
 
     internal VectorComponentViewModel(string label, Func<float> read, Action<float> write, string automationId = "")
     {
@@ -15,6 +17,7 @@ public sealed class VectorComponentViewModel : ObservableObject
         AutomationId = automationId;
         _read = read;
         _write = write;
+        _notified = read();
     }
 
     public string Label { get; }
@@ -25,7 +28,28 @@ public sealed class VectorComponentViewModel : ObservableObject
     public float Value
     {
         get => _read();
-        set => _write(value);
+        set => Commit(value);
+    }
+
+    /// <summary>
+    /// 利用者が文字を打っている途中のとき真。真のあいだは、<see cref="Value"/> の変更を知らせない（届いた値で、打ちかけの文字を消さないため）。
+    /// 偽に戻すと、今の値を知らせる。
+    /// </summary>
+    public bool IsTyping
+    {
+        get => _isTyping;
+        set
+        {
+            if (_isTyping == value)
+            {
+                return;
+            }
+            _isTyping = value;
+            if (!value)
+            {
+                NotifyChanged();
+            }
+        }
     }
 
     /// <summary>偽のとき、この欄だけ編集できない（行のほかの欄は編集できる）。</summary>
@@ -39,10 +63,29 @@ public sealed class VectorComponentViewModel : ObservableObject
     public void Commit(float value)
     {
         _write(value);
+        // 書いたら、打っている途中ではない。同じ値で書かれなかったときも、欄を今の値に戻す。
+        IsTyping = false;
     }
 
     internal void NotifyChanged()
     {
+        if (_isTyping)
+        {
+            return;
+        }
+        _notified = _read();
         OnPropertyChanged(nameof(Value));
+    }
+
+    /// <summary>見えている値が、最後に知らせた値と違うときだけ知らせる。知らせたら真。</summary>
+    internal bool NotifyIfChanged()
+    {
+        // NaN は自分と等しくないので、Equals で比べる。
+        if (_isTyping || _read().Equals(_notified))
+        {
+            return false;
+        }
+        NotifyChanged();
+        return true;
     }
 }

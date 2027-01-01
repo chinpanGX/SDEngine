@@ -52,6 +52,9 @@ internal sealed class PlayProject : IDisposable
             Path.Combine(scripts, "SceneSwitchScript.dll"));
     }
 
+    /// <summary>プロジェクトのフォルダ。</summary>
+    public string Root => _project.Path;
+
     /// <summary>A を開いて、エディタを起動する。<paramref name="runtimeArgument"/> は、ランタイムに渡す引数（<c>--null-render</c> など）。</summary>
     public EditorApp Launch(string runtimeArgument)
     {

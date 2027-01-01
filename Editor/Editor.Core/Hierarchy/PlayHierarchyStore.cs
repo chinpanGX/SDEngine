@@ -70,6 +70,15 @@ public sealed class PlayHierarchyStore : ISceneRowSource
     /// <summary>reset の木を、まとめて反映し終えた。</summary>
     public event Action? ResetApplied;
 
+    /// <summary>届いた木を Document に反映しているあいだ、真。Document.Changed を出し終えるまで真のまま。</summary>
+    public bool IsApplying { get; private set; }
+
+    /// <summary>1 回の反映と、停止で空にしたあと。<see cref="IsApplying"/> は偽になっている。</summary>
+    public event Action? Applied;
+
+    /// <summary>真を返したエンティティのコンポーネントは、足し外ししない。null なら、全部を合わせる。</summary>
+    public Func<EntityId, bool>? KeepsComponents { get; set; }
+
     public event Action? ScenesChanged;
 
     public int SceneOf(EntityId root)
@@ -126,7 +135,15 @@ public sealed class PlayHierarchyStore : ISceneRowSource
         }
         if (Document.Roots.Count > 0)
         {
-            Document.ReplaceAll([]);
+            IsApplying = true;
+            try
+            {
+                Document.ReplaceAll([]);
+            }
+            finally
+            {
+                IsApplying = false;
+            }
         }
         _sceneOf.Clear();
         if (_scenes.Count > 0)
@@ -135,6 +152,7 @@ public sealed class PlayHierarchyStore : ISceneRowSource
             ScenesChanged?.Invoke();
         }
         LostSelection = false;
+        Applied?.Invoke();
     }
 
     private void ApplyParts(List<PlayHierarchy> parts)
@@ -159,16 +177,24 @@ public sealed class PlayHierarchyStore : ISceneRowSource
             _sceneOf[id] = item.Scene;
         }
 
-        using (Document.BeginChangeGroup())
+        IsApplying = true;
+        try
         {
-            if (reset)
+            using (Document.BeginChangeGroup())
             {
-                Document.ReplaceAll(entities.Select(item => new EntityData(EntityId.Parse(item.Id), ParentOf(item), ComponentsOf(item))));
+                if (reset)
+                {
+                    Document.ReplaceAll(entities.Select(item => new EntityData(EntityId.Parse(item.Id), ParentOf(item), ComponentsOf(item))));
+                }
+                else
+                {
+                    ApplyChanges(removed, entities);
+                }
             }
-            else
-            {
-                ApplyChanges(removed, entities);
-            }
+        }
+        finally
+        {
+            IsApplying = false;
         }
         foreach (var id in _sceneOf.Keys.Where(id => !Document.Contains(id)).ToList())
         {
@@ -192,6 +218,7 @@ public sealed class PlayHierarchyStore : ISceneRowSource
         {
             ResetApplied?.Invoke();
         }
+        Applied?.Invoke();
     }
 
     // この順なら、途中で親子が輪にならず、消える親の下から出た子も残る。
@@ -262,6 +289,11 @@ public sealed class PlayHierarchyStore : ISceneRowSource
             {
                 Document.SetFields(entity.Id, EntityInfoView.TypeName, fields);
             }
+        }
+        // 値を別に受けているエンティティは、値と一緒に足し外しする。先に足すと、既定値の欄が一瞬出る。
+        if (KeepsComponents?.Invoke(entity.Id) == true)
+        {
+            return;
         }
         foreach (var type in entity.Components.Select(component => component.TypeName).ToList())
         {

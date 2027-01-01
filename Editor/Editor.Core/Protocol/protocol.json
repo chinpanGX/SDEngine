@@ -1,5 +1,5 @@
 {
-  "protocolHash": "2dd57d9dd2f49592",
+  "protocolHash": "e5be5194fc758103",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -949,6 +949,28 @@
     {
       "fields": [
         {
+          "default": [],
+          "element": {
+            "default": {
+              "body": {},
+              "type": ""
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "BatchItem"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "commands"
+        }
+      ],
+      "kind": "cmd",
+      "type": "EditPlayEntity"
+    },
+    {
+      "fields": [
+        {
           "default": 0,
           "ftype": "int",
           "meta": {},
@@ -1614,6 +1636,40 @@
       ],
       "kind": "cmd",
       "type": "PlayAudioPreview"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "entity"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "components"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "components": {},
+              "entity": ""
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "PlayEntityAncestor"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "ancestors"
+        }
+      ],
+      "kind": "evt",
+      "type": "PlayEntityValues"
     },
     {
       "fields": [
@@ -3093,6 +3149,23 @@
         }
       ],
       "name": "LogEntryMessage"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "entity"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "components"
+        }
+      ],
+      "name": "PlayEntityAncestor"
     },
     {
       "fields": [

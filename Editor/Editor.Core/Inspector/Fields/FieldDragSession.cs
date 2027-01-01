@@ -16,6 +16,7 @@ internal sealed class FieldDragSession
     private readonly UndoTransaction? _transaction;
     private readonly JsonNode? _startValue;
     private readonly bool _inert;
+    private readonly IDisposable? _hold;
     private bool _closed;
 
     public FieldDragSession(FieldViewModel field, ComponentEditContext? context, string typeName)
@@ -32,8 +33,11 @@ internal sealed class FieldDragSession
     /// <param name="undo">履歴。無いときは、履歴を使わず値だけを書き換える。</param>
     /// <param name="makeCommand">値から、書き込むコマンドを作る。<paramref name="undo"/> があるときは要る。</param>
     /// <param name="storedInData">書き込み先にこのフィールドの値があるか。無いときは書き込まない（Undo にも Changed にも載らないため）。</param>
-    public FieldDragSession(FieldViewModel field, UndoStack? undo, Func<JsonNode?, IUndoableCommand>? makeCommand, bool storedInData)
+    /// <param name="hold">ドラッグが終わったら閉じるもの。値を書き終えたあとに閉じる。</param>
+    public FieldDragSession(
+        FieldViewModel field, UndoStack? undo, Func<JsonNode?, IUndoableCommand>? makeCommand, bool storedInData, IDisposable? hold = null)
     {
+        _hold = hold;
         _field = field;
         _makeCommand = makeCommand;
         _startValue = field.Value?.DeepClone();
@@ -64,23 +68,37 @@ internal sealed class FieldDragSession
     {
         ThrowIfClosed();
         _closed = true;
-        _transaction?.Commit();
+        try
+        {
+            _transaction?.Commit();
+        }
+        finally
+        {
+            _hold?.Dispose();
+        }
     }
 
     public void Cancel()
     {
         ThrowIfClosed();
         _closed = true;
-        if (_inert)
+        try
         {
-            return;
+            if (_inert)
+            {
+                return;
+            }
+            if (_transaction is null)
+            {
+                _field.SetValue(_startValue);
+                return;
+            }
+            _transaction.Cancel();
         }
-        if (_transaction is null)
+        finally
         {
-            _field.SetValue(_startValue);
-            return;
+            _hold?.Dispose();
         }
-        _transaction.Cancel();
     }
 
     private void ThrowIfClosed()

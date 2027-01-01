@@ -331,6 +331,8 @@
     <ClCompile Include="EditorLink\RenderGraphSnapshotSenderTests.cpp" />
     <ClCompile Include="EditorLink\RuntimeEventTests.cpp" />
     <ClCompile Include="EditorLink\SceneCommandApplierTests.cpp" />
+    <ClCompile Include="EditorLink\PlayEntityEditsTests.cpp" />
+    <ClCompile Include="EditorLink\PlayEntitySenderTests.cpp" />
     <ClCompile Include="EditorLink\PlayHierarchySenderTests.cpp" />
     <ClCompile Include="EditorLink\PlayValuesSenderTests.cpp" />
     <ClCompile Include="EditorLink\UiDrivenRectSenderTests.cpp" />

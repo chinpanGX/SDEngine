@@ -33,6 +33,7 @@ public sealed class VolumeEditorViewModel : ICustomComponentEditor
     private readonly ComponentEditContext _context;
     private readonly VolumeProfileStore _store;
     private readonly ComponentInspectorViewModel _body;
+    private string _loadedProfile = string.Empty;
 
     /// <summary>この手書きの Inspector が作れるか（<see cref="CustomEditorFactory"/> が、作る前に調べる）。</summary>
     public static bool IsAvailable(ComponentEditContext? context)
@@ -60,6 +61,10 @@ public sealed class VolumeEditorViewModel : ICustomComponentEditor
         Rows = BuildRows();
         Reload();
         _context.Scene.Changed += OnSceneChanged;
+        if (_context.PlayValues is { } playValues)
+        {
+            playValues.Changed += OnPlayValuesChanged;
+        }
     }
 
     /// <summary>画面に出す行の並び。</summary>
@@ -87,6 +92,10 @@ public sealed class VolumeEditorViewModel : ICustomComponentEditor
     public void Dispose()
     {
         _context.Scene.Changed -= OnSceneChanged;
+        if (_context.PlayValues is { } playValues)
+        {
+            playValues.Changed -= OnPlayValuesChanged;
+        }
         Overrides.Dispose();
         Profile.Dispose();
         _body.Dispose();
@@ -107,10 +116,29 @@ public sealed class VolumeEditorViewModel : ICustomComponentEditor
     // Volume の profile のパスから Profile を引き、Profile の行とオーバーライドの一覧に渡す。
     private void Reload()
     {
-        var path = JsonValues.GetString(_data.Get(ProfileField));
+        var path = ShownProfile();
+        _loadedProfile = path;
         var profile = _store.Find(path, out var error);
         Profile.Update(path, profile, error, _store.WasDeleted(path));
         Overrides.SetProfile(profile);
+    }
+
+    // 再生中の profile が届いていれば、その値を見せる。同じ値かの判定も、見えている値で行う。
+    private string ShownProfile()
+    {
+        return JsonValues.GetString(
+            _context.PlayValues is { } playValues && playValues.TryGet(_context.Entity, TypeName, ProfileField, out var running)
+                ? running
+                : _data.Get(ProfileField));
+    }
+
+    // どのコンポーネントの値が届いても呼ばれる。同じ profile で引き直すと、オーバーライドの欄で打っている文字が消える。
+    private void OnPlayValuesChanged()
+    {
+        if (ShownProfile() != _loadedProfile)
+        {
+            Reload();
+        }
     }
 
     private void NewProfile()
@@ -123,7 +151,7 @@ public sealed class VolumeEditorViewModel : ICustomComponentEditor
     private void AssignProfile(AssetDragData? data)
     {
         var value = data is null ? string.Empty : data.Guid.ToString();
-        if (JsonValues.GetString(_data.Get(ProfileField)) == value)
+        if (ShownProfile() == value)
         {
             return;
         }

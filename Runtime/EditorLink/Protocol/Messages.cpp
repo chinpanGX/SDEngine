@@ -42,6 +42,7 @@ namespace SDEngine::EditorLink
                     SDENGINE_FIELD(is_active))
     SDENGINE_STRUCT(PlayEntityItem, SDENGINE_FIELD(id), SDENGINE_FIELD(parent), SDENGINE_FIELD(index),
                     SDENGINE_FIELD(scene), SDENGINE_FIELD(name), SDENGINE_FIELD(is_active), SDENGINE_FIELD(components))
+    SDENGINE_STRUCT(PlayEntityAncestor, SDENGINE_FIELD(entity), SDENGINE_FIELD(components))
     SDENGINE_STRUCT(ViewGizmos, SDENGINE_FIELD(grid), SDENGINE_FIELD(icons), SDENGINE_FIELD(volume))
     SDENGINE_STRUCT(GizmoEntityState, SDENGINE_FIELD(guid), SDENGINE_FIELD(local_position),
                     SDENGINE_FIELD(local_rotation), SDENGINE_FIELD(local_scale))
@@ -76,6 +77,7 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(SetFields, MessageKind::Command, SDENGINE_FIELD(guid), SDENGINE_FIELD(component),
                      SDENGINE_FIELD(fields))
     SDENGINE_MESSAGE(Batch, MessageKind::Command, SDENGINE_FIELD(commands))
+    SDENGINE_MESSAGE(EditPlayEntity, MessageKind::Command, SDENGINE_FIELD(commands))
     SDENGINE_MESSAGE(SetSelection, MessageKind::Command, SDENGINE_FIELD(ids), SDENGINE_FIELD(primary))
     SDENGINE_MESSAGE(SetPlayState, MessageKind::Command, SDENGINE_FIELD(state), SDENGINE_FIELD(step_frame))
     SDENGINE_MESSAGE(SetPlayScene, MessageKind::Command, SDENGINE_FIELD(path))
@@ -89,6 +91,8 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(PlayValues, MessageKind::Event, SDENGINE_FIELD(values))
     SDENGINE_MESSAGE(PlayHierarchy, MessageKind::Event, SDENGINE_FIELD(reset), SDENGINE_FIELD(more),
                      SDENGINE_FIELD(scenes), SDENGINE_FIELD(removed), SDENGINE_FIELD(entities))
+    SDENGINE_MESSAGE(PlayEntityValues, MessageKind::Event, SDENGINE_FIELD(entity), SDENGINE_FIELD(components),
+                     SDENGINE_FIELD(ancestors))
     SDENGINE_MESSAGE(UiDrivenRect, MessageKind::Event, SDENGINE_FIELD(entity), SDENGINE_FIELD(anchored_position),
                      SDENGINE_FIELD(size_delta), SDENGINE_FIELD(parent_size))
     SDENGINE_MESSAGE(GizmoBegin, MessageKind::Event, SDENGINE_FIELD(session), SDENGINE_FIELD(tool),
