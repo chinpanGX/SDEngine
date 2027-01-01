@@ -109,7 +109,9 @@ namespace SDEngine::TestScenes
             this->system_runner->Run(this->scene, Scene::FrameAdvance{.run_play_only = playing}, input);
         }
         this->switched_this_frame = this->scene_manager.GetSwitchCount() != switches_before;
-        if (this->switched_this_frame)
+        // シーンを足すか閉じただけのフレームでも、控えを捨てる。足したシーンに Time Of Day があると、clocks が
+        // day_start_times より多くなる。閉じると、控えたエンティティが無くなる。
+        if (!this->scene_manager.GetSceneEvents().empty())
         {
             this->ResetSwitchedState();
         }

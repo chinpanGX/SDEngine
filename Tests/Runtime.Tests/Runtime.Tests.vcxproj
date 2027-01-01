@@ -436,6 +436,7 @@
     <ClCompile Include="Scene\TransformSystemTests.cpp" />
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />
     <ClCompile Include="Scene\SceneLoadAsyncTests.cpp" />
+    <ClCompile Include="Scene\SceneAdditiveTests.cpp" />
     <ClCompile Include="Scene\SceneManagerTests.cpp" />
     <ClCompile Include="Scene\StartSceneContentsTests.cpp" />
     <ClCompile Include="Scene\DontDestroyOnLoadTests.cpp" />

@@ -66,6 +66,14 @@ namespace SDEngine::Scene
         // 無効な Entity や、根でない Entity を渡すのはバグとして止める。
         static void MarkPersistent(Entity root);
 
+        // root と子孫に、来たシーンの印を付ける。root は、生きている根。
+        static void MarkLoadIndex(Entity root, uint32_t load_index);
+
+        // 印の無いエンティティと、貯めた生成のうち入る先の決まっていないものに、load_index を付ける。
+        // 今のシーンを替える前に呼ぶ。印の無いものは、今のシーンの物として扱うため。
+        // 印の部品を足すので、ForEach<SceneMembership> の中からは呼ばない。
+        void AssignUnmarked(uint32_t load_index);
+
         // 根のエンティティの並び順（Hierarchy の一番上）。次にシーンを変えるまで使える。
         [[nodiscard]] std::span<const Guid> GetRootGuids() const noexcept;
 

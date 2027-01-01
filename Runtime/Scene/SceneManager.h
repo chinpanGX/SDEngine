@@ -15,6 +15,7 @@
 #include "Core/Guid.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Scene/PlayController.h"
+#include "Scene/RenderSettings.h"
 
 namespace SDEngine::Scene
 {
@@ -29,6 +30,14 @@ namespace SDEngine::Scene
     // project_root の下のファイルを読む関数を作る。絶対パスと、`..` を含むパスは読まない。
     [[nodiscard]] SceneTextSource MakeSceneTextSource(std::filesystem::path project_root);
 
+    enum class LoadSceneMode : uint8_t
+    {
+        // 今のシーンを全部閉じて、切り替える。
+        Single,
+        // 今のシーンを残して足す。
+        Additive,
+    };
+
     struct SceneInfo
     {
         // 拡張子の無いファイル名。
@@ -37,6 +46,10 @@ namespace SDEngine::Scene
         std::string path;
         // 書き出すシーンの一覧の、オンの行の番号。一覧に無ければ -1。
         int32_t build_index = -1;
+        // 読み込みごとに違う番号。同じシーンを 2 つ足しても、違う値になる。始めのシーンは 0。
+        uint32_t handle = 0;
+        // エンティティを作り終えたら真。閉じる依頼を受けたら、すぐ偽。SceneEvent では、Loaded は真、Unloaded は偽。
+        bool is_loaded = true;
     };
 
     enum class SceneEventType : uint8_t
@@ -89,14 +102,31 @@ namespace SDEngine::Scene
         // 書き出すシーンの一覧のオンの行から、名前（拡張子の無いファイル名）、パス、番号で引く。
         // その場では切り替えず、次に進むフレームの先頭で、頼まれた順に切り替える。
         // 一覧に無ければ、エラーをログに出して何もしない。再生していないときは、警告を出して何もしない。
-        void LoadScene(std::string_view name_or_path);
-        void LoadScene(int32_t build_index);
+        // mode が Additive なら、今のシーンを残して足す。同じシーンを何回でも足せる。今のシーンと環境の設定は
+        // 変えない。Single は、足したシーンも全部閉じる。
+        void LoadScene(std::string_view name_or_path, LoadSceneMode mode = LoadSceneMode::Single);
+        void LoadScene(int32_t build_index, LoadSceneMode mode = LoadSceneMode::Single);
         // LoadScene と同じ引き方で、シーンを裏で読む。文書の読み込みと解析は、ワーカースレッドで行う。
         // エンティティは、読み終えたあとのフレームの先頭で作る。頼んだ順に 1 件ずつ進める。
         // 後ろに LoadScene の依頼があると、待ちを終わらせて、その場で作る。
         // 一覧に無い、または再生していなければ nullptr。
-        [[nodiscard]] std::shared_ptr<SceneLoadOperation> LoadSceneAsync(std::string_view name_or_path);
-        [[nodiscard]] std::shared_ptr<SceneLoadOperation> LoadSceneAsync(int32_t build_index);
+        [[nodiscard]] std::shared_ptr<SceneLoadOperation> LoadSceneAsync(std::string_view name_or_path,
+                                                                         LoadSceneMode mode = LoadSceneMode::Single);
+        [[nodiscard]] std::shared_ptr<SceneLoadOperation> LoadSceneAsync(int32_t build_index,
+                                                                         LoadSceneMode mode = LoadSceneMode::Single);
+        // target（handle で見分ける）を、次に進むフレームの先頭で閉じる。頼まれた順に、読み込みと同じ列で行う。
+        // 今のシーンなら、残る先頭のシーンが、その場で今のシーンになる。scene は SystemContext の scene。
+        // 読み終えた最後の 1 つは閉じられない。警告を出して nullptr を返す。再生していないときも同じ。
+        // 読み込み中のシーンと、もう頼んだシーンでは、何もせずに nullptr。もう閉じたシーンは、エラーを出して nullptr。
+        // 返した値の allowSceneActivation は効かない。
+        // 今のシーンを閉じるときに、エンティティへ来たシーンの印を足す。Scene::ForEach<SceneMembership>
+        // の中からは呼ばない。
+        std::shared_ptr<SceneLoadOperation> UnloadSceneAsync(Scene& scene, const SceneInfo& target);
+        // 読み終えたシーン、読み込み中のシーン、閉じている途中のシーンの数。DontDestroyOnLoad
+        // のエンティティは、シーンに数えない。
+        [[nodiscard]] uint32_t GetSceneCount() const noexcept;
+        // index は 0 から GetSceneCount() - 1。範囲の外は nullptr。次にシーンを読むか、閉じるか、頼むまで使える。
+        [[nodiscard]] const SceneInfo* GetSceneAt(uint32_t index) const noexcept;
         // entity と子孫を、切り替えで消さない。entity
         // は、生きているエンティティ。根でなければ、警告を出して何もしない。
         // 再生していないときも、警告を出して何もしない。
@@ -104,6 +134,7 @@ namespace SDEngine::Scene
         // Instantiate が返した GUID を、同じフレームに渡せる。印は、次のフレームの先頭で、切り替えの前に付ける。
         // そのときにエンティティが無ければ、何もしない。
         void DontDestroyOnLoad(const Guid& entity);
+        // 返した参照は、次にシーンを読むか、閉じるか、頼むまで使える。そのあとも使うなら、SceneInfo を写しておく。
         [[nodiscard]] const SceneInfo& GetActiveScene() const noexcept;
         // このフレームの先頭で閉じたシーンと読んだシーン。切り替えたフレームのあいだだけ入っている。
         [[nodiscard]] std::span<const SceneEvent> GetSceneEvents() const noexcept;
@@ -139,6 +170,9 @@ namespace SDEngine::Scene
         {
             std::string path;
             int32_t build_index = -1;
+            // 頼まれたときに決める、読み込みの番号。SceneInfo の handle と同じ値。閉じる依頼では使わない。
+            uint32_t load_index = 0;
+            LoadSceneMode mode = LoadSceneMode::Single;
             // LoadScene の依頼では空。
             std::shared_ptr<SceneLoadOperation> operation;
             // ワーカーが読んでいるあいだだけ持つ。
@@ -147,12 +181,21 @@ namespace SDEngine::Scene
             std::optional<Asset::SceneFileData> file;
             // preloader の Begin を呼んで、Commit も Cancel もまだ呼んでいない。
             bool is_preloading = false;
+            // 値があれば、その handle のシーンを閉じる依頼。
+            std::optional<uint32_t> unload_handle;
+        };
+
+        struct LoadedScene
+        {
+            SceneInfo info;
+            // 今のシーンでないあいだの、環境の設定。今のシーンの値は、Scene の GetRenderSettings が持つ。
+            RenderSettings settings;
         };
 
         void MarkPendingPersistent(Scene& scene);
         // 待っている依頼を、頼まれた順に進める。
         void AdvanceRequests(Scene& scene);
-        // 依頼を列から外す。読み込みの回数を 1 増やす。
+        // 依頼を列から外す。
         [[nodiscard]] Request TakeFrontRequest();
         void CancelRequests();
         void StartDocumentLoad(Request& request);
@@ -161,6 +204,19 @@ namespace SDEngine::Scene
         void Switch(Scene& scene, const Request& request);
         // file のエンティティを scene に作る。作れなければ偽。
         [[nodiscard]] bool Activate(Scene& scene, const Request& request, Asset::SceneFileData& file);
+        // 読む依頼を列に足し、読み込み中の行を一覧に足す。
+        void AddLoadRequest(Asset::BuildSceneMatch match, LoadSceneMode mode,
+                            std::shared_ptr<SceneLoadOperation> operation);
+        [[nodiscard]] bool ActivateAdditive(Scene& scene, const Request& request, Asset::SceneFileData& file);
+        // handle のシーンのエンティティを消して、一覧から外す。行が無いか、閉じる依頼を受けていなければ、何もしない。
+        void Unload(Scene& scene, uint32_t handle);
+        // 今のシーンを index の行に替える。印の無いエンティティは、替える前のシーンの物にする。
+        void ChangeActiveScene(Scene& scene, size_t index);
+        // 一覧を、始めのシーンの 1 件と、待っている読み込みの行に戻す。
+        void ResetScenes();
+        // 読めなかったシーンの行を、一覧から外す。
+        void RemoveSceneRow(uint32_t handle);
+        [[nodiscard]] size_t FindSceneRow(uint32_t handle) const noexcept;
         void CaptureStartScene(Scene& scene);
         [[nodiscard]] bool UsesStartText(std::string_view path) const;
         [[nodiscard]] SceneReadSources MakeReadSources() const;
@@ -176,7 +232,9 @@ namespace SDEngine::Scene
 
         SceneManagerSources sources;
         SceneInfo start_scene;
-        SceneInfo active_scene;
+        // 並びは、頼まれた順。いつも 1 件以上ある。読み込み中と、閉じている途中のシーンも入る。
+        std::vector<LoadedScene> scenes = std::vector<LoadedScene>(1);
+        size_t active_index = 0;
         std::vector<SceneEvent> events;
         std::vector<Request> pending;
         ISceneAssetPreloader* preloader = nullptr;

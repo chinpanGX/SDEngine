@@ -105,8 +105,9 @@ namespace ScriptFixture
                 return;
             }
             constexpr std::string_view ASYNC_PREFIX = "FixtureLoadSceneAsync:";
+            constexpr std::string_view ADD_PREFIX = "FixtureAddScene:";
             context.scene.ForEach<SDEngine::Scene::EntityInfo>(
-                [this, &context, PREFIX, ASYNC_PREFIX](SDEngine::Scene::Entity entity) {
+                [this, &context, PREFIX, ASYNC_PREFIX, ADD_PREFIX](SDEngine::Scene::Entity entity) {
                     const std::string_view name = entity.Read<SDEngine::Scene::EntityInfo>().name;
                     if (name.starts_with(PREFIX))
                     {
@@ -122,7 +123,26 @@ namespace ScriptFixture
                             CountLoadedScene(this->async_operation).Forget();
                         }
                     }
+                    // スクリプトの DLL から、シーンを重ねる関数を呼べることを、テストが確かめるため。
+                    if (name.starts_with(ADD_PREFIX) && !this->has_added_scene)
+                    {
+                        this->has_added_scene = true;
+                        context.scene_manager->LoadScene(name.substr(ADD_PREFIX.size()),
+                                                         SDEngine::Scene::LoadSceneMode::Additive);
+                    }
                 });
+            // 自分が足したシーンを読み終えたフレームに、1 回だけ閉じる。この DLL は、一度読むとテストのプロセスに
+            // 残る。足した控えを見ないと、ほかのテストが足したシーンも閉じてしまう。
+            if (this->has_added_scene && !this->has_unloaded_scene && context.scene_manager->GetSceneCount() == 2)
+            {
+                const SDEngine::Scene::SceneInfo* added = context.scene_manager->GetSceneAt(1);
+                if (added != nullptr && added->is_loaded)
+                {
+                    this->has_unloaded_scene = true;
+                    const SDEngine::Scene::SceneInfo target = *added;
+                    static_cast<void>(context.scene_manager->UnloadSceneAsync(context.scene, target));
+                }
+            }
         }
 
       private:
@@ -135,6 +155,8 @@ namespace ScriptFixture
         }
 
         bool has_requested_async = false;
+        bool has_added_scene = false;
+        bool has_unloaded_scene = false;
         std::shared_ptr<SDEngine::Scene::SceneLoadOperation> async_operation;
     };
 
