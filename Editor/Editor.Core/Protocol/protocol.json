@@ -1,5 +1,5 @@
 {
-  "protocolHash": "10211216a5c65c52",
+  "protocolHash": "a5231fa726bd18ed",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -626,6 +626,18 @@
       "fields": [],
       "kind": "cmd",
       "type": "ClearPlayerPrefs"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "action"
+        }
+      ],
+      "kind": "cmd",
+      "type": "ControlParticlePreview"
     },
     {
       "fields": [
@@ -1545,6 +1557,36 @@
     {
       "fields": [
         {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isActive"
+        },
+        {
+          "default": "stopped",
+          "ftype": "string",
+          "meta": {},
+          "name": "playState"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "time"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "speed"
+        }
+      ],
+      "kind": "evt",
+      "type": "ParticlePreviewState"
+    },
+    {
+      "fields": [
+        {
           "default": 0,
           "ftype": "int",
           "meta": {},
@@ -2330,6 +2372,18 @@
       ],
       "kind": "cmd",
       "type": "SetFields"
+    },
+    {
+      "fields": [
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "speed"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetParticlePreviewSpeed"
     },
     {
       "fields": [

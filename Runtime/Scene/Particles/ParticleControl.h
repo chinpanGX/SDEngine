@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 
 #include "Scene/Entity.h"
+#include "Scene/Particles/ParticleSimulation.h"
 
 namespace SDEngine::Scene
 {
@@ -48,6 +50,19 @@ namespace SDEngine::Scene
         // 再生中か、一時停止か、粒が残っていれば真。
         [[nodiscard]] bool IsAlive(ParticleTargets targets = ParticleTargets::WithChildren) const;
         [[nodiscard]] uint32_t GetParticleCount() const;
+
+        // 粒を、古い順に写す。写した数を返す。particles より粒が多ければ、先頭から入る分だけ。
+        // 位置と速度は、Simulation Space の値。Local なら部品から見た値で、拡大を掛ける前。
+        // velocity に、Velocity over Lifetime と Noise の分は入らない。
+        // 残りの寿命は lifetime - age。今の大きさと色は、GetParticleSize と GetParticleColor で求める。
+        uint32_t GetParticles(std::span<Particle> particles) const;
+
+        // 粒を、渡したものに全部置き換える。並びは渡した順。空なら、全部消える。再生の状態は変えない。
+        // Max Particles を超えても全部入る。超えているあいだは、新しい粒が出ない。
+        // age が lifetime 以上の粒は入れない。lifetime が 0 の粒は入り、次の更新で消える。
+        // 有限でない値の粒も入る。age か lifetime が NaN の粒と、lifetime が正の無限大の粒は、寿命では消えない。
+        // 有限でない値の粒は描かない。lifetime が正の無限大の粒は描く。
+        void SetParticles(std::span<const Particle> particles);
 
       private:
         Scene& scene;

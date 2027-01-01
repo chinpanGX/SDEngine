@@ -1,0 +1,13 @@
+{
+  "regions": "Tests/Scenes/visual/particles/particles.regions.json",
+  "width": 640,
+  "height": 360,
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Assets/VisualTests/particles/noise.off.scene", "play_frames": 60},
+    {"name": "on", "scene": "Assets/VisualTests/particles/noise.on.scene", "play_frames": 60}
+  ],
+  "responses": [
+    {"region": "noise_above", "metric": "red_green_ratio", "order": ["on", "off"]}
+  ]
+}

@@ -59,6 +59,7 @@ public sealed class SceneViewViewModel : ObservableObject, IRuntimeViewTarget
         CameraState = new ViewCameraState();
         Options = new SceneViewOptions(channel);
         Toolbar = new SceneViewToolbarViewModel(Options, CameraState);
+        ParticlePreview = new ParticlePreviewViewModel(channel);
         // ヨーとピッチの表示（UI 自動化が読む）を、カメラの記録に合わせて直す。
         CameraState.Changed += viewId =>
         {
@@ -70,6 +71,9 @@ public sealed class SceneViewViewModel : ObservableObject, IRuntimeViewTarget
         channel.MessageReceived += OnMessageReceived;
         channel.Disconnected += OnDisconnected;
     }
+
+    /// <summary>停止中に選んだ Particle System の、試し再生の小さな窓。</summary>
+    public ParticlePreviewViewModel ParticlePreview { get; }
 
     /// <summary>ランタイムが報告した最後のカメラ。記録はこの 1 つだけ。</summary>
     public ViewCameraState CameraState { get; }
@@ -134,6 +138,7 @@ public sealed class SceneViewViewModel : ObservableObject, IRuntimeViewTarget
     public void Attach(RuntimeEventRouter router, IEditorFocus focus)
     {
         CameraState.Attach(router);
+        ParticlePreview.Attach(router);
         router.Register<RenderModeChanged>(message =>
         {
             // Rendering Debugger で変わった描画モードとデバッグ表示。ツールバーの選択を直し、送り返さない。
@@ -346,6 +351,7 @@ public sealed class SceneViewViewModel : ObservableObject, IRuntimeViewTarget
         _runtimeReady = false;
         _attached = false;
         _pendingResize = null;
+        ParticlePreview.Reset();
         OnPropertyChanged(nameof(IsAttached));
     }
 

@@ -9,7 +9,15 @@
   "sort_youngest": {"x": 464, "y": 172, "width": 16, "height": 16},
   "lifetime_center": {"x": 312, "y": 172, "width": 16, "height": 16},
   "lifetime_tip": {"x": 386, "y": 176, "width": 8, "height": 8},
+  "sheet_center": {"x": 312, "y": 172, "width": 16, "height": 16},
   "occlusion_hidden": {"x": 208, "y": 172, "width": 16, "height": 16},
   "occlusion_beside": {"x": 280, "y": 172, "width": 16, "height": 16},
-  "occlusion_front": {"x": 428, "y": 172, "width": 16, "height": 16}
+  "occlusion_front": {"x": 428, "y": 172, "width": 16, "height": 16},
+  "noise_above": {"x": 220, "y": 118, "width": 200, "height": 31},
+  "shape_cone": {"x": 152, "y": 96, "width": 80, "height": 80},
+  "shape_sphere": {"x": 280, "y": 75, "width": 80, "height": 80},
+  "shape_hemisphere": {"x": 436, "y": 75, "width": 80, "height": 80},
+  "shape_box": {"x": 124, "y": 205, "width": 80, "height": 80},
+  "shape_circle": {"x": 280, "y": 205, "width": 80, "height": 80},
+  "shape_edge": {"x": 444, "y": 236, "width": 66, "height": 18}
 }

@@ -20,7 +20,12 @@ namespace SDEngine
 
     float EvaluateMinMaxCurve(const MinMaxCurve& value, float time, float ratio)
     {
-        switch (value.min_max_state)
+        return EvaluateMinMaxCurve(value, value.min_max_state, time, ratio);
+    }
+
+    float EvaluateMinMaxCurve(const MinMaxCurve& value, MinMaxCurveMode mode, float time, float ratio)
+    {
+        switch (mode)
         {
         case MinMaxCurveMode::Constant:
             return value.scalar;

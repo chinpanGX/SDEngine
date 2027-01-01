@@ -1,5 +1,5 @@
 {
-  "schemaHash": "f52fbc575ccc9b0c",
+  "schemaHash": "120de2d25fb5a087",
   "builtinAssets": {
     "assets": [
       {
@@ -2220,6 +2220,378 @@
           "meta": {},
           "name": "rotationOverLifetime",
           "struct": "MinMaxCurve"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "textureSheetAnimationEnabled"
+        },
+        {
+          "default": 1,
+          "ftype": "int",
+          "meta": {
+            "range": [
+              1.0,
+              511.0
+            ]
+          },
+          "name": "textureSheetTilesX"
+        },
+        {
+          "default": 1,
+          "ftype": "int",
+          "meta": {
+            "range": [
+              1.0,
+              511.0
+            ]
+          },
+          "name": "textureSheetTilesY"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [
+                {
+                  "inSlope": 0.0,
+                  "outSlope": 1.0,
+                  "time": 0.0,
+                  "value": 0.0
+                },
+                {
+                  "inSlope": 1.0,
+                  "outSlope": 0.0,
+                  "time": 1.0,
+                  "value": 1.0
+                }
+              ],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Curve",
+            "minScalar": 0.0,
+            "scalar": 0.999899983
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "textureSheetFrameOverTime",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "textureSheetStartFrame",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": 1,
+          "ftype": "int",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "textureSheetCycles"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "velocityOverLifetimeEnabled"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "velocityOverLifetimeX",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "velocityOverLifetimeY",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "velocityOverLifetimeZ",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": "Local",
+          "enum": "ParticleSimulationSpace",
+          "ftype": "enum",
+          "meta": {},
+          "name": "velocityOverLifetimeSpace"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "forceOverLifetimeEnabled"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "forceOverLifetimeX",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "forceOverLifetimeY",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "forceOverLifetimeZ",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": "Local",
+          "enum": "ParticleSimulationSpace",
+          "ftype": "enum",
+          "meta": {},
+          "name": "forceOverLifetimeSpace"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "forceOverLifetimeRandomized"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "limitVelocityOverLifetimeEnabled"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 1.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "limitVelocitySpeed",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "limitVelocityDampen"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "limitVelocityDrag",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "limitVelocityMultiplyDragBySize"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "limitVelocityMultiplyDragByVelocity"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "noiseEnabled"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 1.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "noiseStrength",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": 0.5,
+          "ftype": "float",
+          "meta": {
+            "min": 9.99999975e-05
+          },
+          "name": "noiseFrequency"
+        },
+        {
+          "default": 1,
+          "ftype": "int",
+          "meta": {
+            "range": [
+              1.0,
+              4.0
+            ]
+          },
+          "name": "noiseOctaves"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "noiseDamping"
         }
       ],
       "formerNames": [],

@@ -40,6 +40,18 @@ namespace SDEngine::Scene
     inline constexpr ParticleLimit PARTICLE_SHAPE_SCALE{.default_value = 1.0f};
     inline constexpr ParticleLimit PARTICLE_SIZE_OVER_LIFETIME{.default_value = 1.0f};
     inline constexpr ParticleLimit PARTICLE_ROTATION_OVER_LIFETIME{.default_value = 45.0f};
+    // 全部のコマに対する割合。1 は最初のコマへ戻るので、上限は 1 より少し小さい。
+    inline constexpr ParticleLimit PARTICLE_TEXTURE_SHEET_FRAME_OVER_TIME{
+        .default_value = 0.9999f, .min = 0.0f, .max = 0.9999f};
+    inline constexpr ParticleLimit PARTICLE_TEXTURE_SHEET_START_FRAME{
+        .default_value = 0.0f, .min = 0.0f, .max = 0.9999f};
+    inline constexpr ParticleLimit PARTICLE_VELOCITY_OVER_LIFETIME{.default_value = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_FORCE_OVER_LIFETIME{.default_value = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_LIMIT_VELOCITY_SPEED{.default_value = 1.0f, .min = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_LIMIT_VELOCITY_DAMPEN{.default_value = 0.0f, .min = 0.0f, .max = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_LIMIT_VELOCITY_DRAG{.default_value = 0.0f, .min = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_NOISE_STRENGTH{.default_value = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_NOISE_FREQUENCY{.default_value = 0.5f, .min = 0.0001f};
     inline constexpr ParticleLimit PARTICLE_MIN_SIZE{.default_value = 0.0f};
     inline constexpr ParticleLimit PARTICLE_MAX_SIZE{.default_value = 0.5f};
 
@@ -48,4 +60,12 @@ namespace SDEngine::Scene
     [[nodiscard]] float LimitParticleValue(float value, const ParticleLimit& limit) noexcept;
     // Max Particles と Burst の回数。負の値は 0。
     [[nodiscard]] int32_t LimitParticleCount(int32_t value) noexcept;
+
+    inline constexpr int32_t MAX_TEXTURE_SHEET_TILES = 511;
+    // Texture Sheet Animation の縦か横の数を、1〜MAX_TEXTURE_SHEET_TILES に収める。
+    [[nodiscard]] int32_t LimitTextureSheetTiles(int32_t value) noexcept;
+
+    inline constexpr int32_t MAX_NOISE_OCTAVES = 4;
+    // Noise の重ねる数を、1〜MAX_NOISE_OCTAVES に収める。
+    [[nodiscard]] int32_t LimitNoiseOctaves(int32_t value) noexcept;
 }

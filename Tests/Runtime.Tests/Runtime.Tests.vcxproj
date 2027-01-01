@@ -274,6 +274,7 @@
     <ClCompile Include="Core\FileWatcherTests.cpp" />
     <ClCompile Include="Core\WhenAllTests.cpp" />
     <ClCompile Include="Core\GuidTests.cpp" />
+    <ClCompile Include="Core\GradientNoiseTests.cpp" />
     <ClCompile Include="Core\Hash64Tests.cpp" />
     <ClCompile Include="Core\DigestBytesTests.cpp" />
     <ClCompile Include="Core\GradientTests.cpp" />
@@ -355,6 +356,7 @@
     <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />
     <ClCompile Include="EditorLink\NodeTreeServiceTests.cpp" />
     <ClCompile Include="EditorLink\AudioMeterServiceTests.cpp" />
+    <ClCompile Include="EditorLink\ParticlePreviewServiceTests.cpp" />
     <ClCompile Include="EditorLink\AudioPreviewServiceTests.cpp" />
     <ClCompile Include="EditorLink\AnimatorStateServiceTests.cpp" />
     <ClCompile Include="EditorLink\PlayerPrefsCommandsTests.cpp" />
@@ -619,16 +621,22 @@
     <ClCompile Include="Scene\FixedTimeOfDayTests.cpp" />
     <ClCompile Include="Scene\NamedFieldAccessTests.cpp" />
     <ClCompile Include="Scene\ParticleSystemComponentTests.cpp" />
+    <ClCompile Include="Scene\ParticleTextureSheetTests.cpp" />
     <ClCompile Include="Scene\ParticleEmissionTests.cpp" />
     <ClCompile Include="Scene\ParticleSimulationTests.cpp" />
+    <ClCompile Include="Scene\ParticleForcesTests.cpp" />
+    <ClCompile Include="Scene\ParticleNoiseTests.cpp" />
     <ClCompile Include="Scene\ParticleShapeTests.cpp" />
+    <ClCompile Include="Scene\ParticlePreviewTests.cpp" />
     <ClCompile Include="Scene\ParticleSystemSystemTests.cpp" />
     <ClCompile Include="Scene\ParticleControlTests.cpp" />
+    <ClCompile Include="Scene\ParticleListTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\ColliderGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\AudioGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\ParticleExtractTests.cpp" />
+    <ClCompile Include="Runtime\ParticleShapeGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
     <ClCompile Include="Runtime\UiExtractTests.cpp" />
     <ClCompile Include="Runtime\UiTextCacheTests.cpp" />
@@ -675,6 +683,9 @@
     <ClCompile Include="..\..\Runtime\Runtime\ParticleExtract.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\ParticleShapeGizmoExtract.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
@@ -707,6 +718,7 @@
     <ClInclude Include="Asset\VrmTestHelpers.h" />
     <ClInclude Include="RenderPipeline\PathTracerTestScene.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
+    <ClInclude Include="Common\RandomPoints.h" />
     <ClInclude Include="EditorLink\UiSceneFixture.h" />
     <ClInclude Include="Scene\UiInputFieldFixture.h" />
     <ClInclude Include="Common\RaytracingSupport.h" />

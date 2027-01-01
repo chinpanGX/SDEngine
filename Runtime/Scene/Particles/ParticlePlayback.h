@@ -2,6 +2,7 @@
 
 #include "Core/Math.h"
 #include "Scene/Entity.h"
+#include "Scene/FrameTime.h"
 #include "Scene/Particles/ParticleScene.h"
 #include "Scene/Particles/ParticleSimulation.h"
 
@@ -30,6 +31,10 @@ namespace SDEngine::Scene
 
     // 種を決め、時刻 0 から始めて、再生中にする。前の粒は消える。
     void StartParticleInstance(Scene& scene, Entity entity, ParticleInstance& instance, const Vector3& gravity);
+
+    // Simulation Speed を掛け、長いフレームは分けて進める。通った道のために、今の行列を覚える。
+    void AdvanceParticleInstance(Scene& scene, Entity entity, ParticleInstance& instance, const Vector3& gravity,
+                                 const FrameTime& time);
 
     // 行を作り、有効になったか無効になったかを見て、Play On Awake を始める。無効なら nullptr。
     // Particle System を持つ、生きているエンティティだけを渡す。返す値は、次に行を足すか消すまで使える。

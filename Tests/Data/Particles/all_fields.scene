@@ -67,6 +67,34 @@ ParticleSystem:
   m_SizeOverLifetime: {minMaxState: 3, scalar: 2, minScalar: 0.5, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
   m_RotationOverLifetimeEnabled: 1
   m_RotationOverLifetime: {minMaxState: 0, scalar: 180, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_TextureSheetAnimationEnabled: 1
+  m_TextureSheetTilesX: 4
+  m_TextureSheetTilesY: 2
+  m_TextureSheetFrameOverTime: {minMaxState: 3, scalar: 0.75, minScalar: 0.25, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_TextureSheetStartFrame: {minMaxState: 0, scalar: 0.5, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_TextureSheetCycles: 3
+  m_VelocityOverLifetimeEnabled: 1
+  m_VelocityOverLifetimeX: {minMaxState: 0, scalar: 1.5, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_VelocityOverLifetimeY: {minMaxState: 0, scalar: -2, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_VelocityOverLifetimeZ: {minMaxState: 0, scalar: 0.25, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_VelocityOverLifetimeSpace: 1
+  m_ForceOverLifetimeEnabled: 1
+  m_ForceOverLifetimeX: {minMaxState: 3, scalar: 3, minScalar: -3, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_ForceOverLifetimeY: {minMaxState: 3, scalar: 4, minScalar: 1, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_ForceOverLifetimeZ: {minMaxState: 3, scalar: 5, minScalar: 2, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_ForceOverLifetimeSpace: 1
+  m_ForceOverLifetimeRandomized: 1
+  m_LimitVelocityOverLifetimeEnabled: 1
+  m_LimitVelocitySpeed: {minMaxState: 0, scalar: 6, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_LimitVelocityDampen: 0.5
+  m_LimitVelocityDrag: {minMaxState: 0, scalar: 0.75, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_LimitVelocityMultiplyDragBySize: 0
+  m_LimitVelocityMultiplyDragByVelocity: 0
+  m_NoiseEnabled: 1
+  m_NoiseStrength: {minMaxState: 0, scalar: 2.5, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_NoiseFrequency: 0.75
+  m_NoiseOctaves: 3
+  m_NoiseDamping: 0
 --- !u!199 &-5653805727154456683
 ParticleSystemRenderer:
   serializedVersion: 1

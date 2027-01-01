@@ -1329,6 +1329,136 @@ TEST_CASE("audio gizmo draw: game view options draw no ranges")
     CHECK(fixture.device->GetDebugMessageCount() == 0);
 }
 
+// 選んだ Particle System の、粒の出る形の線。
+namespace
+{
+    // 原点の箱の 12 本の線の前に、カメラの後ろの線を behind_count 本だけ置く。
+    RenderPipeline::RenderScene MakeParticleShapeScene(bool has_lines, uint32_t behind_count = 0)
+    {
+        RenderPipeline::RenderScene scene = MakeColliderScene(false);
+        const auto add = [&scene](std::vector<Float3> points) {
+            RenderPipeline::ColliderGizmoInput input;
+            input.shape = RenderPipeline::ColliderGizmoShape::Mesh;
+            input.line_points = std::make_shared<const std::vector<Float3>>(std::move(points));
+            scene.particle_shapes.push_back(std::move(input));
+        };
+        if (behind_count > 0)
+        {
+            add(std::vector<Float3>(static_cast<size_t>(behind_count) * 2, Float3{0, 0, -10}));
+        }
+        if (has_lines)
+        {
+            std::vector<Float3> box;
+            RenderPipeline::AppendColliderLines(MakeColliderBox(), box);
+            add(std::move(box));
+        }
+        return scene;
+    }
+
+    uint32_t CountParticleShapePixels(const OverlayFixture& fixture, const std::vector<uint8_t>& pixels)
+    {
+        uint32_t count = 0;
+        for (uint32_t y = 0; y < fixture.size; ++y)
+        {
+            for (uint32_t x = 0; x < fixture.size; ++x)
+            {
+                count += IsNearColor(fixture.At(pixels, x, y), 157, 208, 222) ? 1 : 0;
+            }
+        }
+        return count;
+    }
+}
+
+TEST_CASE("particle shape draw: not drawn without a selection")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    const auto nothing = RenderNothing(fixture);
+    RenderPipeline::EditorOverlayOptions options = MakeColliderOptions(true);
+
+    const auto drawn = RenderColliderOverlay(fixture, MakeParticleShapeScene(true), options);
+    const auto without_lines = RenderColliderOverlay(fixture, MakeParticleShapeScene(false), options);
+    options.draw_particle_shapes = false;
+    const auto turned_off = RenderColliderOverlay(fixture, MakeParticleShapeScene(true), options);
+
+    CHECK(drawn != nothing);
+    CHECK(without_lines == nothing);
+    CHECK(turned_off == nothing);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("particle shape draw: the color")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    const auto lines = RenderColliderOverlay(fixture, MakeParticleShapeScene(true), MakeColliderOptions(true));
+    const auto collider = RenderColliderOverlay(fixture, MakeColliderScene(true), MakeColliderOptions(true));
+
+    CHECK(CountParticleShapePixels(fixture, lines) >= 100);
+    CHECK(CountParticleShapePixels(fixture, collider) == 0);
+    // 同じ位置の箱なので、線の画素の位置も同じ。色だけが違う。
+    for (uint32_t y = 0; y < fixture.size; ++y)
+    {
+        for (uint32_t x = 0; x < fixture.size; ++x)
+        {
+            CAPTURE(x);
+            CAPTURE(y);
+            const bool is_line = IsNearColor(fixture.At(lines, x, y), 157, 208, 222);
+            CHECK((is_line || IsNearColor(fixture.At(lines, x, y), 0, 0, 0)));
+            CHECK(IsColliderLine(fixture.At(collider, x, y)) == is_line);
+        }
+    }
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("particle shape draw: too many lines stop at the limit")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    const auto nothing = RenderNothing(fixture);
+    uint32_t collider_warnings = 0;
+    uint32_t particle_warnings = 0;
+    const LogSinkHandle sink = AddLogSink([&](const LogEntry& entry) {
+        if (entry.level != LogLevel::Warning)
+        {
+            return;
+        }
+        collider_warnings += entry.message.starts_with("Collider の線") ? 1 : 0;
+        particle_warnings += entry.message.starts_with("粒の出る形の線") ? 1 : 0;
+    });
+    RenderPipeline::RenderScene over = MakeParticleShapeScene(true, 65525);
+    // 箱は 1 つ 12 本。最後の 1 個（原点の箱）で上限を超える。
+    over.colliders.assign(5461, MakeColliderBox({0, 0, -10}));
+    over.colliders.push_back(MakeColliderBox());
+
+    const auto at_limit =
+        RenderColliderOverlay(fixture, MakeParticleShapeScene(true, 65524), MakeColliderOptions(true));
+    const uint32_t warnings_at_limit = collider_warnings + particle_warnings;
+    const auto over_first = RenderColliderOverlay(fixture, over, MakeColliderOptions(true));
+    const auto over_second = RenderColliderOverlay(fixture, over, MakeColliderOptions(true));
+    RemoveLogSink(sink);
+
+    CHECK(CountParticleShapePixels(fixture, at_limit) >= 100);
+    CHECK(warnings_at_limit == 0);
+    CHECK(over_first == nothing);
+    CHECK(over_second == nothing);
+    CHECK(collider_warnings == 1);
+    CHECK(particle_warnings == 1);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("particle shape draw: game view options draw no lines")
+{
+    OverlayFixture fixture(COLLIDER_TARGET_SIZE);
+    RenderPipeline::EditorOverlayOptions options = App::MakeGameOverlayOptions(nullptr, nullptr, true);
+
+    const auto empty = RenderColliderOverlay(fixture, MakeParticleShapeScene(false), options);
+    const auto game = RenderColliderOverlay(fixture, MakeParticleShapeScene(true), options);
+    options.draw_particle_shapes = true;
+    const auto with_lines = RenderColliderOverlay(fixture, MakeParticleShapeScene(true), options);
+
+    CHECK(game == empty);
+    CHECK(CountParticleShapePixels(fixture, with_lines) >= 100);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
 TEST_CASE("audio icons: the font has the glyphs")
 {
     using RenderPipeline::IconRenderer;

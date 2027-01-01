@@ -7,6 +7,7 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/UI/UiDrawList.h"
 #include "Runtime/ModelLibrary.h"
+#include "Runtime/ParticleShapeGizmoExtract.h"
 #include "Runtime/UiTextCache.h"
 #include "Runtime/VolumeInputBuilder.h"
 #include "Scene/System.h"
@@ -78,6 +79,7 @@ namespace SDEngine
         };
 
         VolumeInputBuilder volume_inputs;
+        ParticleShapeGizmoExtract particle_shape_gizmos;
         std::vector<EntityWorld> previous_worlds;
         std::vector<EntityWorld> current_worlds;
         std::optional<RenderPipeline::Camera> previous_camera;

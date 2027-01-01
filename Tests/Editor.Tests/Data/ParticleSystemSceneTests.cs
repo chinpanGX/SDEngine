@@ -47,12 +47,14 @@ public class ParticleSystemSceneTests
     private static ComponentData AllFieldsSystem()
     {
         var system = ComponentData.CreateDefault(s_schema, System);
-        foreach (var name in new[] { "enabled", "looping", "playOnAwake", "autoRandomSeed", "emissionEnabled", "shapeEnabled" })
+        foreach (var name in new[] { "enabled", "looping", "playOnAwake", "autoRandomSeed", "emissionEnabled", "shapeEnabled",
+            "limitVelocityMultiplyDragBySize", "limitVelocityMultiplyDragByVelocity", "noiseDamping" })
         {
             system.Set(name, false);
         }
 
-        foreach (var name in new[] { "prewarm", "colorOverLifetimeEnabled", "sizeOverLifetimeEnabled", "rotationOverLifetimeEnabled" })
+        foreach (var name in new[] { "prewarm", "colorOverLifetimeEnabled", "sizeOverLifetimeEnabled", "rotationOverLifetimeEnabled", "textureSheetAnimationEnabled",
+            "velocityOverLifetimeEnabled", "forceOverLifetimeEnabled", "forceOverLifetimeRandomized", "limitVelocityOverLifetimeEnabled", "noiseEnabled" })
         {
             system.Set(name, true);
         }
@@ -93,6 +95,25 @@ public class ParticleSystemSceneTests
             ("minGradient", SampleScenes.GradientJson(GradientMode.Blend, [(0, 0, 1, 0), (1, 1, 1, 0)], [(0, 0.25), (1, 1)]))));
         system.Set("sizeOverLifetime", SampleScenes.MinMaxCurveJson("TwoConstants", 2, 0.5));
         system.Set("rotationOverLifetime", Constant(180));
+        system.Set("textureSheetTilesX", 4);
+        system.Set("textureSheetTilesY", 2);
+        system.Set("textureSheetFrameOverTime", SampleScenes.MinMaxCurveJson("TwoConstants", 0.75, 0.25));
+        system.Set("textureSheetStartFrame", Constant(0.5));
+        system.Set("textureSheetCycles", 3);
+        system.Set("velocityOverLifetimeX", Constant(1.5));
+        system.Set("velocityOverLifetimeY", Constant(-2));
+        system.Set("velocityOverLifetimeZ", Constant(0.25));
+        system.Set("velocityOverLifetimeSpace", "World");
+        system.Set("forceOverLifetimeX", SampleScenes.MinMaxCurveJson("TwoConstants", 3, -3));
+        system.Set("forceOverLifetimeY", SampleScenes.MinMaxCurveJson("TwoConstants", 4, 1));
+        system.Set("forceOverLifetimeZ", SampleScenes.MinMaxCurveJson("TwoConstants", 5, 2));
+        system.Set("forceOverLifetimeSpace", "World");
+        system.Set("limitVelocitySpeed", Constant(6));
+        system.Set("limitVelocityDampen", 0.5);
+        system.Set("limitVelocityDrag", Constant(0.75));
+        system.Set("noiseStrength", Constant(2.5));
+        system.Set("noiseFrequency", 0.75);
+        system.Set("noiseOctaves", 3);
         return system;
     }
 

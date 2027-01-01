@@ -106,6 +106,14 @@ public class MessageRoundTripTests
         CheckBodyRoundTrips<SetAnimatorParameter>(SetAnimatorParameter.MessageType);
     }
 
+    [Fact]
+    public void ParticlePreviewMessages_AreReadFromTheSharedSamples_AndWrittenBackToTheSameBody()
+    {
+        CheckBodyRoundTrips<ControlParticlePreview>(ControlParticlePreview.MessageType);
+        CheckBodyRoundTrips<SetParticlePreviewSpeed>(SetParticlePreviewSpeed.MessageType);
+        CheckBodyRoundTrips<ParticlePreviewState>(ParticlePreviewState.MessageType);
+    }
+
     private static void CheckBodyRoundTrips<T>(string type)
         where T : notnull
     {

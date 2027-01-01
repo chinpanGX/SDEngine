@@ -12,6 +12,7 @@ static const uint BATCH_EMISSION = 16;
 static const uint BATCH_CAMERA_RIGHT = 32;  // float3 + float 投影の行列の m[0][0]
 static const uint BATCH_CAMERA_UP = 48;     // float3 + float 画面での最小の大きさ
 static const uint BATCH_MAX_SIZE = 64;      // float 最大の大きさ、uint 画像、uint 重ね方、uint 粒の場所
+static const uint BATCH_SHEET = 80;         // uint 絵を分ける列の数、行の数
 
 // ParticleDrawData と同じにする。
 static const uint PARTICLE_STRIDE = 48;
@@ -29,6 +30,8 @@ struct ParticleInterpolants
     float3 world_position : TEXCOORD0;
     float2 uv : TEXCOORD1;
     float4 color : COLOR0;
+    // 絵を分けたときの、コマの列と行。四角の中で変わらない。
+    nointerpolation uint2 cell : TEXCOORD2;
 };
 
 ParticleInterpolants ParticleVS(uint id : SV_VertexID)
@@ -66,10 +69,40 @@ ParticleInterpolants ParticleVS(uint id : SV_VertexID)
     ParticleInterpolants output;
     output.position = mul(float4(world_position, 1.0), view_proj);
     output.world_position = world_position;
-    // 絵の左上が、四角の左上。
-    output.uv = float2(corner.x + 0.5, 0.5 - corner.y);
+    // コマは左上が 0 で、右へ進み、次に下の行へ移る。
+    const uint2 sheet = ring.Load2(object_ring_offset + BATCH_SHEET);
+    const uint sheet_frame = (uint)rotation_height.z;
+    output.cell = uint2(sheet_frame % sheet.x, sheet_frame / sheet.x);
+    // 絵の左上が、四角の左上。分けていなければ、コマは絵の全体。
+    output.uv = (float2(output.cell) + float2(corner.x + 0.5, 0.5 - corner.y)) / float2(sheet);
     output.color = asfloat(ring.Load4(particle_offset + PARTICLE_COLOR));
     return output;
+}
+
+// 絵を分けたコマの色。隣のコマの色を混ぜない。
+float4 SampleCell(Texture2D<float4> base_texture, SamplerState linear_sampler, uint2 sheet, uint2 cell, float2 uv)
+{
+    if (sheet.x == 1 && sheet.y == 1)
+    {
+        return base_texture.Sample(linear_sampler, uv);
+    }
+    float2 size;
+    base_texture.GetDimensions(size.x, size.y);
+    // これより粗いミップでは、1 つのテクセルに 2 つのコマが入る。切り捨てるのは、小数のミップが 1 つ粗いミップも
+    // 混ぜるため。
+    const float2 cell_size = size / float2(sheet);
+    const float short_side = min(cell_size.x, cell_size.y);
+    const float coarsest = short_side < 1.0 ? 0.0 : floor(log2(short_side));
+    const float lod = min(base_texture.CalculateLevelOfDetail(linear_sampler, uv), coarsest);
+    // 線形の補間が読むテクセルを、コマの中に収める。粗い方のミップのテクセルの半分だけ、端から離す。
+    const float2 margin = 0.5 * exp2(ceil(lod)) / size;
+    const float2 low = float2(cell) / float2(sheet) + margin;
+    const float2 high = float2(cell + 1) / float2(sheet) - margin;
+    // コマが狭くて収まらなければ、コマの中心を読む。
+    const float2 center = (low + high) * 0.5;
+    const float2 inside = float2(low.x <= high.x ? clamp(uv.x, low.x, high.x) : center.x,
+                                 low.y <= high.y ? clamp(uv.y, low.y, high.y) : center.y);
+    return base_texture.SampleLevel(linear_sampler, inside, lod);
 }
 
 float4 ParticlePS(ParticleInterpolants input) : SV_Target
@@ -81,7 +114,9 @@ float4 ParticlePS(ParticleInterpolants input) : SV_Target
     SamplerState linear_sampler = SamplerDescriptorHeap[ring.Load(frame_ring_offset + FRAME_CAMERA + 12)];
     Texture2D<float4> base_texture = ResourceDescriptorHeap[texture_blend.x];
 
-    const float4 tinted = base_texture.Sample(linear_sampler, input.uv) * base_color * input.color;
+    const float4 tinted = SampleCell(base_texture, linear_sampler, ring.Load2(object_ring_offset + BATCH_SHEET),
+                                     input.cell, input.uv) *
+                          base_color * input.color;
     const float alpha = saturate(tinted.a);
     // Emission には、粒の色も透明度も掛けない。
     const float3 color = tinted.rgb + emission;

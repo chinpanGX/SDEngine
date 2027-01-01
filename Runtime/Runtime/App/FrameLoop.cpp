@@ -75,6 +75,7 @@ namespace SDEngine::App
                 view_tools.node_tree_service->HandleMessage(envelope);
             }
             HandleServiceMessage(view_tools, envelope);
+            HandleParticlePreviewMessage(view_tools, envelope);
             if (view_tools.gizmo)
             {
                 const auto& back = context.ActiveSwapChain().GetCurrentBackBuffer();
@@ -265,6 +266,10 @@ namespace SDEngine::App
         UpdateUiScreenSize(context);
         const Scene::FrameAdvance advance = scene.play_controller.BeginFrame();
         context.render.volume_profile_files.BeginFrame(advance);
+        UpdateParticlePreview(context.view_tools, scene.scene_holder.Get(), GetRenderExtractContext().selection,
+                              scene.play_controller.GetState() == Scene::PlayState::Stopped,
+                              IsCaptureLockstep(context) ? std::optional<float>(Scene::STEP_DELTA_SECONDS)
+                                                         : std::nullopt);
         if (IsCaptureLockstep(context))
         {
             // 実時間の経過時間は撮るたびに違うので、露出の適応などが毎回同じになるように固定する。

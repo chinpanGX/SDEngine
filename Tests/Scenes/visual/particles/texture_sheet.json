@@ -1,0 +1,15 @@
+{
+  "regions": "Tests/Scenes/visual/particles/particles.regions.json",
+  "width": 640,
+  "height": 360,
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "first", "scene": "Assets/VisualTests/particles/texture_sheet.scene", "play_frames": 15},
+    {"name": "second", "scene": "Assets/VisualTests/particles/texture_sheet.scene", "play_frames": 45},
+    {"name": "third", "scene": "Assets/VisualTests/particles/texture_sheet.scene", "play_frames": 75}
+  ],
+  "responses": [
+    {"region": "sheet_center", "metric": "red_green_ratio", "order": ["second", "first"]},
+    {"region": "sheet_center", "metric": "red_blue_ratio", "order": ["third", "first"]}
+  ]
+}

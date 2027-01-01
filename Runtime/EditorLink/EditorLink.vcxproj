@@ -82,6 +82,7 @@
     <ClCompile Include="InputInjector.cpp" />
     <ClCompile Include="NodeTreeService.cpp" />
     <ClCompile Include="AudioMeterService.cpp" />
+    <ClCompile Include="ParticlePreviewService.cpp" />
     <ClCompile Include="AudioPreviewService.cpp" />
     <ClCompile Include="AnimatorStateService.cpp" />
     <ClCompile Include="PlayerPrefsCommands.cpp" />
@@ -131,6 +132,7 @@
     <ClInclude Include="InputInjector.h" />
     <ClInclude Include="NodeTreeService.h" />
     <ClInclude Include="AudioMeterService.h" />
+    <ClInclude Include="ParticlePreviewService.h" />
     <ClInclude Include="AudioPreviewService.h" />
     <ClInclude Include="AnimatorStateService.h" />
     <ClInclude Include="PlayerPrefsCommands.h" />

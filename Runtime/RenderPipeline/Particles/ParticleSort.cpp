@@ -3,6 +3,8 @@
 #include "RenderPipeline/Particles/ParticleSort.h"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 
 namespace SDEngine::RenderPipeline
 {
@@ -14,6 +16,12 @@ namespace SDEngine::RenderPipeline
             const float dy = particle.position.y - camera.y;
             const float dz = particle.position.z - camera.z;
             return dx * dx + dy * dy + dz * dz;
+        }
+
+        // NaN は、どの値と比べても偽になり、std::sort が求める順序を壊す。いちばん大きい鍵として扱う。
+        float ToSortKey(float value) noexcept
+        {
+            return std::isnan(value) ? std::numeric_limits<float>::infinity() : value;
         }
     }
 
@@ -30,19 +38,23 @@ namespace SDEngine::RenderPipeline
         {
         case ParticleSortMode::ByDistance:
             std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
-                const float distance_a = DistanceSquared(particles[a], camera_position);
-                const float distance_b = DistanceSquared(particles[b], camera_position);
+                const float distance_a = ToSortKey(DistanceSquared(particles[a], camera_position));
+                const float distance_b = ToSortKey(DistanceSquared(particles[b], camera_position));
                 return distance_a != distance_b ? distance_a > distance_b : a < b;
             });
             break;
         case ParticleSortMode::OldestInFront:
             std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
-                return particles[a].age != particles[b].age ? particles[a].age < particles[b].age : a < b;
+                const float age_a = ToSortKey(particles[a].age);
+                const float age_b = ToSortKey(particles[b].age);
+                return age_a != age_b ? age_a < age_b : a < b;
             });
             break;
         case ParticleSortMode::YoungestInFront:
             std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
-                return particles[a].age != particles[b].age ? particles[a].age > particles[b].age : a < b;
+                const float age_a = ToSortKey(particles[a].age);
+                const float age_b = ToSortKey(particles[b].age);
+                return age_a != age_b ? age_a > age_b : a < b;
             });
             break;
         case ParticleSortMode::None:

@@ -13,6 +13,19 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <!-- 試し再生の小さな窓。ランタイムが止まっている間は、絵の入れ物と一緒に隠す。 -->
+        <Style x:Key="ParticlePreviewStyle" TargetType="local:ParticlePreviewOverlay">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding ParticlePreview.IsVisible}" Value="True" />
+                        <Condition Binding="{Binding RuntimeStopped.IsVisible}" Value="False" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
     <!-- Scene View（FR-SV-01）。上: WPF のツールバー（カメラ設定は FR-SV-03。FR-SV-06 などが足す。Q-VP-05）。下: ランタイムの絵を入れる入れ物。
          ランタイムが止まっている、またはハングしている間（FR-EDT-15。S-15）は、入れ物を隠して、同じ場所に WPF で停止の表示を出す。
@@ -33,6 +46,10 @@
                                  AutomationProperties.AutomationId="SceneViewHost"
                                  AutomationProperties.ItemStatus="{Binding StatusText, Mode=OneWay}" />
         </Border>
+        <!-- ランタイムの絵の上には WPF を重ねて描けないので、別の子ウィンドウに描く。 -->
+        <local:ParticlePreviewOverlay x:Name="PreviewOverlay" Grid.Row="1" Width="220" Height="92" Margin="12"
+                                      HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                      Style="{StaticResource ParticlePreviewStyle}" />
         <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
                     DataContext="{Binding RuntimeStopped}"
                     Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisible}}"

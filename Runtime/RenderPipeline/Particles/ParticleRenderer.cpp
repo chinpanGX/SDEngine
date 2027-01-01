@@ -179,6 +179,9 @@ namespace SDEngine::RenderPipeline
                 .base_texture = entry.material.base_texture,
                 .blend_mode = static_cast<uint32_t>(entry.material.blend_mode),
                 .particle_offset = base_offset + particle_offset,
+                // 0 で割らないように、1 以上にする。
+                .sheet_columns = std::max(batch.sheet_columns, 1u),
+                .sheet_rows = std::max(batch.sheet_rows, 1u),
             };
             const uint32_t constants_offset = index * static_cast<uint32_t>(sizeof(ParticleBatchConstants));
             std::memcpy(base + constants_offset, &constants, sizeof(constants));

@@ -1,0 +1,17 @@
+{
+  "regions": "Tests/Scenes/visual/particles/particles.regions.json",
+  "width": 640,
+  "height": 360,
+  "variants": [
+    {"name": "off", "builtin_scene": "test_particle_shape_gizmo_off"},
+    {"name": "on", "builtin_scene": "test_particle_shape_gizmo"}
+  ],
+  "responses": [
+    {"region": "shape_cone", "metric": "red_blue_ratio", "order": ["on", "off"]},
+    {"region": "shape_sphere", "metric": "red_blue_ratio", "order": ["on", "off"]},
+    {"region": "shape_hemisphere", "metric": "red_blue_ratio", "order": ["on", "off"]},
+    {"region": "shape_box", "metric": "red_blue_ratio", "order": ["on", "off"]},
+    {"region": "shape_circle", "metric": "red_blue_ratio", "order": ["on", "off"]},
+    {"region": "shape_edge", "metric": "red_blue_ratio", "order": ["on", "off"]}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "evt",
+  "type": "ParticlePreviewState",
+  "body": {
+    "isActive": true,
+    "playState": "paused",
+    "time": 1.5,
+    "speed": 2.5
+  }
+}

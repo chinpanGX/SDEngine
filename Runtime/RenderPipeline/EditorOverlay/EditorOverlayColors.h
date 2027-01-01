@@ -49,6 +49,10 @@ namespace SDEngine::RenderPipeline
     inline constexpr OverlayColor8 AUDIO_RANGE_COLOR = {128, 179, 255, 255};
     // 見える線の不透明度。隠れる線には、Collider の線と同じ倍率を掛ける。
     inline constexpr float AUDIO_RANGE_ALPHA = 0.5f;
+    // 粒の出る形の線の色。sRGB (157, 208, 222)（Unity の Scene View で測った、Particle System の形の線の画素の値）。
+    inline constexpr OverlayColor8 PARTICLE_SHAPE_COLOR = {157, 208, 222, 255};
+    // 見える線の不透明度。隠れる線には、Collider の線と同じ倍率を掛ける。
+    inline constexpr float PARTICLE_SHAPE_ALPHA = 1.0f;
 
     // 描く先の形式に合わせた、シェーダへ渡す色（0〜1）。オーバーレイはポストプロセスのあとの、表示用の値（sRGB）を
     // 描く。形式が UNORM（値をそのまま書く）なら sRGB の値を 255 で割ったもの。_SRGB（書くときに線形から sRGB

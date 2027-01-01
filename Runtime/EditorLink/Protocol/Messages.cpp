@@ -123,6 +123,10 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(SubscribeAudioMeters, MessageKind::Command, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(AudioMeters, MessageKind::Event, SDENGINE_FIELD(guid), SDENGINE_FIELD(file_ids),
                      SDENGINE_FIELD(peaks))
+    SDENGINE_MESSAGE(ControlParticlePreview, MessageKind::Command, SDENGINE_FIELD(action))
+    SDENGINE_MESSAGE(SetParticlePreviewSpeed, MessageKind::Command, SDENGINE_FIELD(speed))
+    SDENGINE_MESSAGE(ParticlePreviewState, MessageKind::Event, SDENGINE_FIELD(is_active), SDENGINE_FIELD(play_state),
+                     SDENGINE_FIELD(time), SDENGINE_FIELD(speed))
     SDENGINE_MESSAGE(SubscribeAnimatorState, MessageKind::Command, SDENGINE_FIELD(entity))
     SDENGINE_MESSAGE(AnimatorStateChanged, MessageKind::Event, SDENGINE_FIELD(entity), SDENGINE_FIELD(controller),
                      SDENGINE_FIELD(current_state), SDENGINE_FIELD(current_progress), SDENGINE_FIELD(next_state),
