@@ -6,6 +6,7 @@
 #include "Scene/Particles/ParticleEvaluate.h"
 #include "Scene/Particles/ParticleForces.h"
 #include "Scene/Particles/ParticleLimits.h"
+#include "Scene/Particles/ParticleNoise.h"
 #include "Scene/Particles/ParticleRandom.h"
 #include "Scene/Particles/ParticleShape.h"
 
@@ -16,8 +17,8 @@ namespace SDEngine::Scene
         constexpr double PREWARM_STEP_SECONDS = 0.02;
 
         // 年齢を増やしたあとに呼ぶ。速度を先に変え、そのあと位置を変える。
-        void Move(const ParticleSystem& system, const ParticleStep& step, float gravity_progress, float seconds,
-                  Particle& particle)
+        void Move(const ParticleSystem& system, const ParticleStep& step, uint32_t system_seed, float gravity_progress,
+                  float seconds, Particle& particle)
         {
             const float fall = EvaluateParticleCurve(system.gravity_modifier, gravity_progress, particle.seed,
                                                      ParticleRandomItem::GravityModifier, PARTICLE_GRAVITY_MODIFIER) *
@@ -27,11 +28,13 @@ namespace SDEngine::Scene
             particle.velocity.z += step.gravity.z * fall;
             Vector3 total = particle.velocity;
             if (system.velocity_over_lifetime_enabled || system.force_over_lifetime_enabled ||
-                system.limit_velocity_over_lifetime_enabled)
+                system.limit_velocity_over_lifetime_enabled || system.noise_enabled)
             {
                 const float progress = std::max(particle.age - seconds, 0.0f) / particle.lifetime;
                 const Vector3 force = GetForceOverLifetime(system, step, particle, progress);
-                const Vector3 added = GetVelocityOverLifetime(system, step, particle, progress);
+                const Vector3 velocity = GetVelocityOverLifetime(system, step, particle, progress);
+                const Vector3 noise = GetNoiseVelocity(system, system_seed, particle, progress);
+                const Vector3 added{velocity.x + noise.x, velocity.y + noise.y, velocity.z + noise.z};
                 total = LimitParticleVelocity(system, particle, progress, seconds,
                                               {particle.velocity.x + force.x * seconds + added.x,
                                                particle.velocity.y + force.y * seconds + added.y,
@@ -143,7 +146,7 @@ namespace SDEngine::Scene
             {
                 continue;
             }
-            Move(system, step, gravity_progress, step.delta_seconds, particle);
+            Move(system, step, this->system_seed, gravity_progress, step.delta_seconds, particle);
             this->particles[kept++] = particle;
         }
         this->particles.resize(kept);
@@ -214,7 +217,7 @@ namespace SDEngine::Scene
                           .start_color = EvaluateMinMaxGradient(system.start_color, progress,
                                                                 GetParticleRatio(seed, ParticleRandomItem::StartColor)),
                           .seed = seed};
-        Move(system, step, gravity_progress, spawn.age, particle);
+        Move(system, step, this->system_seed, gravity_progress, spawn.age, particle);
         this->particles.push_back(particle);
         return true;
     }

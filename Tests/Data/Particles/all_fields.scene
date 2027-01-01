@@ -90,6 +90,11 @@ ParticleSystem:
   m_LimitVelocityDrag: {minMaxState: 0, scalar: 0.75, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
   m_LimitVelocityMultiplyDragBySize: 0
   m_LimitVelocityMultiplyDragByVelocity: 0
+  m_NoiseEnabled: 1
+  m_NoiseStrength: {minMaxState: 0, scalar: 2.5, minScalar: 0, maxCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}, minCurve: {m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2}}
+  m_NoiseFrequency: 0.75
+  m_NoiseOctaves: 3
+  m_NoiseDamping: 0
 --- !u!199 &-5653805727154456683
 ParticleSystemRenderer:
   serializedVersion: 1

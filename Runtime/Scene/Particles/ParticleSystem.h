@@ -150,5 +150,15 @@ namespace SDEngine::Scene
         MinMaxCurve limit_velocity_drag;
         bool limit_velocity_multiply_drag_by_size = true;
         bool limit_velocity_multiply_drag_by_velocity = true;
+
+        bool noise_enabled = false;
+        // ゆれの速さ。負なら、向きが逆になる。
+        MinMaxCurve noise_strength{.scalar = 1.0f};
+        // ゆれの細かさ。1 m あたりの格子の数。
+        float noise_frequency = 0.5f;
+        // 細かさの違うゆれを重ねる数。
+        int32_t noise_octaves = 1;
+        // オンなら、速さは Frequency によらない。オフなら、速さに Frequency を掛ける。
+        bool noise_damping = true;
     };
 }

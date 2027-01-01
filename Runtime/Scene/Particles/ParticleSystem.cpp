@@ -47,5 +47,7 @@ namespace SDEngine::Scene
         SDENGINE_FIELD(force_over_lifetime_space), SDENGINE_FIELD(force_over_lifetime_randomized),
         SDENGINE_FIELD(limit_velocity_over_lifetime_enabled), SDENGINE_FIELD(limit_velocity_speed),
         SDENGINE_FIELD(limit_velocity_dampen, .range = FieldRange{0.0f, 1.0f}), SDENGINE_FIELD(limit_velocity_drag),
-        SDENGINE_FIELD(limit_velocity_multiply_drag_by_size), SDENGINE_FIELD(limit_velocity_multiply_drag_by_velocity))
+        SDENGINE_FIELD(limit_velocity_multiply_drag_by_size), SDENGINE_FIELD(limit_velocity_multiply_drag_by_velocity),
+        SDENGINE_FIELD(noise_enabled), SDENGINE_FIELD(noise_strength), SDENGINE_FIELD(noise_frequency, .min = 0.0001f),
+        SDENGINE_FIELD(noise_octaves, .range = FieldRange{1.0f, 4.0f}), SDENGINE_FIELD(noise_damping))
 }

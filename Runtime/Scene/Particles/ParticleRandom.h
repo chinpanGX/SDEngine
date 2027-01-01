@@ -34,6 +34,7 @@ namespace SDEngine::Scene
         ForceOverLifetimeZ = 22,
         LimitVelocitySpeed = 23,
         LimitVelocityDrag = 24,
+        NoiseStrength = 25,
     };
 
     // 部品の種と通し番号から、粒の種を作る。

@@ -48,13 +48,13 @@ public class ParticleSystemSceneTests
     {
         var system = ComponentData.CreateDefault(s_schema, System);
         foreach (var name in new[] { "enabled", "looping", "playOnAwake", "autoRandomSeed", "emissionEnabled", "shapeEnabled",
-            "limitVelocityMultiplyDragBySize", "limitVelocityMultiplyDragByVelocity" })
+            "limitVelocityMultiplyDragBySize", "limitVelocityMultiplyDragByVelocity", "noiseDamping" })
         {
             system.Set(name, false);
         }
 
         foreach (var name in new[] { "prewarm", "colorOverLifetimeEnabled", "sizeOverLifetimeEnabled", "rotationOverLifetimeEnabled", "textureSheetAnimationEnabled",
-            "velocityOverLifetimeEnabled", "forceOverLifetimeEnabled", "forceOverLifetimeRandomized", "limitVelocityOverLifetimeEnabled" })
+            "velocityOverLifetimeEnabled", "forceOverLifetimeEnabled", "forceOverLifetimeRandomized", "limitVelocityOverLifetimeEnabled", "noiseEnabled" })
         {
             system.Set(name, true);
         }
@@ -111,6 +111,9 @@ public class ParticleSystemSceneTests
         system.Set("limitVelocitySpeed", Constant(6));
         system.Set("limitVelocityDampen", 0.5);
         system.Set("limitVelocityDrag", Constant(0.75));
+        system.Set("noiseStrength", Constant(2.5));
+        system.Set("noiseFrequency", 0.75);
+        system.Set("noiseOctaves", 3);
         return system;
     }
 

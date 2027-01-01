@@ -1,5 +1,5 @@
 {
-  "schemaHash": "6ba590f7a184cfe6",
+  "schemaHash": "120de2d25fb5a087",
   "builtinAssets": {
     "assets": [
       {
@@ -2540,6 +2540,58 @@
           "ftype": "bool",
           "meta": {},
           "name": "limitVelocityMultiplyDragByVelocity"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "noiseEnabled"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 1.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "noiseStrength",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": 0.5,
+          "ftype": "float",
+          "meta": {
+            "min": 9.99999975e-05
+          },
+          "name": "noiseFrequency"
+        },
+        {
+          "default": 1,
+          "ftype": "int",
+          "meta": {
+            "range": [
+              1.0,
+              4.0
+            ]
+          },
+          "name": "noiseOctaves"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "noiseDamping"
         }
       ],
       "formerNames": [],

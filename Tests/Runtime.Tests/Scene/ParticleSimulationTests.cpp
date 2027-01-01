@@ -784,7 +784,7 @@ TEST_CASE("ParticleSimulation: a steady state does not allocate")
 
 TEST_CASE("ParticleSimulation: ten thousand particles")
 {
-    for (const std::string_view name : {"light", "heavy", "forces"})
+    for (const std::string_view name : {"light", "heavy", "forces", "noise", "noise4"})
     {
         const bool has_forces = name == "forces";
         const bool is_heavy = has_forces || name == "heavy";
@@ -811,6 +811,8 @@ TEST_CASE("ParticleSimulation: ten thousand particles")
         run.system.limit_velocity_speed = MakeLine(1.0f);
         run.system.limit_velocity_dampen = 0.5f;
         run.system.limit_velocity_drag = MakeLine(0.1f);
+        run.system.noise_enabled = name.starts_with("noise");
+        run.system.noise_octaves = name == "noise4" ? 4 : 1;
         run.Start();
         REQUIRE(run.Emit(10000) == 10000);
         constexpr int COUNT = 100;

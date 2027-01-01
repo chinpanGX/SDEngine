@@ -88,6 +88,7 @@
     <ClCompile Include="DebugPanel.cpp" />
     <ClCompile Include="DebugPanelJson.cpp" />
     <ClCompile Include="Guid.cpp" />
+    <ClCompile Include="GradientNoise.cpp" />
     <ClCompile Include="Hash64.cpp" />
     <ClCompile Include="Thread.cpp" />
     <ClCompile Include="FileWatcher.cpp" />
@@ -115,6 +116,7 @@
     <ClInclude Include="AutoRegistry.h" />
     <ClInclude Include="FrameTiming.h" />
     <ClInclude Include="Guid.h" />
+    <ClInclude Include="GradientNoise.h" />
     <ClInclude Include="Hash64.h" />
     <ClInclude Include="ImageCompare.h" />
     <ClInclude Include="ImageRegionStats.h" />

@@ -12,5 +12,6 @@
   "sheet_center": {"x": 312, "y": 172, "width": 16, "height": 16},
   "occlusion_hidden": {"x": 208, "y": 172, "width": 16, "height": 16},
   "occlusion_beside": {"x": 280, "y": 172, "width": 16, "height": 16},
-  "occlusion_front": {"x": 428, "y": 172, "width": 16, "height": 16}
+  "occlusion_front": {"x": 428, "y": 172, "width": 16, "height": 16},
+  "noise_above": {"x": 220, "y": 118, "width": 200, "height": 31}
 }

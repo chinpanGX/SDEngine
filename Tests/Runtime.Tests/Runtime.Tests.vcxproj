@@ -266,6 +266,7 @@
     <ClCompile Include="Core\FileWatcherTests.cpp" />
     <ClCompile Include="Core\WhenAllTests.cpp" />
     <ClCompile Include="Core\GuidTests.cpp" />
+    <ClCompile Include="Core\GradientNoiseTests.cpp" />
     <ClCompile Include="Core\Hash64Tests.cpp" />
     <ClCompile Include="Core\DigestBytesTests.cpp" />
     <ClCompile Include="Core\GradientTests.cpp" />
@@ -608,6 +609,7 @@
     <ClCompile Include="Scene\ParticleEmissionTests.cpp" />
     <ClCompile Include="Scene\ParticleSimulationTests.cpp" />
     <ClCompile Include="Scene\ParticleForcesTests.cpp" />
+    <ClCompile Include="Scene\ParticleNoiseTests.cpp" />
     <ClCompile Include="Scene\ParticleShapeTests.cpp" />
     <ClCompile Include="Scene\ParticlePreviewTests.cpp" />
     <ClCompile Include="Scene\ParticleSystemSystemTests.cpp" />

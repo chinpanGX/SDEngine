@@ -73,6 +73,7 @@ namespace
         {"Limit Velocity Speed", PARTICLE_LIMIT_VELOCITY_SPEED},
         {"Limit Velocity Dampen", PARTICLE_LIMIT_VELOCITY_DAMPEN},
         {"Limit Velocity Drag", PARTICLE_LIMIT_VELOCITY_DRAG},
+        {"Noise Frequency", PARTICLE_NOISE_FREQUENCY},
     };
 
     // 範囲の無い定数。
@@ -89,6 +90,7 @@ namespace
         {"Rotation over Lifetime", PARTICLE_ROTATION_OVER_LIFETIME},
         {"Velocity over Lifetime", PARTICLE_VELOCITY_OVER_LIFETIME},
         {"Force over Lifetime", PARTICLE_FORCE_OVER_LIFETIME},
+        {"Noise Strength", PARTICLE_NOISE_STRENGTH},
         {"Min Particle Size", PARTICLE_MIN_SIZE},
         {"Max Particle Size", PARTICLE_MAX_SIZE},
     };
@@ -191,6 +193,11 @@ namespace
         system.limit_velocity_drag = {.scalar = 0.75f};
         system.limit_velocity_multiply_drag_by_size = false;
         system.limit_velocity_multiply_drag_by_velocity = false;
+        system.noise_enabled = true;
+        system.noise_strength = {.scalar = 2.5f};
+        system.noise_frequency = 0.75f;
+        system.noise_octaves = 3;
+        system.noise_damping = false;
         return system;
     }
 
@@ -281,6 +288,10 @@ TEST_CASE("ParticleSystem: defaults match Unity")
     CHECK(system.limit_velocity_drag == MinMaxCurve{});
     CHECK(system.limit_velocity_multiply_drag_by_size);
     CHECK(system.limit_velocity_multiply_drag_by_velocity);
+    CHECK(system.noise_strength == MinMaxCurve{.scalar = 1.0f});
+    CHECK(system.noise_frequency == 0.5f);
+    CHECK(system.noise_octaves == 1);
+    CHECK(system.noise_damping);
 
     const ParticleBurst burst;
     CHECK(burst.time == 0.0f);
@@ -320,6 +331,7 @@ TEST_CASE("ParticleSystem: only emission and shape start enabled")
     CHECK_FALSE(system.velocity_over_lifetime_enabled);
     CHECK_FALSE(system.force_over_lifetime_enabled);
     CHECK_FALSE(system.limit_velocity_over_lifetime_enabled);
+    CHECK_FALSE(system.noise_enabled);
 }
 
 TEST_CASE("ParticleLimits: small values are clamped")
@@ -345,6 +357,8 @@ TEST_CASE("ParticleLimits: small values are clamped")
     CHECK(LimitParticleValue(1.5f, PARTICLE_LIMIT_VELOCITY_DAMPEN) == 1.0f);
     CHECK(LimitParticleValue(-1.0f, PARTICLE_LIMIT_VELOCITY_DRAG) == 0.0f);
     CHECK(LimitParticleValue(1.5f, PARTICLE_LIMIT_VELOCITY_DRAG) == 1.5f);
+    CHECK(LimitParticleValue(0.0f, PARTICLE_NOISE_FREQUENCY) == 0.0001f);
+    CHECK(LimitParticleValue(-1.0f, PARTICLE_NOISE_FREQUENCY) == 0.0001f);
 
     CHECK(LimitParticleValue(-1.0f, PARTICLE_SHAPE_ANGLE) == 0.0f);
     CHECK(LimitParticleValue(0.0f, PARTICLE_SHAPE_ANGLE) == 0.0f);
@@ -395,6 +409,13 @@ TEST_CASE("ParticleLimits: counts are clamped")
     CHECK(LimitTextureSheetTiles(511) == 511);
     CHECK(LimitTextureSheetTiles(512) == 511);
     CHECK(LimitTextureSheetTiles(1000) == 511);
+
+    CHECK(LimitNoiseOctaves(-1) == 1);
+    CHECK(LimitNoiseOctaves(0) == 1);
+    CHECK(LimitNoiseOctaves(1) == 1);
+    CHECK(LimitNoiseOctaves(4) == 4);
+    CHECK(LimitNoiseOctaves(5) == 4);
+    CHECK(LimitNoiseOctaves(9) == 4);
 }
 
 TEST_CASE("ParticleLimits: values without a limit are kept")
@@ -426,7 +447,7 @@ TEST_CASE("ParticleLimits: invalid numbers use the default")
 {
     std::vector<NamedLimit> all = BOUNDED_LIMITS;
     all.insert(all.end(), UNBOUNDED_LIMITS.begin(), UNBOUNDED_LIMITS.end());
-    CHECK(all.size() == 32);
+    CHECK(all.size() == 34);
     for (const NamedLimit& item : all)
     {
         CAPTURE(item.name);
@@ -474,6 +495,8 @@ TEST_CASE("ParticleLimits: defaults match the components")
     CHECK(PARTICLE_LIMIT_VELOCITY_SPEED.default_value == system.limit_velocity_speed.scalar);
     CHECK(PARTICLE_LIMIT_VELOCITY_DAMPEN.default_value == system.limit_velocity_dampen);
     CHECK(PARTICLE_LIMIT_VELOCITY_DRAG.default_value == system.limit_velocity_drag.scalar);
+    CHECK(PARTICLE_NOISE_STRENGTH.default_value == system.noise_strength.scalar);
+    CHECK(PARTICLE_NOISE_FREQUENCY.default_value == system.noise_frequency);
     CHECK(PARTICLE_MIN_SIZE.default_value == renderer.min_particle_size);
     CHECK(PARTICLE_MAX_SIZE.default_value == renderer.max_particle_size);
 }
@@ -487,9 +510,9 @@ TEST_CASE("ParticleSystem: fields are registered with their options")
     CHECK(system.class_id == 198);
     CHECK(renderer.class_id == 199);
     // 項目は、構造体の宣言の順に全部ある。
-    CHECK(system.fields.size() == 62);
+    CHECK(system.fields.size() == 67);
     CHECK(system.fields.front().name == "enabled");
-    CHECK(system.fields.back().name == "limitVelocityMultiplyDragByVelocity");
+    CHECK(system.fields.back().name == "noiseDamping");
     CHECK(renderer.fields.size() == 5);
 
     CHECK(Field(system, "duration").meta.min == 0.05f);
@@ -508,6 +531,8 @@ TEST_CASE("ParticleSystem: fields are registered with their options")
     CHECK(Field(system, "textureSheetTilesY").meta.range == FieldRange{1.0f, 511.0f});
     CHECK(Field(system, "textureSheetCycles").meta.min == 0.0f);
     CHECK(Field(system, "limitVelocityDampen").meta.range == FieldRange{0.0f, 1.0f});
+    CHECK(Field(system, "noiseFrequency").meta.min == 0.0001f);
+    CHECK(Field(system, "noiseOctaves").meta.range == FieldRange{1.0f, 4.0f});
     // 構造体の欄には効かないので、付けない。
     CHECK_FALSE(Field(system, "startLifetime").meta.min.has_value());
 

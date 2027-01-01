@@ -50,6 +50,8 @@ namespace SDEngine::Scene
     inline constexpr ParticleLimit PARTICLE_LIMIT_VELOCITY_SPEED{.default_value = 1.0f, .min = 0.0f};
     inline constexpr ParticleLimit PARTICLE_LIMIT_VELOCITY_DAMPEN{.default_value = 0.0f, .min = 0.0f, .max = 1.0f};
     inline constexpr ParticleLimit PARTICLE_LIMIT_VELOCITY_DRAG{.default_value = 0.0f, .min = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_NOISE_STRENGTH{.default_value = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_NOISE_FREQUENCY{.default_value = 0.5f, .min = 0.0001f};
     inline constexpr ParticleLimit PARTICLE_MIN_SIZE{.default_value = 0.0f};
     inline constexpr ParticleLimit PARTICLE_MAX_SIZE{.default_value = 0.5f};
 
@@ -62,4 +64,8 @@ namespace SDEngine::Scene
     inline constexpr int32_t MAX_TEXTURE_SHEET_TILES = 511;
     // Texture Sheet Animation の縦か横の数を、1〜MAX_TEXTURE_SHEET_TILES に収める。
     [[nodiscard]] int32_t LimitTextureSheetTiles(int32_t value) noexcept;
+
+    inline constexpr int32_t MAX_NOISE_OCTAVES = 4;
+    // Noise の重ねる数を、1〜MAX_NOISE_OCTAVES に収める。
+    [[nodiscard]] int32_t LimitNoiseOctaves(int32_t value) noexcept;
 }
