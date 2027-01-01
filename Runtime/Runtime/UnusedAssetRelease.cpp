@@ -56,6 +56,14 @@ namespace SDEngine
                 add_model(material.model);
             }
         }
+        for (const RenderPipeline::ParticleBatch& batch : extracted.scene.particle_batches)
+        {
+            // ほかの描き方では model が 0 のままで、使っているモデルを指さない。
+            if (batch.render_mode == RenderPipeline::ParticleRenderMode::Mesh)
+            {
+                add_model(batch.model);
+            }
+        }
         const uint32_t released_models = targets.models.ReleaseUnused(this->used_models, targets.uploader);
         const uint32_t released_textures =
             targets.materials != nullptr ? this->ReleaseMaterials(references, extracted, targets) : 0;
