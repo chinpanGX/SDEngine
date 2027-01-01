@@ -67,9 +67,13 @@ namespace SDEngine::RenderPipeline
       public:
         // 線の太さ（画素）。
         static constexpr float LINE_WIDTH = 1.5f;
-        // 1 つのビューで描く線分の数。Collider の線と音の範囲の線で、別々に数える。
+        // 1 つのビューで描く線分の数。Collider の線、音の範囲の線、粒の出る形の線で、別々に数える。
         // 超えた形から先は描かず、線の種類ごとに警告を 1 回出す。
         static constexpr uint32_t MAX_SEGMENT_COUNT = 65536;
+        // 点の成分（ワールド）の絶対値の上限（メートル）。
+        // 線のシェーダは、画面の上の 2 点の差の 2 乗の和を float で求める。垂直の視野角 1 度、描く先 16384 画素でも、
+        // この上限までの点なら、その値が float に入る。
+        static constexpr double MAX_POINT_EXTENT = 1'000'000'000.0;
 
         [[nodiscard]] static Result<std::unique_ptr<ColliderGizmoRenderer>> Create(
             RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
@@ -88,6 +92,11 @@ namespace SDEngine::RenderPipeline
         // カメラが無いときと、球が無いときは何もしない。
         void RenderAudioRanges(const RenderScene& scene, RenderHardwareInterface::Texture& target,
                                RenderHardwareInterface::Texture& depth);
+
+        // 選んだ Particle System の粒の出る形を、Collider の線と同じ描き方で、粒の形の線の色で記録する。
+        // カメラが無いときと、形が無いときは何もしない。
+        void RenderParticleShapes(const RenderScene& scene, RenderHardwareInterface::Texture& target,
+                                  RenderHardwareInterface::Texture& depth);
 
       private:
         ColliderGizmoRenderer(RenderHardwareInterface::DescriptorHeap& heap,
@@ -109,7 +118,8 @@ namespace SDEngine::RenderPipeline
         uint32_t ring_srv_index = 0;
         std::vector<Float3> points;
         bool has_warned_limit = false;
-        // Collider の警告が先に出ても、音の線の警告が出るように、別に持つ。
+        // ほかの種類の警告が先に出ても、その種類の警告が出るように、別に持つ。
         bool has_warned_audio_limit = false;
+        bool has_warned_particle_limit = false;
     };
 }

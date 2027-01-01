@@ -14,6 +14,7 @@ namespace SDEngine::RenderPipeline
         this->volumes.clear();
         this->colliders.clear();
         this->audio_ranges.clear();
+        this->particle_shapes.clear();
         this->audio_icons.clear();
         this->cameras.clear();
         this->main_camera_name.clear();

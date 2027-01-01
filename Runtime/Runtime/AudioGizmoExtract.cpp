@@ -15,11 +15,6 @@ namespace SDEngine
 {
     namespace
     {
-        // 球の端（中心の成分の絶対値のいちばん大きいもの + 半径）の上限（メートル）。
-        // 線のシェーダは、画面の上の 2 点の差の 2 乗の和を float で求める。垂直の視野角 1 度、描く先 16384 画素でも、
-        // この上限までの点なら、その値が float に入る。
-        constexpr double MAX_RANGE_EXTENT = 1'000'000'000.0;
-
         [[nodiscard]] bool IsFinite(const Vector3& value)
         {
             return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
@@ -34,7 +29,7 @@ namespace SDEngine
             }
             const double reach =
                 static_cast<double>(std::max({std::abs(center.x), std::abs(center.y), std::abs(center.z)}));
-            if (reach + static_cast<double>(radius) > MAX_RANGE_EXTENT)
+            if (reach + static_cast<double>(radius) > RenderPipeline::ColliderGizmoRenderer::MAX_POINT_EXTENT)
             {
                 return;
             }

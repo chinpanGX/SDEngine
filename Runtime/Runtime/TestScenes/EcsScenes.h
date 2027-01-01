@@ -16,6 +16,8 @@ namespace SDEngine::TestScenes
     Result<TestSceneImage> RenderMeshColliderOff(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderAudioRangeGizmo(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderAudioRangeGizmoOff(Rhi::Device& device, const TestSceneRequest& request);
+    Result<TestSceneImage> RenderParticleShapeGizmo(Rhi::Device& device, const TestSceneRequest& request);
+    Result<TestSceneImage> RenderParticleShapeGizmoOff(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderUiSceneViewOff(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderUiSceneView(Rhi::Device& device, const TestSceneRequest& request);
     Result<TestSceneImage> RenderPlacementScene(Rhi::Device& device, const TestSceneRequest& request);

@@ -620,6 +620,7 @@
     <ClCompile Include="Runtime\ColliderGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\AudioGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\ParticleExtractTests.cpp" />
+    <ClCompile Include="Runtime\ParticleShapeGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
     <ClCompile Include="Runtime\UiExtractTests.cpp" />
     <ClCompile Include="Runtime\UiTextCacheTests.cpp" />
@@ -664,6 +665,9 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\ParticleExtract.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\ParticleShapeGizmoExtract.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">

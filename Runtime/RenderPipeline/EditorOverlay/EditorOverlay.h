@@ -61,6 +61,8 @@ namespace SDEngine::RenderPipeline
         bool draw_colliders = true;
         // 選んだ Audio Source の Min Distance と Max Distance の球の線。
         bool draw_audio_ranges = true;
+        // 選んだ Particle System の、粒の出る形の線。
+        bool draw_particle_shapes = true;
         // Stats（FPS、CPU / GPU 時間）の元。null なら Stats は描かない（画像テストは、毎回変わる値を描かない）。
         const FrameStats* stats = nullptr;
         // ImGui のフレームに足すもの（ギズモ）。null なら足さない。
@@ -71,7 +73,8 @@ namespace SDEngine::RenderPipeline
 
     // ビューポート内の表示（Editor Overlay と
     // ImGui）。エディタで表示しているときだけ、 シーンを描いたあとに足す。
-    //   RenderOverlay: グリッド → Volume のギズモ → Collider の線 → 選択アウトライン（描く先へ直接）。
+    //   RenderOverlay: グリッド → Volume のギズモ → Collider の線 → 音の範囲の線 → 粒の出る形の線
+    //                  → 選択アウトライン（描く先へ直接）。
     //   RenderImGui:   アイコン → Stats（Dear ImGui。ビューポートの Back Buffer へ）。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。device、heap、frames、textures より先に壊す。
     class EditorOverlay
