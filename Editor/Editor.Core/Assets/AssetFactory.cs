@@ -71,6 +71,9 @@ public sealed class AssetFactory(AssetDatabase database, SchemaDocument schema)
             case AssetKind.AnimatorController:
                 NewAssetTemplates.AnimatorController(full).Save();
                 break;
+            case AssetKind.AudioMixer:
+                NewAssetTemplates.AudioMixer(full).Save();
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
         }

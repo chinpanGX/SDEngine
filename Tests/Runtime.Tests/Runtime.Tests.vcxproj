@@ -242,6 +242,7 @@
     <ClCompile Include="RenderPipeline\GlyphAtlasTests.cpp" />
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Audio\AudioEngineTests.cpp" />
+    <ClCompile Include="Audio\MixerGraphTests.cpp" />
     <ClCompile Include="Audio\AudioDeviceTests.cpp" />
     <ClCompile Include="Audio\AudioClipDataTests.cpp" />
     <ClCompile Include="Audio\AudioStreamTests.cpp" />
@@ -300,6 +301,7 @@
     <ClCompile Include="Asset\ProjectSettingsFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsMaterialFileTests.cpp" />
     <ClCompile Include="Asset\AnimatorControllerFileTests.cpp" />
+    <ClCompile Include="Asset\AudioMixerFileTests.cpp" />
     <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
     <ClCompile Include="Asset\AssetRegistryTests.cpp" />
     <ClCompile Include="Scene\EntityCommandBufferTests.cpp" />
@@ -338,6 +340,7 @@
     <ClCompile Include="EditorLink\SelectionBoundsTests.cpp" />
     <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />
     <ClCompile Include="EditorLink\NodeTreeServiceTests.cpp" />
+    <ClCompile Include="EditorLink\AudioMeterServiceTests.cpp" />
     <ClCompile Include="EditorLink\AudioPreviewServiceTests.cpp" />
     <ClCompile Include="EditorLink\PlayerPrefsCommandsTests.cpp" />
     <ClCompile Include="EditorLink\ViewOptionsTests.cpp" />
@@ -508,6 +511,8 @@
     <ClCompile Include="Scene\Physics\RigidbodyInterpolationTests.cpp" />
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
+    <ClCompile Include="Scene\AudioMixerControlTests.cpp" />
+    <ClCompile Include="Scene\AudioMixerTests.cpp" />
     <ClCompile Include="Scene\AudioSystemTests.cpp" />
     <ClCompile Include="Scene\AudioPauseTests.cpp" />
     <ClCompile Include="Scene\AudioPlaybackTests.cpp" />
@@ -627,6 +632,10 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Runtime\AudioClipLibraryTests.cpp" />
+    <ClCompile Include="Runtime\AudioMixerLibraryTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\AudioMixerLibrary.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\PhysicsMaterialLibrary.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>

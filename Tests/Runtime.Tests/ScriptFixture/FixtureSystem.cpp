@@ -5,6 +5,7 @@
 #include "Core/FrameTiming.h"
 #include "Core/TaskVoid.h"
 #include "Scene/Animation/AnimatorControl.h"
+#include "Scene/Audio/AudioOutput.h"
 #include "Scene/Audio/AudioScene.h"
 #include "Scene/Audio/AudioSource.h"
 #include "Scene/EntityInfo.h"
@@ -96,6 +97,13 @@ namespace ScriptFixture
                 {
                     context.scene.GetOrCreateAudioScene().PlayOneShot(
                         entity, entity.Read<SDEngine::Scene::AudioSource>().audio_clip);
+                }
+                // スクリプトの DLL から Audio Mixer の関数を呼べることを、テストが確かめるため。
+                if (context.audio_output != nullptr && entity.Has<SDEngine::Scene::EntityInfo>() &&
+                    entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureMixer")
+                {
+                    context.audio_output->GetMixers().SetFloat(entity.Read<SDEngine::Scene::AudioSource>().output,
+                                                               "BgmVolume", -20.0f);
                 }
             });
 

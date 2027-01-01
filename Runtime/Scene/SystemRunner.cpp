@@ -76,6 +76,8 @@ namespace SDEngine::Scene
         if (advance.restarts_play)
         {
             ReleasePlayerPrefs();
+            // 前の再生で変えたグループの値を、次の再生に持ち込まない。
+            this->audio_output.GetMixers().Reset();
         }
         // コマ送りの 1 フレームは、実際の経過時間ではなく固定の時間を渡す（止めていた時間で結果が変わらないように）。
         // 時計を進める前に切り替える。待っているタスクの再開と Initialization が、新しいシーンで動くようにするため。

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "5282f4677ad76fb5",
+  "schemaHash": "f52fbc575ccc9b0c",
   "builtinAssets": {
     "assets": [
       {
@@ -148,6 +148,18 @@
           "name": "audioClip",
           "ref": {
             "assetType": "AudioClip",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {
+            "omitDefault": true
+          },
+          "name": "output",
+          "ref": {
+            "assetType": "AudioMixerGroup",
             "kind": "asset"
           }
         },

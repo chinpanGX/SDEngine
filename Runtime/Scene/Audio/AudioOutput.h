@@ -4,6 +4,8 @@
 #include <span>
 #include <vector>
 
+#include "Scene/Audio/AudioMixerControl.h"
+
 namespace SDEngine::Audio
 {
     class AudioEngine;
@@ -33,6 +35,8 @@ namespace SDEngine::Scene
         // Scene が替わっても残る。この出力に直に作った声（試し聞き）には効かない。
         void SetMuted(bool muted) noexcept;
         [[nodiscard]] bool IsMuted() const noexcept;
+        // 使っている Audio Mixer の一覧。
+        [[nodiscard]] AudioMixerControl& GetMixers() noexcept;
         // テスト用。オンのあいだ、Advance が波形を混ぜて残す。装置があるときは使えない。
         void SetCaptureEnabled(bool enabled);
         // 直前の Advance が混ぜた波形。左右の順。
@@ -41,6 +45,7 @@ namespace SDEngine::Scene
       private:
         std::unique_ptr<Audio::IAudioDevice> device;
         std::shared_ptr<Audio::AudioEngine> engine;
+        AudioMixerControl mixers;
         std::vector<float> last_mix;
         // 混ぜるフレーム数の、1 フレームに満たない端数。
         double capture_remainder_frames = 0.0;

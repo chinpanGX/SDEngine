@@ -1,0 +1,7 @@
+{
+  "kind": "cmd",
+  "type": "SubscribeAudioMeters",
+  "body": {
+    "guid": "0123456789abcdef0123456789abcdef"
+  }
+}

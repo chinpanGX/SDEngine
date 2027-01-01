@@ -38,8 +38,8 @@ namespace SDEngine::Audio
 
     AudioEngine::AudioEngine(AudioEngineDesc desc)
         : device(std::move(desc.device)), voices(MAX_VOICES), slots(MAX_VOICE_SLOTS),
-          slot_states(std::make_unique<VoiceSlotStates>()),
-          published_states(std::make_unique<TripleBuffer<VoiceSlotStates>>()), mixer(std::make_unique<VoiceMixer>())
+          mix_state(std::make_unique<MixState>()), published_states(std::make_unique<TripleBuffer<MixState>>()),
+          mixer(std::make_unique<VoiceMixer>())
     {
         // 鳴らしているあいだに確保しないよう、要る分を先に取る。番号の小さいものから使う。
         this->free_voices.reserve(MAX_VOICES);
@@ -385,7 +385,7 @@ namespace SDEngine::Audio
             record.stop_source = std::stop_source(std::nostopstate);
             record.stream.reset();
             record.voice = NO_INDEX;
-            (*this->slot_states)[slot] = VoiceSlotState{};
+            this->mix_state->slots[slot] = VoiceSlotState{};
             this->free_slots.push_back(slot);
         }
     }
@@ -416,7 +416,7 @@ namespace SDEngine::Audio
     void AudioEngine::FadeOutSlot(uint32_t slot) noexcept
     {
         this->slots[slot].voice = NO_INDEX;
-        VoiceSlotState& state = (*this->slot_states)[slot];
+        VoiceSlotState& state = this->mix_state->slots[slot];
         state.is_releasing = true;
         state.left_target = 0.0f;
         state.right_target = 0.0f;
@@ -467,7 +467,7 @@ namespace SDEngine::Audio
                     RunAudioStream(record.stream, record.stop_source.get_token()).Forget();
                 }
             }
-            (*this->slot_states)[slot] =
+            this->mix_state->slots[slot] =
                 VoiceSlotState{.generation = record.generation,
                                .samples = voice.clip->IsStreaming() ? nullptr : voice.clip->GetSamples().data(),
                                .stream = record.stream.get(),
@@ -520,6 +520,30 @@ namespace SDEngine::Audio
         }
     }
 
+    float AudioEngine::TakeGroupPeak(uint32_t group_id) noexcept
+    {
+        return this->mixer->TakePeak(group_id);
+    }
+
+    void AudioEngine::SetMixerGroups(std::span<const MixerGroupDesc> groups)
+    {
+        Check(groups.size() <= MAX_MIXER_GROUPS, "There are too many mixer groups");
+        for (size_t index = 0; index < groups.size(); ++index)
+        {
+            const MixerGroupDesc& group = groups[index];
+            Check(group.id != 0, "The id of a mixer group must not be 0");
+            Check(group.parent >= -1 && group.parent < static_cast<int32_t>(index),
+                  "The parent of a mixer group must come before the group");
+            Check(std::isfinite(group.gain) && group.gain >= 0.0f,
+                  "The gain of a mixer group must be finite and not negative");
+            Check(std::ranges::none_of(groups.first(index),
+                                       [&group](const MixerGroupDesc& other) { return other.id == group.id; }),
+                  "The ids of mixer groups must be unique");
+        }
+        std::ranges::copy(groups, this->mix_state->groups.begin());
+        this->mix_state->group_count = static_cast<uint32_t>(groups.size());
+    }
+
     void AudioEngine::PublishSlotStates()
     {
         for (const VoiceRecord& voice : this->voices)
@@ -528,10 +552,11 @@ namespace SDEngine::Audio
             {
                 continue;
             }
-            VoiceSlotState& state = (*this->slot_states)[voice.slot];
+            VoiceSlotState& state = this->mix_state->slots[voice.slot];
             state.step = static_cast<double>(voice.parameters.pitch) * voice.clip->GetSampleRate() / OUTPUT_SAMPLE_RATE;
             state.is_looping = voice.parameters.is_looping;
             state.is_paused = voice.is_paused;
+            state.group_id = voice.parameters.group_id;
             // 選ばれなかった声と一時停止の声は、大きさを 0 にする。位置は、混ぜる処理が進める。
             state.left_target = voice.is_mixed ? voice.parameters.volume * voice.parameters.left_gain : 0.0f;
             state.right_target = voice.is_mixed ? voice.parameters.volume * voice.parameters.right_gain : 0.0f;
@@ -540,7 +565,7 @@ namespace SDEngine::Audio
             state.right_to_left_target =
                 voice.is_mixed ? voice.parameters.volume * voice.parameters.right_to_left_gain : 0.0f;
         }
-        this->published_states->GetWriteBuffer() = *this->slot_states;
+        this->published_states->GetWriteBuffer() = *this->mix_state;
         this->published_states->Publish();
     }
 

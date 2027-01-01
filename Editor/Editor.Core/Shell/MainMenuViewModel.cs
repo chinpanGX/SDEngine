@@ -49,10 +49,13 @@ public sealed class MainMenuViewModel
             new MenuItemViewModel("GameObject", children: gameObjectItems),
             new MenuItemViewModel("Window", children:
             [
-                .. panels.Where(panel => panel.Id != PanelIds.Lighting).Select(panel => CreatePanelItem(commands, panel)),
+                .. panels.Where(panel => panel.Id is not (PanelIds.Lighting or PanelIds.AudioMixer)).Select(panel => CreatePanelItem(commands, panel)),
                 // Lighting は Window > Rendering の下に置く。
                 new MenuItemViewModel("Rendering", children:
                     [.. panels.Where(panel => panel.Id == PanelIds.Lighting).Select(panel => CreatePanelItem(commands, panel))]),
+                // Audio Mixer は Window > Audio の下に置く。
+                new MenuItemViewModel("Audio", children:
+                    [.. panels.Where(panel => panel.Id == PanelIds.AudioMixer).Select(panel => CreatePanelItem(commands, panel))]),
             ]),
             new MenuItemViewModel("Help", children:
             [

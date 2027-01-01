@@ -18,6 +18,7 @@ public sealed class OpenAssetDocuments(
     private readonly Dictionary<string, EditorBuildSettingsDocument> _editorBuildSettings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ProjectSettingsDocument> _projectSettings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PhysicsMaterialDocument> _physicsMaterials = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, AudioMixerDocument> _audioMixers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (VrmMaterialOverrides Document, VrmMaterialSyncBridge Bridge)> _vrms = new(StringComparer.OrdinalIgnoreCase);
     private bool _pipelineClosed;
 
@@ -62,6 +63,21 @@ public sealed class OpenAssetDocuments(
     public PhysicsMaterialDocument? OpenPhysicsMaterial(string fullPath)
     {
         return OpenSettings(_physicsMaterials, fullPath, PhysicsMaterialSerializer.ReadFile, "Physics Material ");
+    }
+
+    /// <summary><see cref="Close"/> が Audio Mixer の文書を閉じたあとに、文書ごとに 1 回出す。未保存の一覧から外したあとに出す。</summary>
+    public event Action<AudioMixerDocument>? AudioMixerClosed;
+
+    /// <summary>Audio Mixer を開く。決まりは <see cref="OpenPhysicsMaterial"/> と同じ。</summary>
+    public AudioMixerDocument? OpenAudioMixer(string fullPath)
+    {
+        return OpenSettings(_audioMixers, fullPath, AudioMixerSerializer.ReadFile, "Audio Mixer ");
+    }
+
+    /// <summary>すでに開いている Audio Mixer。開いていなければ、開かずに null。</summary>
+    public AudioMixerDocument? FindAudioMixer(string fullPath)
+    {
+        return _audioMixers.GetValueOrDefault(Path.GetFullPath(fullPath));
     }
 
     /// <summary>VRM のマテリアルの上書きを開く。VRM ごとに、文書と送り手を 1 つだけ持つ。</summary>
@@ -126,6 +142,12 @@ public sealed class OpenAssetDocuments(
         CloseSettings(_editorBuildSettings, root);
         CloseSettings(_projectSettings, root);
         CloseSettings(_physicsMaterials, root);
+        foreach (var key in _audioMixers.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
+        {
+            _audioMixers.Remove(key, out var mixer);
+            tracker.Unregister(mixer!);
+            AudioMixerClosed?.Invoke(mixer!);
+        }
         foreach (var key in _vrms.Keys.Where(key => AssetDatabase.IsSameOrUnder(key, root)).ToList())
         {
             _vrms.Remove(key, out var vrm);
@@ -159,7 +181,7 @@ public sealed class OpenAssetDocuments(
             return document;
         }
         catch (Exception exception) when (exception is InputManagerAssetException or PhysicsManagerAssetException
-            or PhysicsMaterialException or EditorBuildSettingsException or ProjectSettingsException or IOException or UnauthorizedAccessException)
+            or PhysicsMaterialException or AudioMixerException or EditorBuildSettingsException or ProjectSettingsException or IOException or UnauthorizedAccessException)
         {
             Trace.TraceError($"{label}を読めない: {key}: {exception.Message}");
             return null;

@@ -1,5 +1,5 @@
 {
-  "protocolHash": "edb00458b59f027f",
+  "protocolHash": "3e99e7c06b306775",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -405,6 +405,42 @@
       ],
       "kind": "evt",
       "type": "AssetReloaded"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": 0,
+            "ftype": "int64",
+            "meta": {},
+            "name": ""
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "fileIds"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": 0.0,
+            "ftype": "float",
+            "meta": {},
+            "name": ""
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "peaks"
+        }
+      ],
+      "kind": "evt",
+      "type": "AudioMeters"
     },
     {
       "fields": [
@@ -2386,6 +2422,18 @@
       "fields": [],
       "kind": "cmd",
       "type": "StopAudioPreview"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SubscribeAudioMeters"
     },
     {
       "fields": [
