@@ -129,6 +129,29 @@ internal sealed class AnimatorControllerWriter
         serializedVersion: 1
         """);
 
+    private static readonly YamlNode s_newBlendTree = YamlTree.Parse(ObjectFrame + """
+        m_Name:
+        m_Childs: []
+        m_BlendParameter:
+        m_BlendParameterY:
+        m_MinThreshold: 0
+        m_MaxThreshold: 1
+        m_UseAutomaticThresholds: 1
+        m_NormalizedBlendValues: 0
+        m_BlendType: 0
+        """);
+
+    private static readonly YamlNode s_newBlendTreeChild = YamlTree.Parse("""
+        serializedVersion: 2
+        m_Motion: {fileID: 0}
+        m_Threshold: 0
+        m_Position: {x: 0, y: 0}
+        m_TimeScale: 1
+        m_CycleOffset: 0
+        m_DirectBlendParameter:
+        m_Mirror: 0
+        """);
+
     private readonly AnimatorControllerDocument _document;
     private readonly AnimatorControllerSource _source;
     private readonly Dictionary<long, SceneYaml.Document> _read;
@@ -168,6 +191,10 @@ internal sealed class AnimatorControllerWriter
             var body = Put(transition.FileId, AnimatorControllerSerializer.EntryTransitionClassId, "AnimatorTransition", s_newEntryTransition);
             Set(body, "m_Conditions", Conditions(transition.Conditions));
             Set(body, "m_DstState", Reference(transition.Destination));
+        }
+        foreach (var tree in data.BlendTrees)
+        {
+            PutBlendTree(tree);
         }
 
         var builder = new StringBuilder("%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n");
@@ -242,6 +269,34 @@ internal sealed class AnimatorControllerWriter
         Set(body, "m_InterruptionSource", Number((int)transition.InterruptionSource));
         Set(body, "m_OrderedInterruption", Flag(transition.OrderedInterruption));
         Set(body, "m_CanTransitionToSelf", Flag(transition.CanTransitionToSelf));
+    }
+
+    private void PutBlendTree(BlendTreeData tree)
+    {
+        var body = Put(tree.FileId, AnimatorControllerSerializer.BlendTreeClassId, "BlendTree", s_newBlendTree);
+        Set(body, "m_Name", Text(tree.Name));
+        Set(body, "m_Childs", Sequence(tree.Children.Select(child => BlendTreeChild(tree, child))));
+        Set(body, "m_BlendParameter", Text(tree.ParameterX));
+        Set(body, "m_BlendParameterY", Text(tree.ParameterY));
+        Set(body, "m_MinThreshold", Number(tree.MinThreshold));
+        Set(body, "m_MaxThreshold", Number(tree.MaxThreshold));
+        Set(body, "m_UseAutomaticThresholds", Flag(tree.AutomaticThresholds));
+        Set(body, "m_BlendType", Number((int)tree.Type));
+    }
+
+    private static YamlNode BlendTreeChild(BlendTreeData tree, BlendTreeChildData child)
+    {
+        var node = Copy(child.Source ?? s_newBlendTreeChild);
+        Set(node, "m_Motion", Motion(child.Motion));
+        Set(node, "m_Threshold", Number(child.Threshold));
+        SetPosition(node, "m_Position", child.Position);
+        Set(node, "m_TimeScale", Number(child.Speed));
+        if (child.Source is null)
+        {
+            // 動きには使わない。Unity で Direct に変えたときに、無い名前にならないように入れる。
+            Set(node, "m_DirectBlendParameter", Text(tree.ParameterX));
+        }
+        return node;
     }
 
     /// <summary>書くドキュメントに入れて、差し替えてよい本文の写しを返す。</summary>

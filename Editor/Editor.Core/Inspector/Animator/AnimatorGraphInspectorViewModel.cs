@@ -1,5 +1,7 @@
+using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Inspector.Animator;
@@ -12,6 +14,12 @@ public abstract class AnimatorGraphInspectorViewModel : ObservableObject, IDispo
 {
     /// <summary>ファイルの値が指すものが、Controller に無いときの印。</summary>
     internal const string MissingMark = "（無い）";
+
+    /// <summary>空の Motion とパラメータの表示。</summary>
+    internal const string None = "None";
+
+    // .vrma は、アセットの主なものを GUID だけで指す。
+    private const int AssetReferenceType = 3;
 
     private readonly UndoStack _undo;
     private string _message = string.Empty;
@@ -33,6 +41,8 @@ public abstract class AnimatorGraphInspectorViewModel : ObservableObject, IDispo
         get => _message;
         private set => SetProperty(ref _message, value);
     }
+
+    protected bool IsRefreshing => _isRefreshing;
 
     /// <summary>対象が文書にあるか。</summary>
     protected abstract bool HasTarget { get; }
@@ -101,6 +111,35 @@ public abstract class AnimatorGraphInspectorViewModel : ObservableObject, IDispo
         }
         options = value;
         return true;
+    }
+
+    internal static bool AcceptsMotion(AssetDragData? data)
+    {
+        return data is { IsSubAsset: false } && data.Accepts(AssetTypeResolver.AnimationClip);
+    }
+
+    internal static AnimatorMotionReference? ToMotion(AssetDragData? data)
+    {
+        return data is null ? null : new AnimatorMotionReference(data.FileId, data.Guid.ToString(), AssetReferenceType);
+    }
+
+    /// <summary>Motion の表示の名前。空なら None。木なら木の名前。引けなければ Missing。</summary>
+    /// <param name="assets">null のときは、名前の代わりに GUID を出す。</param>
+    internal static string MotionNameOf(AnimatorControllerData data, AssetReferenceCatalog? assets, AnimatorMotionReference? motion)
+    {
+        if (motion is null)
+        {
+            return None;
+        }
+        if (BlendTreeEdit.TreeOf(data, motion) is { } tree)
+        {
+            return tree.Name;
+        }
+        if (assets is null && motion.Guid.Length > 0)
+        {
+            return motion.Guid;
+        }
+        return assets?.FindName(new JsonObject { ["guid"] = motion.Guid, ["fileID"] = motion.FileId }) ?? "Missing";
     }
 
     // C# の event は、通知の途中で購読を外しても、その通知では呼ばれる。

@@ -173,7 +173,7 @@ public static class AnimatorVerbs
     }
 
     // 読んで、変えて、書き込む先（--out があればそこ）に書く。変える途中で例外なら書かない。
-    private static JsonNode Edit(CliContext context, CliArguments arguments, string name,
+    internal static JsonNode Edit(CliContext context, CliArguments arguments, string name,
         Func<AnimatorControllerDocument, AnimatorControllerData, AnimatorControllerData> change)
     {
         var source = Source(context, arguments);
@@ -208,13 +208,13 @@ public static class AnimatorVerbs
         return data => any ? TransitionOwner.AnyState : entry ? TransitionOwner.Entry : TransitionOwner.State(StateId(data, from!));
     }
 
-    private static long StateId(AnimatorControllerData data, string name)
+    internal static long StateId(AnimatorControllerData data, string name)
     {
         return AnimatorControllerEdit.FindState(data, name).FileId;
     }
 
     // Enum.Parse は番号も受けるので、先に名前と比べる。
-    private static T ParseName<T>(string text)
+    internal static T ParseName<T>(string text)
         where T : struct, Enum
     {
         var names = Enum.GetNames<T>();
@@ -234,7 +234,7 @@ public static class AnimatorVerbs
     }
 
     // .vrma は 1 つのファイルが 1 つの Motion なので、ファイルの中の番号は 0、種類は取り込んだアセットの 3 にする。
-    private static AnimatorMotionReference ParseMotion(CliContext context, string text)
+    internal static AnimatorMotionReference ParseMotion(CliContext context, string text)
     {
         var path = AssetVerbs.Relative(context, text);
         if (!path.EndsWith(MotionExtension, StringComparison.OrdinalIgnoreCase))
@@ -262,17 +262,17 @@ public static class AnimatorVerbs
                 },
             }),
             ["defaultState"] = StateName(data, data.DefaultState),
-            ["states"] = Array(data.States, (state, _) => new JsonObject
+            ["states"] = Array(data.States, (state, _) => BlendTreeVerbs.WithTree(context, data, state.Motion, [], new JsonObject
             {
                 ["name"] = state.Name,
-                ["motion"] = MotionText(context, state),
+                ["motion"] = MotionText(context, state.Motion, $"状態 {state.Name}"),
                 ["speed"] = state.Speed,
                 ["speedParameter"] = state.SpeedParameter,
                 ["loop"] = state.Loop,
                 ["x"] = state.Position.X,
                 ["y"] = state.Position.Y,
                 ["transitions"] = TransitionsJson(data, state.Transitions),
-            }),
+            })),
             ["anyStateTransitions"] = TransitionsJson(data, data.AnyStateTransitions),
             ["entryTransitions"] = Array(data.EntryTransitions, (transition, index) => new JsonObject
             {
@@ -313,7 +313,7 @@ public static class AnimatorVerbs
         });
     }
 
-    private static JsonArray Array<T>(IReadOnlyList<T> items, Func<T, int, JsonObject> json)
+    internal static JsonArray Array<T>(IReadOnlyList<T> items, Func<T, int, JsonObject> json)
     {
         return new JsonArray([.. items.Select(json)]);
     }
@@ -323,9 +323,10 @@ public static class AnimatorVerbs
         return data.States.FirstOrDefault(state => state.FileId == fileId)?.Name;
     }
 
-    private static string? MotionText(CliContext context, AnimatorStateData state)
+    /// <param name="owner">資産の表に無いときの警告に出す、持ち主の名前。</param>
+    internal static string? MotionText(CliContext context, AnimatorMotionReference? reference, string owner)
     {
-        if (state.Motion is not { } motion)
+        if (reference is not { } motion)
         {
             return null;
         }
@@ -337,7 +338,7 @@ public static class AnimatorVerbs
         {
             return path;
         }
-        context.Warn($"状態 {state.Name} の Motion が資産の表に無い: {motion.Guid}");
+        context.Warn($"{owner} の Motion が資産の表に無い: {motion.Guid}");
         return motion.Guid;
     }
 }

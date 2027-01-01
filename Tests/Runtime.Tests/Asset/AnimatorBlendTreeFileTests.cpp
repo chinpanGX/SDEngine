@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <string>
 #include <string_view>
@@ -9,7 +10,7 @@
 #include <doctest/doctest.h>
 
 #include "Asset/AnimatorControllerFile.h"
-
+#include "Common/TestFiles.h"
 namespace
 {
     using namespace SDEngine::Asset;
@@ -402,4 +403,35 @@ TEST_CASE("blend tree file: a broken state value keeps the state line")
     {
         CheckError(Walk(Tree(501, "Blend", {Child(Clip(GUID_A))}, "Speed", "4"), "abc"), STATE);
     }
+}
+
+TEST_CASE("blend tree file: reads the file written by the editor")
+{
+    const std::string text = SDEngine::Tests::ReadAllBytes(SDEngine::Tests::FindRepositoryRoot() / "Tests" / "Data" /
+                                                           "AnimatorController" / "blend_tree_sample.controller");
+    REQUIRE_FALSE(text.empty());
+    const auto file = Load(text);
+
+    CHECK(file.warnings.empty());
+    REQUIRE(file.desc.states.size() == 2);
+    CHECK(file.desc.states[0].motion == Ref(GUID_A));
+    CHECK(file.desc.states[0].blend_tree == -1);
+    CHECK(file.desc.states[1].motion == AssetRef{});
+    CHECK(file.desc.states[1].blend_tree == 0);
+    REQUIRE(file.desc.blend_trees.size() == 2);
+    CHECK(file.desc.blend_trees[0] ==
+          BlendTreeDesc{.name = "Move Tree",
+                        .type = BlendTreeType::Simple1D,
+                        .parameter_x = 0,
+                        .parameter_y = -1,
+                        .children = {BlendTreeChildDesc{.motion = Ref(GUID_A)},
+                                     BlendTreeChildDesc{.blend_tree = 1, .threshold = 0.5f},
+                                     BlendTreeChildDesc{.motion = Ref(GUID_B), .threshold = 1.0f, .speed = -2.0f}}});
+    CHECK(file.desc.blend_trees[1] ==
+          BlendTreeDesc{.name = "Turn Tree",
+                        .type = BlendTreeType::FreeformCartesian2D,
+                        .parameter_x = 0,
+                        .parameter_y = 1,
+                        .children = {BlendTreeChildDesc{.motion = Ref(GUID_B), .threshold = -1.0f, .speed = 1.5f},
+                                     BlendTreeChildDesc{.threshold = 3.0f, .position = Float2{1.0f, -0.5f}}}});
 }

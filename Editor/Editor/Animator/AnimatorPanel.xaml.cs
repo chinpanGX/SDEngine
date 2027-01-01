@@ -42,6 +42,7 @@ public partial class AnimatorPanel : UserControl
             {
                 old.IsVisible = false;
                 old.PropertyChanged -= OnModelChanged;
+                old.BlendTree.PropertyChanged -= OnBlendTreeChanged;
                 old.Viewport.PropertyChanged -= OnViewportChanged;
                 old.Nodes.CollectionChanged -= OnNodesChanged;
                 old.Parameters.CollectionChanged -= OnParametersChanged;
@@ -50,6 +51,7 @@ public partial class AnimatorPanel : UserControl
             {
                 model.IsVisible = IsLoaded;
                 model.PropertyChanged += OnModelChanged;
+                model.BlendTree.PropertyChanged += OnBlendTreeChanged;
                 model.Viewport.PropertyChanged += OnViewportChanged;
                 model.Nodes.CollectionChanged += OnNodesChanged;
                 model.Parameters.CollectionChanged += OnParametersChanged;
@@ -60,6 +62,7 @@ public partial class AnimatorPanel : UserControl
         // ドックのタブの裏に回ったパネルは Unloaded になる。見えないあいだは、ランタイムに値を送らせない。
         Loaded += (_, _) => SetVisible(true);
         Unloaded += (_, _) => SetVisible(false);
+        BlendTreeView.BackRequested += (_, _) => Model?.CloseBlendTree();
         Refresh();
     }
 
@@ -80,6 +83,7 @@ public partial class AnimatorPanel : UserControl
         ShowMessage();
         ShowTransform();
         ShowEdges();
+        ShowBlendTree();
         SyncSelection();
     }
 
@@ -108,6 +112,38 @@ public partial class AnimatorPanel : UserControl
             case nameof(AnimatorWindowViewModel.SelectedParameter):
                 SyncSelection();
                 break;
+        }
+    }
+
+    private void OnBlendTreeChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(BlendTreeGraphViewModel.IsOpen))
+        {
+            ShowBlendTree();
+        }
+    }
+
+    // 隠れる側にフォーカスがあれば、出る側に移す。消えた部品のフォーカスは窓へ出て、Delete と F2 が窓の割り当てに届く。
+    private void ShowBlendTree()
+    {
+        var isOpen = Model?.BlendTree.IsOpen == true;
+        var hadFocus = FocusManager.GetFocusedElement(FocusManager.GetFocusScope(this)) is Visual focused
+            && (isOpen ? GraphHost : (Visual)BlendTreeView).IsAncestorOf(focused);
+        BlendTreeView.Visibility = isOpen ? Visibility.Visible : Visibility.Collapsed;
+        GraphHost.Visibility = isOpen ? Visibility.Hidden : Visibility.Visible;
+        AddStateButton.IsEnabled = !isOpen;
+        MakeTransitionButton.IsEnabled = !isOpen;
+        if (!hadFocus)
+        {
+            return;
+        }
+        if (isOpen)
+        {
+            BlendTreeView.FocusNodes();
+        }
+        else
+        {
+            NodeList.Focus();
         }
     }
 
@@ -254,11 +290,22 @@ public partial class AnimatorPanel : UserControl
         {
             // Delete と F2 は、対象が無くても受ける。窓の割り当てに届くと、エンティティが消える。
             case Key.Delete:
-                model.DeleteSelected();
+                if (model.BlendTree.IsOpen && model.SelectedParameter is null)
+                {
+                    model.BlendTree.DeleteSelected();
+                }
+                else
+                {
+                    model.DeleteSelected();
+                }
                 e.Handled = true;
                 break;
             case Key.F2:
                 BeginRename(model);
+                e.Handled = true;
+                break;
+            case Key.Escape when model.BlendTree.IsOpen:
+                model.CloseBlendTree();
                 e.Handled = true;
                 break;
             case Key.Escape when model.IsMakingTransition:
@@ -430,11 +477,22 @@ public partial class AnimatorPanel : UserControl
         {
             PressRight(model, node, edge, point);
         }
+        else if (e.ClickCount == 2 && node is { Kind: AnimatorNodeKind.State } && !model.IsMakingTransition && OpenBlendTree(model, node))
+        {
+            StopPointer();
+        }
         else
         {
             PressLeft(model, node, edge, point);
         }
         e.Handled = true;
+    }
+
+    /// <returns>Motion が木でなければ偽。</returns>
+    private static bool OpenBlendTree(AnimatorWindowViewModel model, AnimatorNodeViewModel node)
+    {
+        model.OpenBlendTree(node.FileId);
+        return model.BlendTree.IsOpen;
     }
 
     private void PressLeft(AnimatorWindowViewModel model, AnimatorNodeViewModel? node, AnimatorEdge? edge, Point point)
@@ -507,6 +565,7 @@ public partial class AnimatorPanel : UserControl
             if (node.Kind == AnimatorNodeKind.State)
             {
                 menu.Items.Add(Item("Set as Layer Default State", model.SetSelectedAsDefault));
+                menu.Items.Add(Item("Create new BlendTree in State", model.CreateBlendTreeInSelected));
                 menu.Items.Add(Item("Rename", () => node.IsRenaming = true));
                 menu.Items.Add(Item("Delete", model.DeleteSelected));
             }

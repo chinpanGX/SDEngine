@@ -80,8 +80,8 @@
             <DockPanel Grid.Column="1">
                 <!-- 右クリックのメニューと同じ操作。キーボードと UI Automation だけでも操作できるように、ボタンでも出す。 -->
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4">
-                    <Button Content="Add State" Click="OnAddStateClick" AutomationProperties.AutomationId="Animator.AddState" />
-                    <Button Content="Make Transition" Margin="4,0" Click="OnMakeTransitionClick"
+                    <Button x:Name="AddStateButton" Content="Add State" Click="OnAddStateClick" AutomationProperties.AutomationId="Animator.AddState" />
+                    <Button x:Name="MakeTransitionButton" Content="Make Transition" Margin="4,0" Click="OnMakeTransitionClick"
                             AutomationProperties.AutomationId="Animator.MakeTransition" />
                     <TextBlock Text="{Binding Title}" VerticalAlignment="Center" Margin="8,0" />
                 </StackPanel>
@@ -89,106 +89,110 @@
                          TextWrapping="Wrap" AutomationProperties.AutomationId="Animator.Message" />
                 <!-- 切るのは、この外の枠だけ。中の一覧で切ると、負の座標の箱と遠い箱が出ない。 -->
                 <!-- マウスは Preview で受ける。ListBox が押した時点でマウスを捕まえ、ドラッグの途中で別の箱を選ぶのを防ぐ。 -->
-                <Border x:Name="GraphHost" Background="{DynamicResource InputBackgroundBrush}" ClipToBounds="True"
-                        SizeChanged="OnGraphSizeChanged"
-                        PreviewMouseDown="OnGraphMouseDown" PreviewMouseMove="OnGraphMouseMove" PreviewMouseUp="OnGraphMouseUp"
-                        PreviewMouseWheel="OnGraphMouseWheel" LostMouseCapture="OnGraphLostMouseCapture">
-                    <Canvas>
-                        <Canvas.RenderTransform>
-                            <MatrixTransform x:Name="GraphTransform" />
-                        </Canvas.RenderTransform>
-                        <local:AnimatorEdgeLayer x:Name="EdgeLayer" />
-                        <ListBox x:Name="NodeList" ItemsSource="{Binding Nodes}" SelectionChanged="OnNodeSelectionChanged"
-                                 Background="{x:Null}" BorderThickness="0" AutomationProperties.AutomationId="Animator.Nodes">
-                            <ListBox.Template>
-                                <ControlTemplate TargetType="ListBox">
-                                    <ItemsPresenter />
-                                </ControlTemplate>
-                            </ListBox.Template>
-                            <ListBox.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Canvas />
-                                </ItemsPanelTemplate>
-                            </ListBox.ItemsPanel>
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                                    <Setter Property="Canvas.Left" Value="{Binding X}" />
-                                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
-                                    <Setter Property="Width" Value="{Binding Width}" />
-                                    <Setter Property="Height" Value="{Binding Height}" />
-                                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-                                    <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
-                                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
-                                    <Setter Property="AutomationProperties.ItemStatus" Value="{Binding ItemStatus}" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <Grid>
-                                                <!-- 再生中の強調の枠。選択の枠（Box の枠）の外側に出し、両方が見えるようにする。 -->
-                                                <Border x:Name="Highlight" Margin="-3" CornerRadius="7" BorderThickness="3"
-                                                        BorderBrush="{DynamicResource AnimatorActiveBrush}"
-                                                        IsHitTestVisible="False" Visibility="Collapsed" />
-                                                <Border x:Name="Box" CornerRadius="4" BorderThickness="1"
-                                                        BorderBrush="{DynamicResource BorderColorBrush}"
-                                                        Background="{DynamicResource AnimatorStateBrush}">
+                <Grid>
+                    <Border x:Name="GraphHost" Background="{DynamicResource InputBackgroundBrush}" ClipToBounds="True"
+                            SizeChanged="OnGraphSizeChanged"
+                            PreviewMouseDown="OnGraphMouseDown" PreviewMouseMove="OnGraphMouseMove" PreviewMouseUp="OnGraphMouseUp"
+                            PreviewMouseWheel="OnGraphMouseWheel" LostMouseCapture="OnGraphLostMouseCapture">
+                        <Canvas>
+                            <Canvas.RenderTransform>
+                                <MatrixTransform x:Name="GraphTransform" />
+                            </Canvas.RenderTransform>
+                            <local:AnimatorEdgeLayer x:Name="EdgeLayer" />
+                            <ListBox x:Name="NodeList" ItemsSource="{Binding Nodes}" SelectionChanged="OnNodeSelectionChanged"
+                                     Background="{x:Null}" BorderThickness="0" AutomationProperties.AutomationId="Animator.Nodes">
+                                <ListBox.Template>
+                                    <ControlTemplate TargetType="ListBox">
+                                        <ItemsPresenter />
+                                    </ControlTemplate>
+                                </ListBox.Template>
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Canvas />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                        <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                        <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                        <Setter Property="Width" Value="{Binding Width}" />
+                                        <Setter Property="Height" Value="{Binding Height}" />
+                                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                        <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                                        <Setter Property="AutomationProperties.ItemStatus" Value="{Binding ItemStatus}" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
                                                     <Grid>
-                                                        <TextBlock Text="{Binding Name}" Margin="6,0"
-                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   FontSize="{DynamicResource BodyFontSize}"
-                                                                   Foreground="{DynamicResource AnimatorNodeTextBrush}" />
-                                                        <TextBox Tag="Rename" Margin="4" VerticalAlignment="Center"
-                                                                 Visibility="{Binding IsRenaming, Converter={StaticResource BoolToVisibility}}"
-                                                                 IsVisibleChanged="OnRenameBoxVisibleChanged" PreviewKeyDown="OnRenameBoxKeyDown"
-                                                                 LostKeyboardFocus="OnRenameBoxLostFocus" LostFocus="OnRenameBoxLostFocus"
-                                                                 AutomationProperties.Name="State Name" />
+                                                    <!-- 再生中の強調の枠。選択の枠（Box の枠）の外側に出し、両方が見えるようにする。 -->
+                                                    <Border x:Name="Highlight" Margin="-3" CornerRadius="7" BorderThickness="3"
+                                                            BorderBrush="{DynamicResource AnimatorActiveBrush}"
+                                                            IsHitTestVisible="False" Visibility="Collapsed" />
+                                                    <Border x:Name="Box" CornerRadius="4" BorderThickness="1"
+                                                            BorderBrush="{DynamicResource BorderColorBrush}"
+                                                            Background="{DynamicResource AnimatorStateBrush}">
+                                                        <Grid>
+                                                            <TextBlock Text="{Binding Name}" Margin="6,0"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       FontSize="{DynamicResource BodyFontSize}"
+                                                                       Foreground="{DynamicResource AnimatorNodeTextBrush}" />
+                                                            <TextBox Tag="Rename" Margin="4" VerticalAlignment="Center"
+                                                                     Visibility="{Binding IsRenaming, Converter={StaticResource BoolToVisibility}}"
+                                                                     IsVisibleChanged="OnRenameBoxVisibleChanged" PreviewKeyDown="OnRenameBoxKeyDown"
+                                                                     LostKeyboardFocus="OnRenameBoxLostFocus" LostFocus="OnRenameBoxLostFocus"
+                                                                     AutomationProperties.Name="State Name" />
+                                                        </Grid>
+                                                    </Border>
+                                                    <!-- 進みの帯。文字の上に描く。 -->
+                                                    <Rectangle x:Name="ProgressBar" Height="4" Width="{Binding ProgressWidth}"
+                                                               HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                                               Fill="{DynamicResource AnimatorActiveBrush}"
+                                                               IsHitTestVisible="False" Visibility="Collapsed" />
                                                     </Grid>
-                                                </Border>
-                                                <!-- 進みの帯。文字の上に描く。 -->
-                                                <Rectangle x:Name="ProgressBar" Height="4" Width="{Binding ProgressWidth}"
-                                                           HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                                           Fill="{DynamicResource AnimatorActiveBrush}"
-                                                           IsHitTestVisible="False" Visibility="Collapsed" />
-                                                </Grid>
-                                                <ControlTemplate.Triggers>
-                                                    <!-- 同じ状態への遷移では、後ろの IsActive が勝ち、今の状態の色で 1 つだけ出す。 -->
-                                                    <DataTrigger Binding="{Binding IsNext}" Value="True">
-                                                        <Setter TargetName="Highlight" Property="Visibility" Value="Visible" />
-                                                        <Setter TargetName="Highlight" Property="BorderBrush" Value="{DynamicResource AnimatorNextBrush}" />
-                                                        <Setter TargetName="ProgressBar" Property="Visibility" Value="Visible" />
-                                                        <Setter TargetName="ProgressBar" Property="Fill" Value="{DynamicResource AnimatorNextBrush}" />
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                        <Setter TargetName="Highlight" Property="Visibility" Value="Visible" />
-                                                        <Setter TargetName="Highlight" Property="BorderBrush" Value="{DynamicResource AnimatorActiveBrush}" />
-                                                        <Setter TargetName="ProgressBar" Property="Visibility" Value="Visible" />
-                                                        <Setter TargetName="ProgressBar" Property="Fill" Value="{DynamicResource AnimatorActiveBrush}" />
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding IsDefault}" Value="True">
-                                                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorDefaultStateBrush}" />
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Kind}" Value="Entry">
-                                                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorEntryBrush}" />
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Kind}" Value="AnyState">
-                                                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorAnyStateBrush}" />
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Kind}" Value="Exit">
-                                                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorExitBrush}" />
-                                                    </DataTrigger>
-                                                    <Trigger Property="IsSelected" Value="True">
-                                                        <Setter TargetName="Box" Property="BorderThickness" Value="2" />
-                                                        <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextColorBrush}" />
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                        </ListBox>
-                    </Canvas>
-                </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <!-- 同じ状態への遷移では、後ろの IsActive が勝ち、今の状態の色で 1 つだけ出す。 -->
+                                                        <DataTrigger Binding="{Binding IsNext}" Value="True">
+                                                            <Setter TargetName="Highlight" Property="Visibility" Value="Visible" />
+                                                            <Setter TargetName="Highlight" Property="BorderBrush" Value="{DynamicResource AnimatorNextBrush}" />
+                                                            <Setter TargetName="ProgressBar" Property="Visibility" Value="Visible" />
+                                                            <Setter TargetName="ProgressBar" Property="Fill" Value="{DynamicResource AnimatorNextBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                            <Setter TargetName="Highlight" Property="Visibility" Value="Visible" />
+                                                            <Setter TargetName="Highlight" Property="BorderBrush" Value="{DynamicResource AnimatorActiveBrush}" />
+                                                            <Setter TargetName="ProgressBar" Property="Visibility" Value="Visible" />
+                                                            <Setter TargetName="ProgressBar" Property="Fill" Value="{DynamicResource AnimatorActiveBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                                                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorDefaultStateBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Entry">
+                                                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorEntryBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="AnyState">
+                                                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorAnyStateBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Exit">
+                                                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource AnimatorExitBrush}" />
+                                                        </DataTrigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="Box" Property="BorderThickness" Value="2" />
+                                                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextColorBrush}" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                        </Canvas>
+                    </Border>
+                    <!-- 開いているあいだだけ、状態の図の場所に出す。 -->
+                    <local:BlendTreeGraphView x:Name="BlendTreeView" DataContext="{Binding BlendTree}" Visibility="Collapsed" />
+                </Grid>
             </DockPanel>
         </Grid>
     </Grid>

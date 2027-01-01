@@ -7,7 +7,7 @@ internal sealed class AnimatorControllerSource
 {
     public List<SceneYaml.Document> Documents { get; init; } = [];
 
-    /// <summary>値（<see cref="AnimatorControllerData"/>）に読んだ状態と遷移の fileID。値から消えたら、ドキュメントを書かない。</summary>
+    /// <summary>値（<see cref="AnimatorControllerData"/>）に読んだ状態、遷移、Blend Tree の fileID。値から消えたら、ドキュメントを書かない。</summary>
     public HashSet<long> Owned { get; } = [];
 
     /// <summary>無いドキュメントを指す、並びの要素。鍵は、並びを持つドキュメントの fileID と、並びの項目の名前。</summary>
@@ -39,7 +39,7 @@ public sealed class AnimatorControllerDocument : SettingsAssetDocument<AnimatorC
 
     private protected override string Label => "Animator Controller";
 
-    /// <summary>新しい状態と遷移の番号。文書の中の番号（中身の無い参照の番号も）と重ならない。</summary>
+    /// <summary>新しい状態、遷移、Blend Tree の番号。文書の中の番号（中身の無い参照の番号も）と重ならない。</summary>
     public long NewFileId()
     {
         var used = UsedFileIds();
@@ -89,6 +89,11 @@ public sealed class AnimatorControllerDocument : SettingsAssetDocument<AnimatorC
         {
             used.Add(transition.FileId);
             used.Add(transition.Destination);
+        }
+        foreach (var tree in Data.BlendTrees)
+        {
+            used.Add(tree.FileId);
+            used.UnionWith(tree.Children.Select(child => child.Motion?.FileId ?? 0));
         }
         return used;
     }

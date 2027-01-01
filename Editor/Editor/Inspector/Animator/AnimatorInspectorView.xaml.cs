@@ -43,6 +43,16 @@ public partial class AnimatorInspectorView : ResourceDictionary
         }
     }
 
+    private void OnCreateBlendTreeClick(object sender, RoutedEventArgs e)
+    {
+        (((FrameworkElement)sender).DataContext as AnimatorStateInspectorViewModel)?.CreateBlendTree();
+    }
+
+    private void OnOpenBlendTreeClick(object sender, RoutedEventArgs e)
+    {
+        (((FrameworkElement)sender).DataContext as AnimatorStateInspectorViewModel)?.OpenBlendTree();
+    }
+
     private void OnAddConditionClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is AnimatorTransitionInspectorViewModel transition)
