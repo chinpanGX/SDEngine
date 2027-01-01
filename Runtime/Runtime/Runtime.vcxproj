@@ -127,6 +127,7 @@
     <ClCompile Include="App\GameViewRecord.cpp" />
     <ClCompile Include="App\GraphicsContext.cpp" />
     <ClCompile Include="App\SceneSource.cpp" />
+    <ClCompile Include="App\SceneSourceResets.cpp" />
     <ClCompile Include="App\FrameSetup.cpp" />
     <ClCompile Include="App\HeadlessReports.cpp" />
     <ClCompile Include="App\HeadlessRun.cpp" />

@@ -26,44 +26,6 @@
 
 namespace SDEngine::App
 {
-    AnimationProviderReset::~AnimationProviderReset()
-    {
-        Scene::SetAnimationProvider(nullptr);
-    }
-
-    MaterialLightingPanelReset::~MaterialLightingPanelReset()
-    {
-        RenderPipeline::SetMaterialDebugPanelSource(nullptr, 0);
-        RenderPipeline::SetPostTaaDebugPanelSource(nullptr, 0);
-        RenderPipeline::SetLightingDebugPanelSource(nullptr, 0, {});
-    }
-
-    DocumentEditHandlerReset::~DocumentEditHandlerReset()
-    {
-        receiver.SetDocumentEditHandlers({}, {});
-    }
-
-    ScenePreloaderReset::~ScenePreloaderReset()
-    {
-        if (this->manager != nullptr)
-        {
-            this->manager->SetAssetPreloader(nullptr);
-        }
-    }
-
-    ExtractContextReset::~ExtractContextReset()
-    {
-        RenderExtractContext& context = GetRenderExtractContext();
-        context.models = nullptr;
-        context.fonts = nullptr;
-        Scene::SetUiFonts(nullptr);
-        Scene::SetUiContentProvider(nullptr);
-        // 控えを、次のシーンに残さない。
-        context.text_cache = {};
-        context.volume_profiles = nullptr;
-        context.scene = {};
-    }
-
     void SceneSource::UpdateSettings()
     {
         if (this->input_axes_reloader)
