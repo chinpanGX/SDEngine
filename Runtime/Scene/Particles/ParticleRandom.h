@@ -39,6 +39,7 @@ namespace SDEngine::Scene
         CollisionBounce = 27,
         CollisionLifetimeLoss = 28,
         SubEmitterProbability = 29,
+        RotationAxis = 30,
     };
 
     // 部品の種と通し番号から、粒の種を作る。

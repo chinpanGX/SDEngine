@@ -358,7 +358,7 @@ namespace SDEngine
         // 音のアイコンは、ライト、カメラ、Volume のアイコンが出るエンティティを飛ばす。3 つの列を埋めたあとに集める。
         ExtractAudioRanges(scene, extract.selection, out.audio_ranges);
         ExtractAudioIcons(scene, out);
-        ExtractParticles(scene, out);
+        ExtractParticles(scene, out, extract.models);
         this->particle_shape_gizmos.Extract(scene, extract.selection, out.particle_shapes);
     }
 

@@ -93,6 +93,8 @@ namespace
         {"Noise Strength", PARTICLE_NOISE_STRENGTH},
         {"Min Particle Size", PARTICLE_MIN_SIZE},
         {"Max Particle Size", PARTICLE_MAX_SIZE},
+        {"Speed Scale", PARTICLE_SPEED_SCALE},
+        {"Length Scale", PARTICLE_LENGTH_SCALE},
     };
 
     Curve K1()
@@ -333,8 +335,23 @@ TEST_CASE("ParticleSystem: defaults match Unity")
     CHECK(renderer.sort_mode == ParticleSortMode::None);
     CHECK(renderer.min_particle_size == 0.0f);
     CHECK(renderer.max_particle_size == 0.5f);
+    CHECK(renderer.render_mode == ParticleRenderMode::Billboard);
+    CHECK(renderer.render_alignment == ParticleRenderAlignment::View);
+    CHECK(renderer.speed_scale == 0.0f);
+    CHECK(renderer.length_scale == 2.0f);
+    CHECK(renderer.mesh == AssetRef{});
 
     // ファイルの番号は、Unity と同じ。
+    CHECK(static_cast<int32_t>(ParticleRenderMode::Billboard) == 0);
+    CHECK(static_cast<int32_t>(ParticleRenderMode::Stretch) == 1);
+    CHECK(static_cast<int32_t>(ParticleRenderMode::HorizontalBillboard) == 2);
+    CHECK(static_cast<int32_t>(ParticleRenderMode::VerticalBillboard) == 3);
+    CHECK(static_cast<int32_t>(ParticleRenderMode::Mesh) == 4);
+    CHECK(static_cast<int32_t>(ParticleRenderAlignment::View) == 0);
+    CHECK(static_cast<int32_t>(ParticleRenderAlignment::World) == 1);
+    CHECK(static_cast<int32_t>(ParticleRenderAlignment::Local) == 2);
+    CHECK(static_cast<int32_t>(ParticleRenderAlignment::Facing) == 3);
+    CHECK(static_cast<int32_t>(ParticleRenderAlignment::Velocity) == 4);
     CHECK(static_cast<int32_t>(ParticleShapeType::Sphere) == 0);
     CHECK(static_cast<int32_t>(ParticleShapeType::Hemisphere) == 2);
     CHECK(static_cast<int32_t>(ParticleShapeType::Cone) == 4);
@@ -476,7 +493,7 @@ TEST_CASE("ParticleLimits: invalid numbers use the default")
 {
     std::vector<NamedLimit> all = BOUNDED_LIMITS;
     all.insert(all.end(), UNBOUNDED_LIMITS.begin(), UNBOUNDED_LIMITS.end());
-    CHECK(all.size() == 34);
+    CHECK(all.size() == 36);
     for (const NamedLimit& item : all)
     {
         CAPTURE(item.name);
@@ -532,6 +549,8 @@ TEST_CASE("ParticleLimits: defaults match the components")
     CHECK(PARTICLE_COLLISION_RADIUS_SCALE.default_value == system.collision_radius_scale);
     CHECK(PARTICLE_MIN_SIZE.default_value == renderer.min_particle_size);
     CHECK(PARTICLE_MAX_SIZE.default_value == renderer.max_particle_size);
+    CHECK(PARTICLE_SPEED_SCALE.default_value == renderer.speed_scale);
+    CHECK(PARTICLE_LENGTH_SCALE.default_value == renderer.length_scale);
 }
 
 TEST_CASE("ParticleSystem: fields are registered with their options")
@@ -546,7 +565,7 @@ TEST_CASE("ParticleSystem: fields are registered with their options")
     CHECK(system.fields.size() == 78);
     CHECK(system.fields.front().name == "enabled");
     CHECK(system.fields.back().name == "subEmitters");
-    CHECK(renderer.fields.size() == 5);
+    CHECK(renderer.fields.size() == 10);
 
     CHECK(Field(system, "collisionRadiusScale").meta.min == 0.0001f);
     for (const auto& [name, type] : {std::pair{"collisionPlanes", "Planes"}, {"collisionCollidesWith", "World"}})
@@ -598,6 +617,24 @@ TEST_CASE("ParticleSystem: fields are registered with their options")
     const FieldInfo& material = Field(renderer, "material");
     REQUIRE(material.ref.has_value());
     CHECK(material.ref->asset_type == "Material");
+    CHECK(Field(renderer, "renderMode").enum_name == "ParticleRenderMode");
+    CHECK(Field(renderer, "renderAlignment").enum_name == "ParticleRenderAlignment");
+    REQUIRE(Field(renderer, "mesh").ref.has_value());
+    CHECK(Field(renderer, "mesh").ref->asset_type == "Mesh");
+    for (const auto& [name, mode] : {std::pair{"speedScale", "Stretch"}, {"lengthScale", "Stretch"}, {"mesh", "Mesh"}})
+    {
+        CAPTURE(name);
+        const FieldInfo& field = Field(renderer, name);
+        REQUIRE(field.visible_if.has_value());
+        CHECK(field.visible_if->op == FieldCondition::Operator::Equal);
+        CHECK(field.visible_if->field == "renderMode");
+        CHECK(field.visible_if->GetValue() == mode);
+    }
+    const FieldInfo& alignment = Field(renderer, "renderAlignment");
+    REQUIRE(alignment.visible_if.has_value());
+    CHECK(alignment.visible_if->op == FieldCondition::Operator::In);
+    CHECK(alignment.visible_if->field == "renderMode");
+    CHECK(alignment.visible_if->GetValue() == nlohmann::json::array({"Billboard", "Mesh"}));
 
     // 空でない曲線と色の変化の既定値も、型情報に書き出せる。
     CHECK(system.ToJson(&static_cast<const ParticleSystem&>(ParticleSystem{})) == [&]() {
@@ -647,6 +684,12 @@ TEST_CASE("ParticleSystem: a scene written by C# is read")
         CHECK(renderer.sort_mode == ParticleSortMode::YoungestInFront);
         CHECK(renderer.min_particle_size == 0.125f);
         CHECK(renderer.max_particle_size == 0.75f);
+        CHECK(renderer.render_mode == ParticleRenderMode::Mesh);
+        CHECK(renderer.render_alignment == ParticleRenderAlignment::Velocity);
+        CHECK(renderer.speed_scale == 0.25f);
+        CHECK(renderer.length_scale == -3.0f);
+        CHECK(renderer.mesh.guid == Guid::Parse("33333333333333333333333333333333"));
+        CHECK(renderer.mesh.file_id == 4300000);
     });
     CHECK(systems == 1);
 }

@@ -101,9 +101,10 @@ namespace SDEngine::RenderPipeline
                     }
                     const int double_sided = item.draw.double_sided ? 1 : 0;
                     const Rhi::GraphicsPipelineState* wanted =
-                        item.particle_blend ? &d.particle_renderer->GetPipeline(*item.particle_blend)
-                        : item.toon         ? d.toon_transparent[double_sided][item.depth_write ? 1 : 0].get()
-                                            : d.transparent[double_sided].get();
+                        item.particle_blend
+                            ? &d.particle_renderer->GetPipeline(*item.particle_blend, item.draw.double_sided)
+                        : item.toon ? d.toon_transparent[double_sided][item.depth_write ? 1 : 0].get()
+                                    : d.transparent[double_sided].get();
                     if (wanted != current)
                     {
                         commands.SetPipeline(*d.root, *wanted, scene_color, depth_texture);

@@ -165,6 +165,16 @@
       "driver_version": "32.0.16.2124",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
+    "particles/render_alignment": {
+      "approved": false,
+      "driver_version": "32.0.16.2124",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+    },
+    "particles/render_mode": {
+      "approved": false,
+      "driver_version": "32.0.16.2124",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+    },
     "particles/shape_gizmo": {
       "approved": false,
       "driver_version": "32.0.16.2124",

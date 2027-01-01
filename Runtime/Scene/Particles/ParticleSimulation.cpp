@@ -119,7 +119,8 @@ namespace SDEngine::Scene
                                                       ParticleRandomItem::StartRotation, PARTICLE_START_ROTATION),
                     .start_color = EvaluateMinMaxGradient(system.start_color, progress,
                                                           GetParticleRatio(seed, ParticleRandomItem::StartColor)),
-                    .seed = seed};
+                    .seed = seed,
+                    .rotation_axis = GetParticleRotationAxis(system, shape.direction, seed)};
         }
 
         // 粒 1 つを動かす範囲。

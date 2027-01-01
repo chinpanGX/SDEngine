@@ -118,3 +118,8 @@ ParticleSystemRenderer:
   m_SortMode: 3
   m_MinParticleSize: 0.125
   m_MaxParticleSize: 0.75
+  m_RenderMode: 4
+  m_RenderAlignment: 4
+  m_SpeedScale: 0.25
+  m_LengthScale: -3
+  m_Mesh: {fileID: 4300000, guid: 33333333333333333333333333333333, type: 3}

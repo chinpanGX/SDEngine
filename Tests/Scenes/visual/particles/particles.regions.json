@@ -20,5 +20,12 @@
   "shape_box": {"x": 124, "y": 205, "width": 80, "height": 80},
   "shape_circle": {"x": 280, "y": 205, "width": 80, "height": 80},
   "shape_edge": {"x": 444, "y": 236, "width": 66, "height": 18},
-  "sub_emitters_center": {"x": 290, "y": 150, "width": 60, "height": 60}
+  "sub_emitters_center": {"x": 290, "y": 150, "width": 60, "height": 60},
+  "mode_left": {"x": 218, "y": 172, "width": 16, "height": 16},
+  "mode_upper": {"x": 312, "y": 162, "width": 16, "height": 4},
+  "mode_top": {"x": 312, "y": 152, "width": 16, "height": 4},
+  "mode_corner": {"x": 312, "y": 143, "width": 16, "height": 4},
+  "alignment_bottom": {"x": 312, "y": 234, "width": 16, "height": 4},
+  "alignment_low": {"x": 312, "y": 221, "width": 16, "height": 4},
+  "alignment_right": {"x": 365, "y": 172, "width": 8, "height": 16}
 }

@@ -39,6 +39,8 @@ namespace SDEngine::Scene
         uint32_t seed = 0;
         // 直前の刻みで、位置を変えるときだけ足した速度。次の刻みで書き直す。
         Vector3 added_velocity;
+        // Mesh を回す軸。部品から見た向き。長さ 1。
+        Vector3 rotation_axis{0.0f, 1.0f, 0.0f};
     };
 
     // 1 回の更新に渡す値。行列は、Local なら単位の行列、World ならエンティティの位置と回転だけの行列。

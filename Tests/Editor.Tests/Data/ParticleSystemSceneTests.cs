@@ -146,6 +146,11 @@ public class ParticleSystemSceneTests
         renderer.Set("sortMode", "YoungestInFront");
         renderer.Set("minParticleSize", 0.125);
         renderer.Set("maxParticleSize", 0.75);
+        renderer.Set("renderMode", "Mesh");
+        renderer.Set("renderAlignment", "Velocity");
+        renderer.Set("speedScale", 0.25);
+        renderer.Set("lengthScale", -3);
+        renderer.Set("mesh", new AssetRef("33333333333333333333333333333333", 4300000).ToJson());
         return renderer;
     }
 

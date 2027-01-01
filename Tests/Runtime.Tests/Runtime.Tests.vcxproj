@@ -508,6 +508,7 @@
     <ClCompile Include="RenderPipeline\UiWorldRendererTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleMaterialTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleRendererBlendTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleRenderModeTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleRendererTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleSortTests.cpp" />
     <ClCompile Include="Runtime\MaterialEditsTests.cpp" />
@@ -639,6 +640,7 @@
     <ClCompile Include="Runtime\ColliderGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\AudioGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\ParticleExtractTests.cpp" />
+    <ClCompile Include="Runtime\ParticleRenderModeExtractTests.cpp" />
     <ClCompile Include="Runtime\ParticleShapeGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
     <ClCompile Include="Runtime\UiExtractTests.cpp" />
