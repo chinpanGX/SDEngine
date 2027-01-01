@@ -8,6 +8,7 @@
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
+#include "Asset/AnimatorControllerFile.h"
 #include "Asset/AssetGuid.h"
 #include "EditorLink/AnimatorStateService.h"
 #include "EditorLink/Protocol/Messages.h"
@@ -68,8 +69,8 @@ namespace
         SceneHolder holder{std::make_unique<SDEngine::Scene::Scene>()};
         PlayController play;
         std::vector<Envelope> sent;
-        AnimatorStateService service{[this](const Envelope& envelope) { this->sent.push_back(envelope); },
-                                     this->holder, this->play};
+        AnimatorStateService service{[this](const Envelope& envelope) { this->sent.push_back(envelope); }, this->holder,
+                                     this->play};
         Entity root;
         AnimatorStateService::Clock::time_point now{};
 
@@ -222,6 +223,45 @@ TEST_CASE("animator state: sends parameter values")
     CHECK(values[3].bool_value);
 }
 
+TEST_CASE("animator state: names with invalid UTF-8 are sent as replacement characters")
+{
+    const auto loaded = Asset::LoadAnimatorController("%YAML 1.1\n"
+                                                      "%TAG !u! tag:unity3d.com,2011:\n"
+                                                      "--- !u!91 &9100000\n"
+                                                      "AnimatorController:\n"
+                                                      "  m_Name: C\xFF\n"
+                                                      "  m_AnimatorParameters:\n"
+                                                      "  - m_Name: P\xFF\n"
+                                                      "    m_Type: 1\n"
+                                                      "  m_AnimatorLayers:\n"
+                                                      "  - m_Name: L\xFF\n"
+                                                      "    m_StateMachine: {fileID: 1}\n"
+                                                      "--- !u!1107 &1\n"
+                                                      "AnimatorStateMachine:\n"
+                                                      "  m_ChildStates:\n"
+                                                      "  - m_State: {fileID: 101}\n"
+                                                      "  m_DefaultState: {fileID: 101}\n"
+                                                      "--- !u!1102 &101\n"
+                                                      "AnimatorState:\n"
+                                                      "  m_Name: S\xFF\n");
+    REQUIRE(loaded.has_value());
+    StateFixture fixture(loaded->desc);
+    fixture.play.SetState(PlayState::Playing);
+    fixture.Subscribe(GuidText(1));
+    fixture.Step();
+
+    REQUIRE(fixture.sent.size() == 1);
+    std::string text;
+    REQUIRE_NOTHROW(text = fixture.sent.front().ToJson());
+    const auto received = Envelope::Parse(text);
+    REQUIRE(received.has_value());
+    const auto message = ReadMessage<AnimatorStateChanged>(*received);
+    REQUIRE(message.has_value());
+    CHECK(message->current_state == 101);
+    REQUIRE(message->parameters.size() == 1);
+    CHECK(message->parameters.front().name == "P\uFFFD");
+}
+
 TEST_CASE("animator state: nothing is sent without a subscription")
 {
     StateFixture f;
@@ -330,9 +370,8 @@ TEST_CASE("animator state: an unreadable controller sends one empty state")
     // 状態が無く、パラメータの数が前と違う Controller。
     using Type = Asset::AnimatorParameterType;
     Asset::AnimatorControllerDesc broken;
-    broken.parameters = {{.name = "A", .type = Type::Float},
-                         {.name = "B", .type = Type::Float},
-                         {.name = "Walk", .type = Type::Bool}};
+    broken.parameters = {
+        {.name = "A", .type = Type::Float}, {.name = "B", .type = Type::Float}, {.name = "Walk", .type = Type::Bool}};
     f.controllers.Replace(CONTROLLER_REF, broken);
     f.sent.clear();
     log.warnings.clear();

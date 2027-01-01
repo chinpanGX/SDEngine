@@ -132,6 +132,7 @@ namespace SDEngine::EditorLink
         {
             root["error"] = *this->error;
         }
-        return root.dump();
+        // アセットから読んだ名前は、正しい UTF-8 とは限らない。既定の dump は例外を投げるので、置き換えて送る。
+        return root.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     }
 }
