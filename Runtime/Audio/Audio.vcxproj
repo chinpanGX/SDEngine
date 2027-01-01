@@ -71,6 +71,9 @@
     <ClCompile Include="AudioEngine.cpp" />
     <ClCompile Include="VoiceMixer.cpp" />
     <ClCompile Include="MixerGraph.cpp" />
+    <ClCompile Include="MixerEffects.cpp" />
+    <ClCompile Include="ReverbEffect.cpp" />
+    <ClCompile Include="MixerEffectRunner.cpp" />
     <ClCompile Include="VorbisReader.cpp" />
     <ClCompile Include="MiniaudioDevice.cpp" />
     <!-- 単一ヘッダのライブラリの実体。PCH を使わず、警告は出さない設定にする -->
@@ -201,6 +204,11 @@
     <ClInclude Include="TripleBuffer.h" />
     <ClInclude Include="VoiceMixer.h" />
     <ClInclude Include="MixerGraph.h" />
+    <ClInclude Include="LinearRamp.h" />
+    <ClInclude Include="DelayLine.h" />
+    <ClInclude Include="MixerEffects.h" />
+    <ClInclude Include="ReverbEffect.h" />
+    <ClInclude Include="MixerEffectRunner.h" />
     <ClInclude Include="VorbisReader.h" />
   </ItemGroup>
   <ItemGroup>

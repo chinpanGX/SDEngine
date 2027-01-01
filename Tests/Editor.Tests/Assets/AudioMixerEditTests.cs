@@ -121,7 +121,7 @@ public sealed class AudioMixerEditTests
         { "同じ Snapshot 名", data => AudioMixerEdit.RenameSnapshot(data, AudioMixerSamples.Quiet, "Snapshot") },
         { "同じ音量の名前", data => AudioMixerEdit.RenameExposed(data, 0, "MasterVolume") },
         { "空の音量の名前", data => AudioMixerEdit.RenameExposed(data, 0, string.Empty) },
-        { "範囲の外", data => AudioMixerEdit.UnexposeVolume(data, 2) },
+        { "範囲の外", data => AudioMixerEdit.Unexpose(data, 2) },
         { "2 つ目の名前", data => AudioMixerEdit.ExposeVolume(data, AudioMixerSamples.A) },
         {
             "最後の Snapshot",

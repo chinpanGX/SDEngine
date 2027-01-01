@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Lowpass",
+    "parameters": [
+      {"name": "Cutoff freq", "default": 5000},
+      {"name": "Resonance", "default": 1}
+    ]
+  },
+  {
+    "name": "Highpass",
+    "parameters": [
+      {"name": "Cutoff freq", "default": 5000},
+      {"name": "Resonance", "default": 1}
+    ]
+  },
+  {
+    "name": "Echo",
+    "parameters": [
+      {"name": "Delay", "default": 500},
+      {"name": "Decay", "default": 0},
+      {"name": "Drymix", "default": 1},
+      {"name": "Wetmix", "default": 1}
+    ]
+  },
+  {
+    "name": "SFX Reverb",
+    "parameters": [
+      {"name": "Dry Level", "default": 0},
+      {"name": "Room", "default": -10000},
+      {"name": "Room HF", "default": 0},
+      {"name": "Decay Time", "default": 1},
+      {"name": "Decay HF Ratio", "default": 0.5},
+      {"name": "Reflections", "default": -10000},
+      {"name": "Reflect Delay", "default": 0.02},
+      {"name": "Reverb", "default": 0},
+      {"name": "Reverb Delay", "default": 0.04},
+      {"name": "Diffusion", "default": 100},
+      {"name": "Density", "default": 100},
+      {"name": "HF Reference", "default": 5000},
+      {"name": "Room LF", "default": 0},
+      {"name": "LF Reference", "default": 250}
+    ]
+  }
+]

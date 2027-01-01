@@ -19,6 +19,8 @@ public static partial class AudioMixerSerializer
         var read = document.ReadData;
         var groups = data.Groups.ToDictionary(group => group.FileId);
         var snapshots = data.Snapshots.ToDictionary(snapshot => snapshot.FileId);
+        var effects = data.Groups.SelectMany(group => group.Effects).ToDictionary(effect => effect.FileId);
+        var readGroups = read.Groups.ToDictionary(group => group.FileId);
         var bySource = document.Source.ToDictionary(source => source.FileId);
 
         // 読んだときに値に入れたものだけを比べる。初めから値に入っていないドキュメントは、消したものにしない。
@@ -38,6 +40,13 @@ public static partial class AudioMixerSerializer
                 }
             }
         }
+        // 残ったグループから消した加工。その値の鍵と名前も書かない。
+        foreach (var effect in read.Groups.Where(group => groups.ContainsKey(group.FileId)).SelectMany(group => group.Effects)
+            .Where(effect => !effects.ContainsKey(effect.FileId)))
+        {
+            skipped.Add(effect.FileId);
+            CollectGuids(removedGuids, bySource[effect.FileId].Body);
+        }
         skipped.UnionWith(read.Snapshots.Where(snapshot => !snapshots.ContainsKey(snapshot.FileId)).Select(snapshot => snapshot.FileId));
 
         var sources = document.Source.Where(source => !skipped.Contains(source.FileId)).ToList();
@@ -45,6 +54,10 @@ public static partial class AudioMixerSerializer
         foreach (var group in data.Groups.Where(group => group.Created is not null && !bySource.ContainsKey(group.FileId)))
         {
             added.AddRange(SceneYaml.SplitDocuments(NewGroupYaml(group.Created!)));
+        }
+        foreach (var effect in effects.Values.Where(effect => effect.Created is not null && !bySource.ContainsKey(effect.FileId)))
+        {
+            added.AddRange(SceneYaml.SplitDocuments(NewEffectYaml(effect.Created!)));
         }
         foreach (var snapshot in data.Snapshots.Where(snapshot => snapshot.Created is not null && !bySource.ContainsKey(snapshot.FileId)))
         {
@@ -82,6 +95,19 @@ public static partial class AudioMixerSerializer
                 SetScalar(body, "m_Solo", Flag(group.IsSolo));
                 SetScalar(body, "m_BypassEffects", Flag(group.IsBypassed));
                 SetReferences(body, "m_Children", Children(data, source.FileId), Children(read, source.FileId), skipped);
+                // 足したグループのドキュメントは、Attenuation を 1 つだけ持つ。
+                List<long> readEffects = readGroups.TryGetValue(source.FileId, out var readGroup)
+                    ? readGroup.Effects.Select(effect => effect.FileId).ToList()
+                    : group.Created is { } created ? [created.AttenuationFileId] : [];
+                SetReferences(body, "m_Effects", group.Effects.Select(effect => effect.FileId).ToList(), readEffects, skipped);
+            }
+            else if (source.ClassId == EffectClassId)
+            {
+                if (effects.TryGetValue(source.FileId, out var effect))
+                {
+                    SetScalar(body, "m_Bypass", Flag(effect.IsBypassed));
+                }
+                KeepParameterBlocks(body);
             }
             else if (source.ClassId == SnapshotClassId && snapshots.TryGetValue(source.FileId, out var snapshot))
             {
@@ -181,7 +207,9 @@ public static partial class AudioMixerSerializer
         var node = YamlNode.Map(false);
         if (parameter.Source is null)
         {
-            var guid = parameter.Group is { } group && groups.TryGetValue(group, out var found) ? found.VolumeGuid : string.Empty;
+            var guid = parameter.Group is { } group && groups.TryGetValue(group, out var found)
+                ? found.VolumeGuid
+                : parameter.EffectParameterGuid ?? string.Empty;
             node.Entries.Add(new("guid", YamlNode.Scalar(guid)));
         }
         else
@@ -195,26 +223,26 @@ public static partial class AudioMixerSerializer
         return node;
     }
 
-    // Volumes にある鍵だけを書く。鍵の無いファイルが、往復で変わらないようにするため。
+    // Volumes と EffectValues にある鍵だけを書く。鍵の無いファイルが、往復で変わらないようにするため。
     private static void SetVolumes(
         YamlNode body, AudioMixerSnapshotData snapshot, IReadOnlyList<AudioMixerGroupData> groups, HashSet<string> removedGuids)
     {
         var values = YamlNode.Map(false);
         var old = body.Get("m_FloatValues")?.Entries ?? [];
         values.Entries.AddRange(old.Where(entry => !removedGuids.Contains(entry.Key)));
-        foreach (var group in groups)
+        var now = groups.Where(group => group.VolumeGuid.Length > 0 && snapshot.Volumes.ContainsKey(group.FileId))
+            .Select(group => (Guid: group.VolumeGuid, Value: snapshot.Volumes[group.FileId]))
+            .Concat(ShownParameters(groups).Where(parameter => snapshot.EffectValues.ContainsKey(parameter.Guid))
+                .Select(parameter => (parameter.Guid, Value: snapshot.EffectValues[parameter.Guid])));
+        foreach (var (guid, volume) in now)
         {
-            if (group.VolumeGuid.Length == 0 || !snapshot.Volumes.TryGetValue(group.FileId, out var volume))
-            {
-                continue;
-            }
             // 同じ値は、読んだ書き方（-6.0 など）のまま残す。
-            if (values.Get(group.VolumeGuid) is { Kind: YamlNodeKind.Scalar } same
+            if (values.Get(guid) is { Kind: YamlNodeKind.Scalar } same
                 && float.TryParse(same.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var oldVolume) && oldVolume == volume)
             {
                 continue;
             }
-            Set(values, group.VolumeGuid, YamlNode.Scalar(volume.ToString("R", CultureInfo.InvariantCulture)));
+            Set(values, guid, YamlNode.Scalar(volume.ToString("R", CultureInfo.InvariantCulture)));
         }
         // 空のときは、読んだ {} のまま残す。中身があれば、Unity と同じ複数行で書く（読んだ木のままだと、1 行で書かれる）。
         if (values.Entries.Count > 0)

@@ -7,14 +7,11 @@
 #include <span>
 
 #include "Audio/AudioVoice.h"
+#include "Audio/LinearRamp.h"
+#include "Audio/MixerEffectRunner.h"
 
 namespace SDEngine::Audio
 {
-    // 大きさを変える長さ（5 ms）。短いと音が割れ、長いと打つ音の出だしが鈍る。
-    inline constexpr uint32_t GAIN_RAMP_FRAMES = 240;
-    // 混ぜる区切り（10 ms）。少しずつ読む声は、区切りごとに、読み終えた波形が足りるかを調べる。
-    inline constexpr uint32_t MIX_SEGMENT_FRAMES = 480;
-
     // グループごとに声を足し、大きさを掛けて親へ渡す。VoiceMixer が 1 つ持つ。
     // 確保するのは、作るときだけ。ほかの関数は、音のスレッドが呼ぶ。確保、ログ、待ちをしない。
     class MixerGraph
@@ -24,16 +21,24 @@ namespace SDEngine::Audio
 
         // 区切りを始める。使う入れ物を 0 にし、倍率の目標を groups に合わせる。frame_count は MIX_SEGMENT_FRAMES 以下。
         // 初めて見た番号のグループは、すぐに目標の値にする。ほかは、GAIN_RAMP_FRAMES で直線に変える。
-        void BeginSegment(std::span<const MixerGroupDesc> groups, uint32_t frame_count) noexcept;
+        // effects は、グループの添字の小さい順。同じグループの中では、掛ける順。runners は、effects と同じ並び。
+        // どちらも、次の BeginSegment まで生かしておく。is_effects_paused が真のあいだ、加工のあるグループは、
+        // 出力を GAIN_RAMP_FRAMES で 0 にしてから、加工を止める。中の音は残り、偽に戻すと続きから鳴る。
+        void BeginSegment(std::span<const MixerGroupDesc> groups, uint32_t frame_count,
+                          std::span<const MixerEffectDesc> effects = {},
+                          std::span<MixerEffectRunner* const> runners = {}, bool is_effects_paused = false) noexcept;
 
         // 声を足す入れ物の先頭（左右を交互に並べる）。並びに無い番号と 0 では nullptr。BeginSegment のあとに呼ぶ。
         [[nodiscard]] float* FindInput(uint32_t group_id) noexcept;
 
-        // 倍率を掛けて親へ渡し、出力へ足す。output は切らない。長さは frame_count × 2。
+        // 倍率と加工を掛けて親へ渡し、出力へ足す。output は切らない。長さは frame_count × 2。
+        // 加工は、並びの順に掛ける。applies_after_gain が偽のもの、倍率、真のものの順。
         void MixInto(std::span<float> output) noexcept;
 
         // 音を出さないとき。倍率を、すぐに groups の値にする。最大値は変えない。
-        void SnapGains(std::span<const MixerGroupDesc> groups) noexcept;
+        // 加工の残りは捨てる。聞こえない音を計算しないため。
+        void SnapGains(std::span<const MixerGroupDesc> groups, std::span<const MixerEffectDesc> effects = {},
+                       std::span<MixerEffectRunner* const> runners = {}, bool is_effects_paused = false) noexcept;
 
         // グループを出た波形（倍率を掛けたあと）の絶対値の、前に呼んでからの最大を返し、0 に戻す。
         // 音のスレッドが混ぜているあいだに、メインスレッドから呼べる。知らない番号と 0 では 0。
@@ -41,30 +46,28 @@ namespace SDEngine::Audio
         [[nodiscard]] float TakePeak(uint32_t group_id) noexcept;
 
       private:
-        // 直線に変わる倍率。
-        struct Ramp
-        {
-            float value = 0.0f;
-            float target = 0.0f;
-            float step = 0.0f;
-            uint32_t frames_left = 0;
-
-            void SetTarget(float new_target) noexcept;
-            void Snap(float new_target) noexcept;
-            // 今の値を返して、1 フレーム進める。
-            [[nodiscard]] float Next() noexcept;
-        };
-
         struct GroupRuntime
         {
             uint32_t id = 0;
             int32_t parent = -1;
-            Ramp gain;
+            LinearRamp gain;
             // このグループへ直に出した声に掛ける倍率（1 か 0）。
-            Ramp voice_gain;
+            LinearRamp voice_gain;
+            // 加工のあるグループの出力に掛ける倍率。一時停止で 0 にする。
+            LinearRamp effect_gain;
+            // effect_gain が、前の区切りから続いているか。
+            bool has_effect_gain = false;
+            // この区切りで初めて見たグループか。
+            bool is_new = false;
+            // effects の中の、このグループの範囲。
+            uint32_t first_effect = 0;
+            uint32_t effect_count = 0;
         };
 
         [[nodiscard]] float* GetInput(uint32_t index) noexcept;
+        // グループの入れ物の中で、加工と倍率を掛ける。
+        void ProcessEffects(GroupRuntime& group, float* input, uint32_t frames) noexcept;
+        void RunEffects(const GroupRuntime& group, std::span<float> samples, bool applies_after_gain) noexcept;
         // 並びの添字の最大値を、peak 以上にする。別の番号が入っていたら、0 から始める。
         void RaisePeak(uint32_t index, uint32_t group_id, float peak) noexcept;
 
@@ -73,6 +76,8 @@ namespace SDEngine::Audio
         std::array<GroupRuntime, MAX_MIXER_GROUPS> previous_groups{};
         uint32_t group_count = 0;
         uint32_t frame_count = 0;
+        std::span<const MixerEffectDesc> effects;
+        std::span<MixerEffectRunner* const> runners;
         // MAX_MIXER_GROUPS 個の入れ物を、続けて並べたもの。
         std::unique_ptr<float[]> inputs;
         // 並びの添字ごとの、グループの番号（上の 32 ビット）と最大値（下の 32 ビット。float のビット）。

@@ -36,6 +36,8 @@ namespace SDEngine::Audio
     void VoiceMixer::Mix(const MixState& state, std::span<float> interleaved) noexcept
     {
         const std::span<const MixerGroupDesc> groups(state.groups.data(), state.group_count);
+        const std::span<const MixerEffectDesc> effects(state.effects.data(), state.effect_count);
+        const std::span<MixerEffectRunner* const> runners(state.effect_runners.data(), state.effect_count);
         std::ranges::fill(interleaved, 0.0f);
         const uint64_t frame_count = static_cast<uint64_t>(interleaved.size()) / OUTPUT_CHANNEL_COUNT;
         // 長く頼まれても、区切りに分ける。少しずつ読む声が、区切りごとに残りを調べられるようにする。
@@ -43,7 +45,8 @@ namespace SDEngine::Audio
         {
             const uint64_t segment_frames = std::min<uint64_t>(MIX_SEGMENT_FRAMES, frame_count - offset);
             float* const output = interleaved.data() + offset * OUTPUT_CHANNEL_COUNT;
-            this->graph.BeginSegment(groups, static_cast<uint32_t>(segment_frames));
+            this->graph.BeginSegment(groups, static_cast<uint32_t>(segment_frames), effects, runners,
+                                     state.is_effects_paused);
             for (uint32_t slot = 0; slot < MAX_VOICE_SLOTS; ++slot)
             {
                 this->ProcessSlot(slot, state.slots[slot], output, segment_frames);
@@ -58,7 +61,10 @@ namespace SDEngine::Audio
 
     void VoiceMixer::Advance(const MixState& state, uint64_t frame_count) noexcept
     {
-        this->graph.SnapGains(std::span<const MixerGroupDesc>(state.groups.data(), state.group_count));
+        this->graph.SnapGains(std::span<const MixerGroupDesc>(state.groups.data(), state.group_count),
+                              std::span<const MixerEffectDesc>(state.effects.data(), state.effect_count),
+                              std::span<MixerEffectRunner* const>(state.effect_runners.data(), state.effect_count),
+                              state.is_effects_paused);
         for (uint32_t slot = 0; slot < MAX_VOICE_SLOTS; ++slot)
         {
             this->ProcessSlot(slot, state.slots[slot], nullptr, frame_count);

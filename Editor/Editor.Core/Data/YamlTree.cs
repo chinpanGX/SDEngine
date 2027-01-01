@@ -90,7 +90,19 @@ internal static class YamlTree
         {
             return false;
         }
-        return text.All(c => c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '_' or '.' or '-' or '+' or '/');
+        return text.All(IsPlainChar);
+    }
+
+    private static bool IsPlainChar(char c)
+    {
+        return c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '_' or '.' or '-' or '+' or '/';
+    }
+
+    /// <summary>空白 1 つで区切った 2 つ以上の語か。語は、英数字で始まり、引用符の要らない文字だけ。</summary>
+    private static bool IsPlainWords(string text)
+    {
+        var words = text.Split(' ');
+        return words.Length > 1 && words.All(word => word.Length > 0 && char.IsAsciiLetterOrDigit(word[0]) && word.All(IsPlainChar));
     }
 
     public static string Quote(string value)
@@ -164,6 +176,7 @@ internal static class YamlTree
     /// <param name="indent">行の頭に置く空白の数。</param>
     /// <param name="keepBareEmpty">
     /// 真なら、<see cref="YamlNode.IsBareEmpty"/> の値を、読んだときと同じく何も書かずに出す。偽なら "" と書く。
+    /// 真なら、空白を挟む語も、引用符なしで出す（Unity が書くファイルの形）。
     /// 1 行の形（{...}）の中の値は、どちらでも "" と書く。
     /// </param>
     public static void EmitEntries(
@@ -196,7 +209,12 @@ internal static class YamlTree
     {
         if (node.Kind == YamlNodeKind.Scalar)
         {
-            return keepBareEmpty && node.IsBareEmpty ? string.Empty : ScalarText(node);
+            if (keepBareEmpty && node.IsBareEmpty)
+            {
+                return string.Empty;
+            }
+            // Unity は、空白を挟む語（項目の名前 Cutoff freq など）を引用符なしで書く。触っていない行を、保存で変えない。
+            return keepBareEmpty && !node.Quoted && IsPlainWords(node.Text) ? node.Text : ScalarText(node);
         }
         return FlowText(node);
     }

@@ -25,6 +25,49 @@ namespace SDEngine::Scene
     AudioMixerControl::AudioMixerControl()
     {
         this->published.reserve(Audio::MAX_MIXER_GROUPS);
+        this->published_effects.reserve(Audio::MAX_MIXER_EFFECTS);
+    }
+
+    size_t AudioMixerControl::CountEffects(const Entry* skipped) const noexcept
+    {
+        size_t count = 0;
+        for (const Entry& entry : this->mixers)
+        {
+            if (&entry != skipped)
+            {
+                count += entry.state.GetDesc()->effects.size();
+            }
+        }
+        return count;
+    }
+
+    bool AudioMixerControl::CanHold(const Guid& guid, const Asset::AudioMixerDesc& desc, const Entry* skipped)
+    {
+        if (this->CountGroups(skipped) + desc.groups.size() > Audio::MAX_MIXER_GROUPS)
+        {
+            this->WarnTooManyGroups(guid);
+            return false;
+        }
+        if (this->CountEffects(skipped) + desc.effects.size() > Audio::MAX_MIXER_EFFECTS)
+        {
+            this->WarnTooManyEffects(guid);
+            return false;
+        }
+        std::erase(this->crowded_mixers, guid);
+        return true;
+    }
+
+    void AudioMixerControl::WarnTooManyEffects(const Guid& guid)
+    {
+        if (std::ranges::find(this->crowded_mixers, guid) != this->crowded_mixers.end())
+        {
+            return;
+        }
+        this->crowded_mixers.push_back(guid);
+        LogWarning(
+            LOG_CATEGORY,
+            std::format("Audio Mixer の加工の合計が {} を超える。この Audio Mixer の新しい中身は使わない（{}）。",
+                        Audio::MAX_MIXER_EFFECTS, guid.ToString()));
     }
 
     size_t AudioMixerControl::CountGroups(const Entry* skipped) const noexcept
@@ -76,14 +119,12 @@ namespace SDEngine::Scene
         {
             return nullptr;
         }
-        if (this->CountGroups(nullptr) + desc->groups.size() > Audio::MAX_MIXER_GROUPS)
+        if (!this->CanHold(guid, *desc, nullptr))
         {
-            this->WarnTooManyGroups(guid);
             return nullptr;
         }
-        std::erase(this->crowded_mixers, guid);
         AudioMixerState& state = this->mixers.emplace_back(Entry{.guid = guid, .state = {}}).state;
-        state.SetDesc(std::move(desc), this->next_group_id);
+        state.SetDesc(std::move(desc), this->next_group_id, this->next_effect_id);
         return &state;
     }
 
@@ -96,7 +137,7 @@ namespace SDEngine::Scene
         const AudioMixerState* state = this->FindOrAdd(output.guid);
         if (state == nullptr && LookUp(output.guid) != nullptr)
         {
-            // グループが多すぎる。警告は FindOrAdd が出した。
+            // グループか加工が多すぎる。警告は FindOrAdd が出した。
             return 0;
         }
         const uint32_t group_id = state != nullptr ? state->FindGroupId(output.file_id) : 0;
@@ -121,8 +162,8 @@ namespace SDEngine::Scene
             return false;
         }
         AudioMixerState* state = this->FindOrAdd(mixer.guid);
-        return state != nullptr &&
-               state->SetFloat(name, std::clamp(value, Asset::MIN_MIXER_VOLUME, Asset::MAX_MIXER_VOLUME));
+        // 範囲に収めるかは、名前が指すものの種類で決まる。種類が分かるのは AudioMixerState。
+        return state != nullptr && state->SetFloat(name, value);
     }
 
     std::optional<float> AudioMixerControl::GetFloat(const AssetRef& mixer, std::string_view name)
@@ -178,15 +219,10 @@ namespace SDEngine::Scene
             }
             if (desc != entry.state.GetDesc())
             {
-                if (this->CountGroups(&entry) + desc->groups.size() > Audio::MAX_MIXER_GROUPS)
+                // 入らなければ、前の中身で鳴らし続ける。ポインタが違うままなので、次のフレームにも見直す。
+                if (this->CanHold(entry.guid, *desc, &entry))
                 {
-                    // 前の中身で鳴らし続ける。ポインタが違うままなので、次のフレームにも見直す。
-                    this->WarnTooManyGroups(entry.guid);
-                }
-                else
-                {
-                    std::erase(this->crowded_mixers, entry.guid);
-                    entry.state.SetDesc(std::move(desc), this->next_group_id);
+                    entry.state.SetDesc(std::move(desc), this->next_group_id, this->next_effect_id);
                 }
             }
             entry.state.Advance(time.delta_seconds);
@@ -197,11 +233,13 @@ namespace SDEngine::Scene
     void AudioMixerControl::Publish(Audio::AudioEngine& engine)
     {
         this->published.clear();
+        this->published_effects.clear();
         for (const Entry& entry : this->mixers)
         {
+            entry.state.AppendEffects(this->published_effects, static_cast<uint32_t>(this->published.size()));
             entry.state.AppendGroups(this->published);
         }
-        engine.SetMixerGroups(this->published);
+        engine.SetMixerGroups(this->published, this->published_effects);
     }
 
     void AudioMixerControl::Reset()

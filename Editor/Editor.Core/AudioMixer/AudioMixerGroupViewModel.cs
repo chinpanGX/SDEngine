@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
 
@@ -44,6 +45,12 @@ public sealed partial class AudioMixerGroupViewModel : ObservableObject
 
     public bool CanRemove => !IsMaster;
 
+    /// <summary>掛ける順。</summary>
+    public ObservableCollection<AudioMixerEffectViewModel> Effects { get; } = [];
+
+    /// <summary>並びの終わりに、加工を足す。</summary>
+    public void AddEffect(string typeName) => _owner.AddEffect(FileId, typeName);
+
     public bool IsMuted
     {
         get => _isMuted;
@@ -82,5 +89,25 @@ public sealed partial class AudioMixerGroupViewModel : ObservableObject
         SetProperty(ref _isMuted, group.IsMuted, nameof(IsMuted));
         SetProperty(ref _isSolo, group.IsSolo, nameof(IsSolo));
         SetProperty(ref _isBypassed, group.IsBypassed, nameof(IsBypassed));
+    }
+
+    internal void UpdateEffects(AudioMixerGroupData group, IReadOnlyDictionary<string, float> values, IReadOnlySet<string> exposed)
+    {
+        // 並びと種類が同じなら、作り直さない（編集中の欄が入れ替わらないようにする）。
+        if (!Effects.Select(effect => (effect.FileId, effect.Name)).SequenceEqual(group.Effects.Select(effect => (effect.FileId, effect.TypeName))))
+        {
+            var old = Effects.ToDictionary(effect => effect.FileId);
+            Effects.Clear();
+            foreach (var effect in group.Effects)
+            {
+                Effects.Add(old.GetValueOrDefault(effect.FileId) is { } kept && kept.Name == effect.TypeName
+                    ? kept
+                    : new AudioMixerEffectViewModel(_owner, effect.FileId, effect.TypeName));
+            }
+        }
+        for (var index = 0; index < group.Effects.Count; index++)
+        {
+            Effects[index].Update(group.Effects[index], index, group.Effects.Count, values, exposed);
+        }
     }
 }

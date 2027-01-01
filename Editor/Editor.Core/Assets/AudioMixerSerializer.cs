@@ -113,6 +113,7 @@ public static partial class AudioMixerSerializer
         }
         var groups = new List<AudioMixerGroupData>();
         var visited = new HashSet<long>();
+        var readEffects = new HashSet<long>();
         // 深い木でも止まらないよう、再帰を使わない。
         var pending = new Stack<(SceneYaml.Document Document, long? Parent)>();
         pending.Push((master, null));
@@ -132,6 +133,7 @@ public static partial class AudioMixerSerializer
                 IsSolo = ReadBool(document.Body, "m_Solo", document.Line),
                 IsBypassed = ReadBool(document.Body, "m_BypassEffects", document.Line),
                 VolumeGuid = ReadText(document.Body, "m_Volume", document.Line),
+                Effects = ReadEffects(byId, document, readEffects),
             });
             var children = ReadItems(document.Body, "m_Children", document.Line);
             for (var index = children.Count - 1; index >= 0; index--)
@@ -168,7 +170,13 @@ public static partial class AudioMixerSerializer
             }
             volumes[group.FileId] = Math.Clamp(volume, MinVolume, MaxVolume);
         }
-        return new AudioMixerSnapshotData { FileId = document.FileId, Name = ReadText(body, "m_Name", line), Volumes = volumes };
+        return new AudioMixerSnapshotData
+        {
+            FileId = document.FileId,
+            Name = ReadText(body, "m_Name", line),
+            Volumes = volumes,
+            EffectValues = ReadEffectValues(values, groups, line),
+        };
     }
 
     private static AudioMixerExposedParameter ReadExposed(YamlNode node, List<AudioMixerGroupData> groups, int line)
@@ -178,6 +186,7 @@ public static partial class AudioMixerSerializer
         {
             Name = ReadText(node, "name", line),
             Group = guid.Length == 0 ? null : groups.Find(group => group.VolumeGuid == guid)?.FileId,
+            EffectParameterGuid = guid.Length > 0 && ShownParameters(groups).Any(parameter => parameter.Guid == guid) ? guid : null,
             Source = node,
         };
     }

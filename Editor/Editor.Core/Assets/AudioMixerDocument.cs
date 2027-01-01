@@ -53,6 +53,15 @@ public sealed class AudioMixerDocument : SettingsAssetDocument<AudioMixerData>
         return new AudioMixerNewSnapshot(NewFileId(UsedFileIds()), NewGuid());
     }
 
+    /// <summary>新しい加工の番号と GUID。決まりは <see cref="NewGroup"/> と同じ。</summary>
+    /// <exception cref="ArgumentException">足せない種類（知らない加工、Attenuation）。</exception>
+    public AudioMixerNewEffect NewEffect(string typeName)
+    {
+        var type = AudioMixerEffectTypes.Find(typeName) ?? throw new ArgumentException($"足せない加工: {typeName}", nameof(typeName));
+        return new AudioMixerNewEffect(
+            NewFileId(UsedFileIds()), typeName, NewGuid(), NewGuid(), type.Parameters.ToDictionary(info => info.Name, _ => NewGuid()));
+    }
+
     private protected override string Label => "Audio Mixer";
 
     private protected override string Write()
@@ -89,6 +98,8 @@ public sealed class AudioMixerDocument : SettingsAssetDocument<AudioMixerData>
         {
             used.Add(group.FileId);
             used.Add(group.Created?.AttenuationFileId ?? 0);
+            // 足した加工は、保存するまで読んだ木に無い。
+            used.UnionWith(group.Effects.Select(effect => effect.FileId));
         }
         used.UnionWith(Data.Snapshots.Select(snapshot => snapshot.FileId));
         return used;
