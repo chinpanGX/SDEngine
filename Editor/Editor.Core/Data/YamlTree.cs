@@ -29,6 +29,12 @@ internal sealed class YamlNode
 
     public bool Quoted { get; private init; }
 
+    /// <summary>
+    /// 読んだファイルで、値が何も書かれていなかった Scalar か（"key: " の形）。Unity は空の文字列をこの形で書く。
+    /// 書くときにこの形を残すかは、<see cref="YamlTree.EmitEntries"/> の引数で選ぶ。
+    /// </summary>
+    public bool IsBareEmpty { get; private init; }
+
     /// <summary>Map と Seq を 1 行（{...}、[...]）で書くか。</summary>
     public bool Flow { get; private init; }
 
@@ -39,6 +45,11 @@ internal sealed class YamlNode
     public static YamlNode Scalar(string text, bool quoted = false)
     {
         return new YamlNode(YamlNodeKind.Scalar) { Text = text, Quoted = quoted };
+    }
+
+    public static YamlNode BareEmpty()
+    {
+        return new YamlNode(YamlNodeKind.Scalar) { IsBareEmpty = true };
     }
 
     public static YamlNode Map(bool flow)
@@ -148,46 +159,54 @@ internal static class YamlTree
     /// 項目を、indent 個の空白の位置から書く。ブロックの並びは、Unity と同じく鍵と同じ位置に "- " を置く。
     /// 各行の終わりに LF を付ける。
     /// </summary>
-    public static void EmitEntries(StringBuilder builder, IEnumerable<KeyValuePair<string, YamlNode>> entries, int indent)
+    /// <param name="builder">書く先。</param>
+    /// <param name="entries">書く項目。</param>
+    /// <param name="indent">行の頭に置く空白の数。</param>
+    /// <param name="keepBareEmpty">
+    /// 真なら、<see cref="YamlNode.IsBareEmpty"/> の値を、読んだときと同じく何も書かずに出す。偽なら "" と書く。
+    /// 1 行の形（{...}）の中の値は、どちらでも "" と書く。
+    /// </param>
+    public static void EmitEntries(
+        StringBuilder builder, IEnumerable<KeyValuePair<string, YamlNode>> entries, int indent, bool keepBareEmpty = false)
     {
         var pad = new string(' ', indent);
         foreach (var (key, value) in entries)
         {
             if (IsInline(value))
             {
-                builder.Append(pad).Append(key).Append(": ").Append(InlineText(value)).Append('\n');
+                builder.Append(pad).Append(key).Append(": ").Append(InlineText(value, keepBareEmpty)).Append('\n');
             }
             else if (value.Kind == YamlNodeKind.Map)
             {
                 builder.Append(pad).Append(key).Append(":\n");
-                EmitEntries(builder, value.Entries, indent + 2);
+                EmitEntries(builder, value.Entries, indent + 2, keepBareEmpty);
             }
             else
             {
                 builder.Append(pad).Append(key).Append(":\n");
                 foreach (var item in value.Items)
                 {
-                    EmitSeqItem(builder, item, indent);
+                    EmitSeqItem(builder, item, indent, keepBareEmpty);
                 }
             }
         }
     }
 
-    private static string InlineText(YamlNode node)
+    private static string InlineText(YamlNode node, bool keepBareEmpty)
     {
         if (node.Kind == YamlNodeKind.Scalar)
         {
-            return ScalarText(node);
+            return keepBareEmpty && node.IsBareEmpty ? string.Empty : ScalarText(node);
         }
         return FlowText(node);
     }
 
-    private static void EmitSeqItem(StringBuilder builder, YamlNode item, int indent)
+    private static void EmitSeqItem(StringBuilder builder, YamlNode item, int indent, bool keepBareEmpty)
     {
         var pad = new string(' ', indent);
         if (IsInline(item))
         {
-            builder.Append(pad).Append("- ").Append(InlineText(item)).Append('\n');
+            builder.Append(pad).Append("- ").Append(InlineText(item, keepBareEmpty)).Append('\n');
             return;
         }
         if (item.Kind != YamlNodeKind.Map)
@@ -196,7 +215,7 @@ internal static class YamlTree
         }
         // 最初の項目は "- " と同じ行に置き、残りは 2 つ下げて揃える。
         var inner = new StringBuilder();
-        EmitEntries(inner, item.Entries, indent + 2);
+        EmitEntries(inner, item.Entries, indent + 2, keepBareEmpty);
         var text = inner.ToString();
         builder.Append(pad).Append("- ").Append(text.AsSpan(indent + 2));
     }
@@ -240,9 +259,10 @@ internal static class YamlTree
         {
             case ParseEventType.Scalar:
             {
-                var text = parser.TryGetScalarAsString(out var value) ? value : string.Empty;
+                var isNull = parser.IsNullScalar();
+                var text = (parser.TryGetScalarAsString(out var value) ? value : null) ?? string.Empty;
                 parser.Read();
-                return YamlNode.Scalar(text ?? string.Empty);
+                return text.Length == 0 && isNull ? YamlNode.BareEmpty() : YamlNode.Scalar(text);
             }
             case ParseEventType.MappingStart:
             {

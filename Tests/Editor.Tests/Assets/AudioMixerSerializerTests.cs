@@ -42,12 +42,10 @@ public sealed class AudioMixerSerializerTests
         var editor = AudioMixerSamples.EditorSample();
         Assert.Equal(editor, AudioMixerSerializer.Write(AudioMixerSerializer.Read(editor)));
 
-        // Unity は空の文字列を引用符なしで書く。エディタは引用符を付ける。違いは、その書き方だけ。
+        // Unity は空の文字列を引用符なしで書く。その行も、読んだ形のまま書き戻す。
         var unity = AudioMixerSamples.UnitySample();
         Assert.Contains("  m_Name: \n", unity);
-        var expected = unity.Replace("  m_Name: \n", "  m_Name: \"\"\n", StringComparison.Ordinal);
-        Assert.Equal(expected, AudioMixerSerializer.Write(AudioMixerSerializer.Read(unity)));
-        Assert.Equal(expected, AudioMixerSerializer.Write(AudioMixerSerializer.Read(expected)));
+        Assert.Equal(unity, AudioMixerSerializer.Write(AudioMixerSerializer.Read(unity)));
     }
 
     [Fact]

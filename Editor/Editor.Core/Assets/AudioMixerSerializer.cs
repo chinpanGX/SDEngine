@@ -136,7 +136,8 @@ public static class AudioMixerSerializer
                 SetVolumes(body, snapshot, data.Groups);
             }
             builder.Append(CultureInfo.InvariantCulture, $"--- !u!{source.ClassId} &{source.FileId}{(source.Stripped ? " stripped" : "")}\n");
-            YamlTree.EmitEntries(builder, [new(source.TopKey, body)], 0);
+            // Unity が書いたファイルは、空の値を引用符なしで持つ。触っていない行を、保存で変えない。
+            YamlTree.EmitEntries(builder, [new(source.TopKey, body)], 0, keepBareEmpty: true);
         }
         return builder.ToString();
     }
