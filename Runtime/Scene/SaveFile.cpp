@@ -20,6 +20,7 @@
 #include "Core/StringConversion.h"
 #include "Core/TaskCompletionSource.h"
 #include "Core/TaskVoid.h"
+#include "Core/TerminateHandler.h"
 #include "Scene/Application.h"
 
 namespace SDEngine::Scene
@@ -376,10 +377,12 @@ namespace SDEngine::Scene
                     FinishWriting();
                     throw;
                 }
-                catch (const std::exception& exception)
+                catch (...)
                 {
-                    result = Fail(SaveErrorCode::Io,
-                                  std::format("セーブ「{}」を書く途中で例外が出た: {}", job->name, exception.what()));
+                    // スクリプトの型のコンストラクタは、std::exception を継がない例外も投げる。
+                    // 受けずに抜けると is_writing が真のまま残り、次の書き込みと読み出しが永久に待つ。
+                    result = Fail(SaveErrorCode::Io, std::format("セーブ「{}」を書く途中で例外が出た: {}", job->name,
+                                                                 DescribeException(std::current_exception())));
                 }
                 FinishWriting();
                 // ロックの外で渡す。再開した続きが、また WriteAsync を呼べるようにするため。

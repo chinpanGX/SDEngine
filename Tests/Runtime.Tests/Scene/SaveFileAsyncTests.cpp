@@ -94,6 +94,24 @@ namespace
     };
     SDENGINE_STRUCT(SaText, SDENGINE_FIELD(text))
 
+    // 真のあいだ、SaThrowing の既定のコンストラクタが int を投げる。ワーカーからも読む。
+    std::atomic<bool> throws_on_construction = false;
+
+    // スクリプトの型が、std::exception を継がない例外を投げる場合の代わり。
+    struct SaThrowing
+    {
+        int32_t count = 0;
+
+        SaThrowing()
+        {
+            if (throws_on_construction.load())
+            {
+                throw 7;
+            }
+        }
+    };
+    SDENGINE_STRUCT(SaThrowing, SDENGINE_FIELD(count))
+
     // ワーカーからも出るので、ロックして足す。
     struct LogCapture
     {
@@ -617,6 +635,37 @@ TEST_CASE("SaveFile async: failures are returned")
     CHECK(Succeeded(result));
     logs.CheckCounts(0, 0);
     CHECK(ReadCount("held") == 3);
+}
+
+TEST_CASE("SaveFile async: an exception that is not std::exception is returned as a failure")
+{
+    TaskScheduler scheduler;
+    const SaveFileGuard guard;
+    LogCapture logs;
+
+    // 同じ版のファイルがあるときだけ、書く前に前の値を読み、既定のコンストラクタが動く。
+    SaThrowing value;
+    value.count = 1;
+    REQUIRE(SaveFile::Write("slot", value).has_value());
+
+    value.count = 2;
+    throws_on_construction = true;
+    Slot result = Watch(SaveFile::WriteAsync("slot", value));
+    WaitAll(scheduler, {result});
+    throws_on_construction = false;
+    CHECK(ErrorOf(result) == SaveErrorCode::Io);
+    logs.CheckCounts(0, 1);
+    CHECK(CountIn(guard.GetFile("slot")) == 1);
+
+    value.count = 3;
+    result = Watch(SaveFile::WriteAsync("slot", value));
+    WaitAll(scheduler, {result});
+    CHECK(Succeeded(result));
+
+    value.count = 4;
+    const auto dropped = SaveFile::WriteAsync("slot", value);
+    FlushSaveFiles();
+    CHECK(ReadCount("slot") == 4);
 }
 
 TEST_CASE("SaveFile async: the frame time of a 10 MB save")
