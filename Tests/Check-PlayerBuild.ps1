@@ -125,8 +125,16 @@ function Get-PlayerLog([string]$Name) {
             ForEach-Object { Get-Content $_ })
 }
 
+# Text を含む行。動いている途中のログがまだ空だと、Lines は null になる。パイプは null を 1 つの要素として流し、
+# null の Contains を呼んで失敗するので、foreach で回す（null なら 1 回も回らない）。
+function Select-Line([string[]]$Lines, [string]$Text) {
+    foreach ($line in $Lines) {
+        if ($line.Contains($Text)) { $line }
+    }
+}
+
 function Get-LineCount([string[]]$Lines, [string]$Text) {
-    @($Lines | Where-Object { $_.Contains($Text) }).Count
+    @(Select-Line $Lines $Text).Count
 }
 
 function Assert-LineCount([string]$Name, [string[]]$Lines, [string]$Text, [int]$Expected) {
@@ -174,7 +182,7 @@ function Wait-PlayerLog([string]$Name, [string]$Text) {
 # Prefix で始まる行のパスが、どれも一式の中か。区切りと、大文字と小文字の違いは無視する。
 function Assert-PathInPackage([string]$Name, [string[]]$Lines, [string]$Prefix) {
     $expected = $package.Replace('\', '/').TrimEnd('/').ToLowerInvariant()
-    $found = @($Lines | Where-Object { $_.Contains($Prefix) })
+    $found = @(Select-Line $Lines $Prefix)
     if ($found.Count -eq 0) { throw "${Name}: 「$Prefix」のログが無い" }
     foreach ($line in $found) {
         if (-not $line.Replace('\', '/').ToLowerInvariant().Contains($expected)) {
@@ -186,7 +194,7 @@ function Assert-PathInPackage([string]$Name, [string[]]$Lines, [string]$Prefix) 
 # Prefix のあとに書かれたパス。行は 1 つだけのはず。区切りは / にそろえる。
 function Get-LoggedPath([string]$Name, [string[]]$Lines, [string]$Prefix) {
     Assert-LineCount $Name $Lines $Prefix 1
-    $line = @($Lines | Where-Object { $_.Contains($Prefix) })[0]
+    $line = @(Select-Line $Lines $Prefix)[0]
     $line.Substring($line.IndexOf($Prefix) + $Prefix.Length).Replace('\', '/')
 }
 
@@ -687,6 +695,8 @@ namespace PlayerCheckTests
 }
 catch {
     Write-Output "Player build FAIL: $_"
+    # 失敗した行を、あとから調べられるようにする。
+    Write-Output $_.ScriptStackTrace
     exit 1
 }
 finally {

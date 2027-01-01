@@ -1,12 +1,14 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -119,6 +121,24 @@ namespace SDEngine::Tests
       private:
         LogSinkHandle handle = 0;
     };
+
+    // LoadSceneAsync の、エンティティを作る前までの進み。
+    inline constexpr float READY = 0.9f;
+    inline constexpr std::chrono::seconds WAIT_LIMIT(20);
+
+    template <typename Predicate> [[nodiscard]] bool WaitUntil(Predicate&& is_done)
+    {
+        const auto limit = std::chrono::steady_clock::now() + WAIT_LIMIT;
+        while (!is_done())
+        {
+            if (std::chrono::steady_clock::now() > limit)
+            {
+                return false;
+            }
+            std::this_thread::yield();
+        }
+        return true;
+    }
 
     // ランタイムと同じ SystemRunner と PlayController で回す。段階ごとに、テストが渡した関数を呼ぶ。
     class SceneSwitchFixture
@@ -242,4 +262,17 @@ namespace SDEngine::Tests
             Callback& callback;
         };
     };
+
+    // is_done が真になるまで、フレームを回す。ワーカーの終わりは、時間でなく結果で待つ。
+    template <typename Predicate> [[nodiscard]] bool RunFramesUntil(SceneSwitchFixture& fixture, Predicate&& is_done)
+    {
+        return WaitUntil([&]() {
+            if (is_done())
+            {
+                return true;
+            }
+            fixture.RunFrame();
+            return false;
+        });
+    }
 }

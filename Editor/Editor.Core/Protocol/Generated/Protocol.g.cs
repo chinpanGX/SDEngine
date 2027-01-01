@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "3e99e7c06b306775";
+    public const string ProtocolHash = "e5be5194fc758103";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -244,6 +244,57 @@ public sealed record LogEntryMessage
 
     [JsonPropertyName("asset")]
     public string Asset { get; init; } = "";
+}
+
+public sealed record PlayEntityAncestor
+{
+
+    [JsonPropertyName("entity")]
+    public string Entity { get; init; } = "";
+
+    [JsonPropertyName("components")]
+    public JsonNode? Components { get; init; }
+}
+
+public sealed record PlayEntityItem
+{
+
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = "";
+
+    [JsonPropertyName("parent")]
+    public string Parent { get; init; } = "";
+
+    [JsonPropertyName("index")]
+    public int Index { get; init; } = 0;
+
+    [JsonPropertyName("scene")]
+    public int Scene { get; init; } = 0;
+
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = "";
+
+    [JsonPropertyName("isActive")]
+    public bool IsActive { get; init; } = true;
+
+    [JsonPropertyName("components")]
+    public IReadOnlyList<string> Components { get; init; } = [];
+}
+
+public sealed record PlaySceneItem
+{
+
+    [JsonPropertyName("handle")]
+    public int Handle { get; init; } = 0;
+
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = "";
+
+    [JsonPropertyName("isLoaded")]
+    public bool IsLoaded { get; init; } = true;
+
+    [JsonPropertyName("isActive")]
+    public bool IsActive { get; init; } = false;
 }
 
 public sealed record PlayValueEntry
@@ -699,6 +750,15 @@ public sealed record DumpWorldResult
     public JsonNode? Components { get; init; }
 }
 
+public sealed record EditPlayEntity
+{
+    public const string MessageType = "EditPlayEntity";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("commands")]
+    public IReadOnlyList<BatchItem> Commands { get; init; } = [];
+}
+
 public sealed record FocusSelection
 {
     public const string MessageType = "FocusSelection";
@@ -994,6 +1054,42 @@ public sealed record PlayAudioPreview
 
     [JsonPropertyName("previewId")]
     public int PreviewId { get; init; } = 0;
+}
+
+public sealed record PlayEntityValues
+{
+    public const string MessageType = "PlayEntityValues";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("entity")]
+    public string Entity { get; init; } = "";
+
+    [JsonPropertyName("components")]
+    public JsonNode? Components { get; init; }
+
+    [JsonPropertyName("ancestors")]
+    public IReadOnlyList<PlayEntityAncestor> Ancestors { get; init; } = [];
+}
+
+public sealed record PlayHierarchy
+{
+    public const string MessageType = "PlayHierarchy";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("reset")]
+    public bool Reset { get; init; } = false;
+
+    [JsonPropertyName("more")]
+    public bool More { get; init; } = false;
+
+    [JsonPropertyName("scenes")]
+    public IReadOnlyList<PlaySceneItem> Scenes { get; init; } = [];
+
+    [JsonPropertyName("removed")]
+    public IReadOnlyList<string> Removed { get; init; } = [];
+
+    [JsonPropertyName("entities")]
+    public IReadOnlyList<PlayEntityItem> Entities { get; init; } = [];
 }
 
 public sealed record PlayStateChanged

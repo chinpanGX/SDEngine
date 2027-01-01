@@ -54,6 +54,7 @@ public partial class MainWindow : Window
     private readonly SDEngine.Editor.Core.AudioMixer.AudioMixerViewModel _audioMixer;
     private readonly SDEngine.Editor.Core.Animator.AnimatorWindowViewModel _animator;
     private readonly HierarchyViewModel _hierarchy;
+    private readonly PlayHierarchyView _playHierarchy;
     private readonly CreateMenuViewModel _createMenu;
     private readonly SceneFileCommands _sceneFiles;
     private readonly WindowTitleViewModel _title;
@@ -104,7 +105,7 @@ public partial class MainWindow : Window
 
         // UI のスレッドへ戻すための文脈。ランタイムの接続、同期、ファイル監視で同じものを使う。
         var uiContext = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
-        _runtime = new RuntimeServices(connection, Scene, Selection, logs, sceneView, playback, viewModel.StatusBar, uiContext);
+        _runtime = new RuntimeServices(connection, Scene, Selection, logs, sceneView, playback, viewModel.StatusBar, uiContext, schema);
 
         // Console:LogStore につなぐ。パネルを閉じても、ログは持ち続ける。
         var console = new ConsoleViewModel();
@@ -129,7 +130,7 @@ public partial class MainWindow : Window
                 : null, _runtime.UiDrivenRects,
             path => projectRoot is not null && assets.Documents.OpenProjectSettings(assets.FullPath(path)) is { } projectSettings
                 ? new ProjectSettingsInspectorViewModel(projectSettings, UndoStack, projectRoot)
-                : null);
+                : null, _runtime.PlayEntity);
         // モデルと Prefab のドロップは、Inspector のあとにつなぐ。問い合わせの答えを待つ側は、あとから UI スレッドに
         // 戻って続くので、問い合わせの窓口を Inspector より先に作っても、動きは変わらない。
         var modelDrop = assets.Database is { } database && assets.PathOfGuid is { } pathOfGuid
@@ -172,6 +173,11 @@ public partial class MainWindow : Window
         _hierarchy.ModelDrop = modelDrop?.CreateHierarchyDrop();
         // Edit メニューの Duplicate、Delete、Rename は、Hierarchy のコマンドにつなぐ。
         shellCommands.AttachHierarchy(_hierarchy.Commands!);
+        // 再生中は実行中の木を出す。Rename は、画面に出ている行で入力を始めるので、メニューの行き先も替える。
+        _playHierarchy = new PlayHierarchyView(_hierarchy, _runtime.PlayHierarchy, Scene, Selection, UndoStack);
+        _playHierarchy.PropertyChanged += (_, _) => shellCommands.AttachHierarchy(_playHierarchy.Current.Commands!);
+        // パネルを開くたびに購読が増えないよう、1 つだけ作って渡す。
+        var hierarchyPanel = new HierarchyPanelViewModel(_playHierarchy, _createMenu);
         shellCommands.AttachPlayerPrefs(new ClearPlayerPrefsCommand(
             connection, projectRoot, PersistentDataPath.FindLocalLow(), new MessageBoxClearPlayerPrefsPrompt(this), logs).Command);
         // Unity 互換のショートカット 11 個:ランタイムの子ウィンドウが受けた Shortcut と、WPF のキー入力（Hierarchy などにフォーカスがあるとき）が、同じ表を通る。
@@ -214,7 +220,7 @@ public partial class MainWindow : Window
             : type == typeof(SceneViewViewModel) ? sceneView
             : type == typeof(SDEngine.Editor.Core.GameView.GameViewViewModel) ? gameView
             : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
-            : type == typeof(HierarchyPanelViewModel) ? new HierarchyPanelViewModel(_hierarchy, _createMenu)
+            : type == typeof(HierarchyPanelViewModel) ? hierarchyPanel
             : type == typeof(ProjectViewModel) ? project.Project
             : null;
 
@@ -343,6 +349,7 @@ public partial class MainWindow : Window
         _inspector.Dispose();
         _lighting.Dispose();
         _audioMixer.Dispose();
+        _playHierarchy.Dispose();
         _hierarchy.Dispose();
         _runtime.SelectionSync.Dispose();
         _runtime.SelectionPruner.Dispose();

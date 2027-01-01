@@ -1,14 +1,18 @@
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Core/FrameTiming.h"
+#include "Core/Reflection/Reflect.h"
 #include "Core/TaskVoid.h"
 #include "Scene/Animation/AnimatorControl.h"
 #include "Scene/Audio/AudioOutput.h"
 #include "Scene/Audio/AudioScene.h"
 #include "Scene/Audio/AudioSource.h"
 #include "Scene/EntityInfo.h"
+#include "Scene/JsonUtility.h"
 #include "Scene/Particles/ParticleControl.h"
 #include "Scene/Physics/CharacterControl.h"
 #include "Scene/Physics/PhysicsEvents.h"
@@ -23,6 +27,23 @@
 
 namespace ScriptFixture
 {
+    struct FixtureSaveItem
+    {
+        std::string name;
+        int32_t count = 0;
+        [[nodiscard]] bool operator==(const FixtureSaveItem&) const = default;
+    };
+    SDENGINE_STRUCT(FixtureSaveItem, SDENGINE_FIELD(name), SDENGINE_FIELD(count))
+
+    struct FixtureSave
+    {
+        double time = 0.0;
+        FixtureSaveItem best;
+        std::vector<FixtureSaveItem> items;
+        [[nodiscard]] bool operator==(const FixtureSave&) const = default;
+    };
+    SDENGINE_STRUCT(FixtureSave, SDENGINE_FIELD(time), SDENGINE_FIELD(best), SDENGINE_FIELD(items))
+
     struct FixtureSystem final : SDEngine::Scene::ISystem
     {
         // 名前が FixtureLoadScene:<シーン> のエンティティがあれば、そのシーンへ切り替える。スクリプトの DLL から
@@ -89,6 +110,16 @@ namespace ScriptFixture
                 {
                     SDEngine::Scene::PlayerPrefs::SetInt("Fixture", 7);
                 }
+                // スクリプトの DLL で登録した構造体を、JSON にして読み戻せることを、テストが確かめるため。
+                if (entity.Read<SDEngine::Scene::EntityInfo>().name == "FixtureJson")
+                {
+                    const FixtureSave save{0.1, FixtureSaveItem{"a", 1}, {FixtureSaveItem{"b", 2}, FixtureSaveItem{}}};
+                    const auto text = SDEngine::Scene::JsonUtility::ToJson(save);
+                    if (text && SDEngine::Scene::JsonUtility::FromJson<FixtureSave>(*text) == save)
+                    {
+                        entity.Get<SDEngine::Scene::EntityInfo>().name = "FixtureJson:Ok";
+                    }
+                }
             });
             // 当てはまるものが無いシーンに、AudioScene を作らない。
             context.scene.ForEach<SDEngine::Scene::AudioSource>([&context](SDEngine::Scene::Entity entity) {
@@ -113,8 +144,9 @@ namespace ScriptFixture
                 return;
             }
             constexpr std::string_view ASYNC_PREFIX = "FixtureLoadSceneAsync:";
+            constexpr std::string_view ADD_PREFIX = "FixtureAddScene:";
             context.scene.ForEach<SDEngine::Scene::EntityInfo>(
-                [this, &context, PREFIX, ASYNC_PREFIX](SDEngine::Scene::Entity entity) {
+                [this, &context, PREFIX, ASYNC_PREFIX, ADD_PREFIX](SDEngine::Scene::Entity entity) {
                     const std::string_view name = entity.Read<SDEngine::Scene::EntityInfo>().name;
                     if (name.starts_with(PREFIX))
                     {
@@ -130,7 +162,47 @@ namespace ScriptFixture
                             CountLoadedScene(this->async_operation).Forget();
                         }
                     }
+                    // スクリプトの DLL から、シーンを重ねる関数を呼べることを、テストが確かめるため。
+                    if (name.starts_with(ADD_PREFIX) && !this->has_added_scene)
+                    {
+                        this->has_added_scene = true;
+                        context.scene_manager->LoadScene(name.substr(ADD_PREFIX.size()),
+                                                         SDEngine::Scene::LoadSceneMode::Additive);
+                    }
                 });
+            // スクリプトの DLL から、今のシーンを替える関数を呼べることを、テストが確かめるため。
+            // 替えるとエンティティに部品を足すので、名前は ForEach の外で使う。
+            constexpr std::string_view ACTIVATE_PREFIX = "FixtureActivateScene:";
+            std::string activate_name;
+            context.scene.ForEach<SDEngine::Scene::EntityInfo>(
+                [&activate_name, ACTIVATE_PREFIX](SDEngine::Scene::Entity entity) {
+                    const std::string_view name = entity.Read<SDEngine::Scene::EntityInfo>().name;
+                    if (name.starts_with(ACTIVATE_PREFIX))
+                    {
+                        activate_name = name.substr(ACTIVATE_PREFIX.size());
+                    }
+                });
+            for (uint32_t index = 0; !activate_name.empty() && index < context.scene_manager->GetSceneCount(); ++index)
+            {
+                const SDEngine::Scene::SceneInfo* row = context.scene_manager->GetSceneAt(index);
+                if (row != nullptr && row->name == activate_name)
+                {
+                    static_cast<void>(context.scene_manager->SetActiveScene(context.scene, *row));
+                    break;
+                }
+            }
+            // 自分が足したシーンを読み終えたフレームに、1 回だけ閉じる。この DLL は、一度読むとテストのプロセスに
+            // 残る。足した控えを見ないと、ほかのテストが足したシーンも閉じてしまう。
+            if (this->has_added_scene && !this->has_unloaded_scene && context.scene_manager->GetSceneCount() == 2)
+            {
+                const SDEngine::Scene::SceneInfo* added = context.scene_manager->GetSceneAt(1);
+                if (added != nullptr && added->is_loaded)
+                {
+                    this->has_unloaded_scene = true;
+                    const SDEngine::Scene::SceneInfo target = *added;
+                    static_cast<void>(context.scene_manager->UnloadSceneAsync(context.scene, target));
+                }
+            }
         }
 
       private:
@@ -143,6 +215,8 @@ namespace ScriptFixture
         }
 
         bool has_requested_async = false;
+        bool has_added_scene = false;
+        bool has_unloaded_scene = false;
         std::shared_ptr<SDEngine::Scene::SceneLoadOperation> async_operation;
     };
 

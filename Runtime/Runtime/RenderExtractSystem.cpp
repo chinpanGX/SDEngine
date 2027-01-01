@@ -120,10 +120,13 @@ namespace SDEngine
         out.delta_seconds = context.time.delta_seconds;
         // シーンを切り替えたフレームは、前のフレームの値を使わない。同じ GUID のカメラと物でも、別のシーンの
         // 物なので、前の位置との差を動きとして渡さないため。
-        if (context.scene_manager != nullptr && !context.scene_manager->GetSceneEvents().empty())
+        // シーンを足すか閉じるだけのフレームでは、残った物の前のフレームの値を使い続ける。
+        if (context.scene_manager != nullptr && context.scene_manager->GetSwitchCount() != this->switch_count)
         {
+            this->switch_count = context.scene_manager->GetSwitchCount();
             this->previous_camera.reset();
             this->previous_camera_entity = {};
+            this->previous_camera_pick_id = 0;
             this->previous_worlds.clear();
         }
 
@@ -138,6 +141,7 @@ namespace SDEngine
         }
         size_t main_camera_count = 0;
         Guid chosen_entity{};
+        uint32_t chosen_pick_id = 0;
         scene.ForEach<Scene::Camera>([&](Scene::Entity entity) {
             const Scene::Camera& camera = entity.Read<Scene::Camera>();
             if (!camera.enabled || !IsActive(entity))
@@ -149,6 +153,7 @@ namespace SDEngine
             if (is_chosen)
             {
                 chosen_entity = entity.GetGuid();
+                chosen_pick_id = entity.GetPickId();
                 out.camera = RenderPipeline::RenderCamera{
                     .camera = render_camera,
                     .volume_mask = camera.volume_mask.bits,
@@ -186,12 +191,13 @@ namespace SDEngine
 
         if (out.camera)
         {
-            if (chosen_entity == this->previous_camera_entity)
+            if (chosen_entity == this->previous_camera_entity && chosen_pick_id == this->previous_camera_pick_id)
             {
                 out.camera->previous_camera = this->previous_camera;
             }
             this->previous_camera = out.camera->camera;
             this->previous_camera_entity = chosen_entity;
+            this->previous_camera_pick_id = chosen_pick_id;
         }
 
         // 光: 有効でアクティブなもの。Directional の向きは、ワールド行列の +Z（Unity
@@ -287,10 +293,12 @@ namespace SDEngine
                 const Guid entity_guid = entity.GetGuid();
                 const auto previous =
                     std::ranges::lower_bound(this->previous_worlds, entity_guid, {}, &EntityWorld::entity);
-                item.previous_world = previous != this->previous_worlds.end() && previous->entity == entity_guid
+                const uint32_t pick_id = entity.GetPickId();
+                item.previous_world = previous != this->previous_worlds.end() && previous->entity == entity_guid &&
+                                              previous->pick_id == pick_id
                                           ? previous->world
                                           : item.world;
-                this->current_worlds.push_back({.entity = entity_guid, .world = item.world});
+                this->current_worlds.push_back({.entity = entity_guid, .world = item.world, .pick_id = pick_id});
                 item.model = mesh->model;
                 item.mesh = mesh->mesh;
                 item.material_first = static_cast<uint32_t>(out.materials.size());
@@ -312,7 +320,7 @@ namespace SDEngine
                 }
                 item.material_count = static_cast<uint32_t>(materials.size());
                 item.selected = std::ranges::find(extract.selection, entity.GetGuid()) != extract.selection.end();
-                item.entity_index = entity.GetPickId();
+                item.entity_index = pick_id;
                 out.meshes.push_back(item);
             };
             scene.ForEach<Scene::MeshRenderer>([&](Scene::Entity entity) {

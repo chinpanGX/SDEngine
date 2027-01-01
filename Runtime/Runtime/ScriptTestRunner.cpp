@@ -26,6 +26,7 @@
 #include "Runtime/ScriptAssemblyLoader.h"
 #include "Runtime/ScriptTestPlayContext.h"
 #include "Scene/Animation/AnimationProvider.h"
+#include "Scene/SaveFile.h"
 #include "Scene/SystemSchedule.h"
 #include "Scene/UI/UiFonts.h"
 #include "Asset/Font/FontLibrary.h"
@@ -116,6 +117,8 @@ namespace SDEngine
                     }
                     test.function(*context);
                 });
+                // スケジューラを壊すと、ワーカーの列に残った書き込みが捨てられる。
+                Scene::FlushSaveFiles();
                 frames = context ? context->GetFrameCount() : 0;
             }
             std::vector<Testing::TestFailure> failures = Testing::TakeTestFailures();

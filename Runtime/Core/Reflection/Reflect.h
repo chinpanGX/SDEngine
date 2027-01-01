@@ -18,6 +18,7 @@
 #include "Core/Reflection/FieldName.h"
 #include "Core/Reflection/TypeInfo.h"
 #include "Core/Reflection/TypeRegistry.h"
+#include "Core/Reflection/UnityJson.h"
 
 namespace SDEngine
 {
@@ -69,12 +70,13 @@ namespace SDEngine
         return info;
     }
 
-    // JSON のままのフィールドは、メッセージだけで使える（リストの要素も同じ）。
-    template <typename T> struct ContainsJson : std::is_same<T, nlohmann::json>
+    // JSON のままのフィールドと double は、メッセージと構造体だけで使える（リストの要素も同じ）。
+    template <typename T>
+    struct IsStructOnlyField : std::bool_constant<std::same_as<T, nlohmann::json> || std::same_as<T, double>>
     {
     };
 
-    template <typename T> struct ContainsJson<std::vector<T>> : ContainsJson<T>
+    template <typename T> struct IsStructOnlyField<std::vector<T>> : IsStructOnlyField<T>
     {
     };
 
@@ -139,14 +141,15 @@ namespace SDEngine
         return info;
     }
 
-    // AllowJson は、フィールドが JSON のままの値（FieldType::Json）を持ってよいか。メッセージと構造体だけ true。
-    // Owner は、メンバを宣言した型。基底のメンバを、派生した型のフィールドとして登録できる。
+    // AllowJson は、フィールドが JSON のままの値（FieldType::Json）と double を持ってよいか。メッセージと構造体だけ
+    // true。 Owner は、メンバを宣言した型。基底のメンバを、派生した型のフィールドとして登録できる。
     template <typename Self, bool AllowJson, typename Owner, typename Member>
         requires FieldValue<Member> && std::derived_from<Self, Owner>
     [[nodiscard]] FieldInfo MakeField(std::string_view member_name, Member Owner::* member, FieldOptions options)
     {
-        static_assert(AllowJson || !ContainsJson<Member>::value,
-                      "JSON のままのフィールドは、メッセージと構造体だけで使える（コンポーネントでは使えない）");
+        static_assert(
+            AllowJson || !IsStructOnlyField<Member>::value,
+            "JSON のままのフィールドと double は、メッセージと構造体だけで使える（コンポーネントでは使えない）");
         FieldInfo info = MakeValueInfo<Member>();
         info.name = ToCamelCase(member_name);
         if constexpr (std::same_as<Member, AssetRef>)
@@ -197,6 +200,15 @@ namespace SDEngine
         info.write = [member](void* component, const nlohmann::json& value) {
             return FieldFromJson(value, static_cast<Self*>(component)->*member);
         };
+        if constexpr (AllowJson)
+        {
+            info.read_unity = [member](const void* owner) {
+                return ToUnityJson(static_cast<const Self*>(owner)->*member);
+            };
+            info.write_unity = [member](void* owner, const nlohmann::json& value) {
+                return FromUnityJson(value, static_cast<Self*>(owner)->*member);
+            };
+        }
         return info;
     }
 }

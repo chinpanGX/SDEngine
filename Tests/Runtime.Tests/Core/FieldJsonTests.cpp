@@ -165,3 +165,32 @@ TEST_CASE("a value of the wrong type is rejected as BadValue, and the output is 
     CHECK(FieldFromJson(nlohmann::json("x"), entity).error() == FieldError::BadValue);
     CHECK(entity == SDEngine::EntityRef{TestGuid(1)});
 }
+
+TEST_CASE("FieldJson: double round-trips")
+{
+    // float を通すと、0.1 と最大の値が変わる。
+    for (const double value :
+         {0.1, std::numeric_limits<double>::max(), std::numeric_limits<double>::denorm_min(), -0.0, 9007199254740993.0})
+    {
+        const nlohmann::json written = FieldToJson(value);
+        double read = 1.0;
+        REQUIRE(FieldFromJson(written, read).has_value());
+        CHECK(std::bit_cast<uint64_t>(read) == std::bit_cast<uint64_t>(value));
+        // 文字列にしても同じ値に戻る。
+        double parsed = 1.0;
+        REQUIRE(FieldFromJson(nlohmann::json::parse(written.dump()), parsed).has_value());
+        CHECK(std::bit_cast<uint64_t>(parsed) == std::bit_cast<uint64_t>(value));
+    }
+
+    CHECK(FieldToJson(std::numeric_limits<double>::quiet_NaN()).is_null());
+    CHECK(FieldToJson(std::numeric_limits<double>::infinity()).is_null());
+
+    double out = 1.5;
+    CHECK(FieldFromJson(nlohmann::json(nullptr), out).error() == FieldError::BadValue);
+    CHECK(FieldFromJson(nlohmann::json("1.0"), out).error() == FieldError::BadValue);
+    CHECK(FieldFromJson(nlohmann::json(true), out).error() == FieldError::BadValue);
+    CHECK(out == 1.5);
+    // 整数の形の数も読む。
+    REQUIRE(FieldFromJson(nlohmann::json(3), out).has_value());
+    CHECK(out == 3.0);
+}

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Prefab;
+using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Undo;
 
@@ -25,6 +26,11 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     private readonly Dictionary<EntityId, HierarchyRowViewModel> _rows = [];
     private readonly ObservableCollection<HierarchyRowViewModel> _visible = [];
     private readonly HierarchyRowViewModel _sceneRow;
+    private readonly ISceneRowSource? _scenes;
+    private readonly SceneDocument? _edited;
+    private readonly Dictionary<EntityId, bool>? _expansionMemory;
+    // 見出しの行は、番号ごとに使い回す（画面の行の入れ物を作り直さないため）。
+    private readonly Dictionary<int, HierarchyRowViewModel> _sceneRows = [];
     private int _suspendRefresh;
     private string _searchText = "";
     private HierarchySearchQuery _query = new("");
@@ -32,16 +38,30 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     private Func<string, bool>? _prefabExists;
 
     /// <param name="undo">ドラッグ＆ドロップの Undo 先。渡さないときは、ドロップできない（<see cref="Drop"/> が null）。</param>
-    public HierarchyViewModel(SceneDocument document, SelectionService selection, UndoStack? undo = null)
+    /// <param name="scenes">渡すと、シーンの行の代わりに、見出しごとの行を出す（再生中の木）。</param>
+    /// <param name="edited">渡すと、ドロップ、コマンド、名前の確定を、<paramref name="document"/> でなくこちらに書く。
+    /// こちらに無いエンティティでは、名前の入力を始めない。</param>
+    /// <param name="expansionMemory">渡すと、行の開閉を ID で覚え、行を作り直しても同じ開閉にする。消えたエンティティの値も残す。</param>
+    public HierarchyViewModel(
+        SceneDocument document, SelectionService selection, UndoStack? undo = null,
+        ISceneRowSource? scenes = null, SceneDocument? edited = null, Dictionary<EntityId, bool>? expansionMemory = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(selection);
         _document = document;
         _selection = selection;
         _undo = undo;
-        Drop = undo is null ? null : new HierarchyDrop(document, undo);
-        Commands = undo is null ? null : new HierarchyCommands(document, selection, undo, this);
-        _sceneRow = new HierarchyRowViewModel(default, SceneRowName(), isSceneRow: true) { IconKey = HierarchyRowViewModel.SceneIconKey };
+        _scenes = scenes;
+        _edited = edited;
+        _expansionMemory = expansionMemory;
+        var target = edited ?? document;
+        Drop = undo is null ? null : new HierarchyDrop(target, undo);
+        Commands = undo is null ? null : new HierarchyCommands(target, selection, undo, this);
+        _sceneRow = new HierarchyRowViewModel(default, SceneRowName(), isSceneRow: true)
+        {
+            IconKey = HierarchyRowViewModel.SceneIconKey,
+            IsActiveScene = true,
+        };
         VisibleRows = new ReadOnlyObservableCollection<HierarchyRowViewModel>(_visible);
         OpenPrefabCommand = new RelayCommand<HierarchyRowViewModel>(row => OpenPrefab(row));
 
@@ -49,6 +69,15 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         _document.Changed += OnDocumentChanged;
         _document.MetadataChanged += OnMetadataChanged;
         _selection.Changed += OnSelectionChanged;
+        if (_scenes is not null)
+        {
+            _scenes.ScenesChanged += OnScenesChanged;
+        }
+        if (_edited is not null)
+        {
+            _edited.Changed += OnEditedChanged;
+            _edited.MetadataChanged += OnMetadataChanged;
+        }
     }
 
     /// <summary>行のドラッグ＆ドロップ。Undo の履歴を渡さなかったときは null。</summary>
@@ -117,7 +146,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     /// <summary>エンティティの名前の入力を始める。行が無い、または見えていない（検索で外れた、閉じた親の中）ときは何もしない。</summary>
     public void BeginRename(EntityId id)
     {
-        if (_rows.TryGetValue(id, out var row) && _visible.Contains(row))
+        if (_edited?.Contains(id) != false && _rows.TryGetValue(id, out var row) && _visible.Contains(row))
         {
             row.BeginRename();
         }
@@ -168,6 +197,15 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         _document.Changed -= OnDocumentChanged;
         _document.MetadataChanged -= OnMetadataChanged;
         _selection.Changed -= OnSelectionChanged;
+        if (_scenes is not null)
+        {
+            _scenes.ScenesChanged -= OnScenesChanged;
+        }
+        if (_edited is not null)
+        {
+            _edited.Changed -= OnEditedChanged;
+            _edited.MetadataChanged -= OnMetadataChanged;
+        }
     }
 
     // ---- 開閉 ----
@@ -206,6 +244,35 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
             else
             {
                 foreach (var row in _rows.Values)
+                {
+                    row.IsExpanded = expanded;
+                }
+            }
+        }
+        finally
+        {
+            _suspendRefresh--;
+        }
+        RefreshVisible();
+    }
+
+    /// <summary>
+    /// 覚える値と、もうある行の開閉を、まとめて合わせる（行の並びの作り直しは 1 回）。行の無い ID は、覚えるだけ。
+    /// 開閉の控えを渡していなければ、もうある行だけに効く。
+    /// </summary>
+    public void ApplyExpansion(IReadOnlyDictionary<EntityId, bool> expansion)
+    {
+        ArgumentNullException.ThrowIfNull(expansion);
+        _suspendRefresh++;
+        try
+        {
+            foreach (var (id, expanded) in expansion)
+            {
+                if (_expansionMemory is not null)
+                {
+                    _expansionMemory[id] = expanded;
+                }
+                if (_rows.TryGetValue(id, out var row))
                 {
                     row.IsExpanded = expanded;
                 }
@@ -444,8 +511,24 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnScenesChanged()
+    {
+        RefreshSceneRow();
+        RefreshVisible();
+    }
+
+    // 未保存の印だけが変わるので、見出しの名前だけを直す。
+    private void OnEditedChanged(object? sender, SceneChangedEventArgs e)
+    {
+        RefreshSceneRow();
+    }
+
     private void OnRowExpandedChanged(HierarchyRowViewModel row)
     {
+        if (_expansionMemory is not null)
+        {
+            _expansionMemory[row.Id] = row.IsExpanded;
+        }
         if (_suspendRefresh == 0 && _query.IsEmpty)
         {
             RefreshVisible();
@@ -493,7 +576,10 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     private HierarchyRowViewModel CreateRow(EntityData entity)
     {
         // 根は、最初から開く（Unity の Hierarchy のシーンの直下と同じ見え方）。子は閉じる。
-        var row = new HierarchyRowViewModel(entity.Id, NameOf(entity)) { IsExpanded = entity.Parent is null };
+        var expanded = _expansionMemory is not null && _expansionMemory.TryGetValue(entity.Id, out var remembered)
+            ? remembered
+            : entity.Parent is null;
+        var row = new HierarchyRowViewModel(entity.Id, NameOf(entity)) { IsExpanded = expanded };
         row.IsSelected = _selection.Selected.Contains(entity.Id);
         row.IsActive = IsActiveWithAncestors(entity);
         ApplyPrefabState(row, entity);
@@ -536,11 +622,12 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     // 名前の確定は、EntityInfo の name の SetFieldsCommand 1 回（Undo の履歴が無いときは、積まずに直接書く）。
     private void OnRowRenameRequested(HierarchyRowViewModel row, string name)
     {
-        if (_document.Find(row.Id)?.FindComponent(EntityInfoView.TypeName) is null)
+        var target = _edited ?? _document;
+        if (target.Find(row.Id)?.FindComponent(EntityInfoView.TypeName) is null)
         {
             return;
         }
-        var command = SetFieldsCommand.Create(_document, row.Id, EntityInfoView.TypeName, ("name", JsonValue.Create(name)));
+        var command = SetFieldsCommand.Create(target, row.Id, EntityInfoView.TypeName, ("name", JsonValue.Create(name)));
         if (_undo is null)
         {
             command.Do();
@@ -597,7 +684,38 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
 
     private void RefreshSceneRow()
     {
-        _sceneRow.Name = SceneRowName();
+        if (_scenes is null)
+        {
+            _sceneRow.Name = SceneRowName();
+            return;
+        }
+        foreach (var scene in _scenes.Scenes)
+        {
+            SceneRowOf(scene);
+        }
+    }
+
+    /// <summary>読み込み中と、閉じている途中の見出しの、名前の後ろに付ける字。</summary>
+    public const string NotLoadedSuffix = " (not loaded)";
+
+    // 見出しの行を、番号で引く（無ければ作る）。名前と見た目を、いまの値に合わせる。
+    private HierarchyRowViewModel SceneRowOf(PlaySceneItem scene)
+    {
+        if (!_sceneRows.TryGetValue(scene.Handle, out var row))
+        {
+            row = new HierarchyRowViewModel(default, "", isSceneRow: true) { IconKey = HierarchyRowViewModel.SceneIconKey };
+            _sceneRows[scene.Handle] = row;
+        }
+        var name = scene.Name.Length == 0 ? SceneDocument.UntitledName : scene.Name;
+        // 未保存の印は、始めのシーン（編集中のシーンから作ったもの）だけに付ける。読み直したシーンは、保存した中身のため。
+        if (scene.Handle == 0 && _edited?.IsDirty == true)
+        {
+            name += "*";
+        }
+        row.Name = scene.IsLoaded ? name : name + NotLoadedSuffix;
+        row.IsActiveScene = scene.IsActive;
+        row.IsActive = scene.IsLoaded;
+        return row;
     }
 
     private string SceneRowName()
@@ -624,11 +742,28 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         var desired = new List<HierarchyRowViewModel>(_rows.Count + 1);
         if (_query.IsEmpty)
         {
-            if (PrefabStage?.IsOpen != true)
+            if (_scenes is not null)
             {
-                desired.Add(_sceneRow);   // 検索中はシーンの行も出さず、一致が 0 件なら一覧は空
+                // Prefab Mode のあいだも出す。そのあいだに届いた変化で、見出しが消えたままにならないようにするため。
+                foreach (var scene in _scenes.Scenes)
+                {
+                    desired.Add(SceneRowOf(scene));
+                    AppendTree(desired, _document.Roots.Where(root => _scenes.SceneOf(root) == scene.Handle));
+                }
+                var live = _scenes.Scenes.Select(scene => scene.Handle).ToHashSet();
+                foreach (var handle in _sceneRows.Keys.Where(handle => !live.Contains(handle)).ToList())
+                {
+                    _sceneRows.Remove(handle);
+                }
             }
-            AppendTree(desired);
+            else
+            {
+                if (PrefabStage?.IsOpen != true)
+                {
+                    desired.Add(_sceneRow);   // 検索中はシーンの行も出さず、一致が 0 件なら一覧は空
+                }
+                AppendTree(desired, _document.Roots);
+            }
         }
         else
         {
@@ -648,10 +783,10 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     }
 
     // 深さ優先。深い階層でスタックを使い切らないよう、明示のスタックで回す。
-    private void AppendTree(List<HierarchyRowViewModel> desired)
+    private void AppendTree(List<HierarchyRowViewModel> desired, IEnumerable<EntityId> roots)
     {
         var pending = new Stack<(EntityId Id, int Depth)>();
-        foreach (var root in _document.Roots.Reverse())
+        foreach (var root in roots.Reverse())
         {
             pending.Push((root, 0));
         }

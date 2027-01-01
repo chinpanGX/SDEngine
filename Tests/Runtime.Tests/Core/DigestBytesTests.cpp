@@ -72,3 +72,11 @@ TEST_CASE("an unset reference is zeros, and the document digest depends on the k
     const std::byte content[] = {std::byte{1}, std::byte{2}};
     CHECK(SDEngine::HashDocument("A", content) != SDEngine::HashDocument("B", content));
 }
+
+TEST_CASE("DigestBytes: double is rejected")
+{
+    SDEngine::DigestBytes bytes;
+    const auto result = bytes.AppendField(Field(SDEngine::FieldType::Double), 0.5);
+    REQUIRE_FALSE(result.has_value());
+    CHECK(bytes.GetBytes().empty());
+}

@@ -214,6 +214,23 @@ TEST_CASE("ScriptRegistration: the fixture writes PlayerPrefs from the DLL")
     CHECK(SDEngine::Scene::PlayerPrefs::GetInt("Fixture") == 7);
 }
 
+TEST_CASE("ScriptRegistration: the fixture converts a struct to JSON in the DLL")
+{
+    REQUIRE(LoadScriptFixture());
+    SDEngine::Scene::Scene scene;
+    const auto entity = scene.CreateEntity(*SDEngine::Guid::Parse("00000000000000000000000000000001"));
+    REQUIRE(entity.has_value());
+    entity->Add(SDEngine::Scene::EntityInfo{.name = "FixtureJson"});
+    const auto fixture_desc = SDEngine::Scene::SystemRegistry::Get().Find("FixtureSystem");
+    REQUIRE(fixture_desc.has_value());
+    const auto fixture = fixture_desc->get().factory();
+    SDEngine::Scene::SystemContext context{scene, SDEngine::Scene::FrameTime{0.1f, 0}};
+
+    fixture->Update(context);
+
+    CHECK(entity->Read<SDEngine::Scene::EntityInfo>().name == "FixtureJson:Ok");
+}
+
 TEST_CASE("ScriptRegistration: the fixture emits particles from the DLL")
 {
     REQUIRE(LoadScriptFixture());

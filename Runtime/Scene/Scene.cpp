@@ -174,6 +174,26 @@ namespace SDEngine::Scene
         root.scene->WriteMembership(root, PERSISTENT_LOAD_INDEX);
     }
 
+    void Scene::MarkLoadIndex(Entity root, uint32_t load_index)
+    {
+        Check(root.IsValid(), "無効な Entity に、来たシーンの印を付けた");
+        Check(!root.Has<Parent>(), "根でない Entity に、来たシーンの印を付けた");
+        root.scene->WriteMembership(root, load_index);
+    }
+
+    void Scene::AssignUnmarked(uint32_t load_index)
+    {
+        // 印は根と子孫で同じなので、根だけを見る。印を付けても、根の並びは変わらない。
+        for (const Guid& guid : this->root_order)
+        {
+            if (const Entity root = *this->FindEntity(guid); !root.Has<SceneMembership>())
+            {
+                this->WriteMembership(root, load_index);
+            }
+        }
+        this->entity_commands.AssignUnmarked(load_index);
+    }
+
     void Scene::WriteMembership(Entity top, std::optional<uint32_t> load_index)
     {
         std::vector<Guid> targets{top.GetGuid()};

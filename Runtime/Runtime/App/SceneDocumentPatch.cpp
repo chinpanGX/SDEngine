@@ -1,8 +1,8 @@
 #include "Runtime/App/SceneDocumentPatch.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstdint>
+#include <optional>
 
 #include <nlohmann/json.hpp>
 
@@ -10,17 +10,7 @@
 
 namespace SDEngine::App
 {
-    namespace
-    {
-        // Windows のファイルのパスは、大文字と小文字を区別しない。
-        [[nodiscard]] bool IsSamePath(std::string_view left, std::string_view right)
-        {
-            return std::ranges::equal(
-                left, right, [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); });
-        }
-    } // namespace
-
-    bool ApplySceneDocumentPatch(Scene::Scene& target, const Scene::SceneManager& scene_manager,
+    bool ApplySceneDocumentPatch(Scene::Scene& target, Scene::SceneManager& scene_manager,
                                  std::optional<std::string_view> file, const EditorLink::DocPatch& patch)
     {
         const bool has_switched = scene_manager.HasSwitched(target);
@@ -28,12 +18,19 @@ namespace SDEngine::App
         {
             return has_switched;
         }
-        if (has_switched && !IsSamePath(*file, scene_manager.GetActiveScene().path))
+        // 切り替えていなければ、始めのシーンのパスが空のことがある。引かずに target へ当てる。
+        std::optional<uint32_t> handle;
+        if (has_switched)
         {
-            return true;
+            handle = scene_manager.FindLoadedScene(*file);
+            if (!handle)
+            {
+                return true;
+            }
         }
         // RenderSettings。m_Sun は fileID の整数（{fileID: N} の形も受ける）、強さは数。
-        Scene::RenderSettings settings = target.GetRenderSettings();
+        Scene::RenderSettings settings =
+            handle ? scene_manager.GetRenderSettings(target, *handle) : target.GetRenderSettings();
         nlohmann::json value = patch.value;
         if (value.is_object() && value.contains("fileID"))
         {
@@ -59,7 +56,14 @@ namespace SDEngine::App
         {
             return false;
         }
-        target.SetRenderSettings(settings);
+        if (handle)
+        {
+            scene_manager.SetRenderSettings(target, *handle, settings);
+        }
+        else
+        {
+            target.SetRenderSettings(settings);
+        }
         return true;
     }
 } // namespace SDEngine::App

@@ -243,6 +243,9 @@
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Audio\AudioEngineTests.cpp" />
     <ClCompile Include="Audio\MixerGraphTests.cpp" />
+    <ClCompile Include="Audio\MixerEffectTests.cpp" />
+    <ClCompile Include="Audio\ReverbEffectTests.cpp" />
+    <ClCompile Include="Audio\MixerEffectEngineTests.cpp" />
     <ClCompile Include="Audio\AudioDeviceTests.cpp" />
     <ClCompile Include="Audio\AudioClipDataTests.cpp" />
     <ClCompile Include="Audio\AudioStreamTests.cpp" />
@@ -328,6 +331,9 @@
     <ClCompile Include="EditorLink\RenderGraphSnapshotSenderTests.cpp" />
     <ClCompile Include="EditorLink\RuntimeEventTests.cpp" />
     <ClCompile Include="EditorLink\SceneCommandApplierTests.cpp" />
+    <ClCompile Include="EditorLink\PlayEntityEditsTests.cpp" />
+    <ClCompile Include="EditorLink\PlayEntitySenderTests.cpp" />
+    <ClCompile Include="EditorLink\PlayHierarchySenderTests.cpp" />
     <ClCompile Include="EditorLink\PlayValuesSenderTests.cpp" />
     <ClCompile Include="EditorLink\UiDrivenRectSenderTests.cpp" />
     <ClCompile Include="EditorLink\StatsSenderTests.cpp" />
@@ -439,6 +445,8 @@
     <ClCompile Include="Scene\TransformSystemTests.cpp" />
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />
     <ClCompile Include="Scene\SceneLoadAsyncTests.cpp" />
+    <ClCompile Include="Scene\SceneActiveTests.cpp" />
+    <ClCompile Include="Scene\SceneAdditiveTests.cpp" />
     <ClCompile Include="Scene\SceneManagerTests.cpp" />
     <ClCompile Include="Scene\StartSceneContentsTests.cpp" />
     <ClCompile Include="Scene\DontDestroyOnLoadTests.cpp" />
@@ -451,7 +459,10 @@
     <ClCompile Include="Scene\PhysicsSettingsTests.cpp" />
     <ClCompile Include="Scene\ProjectSettingsTests.cpp" />
     <ClCompile Include="Scene\ApplicationTests.cpp" />
+    <ClCompile Include="Scene\JsonUtilityTests.cpp" />
     <ClCompile Include="Scene\PlayerPrefsTests.cpp" />
+    <ClCompile Include="Scene\SaveFileAsyncTests.cpp" />
+    <ClCompile Include="Scene\SaveFileTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
     <ClCompile Include="Scene\InputTests.cpp" />
     <ClCompile Include="Scene\GamepadInputTests.cpp" />
@@ -512,6 +523,7 @@
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\AudioMixerControlTests.cpp" />
+    <ClCompile Include="Scene\AudioMixerEffectTests.cpp" />
     <ClCompile Include="Scene\AudioMixerTests.cpp" />
     <ClCompile Include="Scene\AudioSystemTests.cpp" />
     <ClCompile Include="Scene\AudioPauseTests.cpp" />
@@ -702,6 +714,7 @@
     <ClInclude Include="Common\TemporaryDirectory.h" />
     <ClInclude Include="Common\PersistentDataGuard.h" />
     <ClInclude Include="Common\PlayerPrefsGuard.h" />
+    <ClInclude Include="Common\SaveFileGuard.h" />
     <ClInclude Include="Common\HeldFile.h" />
     <ClInclude Include="Common\LoopbackServer.h" />
     <ClInclude Include="Common\ProtocolSamples.h" />
@@ -720,6 +733,7 @@
     <ClInclude Include="Common\Tolerances.h" />
     <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
     <ClInclude Include="Audio\AudioTestSupport.h" />
+    <ClInclude Include="Audio\MixerEffectTestSupport.h" />
     <ClInclude Include="Audio\AudioFileTestSupport.h" />
     <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />
     <ClInclude Include="RenderPipeline\ColorGradingTestUtilities.h" />

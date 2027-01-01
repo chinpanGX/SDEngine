@@ -228,8 +228,9 @@ namespace SDEngine::Scene
             return std::move(*match);
         }
 
-        // 残したエンティティの、消えたエンティティへの参照を空にする。
-        void ClearDeadRefsOfPersistent(Scene& scene)
+        // 残っているエンティティの、消えたエンティティへの参照を空にする。閉じたシーンを読み直すと、同じ GUID の
+        // エンティティが戻る。その前に呼んで、ほかのシーンの参照が新しい方を指さないようにする。
+        void ClearDeadRefs(Scene& scene)
         {
             struct RefField
             {
@@ -251,11 +252,8 @@ namespace SDEngine::Scene
                 }
             }
 
-            scene.ForEach<SceneMembership>([&](Entity entity) {
-                if (!IsPersistent(entity))
-                {
-                    return;
-                }
+            // 来たシーンの印の無いエンティティも見る。
+            scene.ForEach<EntityInfo>([&](Entity entity) {
                 for (const RefField& target : ref_fields)
                 {
                     const ComponentOps& ops = target.ops;
@@ -273,6 +271,38 @@ namespace SDEngine::Scene
                     }
                 }
             });
+        }
+
+        // Sun Source は GUID から作る fileID で持つので、付け直した GUID に合わせる。
+        void RemapSunSource(RenderSettings& settings, const std::vector<Asset::GuidRemap>& remaps)
+        {
+            const auto sun = std::ranges::find_if(remaps, [&settings](const Asset::GuidRemap& remap) {
+                return settings.sun_file_id != 0 && EntityFileId(remap.from) == settings.sun_file_id;
+            });
+            if (sun != remaps.end())
+            {
+                settings.sun_file_id = EntityFileId(sun->to);
+            }
+        }
+
+        // file が書いたエンティティのうち、scene にあるものを function へ渡す。
+        template <typename Function>
+        void ForEachFileEntity(Scene& scene, const Asset::SceneFileData& file, Function&& function)
+        {
+            for (const Asset::SceneDocumentData& document : file.documents)
+            {
+                if (!document.entity_guid.has_value())
+                {
+                    continue;
+                }
+                const std::optional<Guid> guid = Guid::Parse(*document.entity_guid);
+                // 親を消すと子孫も消えるので、1 つずつ探し直す。
+                if (std::optional<Entity> entity = guid.has_value() ? scene.FindEntity(*guid) : std::nullopt;
+                    entity.has_value())
+                {
+                    function(*entity);
+                }
+            }
         }
     }
 
@@ -307,23 +337,23 @@ namespace SDEngine::Scene
         };
     }
 
-    void SceneManager::LoadScene(std::string_view name_or_path)
+    void SceneManager::LoadScene(std::string_view name_or_path, LoadSceneMode mode)
     {
         if (auto match = FindListedScene(this->is_playing, this->sources.build_scenes, name_or_path))
         {
-            this->pending.push_back(Request{.path = std::move(match->path), .build_index = match->build_index});
+            this->AddLoadRequest(std::move(*match), mode, nullptr);
         }
     }
 
-    void SceneManager::LoadScene(int32_t build_index)
+    void SceneManager::LoadScene(int32_t build_index, LoadSceneMode mode)
     {
         if (auto match = FindListedScene(this->is_playing, this->sources.build_scenes, build_index))
         {
-            this->pending.push_back(Request{.path = std::move(match->path), .build_index = match->build_index});
+            this->AddLoadRequest(std::move(*match), mode, nullptr);
         }
     }
 
-    std::shared_ptr<SceneLoadOperation> SceneManager::LoadSceneAsync(std::string_view name_or_path)
+    std::shared_ptr<SceneLoadOperation> SceneManager::LoadSceneAsync(std::string_view name_or_path, LoadSceneMode mode)
     {
         auto match = FindListedScene(this->is_playing, this->sources.build_scenes, name_or_path);
         if (!match)
@@ -331,12 +361,11 @@ namespace SDEngine::Scene
             return nullptr;
         }
         auto operation = std::make_shared<SceneLoadOperation>();
-        this->pending.push_back(
-            Request{.path = std::move(match->path), .build_index = match->build_index, .operation = operation});
+        this->AddLoadRequest(std::move(*match), mode, operation);
         return operation;
     }
 
-    std::shared_ptr<SceneLoadOperation> SceneManager::LoadSceneAsync(int32_t build_index)
+    std::shared_ptr<SceneLoadOperation> SceneManager::LoadSceneAsync(int32_t build_index, LoadSceneMode mode)
     {
         auto match = FindListedScene(this->is_playing, this->sources.build_scenes, build_index);
         if (!match)
@@ -344,9 +373,192 @@ namespace SDEngine::Scene
             return nullptr;
         }
         auto operation = std::make_shared<SceneLoadOperation>();
-        this->pending.push_back(
-            Request{.path = std::move(match->path), .build_index = match->build_index, .operation = operation});
+        this->AddLoadRequest(std::move(*match), mode, operation);
         return operation;
+    }
+
+    void SceneManager::AddLoadRequest(Asset::BuildSceneMatch match, LoadSceneMode mode,
+                                      std::shared_ptr<SceneLoadOperation> operation)
+    {
+        // 頼まれたときに番号を決める。読み込み中のシーンも、一覧で見分けられるようにするため。
+        // 失敗した回も数える。印の値が、読み込みごとに違うようにするため。
+        const uint32_t load_index = ++this->load_count;
+        LoadedScene row;
+        row.info = MakeSceneInfo(match.path, match.build_index);
+        row.info.handle = load_index;
+        row.info.is_loaded = false;
+        // 呼び出しの引数が、一覧の行の文字列を指していることがある。行を足したあとは、match だけを読む。
+        this->scenes.push_back(std::move(row));
+        this->pending.push_back(Request{.path = std::move(match.path),
+                                        .build_index = match.build_index,
+                                        .load_index = load_index,
+                                        .mode = mode,
+                                        .operation = std::move(operation)});
+    }
+
+    std::shared_ptr<SceneLoadOperation> SceneManager::UnloadSceneAsync(Scene& scene, const SceneInfo& target)
+    {
+        // target は、一覧の行を指していることがある。
+        const uint32_t handle = target.handle;
+        if (!this->is_playing)
+        {
+            LogWarning(LOG_CATEGORY, std::format("再生していないので、シーンを閉じない: {}", target.name));
+            return nullptr;
+        }
+        const size_t index = this->FindSceneRow(handle);
+        if (index == this->scenes.size())
+        {
+            LogError(LOG_CATEGORY, std::format("もう閉じたシーンは、閉じられない: {}", target.name));
+            return nullptr;
+        }
+        // 読み込み中か、閉じる依頼をもう受けている。
+        if (!this->scenes[index].info.is_loaded)
+        {
+            return nullptr;
+        }
+        // 最後の 1 つかどうかは、ここで決める。読み込み中と、閉じている途中のシーンは数えない。
+        size_t next = this->scenes.size();
+        for (size_t other = 0; other < this->scenes.size() && next == this->scenes.size(); ++other)
+        {
+            if (other != index && this->scenes[other].info.is_loaded)
+            {
+                next = other;
+            }
+        }
+        if (next == this->scenes.size())
+        {
+            LogWarning(LOG_CATEGORY, std::format("最後の 1 つのシーンは、閉じられない: {}", target.name));
+            return nullptr;
+        }
+        // 閉じ終えるまで、行は一覧に残す。
+        this->scenes[index].info.is_loaded = false;
+        if (index == this->active_index)
+        {
+            // このあと同じフレームで作る物を、残るシーンに入れる。
+            this->ChangeActiveScene(scene, next);
+        }
+        auto operation = std::make_shared<SceneLoadOperation>();
+        Request request;
+        request.operation = operation;
+        request.unload_handle = handle;
+        this->pending.push_back(std::move(request));
+        return operation;
+    }
+
+    bool SceneManager::SetActiveScene(Scene& scene, const SceneInfo& target)
+    {
+        if (!this->is_playing)
+        {
+            LogWarning(LOG_CATEGORY, std::format("再生していないので、今のシーンを替えない: {}", target.name));
+            return false;
+        }
+        const size_t index = this->FindSceneRow(target.handle);
+        // 読み込み中と、閉じている途中のシーンは、is_loaded が偽。閉じる依頼は取り消さない。
+        if (index == this->scenes.size() || !this->scenes[index].info.is_loaded || index == this->active_index)
+        {
+            return false;
+        }
+        this->ChangeActiveScene(scene, index);
+        return true;
+    }
+
+    std::optional<uint32_t> SceneManager::FindLoadedScene(std::string_view path) const
+    {
+        const LoadedScene* found = nullptr;
+        for (const LoadedScene& row : this->scenes)
+        {
+            // 同じ数なら後の方。後の方が付け直さずに済んだなら、先の方の元の GUID のエンティティは、もう無い。
+            if (row.info.is_loaded && EqualsIgnoreCase(row.info.path, path) &&
+                (found == nullptr || row.remapped_count <= found->remapped_count))
+            {
+                found = &row;
+            }
+        }
+        return found == nullptr ? std::nullopt : std::optional<uint32_t>(found->info.handle);
+    }
+
+    const RenderSettings& SceneManager::GetRenderSettings(const Scene& scene, uint32_t handle) const
+    {
+        const size_t index = this->FindSceneRow(handle);
+        Check(index < this->scenes.size(), "環境の設定を読むシーンの行が、一覧に無い");
+        return index == this->active_index ? scene.GetRenderSettings() : this->scenes[index].settings;
+    }
+
+    void SceneManager::SetRenderSettings(Scene& scene, uint32_t handle, const RenderSettings& settings)
+    {
+        const size_t index = this->FindSceneRow(handle);
+        Check(index < this->scenes.size(), "環境の設定を書くシーンの行が、一覧に無い");
+        if (index == this->active_index)
+        {
+            scene.SetRenderSettings(settings);
+            return;
+        }
+        this->scenes[index].settings = settings;
+    }
+
+    void SceneManager::ChangeActiveScene(Scene& scene, size_t index)
+    {
+        // 印の無いものは、今のシーンの物として扱う。替える前に印を付けて、前のシーンの物のままにする。
+        scene.AssignUnmarked(this->scenes[this->active_index].info.handle);
+        this->scenes[this->active_index].settings = scene.GetRenderSettings();
+        this->active_index = index;
+        scene.SetRenderSettings(this->scenes[index].settings);
+    }
+
+    size_t SceneManager::FindSceneRow(uint32_t handle) const noexcept
+    {
+        size_t index = 0;
+        while (index < this->scenes.size() && this->scenes[index].info.handle != handle)
+        {
+            ++index;
+        }
+        return index;
+    }
+
+    void SceneManager::RemoveSceneRow(uint32_t handle)
+    {
+        const size_t index = this->FindSceneRow(handle);
+        if (index == this->scenes.size())
+        {
+            return;
+        }
+        this->scenes.erase(this->scenes.begin() + static_cast<std::ptrdiff_t>(index));
+        if (index < this->active_index)
+        {
+            --this->active_index;
+        }
+    }
+
+    uint32_t SceneManager::GetSceneCount() const noexcept
+    {
+        return static_cast<uint32_t>(this->scenes.size());
+    }
+
+    const SceneInfo* SceneManager::GetSceneAt(uint32_t index) const noexcept
+    {
+        return index < this->scenes.size() ? &this->scenes[index].info : nullptr;
+    }
+
+    void SceneManager::ResetScenes()
+    {
+        this->scenes.clear();
+        LoadedScene start;
+        start.info = this->start_scene;
+        this->scenes.push_back(std::move(start));
+        // 待っている読み込みは、列に残っている。その行も残す。
+        for (const Request& request : this->pending)
+        {
+            if (request.unload_handle.has_value())
+            {
+                continue;
+            }
+            LoadedScene row;
+            row.info = MakeSceneInfo(request.path, request.build_index);
+            row.info.handle = request.load_index;
+            row.info.is_loaded = false;
+            this->scenes.push_back(std::move(row));
+        }
+        this->active_index = 0;
     }
 
     void SceneManager::DontDestroyOnLoad(Entity entity)
@@ -371,7 +583,7 @@ namespace SDEngine::Scene
 
     const SceneInfo& SceneManager::GetActiveScene() const noexcept
     {
-        return this->active_scene;
+        return this->scenes[this->active_index].info;
     }
 
     std::span<const SceneEvent> SceneManager::GetSceneEvents() const noexcept
@@ -410,7 +622,7 @@ namespace SDEngine::Scene
             }
         }
         this->start_scene = MakeSceneInfo(std::move(path), build_index);
-        this->active_scene = this->start_scene;
+        this->ResetScenes();
     }
 
     void SceneManager::BeginFrame(Scene& scene, const FrameAdvance& advance)
@@ -421,7 +633,7 @@ namespace SDEngine::Scene
             this->CancelRequests();
             this->pending_persistent.clear();
             this->load_count = 0;
-            this->active_scene = this->start_scene;
+            this->ResetScenes();
             // 前の再生の中身を、次の再生で使わない。
             this->start_text.clear();
             this->needs_capture = true;
@@ -432,7 +644,7 @@ namespace SDEngine::Scene
             this->scene_id = scene.GetId();
             this->has_switched = false;
             this->pending_persistent.clear();
-            this->active_scene = this->start_scene;
+            this->ResetScenes();
         }
         // 待っている切り替えより前に付ける。同じフレームに切り替えも頼まれたエンティティを残すため。
         this->MarkPendingPersistent(scene);
@@ -456,6 +668,14 @@ namespace SDEngine::Scene
         while (!this->pending.empty())
         {
             Request& front = this->pending.front();
+            if (front.unload_handle.has_value())
+            {
+                // allowSceneActivation は見ない。閉じる依頼は、自分では待たない。
+                const Request request = this->TakeFrontRequest();
+                this->Unload(scene, *request.unload_handle);
+                request.operation->Complete();
+                continue;
+            }
             if (front.operation == nullptr)
             {
                 const Request request = this->TakeFrontRequest();
@@ -482,6 +702,7 @@ namespace SDEngine::Scene
                 }
                 else
                 {
+                    this->RemoveSceneRow(request.load_index);
                     request.operation->Fail(std::format("シーンを読めない: {}", request.path));
                 }
                 continue;
@@ -500,6 +721,7 @@ namespace SDEngine::Scene
                 if (std::optional<std::string> error = this->ReceiveDocument(front); error.has_value())
                 {
                     const Request request = this->TakeFrontRequest();
+                    this->RemoveSceneRow(request.load_index);
                     LogError(LOG_CATEGORY, *error);
                     request.operation->Fail(std::move(*error));
                     continue;
@@ -523,6 +745,7 @@ namespace SDEngine::Scene
             }
             else
             {
+                this->RemoveSceneRow(request.load_index);
                 request.operation->Fail(std::format("シーンを読めない: {}", request.path));
             }
         }
@@ -533,8 +756,6 @@ namespace SDEngine::Scene
         // 行う前に外す。例外が外へ出ても、同じ依頼をくり返さないため。
         Request request = std::move(this->pending.front());
         this->pending.erase(this->pending.begin());
-        // 失敗した回も数える。印の値が、読み込みごとに違うようにするため。
-        ++this->load_count;
         return request;
     }
 
@@ -746,14 +967,18 @@ namespace SDEngine::Scene
     void SceneManager::Switch(Scene& scene, const Request& request)
     {
         std::optional<Asset::SceneFileData> file = this->ReadScene(request.path);
-        if (file.has_value())
+        if (!file.has_value() || !this->Activate(scene, request, *file))
         {
-            static_cast<void>(this->Activate(scene, request, *file));
+            this->RemoveSceneRow(request.load_index);
         }
     }
 
     bool SceneManager::Activate(Scene& scene, const Request& request, Asset::SceneFileData& file)
     {
+        if (request.mode == LoadSceneMode::Additive)
+        {
+            return this->ActivateAdditive(scene, request, file);
+        }
         // 残すエンティティの GUID は変えずに、読む方を付け直す。これから消すエンティティとの重なりは数えない。
         const std::vector<Asset::GuidRemap> remaps = Asset::RemapSceneGuids(
             file,
@@ -761,11 +986,11 @@ namespace SDEngine::Scene
                 const std::optional<Entity> entity = scene.FindEntity(guid);
                 return entity.has_value() && IsPersistent(*entity);
             },
-            this->load_count);
+            request.load_index);
 
         this->DestroyRoots(scene);
         // 新しいシーンを作ったあとでは、同じ GUID の新しいエンティティと区別できない。
-        ClearDeadRefsOfPersistent(scene);
+        ClearDeadRefs(scene);
         // 同じ GUID のエンティティが戻る前に消す。残すと、物理が前の体を動かしたと見なし、速度を残すため。
         if (PhysicsScene* physics = scene.GetPhysicsScene(); physics != nullptr)
         {
@@ -778,37 +1003,114 @@ namespace SDEngine::Scene
             this->DestroyRoots(scene);
             return false;
         }
-        // Sun Source は GUID から作る fileID で持つので、付け直した GUID に合わせる。
         RenderSettings settings = scene.GetRenderSettings();
-        const auto sun = std::ranges::find_if(remaps, [&settings](const Asset::GuidRemap& remap) {
-            return settings.sun_file_id != 0 && EntityFileId(remap.from) == settings.sun_file_id;
+        RemapSunSource(settings, remaps);
+        scene.SetRenderSettings(settings);
+        ForEachFileEntity(scene, file, [&request](Entity entity) {
+            if (!entity.Has<SceneMembership>())
+            {
+                entity.Add<SceneMembership>(SceneMembership{.load_index = request.load_index});
+            }
         });
-        if (sun != remaps.end())
-        {
-            settings.sun_file_id = EntityFileId(sun->to);
-            scene.SetRenderSettings(settings);
-        }
-        for (const Asset::SceneDocumentData& document : file.documents)
-        {
-            if (!document.entity_guid.has_value())
-            {
-                continue;
-            }
-            const std::optional<Guid> guid = Guid::Parse(*document.entity_guid);
-            std::optional<Entity> entity = guid.has_value() ? scene.FindEntity(*guid) : std::nullopt;
-            if (entity.has_value() && !entity->Has<SceneMembership>())
-            {
-                entity->Add<SceneMembership>(SceneMembership{.load_index = this->load_count});
-            }
-        }
         // 最初のフレームの Initialization で、単位行列を読ませない。
         UpdateTransforms(scene);
 
-        this->events.push_back(SceneEvent{SceneEventType::Unloaded, this->active_scene});
-        this->active_scene = MakeSceneInfo(request.path, request.build_index);
-        this->events.push_back(SceneEvent{SceneEventType::Loaded, this->active_scene});
+        // 読んだシーンより前の行は、どれも閉じた。閉じている途中の行も消える。その依頼は、あとで終わりにするだけになる。
+        // 後ろの行は、まだ行っていない依頼の物なので残す。
+        const size_t loaded = this->FindSceneRow(request.load_index);
+        Check(loaded < this->scenes.size(), "読んだシーンの行が、一覧に無い");
+        for (size_t index = 0; index < loaded; ++index)
+        {
+            SceneInfo closed = std::move(this->scenes[index].info);
+            closed.is_loaded = false;
+            this->events.push_back(SceneEvent{SceneEventType::Unloaded, std::move(closed)});
+        }
+        this->scenes.erase(this->scenes.begin(), this->scenes.begin() + static_cast<std::ptrdiff_t>(loaded));
+        this->active_index = 0;
+        this->scenes.front().info.is_loaded = true;
+        this->scenes.front().remapped_count = static_cast<uint32_t>(remaps.size());
+        this->events.push_back(SceneEvent{SceneEventType::Loaded, this->scenes.front().info});
         ++this->switch_count;
         this->has_switched = true;
         return true;
+    }
+
+    bool SceneManager::ActivateAdditive(Scene& scene, const Request& request, Asset::SceneFileData& file)
+    {
+        // 今いるエンティティは、どれも残る。GUID が重なれば、読む方を付け直す。
+        const std::vector<Asset::GuidRemap> remaps = Asset::RemapSceneGuids(
+            file, [&scene](const Guid& guid) { return scene.FindEntity(guid).has_value(); }, request.load_index);
+
+        // Build は、読むシーンの設定を Scene に書く。今のシーンの設定は、控えておいて戻す。
+        const RenderSettings active_settings = scene.GetRenderSettings();
+        scene.SetRenderSettings(RenderSettings{});
+        if (!this->Build(scene, file, request.path))
+        {
+            // 重なりは先に無くしたので、ここで見つかるのは作りかけだけ。ほかのシーンの物は消えない。
+            ForEachFileEntity(scene, file, [&scene](Entity entity) { scene.DestroyEntity(entity); });
+            scene.SetRenderSettings(active_settings);
+            return false;
+        }
+        RenderSettings settings = scene.GetRenderSettings();
+        RemapSunSource(settings, remaps);
+        scene.SetRenderSettings(active_settings);
+        ForEachFileEntity(scene, file, [&request](Entity entity) {
+            if (!entity.Has<SceneMembership>())
+            {
+                entity.Add<SceneMembership>(SceneMembership{.load_index = request.load_index});
+            }
+        });
+        // 最初のフレームの Initialization で、単位行列を読ませない。
+        UpdateTransforms(scene);
+
+        const size_t index = this->FindSceneRow(request.load_index);
+        Check(index < this->scenes.size(), "読んだシーンの行が、一覧に無い");
+        LoadedScene& row = this->scenes[index];
+        row.settings = settings;
+        row.remapped_count = static_cast<uint32_t>(remaps.size());
+        row.info.is_loaded = true;
+        this->events.push_back(SceneEvent{SceneEventType::Loaded, row.info});
+        // 描画の履歴と、使わないモデルは捨てない。切り替えの回数は、重ねない切り替えだけを数える。
+        // GUID が重なって当てられない編集の命令は、断らずに捨てさせる。
+        this->has_switched = true;
+        return true;
+    }
+
+    void SceneManager::Unload(Scene& scene, uint32_t handle)
+    {
+        const size_t index = this->FindSceneRow(handle);
+        // 前の重ねない切り替えが先に閉じたか、全体送りで一覧が始めのシーンに戻った。
+        if (index == this->scenes.size() || this->scenes[index].info.is_loaded)
+        {
+            return;
+        }
+        // 消すと根の並びが変わるので、写してから消す。
+        const std::span<const Guid> current = scene.GetRootGuids();
+        this->roots.assign(current.begin(), current.end());
+        for (const Guid& guid : this->roots)
+        {
+            // 印は根と子孫で同じなので、根だけを見る。閉じるシーンの物には、頼まれたときまでに印が付いている。
+            // 印の無い根は今のシーンの物、切り替えで消さない印は、どの handle とも合わない。
+            if (const std::optional<Entity> entity = scene.FindEntity(guid);
+                entity.has_value() && entity->Has<SceneMembership>() &&
+                entity->Read<SceneMembership>().load_index == handle)
+            {
+                scene.DestroyEntity(*entity);
+            }
+        }
+        ClearDeadRefs(scene);
+        // 同じフレームに同じ GUID で読み直したとき、前の体の速度を残さない。
+        if (PhysicsScene* physics = scene.GetPhysicsScene(); physics != nullptr)
+        {
+            physics->RemoveDestroyedBodies(scene);
+        }
+        this->events.push_back(SceneEvent{SceneEventType::Unloaded, std::move(this->scenes[index].info)});
+        this->scenes.erase(this->scenes.begin() + static_cast<std::ptrdiff_t>(index));
+        // 今のシーンは、頼まれたときに替え終えている。
+        if (index < this->active_index)
+        {
+            --this->active_index;
+        }
+        this->has_switched = true;
     }
 }

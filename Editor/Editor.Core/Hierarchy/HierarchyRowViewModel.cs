@@ -60,6 +60,10 @@ public sealed partial class HierarchyRowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isAddedToPrefab;
 
+    /// <summary>シーンの行のうち、今のシーンか（画面は太字にする）。編集中のシーンの行は、いつも真。エンティティの行は偽。</summary>
+    [ObservableProperty]
+    private bool _isActiveScene;
+
     [ObservableProperty]
     private string _editingName = "";
 

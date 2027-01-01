@@ -60,6 +60,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly Func<string, EditorBuildSettingsDocument?>? _editorBuildSettingsOpener;
     private readonly Func<string, int, MToonMaterialInspectorViewModel?>? _mtoonOpener;
     private readonly PlayValueStore? _playValues;
+    private readonly PlayEntityStore? _playEntity;
+    // 選んだものが再生中だけのエンティティのとき、実行中の木と、選ぶたびに作る Undo の履歴。ほかは null。
+    private SceneDocument? _playOnlyScene;
+    private UndoStack? _playOnlyUndo;
     private readonly LayerNames? _layerNames;
     private EntityHeaderViewModel? _header;
     private readonly Func<Vector2>? _uiScreenSize;
@@ -78,6 +82,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     /// <param name="projectSettingsOpener">会社名と製品名の設定のパスから、その Inspector を作る。null か、null を返したときは、出さない。</param>
     /// <param name="layerNames">Layer の一覧。null のときは、組み込みの 5 つだけになる。</param>
     /// <param name="uiDrivenRects">並べる部品が決めた Rect Transform の値。null のときは、止めた欄に保存した値を出す。</param>
+    /// <param name="playEntity">再生中に選んだエンティティの値。null のときは、再生中だけあるエンティティの欄を出さない。</param>
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
@@ -90,8 +95,14 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         Func<string, PhysicsMaterialDocument?>? physicsMaterialOpener = null, LayerNames? layerNames = null,
         Func<string, EditorBuildSettingsDocument?>? editorBuildSettingsOpener = null,
         Func<string, AudioClipInspectorViewModel?>? audioClipOpener = null, UiDrivenRectStore? uiDrivenRects = null,
-        Func<string, ProjectSettingsInspectorViewModel?>? projectSettingsOpener = null)
+        Func<string, ProjectSettingsInspectorViewModel?>? projectSettingsOpener = null, PlayEntityStore? playEntity = null)
     {
+        _playEntity = playEntity;
+        if (_playEntity is not null)
+        {
+            // 値だけの変化では作り直さない。入力中の欄を壊さないため。
+            _playEntity.TargetChanged += Rebuild;
+        }
         _audioClipOpener = audioClipOpener;
         _uiDrivenRects = uiDrivenRects;
         _projectSettingsOpener = projectSettingsOpener;
@@ -236,7 +247,15 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     /// </summary>
     public AddComponentViewModel? CreateAddComponent()
     {
-        return _targetId is { } id ? new AddComponentViewModel(_scene, id, _undo, _schema) : null;
+        if (_targetId is not { } id)
+        {
+            return null;
+        }
+        if (_playOnlyScene is not null && _playOnlyUndo is not null)
+        {
+            return new AddComponentViewModel(_playOnlyScene, id, _playOnlyUndo, _schema);
+        }
+        return new AddComponentViewModel(_scene, id, _undo, _schema, _playEntity?.Target == id ? _playEntity.Document : null);
     }
 
     public void Dispose()
@@ -247,6 +266,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
         _selection.Changed -= OnSelectionChanged;
         _scene.Changed -= OnSceneChanged;
+        if (_playEntity is not null)
+        {
+            _playEntity.TargetChanged -= Rebuild;
+        }
         if (_layerNames is not null)
         {
             _layerNames.Changed -= OnLayerNamesChanged;
@@ -545,12 +568,23 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         var single = ids.Count == 1 && _scene.Find(ids[0]) is { } entity && entity.FindComponent(EntityInfoView.TypeName) is not null
             ? entity
             : null;
+        // 編集中のシーンに無くても、値が届いていれば、実行中の木から出す。書き込みは、実行中の木と使い捨ての履歴に行う。
+        _playOnlyScene = null;
+        _playOnlyUndo = null;
+        if (single is null && ids.Count == 1 && !_scene.Contains(ids[0]) && _playEntity is { } playEntity && playEntity.Target == ids[0]
+            && playEntity.Document.Find(ids[0]) is { } running && running.FindComponent(EntityInfoView.TypeName) is not null)
+        {
+            single = running;
+            _playOnlyScene = playEntity.Document;
+            _playOnlyUndo = new UndoStack();
+        }
 
         TargetId = single?.Id;
         IsMultiSelection = ids.Count >= 2;
         MultiSelectionMessage = ids.Count >= 2 ? $"{ids.Count} 個のオブジェクトを選択中。複数の同時編集には対応しない" : null;
-        Header = single is null ? null : new EntityHeaderViewModel(_scene, single.Id, _undo, _layerNames);
-        if (single?.PrefabLink is not { } link)
+        Header = single is null ? null : new EntityHeaderViewModel(
+            _playOnlyScene ?? _scene, single.Id, _playOnlyUndo ?? _undo, _layerNames, _playOnlyScene is null ? _playValues : null);
+        if (single?.PrefabLink is not { } link || _playOnlyScene is not null)
         {
             PrefabHeader = null;
         }
@@ -595,14 +629,33 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
     {
+        var id = entity.Id;
+        Func<string, IDisposable>? hold = _playEntity is { } playEntity ? typeName => playEntity.HoldValues(id, typeName) : null;
         var context = new ComponentEditContext(
-            _scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues, _prefabs,
-            _uiScreenSize, _layerNames, _uiDrivenRects);
+            _scene, id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues, _prefabs,
+            _uiScreenSize, _layerNames, _uiDrivenRects, hold);
+        // 値が届いているエンティティは、実行中にあるコンポーネントを出す。編集中のシーンに無い型は、実行中の木に書く。
+        var running = _playEntity is not null && _playEntity.Target == id ? _playEntity.Document.Find(id) : null;
+        if (running is null)
+        {
+            return
+            [
+                .. entity.Components
+                    .Where(component => component.TypeName != EntityInfoView.TypeName && _schema.FindComponent(component.TypeName) is not null)
+                    .Select(component => InspectorViewModelBuilder.Build(_schema, component, context)),
+            ];
+        }
+        // Volume Profile はアセットなので、使い捨ての履歴で書き換えさせない。Profiles を渡さなければ、型情報からの表示になる。
+        var playContext = new ComponentEditContext(
+            _playEntity!.Document, id, _playOnlyUndo ?? new UndoStack(), _browser, _schema, null, _assets, OpenAsset, OpenVrmMaterial,
+            null, null, _uiScreenSize, _layerNames, _uiDrivenRects, hold, IsPlayEntity: true);
         return
         [
-            .. entity.Components
+            .. running.Components
                 .Where(component => component.TypeName != EntityInfoView.TypeName && _schema.FindComponent(component.TypeName) is not null)
-                .Select(component => InspectorViewModelBuilder.Build(_schema, component, context)),
+                .Select(component => _playOnlyScene is null && entity.FindComponent(component.TypeName) is { } edited
+                    ? InspectorViewModelBuilder.Build(_schema, edited, context)
+                    : InspectorViewModelBuilder.Build(_schema, component, playContext)),
         ];
     }
 }

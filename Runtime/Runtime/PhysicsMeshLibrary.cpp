@@ -7,6 +7,7 @@
 #include "Asset/BuiltinAssets.h"
 #include "Core/Log.h"
 #include "Runtime/ModelFile.h"
+#include "Runtime/ModelLibrary.h"
 
 namespace SDEngine
 {
@@ -54,6 +55,11 @@ namespace SDEngine
         return {};
     }
 
+    void PhysicsMeshLibrary::SetModels(const ModelLibrary* models_) noexcept
+    {
+        this->render_models = models_;
+    }
+
     bool PhysicsMeshLibrary::Update()
     {
         this->changed_keys.clear();
@@ -63,6 +69,10 @@ namespace SDEngine
             for (const std::string& path : this->watcher->TakeChangedPaths())
             {
                 this->changed_keys.push_back(NormalizePathKey(path));
+                if (std::ranges::find(this->stale_keys, this->changed_keys.back()) == this->stale_keys.end())
+                {
+                    this->stale_keys.push_back(this->changed_keys.back());
+                }
             }
         }
         bool is_changed = false;
@@ -70,7 +80,7 @@ namespace SDEngine
         {
             if (!model.is_builtin)
             {
-                is_changed = this->Refresh(model, this->IsFileChanged(model)) || is_changed;
+                is_changed = this->Refresh(model, IsFileChanged(model, this->changed_keys)) || is_changed;
             }
             for (Request& request : model.requests)
             {
@@ -196,13 +206,18 @@ namespace SDEngine
         return count;
     }
 
-    bool PhysicsMeshLibrary::IsFileChanged(const Model& model) const
+    uint32_t PhysicsMeshLibrary::GetFileReadCount() const noexcept
+    {
+        return this->file_read_count;
+    }
+
+    bool PhysicsMeshLibrary::IsFileChanged(const Model& model, const std::vector<std::string>& keys)
     {
         if (model.path_key.empty())
         {
             return false;
         }
-        for (const std::string& key : this->changed_keys)
+        for (const std::string& key : keys)
         {
             // .meta は subAssets の並びを持つので、変わったら fileID の対応が変わる。
             if (key == model.path_key ||
@@ -260,6 +275,19 @@ namespace SDEngine
 
     bool PhysicsMeshLibrary::Load(Model& model)
     {
+        const bool can_use_models =
+            !model.has_read && this->render_models != nullptr && !IsFileChanged(model, this->stale_keys);
+        model.has_read = true;
+        if (const LoadedModel* known =
+                can_use_models ? this->render_models->FindLoadedByPath(model.registry_path) : nullptr)
+        {
+            model.is_warned = false;
+            model.is_loaded = true;
+            SetGeometries(model, known->data, known->mesh_file_ids);
+            model.requests.clear();
+            return true;
+        }
+        ++this->file_read_count;
         const auto loaded = LoadModelFile(this->project_root, model.registry_path);
         if (!loaded)
         {

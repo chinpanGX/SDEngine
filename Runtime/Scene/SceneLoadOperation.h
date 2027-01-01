@@ -10,6 +10,8 @@
 namespace SDEngine::Scene
 {
     // LoadSceneAsync が返す、裏で読むシーンの 1 件。メインスレッドだけで使う。
+    // UnloadSceneAsync も、閉じる 1 件として返す。閉じ終えたら IsDone が真になり、Wait で待てる。
+    // 閉じる依頼では、SetSceneActivationAllowed は効かない。
     class SceneLoadOperation
     {
       public:

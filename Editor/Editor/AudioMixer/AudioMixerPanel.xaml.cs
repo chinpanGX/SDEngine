@@ -176,7 +176,7 @@ public partial class AudioMixerPanel : UserControl
     {
         if (Row<AudioMixerExposedRow>(sender) is { } row)
         {
-            Model?.UnexposeVolume(row.Index);
+            Model?.Unexpose(row.Index);
         }
     }
 
@@ -232,7 +232,7 @@ public partial class AudioMixerPanel : UserControl
                 model.RenameSnapshot(row.FileId, text);
                 break;
             case AudioMixerExposedRow row when text != row.Name:
-                model.RenameExposedVolume(row.Index, text);
+                model.RenameExposed(row.Index, text);
                 break;
             case AudioMixerGroupViewModel group when Equals(box.Tag, "Volume"):
                 if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var volume))

@@ -86,26 +86,30 @@ public static class AudioMixerEdit
             Parent = parent,
             VolumeGuid = created.VolumeGuid,
             Created = created,
+            // 新しいグループのドキュメントは、音量を掛ける位置だけを持つ。
+            Effects = [new AudioMixerEffectData { FileId = created.AttenuationFileId, TypeName = AudioMixerEffectTypes.Attenuation }],
         };
         groups.Insert(GroupIndex(data, parent) + Subtree(groups, parent).Count, added);
         return data with { Groups = groups };
     }
 
-    /// <summary>子孫と、その音量の値と名前も消す。</summary>
+    /// <summary>子孫と、その音量の値と名前も消す。その中の加工の値と名前も消す。</summary>
     /// <exception cref="AudioMixerEditException">無いグループ、Master。</exception>
     public static AudioMixerData RemoveGroup(AudioMixerData data, long group)
     {
         RequireNotMaster(data, group);
         var removed = Subtree(data.Groups, group);
-        return data with
+        var effects = data.Groups.Where(item => removed.Contains(item.FileId)).SelectMany(item => item.Effects);
+        var cleaned = AudioMixerEffectEdit.WithoutEffectValues(data, effects);
+        return cleaned with
         {
             Groups = data.Groups.Where(item => !removed.Contains(item.FileId)).ToList(),
-            Snapshots = data.Snapshots
+            Snapshots = cleaned.Snapshots
                 .Select(snapshot => snapshot.Volumes.Keys.Any(removed.Contains)
                     ? snapshot with { Volumes = snapshot.Volumes.Where(pair => !removed.Contains(pair.Key)).ToDictionary() }
                     : snapshot)
                 .ToList(),
-            ExposedParameters = data.ExposedParameters
+            ExposedParameters = cleaned.ExposedParameters
                 .Where(parameter => parameter.Group is not { } owner || !removed.Contains(owner))
                 .ToList(),
         };
@@ -213,16 +217,16 @@ public static class AudioMixerEdit
     }
 
     /// <param name="index"><see cref="AudioMixerData.ExposedParameters"/> の添字。同じ名前が 2 つあっても、選んだほうだけを変える。</param>
-    /// <exception cref="AudioMixerEditException">範囲の外、音量でない項目、空の名前、ほかの項目と同じ名前。</exception>
+    /// <exception cref="AudioMixerEditException">範囲の外、音量でも加工の項目でもないもの、空の名前、ほかの項目と同じ名前。</exception>
     public static AudioMixerData RenameExposed(AudioMixerData data, int index, string newName)
     {
-        RequireExposedVolume(data, index);
+        RequireExposed(data, index);
         RequireName(newName);
         if (data.ExposedParameters[index].Name == newName)
         {
             return data;
         }
-        // 音量でない項目も、同じ一覧の中で名前で引かれる。
+        // 画面に出さない項目も、同じ一覧の中で名前で引かれる。
         if (data.ExposedParameters.Any(parameter => parameter.Name == newName))
         {
             throw new AudioMixerEditException($"同じ名前の項目がある: {newName}");
@@ -233,10 +237,10 @@ public static class AudioMixerEdit
     }
 
     /// <param name="index"><see cref="AudioMixerData.ExposedParameters"/> の添字。</param>
-    /// <exception cref="AudioMixerEditException">範囲の外、音量でない項目。</exception>
-    public static AudioMixerData UnexposeVolume(AudioMixerData data, int index)
+    /// <exception cref="AudioMixerEditException">範囲の外、音量でも加工の項目でもないもの。</exception>
+    public static AudioMixerData Unexpose(AudioMixerData data, int index)
     {
-        RequireExposedVolume(data, index);
+        RequireExposed(data, index);
         var parameters = data.ExposedParameters.ToList();
         parameters.RemoveAt(index);
         return data with { ExposedParameters = parameters };
@@ -273,11 +277,11 @@ public static class AudioMixerEdit
         }
     }
 
-    private static void RequireExposedVolume(AudioMixerData data, int index)
+    private static void RequireExposed(AudioMixerData data, int index)
     {
-        if (index < 0 || index >= data.ExposedParameters.Count || data.ExposedParameters[index].Group is null)
+        if (index < 0 || index >= data.ExposedParameters.Count || data.ExposedParameters[index] is { Group: null, EffectParameterGuid: null })
         {
-            throw new AudioMixerEditException($"名前を付けた音量が無い: {index}");
+            throw new AudioMixerEditException($"名前を付けた項目が無い: {index}");
         }
     }
 
@@ -289,13 +293,13 @@ public static class AudioMixerEdit
         return data with { Groups = groups };
     }
 
-    private static int GroupIndex(AudioMixerData data, long group)
+    internal static int GroupIndex(AudioMixerData data, long group)
     {
         var index = data.Groups.ToList().FindIndex(item => item.FileId == group);
         return index >= 0 ? index : throw new AudioMixerEditException($"グループが無い: {group}");
     }
 
-    private static int SnapshotIndex(AudioMixerData data, long snapshot)
+    internal static int SnapshotIndex(AudioMixerData data, long snapshot)
     {
         var index = data.Snapshots.ToList().FindIndex(item => item.FileId == snapshot);
         return index >= 0 ? index : throw new AudioMixerEditException($"Snapshot が無い: {snapshot}");

@@ -2,7 +2,10 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
 #include <memory>
+#include <optional>
+#include <span>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -95,6 +98,75 @@ namespace
             bones.push_back(matrix);
         }
         return bones;
+    }
+
+    // 描く並びの 1 項目。has_bones が偽なら、骨の無いメッシュ。
+    struct SkinnedItem
+    {
+        uint32_t entity_index = 0;
+        float angle = 0.0f;
+        bool has_bones = true;
+    };
+
+    RenderScene MakeSkinnedScene(std::initializer_list<SkinnedItem> items)
+    {
+        RenderScene scene;
+        for (const SkinnedItem& source : items)
+        {
+            RenderMeshItem item;
+            item.entity_index = source.entity_index;
+            if (source.has_bones)
+            {
+                const std::vector<Matrix4x4> bones = MakeBones(source.angle);
+                item.bone_first = static_cast<uint32_t>(scene.bone_matrices.size());
+                item.bone_count = BONE_COUNT;
+                scene.bone_matrices.insert(scene.bone_matrices.end(), bones.begin(), bones.end());
+            }
+            scene.meshes.push_back(item);
+        }
+        return scene;
+    }
+
+    // MakeSkinnedModel のモデル 1 つを載せて、body(pass, frame) を呼ぶ。frame(items) は、1 フレーム分の Prepare
+    // を行い、変形の数を返す。
+    template <typename Body> void RunSkinningFrames(Body&& body)
+    {
+        SDEngine::Tests::GpuTestContext gpu({});
+        Rhi::Device& device = gpu.GetDevice();
+        auto frames = Rhi::FrameResources::Create(device);
+        REQUIRE(frames.has_value());
+        TextureUploader textures(device, gpu.GetHeap(), **frames);
+        ModelUploader uploader(device, gpu.GetHeap(), **frames, textures);
+        auto pass = SkinningPass::Create(device, gpu.GetHeap(), **frames, gpu.GetRootSignature());
+        REQUIRE(pass.has_value());
+
+        std::optional<GpuModel> model;
+        const auto frame = [&](std::initializer_list<SkinnedItem> items) -> uint32_t {
+            const RenderScene scene = MakeSkinnedScene(items);
+            REQUIRE((*frames)->BeginFrame().has_value());
+            if (!model.has_value())
+            {
+                auto uploaded = uploader.Upload(MakeSkinnedModel());
+                REQUIRE(uploaded.has_value());
+                model = std::move(*uploaded);
+            }
+            (*pass)->Prepare(scene, std::span<const GpuModel>(&*model, 1));
+            const uint32_t count = (*pass)->GetDispatchCount();
+            REQUIRE((*frames)->EndFrame().has_value());
+            return count;
+        };
+        body(**pass, frame);
+        REQUIRE((*frames)->WaitIdle().has_value());
+        if (model.has_value())
+        {
+            uploader.Release(std::move(*model));
+        }
+    }
+
+    [[nodiscard]] bool HasDeformed(const SkinningPass& pass, uint32_t item_index)
+    {
+        Rhi::DescriptorIndex srv = 0;
+        return pass.FindDeformed(item_index, 0, srv);
     }
 }
 
@@ -275,4 +347,61 @@ TEST_CASE("SkinningPass::Prepare does not allocate in the steady state")
     CHECK(allocations == 0);
     REQUIRE((*frames)->WaitIdle().has_value());
     uploader.Release(std::move(*model));
+}
+
+TEST_CASE("skinning: the history follows the entity when the order changes")
+{
+    RunSkinningFrames([](SkinningPass& pass, const auto& frame) {
+        CHECK(frame({{1, 0.7f}, {2, 0.9f}}) == 2);
+        Rhi::Buffer* const first = pass.GetDeformedBuffer(0, 0);
+        Rhi::Buffer* const second = pass.GetDeformedBuffer(1, 0);
+        REQUIRE(first != nullptr);
+        REQUIRE(second != nullptr);
+
+        // 前に 1 つ増えて、並びが入れ替わる。変形し直すのは、新しい 3 と、骨が変わった 2 だけ。
+        CHECK(frame({{3, 1.1f}, {2, 1.3f}, {1, 0.7f}}) == 2);
+        CHECK(pass.GetDeformedBuffer(2, 0) == first);
+        CHECK(pass.GetPreviousDeformedBuffer(1, 0) == second);
+        Rhi::Buffer* const moved = pass.GetDeformedBuffer(1, 0);
+        REQUIRE(moved != nullptr);
+        CHECK(moved != second);
+        REQUIRE(pass.GetDeformedBuffer(0, 0) != nullptr);
+        CHECK(pass.GetPreviousDeformedBuffer(0, 0) == pass.GetDeformedBuffer(0, 0));
+
+        // 2 だけが残る。縮める前に、2 の結果を 0 番へ移す。
+        CHECK(frame({{2, 1.3f}}) == 0);
+        CHECK(pass.GetDeformedBuffer(0, 0) == moved);
+    });
+}
+
+TEST_CASE("skinning: a remade entity does not use the old history")
+{
+    RunSkinningFrames([](SkinningPass& pass, const auto& frame) {
+        CHECK(frame({{1, 0.7f}, {2, 0.9f}}) == 2);
+        Rhi::Buffer* const second = pass.GetDeformedBuffer(1, 0);
+        REQUIRE(second != nullptr);
+
+        // 0 番が、同じモデルの別のエンティティに替わる。
+        CHECK(frame({{4, 1.1f}, {2, 0.9f}}) == 1);
+        REQUIRE(pass.GetDeformedBuffer(0, 0) != nullptr);
+        CHECK(pass.GetPreviousDeformedBuffer(0, 0) == pass.GetDeformedBuffer(0, 0));
+        CHECK(pass.GetDeformedBuffer(1, 0) == second);
+    });
+}
+
+TEST_CASE("skinning: a static item does not get a removed character's vertices")
+{
+    RunSkinningFrames([](SkinningPass& pass, const auto& frame) {
+        CHECK(frame({{1, 0.7f}}) == 1);
+        Rhi::Buffer* const first = pass.GetDeformedBuffer(0, 0);
+        REQUIRE(first != nullptr);
+
+        CHECK(frame({{5, 0.0f, false}, {1, 0.7f}}) == 0);
+        CHECK_FALSE(HasDeformed(pass, 0));
+        CHECK(pass.GetDeformedBuffer(1, 0) == first);
+
+        CHECK(frame({{5, 0.0f, false}, {6, 0.0f, false}}) == 0);
+        CHECK_FALSE(HasDeformed(pass, 0));
+        CHECK_FALSE(HasDeformed(pass, 1));
+    });
 }

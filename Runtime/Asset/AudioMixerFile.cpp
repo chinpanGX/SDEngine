@@ -21,6 +21,8 @@ namespace SDEngine::Asset
     {
         constexpr int32_t CONTROLLER_CLASS_ID = 241;
         constexpr int32_t GROUP_CLASS_ID = 243;
+        constexpr int32_t EFFECT_CLASS_ID = 244;
+        constexpr std::string_view ATTENUATION_NAME = "Attenuation";
         constexpr int32_t SNAPSHOT_CLASS_ID = 245;
 
         struct ParsedDocument
@@ -182,6 +184,7 @@ namespace SDEngine::Asset
                         .is_bypassed = this->ReadBool(body, "m_BypassEffects"),
                     });
                     this->volume_guids.push_back(this->ReadString(body, "m_Volume"));
+                    this->ReadEffects(document, index);
 
                     const std::vector<int64_t> children = this->ReadReferenceList(document, "m_Children");
                     for (auto child = children.rbegin(); child != children.rend(); ++child)
@@ -197,6 +200,94 @@ namespace SDEngine::Asset
                         }
                     }
                 }
+            }
+
+            // グループの m_Effects を、並びの順に読む。
+            void ReadEffects(const ParsedDocument& group, int32_t group_index)
+            {
+                const std::string& group_name = this->file.desc.groups[group_index].name;
+                // Attenuation が無いグループでは、音量を並びの初めに掛ける。
+                const std::vector<int64_t> ids = this->ReadReferenceList(group, "m_Effects");
+                bool is_after_volume = std::ranges::none_of(ids, [this](int64_t id) {
+                    const ParsedDocument* effect = this->Find(id, EFFECT_CLASS_ID);
+                    return effect != nullptr && GetText(effect->GetBody(), "m_EffectName") == ATTENUATION_NAME;
+                });
+                for (const int64_t id : ids)
+                {
+                    const ParsedDocument* document = this->Find(id, EFFECT_CLASS_ID);
+                    if (document == nullptr || !this->read_effects.insert(id).second)
+                    {
+                        this->Warn(std::format("グループ {} の加工（fileID {}）が無いか、前に読んである。並びから外す",
+                                               group_name, id));
+                        continue;
+                    }
+                    const c4::yml::ConstNodeRef body = document->GetBody();
+                    this->line = document->line;
+                    const std::string name = this->ReadString(body, "m_EffectName");
+                    const bool is_bypassed = this->ReadBool(body, "m_Bypass");
+                    const std::vector<c4::yml::ConstNodeRef> parameters = this->ReadMaps(body, "m_Parameters");
+                    if (name == ATTENUATION_NAME)
+                    {
+                        is_after_volume = true;
+                        continue;
+                    }
+                    const AudioMixerEffectTypeInfo* const info = FindAudioMixerEffectType(name);
+                    if (info == nullptr)
+                    {
+                        this->Warn(
+                            std::format("グループ {} の加工 {} は、知らない種類なので掛けない", group_name, name));
+                        continue;
+                    }
+                    std::vector<std::string> guids(info->parameters.size());
+                    for (const c4::yml::ConstNodeRef parameter : parameters)
+                    {
+                        const std::string parameter_name = this->ReadString(parameter, "m_ParameterName");
+                        const auto found =
+                            std::ranges::find(info->parameters, parameter_name, &AudioMixerParameterInfo::name);
+                        // 知らない項目は使わない。同じ名前が 2 つあれば、初めのものを使う。
+                        if (found != info->parameters.end() && guids[found - info->parameters.begin()].empty())
+                        {
+                            guids[found - info->parameters.begin()] = this->ReadString(parameter, "m_GUID");
+                        }
+                    }
+                    this->file.desc.effects.push_back({
+                        .file_id = id,
+                        .group = group_index,
+                        .type = info->type,
+                        .is_bypassed = is_bypassed,
+                        .applies_after_volume = is_after_volume,
+                    });
+                    this->effect_guids.push_back(std::move(guids));
+                }
+                this->line = group.line;
+            }
+
+            // 加工の値を読む。鍵は、項目の m_GUID。鍵が無ければ既定値。values は、辞書か、無効な値。
+            bool ReadEffectValues(c4::yml::ConstNodeRef values, AudioMixerSnapshotDesc& snapshot)
+            {
+                for (size_t effect = 0; effect < this->file.desc.effects.size(); ++effect)
+                {
+                    const AudioMixerEffectTypeInfo& info =
+                        GetAudioMixerEffectTypeInfo(this->file.desc.effects[effect].type);
+                    std::vector<float>& effect_values = snapshot.effect_values.emplace_back();
+                    for (size_t parameter = 0; parameter < info.parameters.size(); ++parameter)
+                    {
+                        const std::string& guid = this->effect_guids[effect][parameter];
+                        float value = info.parameters[parameter].default_value;
+                        if (values.readable() && !guid.empty() && values.has_child(ToSubstr(guid)))
+                        {
+                            const auto read = ReadFloat(values, guid, value);
+                            if (!read)
+                            {
+                                return this->Fail(this->line,
+                                                  std::format("m_FloatValues の {} が有限の数でない", guid));
+                            }
+                            value = *read;
+                        }
+                        effect_values.push_back(value);
+                    }
+                }
+                return true;
             }
 
             void ReadSnapshot(const ParsedDocument& document)
@@ -232,11 +323,19 @@ namespace SDEngine::Asset
                         }
                         snapshot.volumes[index] = std::clamp(*volume, MIN_MIXER_VOLUME, MAX_MIXER_VOLUME);
                     }
+                    if (!this->ReadEffectValues(values, snapshot))
+                    {
+                        return;
+                    }
                 }
                 else if (!GetText(body, "m_FloatValues").empty())
                 {
                     this->Fail(this->line, "m_FloatValues が辞書でない");
                     return;
+                }
+                else
+                {
+                    (void)this->ReadEffectValues(c4::yml::ConstNodeRef{}, snapshot);
                 }
                 this->file.desc.snapshots.push_back(std::move(snapshot));
             }
@@ -245,10 +344,19 @@ namespace SDEngine::Asset
             {
                 std::string name = this->ReadString(element, "name");
                 const std::string guid = this->ReadString(element, "guid");
-                const auto volume = std::ranges::find(this->volume_guids, guid);
-                // ピッチや加工の値は使わない。
-                if (guid.empty() || volume == this->volume_guids.end())
+                if (guid.empty())
                 {
+                    return;
+                }
+                AudioMixerExposedParameterDesc exposed;
+                const auto volume = std::ranges::find(this->volume_guids, guid);
+                if (volume != this->volume_guids.end())
+                {
+                    exposed.group = static_cast<int32_t>(volume - this->volume_guids.begin());
+                }
+                else if (!this->FindEffectParameter(guid, exposed))
+                {
+                    // ピッチと、知らない加工の値は使わない。
                     return;
                 }
                 if (std::ranges::contains(this->file.desc.exposed_parameters, name,
@@ -257,10 +365,23 @@ namespace SDEngine::Asset
                     this->Warn(std::format("同じ名前の m_ExposedParameters がある: {}。初めのものを使う", name));
                     return;
                 }
-                this->file.desc.exposed_parameters.push_back({
-                    .name = std::move(name),
-                    .group = static_cast<int32_t>(volume - this->volume_guids.begin()),
-                });
+                exposed.name = std::move(name);
+                this->file.desc.exposed_parameters.push_back(std::move(exposed));
+            }
+
+            bool FindEffectParameter(const std::string& guid, AudioMixerExposedParameterDesc& exposed) const
+            {
+                for (size_t effect = 0; effect < this->effect_guids.size(); ++effect)
+                {
+                    const auto found = std::ranges::find(this->effect_guids[effect], guid);
+                    if (found != this->effect_guids[effect].end())
+                    {
+                        exposed.effect = static_cast<int32_t>(effect);
+                        exposed.parameter = static_cast<uint32_t>(found - this->effect_guids[effect].begin());
+                        return true;
+                    }
+                }
+                return false;
             }
 
             const ParsedDocument* Find(int64_t file_id, int32_t class_id) const
@@ -381,6 +502,9 @@ namespace SDEngine::Asset
             const ParsedDocument* controller = nullptr;
             // groups と同じ並びの、m_Volume の GUID。Snapshot と名前を付けた音量が、この鍵でグループを指す。
             std::vector<std::string> volume_guids;
+            // effects と同じ並びの、項目ごとの m_GUID。ファイルに無い項目は空。
+            std::vector<std::vector<std::string>> effect_guids;
+            std::unordered_set<int64_t> read_effects;
             // 読んでいるドキュメントの区切りの行。
             uint32_t line = 0;
             AudioMixerFile file;

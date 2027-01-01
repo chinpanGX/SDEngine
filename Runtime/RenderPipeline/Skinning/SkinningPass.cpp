@@ -180,6 +180,46 @@ namespace SDEngine::RenderPipeline
         deformed.history.reset();
     }
 
+    void SkinningPass::MatchInstances(const RenderScene& scene)
+    {
+        const size_t item_count = scene.meshes.size();
+        for (size_t index = 0; index < item_count; ++index)
+        {
+            const RenderMeshItem& item = scene.meshes[index];
+            // ずれていないフレームは、比べるだけで探さない。
+            if (item.bone_count == 0 || item.entity_index == 0 ||
+                this->instances[index].entity_index == item.entity_index)
+            {
+                continue;
+            }
+            // もう自分の項目と合っている結果は、動かさない。
+            for (size_t other = 0; other < this->instances.size(); ++other)
+            {
+                const bool is_in_place = other < item_count && scene.meshes[other].bone_count != 0 &&
+                                         scene.meshes[other].entity_index == item.entity_index;
+                if (other != index && !is_in_place && this->instances[other].entity_index == item.entity_index)
+                {
+                    std::swap(this->instances[index], this->instances[other]);
+                    break;
+                }
+            }
+        }
+        // 骨の無いメッシュが、消えたキャラクターの頂点で描かれないようにする。
+        for (size_t index = 0; index < item_count; ++index)
+        {
+            Instance& instance = this->instances[index];
+            if (scene.meshes[index].bone_count != 0 || instance.primitives.empty())
+            {
+                continue;
+            }
+            for (Deformed& old : instance.primitives)
+            {
+                this->Retire(old);
+            }
+            instance = Instance{};
+        }
+    }
+
     void SkinningPass::Prepare(const RenderScene& scene, std::span<const GpuModel> models)
     {
         const bool first_call_of_frame = this->dispatch_frame != this->frames->GetFrameFenceValue();
@@ -187,6 +227,12 @@ namespace SDEngine::RenderPipeline
         {
             this->dispatches.clear();
             this->dispatch_frame = this->frames->GetFrameFenceValue();
+            if (this->instances.size() < scene.meshes.size())
+            {
+                this->instances.resize(scene.meshes.size());
+            }
+            // 縮める前に並べ替える。後ろへずれた番号に残った結果を、捨てる前に拾うため。
+            this->MatchInstances(scene);
             // 項目が減って余ったインスタンスの変形後のバッファは、完了待ちの解放に回す。
             // フレームの最初の Prepare だけで縮める（dispatches は添字で持つので、同じフレームの後の View
             // では縮めない）。
@@ -231,8 +277,9 @@ namespace SDEngine::RenderPipeline
             }
             Check(item.bone_first + item.bone_count <= scene.bone_matrices.size(), "骨の行列の範囲が表の外");
             const GpuMesh& mesh = models[item.model].meshes[item.mesh];
+            // エンティティが違えば、同じモデルでも別のキャラクター。前の頂点を使わずに作り直す。
             if (instance.model != item.model || instance.mesh != item.mesh ||
-                instance.primitives.size() != mesh.primitives.size() ||
+                instance.entity_index != item.entity_index || instance.primitives.size() != mesh.primitives.size() ||
                 !std::ranges::equal(instance.primitives, mesh.primitives, {}, &Deformed::upload_id,
                                     &GpuPrimitive::upload_id))
             {
@@ -248,6 +295,7 @@ namespace SDEngine::RenderPipeline
                 }
                 instance.model = item.model;
                 instance.mesh = item.mesh;
+                instance.entity_index = item.entity_index;
                 instance.has_last = false;
             }
             const std::span<const Matrix4x4> bones(scene.bone_matrices.data() + item.bone_first, item.bone_count);

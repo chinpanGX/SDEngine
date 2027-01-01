@@ -55,7 +55,11 @@ public sealed class VectorFieldViewModel : FieldRowViewModel
         {
             clamped[index] = float.IsFinite(value[index]) ? Clamp(value[index]) : Value[index];
         }
-        if (!clamped.SequenceEqual(Value))
+        if (Field.Owner.WritesComponents(Field, ComponentCount))
+        {
+            Field.Owner.CommitFieldComponents(Field, Value, clamped);
+        }
+        else if (!clamped.SequenceEqual(Value))
         {
             CommitValue(JsonValues.ToArray(clamped));
         }
@@ -67,6 +71,17 @@ public sealed class VectorFieldViewModel : FieldRowViewModel
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, ComponentCount);
         var next = Value.ToArray();
+        if (Field.Owner.WritesComponents(Field, ComponentCount))
+        {
+            // 変えた成分だけを丸める。ほかの成分は、範囲の外の再生中の値でも書かない。
+            if (float.IsFinite(value))
+            {
+                var shown = next.ToArray();
+                next[index] = Clamp(value);
+                Field.Owner.CommitFieldComponents(Field, shown, next);
+            }
+            return;
+        }
         next[index] = value;
         Commit(next);
     }

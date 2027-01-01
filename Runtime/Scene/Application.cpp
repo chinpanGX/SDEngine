@@ -107,21 +107,6 @@ namespace SDEngine::Scene
             return name.empty() || name == "." || name == "/" || name == " ";
         }
 
-        bool IsReservedName(std::string_view name)
-        {
-            constexpr std::array<std::string_view, 4> DEVICES = {"CON", "PRN", "AUX", "NUL"};
-            std::string upper(name);
-            std::ranges::transform(upper, upper.begin(), [](char character) {
-                return character >= 'a' && character <= 'z' ? static_cast<char>(character - 'a' + 'A') : character;
-            });
-            if (std::ranges::contains(DEVICES, upper))
-            {
-                return true;
-            }
-            return upper.size() == 4 && (upper.starts_with("COM") || upper.starts_with("LPT")) && upper[3] >= '1' &&
-                   upper[3] <= '9';
-        }
-
         std::optional<std::string> MakeFolderName(std::string_view name)
         {
             const bool has_control_character =
@@ -139,6 +124,21 @@ namespace SDEngine::Scene
             }
             return folder;
         }
+    }
+
+    bool IsReservedName(std::string_view name)
+    {
+        constexpr std::array<std::string_view, 4> DEVICES = {"CON", "PRN", "AUX", "NUL"};
+        std::string upper(name);
+        std::ranges::transform(upper, upper.begin(), [](char character) {
+            return character >= 'a' && character <= 'z' ? static_cast<char>(character - 'a' + 'A') : character;
+        });
+        if (std::ranges::contains(DEVICES, upper))
+        {
+            return true;
+        }
+        return upper.size() == 4 && (upper.starts_with("COM") || upper.starts_with("LPT")) && upper[3] >= '1' &&
+               upper[3] <= '9';
     }
 
     std::filesystem::path Application::GetPersistentDataPath()

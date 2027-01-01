@@ -48,6 +48,8 @@ namespace
     using SDEngine::Scene::SceneMembership;
     using SDEngine::Scene::SystemContext;
     using SDEngine::Tests::MakeSceneYaml;
+    using SDEngine::Tests::READY;
+    using SDEngine::Tests::RunFramesUntil;
     using SDEngine::Tests::SCENE_A_COUNT;
     using SDEngine::Tests::SCENE_A_ENTITIES;
     using SDEngine::Tests::SCENE_B_COUNT;
@@ -56,6 +58,8 @@ namespace
     using SDEngine::Tests::SceneSwitchFixture;
     using SDEngine::Tests::SwitchEntity;
     using SDEngine::Tests::TestGuid;
+    using SDEngine::Tests::WAIT_LIMIT;
+    using SDEngine::Tests::WaitUntil;
 
     using Operation = std::shared_ptr<SceneLoadOperation>;
 
@@ -63,8 +67,6 @@ namespace
     constexpr size_t FIXED_UPDATE = static_cast<size_t>(FrameTiming::FixedUpdate);
     constexpr size_t SIMULATION = static_cast<size_t>(FrameTiming::Simulation);
     constexpr size_t NO_STAGE = SDEngine::FRAME_TIMING_COUNT;
-    constexpr float READY = 0.9f;
-    constexpr std::chrono::seconds WAIT_LIMIT(20);
 
     constexpr std::string_view BOX_GUID = "aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbb";
     constexpr std::string_view BOX_PREFAB_YAML = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n"
@@ -143,20 +145,6 @@ namespace
         return gate;
     }
 
-    template <typename Predicate> [[nodiscard]] bool WaitUntil(Predicate&& is_done)
-    {
-        const auto limit = std::chrono::steady_clock::now() + WAIT_LIMIT;
-        while (!is_done())
-        {
-            if (std::chrono::steady_clock::now() > limit)
-            {
-                return false;
-            }
-            std::this_thread::yield();
-        }
-        return true;
-    }
-
     // ワーカーを進め、読む元の関数を抜けるまで待つ。フィクスチャを壊す前に呼ぶ。
     void ReleaseGate(WorkerGate& gate)
     {
@@ -165,19 +153,6 @@ namespace
             gate.release.count_down();
         }
         REQUIRE(WaitUntil([&gate]() { return gate.entered.load() == gate.exited.load(); }));
-    }
-
-    // is_done が真になるまで、フレームを回す。ワーカーの終わりは、時間でなく結果で待つ。
-    template <typename Predicate> [[nodiscard]] bool RunFramesUntil(SceneSwitchFixture& fixture, Predicate&& is_done)
-    {
-        return WaitUntil([&]() {
-            if (is_done())
-            {
-                return true;
-            }
-            fixture.RunFrame();
-            return false;
-        });
     }
 
     SceneSwitchFixture::Callback Once(SceneSwitchFixture::Callback callback)

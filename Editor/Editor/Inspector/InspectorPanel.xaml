@@ -84,7 +84,7 @@
             <CheckBox Grid.Row="0" Grid.Column="0" IsChecked="{Binding IsActive}" VerticalAlignment="Center" Margin="0,0,6,0"
                       ToolTip="Active" AutomationProperties.AutomationId="Inspector_Active" />
             <TextBox x:Name="NameBox" Grid.Row="0" Grid.Column="1" Style="{DynamicResource ThemedTextBox}"
-                     Text="{Binding Name, UpdateSourceTrigger=LostFocus}" PreviewKeyDown="OnNameKeyDown"
+                     local:TextTyping.IsEnabled="True" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" PreviewKeyDown="OnNameKeyDown"
                      AutomationProperties.AutomationId="Inspector_Name" />
             <CheckBox Grid.Row="0" Grid.Column="2" IsChecked="{Binding IsStatic}" Content="Static" VerticalAlignment="Center"
                       Margin="8,0,0,0" Foreground="{DynamicResource TextColorBrush}" AutomationProperties.AutomationId="Inspector_Static" />
