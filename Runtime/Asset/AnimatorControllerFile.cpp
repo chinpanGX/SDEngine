@@ -4,9 +4,11 @@
 #include <algorithm>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <sstream>
 #include <unordered_map>
+#include <unordered_set>
 
 #include <ryml_std.hpp>
 
@@ -23,6 +25,10 @@ namespace SDEngine::Asset
         constexpr int32_t STATE_CLASS_ID = 1102;
         constexpr int32_t STATE_MACHINE_CLASS_ID = 1107;
         constexpr int32_t ENTRY_TRANSITION_CLASS_ID = 1109;
+        // BlendTreeType に無い種類。
+        constexpr int32_t DIRECT_BLEND_TYPE = 4;
+        // 0 のままだと、1 周の長さが無限になる。Unity と同じ値。
+        constexpr float MIN_CHILD_SPEED = 0.01f;
 
         struct ParsedDocument
         {
@@ -41,6 +47,25 @@ namespace SDEngine::Asset
         {
             std::string parameter;
             AnimatorConditionDesc desc;
+        };
+
+        // m_Motion の値。どちらも空なら、Motion が無い。
+        struct RawMotion
+        {
+            AssetRef clip;
+            // 同じファイルの中の番号。
+            int64_t local_id = 0;
+        };
+
+        // これから読む木と、その添字を入れる先の子。
+        struct PendingBlendTree
+        {
+            int64_t id = 0;
+            // 外の木と、捨てる木では -1。
+            int32_t parent = -1;
+            size_t child = 0;
+            // 使えない木の下にある。
+            bool is_discarded = false;
         };
 
         // 種類に合う比べ方か。
@@ -196,9 +221,8 @@ namespace SDEngine::Asset
                 {
                     this->Warn("Sub-State Machine は使わない");
                 }
-                this->file.desc.any_state_transitions =
-                    this->ReadTransitions(document, "m_AnyStateTransitions", "Any State",
-                                          this->file.desc.ids.any_state_transitions);
+                this->file.desc.any_state_transitions = this->ReadTransitions(
+                    document, "m_AnyStateTransitions", "Any State", this->file.desc.ids.any_state_transitions);
                 this->ReadEntryTransitions(document);
                 for (const ParsedDocument* state : states)
                 {
@@ -227,7 +251,7 @@ namespace SDEngine::Asset
                 this->line = document.line;
                 AnimatorStateDesc state;
                 state.name = this->ReadString(body, "m_Name");
-                state.motion = this->ReadMotion(body, state.name);
+                this->ReadMotion(body, state);
                 state.speed = this->ReadNumber(body, "m_Speed", state.speed);
                 state.loop = this->ReadBool(body, "m_Loop", state.loop);
                 const std::string speed_parameter = this->ReadString(body, "m_SpeedParameter");
@@ -244,45 +268,194 @@ namespace SDEngine::Asset
                                                speed_parameter));
                     }
                 }
-                state.transitions =
-                    this->ReadTransitions(document, "m_Transitions", std::format("状態 {}", state.name),
-                                          this->file.desc.ids.state_transitions.emplace_back());
+                state.transitions = this->ReadTransitions(document, "m_Transitions", std::format("状態 {}", state.name),
+                                                          this->file.desc.ids.state_transitions.emplace_back());
                 return state;
             }
 
-            AssetRef ReadMotion(c4::yml::ConstNodeRef state, const std::string& state_name)
+            void ReadMotion(c4::yml::ConstNodeRef body, AnimatorStateDesc& state)
             {
-                const int64_t file_id = this->ReadReference(state, "m_Motion");
-                if (!IsContainer(state, "m_Motion"))
+                const RawMotion motion = this->ReadMotionReference(body);
+                state.motion = motion.clip;
+                if (this->Find(motion.local_id, BLEND_TREE_CLASS_ID) != nullptr)
+                {
+                    state.blend_tree = this->ReadBlendTrees(motion.local_id, state.name);
+                }
+                else if (motion.local_id != 0)
+                {
+                    this->Warn(
+                        std::format("状態 {}: m_Motion: fileID {} の Motion が無い", state.name, motion.local_id));
+                }
+            }
+
+            RawMotion ReadMotionReference(c4::yml::ConstNodeRef map)
+            {
+                const int64_t file_id = this->ReadReference(map, "m_Motion");
+                if (!IsContainer(map, "m_Motion"))
                 {
                     return {};
                 }
-                const c4::yml::ConstNodeRef motion = state["m_Motion"];
+                const c4::yml::ConstNodeRef motion = map["m_Motion"];
                 if (!motion.is_map())
                 {
                     return {}; // ReadReference がエラーにしている。
                 }
                 static_cast<void>(this->ReadInt(motion, "type", 0));
                 const std::string guid_text = this->ReadString(motion, "guid");
-                if (!guid_text.empty())
+                if (guid_text.empty())
                 {
-                    const auto guid = Guid::Parse(guid_text);
-                    if (!guid)
+                    return {.local_id = file_id};
+                }
+                const auto guid = Guid::Parse(guid_text);
+                if (!guid)
+                {
+                    this->Fail(this->line, std::format("m_Motion の guid が GUID の形でない: {}", guid_text));
+                    return {};
+                }
+                return {.clip = {.guid = *guid, .file_id = file_id}};
+            }
+
+            // root_id の木と、その下の全部の木を読んで、外の木の添字を返す。外の木が使えなければ -1。
+            // 使えない木の下も読むのは、値の形の違いを、どこにあってもエラーにするため。
+            int32_t ReadBlendTrees(int64_t root_id, const std::string& state_name)
+            {
+                const uint32_t state_line = this->line;
+                const int32_t first_index = static_cast<int32_t>(this->file.desc.blend_trees.size());
+                std::vector<BlendTreeDesc> trees;
+                std::unordered_set<int64_t> used_ids = {root_id};
+                // 再帰にすると、深い入れ子のファイルでスタックがあふれる。
+                std::vector<PendingBlendTree> pending = {{.id = root_id}};
+                for (size_t next = 0; next < pending.size(); ++next)
+                {
+                    const PendingBlendTree item = pending[next];
+                    const ParsedDocument& document = *this->Find(item.id, BLEND_TREE_CLASS_ID);
+                    this->line = document.line;
+                    BlendTreeDesc tree;
+                    tree.name = this->ReadString(document.GetBody(), "m_Name");
+                    const std::string owner = std::format("状態 {} の Blend Tree {}", state_name, tree.name);
+                    const std::string problem = this->ReadBlendTreeSettings(document.GetBody(), tree);
+                    const bool is_usable = !item.is_discarded && problem.empty();
+                    if (!item.is_discarded && !problem.empty())
                     {
-                        this->Fail(this->line, std::format("m_Motion の guid が GUID の形でない: {}", guid_text));
-                        return {};
+                        this->Warn(std::format("{}: {}", owner, problem));
                     }
-                    return AssetRef{.guid = *guid, .file_id = file_id};
+                    const int32_t index = static_cast<int32_t>(trees.size());
+                    tree.children = this->ReadBlendTreeChildren(document.GetBody(), owner, is_usable ? index : -1,
+                                                                used_ids, pending);
+                    if (item.parent >= 0)
+                    {
+                        trees[static_cast<size_t>(item.parent)].children[item.child].blend_tree = first_index + index;
+                    }
+                    if (is_usable)
+                    {
+                        trees.push_back(std::move(tree));
+                    }
+                    else if (item.parent >= 0)
+                    {
+                        // 使えない木も、外の木の中では重みを持つ。
+                        trees.push_back(BlendTreeDesc{.name = std::move(tree.name)});
+                    }
                 }
-                if (this->Find(file_id, BLEND_TREE_CLASS_ID) != nullptr)
+                this->line = state_line;
+                if (trees.empty())
                 {
-                    this->Warn(std::format("状態 {}: Blend Tree はまだ使えない（Motion を空にする）", state_name));
+                    return -1;
                 }
-                else if (file_id != 0)
+                std::ranges::move(trees, std::back_inserter(this->file.desc.blend_trees));
+                return first_index;
+            }
+
+            // 使えない理由を返す。使えれば空。
+            std::string ReadBlendTreeSettings(c4::yml::ConstNodeRef body, BlendTreeDesc& tree)
+            {
+                static_cast<void>(this->ReadNumber(body, "m_MinThreshold", 0.0f));
+                static_cast<void>(this->ReadNumber(body, "m_MaxThreshold", 1.0f));
+                static_cast<void>(this->ReadBool(body, "m_UseAutomaticThresholds", true));
+                const std::string parameter = this->ReadString(body, "m_BlendParameter");
+                const std::string parameter_y = this->ReadString(body, "m_BlendParameterY");
+                if (this->ReadInt(body, "m_BlendType", 0) == DIRECT_BLEND_TYPE)
                 {
-                    this->Warn(std::format("状態 {}: m_Motion: fileID {} の Motion が無い", state_name, file_id));
+                    return "種類 Direct は使えない";
                 }
-                return {};
+                tree.type = this->ReadEnum(body, "m_BlendType", BlendTreeType::Simple1D, {0, 1, 2, 3});
+                tree.parameter_x = this->FindFloatParameter(parameter);
+                if (tree.parameter_x < 0)
+                {
+                    return std::format("Float のパラメータ {} が無い", parameter);
+                }
+                if (tree.type == BlendTreeType::Simple1D)
+                {
+                    return {};
+                }
+                tree.parameter_y = this->FindFloatParameter(parameter_y);
+                return tree.parameter_y < 0 ? std::format("Float のパラメータ {} が無い", parameter_y) : std::string();
+            }
+
+            // tree_index は、読む木の添字。-1 なら使わない木で、警告を出さず、下の木も捨てる。
+            std::vector<BlendTreeChildDesc> ReadBlendTreeChildren(c4::yml::ConstNodeRef body, const std::string& owner,
+                                                                  int32_t tree_index,
+                                                                  std::unordered_set<int64_t>& used_ids,
+                                                                  std::vector<PendingBlendTree>& pending)
+            {
+                std::vector<BlendTreeChildDesc> children;
+                for (const c4::yml::ConstNodeRef element : this->ReadMaps(body, "m_Childs"))
+                {
+                    const size_t number = children.size();
+                    const RawMotion motion = this->ReadMotionReference(element);
+                    BlendTreeChildDesc& child = children.emplace_back();
+                    child.motion = motion.clip;
+                    child.threshold = this->ReadNumber(element, "m_Threshold", child.threshold);
+                    child.position = this->ReadPosition(element);
+                    child.speed = this->ReadNumber(element, "m_TimeScale", child.speed);
+                    std::string problem;
+                    if (child.speed == 0.0f)
+                    {
+                        child.speed = MIN_CHILD_SPEED;
+                        if (!(motion.clip == AssetRef{}))
+                        {
+                            problem = std::format("の Speed が 0（{} にする）", MIN_CHILD_SPEED);
+                        }
+                    }
+                    if (this->Find(motion.local_id, BLEND_TREE_CLASS_ID) != nullptr)
+                    {
+                        // 自分を指す木で終わらなくなるのを防ぐ。
+                        if (used_ids.insert(motion.local_id).second)
+                        {
+                            pending.push_back({.id = motion.local_id,
+                                               .parent = tree_index,
+                                               .child = number,
+                                               .is_discarded = tree_index < 0});
+                        }
+                        else
+                        {
+                            problem = "の Blend Tree は、もう使われている";
+                        }
+                    }
+                    else if (motion.local_id != 0)
+                    {
+                        problem = std::format("の Motion が無い（fileID {}）", motion.local_id);
+                    }
+                    if (tree_index >= 0 && !problem.empty())
+                    {
+                        this->Warn(std::format("{}: 子 {} {}", owner, number, problem));
+                    }
+                }
+                return children;
+            }
+
+            Float2 ReadPosition(c4::yml::ConstNodeRef child)
+            {
+                if (!IsContainer(child, "m_Position") && GetText(child, "m_Position").empty())
+                {
+                    return {};
+                }
+                const c4::yml::ConstNodeRef position = child["m_Position"];
+                if (!position.is_map())
+                {
+                    this->Fail(this->line, "m_Position が辞書でない");
+                    return {};
+                }
+                return {this->ReadNumber(position, "x", 0.0f), this->ReadNumber(position, "y", 0.0f)};
             }
 
             // ids には、残した遷移の fileID を、返す並びと同じ順に入れる。
@@ -429,6 +602,14 @@ namespace SDEngine::Asset
                 const auto& parameters = this->file.desc.parameters;
                 const auto found = std::ranges::find(parameters, name, &AnimatorParameterDesc::name);
                 return found == parameters.end() ? -1 : static_cast<int32_t>(found - parameters.begin());
+            }
+
+            // 無いときと、Float でないときは -1。
+            [[nodiscard]] int32_t FindFloatParameter(std::string_view name) const
+            {
+                const int32_t index = this->FindParameter(name);
+                return index >= 0 && this->file.desc.parameters[index].type == AnimatorParameterType::Float ? index
+                                                                                                            : -1;
             }
 
             // その fileID のドキュメントが無いときと、クラス ID が違うときは nullptr。

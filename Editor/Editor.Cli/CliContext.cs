@@ -13,8 +13,12 @@ namespace SDEngine.Editor.Cli;
 /// <summary>1 回の操作の環境。プロジェクトのフォルダ、型情報、パスの解決、シーンの読み書き、JSON の書き出し。</summary>
 public sealed class CliContext
 {
+    /// <summary>書き出す JSON の入れ子の上限。System.Text.Json の既定と同じで、これより深いと、受け取る側も読めない。</summary>
+    internal const int MaxJsonDepth = 64;
+
     private static readonly JsonSerializerOptions s_json = new()
     {
+        MaxDepth = MaxJsonDepth,
         WriteIndented = false,
         // 日本語のパスを \uXXXX にしない。
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,

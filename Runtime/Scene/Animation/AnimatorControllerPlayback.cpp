@@ -108,6 +108,20 @@ namespace SDEngine::Scene
             }
         }
 
+        // 木の値に合わせて、状態の 1 周の長さを替える。machine を進める前に呼ぶ。
+        void UpdateBlendTrees(AnimatorControllerPlayback& playback)
+        {
+            for (size_t i = 0; i < playback.blend_trees.size(); ++i)
+            {
+                BlendTree& tree = playback.blend_trees[i];
+                if (!tree.GetLeaves().empty())
+                {
+                    tree.Evaluate(std::as_const(playback.machine).GetParameters());
+                    playback.machine.SetCycleLength(static_cast<int32_t>(i), tree.GetCycleLength());
+                }
+            }
+        }
+
         void Bind(Scene& scene, Entity entity, IAnimationProvider& provider, const AssetRef& controller_ref,
                   std::shared_ptr<const Asset::AnimatorControllerDesc> controller, AnimatorControllerPlayback& playback)
         {
@@ -130,7 +144,24 @@ namespace SDEngine::Scene
                 playback.motions.push_back(std::move(motion));
                 playback.state_ids.push_back(Hash64(state.name));
             }
+            const auto add_leaf_motion = [&](const AssetRef& ref) -> std::optional<BlendTree::Clip> {
+                const Asset::AnimationClip* clip = provider.FindClip(ref);
+                if (clip == nullptr)
+                {
+                    return std::nullopt;
+                }
+                playback.motions.push_back({.clip = clip});
+                return BlendTree::Clip{.motion = static_cast<uint32_t>(playback.motions.size() - 1),
+                                       .length = clip->GetLength()};
+            };
+            playback.blend_trees.assign(controller->states.size(), BlendTree{});
+            for (size_t i = 0; i < controller->states.size(); ++i)
+            {
+                playback.blend_trees[i].Build(controller->blend_trees, controller->states[i].blend_tree,
+                                              add_leaf_motion);
+            }
             playback.machine.Reset(controller, lengths);
+            UpdateBlendTrees(playback);
             AddTargets(scene, entity, provider, playback);
 
             size_t sample_count = 0;
@@ -152,6 +183,7 @@ namespace SDEngine::Scene
             playback.held_pose.assign(count, BonePose{});
             playback.from_pose.assign(count, BonePose{});
             playback.to_pose.assign(count, BonePose{});
+            playback.leaf_pose.assign(count, BonePose{});
             // 1 回も姿勢を書かないうちに止めた姿勢へ写しても、始めの姿勢になるようにする。
             playback.output_pose = playback.start_pose;
             playback.controller_ref = controller_ref;
@@ -159,20 +191,11 @@ namespace SDEngine::Scene
             playback.provider = &provider;
         }
 
-        // 状態の姿勢を out に作る。Motion が空か、クリップを読めない状態では、何もせずに偽を返す。
-        bool MakeStatePose(AnimatorControllerPlayback& playback, const AnimatorStatePlayback& state,
-                           std::span<BonePose> out)
+        // time 秒のクリップの姿勢を out に作る。motion のクリップは空でないこと。
+        void MakeClipPose(AnimatorControllerPlayback& playback, const AnimatorControllerPlayback::Motion& motion,
+                          double time, std::span<BonePose> out)
         {
-            if (state.state < 0 || static_cast<size_t>(state.state) >= playback.motions.size())
-            {
-                return false;
-            }
-            const AnimatorControllerPlayback::Motion& motion = playback.motions[static_cast<size_t>(state.state)];
-            if (motion.clip == nullptr)
-            {
-                return false;
-            }
-            SampleClip(*motion.clip, playback.machine.GetClipTime(state), playback.samples);
+            SampleClip(*motion.clip, time, playback.samples);
             for (size_t i = 0; i < out.size(); ++i)
             {
                 // クリップに無いボーンと、無い成分は、始めの姿勢。
@@ -193,6 +216,44 @@ namespace SDEngine::Scene
                     out[i].position = RetargetHipsTranslation(sample.translation, motion.hips_scale);
                 }
             }
+        }
+
+        // 状態の姿勢を out に作る。Motion が空か、クリップを 1 つも読めない状態では、何もせずに偽を返す。
+        bool MakeStatePose(AnimatorControllerPlayback& playback, const AnimatorStatePlayback& state,
+                           std::span<BonePose> out)
+        {
+            if (state.state < 0 || static_cast<size_t>(state.state) >= playback.blend_trees.size())
+            {
+                return false;
+            }
+            const std::span<const BlendTree::Leaf> leaves =
+                playback.blend_trees[static_cast<size_t>(state.state)].GetLeaves();
+            if (leaves.empty())
+            {
+                const AnimatorControllerPlayback::Motion& motion = playback.motions[static_cast<size_t>(state.state)];
+                if (motion.clip == nullptr)
+                {
+                    return false;
+                }
+                MakeClipPose(playback, motion, playback.machine.GetClipTime(state), out);
+                return true;
+            }
+            // 長さの違うクリップの足をそろえるため、秒ではなく、1 周の中の割合で読む。
+            const double position = playback.machine.GetCyclePosition(state);
+            float weight_sum = 0.0f;
+            BeginPoseSum(out);
+            for (const BlendTree::Leaf& leaf : leaves)
+            {
+                if (leaf.weight <= 0.0f)
+                {
+                    continue;
+                }
+                const double leaf_position = leaf.speed < 0.0f ? 1.0 - position : position;
+                MakeClipPose(playback, playback.motions[leaf.motion], leaf_position * leaf.length, playback.leaf_pose);
+                AddPose(playback.leaf_pose, leaf.weight, out);
+                weight_sum += leaf.weight;
+            }
+            FinishPoseSum(playback.start_pose, weight_sum, out);
             return true;
         }
 
@@ -328,6 +389,7 @@ namespace SDEngine::Scene
         {
             playback.has_warned_negative_speed = false;
         }
+        UpdateBlendTrees(playback);
         const AnimatorStateMachineOutput& output = playback.machine.Update(delta_seconds, speed);
         // ボーンか VRM が無くても、状態は進める。
         if (playback.rest_pose == nullptr || playback.targets.empty())

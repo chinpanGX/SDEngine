@@ -15,7 +15,7 @@ namespace SDEngine.Editor.Core.Animator;
 
 /// <summary>
 /// Animator のパネル。最後に選んだ Animator Controller を出し続ける。ほかの種類のアセットを選んでも、選択を外しても替えない。
-/// 編集は、どれも Undo 1 回で戻る。箱、行、矢印の選択は、どれか 1 つだけが値を持つ。UI スレッドだけで使う。
+/// 編集は、どれも Undo 1 回で戻る。箱、行、矢印、木の図の箱の選択は、どれか 1 つだけが値を持つ。UI スレッドだけで使う。
 /// </summary>
 [EditorPanel(PanelIds.Animator, "Animator")]
 public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposable
@@ -448,6 +448,7 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
             _document.Changed -= OnDocumentChanged;
         }
         EndTransition();
+        BlendTree.Close();
         Select(null, null, null);
         Nodes.Clear();
         Parameters.Clear();
@@ -536,6 +537,7 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
         SetProperty(ref _selectedParameter, parameter, nameof(SelectedParameter));
         SetProperty(ref _selectedNode, node, nameof(SelectedNode));
         SetProperty(ref _selectedEdge, edge, nameof(SelectedEdge));
+        BlendTree.Select(null);
         UpdateInspector();
     }
 

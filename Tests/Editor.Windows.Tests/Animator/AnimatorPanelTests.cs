@@ -490,7 +490,7 @@ public sealed class AnimatorPanelTests
     }
 
     /// <summary>AnimatorPanel だけの窓。本番と同じ Delete と F2 の割り当てを窓に足し、届いた数を数える。</summary>
-    private sealed class Host : IDisposable
+    internal sealed class Host : IDisposable
     {
         private const string Hero = "Assets/Hero.controller";
         private const string HeroGuid = "11111111111111111111111111111111";

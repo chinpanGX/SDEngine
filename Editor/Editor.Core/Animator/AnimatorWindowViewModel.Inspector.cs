@@ -14,6 +14,7 @@ public sealed partial class AnimatorWindowViewModel
         State,
         TransitionList,
         Transition,
+        BlendTree,
     }
 
     /// <summary>遷移を選ぶ。図に描かれない、行き先の状態が無い遷移も選べる。無い遷移なら、何もしない。</summary>
@@ -41,7 +42,9 @@ public sealed partial class AnimatorWindowViewModel
             return;
         }
         _inspected = target;
-        _showInspector(target is null ? null : CreateInspector(target));
+        var inspector = target is null ? null : CreateInspector(target);
+        _treeInspector = inspector as BlendTreeInspectorViewModel;
+        _showInspector(inspector);
     }
 
     private InspectorTarget? CurrentTarget()
@@ -49,6 +52,10 @@ public sealed partial class AnimatorWindowViewModel
         if (_document is null)
         {
             return null;
+        }
+        if (BlendTree.SelectedNode is { } node)
+        {
+            return new InspectorTarget(_document, InspectorKind.BlendTree, default, node.Tree);
         }
         if (_selectedEdge is { FileId: not 0 } edge)
         {
@@ -68,8 +75,10 @@ public sealed partial class AnimatorWindowViewModel
     {
         return target.Kind switch
         {
-            InspectorKind.State => new AnimatorStateInspectorViewModel(target.Document, _undo, target.FileId, _assets, SelectTransition),
+            InspectorKind.State => new AnimatorStateInspectorViewModel(target.Document, _undo, target.FileId, _assets, SelectTransition, OpenBlendTree),
             InspectorKind.Transition => new AnimatorTransitionInspectorViewModel(target.Document, _undo, target.Owner, target.FileId),
+            InspectorKind.BlendTree => new BlendTreeInspectorViewModel(
+                target.Document, _undo, target.FileId, _assets, child => OnTreeChildSelected(target.FileId, child)),
             _ => new AnimatorTransitionListViewModel(target.Document, _undo, target.Owner, SelectTransition),
         };
     }

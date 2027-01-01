@@ -130,4 +130,7 @@ public sealed record AnimatorControllerData
     public GraphPosition EntryPosition { get; init; } = new(50, 120);
 
     public GraphPosition ExitPosition { get; init; } = new(800, 120);
+
+    /// <summary>状態からたどれる Blend Tree の全部。中の木も、並びに 1 つずつ持つ。</summary>
+    public IReadOnlyList<BlendTreeData> BlendTrees { get; init; } = [];
 }

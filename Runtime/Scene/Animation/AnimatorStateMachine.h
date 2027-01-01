@@ -60,6 +60,9 @@ namespace SDEngine::Scene
                    std::span<const float> motion_lengths);
         // 状態、進み、パラメータを初めに戻し、残った頼みを捨てる。確保しない。
         void Restart();
+        // 状態の 1 周の長さ（秒）を替える。進みは変えない。0 以下と有限でない長さは 1 秒。確保しない。
+        // Reset のあとに呼ぶ。
+        void SetCycleLength(int32_t state, float length);
         // delta_seconds に playback_speed を掛けて進める。どちらも、負の値と有限でない値は 0 として扱う。
         const AnimatorStateMachineOutput& Update(double delta_seconds, float playback_speed = 1.0f);
 
@@ -78,6 +81,8 @@ namespace SDEngine::Scene
         [[nodiscard]] const Asset::AnimatorTransitionDesc* GetActiveTransition() const noexcept;
         // 状態の姿勢を取る、クリップの位置（秒）。
         [[nodiscard]] double GetClipTime(const AnimatorStatePlayback& playback) const;
+        // 1 周を 1 とした、0〜1 の位置。状態の Speed が負なら、後ろから数える。state が負なら 0。
+        [[nodiscard]] double GetCyclePosition(const AnimatorStatePlayback& playback) const;
 
       private:
         // 1 回の更新で進みが変わった間 (from, to]。

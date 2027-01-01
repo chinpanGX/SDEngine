@@ -89,6 +89,7 @@ internal sealed class AnimatorControllerReader
         return data with
         {
             States = states,
+            BlendTrees = ReadBlendTrees(states),
             AnyStateTransitions = ReadTransitions(document, "m_AnyStateTransitions"),
             EntryTransitions = ReadReferences(document, "m_EntryTransitions", AnimatorControllerSerializer.EntryTransitionClassId)
                 .Select(entry => new AnimatorEntryTransitionData(
@@ -115,6 +116,57 @@ internal sealed class AnimatorControllerReader
             SpeedParameter = ReadBool(body, "m_SpeedParameterActive", false, line) ? speedParameter : null,
             Loop = ReadBool(body, "m_Loop", true, line),
             Transitions = ReadTransitions(document, "m_Transitions"),
+        };
+    }
+
+    // 深い入れ子のファイルでスタックがあふれないように、再帰を使わない。自分を指す木もあるので、読んだ木を覚える。
+    private List<BlendTreeData> ReadBlendTrees(List<AnimatorStateData> states)
+    {
+        var trees = new List<BlendTreeData>();
+        var open = new Queue<AnimatorMotionReference?>(states.Select(state => state.Motion));
+        HashSet<long> read = [];
+        while (open.TryDequeue(out var motion))
+        {
+            if (motion is not { Guid.Length: 0 }
+                || Find(motion.FileId, AnimatorControllerSerializer.BlendTreeClassId) is not { } document
+                || !read.Add(document.FileId))
+            {
+                continue;
+            }
+            _source.Owned.Add(document.FileId);
+            var tree = ReadBlendTree(document);
+            trees.Add(tree);
+            foreach (var child in tree.Children)
+            {
+                open.Enqueue(child.Motion);
+            }
+        }
+        return trees;
+    }
+
+    private static BlendTreeData ReadBlendTree(SceneYaml.Document document)
+    {
+        var (line, body) = (document.Line, document.Body);
+        return new BlendTreeData
+        {
+            FileId = document.FileId,
+            Name = ReadText(body, "m_Name", line),
+            Type = ReadEnum(body, "m_BlendType", BlendTreeType.Simple1D, line),
+            ParameterX = ReadText(body, "m_BlendParameter", line),
+            ParameterY = ReadText(body, "m_BlendParameterY", line),
+            AutomaticThresholds = ReadBool(body, "m_UseAutomaticThresholds", true, line),
+            MinThreshold = ReadFloat(body, "m_MinThreshold", 0, line),
+            MaxThreshold = ReadFloat(body, "m_MaxThreshold", 1, line),
+            Children = ReadMaps(body, "m_Childs", line)
+                .Select(node => new BlendTreeChildData
+                {
+                    Motion = ReadMotion(node, line),
+                    Threshold = ReadFloat(node, "m_Threshold", 0, line),
+                    Position = ReadPosition(node, "m_Position", default, line),
+                    Speed = ReadFloat(node, "m_TimeScale", 1, line),
+                    Source = node,
+                })
+                .ToList(),
         };
     }
 

@@ -179,8 +179,7 @@ TEST_CASE("animator controller: reads the unity sample")
     CHECK(file.desc.states[0].loop);
     REQUIRE(file.desc.any_state_transitions.size() == 1);
     CHECK(file.desc.any_state_transitions[0].destination == 2);
-    REQUIRE(file.warnings.size() == 1);
-    CHECK(file.warnings[0].find("Blend Tree") != std::string::npos);
+    CHECK(file.warnings.empty());
 }
 
 TEST_CASE("animator controller: a truncated file never crashes")
@@ -200,11 +199,15 @@ TEST_CASE("animator controller: a file cut after the controller never crashes")
     const std::string text = ReadSample("unity_sample.controller");
     const size_t first = text.find("--- !u!1101 &1089651773318794924");
     REQUIRE(first != std::string::npos);
+    // 最後のドキュメントの途中で切ると、正しいファイルになることがある。そこでは、落ちないことだけを確かめる。
+    const size_t last = text.find("--- !u!1102 &9088248224988932354");
+    REQUIRE(last != std::string::npos);
 
     size_t silent = 0;
     for (size_t length = first; length <= text.size(); ++length)
     {
-        silent += IsReported(std::string_view(text).substr(0, length)) ? 0 : 1;
+        const bool is_reported = IsReported(std::string_view(text).substr(0, length));
+        silent += is_reported || length > last ? 0 : 1;
     }
     CHECK(silent == 0);
 }
@@ -219,7 +222,7 @@ TEST_CASE("animator controller: a missing last document drops only its reference
     CHECK(file.desc.states[1].name == "Walk");
     CHECK(file.desc.states[2].name == "Blend");
     CHECK(file.desc.any_state_transitions.empty());
-    REQUIRE(file.warnings.size() == 3);
+    REQUIRE(file.warnings.size() == 2);
     CHECK(file.warnings[0] == "m_ChildStates: fileID 9088248224988932354 の AnimatorState が無い");
 }
 

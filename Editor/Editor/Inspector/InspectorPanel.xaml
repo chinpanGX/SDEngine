@@ -35,6 +35,7 @@
                 <buildSettings:EditorBuildSettingsInspectorView />
                 <projectSettings:ProjectSettingsInspectorView />
                 <animator:AnimatorInspectorView />
+                <animator:BlendTreeInspectorView />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         </ResourceDictionary>

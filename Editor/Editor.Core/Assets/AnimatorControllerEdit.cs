@@ -76,7 +76,7 @@ public static class AnimatorControllerEdit
         return data with { Parameters = [.. data.Parameters, parameter] };
     }
 
-    /// <summary>条件か Speed に使っていれば断る。文に、使っている場所を全部入れる。</summary>
+    /// <summary>条件、Speed、Blend Tree に使っていれば断る。文に、使っている場所を全部入れる。</summary>
     public static AnimatorControllerData RemoveParameter(AnimatorControllerData data, string name)
     {
         var parameter = FindParameter(data, name);
@@ -85,7 +85,7 @@ public static class AnimatorControllerEdit
         return data with { Parameters = RemoveAt(data.Parameters, IndexOf(data.Parameters, parameter)) };
     }
 
-    /// <summary>名前を変える。条件と Speed の参照も、同じ名前に直す。</summary>
+    /// <summary>名前を変える。条件、Speed、Blend Tree の参照も、同じ名前に直す。</summary>
     public static AnimatorControllerData RenameParameter(AnimatorControllerData data, string name, string newName)
     {
         var parameter = FindParameter(data, name);
@@ -110,6 +110,14 @@ public static class AnimatorControllerEdit
             AnyStateTransitions =
                 [.. data.AnyStateTransitions.Select(transition => transition with { Conditions = Renamed(transition.Conditions) })],
             EntryTransitions = [.. data.EntryTransitions.Select(transition => transition with { Conditions = Renamed(transition.Conditions) })],
+            BlendTrees =
+            [
+                .. data.BlendTrees.Select(tree => tree with
+                {
+                    ParameterX = tree.ParameterX == name ? newName : tree.ParameterX,
+                    ParameterY = tree.ParameterY == name ? newName : tree.ParameterY,
+                }),
+            ],
         };
 
         IReadOnlyList<AnimatorConditionData> Renamed(IReadOnlyList<AnimatorConditionData> conditions)
@@ -184,13 +192,13 @@ public static class AnimatorControllerEdit
         var states = RemoveAt(data.States, index)
             .Select(other => other with { Transitions = [.. other.Transitions.Where(transition => transition.Destination != state)] })
             .ToList();
-        return data with
+        return BlendTreeEdit.Prune(data with
         {
             States = states,
             AnyStateTransitions = [.. data.AnyStateTransitions.Where(transition => transition.Destination != state)],
             EntryTransitions = [.. data.EntryTransitions.Where(transition => transition.Destination != state)],
             DefaultState = data.DefaultState != state ? data.DefaultState : states.Count > 0 ? states[0].FileId : 0,
-        };
+        });
     }
 
     /// <param name="change">番号と遷移のほかを変えてよい。渡された値の <c>with</c> で書く。</param>
@@ -219,7 +227,7 @@ public static class AnimatorControllerEdit
         {
             RequireSpeedParameter(data, after);
         }
-        return data with { States = ReplaceAt(data.States, index, after) };
+        return BlendTreeEdit.Prune(data with { States = ReplaceAt(data.States, index, after) });
     }
 
     public static AnimatorControllerData SetDefaultState(AnimatorControllerData data, long state)
@@ -376,7 +384,7 @@ public static class AnimatorControllerEdit
         return AllowedModes(type).Contains(mode);
     }
 
-    private static void Require(bool condition, string message)
+    internal static void Require(bool condition, string message)
     {
         if (!condition)
         {
@@ -384,7 +392,7 @@ public static class AnimatorControllerEdit
         }
     }
 
-    private static void RequireUnchanged(bool unchanged, string field)
+    internal static void RequireUnchanged(bool unchanged, string field)
     {
         Require(unchanged, $"変えられない項目: {field}");
     }
@@ -410,7 +418,7 @@ public static class AnimatorControllerEdit
         RequirePosition(state.Position);
     }
 
-    private static void RequirePosition(GraphPosition position)
+    internal static void RequirePosition(GraphPosition position)
     {
         Require(float.IsFinite(position.X) && float.IsFinite(position.Y), "位置が有限の数でない");
     }
@@ -547,7 +555,10 @@ public static class AnimatorControllerEdit
         return data.States.SelectMany(state => Places(state.Name, state.Transitions.Select(transition => transition.Conditions)))
             .Concat(Places("Any State", data.AnyStateTransitions.Select(transition => transition.Conditions)))
             .Concat(Places("Entry", data.EntryTransitions.Select(transition => transition.Conditions)))
-            .Concat(data.States.Where(state => state.SpeedParameter == parameter).Select(state => $"{state.Name} の Speed"));
+            .Concat(data.States.Where(state => state.SpeedParameter == parameter).Select(state => $"{state.Name} の Speed"))
+            .Concat(data.BlendTrees
+                .Where(tree => tree.ParameterX == parameter || (tree.Type != BlendTreeType.Simple1D && tree.ParameterY == parameter))
+                .Select(tree => $"Blend Tree {tree.Name} の Parameter"));
 
         IEnumerable<string> Places(string owner, IEnumerable<IReadOnlyList<AnimatorConditionData>> transitions)
         {
@@ -563,19 +574,19 @@ public static class AnimatorControllerEdit
         return parameters.TakeWhile(other => !ReferenceEquals(other, parameter)).Count();
     }
 
-    private static List<T> RemoveAt<T>(IReadOnlyList<T> list, int index)
+    internal static List<T> RemoveAt<T>(IReadOnlyList<T> list, int index)
     {
         return [.. list.Where((_, i) => i != index)];
     }
 
-    private static List<T> Move<T>(IReadOnlyList<T> list, int from, int to)
+    internal static List<T> Move<T>(IReadOnlyList<T> list, int from, int to)
     {
         var moved = RemoveAt(list, from);
         moved.Insert(to, list[from]);
         return moved;
     }
 
-    private static List<T> ReplaceAt<T>(IReadOnlyList<T> list, int index, T value)
+    internal static List<T> ReplaceAt<T>(IReadOnlyList<T> list, int index, T value)
     {
         return [.. list.Select((item, i) => i == index ? value : item)];
     }

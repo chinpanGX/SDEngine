@@ -9,6 +9,7 @@
 #include "Core/Guid.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Scene/Animation/AnimatorStateMachine.h"
+#include "Scene/Animation/BlendTree.h"
 #include "Scene/Animation/ClipSampler.h"
 #include "Scene/Animation/HumanoidRetarget.h"
 #include "Scene/Animation/PoseBlend.h"
@@ -31,7 +32,7 @@ namespace SDEngine::Scene
             bool writes_position = false;
         };
 
-        // 状態ごとの動き。
+        // 1 つのクリップの動き。
         struct Motion
         {
             // Motion が空か、読めなければ nullptr。
@@ -53,14 +54,19 @@ namespace SDEngine::Scene
         const HumanoidRestPose* rest_pose = nullptr;
         std::vector<Target> targets;
         std::vector<VrmConstraintTarget> constraint_targets;
+        // 先頭は states と同じ並び（木の状態では、クリップが空）。その後ろに、木の葉のクリップが続く。
         std::vector<Motion> motions;
-        // 次の 5 つは targets と同じ並び。毎フレーム使い回す（確保しない）。
+        // states と同じ並び。クリップの状態では、葉が 0 個。
+        std::vector<BlendTree> blend_trees;
+        // 次の 6 つは targets と同じ並び。毎フレーム使い回す（確保しない）。
         // start_pose は、ボーンが初めて targets に入ったときの Transform の値。Controller を替えても取り直さない。
         std::vector<BonePose> start_pose;
         std::vector<BonePose> held_pose;
         std::vector<BonePose> output_pose;
         std::vector<BonePose> from_pose;
         std::vector<BonePose> to_pose;
+        // 木の葉 1 つの姿勢。
+        std::vector<BonePose> leaf_pose;
         // いちばん多いクリップのトラックの数。
         std::vector<SampledTrackPose> samples;
         bool has_warned_negative_speed = false;

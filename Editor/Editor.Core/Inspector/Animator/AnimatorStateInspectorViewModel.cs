@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Undo;
@@ -8,12 +7,9 @@ namespace SDEngine.Editor.Core.Inspector.Animator;
 /// <summary>Animator Controller の状態 1 つの Inspector。状態は番号で覚える。</summary>
 public sealed class AnimatorStateInspectorViewModel : AnimatorGraphInspectorViewModel
 {
-    private const string None = "None";
-    // .vrma は、アセットの主なものを GUID だけで指す。
-    private const int AssetReferenceType = 3;
-
     private readonly long _state;
     private readonly AssetReferenceCatalog? _assets;
+    private readonly Action<long>? _openBlendTree;
     private string _name = string.Empty;
     private AnimatorMotionReference? _motion;
     private string _motionName = None;
@@ -22,16 +18,19 @@ public sealed class AnimatorStateInspectorViewModel : AnimatorGraphInspectorView
     private IReadOnlyList<string?> _speedValues = [];
     private int _speedParameterIndex;
     private bool _loop;
+    private bool _hasBlendTree;
 
     /// <param name="assets">Motion の名前を引く窓口。null のときは、名前の代わりに GUID を出す。</param>
     /// <param name="selectTransition">遷移の一覧で選んだ遷移を、図の選択にする。</param>
+    /// <param name="openBlendTree">状態の番号を受けて、木の図を開く。</param>
     public AnimatorStateInspectorViewModel(
         AnimatorControllerDocument document, UndoStack undo, long state, AssetReferenceCatalog? assets,
-        Action<TransitionOwner, long> selectTransition)
+        Action<TransitionOwner, long> selectTransition, Action<long>? openBlendTree = null)
         : base(document, undo)
     {
         _state = state;
         _assets = assets;
+        _openBlendTree = openBlendTree;
         Transitions = new AnimatorTransitionListViewModel(document, undo, TransitionOwner.State(state), selectTransition);
         Reload();
     }
@@ -55,11 +54,18 @@ public sealed class AnimatorStateInspectorViewModel : AnimatorGraphInspectorView
         }
     }
 
-    /// <summary>空なら None。引けなければ Missing。</summary>
+    /// <summary>空なら None。木なら木の名前。引けなければ Missing。</summary>
     public string MotionName
     {
         get => _motionName;
         private set => SetProperty(ref _motionName, value);
+    }
+
+    /// <summary>Motion が木。無い木を指すものでは偽。</summary>
+    public bool HasBlendTree
+    {
+        get => _hasBlendTree;
+        private set => SetProperty(ref _hasBlendTree, value);
     }
 
     public float Speed
@@ -112,7 +118,7 @@ public sealed class AnimatorStateInspectorViewModel : AnimatorGraphInspectorView
 
     public bool CanAcceptMotion(AssetDragData? data)
     {
-        return data is { IsSubAsset: false } && data.Accepts(AssetTypeResolver.AnimationClip);
+        return AcceptsMotion(data);
     }
 
     /// <summary>null で空にする。受けない種類なら、何もしない。</summary>
@@ -122,7 +128,7 @@ public sealed class AnimatorStateInspectorViewModel : AnimatorGraphInspectorView
         {
             return;
         }
-        var motion = data is null ? null : new AnimatorMotionReference(data.FileId, data.Guid.ToString(), AssetReferenceType);
+        var motion = ToMotion(data);
         if (motion != _motion)
         {
             EditState("Set Motion", state => state with { Motion = motion });
@@ -132,6 +138,19 @@ public sealed class AnimatorStateInspectorViewModel : AnimatorGraphInspectorView
     public AssetPickerViewModel CreateMotionPicker()
     {
         return AssetPickerViewModel.ForAssets(AssetTypeResolver.AnimationClip, _assets, AssignMotion);
+    }
+
+    /// <summary>Motion を新しい木に替えて、木の図を開く。再生中でも、パラメータが要れば足す。</summary>
+    public void CreateBlendTree()
+    {
+        var newTree = Document.NewFileId();
+        Edit("Create Blend Tree", data => BlendTreeEdit.Create(data, _state, newTree));
+        OpenBlendTree();
+    }
+
+    public void OpenBlendTree()
+    {
+        _openBlendTree?.Invoke(_state);
     }
 
     public override void Dispose()
@@ -146,7 +165,8 @@ public sealed class AnimatorStateInspectorViewModel : AnimatorGraphInspectorView
         var state = data.States.First(other => other.FileId == _state);
         SetProperty(ref _name, state.Name, nameof(Name));
         _motion = state.Motion;
-        MotionName = NameOf(state.Motion);
+        MotionName = MotionNameOf(data, _assets, state.Motion);
+        HasBlendTree = BlendTreeEdit.TreeOf(data, state.Motion) is not null;
         SetProperty(ref _speed, state.Speed, nameof(Speed));
         SetProperty(ref _loop, state.Loop, nameof(Loop));
 
@@ -169,19 +189,6 @@ public sealed class AnimatorStateInspectorViewModel : AnimatorGraphInspectorView
         _speedParameterIndex = index;
         // 選択肢を入れ替えると ComboBox の選択が外れるので、添字が同じでも読み直させる。
         OnPropertyChanged(nameof(SpeedParameterIndex));
-    }
-
-    private string NameOf(AnimatorMotionReference? motion)
-    {
-        if (motion is null)
-        {
-            return None;
-        }
-        if (_assets is null && motion.Guid.Length > 0)
-        {
-            return motion.Guid;
-        }
-        return _assets?.FindName(new JsonObject { ["guid"] = motion.Guid, ["fileID"] = motion.FileId }) ?? "Missing";
     }
 
     private void EditState(string name, Func<AnimatorStateData, AnimatorStateData> change)

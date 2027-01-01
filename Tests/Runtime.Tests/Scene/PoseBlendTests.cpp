@@ -1,5 +1,6 @@
 #include <array>
 #include <cmath>
+#include <initializer_list>
 #include <numbers>
 #include <utility>
 
@@ -82,4 +83,67 @@ TEST_CASE("pose blend: the output may be the same span as the input")
     CHECK(poses[1].position.x == doctest::Approx(4.0));
     BlendPoses(poses, to, 0.0f, poses);
     CHECK(poses[1].position.x == doctest::Approx(4.0));
+}
+
+namespace
+{
+    BonePose PoseAt(double degrees, float y, float sign = 1.0f)
+    {
+        const double half = degrees * std::numbers::pi / 360.0;
+        return {.rotation = {0.0f, sign * static_cast<float>(std::sin(half)), 0.0f,
+                             sign * static_cast<float>(std::cos(half))},
+                .position = {0.0f, y, 0.0f}};
+    }
+
+    BonePose SumPoses(const BonePose& rest, std::initializer_list<std::pair<BonePose, float>> poses, float weight_sum)
+    {
+        // 何も書かない実装と、初めの値を消さない実装を、通さない。
+        BonePose sum{.rotation = {1.0f, 0.0f, 0.0f, 0.0f}, .position = {9.0f, 9.0f, 9.0f}};
+        SDEngine::Scene::BeginPoseSum({&sum, 1});
+        for (const auto& [pose, weight] : poses)
+        {
+            SDEngine::Scene::AddPose({&pose, 1}, weight, {&sum, 1});
+        }
+        SDEngine::Scene::FinishPoseSum({&rest, 1}, weight_sum, {&sum, 1});
+        return sum;
+    }
+}
+
+TEST_CASE("pose blend: a sum adds the positions")
+{
+    const BonePose rest = PoseAt(0.0, 5.0f);
+    const BonePose one = PoseAt(0.0, 1.0f);
+    const BonePose three = PoseAt(0.0, 3.0f);
+    const auto check = [](const BonePose& sum, double y) {
+        CAPTURE(sum.position.y);
+        CHECK(std::abs(sum.position.x) <= 0.001f);
+        CHECK(std::abs(sum.position.y - y) <= 0.001);
+        CHECK(std::abs(sum.position.z) <= 0.001f);
+    };
+    check(SumPoses(rest, {{one, 0.5f}, {three, 0.5f}}, 1.0f), 2.0);
+    check(SumPoses(rest, {{one, 1.0f}, {three, 1.0f}}, 2.0f), 4.0);
+    check(SumPoses(rest, {{one, 0.75f}}, 0.75f), 2.0);
+    check(SumPoses(rest, {}, 0.0f), 5.0);
+}
+
+TEST_CASE("pose blend: a sum normalizes the rotation")
+{
+    for (const float sign : {1.0f, -1.0f})
+    {
+        CAPTURE(sign);
+        const BonePose sum = SumPoses(BonePose{}, {{PoseAt(0.0, 0.0f), 1.0f}, {PoseAt(90.0, 0.0f, sign), 1.0f}}, 2.0f);
+        CHECK(std::abs(RotationDegrees(sum.rotation) - 45.0) <= 0.01);
+        CHECK(std::abs(Length(sum.rotation) - 1.0) <= 1e-5);
+    }
+}
+
+TEST_CASE("pose blend: an empty sum uses the rest rotation")
+{
+    for (const float weight_sum : {0.0f, 1.0f})
+    {
+        CAPTURE(weight_sum);
+        const BonePose sum = SumPoses(PoseAt(30.0, 0.0f), {}, weight_sum);
+        CHECK(std::isfinite(Length(sum.rotation)));
+        CHECK(std::abs(RotationDegrees(sum.rotation) - 30.0) <= 0.01);
+    }
 }
