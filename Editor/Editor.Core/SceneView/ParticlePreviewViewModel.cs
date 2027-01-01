@@ -72,24 +72,23 @@ public sealed class ParticlePreviewViewModel : ObservableObject
     /// <summary><c>ParticlePreviewState</c> の受け手を足す。届いた速さは、表示だけを直し、送り返さない。</summary>
     public void Attach(RuntimeEventRouter router)
     {
-        router.Register<ParticlePreviewState>(message =>
-        {
-            _isVisible = message.IsActive;
-            _playState = message.PlayState;
-            _time = message.Time;
-            _speed = message.Speed;
-            OnPropertyChanged(string.Empty);
-        });
+        router.Register<ParticlePreviewState>(message => Apply(message.IsActive, message.PlayState, message.Time, message.Speed));
     }
 
     /// <summary>ランタイムが切れたときに、窓を消す。速さは、次のランタイムの既定と同じ 1 に戻す。</summary>
     public void Reset()
     {
-        _isVisible = false;
-        _playState = "stopped";
-        _time = 0f;
-        _speed = 1f;
-        OnPropertyChanged(string.Empty);
+        Apply(false, "stopped", 0f, 1f);
+    }
+
+    // 変わった項目だけを通知する。再生中は時刻の知らせが続けて届く。
+    // そのたびに Speed の通知を出すと、速さの欄に入力している途中の文字が、元の値に戻る。
+    private void Apply(bool isVisible, string playState, float time, float speed)
+    {
+        SetProperty(ref _isVisible, isVisible, nameof(IsVisible));
+        SetProperty(ref _playState, playState, nameof(PlayState));
+        SetProperty(ref _time, time, nameof(TimeText));
+        SetProperty(ref _speed, speed, nameof(Speed));
     }
 
     private void SendControl(string action)

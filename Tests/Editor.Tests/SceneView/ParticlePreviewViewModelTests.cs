@@ -99,6 +99,28 @@ public sealed class ParticlePreviewViewModelTests
         Assert.Equal("0.00", preview.TimeText);
     }
 
+    // 速さの欄は、フォーカスを外すまで値を送らない。再生中の知らせで Speed の通知が出ると、入力中の文字が元の値に戻る。
+    [Fact]
+    public void ATimeOnlyState_DoesNotNotifySpeed()
+    {
+        var (channel, view) = Build();
+        var preview = view.ParticlePreview;
+        channel.RaiseMessage(State(isActive: true, time: 0.1f));
+        var names = new List<string?>();
+        preview.PropertyChanged += (_, e) => names.Add(e.PropertyName);
+
+        channel.RaiseMessage(State(isActive: true, time: 0.2f));
+        channel.RaiseMessage(State(isActive: true, time: 0.3f));
+
+        Assert.Equal([nameof(ParticlePreviewViewModel.TimeText), nameof(ParticlePreviewViewModel.TimeText)], names);
+
+        channel.RaiseMessage(State(isActive: true, time: 0.3f, speed: 2f));
+
+        Assert.Equal(nameof(ParticlePreviewViewModel.Speed), names[^1]);
+        Assert.Equal(3, names.Count);
+        Assert.Equal(2f, preview.Speed);
+    }
+
     [Fact]
     public void ThePreview_DoesNotChangeTheScene()
     {
