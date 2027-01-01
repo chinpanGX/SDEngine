@@ -134,6 +134,26 @@ public sealed class AnimatorWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public void RedoOfDeletingFirstState_OnlyRemovesItsNode()
+    {
+        var model = Open();
+        var first = model.Nodes[0];
+        Assert.Equal(AnimatorNodeKind.State, first.Kind);
+        model.SelectedNode = first;
+        model.DeleteSelected();
+        _undo.Undo();
+        var kept = model.Nodes.ToList();
+        List<System.Collections.Specialized.NotifyCollectionChangedAction> actions = [];
+        model.Nodes.CollectionChanged += (_, e) => actions.Add(e.Action);
+
+        _undo.Redo();
+
+        // 残る箱が Move されると、ListBox がその箱を入れ直し、フォーカスが外れる。
+        Assert.Equal([System.Collections.Specialized.NotifyCollectionChangedAction.Remove], actions);
+        Assert.Equal(kept.Skip(1), model.Nodes);
+    }
+
+    [Fact]
     public void NodePositions_SurviveSaveAndReload()
     {
         var model = Open();
@@ -644,5 +664,49 @@ public sealed class AnimatorWindowViewModelTests : IDisposable
         Assert.False(model.Document!.IsDirty);
         Assert.Equal(
             text.Replace("m_Name: editor_sample", "m_Name: Dangling", StringComparison.Ordinal), Text(model));
+    }
+    [Fact]
+    public void DuplicatedParameterNames_AreEditedAndUndone()
+    {
+        var text = AnimatorControllerSerializer.Write(AnimatorControllerSamples.Full())
+            .Replace("  - m_Name: Count\n", "  - m_Name: Speed\n", StringComparison.Ordinal);
+        _files.Write("Assets/Twice.controller", text);
+        var model = Open("Assets/Twice.controller");
+        var rows = model.Parameters.ToList();
+        Assert.Equal(["Speed", "Speed", "Grounded", "Jump"], rows.Select(row => row.Name));
+
+        model.AddState();
+        Assert.Equal(rows, model.Parameters);
+        _undo.Undo();
+        Assert.Equal(rows, model.Parameters);
+        model.AddParameter(AnimatorParameterType.Float);
+        Assert.Equal(rows, model.Parameters.Take(4));
+        Assert.Equal(5, model.Parameters.Count);
+        _undo.Undo();
+
+        Assert.Equal(rows, model.Parameters);
+        Assert.Equal(2, rows.Distinct().Count(row => row.Name == "Speed"));
+        Assert.Equal(text.Replace("m_Name: editor_sample", "m_Name: Twice", StringComparison.Ordinal), Text(model));
+    }
+
+    [Fact]
+    public void StateListedTwice_IsShownWithoutAnError()
+    {
+        const string Child = "  - serializedVersion: 1\n    m_State: {fileID: 101}\n    m_Position: {x: 300, y: 0, z: 0}\n";
+        var text = AnimatorControllerSerializer.Write(AnimatorControllerSamples.Full()).Replace(Child, Child + Child, StringComparison.Ordinal);
+        _files.Write("Assets/Twice.controller", text);
+
+        var model = Open("Assets/Twice.controller");
+
+        Assert.Equal(4, model.Document!.Data.States.Count);
+        Assert.Equal(["Idle", "Idle", "Walk Fast", "Empty", "Entry", "Any State", "Exit"], model.Nodes.Select(node => node.Name));
+        Assert.Equal(7, model.Nodes.Distinct().Count());
+        var nodes = model.Nodes.ToList();
+        model.AddParameter(AnimatorParameterType.Bool);
+        _undo.Undo();
+        Assert.Equal(nodes, model.Nodes);
+
+        _selection.Select(Hero);
+        Assert.Equal(6, model.Nodes.Count);
     }
 }

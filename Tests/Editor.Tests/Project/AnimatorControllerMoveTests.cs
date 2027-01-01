@@ -19,6 +19,8 @@ public sealed class AnimatorControllerMoveTests : IDisposable, IReloadConflictPr
     private readonly OpenAssetDocuments _documents;
     private readonly AssetWatcher _watcher;
     private readonly AnimatorControllerReloader _reloader;
+    private readonly ProjectViewModel _project;
+    private readonly CreateAssetViewModel _create;
     private int _askCount;
 
     public AnimatorControllerMoveTests()
@@ -28,6 +30,9 @@ public sealed class AnimatorControllerMoveTests : IDisposable, IReloadConflictPr
         _documents.FileWritten += _watcher.Ledger.Record;
         _reloader = new AnimatorControllerReloader(_documents, _files.Database, _watcher, this, _undo, _files.Logs);
         AssetMove.Connect(_files.Database, _documents, _selection);
+        _files.Database.Refresh();
+        _project = new ProjectViewModel(new PhysicalAssetFileSystem(_files.Root), ProjectViewModel.DefaultRoot, _files.Database, _files.Logs);
+        _create = new CreateAssetViewModel(new AssetFactory(_files.Database, SampleScenes.LoadSchema()), _project, _selection);
     }
 
     public void Dispose()
@@ -49,16 +54,30 @@ public sealed class AnimatorControllerMoveTests : IDisposable, IReloadConflictPr
         _files.Database.Refresh();
     }
 
+    // Project の Create で作る。作ったものは選ばれ、名前の編集が始まる。
+    private void Create()
+    {
+        Assert.Equal("Assets/New Animator Controller.controller", _create.Execute(AssetKind.AnimatorController)!.Value.Path);
+        Assert.Equal("Assets/New Animator Controller.controller", _selection.Path);
+    }
+
+    // 編集中の名前を入れて、Enter で決める。
+    private void RenameTo(string name)
+    {
+        _project.RenamingItem!.EditName = name;
+        _project.CommitRename();
+    }
+
     [Fact]
     public void RenamedController_KeepsTheEditsAndSavesToTheNewName()
     {
-        WriteSample("Assets/New Animator Controller.controller");
         var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full);
-        _selection.Select("Assets/New Animator Controller.controller");
+        Create();
         var document = model.Document!;
+        var count = document.Data.States.Count;
         model.AddState();
 
-        Assert.True(_files.Database.Rename("Assets/New Animator Controller.controller", "Hero").Succeeded);
+        RenameTo("Hero");
         _source.Raise(
             new FileChange(_files.Full("Assets/New Animator Controller.controller"), FileChangeKind.Deleted),
             new FileChange(_files.Full("Assets/Hero.controller"), FileChangeKind.Created));
@@ -71,23 +90,22 @@ public sealed class AnimatorControllerMoveTests : IDisposable, IReloadConflictPr
 
         document.Save();
         Assert.False(_files.Exists("Assets/New Animator Controller.controller"));
-        Assert.Equal(4, AnimatorControllerSerializer.Read(_files.Read("Assets/Hero.controller")).Data.States.Count);
+        Assert.Equal(count + 1, AnimatorControllerSerializer.Read(_files.Read("Assets/Hero.controller")).Data.States.Count);
         _undo.Undo();
-        Assert.Equal(3, document.Data.States.Count);
+        Assert.Equal(count, document.Data.States.Count);
     }
 
     [Fact]
     public void CreatingTwice_ShowsTheSecondController()
     {
-        WriteSample("Assets/New Animator Controller.controller");
         var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full);
-        _selection.Select("Assets/New Animator Controller.controller");
+        Create();
         var first = model.Document!;
-        Assert.True(_files.Database.Rename("Assets/New Animator Controller.controller", "Hero").Succeeded);
+        RenameTo("Hero");
+        Assert.Equal("Assets/Hero.controller", _selection.Path);
 
         // 2 つ目の仮の名前は、1 つ目と同じになる。
-        WriteSample("Assets/New Animator Controller.controller");
-        _selection.Select("Assets/New Animator Controller.controller");
+        Create();
 
         Assert.NotSame(first, model.Document);
         Assert.Equal("New Animator Controller.controller", model.Title);

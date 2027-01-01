@@ -48,10 +48,11 @@ public sealed partial class AnimatorWindowViewModel
     // 並びは、状態（ファイルの順）、Entry、Any State、Exit。状態の箱は番号で、ほかの 3 つは種類で対応させる。
     private void SyncNodes(AnimatorControllerData data)
     {
-        var states = data.States.Select(state => state.FileId).ToHashSet();
+        // 無くなった状態の箱を先に消す。後から消すと、残る箱が前へ Move され、ListBox がその箱を入れ直してフォーカスが外れるため。
         for (var i = Nodes.Count - 1; i >= 0; i--)
         {
-            if (Nodes[i].Kind == AnimatorNodeKind.State && !states.Contains(Nodes[i].FileId))
+            var node = Nodes[i];
+            if (node.Kind == AnimatorNodeKind.State && data.States.All(state => state.FileId != node.FileId))
             {
                 Nodes.RemoveAt(i);
             }
@@ -59,8 +60,15 @@ public sealed partial class AnimatorWindowViewModel
         for (var i = 0; i < data.States.Count; i++)
         {
             var state = data.States[i];
-            var node = Place(Nodes.FirstOrDefault(other => other.Kind == AnimatorNodeKind.State && other.FileId == state.FileId), i, state.FileId);
+            // i より前は、もう対応させた箱。同じ状態が 2 回あるファイルも読めるので、1 つの箱を 2 回使わないように、残りから探す。
+            var node = Place(
+                Nodes.Skip(i).FirstOrDefault(other => other.Kind == AnimatorNodeKind.State && other.FileId == state.FileId), i, state.FileId);
             node.Read(state.Name, state.Position, state.FileId == data.DefaultState);
+        }
+        // 同じ状態が 2 回から 1 回に減ったときは、対応しなかった箱が、対応させた箱の後ろに残る。
+        while (Nodes.Count > data.States.Count && Nodes[data.States.Count].Kind == AnimatorNodeKind.State)
+        {
+            Nodes.RemoveAt(data.States.Count);
         }
         ReadFixed(AnimatorNodeKind.Entry, "Entry", data.EntryPosition, data.States.Count);
         ReadFixed(AnimatorNodeKind.AnyState, "Any State", data.AnyStatePosition, data.States.Count + 1);
@@ -102,7 +110,8 @@ public sealed partial class AnimatorWindowViewModel
         for (var i = 0; i < data.Parameters.Count; i++)
         {
             var parameter = data.Parameters[i];
-            var row = oldRows.FirstOrDefault(other => other.Name == parameter.Name);
+            // 同じ名前のパラメータが 2 つあるファイルも読めるので、1 つの行を 2 回使わないように、まだ使っていない行から探す。
+            var row = oldRows.FirstOrDefault(other => other.Name == parameter.Name && !rows.Contains(other));
             if (row is null && oldRows.Count == newNames.Count && !newNames.Contains(oldNames[i]) && !oldNames.Contains(parameter.Name))
             {
                 row = oldRows[i];
