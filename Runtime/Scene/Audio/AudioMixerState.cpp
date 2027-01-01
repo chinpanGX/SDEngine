@@ -127,7 +127,23 @@ namespace SDEngine::Scene
         for (const Asset::AudioMixerExposedParameterDesc& parameter : new_desc->exposed_parameters)
         {
             const std::optional<size_t> old = this->FindParameter(parameter.name);
-            new_values.push_back(old.has_value() ? this->parameter_values[*old] : std::nullopt);
+            // 同じ名前でも、指すものの種類が変わったら値を捨てる。
+            // 加工の項目の値は収めていないので、音量やほかの項目として使うと、音が壊れる。
+            bool is_same_kind = false;
+            if (old.has_value())
+            {
+                const Asset::AudioMixerExposedParameterDesc& before = this->desc->exposed_parameters[*old];
+                const bool was_volume = before.effect < 0;
+                const bool is_volume = parameter.effect < 0;
+                is_same_kind = was_volume && is_volume;
+                if (!was_volume && !is_volume)
+                {
+                    is_same_kind = before.parameter == parameter.parameter &&
+                                   this->desc->effects[static_cast<size_t>(before.effect)].type ==
+                                       new_desc->effects[static_cast<size_t>(parameter.effect)].type;
+                }
+            }
+            new_values.push_back(is_same_kind ? this->parameter_values[*old] : std::nullopt);
         }
         this->desc = std::move(new_desc);
         this->groups = std::move(new_groups);

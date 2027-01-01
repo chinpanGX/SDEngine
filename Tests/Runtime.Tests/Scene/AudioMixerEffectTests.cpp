@@ -196,6 +196,44 @@ TEST_CASE("audio mixer effects: a reload keeps the tail and the values")
     }
 }
 
+TEST_CASE("audio mixer effects: a reload drops a value whose name changed its kind")
+{
+    AudioFixture fixture;
+    MixerDesc desc = MakeMixer({Effect(Asset::AudioMixerEffectType::LowPass)}, {{{5000.0f, 1.0f}}});
+    desc->exposed_parameters = {{.name = "X", .effect = 0, .parameter = 0}};
+    fixture.mixers.Set(MIXER.guid, desc);
+    fixture.AddListener();
+    fixture.AddSource(Scene::AudioSource{.audio_clip = DEFAULT_AUDIO_CLIP, .output = MASTER, .loop = true});
+    CHECK(Mixers(fixture).SetFloat(MIXER, "X", 500.0f));
+    fixture.Run(2);
+
+    SUBCASE("an effect parameter becomes a volume")
+    {
+        // 収めていない Cutoff の値が、音量（dB）として残ってはいけない。
+        MixerDesc moved = MakeMixer({Effect(Asset::AudioMixerEffectType::LowPass)}, {{{5000.0f, 1.0f}}});
+        moved->exposed_parameters = {{.name = "X", .group = 0}};
+        fixture.mixers.Set(MIXER.guid, moved);
+        fixture.Run(2);
+        CHECK(Mixers(fixture).GetFloat(MIXER, "X") == 0.0f);
+    }
+    SUBCASE("another parameter of the same effect")
+    {
+        MixerDesc moved = MakeMixer({Effect(Asset::AudioMixerEffectType::LowPass)}, {{{5000.0f, 1.0f}}});
+        moved->exposed_parameters = {{.name = "X", .effect = 0, .parameter = 1}};
+        fixture.mixers.Set(MIXER.guid, moved);
+        fixture.Run(2);
+        CHECK(Mixers(fixture).GetFloat(MIXER, "X") == 1.0f);
+    }
+    SUBCASE("the same parameter keeps the value")
+    {
+        MixerDesc same = MakeMixer({Effect(Asset::AudioMixerEffectType::LowPass)}, {{{5000.0f, 1.0f}}});
+        same->exposed_parameters = {{.name = "X", .effect = 0, .parameter = 0}};
+        fixture.mixers.Set(MIXER.guid, same);
+        fixture.Run(2);
+        CHECK(Mixers(fixture).GetFloat(MIXER, "X") == 500.0f);
+    }
+}
+
 TEST_CASE("audio mixer effects: no allocation while moving")
 {
     AudioFixture fixture;
