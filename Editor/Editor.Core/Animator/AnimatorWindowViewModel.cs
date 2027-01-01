@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Inspector;
+using SDEngine.Editor.Core.Inspector.Animator;
 using SDEngine.Editor.Core.Layout;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Registration;
@@ -21,6 +23,9 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
     private readonly UndoStack _undo;
     private readonly AssetSelectionService? _assetSelection;
     private readonly Func<string, string>? _fullPath;
+    private readonly SelectionService? _selection;
+    private readonly AssetReferenceCatalog? _assets;
+    private readonly Action<AnimatorGraphInspectorViewModel?>? _showInspector;
     private AnimatorControllerDocument? _document;
     private string _message = string.Empty;
     private AnimatorParameterRowViewModel? _selectedParameter;
@@ -37,13 +42,21 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
     }
 
     /// <param name="fullPath">選択の相対パスを、絶対パスに直す。</param>
+    /// <param name="selection">エンティティの選択。1 つでも選ばれたら、図の選択を外す。</param>
+    /// <param name="assets">Motion の名前を引く窓口。null のときは、名前の代わりに GUID を出す。</param>
+    /// <param name="showInspector">図の選択に合う Inspector を出す。null で消す。渡したものは、受け取った側が Dispose する。</param>
     public AnimatorWindowViewModel(
-        OpenAssetDocuments documents, UndoStack undo, AssetSelectionService assetSelection, Func<string, string> fullPath)
+        OpenAssetDocuments documents, UndoStack undo, AssetSelectionService assetSelection, Func<string, string> fullPath,
+        SelectionService selection, AssetReferenceCatalog? assets, Action<AnimatorGraphInspectorViewModel?> showInspector)
     {
         _documents = documents;
         _undo = undo;
         _assetSelection = assetSelection;
         _fullPath = fullPath;
+        _selection = selection;
+        _assets = assets;
+        _showInspector = showInspector;
+        _selection.Changed += OnSelectionChanged;
         _assetSelection.Changed += OnAssetSelectionChanged;
         _documents.AnimatorControllerClosed += OnControllerClosed;
         // 起動の引数での選択は、このクラスを作るより前に入るので、Changed だけでは受け取れない。
@@ -99,6 +112,7 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
             if (value is null)
             {
                 SetProperty(ref _selectedNode, null);
+                UpdateInspector();
                 return;
             }
             if (_transitionOwner is { } owner)
@@ -120,6 +134,7 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
             if (value is null)
             {
                 SetProperty(ref _selectedEdge, null);
+                UpdateInspector();
                 return;
             }
             EndTransition();
@@ -132,6 +147,10 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
         if (_assetSelection is not null)
         {
             _assetSelection.Changed -= OnAssetSelectionChanged;
+        }
+        if (_selection is not null)
+        {
+            _selection.Changed -= OnSelectionChanged;
         }
         if (_documents is not null)
         {
@@ -200,6 +219,7 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
         };
         OnPropertyChanged(nameof(IsMakingTransition));
         SetProperty(ref _selectedNode, null, nameof(SelectedNode));
+        UpdateInspector();
     }
 
     /// <summary>途中をやめて、始めた箱を選ぶ。途中でなければ、何もしない。</summary>
@@ -229,7 +249,8 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
         }
         else if (_selectedEdge is { FileId: not 0 } edge)
         {
-            Edit("Delete Transition", data => AnimatorControllerEdit.RemoveTransition(data, edge.Owner, TransitionIndex(data, edge)));
+            Edit("Delete Transition", data => AnimatorControllerEdit.RemoveTransition(
+                data, edge.Owner, AnimatorControllerEdit.TransitionIndex(data, edge.Owner, edge.FileId)));
         }
     }
 
@@ -332,6 +353,10 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
 
     private void OnAssetSelectionChanged(object? sender, EventArgs e)
     {
+        if (_assetSelection?.Path is not null)
+        {
+            Select(_selectedParameter, null, null);
+        }
         ShowSelected();
     }
 
@@ -345,7 +370,10 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
 
     private void OnDocumentChanged(object? sender, EventArgs e)
     {
+        _isSyncing = true;
         Sync();
+        _isSyncing = false;
+        UpdateInspector();
         // 名前の変更と移動のあとに、新しいファイル名を出す。
         OnPropertyChanged(nameof(Title));
     }
@@ -463,15 +491,7 @@ public sealed partial class AnimatorWindowViewModel : ObservableObject, IDisposa
         SetProperty(ref _selectedParameter, parameter, nameof(SelectedParameter));
         SetProperty(ref _selectedNode, node, nameof(SelectedNode));
         SetProperty(ref _selectedEdge, edge, nameof(SelectedEdge));
-    }
-
-    private static int TransitionIndex(AnimatorControllerData data, AnimatorEdge edge)
-    {
-        var ids = edge.Owner.IsEntry ? data.EntryTransitions.Select(transition => transition.FileId)
-            : edge.Owner.IsAnyState ? data.AnyStateTransitions.Select(transition => transition.FileId)
-            : data.States.Where(state => state.FileId == edge.Owner.FileId).SelectMany(state => state.Transitions).Select(transition => transition.FileId);
-        // 無ければ -1 になり、編集の関数が断る。
-        return ids.ToList().IndexOf(edge.FileId);
+        UpdateInspector();
     }
 
     private static GraphPosition PositionOf(AnimatorControllerData data, AnimatorNodeViewModel node)

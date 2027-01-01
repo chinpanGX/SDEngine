@@ -96,7 +96,7 @@ internal static class EditorPanelCapture
             PanelIds.Project => CreateProject(Path.Combine(root, item.EditorProject!), shot),
             PanelIds.Inspector => CreateInspector(scene, selection, undo, schema, shot),
             PanelIds.Console => CreateConsole(shot),
-            PanelIds.Animator => CreateAnimator(Path.Combine(root, item.EditorProject!), undo, shot),
+            PanelIds.Animator => CreateAnimator(Path.Combine(root, item.EditorProject!), selection, undo, shot),
             MainToolbarId => CreateToolbar(),
             _ => throw new InvalidOperationException($"撮れないパネル: {shot.Panel}"),
         };
@@ -140,13 +140,15 @@ internal static class EditorPanelCapture
         return catalog.CreateView(panel);
     }
 
-    private static AnimatorWindowViewModel CreateAnimator(string projectFolder, UndoStack undo, EditorShot shot)
+    private static AnimatorWindowViewModel CreateAnimator(
+        string projectFolder, SelectionService entitySelection, UndoStack undo, EditorShot shot)
     {
         // 選択を入れてから作る。エディタが、起動の引数で選んだアセットを出すときと同じ順。
         var selection = new AssetSelectionService();
         selection.Select(shot.Select ?? throw new InvalidOperationException("Animator の項目には、select に Controller のパスを書く"));
         var documents = new OpenAssetDocuments(new DirtyAssetTracker(), new DisconnectedChannel(), null, null);
-        var animator = new AnimatorWindowViewModel(documents, undo, selection, relative => Path.Combine(projectFolder, relative));
+        var animator = new AnimatorWindowViewModel(
+            documents, undo, selection, relative => Path.Combine(projectFolder, relative), entitySelection, null, _ => { });
         if (animator.Document is null)
         {
             throw new InvalidOperationException($"select の Controller を開けない: {shot.Select}");

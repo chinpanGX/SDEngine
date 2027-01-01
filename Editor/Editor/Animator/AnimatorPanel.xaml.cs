@@ -436,6 +436,8 @@ public partial class AnimatorPanel : UserControl
         }
         else if (edge is not null)
         {
+            // フォーカスを先に移す。Inspector の入力欄が確定してから、選択を変えるため。
+            NodeList.Focus();
             model.SelectedEdge = edge;
         }
         _menuPoint = point;

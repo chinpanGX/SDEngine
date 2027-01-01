@@ -201,7 +201,8 @@ public partial class MainWindow : Window
         var activeOverride = new ActiveOverrideViewModel(debugger, Selection, schema);
         _lighting = new LightingViewModel(Scene, UndoStack, realtimeGi, activeOverride);
         // Animator:1 つだけ作る。閉じたパネルを開き直しても、同じ Controller を出すため。
-        _animator = new SDEngine.Editor.Core.Animator.AnimatorWindowViewModel(assets.Documents, UndoStack, assets.Selection, assets.FullPath);
+        _animator = new SDEngine.Editor.Core.Animator.AnimatorWindowViewModel(
+            assets.Documents, UndoStack, assets.Selection, assets.FullPath, Selection, assets.Catalog, _inspector.ShowAnimatorSelection);
         // Audio Mixer:パネルを閉じても持ち続け、窓を閉じるときに購読を外す。
         _audioMixer = AudioMixerServices.Create(this, assets, Scene, UndoStack, prefabStage, connection.Channel, logs);
         panels.ViewModelProvider = type =>

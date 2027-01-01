@@ -71,7 +71,7 @@ public sealed class AnimatorControllerMoveTests : IDisposable, IReloadConflictPr
     [Fact]
     public void RenamedController_KeepsTheEditsAndSavesToTheNewName()
     {
-        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full);
+        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full, new SelectionService(), null, _ => { });
         Create();
         var document = model.Document!;
         var count = document.Data.States.Count;
@@ -98,7 +98,7 @@ public sealed class AnimatorControllerMoveTests : IDisposable, IReloadConflictPr
     [Fact]
     public void CreatingTwice_ShowsTheSecondController()
     {
-        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full);
+        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full, new SelectionService(), null, _ => { });
         Create();
         var first = model.Document!;
         RenameTo("Hero");

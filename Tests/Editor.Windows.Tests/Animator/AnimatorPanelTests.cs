@@ -393,7 +393,8 @@ public sealed class AnimatorPanelTests
             File.WriteAllText(path, AnimatorControllerSerializer.Write(new AnimatorControllerDocument(path, data ?? Sample())));
             var selection = new AssetSelectionService();
             var documents = new OpenAssetDocuments(new DirtyAssetTracker(), new FakeRuntimeChannel(connected: true), null, null);
-            Model = new AnimatorWindowViewModel(documents, Undo, selection, relative => Path.Combine(_folder.Path, relative));
+            Model = new AnimatorWindowViewModel(
+                documents, Undo, selection, relative => Path.Combine(_folder.Path, relative), new SelectionService(), null, _ => { });
             selection.Select(Hero);
             _panel = new AnimatorPanel { DataContext = Model, PointerPosition = (_, _) => _pointer };
             Window = new Window

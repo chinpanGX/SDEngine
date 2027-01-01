@@ -3,7 +3,7 @@ using SDEngine.Editor.Core.Assets;
 namespace SDEngine.Editor.Core.Animator;
 
 /// <summary>矢印 1 本。FileId が 0 なら、Entry から既定の状態への線で、選べない。</summary>
-/// <param name="Points">図の座標の折れ線。2 点なら直線、4 点なら自分への遷移。</param>
+/// <param name="Points">図の座標の折れ線。2 点なら直線、4 点なら自分への遷移。行き先の状態が無い遷移では空で、描かない。</param>
 public sealed record AnimatorEdge(TransitionOwner Owner, long FileId, IReadOnlyList<GraphPosition> Points);
 
 /// <summary>Animator の図の、箱の大きさ、矢印の点、当たり判定。値は図の座標で、拡大の倍率は呼ぶ側が掛ける。</summary>
@@ -24,7 +24,7 @@ public static class AnimatorGraphGeometry
 
     /// <summary>
     /// 描く順の矢印。既定の状態への線、状態の遷移（状態の順、遷移の順）、Any State の遷移、Entry の遷移。
-    /// 行き先の状態が無い遷移は、値に残っていても描かない。
+    /// 行き先の状態が無い遷移は、点の無い矢印で返す。図には描かないが、遷移の一覧から選んで直せるようにするため。
     /// </summary>
     public static IReadOnlyList<AnimatorEdge> CreateEdges(AnimatorControllerData data)
     {
@@ -70,6 +70,7 @@ public static class AnimatorGraphGeometry
             }
             else if (!centers.TryGetValue(state, out to))
             {
+                edges.Add(new AnimatorEdge(owner, fileId, []));
                 return;
             }
             var key = (owner, destination);
@@ -80,7 +81,7 @@ public static class AnimatorGraphGeometry
         }
     }
 
-    /// <summary>矢じりを置く点と、その向き（長さ 1）。直線は線の中央、自分への遷移は 2 本目の線分の中央。</summary>
+    /// <summary>矢じりを置く点と、その向き（長さ 1）。点の無い矢印には使わない。直線は線の中央、自分への遷移は 2 本目の線分の中央。</summary>
     public static (GraphPosition Point, GraphPosition Direction) Arrow(AnimatorEdge edge)
     {
         var start = edge.Points.Count == 2 ? 0 : 1;
@@ -99,7 +100,7 @@ public static class AnimatorGraphGeometry
         var nearestDistance = tolerance;
         foreach (var edge in edges)
         {
-            if (edge.FileId == 0)
+            if (edge.FileId == 0 || edge.Points.Count == 0)
             {
                 continue;
             }

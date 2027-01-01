@@ -434,6 +434,125 @@ public sealed class AnimatorControllerEditTests
         Assert.Equal("New State 1", AnimatorControllerEdit.MakeUniqueName("New State", ["New State", "New State 0"]));
     }
 
+    [Fact]
+    public void AllowedModes_AreInTheOrderOfTheField()
+    {
+        Assert.Equal([AnimatorConditionMode.Greater, AnimatorConditionMode.Less], AnimatorControllerEdit.AllowedModes(AnimatorParameterType.Float));
+        Assert.Equal(
+            [AnimatorConditionMode.Greater, AnimatorConditionMode.Less, AnimatorConditionMode.Equals, AnimatorConditionMode.NotEqual],
+            AnimatorControllerEdit.AllowedModes(AnimatorParameterType.Int));
+        Assert.Equal([AnimatorConditionMode.If, AnimatorConditionMode.IfNot], AnimatorControllerEdit.AllowedModes(AnimatorParameterType.Bool));
+        Assert.Equal([AnimatorConditionMode.If], AnimatorControllerEdit.AllowedModes(AnimatorParameterType.Trigger));
+    }
+
+    // どの持ち主も、遷移を 3 つ、1 つ目の遷移に条件を 3 つ持つ。
+    private static AnimatorControllerData ThreeOfEach()
+    {
+        AnimatorConditionData[] conditions = [Speed(1), Speed(2), Speed(3)];
+        return new AnimatorControllerData
+        {
+            Parameters = [new AnimatorParameterData { Name = "Speed" }],
+            States = [new AnimatorStateData { FileId = 101, Name = "Idle", Transitions = ThreeTransitions(10) }],
+            AnyStateTransitions = ThreeTransitions(20),
+            EntryTransitions =
+            [
+                new AnimatorEntryTransitionData(30, 101, conditions), new AnimatorEntryTransitionData(31, 101, []),
+                new AnimatorEntryTransitionData(32, 101, []),
+            ],
+        };
+
+        static AnimatorConditionData Speed(float threshold) => new("Speed", AnimatorConditionMode.Greater, threshold);
+
+        AnimatorTransitionData[] ThreeTransitions(long first) =>
+        [
+            new() { FileId = first, Destination = 101, Conditions = conditions, Duration = 0.5f }, new() { FileId = first + 1 },
+            new() { FileId = first + 2 },
+        ];
+    }
+
+    private static string Describe(long fileId, long? destination, float duration, IEnumerable<AnimatorConditionData> conditions)
+    {
+        return string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{fileId}/{destination}/{duration}/{string.Join(',', conditions.Select(condition => condition.Threshold))}");
+    }
+
+    private static List<string>[] Lists(AnimatorControllerData data)
+    {
+        return
+        [
+            [.. data.States[0].Transitions.Select(t => Describe(t.FileId, t.Destination, t.Duration, t.Conditions))],
+            [.. data.AnyStateTransitions.Select(t => Describe(t.FileId, t.Destination, t.Duration, t.Conditions))],
+            [.. data.EntryTransitions.Select(t => Describe(t.FileId, t.Destination, 0, t.Conditions))],
+        ];
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void MoveTransition_AndMoveCondition_KeepTheRest(int kind)
+    {
+        TransitionOwner[] owners = [s_fromIdle, TransitionOwner.AnyState, TransitionOwner.Entry];
+        var owner = owners[kind];
+        var data = ThreeOfEach();
+        var before = Lists(data);
+
+        foreach (var (from, to, order) in new[] { (0, 2, new[] { 1, 2, 0 }), (2, 0, [2, 0, 1]) })
+        {
+            var moved = Lists(AnimatorControllerEdit.MoveTransition(data, owner, from, to));
+            var conditions = Lists(AnimatorControllerEdit.MoveCondition(data, owner, 0, from, to));
+            for (var i = 0; i < before.Length; i++)
+            {
+                Assert.Equal(i == kind ? order.Select(index => before[i][index]) : before[i], moved[i]);
+                var thresholds = string.Join(',', order.Select(index => index + 1));
+                Assert.Equal(i == kind ? [before[i][0].Replace("1,2,3", thresholds, StringComparison.Ordinal), .. before[i].Skip(1)] : before[i], conditions[i]);
+            }
+        }
+
+        foreach (var (from, to) in new[] { (-1, 0), (3, 0), (0, -1), (0, 3) })
+        {
+            Assert.Throws<AnimatorControllerEditException>(() => AnimatorControllerEdit.MoveTransition(data, owner, from, to));
+            Assert.Throws<AnimatorControllerEditException>(() => AnimatorControllerEdit.MoveCondition(data, owner, 0, from, to));
+        }
+    }
+
+    [Fact]
+    public void SetCondition_ChecksOnlyTheChangedField()
+    {
+        var mismatched = new AnimatorConditionData("Speed", AnimatorConditionMode.Equals, 3);
+        var missing = new AnimatorConditionData("Gone", AnimatorConditionMode.Greater, 3);
+        var notANumber = new AnimatorConditionData("Speed", AnimatorConditionMode.Greater, float.NaN);
+        var data = new AnimatorControllerData
+        {
+            Parameters = [new AnimatorParameterData { Name = "Speed" }, new AnimatorParameterData { Name = "Ground", Type = AnimatorParameterType.Bool }],
+            AnyStateTransitions = [new AnimatorTransitionData { FileId = 1, Conditions = [mismatched, missing, notANumber] }],
+        };
+
+        foreach (var (index, value) in new[]
+        {
+            (0, mismatched with { Threshold = 5 }), (0, mismatched with { Mode = AnimatorConditionMode.Less }),
+            (1, missing with { Threshold = 5 }), (2, notANumber with { Mode = AnimatorConditionMode.Less }),
+        })
+        {
+            var conditions = Set(index, value);
+            Assert.Equal(value, conditions[index]);
+            Assert.Equal(
+                data.AnyStateTransitions[0].Conditions.Where((_, i) => i != index), conditions.Where((_, i) => i != index));
+        }
+        foreach (var (index, value) in new[]
+        {
+            (0, mismatched with { Mode = AnimatorConditionMode.NotEqual }), (0, mismatched with { Threshold = float.NaN }),
+            (0, mismatched with { Parameter = "Ground" }), (1, missing with { Mode = AnimatorConditionMode.Less }),
+        })
+        {
+            Assert.Throws<AnimatorControllerEditException>(() => Set(index, value));
+        }
+
+        IReadOnlyList<AnimatorConditionData> Set(int index, AnimatorConditionData value) =>
+            AnimatorControllerEdit.SetCondition(data, TransitionOwner.AnyState, 0, index, value).AnyStateTransitions[0].Conditions;
+    }
+
     private static string Refused(Action action)
     {
         return Assert.Throws<AnimatorControllerEditException>(action).Message;

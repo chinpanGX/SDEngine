@@ -34,6 +34,11 @@ public sealed class AnimatorEdgeLayer : FrameworkElement
         var defaultState = Brush("AnimatorDefaultStateBrush");
         foreach (var edge in _edges)
         {
+            // 行き先の状態が無い遷移は、点を持たない。
+            if (edge.Points.Count == 0)
+            {
+                continue;
+            }
             // 番号が 0 の線は、Entry から既定の状態への線。遷移ではないので、選んだ形にはならない。
             var isSelected = edge.FileId != 0 && _selected is { } picked && picked.FileId == edge.FileId && picked.Owner == edge.Owner;
             var brush = edge.FileId == 0 ? defaultState : isSelected ? selected : normal;

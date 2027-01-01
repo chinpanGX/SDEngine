@@ -40,7 +40,7 @@ public sealed class AnimatorWindowViewModelTests : IDisposable
 
     private AnimatorWindowViewModel Open(string? path = Hero)
     {
-        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full);
+        var model = new AnimatorWindowViewModel(_documents, _undo, _selection, _files.Full, new SelectionService(), null, _ => { });
         if (path is not null)
         {
             _selection.Select(path);
@@ -659,7 +659,8 @@ public sealed class AnimatorWindowViewModelTests : IDisposable
 
         var model = Open("Assets/Dangling.controller");
 
-        Assert.Equal([202L, 203L], model.Edges.Select(edge => edge.FileId));
+        // 行き先の状態が無い遷移は、点の無い矢印で返る。描かれるのは、点のあるものだけ。
+        Assert.Equal([202L, 203L], model.Edges.Where(edge => edge.Points.Count > 0).Select(edge => edge.FileId));
         Assert.DoesNotContain(model.Nodes, node => node.IsDefault);
         Assert.False(model.Document!.IsDirty);
         Assert.Equal(

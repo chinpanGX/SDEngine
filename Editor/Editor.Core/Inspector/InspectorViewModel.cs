@@ -1,3 +1,4 @@
+using SDEngine.Editor.Core.Inspector.Animator;
 using SDEngine.Editor.Core.Inspector.Audio;
 using SDEngine.Editor.Core.Project;
 using System.Numerics;
@@ -296,6 +297,21 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         (old as IDisposable)?.Dispose();
     }
 
+    /// <summary>Animator のパネルで選んだものの Inspector を出す。エンティティとアセットの選択は外す。null で消す。</summary>
+    public void ShowAnimatorSelection(AnimatorGraphInspectorViewModel? view)
+    {
+        if (view is not null)
+        {
+            _selection.Clear();
+            _assetSelection?.Clear();
+            ShowAsset(view);
+        }
+        else if (_assetView is AnimatorGraphInspectorViewModel)
+        {
+            ShowAsset(null);
+        }
+    }
+
     /// <summary>表示中のアセットの Inspector の ViewModel。無ければ null。</summary>
     public object? AssetView
     {
@@ -315,6 +331,8 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildProjectSettings();
         RebuildPhysicsMaterial();
         RebuildMToon();
+        // アセットから作り直すものではないので、Motion の名前だけを引き直す。
+        (_assetView as AnimatorGraphInspectorViewModel)?.Reload();
     }
 
     private void OnAssetSelectionChanged(object? sender, EventArgs e)
@@ -323,6 +341,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         if (_assetSelection?.Path is not null)
         {
             _selection.Clear();
+            ShowAnimatorSelection(null);
         }
         RebuildMaterial();
         RebuildPipelineAsset();

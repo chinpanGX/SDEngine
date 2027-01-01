@@ -97,7 +97,25 @@ public sealed class AnimatorGraphGeometryTests
 
         var edges = AnimatorGraphGeometry.CreateEdges(dangling);
 
-        Assert.Equal([202L, 203L], edges.Select(edge => edge.FileId));
+        // 行き先の状態が無い遷移は、点の無い矢印で返る。描かれるのは、点のあるものだけ。
+        Assert.Equal([202L, 203L], edges.Where(edge => edge.Points.Count > 0).Select(edge => edge.FileId));
+    }
+
+    [Fact]
+    public void EdgeWithoutDestination_HasNoPoints()
+    {
+        var data = new AnimatorControllerData
+        {
+            States = [new AnimatorStateData { FileId = 1, Name = "A", Position = new GraphPosition(300, 300), Transitions = [To(11, 999)] }],
+        };
+
+        var edges = AnimatorGraphGeometry.CreateEdges(data);
+
+        var edge = Assert.Single(edges);
+        Assert.Equal((TransitionOwner.State(1), 11L), (edge.Owner, edge.FileId));
+        Assert.Empty(edge.Points);
+        Assert.Null(AnimatorGraphGeometry.HitTest(edges, new GraphPosition(0, 0), float.MaxValue));
+        Assert.Null(AnimatorGraphGeometry.HitTest(edges, new GraphPosition(400, 320), 10));
     }
 
     [Fact]
