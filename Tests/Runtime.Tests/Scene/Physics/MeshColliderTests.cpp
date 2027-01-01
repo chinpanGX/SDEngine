@@ -571,7 +571,13 @@ namespace
             return nullptr;
         }
 
+        void EndStep() override
+        {
+            this->request_counts_at_step_end.push_back(this->requests.size());
+        }
+
         std::vector<MeshShapeRequest> requests;
+        std::vector<size_t> request_counts_at_step_end;
     };
 }
 
@@ -611,4 +617,16 @@ TEST_CASE("mesh collider: the collected shape requests are the ones the physics 
         CHECK(collected[i].is_convex == provider.requests[i].is_convex);
         CHECK(collected[i].scale == provider.requests[i].scale);
     }
+    // 刻みの終わりは、形を全部引いたあとに届く。
+    REQUIRE(provider.request_counts_at_step_end.size() == 1);
+    CHECK(provider.request_counts_at_step_end.front() == collected.size());
+}
+
+TEST_CASE("mesh collider: the step end is reported without any physics component")
+{
+    RecordingMeshProvider provider;
+    PhysicsTestScene test;
+    static_cast<void>(test.Create("Empty", {}));
+    test.Step(2);
+    CHECK(provider.request_counts_at_step_end.size() == 2);
 }

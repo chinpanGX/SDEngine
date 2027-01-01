@@ -303,7 +303,7 @@ namespace SDEngine
         }
     }
 
-    void PhysicsMeshLibrary::ReleaseUnclaimed()
+    void PhysicsMeshLibrary::EndStep()
     {
         for (auto& [guid, model] : this->models)
         {

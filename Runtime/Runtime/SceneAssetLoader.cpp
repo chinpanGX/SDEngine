@@ -470,8 +470,6 @@ namespace SDEngine
         {
             return;
         }
-        // 前に渡して、まだ引かれていない形は、もう待たない。
-        this->physics_meshes->ReleaseUnclaimed();
         std::vector<Scene::MeshShapeRequest> seen;
         for (const Scene::MeshShapeRequest& request : requests)
         {

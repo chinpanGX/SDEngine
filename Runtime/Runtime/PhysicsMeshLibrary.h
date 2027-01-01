@@ -88,11 +88,11 @@ namespace SDEngine
         // 覚えた形。無ければ nullptr。作らない。
         [[nodiscard]] std::shared_ptr<const Physics::MeshShape> FindCreated(const Scene::MeshShapeRequest& shape);
         // 先に作った形を受け取る。まだ読んでいないモデルなら、中身も受け取る。作っているあいだにモデルが変わっていれば、
-        // 捨てる。受け取った形は、初めて引かれるか ReleaseUnclaimed を呼ぶまで、Update で捨てない
-        // （シーンを作ってから最初の刻みまで、何フレームも空くことがあるため）。
+        // 捨てる。受け取った形は、初めて引かれるか、次の刻みが済むまで、Update で捨てない
+        // （シーンを作ってから最初の刻みまで、何フレームも空くことがあるため）。時間を止めているあいだは残る。
         void AddPrepared(PreparedShape&& prepared);
         // 受け取ってから引かれていない形を、ほかの形と同じ扱いに戻す。
-        void ReleaseUnclaimed();
+        void EndStep() override;
 
       private:
         // 覚える、作れなかった拡大の数。拡大を動かし続けても、増え続けないようにする。

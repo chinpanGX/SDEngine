@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Scene/Physics/PhysicsSystem.h"
 
+#include "Scene/Physics/PhysicsMeshProvider.h"
 #include "Scene/Physics/PhysicsScene.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
@@ -17,6 +18,10 @@ namespace SDEngine::Scene
         if (physics != nullptr)
         {
             physics->Step(scene, context.time.delta_seconds);
+        }
+        if (IPhysicsMeshProvider* const meshes = GetPhysicsMeshProvider())
+        {
+            meshes->EndStep();
         }
     }
 

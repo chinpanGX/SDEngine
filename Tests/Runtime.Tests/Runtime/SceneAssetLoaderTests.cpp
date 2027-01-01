@@ -1537,13 +1537,33 @@ TEST_CASE("scene asset loader: mesh collider shapes are created on the worker")
         expected_reads = 1;
         CHECK(physics.Find(mesh, false, ONE) != nullptr);
     }
-    SUBCASE("shapes that nobody looks up are dropped after the next load begins")
+    SUBCASE("the next load does not drop the shapes that wait for the first step")
+    {
+        const std::array first{MakeShapeRequest(mesh, false, ONE)};
+        fixture.loader->Begin(references, first);
+        (void)fixture.RunUntil(1.0f);
+        fixture.loader->Commit();
+        (void)physics.Update();
+        const std::array second{MakeShapeRequest(mesh, true, ONE)};
+        fixture.loader->Begin(references, second);
+        (void)physics.Update();
+        (void)physics.Update();
+        CHECK(physics.Find(mesh, false, ONE) != nullptr);
+        (void)fixture.RunUntil(1.0f);
+        fixture.loader->Commit();
+        CHECK(physics.Find(mesh, true, ONE) != nullptr);
+        CHECK(GetMainThreadCreateCount() == before);
+    }
+    SUBCASE("shapes that nobody looks up are dropped after a physics step")
     {
         const std::array shapes{MakeShapeRequest(mesh, false, ONE)};
         fixture.loader->Begin(references, shapes);
         (void)fixture.RunUntil(1.0f);
         fixture.loader->Commit();
-        fixture.loader->Begin({});
+        (void)physics.Update();
+        (void)physics.Update();
+        CHECK(physics.GetShapeCount() == 1);
+        physics.EndStep();
         (void)physics.Update();
         (void)physics.Update();
         CHECK(physics.GetShapeCount() == 0);
