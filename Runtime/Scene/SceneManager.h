@@ -122,6 +122,12 @@ namespace SDEngine::Scene
         // 今のシーンを閉じるときに、エンティティへ来たシーンの印を足す。Scene::ForEach<SceneMembership>
         // の中からは呼ばない。
         std::shared_ptr<SceneLoadOperation> UnloadSceneAsync(Scene& scene, const SceneInfo& target);
+        // target（handle で見分ける）を、今のシーンにする。その場で替わる。scene は SystemContext の scene。
+        // 新しく作るエンティティの入る先と、環境の設定の元が替わる。替える前の環境の設定は、前のシーンに残す。
+        // 読み終えていないシーン、閉じている途中のシーン、一覧に無いシーン、すでに今のシーンでは、何も変えずに偽。
+        // 再生していないときは、警告を出して偽。
+        // 替えるときに、エンティティへ来たシーンの印を足す。Scene::ForEach<SceneMembership> の中からは呼ばない。
+        bool SetActiveScene(Scene& scene, const SceneInfo& target);
         // 読み終えたシーン、読み込み中のシーン、閉じている途中のシーンの数。DontDestroyOnLoad
         // のエンティティは、シーンに数えない。
         [[nodiscard]] uint32_t GetSceneCount() const noexcept;
@@ -159,6 +165,13 @@ namespace SDEngine::Scene
         {
             return !this->pending.empty();
         }
+        // 読み終えたシーンの handle を、パスで引く。大文字と小文字は区別しない。
+        // 同じパスが 2 つ以上あれば、GUID を付け直した数が最も少ないもの。同じ数なら、一覧で後の方。
+        // 元の GUID のエンティティを持つ方に、編集を当てるため。
+        [[nodiscard]] std::optional<uint32_t> FindLoadedScene(std::string_view path) const;
+        // handle は、読み終えたシーンの値。今のシーンなら、scene の値を読み書きする。
+        [[nodiscard]] const RenderSettings& GetRenderSettings(const Scene& scene, uint32_t handle) const;
+        void SetRenderSettings(Scene& scene, uint32_t handle, const RenderSettings& settings);
         // 起動してからの、成功した切り替えの回数。描画の側が、履歴を捨てるかを決めるために比べる。
         [[nodiscard]] uint32_t GetSwitchCount() const noexcept;
 
@@ -190,6 +203,8 @@ namespace SDEngine::Scene
             SceneInfo info;
             // 今のシーンでないあいだの、環境の設定。今のシーンの値は、Scene の GetRenderSettings が持つ。
             RenderSettings settings;
+            // 読むときに、GUID を付け直したエンティティの数。0 なら、どれも元の GUID のまま。
+            uint32_t remapped_count = 0;
         };
 
         void MarkPendingPersistent(Scene& scene);

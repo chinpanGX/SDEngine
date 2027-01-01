@@ -131,6 +131,27 @@ namespace ScriptFixture
                                                          SDEngine::Scene::LoadSceneMode::Additive);
                     }
                 });
+            // スクリプトの DLL から、今のシーンを替える関数を呼べることを、テストが確かめるため。
+            // 替えるとエンティティに部品を足すので、名前は ForEach の外で使う。
+            constexpr std::string_view ACTIVATE_PREFIX = "FixtureActivateScene:";
+            std::string activate_name;
+            context.scene.ForEach<SDEngine::Scene::EntityInfo>(
+                [&activate_name, ACTIVATE_PREFIX](SDEngine::Scene::Entity entity) {
+                    const std::string_view name = entity.Read<SDEngine::Scene::EntityInfo>().name;
+                    if (name.starts_with(ACTIVATE_PREFIX))
+                    {
+                        activate_name = name.substr(ACTIVATE_PREFIX.size());
+                    }
+                });
+            for (uint32_t index = 0; !activate_name.empty() && index < context.scene_manager->GetSceneCount(); ++index)
+            {
+                const SDEngine::Scene::SceneInfo* row = context.scene_manager->GetSceneAt(index);
+                if (row != nullptr && row->name == activate_name)
+                {
+                    static_cast<void>(context.scene_manager->SetActiveScene(context.scene, *row));
+                    break;
+                }
+            }
             // 自分が足したシーンを読み終えたフレームに、1 回だけ閉じる。この DLL は、一度読むとテストのプロセスに
             // 残る。足した控えを見ないと、ほかのテストが足したシーンも閉じてしまう。
             if (this->has_added_scene && !this->has_unloaded_scene && context.scene_manager->GetSceneCount() == 2)

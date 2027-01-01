@@ -445,6 +445,57 @@ namespace SDEngine::Scene
         return operation;
     }
 
+    bool SceneManager::SetActiveScene(Scene& scene, const SceneInfo& target)
+    {
+        if (!this->is_playing)
+        {
+            LogWarning(LOG_CATEGORY, std::format("再生していないので、今のシーンを替えない: {}", target.name));
+            return false;
+        }
+        const size_t index = this->FindSceneRow(target.handle);
+        // 読み込み中と、閉じている途中のシーンは、is_loaded が偽。閉じる依頼は取り消さない。
+        if (index == this->scenes.size() || !this->scenes[index].info.is_loaded || index == this->active_index)
+        {
+            return false;
+        }
+        this->ChangeActiveScene(scene, index);
+        return true;
+    }
+
+    std::optional<uint32_t> SceneManager::FindLoadedScene(std::string_view path) const
+    {
+        const LoadedScene* found = nullptr;
+        for (const LoadedScene& row : this->scenes)
+        {
+            // 同じ数なら後の方。後の方が付け直さずに済んだなら、先の方の元の GUID のエンティティは、もう無い。
+            if (row.info.is_loaded && EqualsIgnoreCase(row.info.path, path) &&
+                (found == nullptr || row.remapped_count <= found->remapped_count))
+            {
+                found = &row;
+            }
+        }
+        return found == nullptr ? std::nullopt : std::optional<uint32_t>(found->info.handle);
+    }
+
+    const RenderSettings& SceneManager::GetRenderSettings(const Scene& scene, uint32_t handle) const
+    {
+        const size_t index = this->FindSceneRow(handle);
+        Check(index < this->scenes.size(), "環境の設定を読むシーンの行が、一覧に無い");
+        return index == this->active_index ? scene.GetRenderSettings() : this->scenes[index].settings;
+    }
+
+    void SceneManager::SetRenderSettings(Scene& scene, uint32_t handle, const RenderSettings& settings)
+    {
+        const size_t index = this->FindSceneRow(handle);
+        Check(index < this->scenes.size(), "環境の設定を書くシーンの行が、一覧に無い");
+        if (index == this->active_index)
+        {
+            scene.SetRenderSettings(settings);
+            return;
+        }
+        this->scenes[index].settings = settings;
+    }
+
     void SceneManager::ChangeActiveScene(Scene& scene, size_t index)
     {
         // 印の無いものは、今のシーンの物として扱う。替える前に印を付けて、前のシーンの物のままにする。
@@ -977,6 +1028,7 @@ namespace SDEngine::Scene
         this->scenes.erase(this->scenes.begin(), this->scenes.begin() + static_cast<std::ptrdiff_t>(loaded));
         this->active_index = 0;
         this->scenes.front().info.is_loaded = true;
+        this->scenes.front().remapped_count = static_cast<uint32_t>(remaps.size());
         this->events.push_back(SceneEvent{SceneEventType::Loaded, this->scenes.front().info});
         ++this->switch_count;
         this->has_switched = true;
@@ -1015,6 +1067,7 @@ namespace SDEngine::Scene
         Check(index < this->scenes.size(), "読んだシーンの行が、一覧に無い");
         LoadedScene& row = this->scenes[index];
         row.settings = settings;
+        row.remapped_count = static_cast<uint32_t>(remaps.size());
         row.info.is_loaded = true;
         this->events.push_back(SceneEvent{SceneEventType::Loaded, row.info});
         // 描画の履歴と、使わないモデルは捨てない。切り替えの回数は、重ねない切り替えだけを数える。
