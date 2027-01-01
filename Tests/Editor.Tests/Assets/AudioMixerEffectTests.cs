@@ -242,6 +242,44 @@ public sealed class AudioMixerEffectTests
         Assert.Equal(AudioMixerEffectSamples.Sample(), AudioMixerSerializer.Write(document));
     }
 
+    [Fact]
+    public void ReverbValues_SurviveSaveAndReload()
+    {
+        var document = AudioMixerEffectSamples.Document();
+        void Edit(Func<AudioMixerData, AudioMixerData> change) => AudioMixerCommands.Set(document, "Edit", change).Do();
+        // 14 項目とも、既定値と違い、範囲の中の値。
+        (string Name, float Value)[] values =
+        [
+            ("Dry Level", -2000), ("Room", -500), ("Room HF", -1000), ("Decay Time", 1.5f), ("Decay HF Ratio", 0.8f),
+            ("Reflections", -700), ("Reflect Delay", 0.03f), ("Reverb", 300), ("Reverb Delay", 0.05f), ("Diffusion", 80),
+            ("Density", 60), ("HF Reference", 4000), ("Room LF", -1500), ("LF Reference", 400),
+        ];
+
+        var reverb = document.NewEffect("SFX Reverb");
+        Edit(data => AudioMixerEffectEdit.AddEffect(data, Master, reverb));
+        foreach (var (name, value) in values)
+        {
+            Edit(data => AudioMixerEffectEdit.SetEffectValue(data, reverb.FileId, name, Snapshot, value));
+        }
+
+        Edit(data => AudioMixerEffectEdit.ExposeEffectParameter(data, reverb.FileId, "Decay Time"));
+
+        var text = AudioMixerSerializer.Write(document);
+        var read = AudioMixerSerializer.Read(text).Data;
+
+        var effect = read.Groups[0].Effects.Single(item => item.FileId == reverb.FileId);
+        Assert.Equal("SFX Reverb", effect.TypeName);
+        Assert.Equal(values.Select(item => item.Name), AudioMixerEffectTypes.Find("SFX Reverb")!.Parameters.Select(info => info.Name));
+        Assert.Equal(reverb.ParameterGuids, effect.ParameterGuids);
+        foreach (var (name, value) in values)
+        {
+            Assert.Equal(value, read.Snapshots[0].EffectValues[reverb.ParameterGuids[name]]);
+        }
+
+        var exposed = read.ExposedParameters.Single(parameter => parameter.EffectParameterGuid == reverb.ParameterGuids["Decay Time"]);
+        Assert.Equal("MasterSFXReverbDecayTime", exposed.Name);
+    }
+
     // C++ のテスト「audio mixer effect types: match the shared table」と同じファイルと比べる。
     [Fact]
     public void EffectTypes_MatchTheSharedTable()

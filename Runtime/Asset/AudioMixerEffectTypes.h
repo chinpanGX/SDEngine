@@ -12,6 +12,7 @@ namespace SDEngine::Asset
         LowPass,
         HighPass,
         Echo,
+        Reverb,
     };
 
     struct AudioMixerParameterInfo

@@ -10,6 +10,7 @@
 
 #include "Audio/AudioEngine.h"
 #include "Audio/MixerEffectTestSupport.h"
+#include "Audio/ReverbEffect.h"
 #include "Common/AllocationCounter.h"
 #include "Scene/Audio/AudioMixerControl.h"
 #include "Scene/AudioTestHelpers.h"
@@ -346,4 +347,66 @@ TEST_CASE("audio mixer effects: the global pause stops the tail")
     }
     CHECK(PeakSample(output) == expected_peak);
     CHECK(std::abs(output[expected_peak * 2] - expected) <= 0.001f);
+}
+
+TEST_CASE("audio mixer effects: the reverb gets every value")
+{
+    // 14 項目とも、既定値と違う値。取り違えると、直に動かした出力と合わない。
+    const std::vector<float> values{-2000.0f, -500.0f, -1000.0f, 1.5f,  0.8f,    -700.0f,  0.03f,
+                                    300.0f,   0.05f,   80.0f,    60.0f, 4000.0f, -1500.0f, 400.0f};
+    constexpr uint32_t TAIL = 7;
+    constexpr size_t PULSE_FRAME = 480;
+    constexpr uint32_t FRAME_COUNT = 80;
+    constexpr size_t DIRECT_FRAMES = FRAME_COUNT * FRAME_SAMPLES - PULSE_FRAME;
+
+    const auto run = [&](bool sets_tail) {
+        AudioFixture fixture;
+        MixerDesc desc = MakeMixer({Effect(Asset::AudioMixerEffectType::Reverb)}, {{values}});
+        desc->exposed_parameters = {{.name = "Tail", .effect = 0, .parameter = TAIL}};
+        fixture.mixers.Set(MIXER.guid, desc);
+        std::vector<float> samples(960, 0.0f);
+        samples[PULSE_FRAME] = 0.5f;
+        fixture.provider.Set(TEST_CLIP, SDEngine::Audio::AudioClipData::CreateFromSamples(std::move(samples), 1,
+                                                                                          TestAudio::SAMPLE_RATE));
+        fixture.AddListener();
+        fixture.AddSource(Scene::AudioSource{.audio_clip = TEST_CLIP, .output = MASTER});
+        std::vector<float> expected_values = values;
+        if (sets_tail)
+        {
+            // 音量と違い、-80 に収めない。
+            CHECK(Mixers(fixture).SetFloat(MIXER, "Tail", -1000.0f));
+            expected_values[TAIL] = -1000.0f;
+        }
+        std::vector<float> output;
+        RunAndCollect(fixture, FRAME_COUNT, output);
+        if (sets_tail)
+        {
+            CHECK(Mixers(fixture).GetFloat(MIXER, "Tail") == -1000.0f);
+        }
+
+        SDEngine::Audio::ReverbEffect direct;
+        const TestAudio::StereoSamples expected = TestAudio::RenderStereoImpulse(
+            direct, expected_values, 0.5f * CENTER_GAIN, 0.5f * CENTER_GAIN, DIRECT_FRAMES);
+        float max_difference = 0.0f;
+        for (size_t frame = 0; frame < DIRECT_FRAMES; ++frame)
+        {
+            max_difference =
+                std::max({max_difference, std::abs(output[(PULSE_FRAME + frame) * 2] - expected.left[frame]),
+                          std::abs(output[(PULSE_FRAME + frame) * 2 + 1] - expected.right[frame])});
+        }
+        CHECK(max_difference <= 0.00001f);
+        // 声の波形が終わったあとも、響きが続く。
+        CHECK(TestAudio::MaxLevel(output, 24480, 24960) > 0.0f);
+        return output;
+    };
+
+    const std::vector<float> plain = run(false);
+    const std::vector<float> lowered = run(true);
+    REQUIRE(plain.size() == lowered.size());
+    float max_difference = 0.0f;
+    for (size_t index = 0; index < plain.size(); ++index)
+    {
+        max_difference = std::max(max_difference, std::abs(plain[index] - lowered[index]));
+    }
+    CHECK(max_difference >= 0.0001f);
 }

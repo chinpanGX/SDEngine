@@ -18,7 +18,7 @@ namespace SDEngine::Audio
     inline constexpr uint32_t MAX_MIXER_GROUPS = 128;
     // 同時に使う加工の上限。全部の Audio Mixer を合わせた数。
     inline constexpr uint32_t MAX_MIXER_EFFECTS = 64;
-    inline constexpr uint32_t MAX_MIXER_EFFECT_PARAMETERS = 4;
+    inline constexpr uint32_t MAX_MIXER_EFFECT_PARAMETERS = 14;
     // 混ぜる区切り（10 ms）。少しずつ読む声は、区切りごとに、読み終えた波形が足りるかを調べる。
     inline constexpr uint32_t MIX_SEGMENT_FRAMES = 480;
 
@@ -70,6 +70,7 @@ namespace SDEngine::Audio
         LowPass,
         HighPass,
         Echo,
+        Reverb,
     };
 
     // MixerEffectDesc::parameters の添字。Cutoff は Hz。
@@ -86,6 +87,26 @@ namespace SDEngine::Audio
         Decay,
         DryMix,
         WetMix,
+    };
+
+    // MixerEffectDesc::parameters の添字。名前が Level、Room、Reflections、Reverb のものは mB（100 分の 1 dB）。
+    // 時間は秒、Reference は Hz、Diffusion と Density は 0〜100。
+    enum class ReverbParameter : uint8_t
+    {
+        DryLevel,
+        Room,
+        RoomHighFrequency,
+        DecayTime,
+        DecayHighFrequencyRatio,
+        Reflections,
+        ReflectDelay,
+        Reverb,
+        ReverbDelay,
+        Diffusion,
+        Density,
+        HighFrequencyReference,
+        RoomLowFrequency,
+        LowFrequencyReference,
     };
 
     // グループの音を加工するもの 1 つ。

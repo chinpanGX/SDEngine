@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <format>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -341,6 +342,27 @@ namespace
         }
     }
 
+    // SFX Reverb だけの見本。Decay Time と Density は、ファイルに値が無い。
+    TEST_CASE("audio mixer file: reads the reverb")
+    {
+        const std::string text = SDEngine::Tests::ReadAllBytes(SDEngine::Tests::FindRepositoryRoot() / "Tests" /
+                                                               "Data" / "AudioMixer" / "reverb_sample.mixer");
+        REQUIRE_FALSE(text.empty());
+        const AudioMixerFile file = Load(text);
+
+        CHECK(file.warnings.empty());
+        const std::vector<AudioMixerEffectDesc> effects{
+            {.file_id = 24400040, .group = 0, .type = AudioMixerEffectType::Reverb, .applies_after_volume = true}};
+        CHECK(file.desc.effects == effects);
+        REQUIRE(file.desc.snapshots.size() == 1);
+        const std::vector<std::vector<float>> values{{-2000.0f, -500.0f, -1000.0f, 1.0f, 0.8f, -700.0f, 0.03f, 300.0f,
+                                                      0.05f, 80.0f, 100.0f, 4000.0f, -1500.0f, 400.0f}};
+        CHECK(file.desc.snapshots[0].effect_values == values);
+        const std::vector<AudioMixerExposedParameterDesc> expected{
+            {.name = "Tail", .group = 0, .effect = 0, .parameter = 7}};
+        CHECK(file.desc.exposed_parameters == expected);
+    }
+
     // エディタの表（AudioMixerEffectTypes.cs）も、同じファイルと比べる。片方だけ直すと、どちらかが落ちる。
     TEST_CASE("audio mixer effect types: match the shared table")
     {
@@ -369,7 +391,7 @@ namespace
             {
                 expected += std::string(&parameter == type.parameters.data() ? "" : ",") + "{\"name\":\"" +
                             std::string(parameter.name) +
-                            "\",\"default\":" + std::to_string(static_cast<int>(parameter.default_value)) + "}";
+                            "\",\"default\":" + std::format("{}", parameter.default_value) + "}";
             }
             expected += "]}";
         }

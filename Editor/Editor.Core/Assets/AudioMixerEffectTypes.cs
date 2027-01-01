@@ -34,6 +34,23 @@ public static class AudioMixerEffectTypes
             new("Drymix", "%", 1, 0, 1, PercentScale),
             new("Wetmix", "%", 1, 0, 1, PercentScale),
         ]),
+        new("SFX Reverb",
+        [
+            new("Dry Level", "mB", 0, -10000, 0),
+            new("Room", "mB", -10000, -10000, 0),
+            new("Room HF", "mB", 0, -10000, 0),
+            new("Decay Time", "s", 1, 0.1f, 20),
+            new("Decay HF Ratio", string.Empty, 0.5f, 0.1f, 2),
+            new("Reflections", "mB", -10000, -10000, 1000),
+            new("Reflect Delay", "s", 0.02f, 0, 0.3f),
+            new("Reverb", "mB", 0, -10000, 2000),
+            new("Reverb Delay", "s", 0.04f, 0, 0.1f),
+            new("Diffusion", "%", 100, 0, 100),
+            new("Density", "%", 100, 0, 100),
+            new("HF Reference", "Hz", 5000, 20, 20000),
+            new("Room LF", "mB", 0, -10000, 0),
+            new("LF Reference", "Hz", 250, 20, 1000),
+        ]),
     ];
 
     /// <summary>知らない名前と Attenuation は null。</summary>

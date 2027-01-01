@@ -44,6 +44,8 @@ namespace SDEngine::Scene
                 return Audio::MixerEffectType::HighPass;
             case Asset::AudioMixerEffectType::Echo:
                 return Audio::MixerEffectType::Echo;
+            case Asset::AudioMixerEffectType::Reverb:
+                return Audio::MixerEffectType::Reverb;
             case Asset::AudioMixerEffectType::LowPass:
                 break;
             }

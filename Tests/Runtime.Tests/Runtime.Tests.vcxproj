@@ -244,6 +244,7 @@
     <ClCompile Include="Audio\AudioEngineTests.cpp" />
     <ClCompile Include="Audio\MixerGraphTests.cpp" />
     <ClCompile Include="Audio\MixerEffectTests.cpp" />
+    <ClCompile Include="Audio\ReverbEffectTests.cpp" />
     <ClCompile Include="Audio\MixerEffectEngineTests.cpp" />
     <ClCompile Include="Audio\AudioDeviceTests.cpp" />
     <ClCompile Include="Audio\AudioClipDataTests.cpp" />

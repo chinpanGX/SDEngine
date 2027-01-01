@@ -72,6 +72,7 @@
     <ClCompile Include="VoiceMixer.cpp" />
     <ClCompile Include="MixerGraph.cpp" />
     <ClCompile Include="MixerEffects.cpp" />
+    <ClCompile Include="ReverbEffect.cpp" />
     <ClCompile Include="MixerEffectRunner.cpp" />
     <ClCompile Include="VorbisReader.cpp" />
     <ClCompile Include="MiniaudioDevice.cpp" />
@@ -206,6 +207,7 @@
     <ClInclude Include="LinearRamp.h" />
     <ClInclude Include="DelayLine.h" />
     <ClInclude Include="MixerEffects.h" />
+    <ClInclude Include="ReverbEffect.h" />
     <ClInclude Include="MixerEffectRunner.h" />
     <ClInclude Include="VorbisReader.h" />
   </ItemGroup>

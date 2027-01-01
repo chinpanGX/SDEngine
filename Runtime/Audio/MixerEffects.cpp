@@ -8,6 +8,7 @@
 
 #include "Audio/DelayLine.h"
 #include "Audio/LinearRamp.h"
+#include "Audio/ReverbEffect.h"
 
 namespace SDEngine::Audio
 {
@@ -168,7 +169,7 @@ namespace SDEngine::Audio
         class EchoEffect final : public IMixerEffect
         {
           public:
-            EchoEffect() : line(MAX_DELAY_FRAMES)
+            EchoEffect() : line(MAX_DELAY_FRAMES + 1, OUTPUT_CHANNEL_COUNT)
             {
             }
 
@@ -263,6 +264,8 @@ namespace SDEngine::Audio
             return std::make_unique<FilterEffect>(true);
         case MixerEffectType::Echo:
             return std::make_unique<EchoEffect>();
+        case MixerEffectType::Reverb:
+            return std::make_unique<ReverbEffect>();
         }
         return nullptr;
     }

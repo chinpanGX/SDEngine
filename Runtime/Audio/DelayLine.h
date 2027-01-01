@@ -9,14 +9,15 @@
 
 namespace SDEngine::Audio
 {
-    // 左右 2 つの音を遅らせる入れ物。確保するのは、作るときだけ。ほかの関数は、音のスレッドが呼ぶ。
+    // 音を遅らせる入れ物。確保するのは、作るときだけ。ほかの関数は、音のスレッドが呼ぶ。
     class DelayLine
     {
       public:
-        // max_delay_frames は、Read に渡す遅れの上限。
-        explicit DelayLine(uint32_t max_delay_frames)
-            : mask(std::bit_ceil(max_delay_frames + 1) - 1),
-              samples(std::make_unique<float[]>((static_cast<size_t>(this->mask) + 1) * 2))
+        // Read に渡す遅れの上限は、frame_count - 1。channel_count は 1 か 2。
+        // 1 なら値が 1 つの Write と Read を、2 なら左右の Write と Read を使う。
+        DelayLine(uint32_t frame_count, uint32_t channel_count)
+            : mask(std::bit_ceil(frame_count) - 1),
+              samples(std::make_unique<float[]>((static_cast<size_t>(this->mask) + 1) * channel_count))
         {
         }
 
@@ -33,6 +34,20 @@ namespace SDEngine::Audio
             this->samples[index + 1] = right;
             ++this->position;
             this->written_frames = std::min<uint64_t>(this->written_frames + 1, static_cast<uint64_t>(this->mask) + 1);
+        }
+
+        void Write(float value) noexcept
+        {
+            this->samples[this->position & this->mask] = value;
+            ++this->position;
+            this->written_frames = std::min<uint64_t>(this->written_frames + 1, static_cast<uint64_t>(this->mask) + 1);
+        }
+
+        // delay_frames 回前に書いた値。1 以上、上限以下。Reset のあとに書いていない所は 0。
+        [[nodiscard]] float Read(uint32_t delay_frames) const noexcept
+        {
+            return delay_frames > this->written_frames ? 0.0f
+                                                       : this->samples[(this->position - delay_frames) & this->mask];
         }
 
         // delay_frames 回前に書いた値。1 以上、上限以下。Reset のあとに書いていない所は 0。
@@ -91,6 +106,20 @@ namespace SDEngine::Audio
             right = previous_right * old_weight + right * (1.0f - old_weight);
             --this->frames_left;
             this->StartPending();
+        }
+
+        [[nodiscard]] float Read(const DelayLine& line) noexcept
+        {
+            const float value = line.Read(this->current);
+            if (this->frames_left == 0)
+            {
+                return value;
+            }
+            const float old_weight = static_cast<float>(this->frames_left) / static_cast<float>(GAIN_RAMP_FRAMES);
+            const float mixed = line.Read(this->previous) * old_weight + value * (1.0f - old_weight);
+            --this->frames_left;
+            this->StartPending();
+            return mixed;
         }
 
         [[nodiscard]] bool IsMoving() const noexcept
