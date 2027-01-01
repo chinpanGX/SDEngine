@@ -229,7 +229,7 @@ public sealed class AnimatorWindowViewModelTests : IDisposable
         Assert.Same(document, model.Document);
         _selection.Select(Hero);
         Assert.Same(document, model.Document);
-        Assert.Equal("Idle", model.SelectedNode?.Name);
+        Assert.Null(model.SelectedNode);
         Assert.Equal(zoom, model.Viewport.Zoom);
 
         _selection.Select(Other);

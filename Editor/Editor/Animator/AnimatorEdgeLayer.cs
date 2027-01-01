@@ -70,5 +70,6 @@ public sealed class AnimatorEdgeLayer : FrameworkElement
 
     private static Point ToPoint(SDEngine.Editor.Core.Assets.GraphPosition position) => new(position.X, position.Y);
 
-    private Brush Brush(string key) => TryFindResource(key) as Brush ?? Brushes.Transparent;
+    // 色が見つからなければ、描かない。
+    private Brush? Brush(string key) => TryFindResource(key) as Brush;
 }
