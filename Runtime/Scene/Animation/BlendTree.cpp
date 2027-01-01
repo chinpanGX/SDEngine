@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
+#include <numbers>
 
 namespace SDEngine::Scene
 {
@@ -49,15 +51,256 @@ namespace SDEngine::Scene
                 }
             }
         }
+
+        // float の最大値を 2 乗しても、あふれないように double で計算する。
+        struct Double2
+        {
+            double x = 0.0;
+            double y = 0.0;
+        };
+
+        Double2 ToDouble(const Float2& value)
+        {
+            return {value.x, value.y};
+        }
+
+        Double2 Subtract(const Double2& a, const Double2& b)
+        {
+            return {a.x - b.x, a.y - b.y};
+        }
+
+        double Dot(const Double2& a, const Double2& b)
+        {
+            return a.x * b.x + a.y * b.y;
+        }
+
+        double Cross(const Double2& a, const Double2& b)
+        {
+            return a.x * b.y - a.y * b.x;
+        }
+
+        double Length(const Double2& value)
+        {
+            return std::sqrt(Dot(value, value));
+        }
+
+        // a から b への角。反時計回りが正。
+        double Angle(const Double2& a, const Double2& b)
+        {
+            return std::atan2(Cross(a, b), Dot(a, b));
+        }
+
+        // 自分を原点に置き、相手が line にあるときの重み。自分の上で 1、相手の上で 0。同じ位置の相手では下げない。
+        double Falloff(const Double2& value, const Double2& line)
+        {
+            const double length_squared = Dot(line, line);
+            return length_squared > 0.0 ? 1.0 - Dot(value, line) / length_squared : 1.0;
+        }
+
+        void FillEqually(std::span<float> weights)
+        {
+            std::ranges::fill(weights, static_cast<float>(1.0 / static_cast<double>(weights.size())));
+        }
+
+        void Normalize(std::span<float> weights)
+        {
+            double sum = 0.0;
+            for (const float weight : weights)
+            {
+                sum += weight;
+            }
+            if (sum <= 0.0 || !std::isfinite(sum))
+            {
+                FillEqually(weights);
+                return;
+            }
+            for (float& weight : weights)
+            {
+                weight = static_cast<float>(weight / sum);
+            }
+        }
+
+        void ComputeSimpleDirectionalWeights(std::span<const Float2> positions, const Float2& parameter,
+                                             std::span<float> weights)
+        {
+            const Float2 value = std::isfinite(parameter.x) && std::isfinite(parameter.y) ? parameter : Float2{};
+            if (const auto same = std::ranges::find(positions, value); same != positions.end())
+            {
+                weights[static_cast<size_t>(same - positions.begin())] = 1.0f;
+                return;
+            }
+            const auto center = std::ranges::find(positions, Float2{});
+            const auto give_rest = [&](double rest) {
+                if (center != positions.end())
+                {
+                    weights[static_cast<size_t>(center - positions.begin())] += static_cast<float>(rest);
+                    return;
+                }
+                for (float& weight : weights)
+                {
+                    weight += static_cast<float>(rest / static_cast<double>(weights.size()));
+                }
+            };
+            if (value == Float2{})
+            {
+                give_rest(1.0);
+                return;
+            }
+
+            constexpr double TURN = 2.0 * std::numbers::pi;
+            // ちょうど 180 度を、計算の誤差で 180 度より小さいと見ないための幅。
+            constexpr double HALF_TURN_LIMIT = std::numbers::pi - 1e-6;
+            const Double2 p = ToDouble(value);
+            // 値をはさむ 2 つの子。left は反時計回り、right は時計回りで一番近い。
+            size_t left = 0;
+            size_t right = 0;
+            double left_angle = std::numeric_limits<double>::infinity();
+            double right_angle = std::numeric_limits<double>::infinity();
+            for (size_t i = 0; i < positions.size(); ++i)
+            {
+                if (positions[i] == Float2{})
+                {
+                    continue;
+                }
+                double angle = Angle(p, ToDouble(positions[i]));
+                if (angle < 0.0)
+                {
+                    angle += TURN;
+                }
+                if (angle < left_angle)
+                {
+                    left = i;
+                    left_angle = angle;
+                }
+                // 値と同じ向きの子は 0 に直さない。left の側だけで数えると、Unity の重みと合う。
+                if (TURN - angle < right_angle)
+                {
+                    right = i;
+                    right_angle = TURN - angle;
+                }
+            }
+            if (left == right || left_angle + right_angle >= HALF_TURN_LIMIT)
+            {
+                give_rest(1.0);
+                return;
+            }
+
+            const Double2 a = ToDouble(positions[left]);
+            const Double2 b = ToDouble(positions[right]);
+            const double determinant = Cross(a, b);
+            const double u = std::max(Cross(p, b) / determinant, 0.0);
+            const double v = std::max(Cross(a, p) / determinant, 0.0);
+            const double scale = std::max(u + v, 1.0);
+            weights[left] = static_cast<float>(u / scale);
+            weights[right] = static_cast<float>(v / scale);
+            give_rest(std::max(1.0 - (u + v), 0.0));
+        }
+
+        void ComputeFreeformDirectionalWeights(std::span<const Float2> positions, const Float2& parameter,
+                                               std::span<float> weights)
+        {
+            const bool is_nan = std::isnan(parameter.x) || std::isnan(parameter.y);
+            const Double2 p = is_nan ? Double2{} : ToDouble(parameter);
+            if (!std::isfinite(p.x) || !std::isfinite(p.y))
+            {
+                FillEqually(weights);
+                return;
+            }
+            const double value_length = Length(p);
+            for (size_t i = 0; i < positions.size(); ++i)
+            {
+                const Double2 own = ToDouble(positions[i]);
+                const double own_length = Length(own);
+                // 長さが 0 のものには向きが無い。
+                const bool has_angle = own_length > 0.0 && value_length > 0.0;
+                const double value_angle = has_angle ? Angle(own, p) : 0.0;
+                double weight = 1.0 - std::abs(value_angle) / std::numbers::pi;
+                for (size_t j = 0; j < positions.size(); ++j)
+                {
+                    const Double2 other = ToDouble(positions[j]);
+                    const double other_length = Length(other);
+                    const double average = (own_length + other_length) / 2.0;
+                    if (i == j || average <= 0.0)
+                    {
+                        continue;
+                    }
+                    double line_angle = 0.0;
+                    double angle = value_angle;
+                    if (own_length <= 0.0)
+                    {
+                        line_angle = value_length > 0.0 ? Angle(p, other) : 0.0;
+                    }
+                    else if (other_length <= 0.0)
+                    {
+                        line_angle = value_angle;
+                    }
+                    else
+                    {
+                        line_angle = Angle(own, other);
+                        angle = value_length > 0.0 ? value_angle : line_angle;
+                    }
+                    weight = std::min(weight, Falloff({(value_length - own_length) / average, angle},
+                                                      {(other_length - own_length) / average, line_angle}));
+                }
+                weights[i] = static_cast<float>(std::max(weight, 0.0));
+            }
+            Normalize(weights);
+        }
+
+        void ComputeFreeformCartesianWeights(std::span<const Float2> positions, const Float2& parameter,
+                                             std::span<float> weights)
+        {
+            if (std::isnan(parameter.x) || std::isnan(parameter.y))
+            {
+                FillEqually(weights);
+                return;
+            }
+            constexpr float LARGEST = std::numeric_limits<float>::max();
+            const Double2 p = {std::clamp(parameter.x, -LARGEST, LARGEST), std::clamp(parameter.y, -LARGEST, LARGEST)};
+            for (size_t i = 0; i < positions.size(); ++i)
+            {
+                const Double2 own = ToDouble(positions[i]);
+                double weight = 1.0;
+                for (const Float2& other : positions)
+                {
+                    weight = std::min(weight, Falloff(Subtract(p, own), Subtract(ToDouble(other), own)));
+                }
+                weights[i] = static_cast<float>(std::max(weight, 0.0));
+            }
+            Normalize(weights);
+        }
     }
 
     void ComputeBlendTreeWeights(const BlendTreeInput& input, std::span<float> weights)
     {
         std::ranges::fill(weights, 0.0f);
-        // 2D の木は、読み込みが使えない木にするので、ここには来ない。
-        if (input.type == Asset::BlendTreeType::Simple1D && !input.thresholds.empty())
+        if (weights.empty())
+        {
+            return;
+        }
+        if (input.type == Asset::BlendTreeType::Simple1D)
         {
             Compute1DWeights(input.thresholds, input.value.x, weights);
+            return;
+        }
+        if (weights.size() == 1)
+        {
+            weights[0] = 1.0f;
+            return;
+        }
+        switch (input.type)
+        {
+        case Asset::BlendTreeType::SimpleDirectional2D:
+            ComputeSimpleDirectionalWeights(input.positions, input.value, weights);
+            break;
+        case Asset::BlendTreeType::FreeformDirectional2D:
+            ComputeFreeformDirectionalWeights(input.positions, input.value, weights);
+            break;
+        case Asset::BlendTreeType::FreeformCartesian2D:
+            ComputeFreeformCartesianWeights(input.positions, input.value, weights);
+            break;
+        case Asset::BlendTreeType::Simple1D:
+            break;
         }
     }
 

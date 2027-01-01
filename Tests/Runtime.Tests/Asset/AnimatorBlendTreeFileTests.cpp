@@ -3,6 +3,7 @@
 #include <format>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -74,12 +75,13 @@ namespace
                            id, name, speed, tree_id);
     }
 
-    // パラメータは Float の Speed（0）と Int の Count（1）。
+    // パラメータは Float の Speed（0）、Int の Count（1）、Float の Turn（2）。
     std::string Controller(const std::vector<int64_t>& states)
     {
         std::string text = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n"
                            "--- !u!91 &9100000\nAnimatorController:\n  m_AnimatorParameters:\n"
                            "  - m_Name: Speed\n    m_Type: 1\n  - m_Name: Count\n    m_Type: 3\n"
+                           "  - m_Name: Turn\n    m_Type: 1\n"
                            "  m_AnimatorLayers:\n  - m_Name: Base Layer\n    m_StateMachine: {fileID: 401}\n"
                            "--- !u!1107 &401\nAnimatorStateMachine:\n  m_ChildStates:\n";
         for (const int64_t state : states)
@@ -241,6 +243,48 @@ TEST_CASE("blend tree file: a 2d tree without y is unusable")
         CheckNoTree(file);
         CHECK(file.warnings.size() == 1);
     }
+}
+
+TEST_CASE("blend tree file: reads the 2d types")
+{
+    for (const auto& [type, expected] :
+         {std::pair{"1", BlendTreeType::SimpleDirectional2D}, std::pair{"2", BlendTreeType::FreeformDirectional2D},
+          std::pair{"3", BlendTreeType::FreeformCartesian2D}})
+    {
+        CAPTURE(type);
+        const auto file =
+            Load(Walk(Tree(501, "Blend", {Child(Clip(GUID_A), "0", "1", "{x: 0.5, y: -1}")}, "Speed", type, "Turn")));
+        CHECK(file.warnings.empty());
+        REQUIRE(file.desc.blend_trees.size() == 1);
+        const BlendTreeDesc& tree = file.desc.blend_trees[0];
+        CHECK(tree.type == expected);
+        CHECK(tree.parameter_x == 0);
+        CHECK(tree.parameter_y == 2);
+        REQUIRE(tree.children.size() == 1);
+        CHECK(tree.children[0].position == Float2{0.5f, -1.0f});
+    }
+}
+
+TEST_CASE("blend tree file: a 2d tree needs both parameters")
+{
+    const auto load = [](std::string_view x, std::string_view type, std::string_view y) {
+        return Load(Walk(Tree(501, "Blend", {Child(Clip(GUID_A))}, x, type, y)));
+    };
+    const auto check = [&](std::string_view x, std::string_view y, std::string_view missing) {
+        const auto file = load(x, "1", y);
+        CheckNoTree(file);
+        REQUIRE(file.warnings.size() == 1);
+        CHECK(file.warnings[0] == std::format("状態 Walk の Blend Tree Blend: Float のパラメータ {} が無い", missing));
+    };
+    check("Speed", "MissingY", "MissingY");
+    check("MissingX", "Turn", "MissingX");
+    check("Speed", "Count", "Count");
+    check("MissingX", "MissingY", "MissingX");
+
+    const auto line = load("Speed", "0", "MissingY");
+    CHECK(line.warnings.empty());
+    REQUIRE(line.desc.blend_trees.size() == 1);
+    CHECK(line.desc.blend_trees[0].parameter_y == -1);
 }
 
 TEST_CASE("blend tree file: a missing child motion is reported")

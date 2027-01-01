@@ -25,6 +25,8 @@ namespace SDEngine::Scene
 
     // 子の重みを weights に入れる。確保しない。どの値でも、数でない重みは出さない。
     // 1D で、値が 2 つ以上の同じしきい値と等しいときだけ、和が 1 を超える。
+    // 2D の和は、いつも 1。値が子の位置と等しければ、その子が 1。同じ位置に子が 2 つ以上あるときだけ、
+    // Freeform はその子で等しく分け、Simple Directional は先の子を 1 にする。
     void ComputeBlendTreeWeights(const BlendTreeInput& input, std::span<float> weights);
 
     // 1 つの状態の木。入れ子の木の子まで、1 つの葉の並びにする。

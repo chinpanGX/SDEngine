@@ -372,23 +372,23 @@ namespace SDEngine::Asset
                 static_cast<void>(this->ReadNumber(body, "m_MaxThreshold", 1.0f));
                 static_cast<void>(this->ReadBool(body, "m_UseAutomaticThresholds", true));
                 const std::string parameter = this->ReadString(body, "m_BlendParameter");
-                static_cast<void>(this->ReadString(body, "m_BlendParameterY"));
+                const std::string parameter_y = this->ReadString(body, "m_BlendParameterY");
                 if (this->ReadInt(body, "m_BlendType", 0) == DIRECT_BLEND_TYPE)
                 {
                     return "種類 Direct は使えない";
                 }
                 tree.type = this->ReadEnum(body, "m_BlendType", BlendTreeType::Simple1D, {0, 1, 2, 3});
-                if (tree.type != BlendTreeType::Simple1D)
-                {
-                    return "2D はまだ使えない";
-                }
-                const int32_t index = this->FindParameter(parameter);
-                if (index < 0 || this->file.desc.parameters[index].type != AnimatorParameterType::Float)
+                tree.parameter_x = this->FindFloatParameter(parameter);
+                if (tree.parameter_x < 0)
                 {
                     return std::format("Float のパラメータ {} が無い", parameter);
                 }
-                tree.parameter_x = index;
-                return {};
+                if (tree.type == BlendTreeType::Simple1D)
+                {
+                    return {};
+                }
+                tree.parameter_y = this->FindFloatParameter(parameter_y);
+                return tree.parameter_y < 0 ? std::format("Float のパラメータ {} が無い", parameter_y) : std::string();
             }
 
             // tree_index は、読む木の添字。-1 なら使わない木で、警告を出さず、下の木も捨てる。
@@ -602,6 +602,14 @@ namespace SDEngine::Asset
                 const auto& parameters = this->file.desc.parameters;
                 const auto found = std::ranges::find(parameters, name, &AnimatorParameterDesc::name);
                 return found == parameters.end() ? -1 : static_cast<int32_t>(found - parameters.begin());
+            }
+
+            // 無いときと、Float でないときは -1。
+            [[nodiscard]] int32_t FindFloatParameter(std::string_view name) const
+            {
+                const int32_t index = this->FindParameter(name);
+                return index >= 0 && this->file.desc.parameters[index].type == AnimatorParameterType::Float ? index
+                                                                                                            : -1;
             }
 
             // その fileID のドキュメントが無いときと、クラス ID が違うときは nullptr。

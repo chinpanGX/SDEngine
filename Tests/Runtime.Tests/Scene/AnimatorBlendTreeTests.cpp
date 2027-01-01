@@ -97,6 +97,27 @@ namespace
         return {.parameter_x = parameter, .children = std::move(children)};
     }
 
+    struct PlacedClip
+    {
+        AssetRef motion;
+        SDEngine::Float2 position;
+        float threshold = 0.0f;
+    };
+
+    // X は Speed、Y は Inner。
+    AnimatorControllerDesc Make2DController(SDEngine::Asset::BlendTreeType type, const std::vector<PlacedClip>& clips,
+                                            const SDEngine::Float2& value)
+    {
+        BlendTreeDesc tree = {.type = type, .parameter_x = SPEED, .parameter_y = INNER};
+        for (const PlacedClip& clip : clips)
+        {
+            tree.children.push_back({.motion = clip.motion, .threshold = clip.threshold, .position = clip.position});
+        }
+        AnimatorControllerDesc desc = MakeTreeController({tree}, value.x);
+        desc.parameters[INNER].default_float = value.y;
+        return desc;
+    }
+
     const HumanoidBoneRest& Rest(const char* bone)
     {
         const HumanoidBoneRest* rest = Provider().rest.Find(bone);
@@ -345,6 +366,72 @@ TEST_CASE("animator blend tree: updating does not allocate")
     CHECK(SDEngine::Tests::GetThreadAllocationCount() == before);
     CHECK(transitions >= CHARACTERS * 4);
     CHECK_FALSE(roots[0].Read<AnimatorControllerPlayback>().leaf_pose.empty());
+}
+
+TEST_CASE("animator blend tree: a 2d tree moves the bones")
+{
+    const auto measure = [](const std::vector<PlacedClip>& clips) {
+        ControllerFixture f(Make2DController(SDEngine::Asset::BlendTreeType::FreeformCartesian2D, clips, {0.1f, 0.6f}));
+        f.controllers.AddClip(CLIP_A, MakeConstantClip({{"spine", AroundX(0.0)}}));
+        f.controllers.AddClip(CLIP_B, MakeConstantClip({{"spine", AroundX(120.0)}}));
+        f.controllers.AddClip(CLIP_C, MakeConstantClip({{"spine", AroundX(240.0)}}));
+        f.Update(1);
+        return Degrees(f, "spine");
+    };
+    // しきい値で並べ替えると、2 つの結果が入れ替わる。
+    const double up_first =
+        measure({{CLIP_A, {0.0f, 0.0f}, 0.0f}, {CLIP_B, {0.0f, 1.0f}, 2.0f}, {CLIP_C, {1.0f, 0.0f}, 1.0f}});
+    const double right_first =
+        measure({{CLIP_A, {0.0f, 0.0f}, 0.0f}, {CLIP_C, {1.0f, 0.0f}, 2.0f}, {CLIP_B, {0.0f, 1.0f}, 1.0f}});
+    CAPTURE(up_first);
+    CAPTURE(right_first);
+    CHECK(std::abs(up_first - 86.0078) <= 0.01);
+    CHECK(std::abs(right_first - 60.0) <= 0.01);
+}
+
+TEST_CASE("animator blend tree: a 2d tree sets the cycle length")
+{
+    ControllerFixture f(Make2DController(SDEngine::Asset::BlendTreeType::SimpleDirectional2D,
+                                         {{CLIP_A, {0.0f, 0.0f}},
+                                          {CLIP_B, {0.0f, 1.0f}},
+                                          {CLIP_C, {1.0f, 0.0f}},
+                                          {CLIP_A, {0.0f, -1.0f}},
+                                          {CLIP_A, {-1.0f, 0.0f}}},
+                                         {0.25f, 0.5f}));
+    f.controllers.AddClip(CLIP_A, MakeTurnClip("spine", 0.0, 90.0, 1.0f));
+    f.controllers.AddClip(CLIP_B, MakeTurnClip("spine", 0.0, 90.0, 2.0f));
+    f.controllers.AddClip(CLIP_C, MakeTurnClip("spine", 0.0, 90.0, 4.0f));
+    f.Update(1, 0.1f);
+    CHECK(std::abs(f.Output().current.progress - 0.1 / 2.25) <= 0.001);
+}
+
+TEST_CASE("animator blend tree: a 2d tree does not allocate")
+{
+    using SDEngine::Asset::BlendTreeType;
+    for (const BlendTreeType type :
+         {BlendTreeType::SimpleDirectional2D, BlendTreeType::FreeformDirectional2D, BlendTreeType::FreeformCartesian2D})
+    {
+        CAPTURE(static_cast<int32_t>(type));
+        ControllerFixture f(Make2DController(
+            type, {{IDLE_REF, {0.0f, 0.0f}}, {WALK_REF, {0.0f, 1.0f}}, {CLIP_A, {1.0f, 0.0f}}}, {0.0f, 0.0f}));
+        f.controllers.AddClip(CLIP_A, MakeConstantClip({{"spine", AroundX(30.0)}}));
+        const auto step = [&](int32_t frame) {
+            SetFloat(f, SPEED, static_cast<float>(frame % 11) * 0.1f);
+            SetFloat(f, INNER, static_cast<float>(frame % 7) * 0.15f);
+            f.Update(1);
+        };
+        f.Update(1);
+        for (int32_t frame = 0; frame < 60; ++frame)
+        {
+            step(frame);
+        }
+        const uint64_t before = SDEngine::Tests::GetThreadAllocationCount();
+        for (int32_t frame = 0; frame < 120; ++frame)
+        {
+            step(frame);
+        }
+        CHECK(SDEngine::Tests::GetThreadAllocationCount() == before);
+    }
 }
 
 TEST_CASE("animator blend tree: hip positions are added")

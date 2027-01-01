@@ -130,6 +130,7 @@
     <ClCompile Include="Scene\AnimatorClipSwitchTests.cpp" />
     <ClCompile Include="Scene\AnimatorBlendTreeTests.cpp" />
     <ClCompile Include="Scene\BlendTreeTests.cpp" />
+    <ClCompile Include="Scene\BlendTree2DTests.cpp" />
     <ClCompile Include="Scene\PoseBlendTests.cpp" />
     <ClCompile Include="Scene\AnimatorControllerTests.cpp" />
     <ClCompile Include="Scene\AnimatorControlTests.cpp" />
