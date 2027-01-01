@@ -272,13 +272,13 @@ namespace SDEngine::Scene
                 }
             }
         }
+    }
 
-        bool HasState(const Asset::AnimatorControllerDesc& controller)
-        {
-            return !controller.states.empty() ||
-                   std::ranges::any_of(controller.upper_layers,
-                                       [](const Asset::AnimatorLayerDesc& layer) { return !layer.states.empty(); });
-        }
+    bool HasState(const Asset::AnimatorControllerDesc& controller)
+    {
+        return !controller.states.empty() ||
+               std::ranges::any_of(controller.upper_layers,
+                                   [](const Asset::AnimatorLayerDesc& layer) { return !layer.states.empty(); });
     }
 
     void EnsureControllerPlayback(Scene& scene)

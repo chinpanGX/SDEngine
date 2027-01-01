@@ -93,6 +93,9 @@ namespace SDEngine::Scene
         bool has_been_active = false;
     };
 
+    // どれかのレイヤーに状態がある。偽の Controller は、動かさない。
+    [[nodiscard]] bool HasState(const Asset::AnimatorControllerDesc& controller);
+
     // Controller のある Animator に、AnimatorControllerPlayback を足す。ForEach の外で呼ぶ。
     void EnsureControllerPlayback(Scene& scene);
 
