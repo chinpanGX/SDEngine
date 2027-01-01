@@ -629,12 +629,13 @@ TEST_CASE("unused assets: a model is kept while another load waits")
     const uint32_t only_b = fixture.IndexOf(ONLY_B);
     const uint32_t reads = fixture.models->GetFileReadCount();
 
-    // A を作ったあとに、only_b だけを捨てる。
+    // A を作ったあとに、only_b だけを捨てる。A のファイルはワーカーが読むので、掛かるフレームの数は決まらない。
     operation->SetSceneActivationAllowed(true);
     bool released = false;
-    for (uint32_t frame = 0; frame < 10 && !released; ++frame)
+    for (uint32_t frame = 0; frame < FRAME_LIMIT && !operation->IsDone(); ++frame)
     {
         released = fixture.Frame();
+        std::this_thread::yield();
     }
     CHECK(released);
     CHECK(operation->IsDone());
