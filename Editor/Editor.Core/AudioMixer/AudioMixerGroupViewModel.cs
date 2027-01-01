@@ -28,6 +28,7 @@ public sealed partial class AudioMixerGroupViewModel : ObservableObject
     private bool _isMuted;
     private bool _isSolo;
     private bool _isBypassed;
+    private float _assetVolume;
 
     internal AudioMixerGroupViewModel(AudioMixerViewModel owner, long fileId, bool isMaster)
     {
@@ -64,13 +65,18 @@ public sealed partial class AudioMixerGroupViewModel : ObservableObject
     /// <summary>つまみを離したときと、欄を確定したときに呼ぶ。途中の値を Undo の履歴に積まないため。</summary>
     public void CommitVolume()
     {
-        _owner.SetVolume(FileId, (float)Volume);
+        // 書かなかったとき（範囲の外を収めると今と同じ、数でない）は、入れた値が表示に残る。アセットの値へ戻す。
+        if (!_owner.SetVolume(FileId, (float)Volume))
+        {
+            Volume = _assetVolume;
+        }
     }
 
     internal void Update(AudioMixerGroupData group, int depth, float volume, bool canExpose)
     {
         Name = group.Name;
         Depth = depth;
+        _assetVolume = volume;
         Volume = volume;
         CanExposeVolume = canExpose;
         SetProperty(ref _isMuted, group.IsMuted, nameof(IsMuted));

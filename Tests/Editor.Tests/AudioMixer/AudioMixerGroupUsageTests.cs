@@ -179,6 +179,33 @@ public sealed class AudioMixerGroupUsageTests
         Assert.Single(rig.Outputs(), output => output is not null);
     }
 
+    [Fact]
+    public void OutputOverriddenOnAPrefabInstance_InAClosedScene_IsCounted()
+    {
+        using var rig = new AudioMixerRig();
+        var context = rig.Context;
+        context.Add("Box", null, AudioMixerRig.Source(rig.Mixer, B));
+        var prefab = context.Creator.CreateFromEntity(context.Entity("Box"), "Assets")!.Value.Guid.ToString();
+        context.Scene.DestroyEntity(context.Entity("Box").Id);
+        // Prefab のファイルは B のまま。A を指すのは、インスタンスの上書きだけ。
+        for (var index = 0; index < 2; index++)
+        {
+            var instance = context.Place(prefab, null);
+            context.Undo.Execute(SetFieldsCommand.Create(
+                context.Scene, instance, "AudioSource", ("output", new JsonObject { ["guid"] = rig.Mixer.ToString(), ["fileID"] = A })));
+        }
+        var text = SceneYaml.Write(context.Scene, PrefabTestContext.Schema);
+        Assert.Contains("propertyPath: m_Output", text);
+        Assert.DoesNotContain("m_Output: {", text);
+        context.Files.Write("Assets/Closed.scene", text);
+        context.Scene.ReplaceAll([]);
+
+        Assert.Equal(new AudioMixerUsageCount(0, 2), rig.Usage.Count(rig.Mixer, new HashSet<long> { A }));
+        Assert.True(rig.Model.RemoveGroup(A));
+
+        Assert.Equal([("A", 0, 2)], rig.Prompt.Calls);
+    }
+
     [Theory]
     [InlineData(2)]
     [InlineData(0)]

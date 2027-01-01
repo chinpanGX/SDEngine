@@ -186,6 +186,24 @@ public sealed class AudioMixerViewModelTests
         Assert.Equal(-10, rig.Data.Snapshots[1].Volumes[B]);
     }
 
+    [Theory]
+    [InlineData(-80f, -100.0)]
+    [InlineData(20f, 50.0)]
+    [InlineData(-10f, double.NaN)]
+    public void CommitVolume_ThatChangesNothing_ShowsTheAssetValue(float current, double typed)
+    {
+        using var rig = new AudioMixerRig();
+        rig.Model.SetVolume(B, current);
+        var group = rig.Group(B);
+        var undo = rig.Undo.UndoCount;
+
+        group.Volume = typed;
+        group.CommitVolume();
+
+        Assert.Equal(current, group.Volume);
+        Assert.Equal(undo, rig.Undo.UndoCount);
+    }
+
     [Fact]
     public void Volume_GoesToTheSelectedSnapshot()
     {

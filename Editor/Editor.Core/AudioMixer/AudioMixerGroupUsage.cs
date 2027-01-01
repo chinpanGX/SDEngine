@@ -81,7 +81,8 @@ public sealed partial class AudioMixerGroupUsage(SceneDocument scene, PrefabStag
         prefabStage?.DiscardSceneHistory();
     }
 
-    [GeneratedRegex(@"m_Output:\s*\{\s*fileID:\s*(?<id>-?\d+)\s*,\s*guid:\s*(?<guid>[0-9a-f]{32})")]
+    // Prefab のインスタンスで Output を上書きした参照は、propertyPath、value、objectReference の 3 行で書かれる。これも数える。
+    [GeneratedRegex(@"(?:m_Output:|propertyPath:\s*m_Output[ \t]*\r?\n\s*value:[^\n]*\n\s*objectReference:)\s*\{\s*fileID:\s*(?<id>-?\d+)\s*,\s*guid:\s*(?<guid>[0-9a-f]{32})")]
     private static partial Regex OutputPattern();
 
     // Prefab を開いているあいだの退避しているシーンも、閉じると戻るので、開いているものに入れる。
