@@ -509,6 +509,7 @@
     <ClCompile Include="Scene\Physics\RigidbodyInterpolationTests.cpp" />
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
+    <ClCompile Include="Scene\AudioMixerControlTests.cpp" />
     <ClCompile Include="Scene\AudioMixerTests.cpp" />
     <ClCompile Include="Scene\AudioSystemTests.cpp" />
     <ClCompile Include="Scene\AudioPauseTests.cpp" />

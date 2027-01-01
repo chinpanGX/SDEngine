@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
+#include <string_view>
 #include <vector>
 
 #include "Audio/AudioVoice.h"
@@ -26,7 +28,21 @@ namespace SDEngine::Scene
         // Output の参照から、声へ渡す番号を引く。空なら 0。引けなければ 0 を返し、警告を 1 回出す。
         // 0 の声は、グループを通さずに鳴る。
         [[nodiscard]] uint32_t FindGroupId(const AssetRef& output);
-        // 読み直した中身を取り込む。引けなくなったものは、一覧から外す。
+
+        // 次の 4 つは、スクリプトから呼ぶ。mixer は .mixer の参照。中のグループの参照でもよい。
+        // .mixer が引けないとき、グループが多すぎて使えないとき、名前が無いときは、何もせずに偽か空を返す。
+
+        // 値は dB。-80〜20 に収める。有限でない値は使わずに偽を返す。同じフレームの GetFloat から読める。
+        bool SetFloat(const AssetRef& mixer, std::string_view name, float value);
+        // その名前に SetFloat した値。無ければ、グループの、最後の Advance で決めた音量。
+        [[nodiscard]] std::optional<float> GetFloat(const AssetRef& mixer, std::string_view name);
+        // その名前の値を捨てる。音量は、呼んだあとの Advance で変わる。同じフレームの GetFloat は、まだ前の音量を返す。
+        bool ClearFloat(const AssetRef& mixer, std::string_view name);
+        // seconds を掛けて、Snapshot の値へ移る。呼んだあとの Advance から進む。0 以下なら、その Advance で着く。
+        // 移っているあいだに同じ Snapshot を渡すと、残りを新しい時間の速さで進む。
+        bool TransitionTo(const AssetRef& mixer, std::string_view snapshot, float seconds);
+
+        // 読み直した中身を取り込み、Snapshot の移りを進める。引けなくなったものは、一覧から外す。
         // 声の値を渡す前に、フレームに 1 回呼ぶ。
         void Advance(const FrameTime& time);
         // 今の値を engine へ渡す。
@@ -41,6 +57,9 @@ namespace SDEngine::Scene
             AudioMixerState state;
         };
 
+        // 一覧に無ければ、引いて足す。引けないときと、グループが多すぎるときは nullptr。多すぎるときの警告も出す。
+        // 返したポインタは、次に一覧が変わるまで使える。
+        [[nodiscard]] AudioMixerState* FindOrAdd(const Guid& guid);
         // skipped の中身を除いた、グループの数の合計。
         [[nodiscard]] size_t CountGroups(const Entry* skipped) const noexcept;
         void WarnTooManyGroups(const Guid& guid);

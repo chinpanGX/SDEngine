@@ -96,6 +96,20 @@ TEST_SUITE("Asset")
         CHECK(file.desc.start_snapshot == 1);
     }
 
+    TEST_CASE("audio mixer file: two names on one volume are both kept")
+    {
+        // MusicVolume と MasterVolume の 2 行を、どちらも A の音量を指す名前に替える。
+        const AudioMixerFile file =
+            Load(Replace(Replace(EditorSample(), "    name: MusicVolume\n", "    name: BgmVolume\n"),
+                         "  - guid: b0000000000000000000000000000001\n    name: MasterVolume\n",
+                         "  - guid: b0000000000000000000000000000002\n    name: BgmVolume2\n"));
+
+        CHECK(file.warnings.empty());
+        const std::vector<AudioMixerExposedParameterDesc> expected{{.name = "BgmVolume", .group = 1},
+                                                                   {.name = "BgmVolume2", .group = 1}};
+        CHECK(file.desc.exposed_parameters == expected);
+    }
+
     TEST_CASE("audio mixer file: broken trees")
     {
         SUBCASE("the shape of the yaml is wrong")

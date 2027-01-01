@@ -77,4 +77,35 @@ public sealed class AudioMixerEditTests
         Assert.True(quiet.Groups[4].IsMuted);
         Assert.Equal(-6, quiet.Snapshots[0].Volumes[AudioMixerSamples.B]);
     }
+
+    [Fact]
+    public void StartSnapshot_IsChosen_AndUndoneOnce()
+    {
+        // 見本の m_TargetSnapshot は Quiet なので、変えていないことを見分けられるように、初めの Snapshot に替える。
+        var text = AudioMixerSamples.EditorSample()
+            .Replace("m_TargetSnapshot: {fileID: 24500020}", "m_TargetSnapshot: {fileID: 24500006}", StringComparison.Ordinal);
+        var document = AudioMixerSerializer.Read(text, "editor_sample.mixer");
+        var command = AudioMixerCommands.Set(
+            document, "初めの Snapshot", data => AudioMixerEdit.SetStartSnapshot(data, AudioMixerSamples.Quiet));
+
+        command.Do();
+
+        var written = AudioMixerSerializer.Write(document);
+        Assert.Contains("m_StartSnapshot: {fileID: 24500020}", written, StringComparison.Ordinal);
+        Assert.Contains("m_TargetSnapshot: {fileID: 24500006}", written, StringComparison.Ordinal);
+
+        command.Undo();
+
+        Assert.Equal(text, AudioMixerSerializer.Write(document));
+    }
+
+    [Theory]
+    [InlineData(AudioMixerSamples.MissingSnapshot)]
+    [InlineData(AudioMixerSamples.Master)]
+    public void StartSnapshot_RefusesAnUnknownSnapshot(long snapshot)
+    {
+        var data = AudioMixerSamples.Editor().Data;
+
+        Assert.Throws<AudioMixerEditException>(() => AudioMixerEdit.SetStartSnapshot(data, snapshot));
+    }
 }

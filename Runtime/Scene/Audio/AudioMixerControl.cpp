@@ -2,6 +2,7 @@
 #include "Scene/Audio/AudioMixerControl.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 
 #include "Audio/AudioEngine.h"
@@ -64,31 +65,41 @@ namespace SDEngine::Scene
                                output.guid.ToString(), output.file_id));
     }
 
+    AudioMixerState* AudioMixerControl::FindOrAdd(const Guid& guid)
+    {
+        if (const auto found = std::ranges::find(this->mixers, guid, &Entry::guid); found != this->mixers.end())
+        {
+            return &found->state;
+        }
+        std::shared_ptr<const Asset::AudioMixerDesc> desc = LookUp(guid);
+        if (desc == nullptr)
+        {
+            return nullptr;
+        }
+        if (this->CountGroups(nullptr) + desc->groups.size() > Audio::MAX_MIXER_GROUPS)
+        {
+            this->WarnTooManyGroups(guid);
+            return nullptr;
+        }
+        std::erase(this->crowded_mixers, guid);
+        AudioMixerState& state = this->mixers.emplace_back(Entry{.guid = guid, .state = {}}).state;
+        state.SetDesc(std::move(desc), this->next_group_id);
+        return &state;
+    }
+
     uint32_t AudioMixerControl::FindGroupId(const AssetRef& output)
     {
         if (output == AssetRef{})
         {
             return 0;
         }
-        auto found = std::ranges::find(this->mixers, output.guid, &Entry::guid);
-        if (found == this->mixers.end())
+        const AudioMixerState* state = this->FindOrAdd(output.guid);
+        if (state == nullptr && LookUp(output.guid) != nullptr)
         {
-            std::shared_ptr<const Asset::AudioMixerDesc> desc = LookUp(output.guid);
-            if (desc == nullptr)
-            {
-                this->WarnMissing(output);
-                return 0;
-            }
-            if (this->CountGroups(nullptr) + desc->groups.size() > Audio::MAX_MIXER_GROUPS)
-            {
-                this->WarnTooManyGroups(output.guid);
-                return 0;
-            }
-            std::erase(this->crowded_mixers, output.guid);
-            found = this->mixers.insert(this->mixers.end(), Entry{.guid = output.guid, .state = {}});
-            found->state.SetDesc(std::move(desc), this->next_group_id);
+            // グループが多すぎる。警告は FindOrAdd が出した。
+            return 0;
         }
-        const uint32_t group_id = found->state.FindGroupId(output.file_id);
+        const uint32_t group_id = state != nullptr ? state->FindGroupId(output.file_id) : 0;
         if (group_id == 0)
         {
             this->WarnMissing(output);
@@ -101,7 +112,38 @@ namespace SDEngine::Scene
         return group_id;
     }
 
-    void AudioMixerControl::Advance(const FrameTime& /*time*/)
+    bool AudioMixerControl::SetFloat(const AssetRef& mixer, std::string_view name, float value)
+    {
+        // 有限でない大きさは、AudioEngine が受け付けずに止まる。
+        if (!std::isfinite(value))
+        {
+            LogWarning(LOG_CATEGORY, std::format("SetFloat の値が有限の数でない。使わない（{}、{}）。", name, value));
+            return false;
+        }
+        AudioMixerState* state = this->FindOrAdd(mixer.guid);
+        return state != nullptr &&
+               state->SetFloat(name, std::clamp(value, Asset::MIN_MIXER_VOLUME, Asset::MAX_MIXER_VOLUME));
+    }
+
+    std::optional<float> AudioMixerControl::GetFloat(const AssetRef& mixer, std::string_view name)
+    {
+        const AudioMixerState* state = this->FindOrAdd(mixer.guid);
+        return state != nullptr ? state->GetFloat(name) : std::nullopt;
+    }
+
+    bool AudioMixerControl::ClearFloat(const AssetRef& mixer, std::string_view name)
+    {
+        AudioMixerState* state = this->FindOrAdd(mixer.guid);
+        return state != nullptr && state->ClearFloat(name);
+    }
+
+    bool AudioMixerControl::TransitionTo(const AssetRef& mixer, std::string_view snapshot, float seconds)
+    {
+        AudioMixerState* state = this->FindOrAdd(mixer.guid);
+        return state != nullptr && state->TransitionTo(snapshot, std::isfinite(seconds) ? seconds : 0.0f);
+    }
+
+    void AudioMixerControl::Advance(const FrameTime& time)
     {
         for (size_t index = 0; index < this->mixers.size();)
         {
@@ -126,6 +168,7 @@ namespace SDEngine::Scene
                     entry.state.SetDesc(std::move(desc), this->next_group_id);
                 }
             }
+            entry.state.Advance(time.delta_seconds);
             ++index;
         }
     }

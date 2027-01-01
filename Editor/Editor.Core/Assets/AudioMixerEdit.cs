@@ -11,11 +11,7 @@ public static class AudioMixerEdit
     public static AudioMixerData SetVolume(AudioMixerData data, long group, long snapshot, float volume)
     {
         GroupIndex(data, group);
-        var index = data.Snapshots.ToList().FindIndex(item => item.FileId == snapshot);
-        if (index < 0)
-        {
-            throw new AudioMixerEditException($"Snapshot が無い: {snapshot}");
-        }
+        var index = SnapshotIndex(data, snapshot);
         // Math.Clamp は、数でない値をそのまま返す。
         if (!float.IsFinite(volume))
         {
@@ -28,6 +24,15 @@ public static class AudioMixerEdit
         };
         snapshots[index] = snapshots[index] with { Volumes = volumes };
         return data with { Snapshots = snapshots };
+    }
+
+    /// <summary>再生の初めに使う Snapshot だけを変える。エディタで編集中の Snapshot は変えない。</summary>
+    /// <param name="snapshot">Snapshot のドキュメントの fileID。</param>
+    /// <exception cref="AudioMixerEditException">data に、その fileID の Snapshot が無いとき。</exception>
+    public static AudioMixerData SetStartSnapshot(AudioMixerData data, long snapshot)
+    {
+        SnapshotIndex(data, snapshot);
+        return data with { StartSnapshot = snapshot };
     }
 
     /// <exception cref="AudioMixerEditException">無いグループ。</exception>
@@ -61,5 +66,11 @@ public static class AudioMixerEdit
     {
         var index = data.Groups.ToList().FindIndex(item => item.FileId == group);
         return index >= 0 ? index : throw new AudioMixerEditException($"グループが無い: {group}");
+    }
+
+    private static int SnapshotIndex(AudioMixerData data, long snapshot)
+    {
+        var index = data.Snapshots.ToList().FindIndex(item => item.FileId == snapshot);
+        return index >= 0 ? index : throw new AudioMixerEditException($"Snapshot が無い: {snapshot}");
     }
 }
