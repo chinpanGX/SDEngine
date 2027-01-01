@@ -813,9 +813,9 @@ namespace SDEngine::Scene
         {
             return std::move(load->error);
         }
-        std::vector<AssetRef> references;
+        PreloadTargets targets;
         if (std::optional<std::string> error =
-                this->VerifyScene(*load->file, request.path, this->preloader != nullptr ? &references : nullptr);
+                this->VerifyScene(*load->file, request.path, this->preloader != nullptr ? &targets : nullptr);
             error.has_value())
         {
             return error;
@@ -823,7 +823,7 @@ namespace SDEngine::Scene
         request.file = std::move(load->file);
         if (this->preloader != nullptr)
         {
-            this->preloader->Begin(references);
+            this->preloader->Begin(targets.references, targets.shapes);
             request.is_preloading = true;
         }
         return std::nullopt;
@@ -883,7 +883,7 @@ namespace SDEngine::Scene
     }
 
     std::optional<std::string> SceneManager::VerifyScene(const Asset::SceneFileData& file, std::string_view path,
-                                                         std::vector<AssetRef>* references) const
+                                                         PreloadTargets* targets) const
     {
         try
         {
@@ -895,9 +895,10 @@ namespace SDEngine::Scene
                 return std::format("シーンを読めない: {}（{} 行目）: {}", path, built.error().line,
                                    built.error().message);
             }
-            if (references != nullptr)
+            if (targets != nullptr)
             {
-                *references = CollectAssetReferences(trial);
+                targets->references = CollectAssetReferences(trial);
+                targets->shapes = CollectMeshShapeRequests(trial);
             }
             return std::nullopt;
         }

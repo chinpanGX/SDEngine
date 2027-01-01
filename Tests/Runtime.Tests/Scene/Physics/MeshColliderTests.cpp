@@ -17,8 +17,10 @@
 #include "Physics/SurfaceMaterial.h"
 #include "Runtime/PhysicsMeshLibrary.h"
 #include "Scene/Physics/MeshCollider.h"
+#include "Scene/Physics/MeshShapeRequests.h"
 #include "Scene/Physics/PhysicsEvents.h"
 #include "Scene/Physics/PhysicsMaterialProvider.h"
+#include "Scene/Physics/PhysicsMeshProvider.h"
 #include "Scene/Physics/PhysicsQueries.h"
 #include "Scene/Physics/PhysicsTestScene.h"
 #include "Scene/Physics/RigidbodyControl.h"
@@ -541,4 +543,72 @@ TEST_CASE("mesh collider: a trigger and a mesh on one body")
     CHECK(has_trigger_event);
     CHECK(capture.warnings.empty());
     CHECK(capture.errors.empty());
+}
+
+namespace
+{
+    // 引かれた値を覚え、形は返さない入口。
+    class RecordingMeshProvider final : public IPhysicsMeshProvider
+    {
+      public:
+        RecordingMeshProvider()
+        {
+            SetPhysicsMeshProvider(this);
+        }
+
+        ~RecordingMeshProvider() override
+        {
+            SetPhysicsMeshProvider(nullptr);
+        }
+
+        RecordingMeshProvider(const RecordingMeshProvider&) = delete;
+        RecordingMeshProvider& operator=(const RecordingMeshProvider&) = delete;
+
+        [[nodiscard]] std::shared_ptr<const SDEngine::Physics::MeshShape> Find(const AssetRef& mesh, bool is_convex,
+                                                                               const Vector3& scale) override
+        {
+            this->requests.push_back({.mesh = mesh, .is_convex = is_convex, .scale = scale});
+            return nullptr;
+        }
+
+        std::vector<MeshShapeRequest> requests;
+    };
+}
+
+TEST_CASE("mesh collider: the collected shape requests are the ones the physics looks up")
+{
+    RecordingMeshProvider provider;
+    PhysicsTestScene test;
+    constexpr SDEngine::Quaternion TURNED{0.0f, 0.3826834f, 0.0f, 0.9238795f};
+    const auto add_mesh = [](const Entity& entity, bool is_convex) {
+        entity.Add(MeshCollider{.convex = is_convex, .mesh = BuiltinRef("Cube")});
+    };
+    const Entity parent = test.Create("Parent", {1000.0f, 2.0f, 3.0f}, TURNED, {2.0f, 3.0f, 4.0f});
+    add_mesh(parent, false);
+    add_mesh(test.CreateChild(parent, "Mirrored", {1.0f, 0.0f, 0.0f}, TURNED, {-1.0f, 2.0f, 1.0f}), true);
+    // 体の下の Collider の拡大は、体から見た行列で決まる。
+    const Entity body = test.Create("Body", {0.0f, 50.0f, 0.0f}, TURNED, {0.5f, 0.5f, 2.0f});
+    body.Add(Rigidbody{});
+    add_mesh(body, true);
+    add_mesh(test.CreateChild(body, "UnderBody", {1.0f, 0.0f, 0.0f}, TURNED, {1.0f, 3.0f, 1.0f}), true);
+    // ここから下は、物理が引かない。
+    AddMesh(test, "TriangleTrigger", {}, "Cube", false, true);
+    AddMesh(test, "TriangleOnDynamic", {}, "Cube").Add(Rigidbody{});
+    AddMesh(test, "Disabled", {}, "Cube").Get<MeshCollider>().enabled = false;
+    AddMesh(test, "Inactive", {}, "Cube").Get<EntityInfo>().is_active = false;
+    add_mesh(test.Create("Flat", {}, {}, {0.0f, 1.0f, 1.0f}), false);
+    test.Create("NoMesh", {}).Add(MeshCollider{});
+
+    const std::vector<MeshShapeRequest> collected = CollectMeshShapeRequests(test.GetScene());
+    CHECK(provider.requests.empty());
+    test.Step();
+    REQUIRE(collected.size() == 4);
+    REQUIRE(provider.requests.size() == collected.size());
+    for (size_t i = 0; i < collected.size(); ++i)
+    {
+        CAPTURE(i);
+        CHECK(collected[i].mesh == provider.requests[i].mesh);
+        CHECK(collected[i].is_convex == provider.requests[i].is_convex);
+        CHECK(collected[i].scale == provider.requests[i].scale);
+    }
 }

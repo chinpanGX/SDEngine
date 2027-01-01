@@ -362,6 +362,7 @@ namespace SDEngine::App
             if (scene.physics_meshes)
             {
                 scene.physics_meshes->SetModels(&render.scene_view->library);
+                asset_loader.SetPhysicsMeshes(scene.physics_meshes.get());
                 render.preloader_reset.physics_meshes = scene.physics_meshes.get();
             }
             GetRenderExtractContext().fonts = scene.font_library ? &*scene.font_library : nullptr;

@@ -14,6 +14,7 @@
 #include "Asset/SceneFile.h"
 #include "Core/Guid.h"
 #include "Core/Reflection/ValueTypes.h"
+#include "Scene/Physics/MeshShapeRequests.h"
 #include "Scene/PlayController.h"
 #include "Scene/RenderSettings.h"
 
@@ -181,6 +182,13 @@ namespace SDEngine::Scene
         // ワーカーと受け渡す状態。
         struct DocumentLoad;
 
+        // 先に読む入口に渡す物。
+        struct PreloadTargets
+        {
+            std::vector<AssetRef> references;
+            std::vector<MeshShapeRequest> shapes;
+        };
+
         struct Request
         {
             std::string path;
@@ -239,10 +247,10 @@ namespace SDEngine::Scene
         [[nodiscard]] SceneReadSources MakeReadSources() const;
         // メインスレッドで読む。失敗したら、エラーをログに出す。
         [[nodiscard]] std::optional<Asset::SceneFileData> ReadScene(std::string_view path) const;
-        // 仮の Scene に作れることを確かめる。references が空でなければ、アセットの参照を集める。
+        // 仮の Scene に作れることを確かめる。targets が空でなければ、先に読む物を集める。
         // 失敗したら、エラーの文を返す。
         [[nodiscard]] std::optional<std::string> VerifyScene(const Asset::SceneFileData& file, std::string_view path,
-                                                             std::vector<AssetRef>* references) const;
+                                                             PreloadTargets* targets) const;
         [[nodiscard]] bool Build(Scene& scene, const Asset::SceneFileData& file, std::string_view path) const;
         // 切り替えで消さない印のある根は残す。
         void DestroyRoots(Scene& scene);

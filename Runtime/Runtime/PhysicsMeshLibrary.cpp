@@ -28,6 +28,17 @@ namespace SDEngine
         {
             return text.size() >= tail.size() && text.substr(text.size() - tail.size()) == tail;
         }
+
+        const PhysicsMeshLibrary::Geometry* FindGeometry(const PhysicsMeshLibrary::Geometries* geometries,
+                                                         int64_t file_id)
+        {
+            if (geometries == nullptr)
+            {
+                return nullptr;
+            }
+            const auto found = std::ranges::find(*geometries, file_id, &PhysicsMeshLibrary::Geometry::file_id);
+            return found != geometries->end() ? &*found : nullptr;
+        }
     }
 
     PhysicsMeshLibrary::PhysicsMeshLibrary(const Asset::AssetRegistry& registry_, std::filesystem::path project_root_)
@@ -87,8 +98,9 @@ namespace SDEngine
                 for (std::vector<Shape>& shapes : request.shapes)
                 {
                     // 体が持っている形は残す。同じ拡大をまた引いたときに、同じ形を返すため。
-                    const auto unused = std::ranges::remove_if(
-                        shapes, [](const Shape& shape) { return !shape.is_used && shape.shape.use_count() == 1; });
+                    const auto unused = std::ranges::remove_if(shapes, [](const Shape& shape) {
+                        return !shape.is_used && !shape.is_unclaimed && shape.shape.use_count() == 1;
+                    });
                     is_changed = !unused.empty() || is_changed;
                     shapes.erase(unused.begin(), unused.end());
                     for (Shape& shape : shapes)
@@ -101,6 +113,54 @@ namespace SDEngine
         return is_changed;
     }
 
+    PhysicsMeshLibrary::Model& PhysicsMeshLibrary::GetModel(const Guid& guid,
+                                                            std::shared_ptr<const Geometries> prepared)
+    {
+        const auto [found, is_new] = this->models.try_emplace(guid);
+        Model& model = found->second;
+        if (!is_new)
+        {
+            return model;
+        }
+        model.guid = Asset::AssetGuid(guid);
+        if (model.guid == Asset::BuiltinAssets::GetGuid())
+        {
+            model.is_builtin = true;
+            model.is_loaded = true;
+            std::vector<int64_t> file_ids;
+            for (const Asset::BuiltinAssetInfo& info : Asset::BuiltinAssets::GetAssets())
+            {
+                if (info.kind == Asset::BuiltinAssetKind::Mesh)
+                {
+                    file_ids.push_back(info.file_id);
+                }
+            }
+            model.geometries = MakeGeometries(Asset::BuiltinAssets::CreateModelData(), file_ids);
+            return model;
+        }
+        static_cast<void>(this->Refresh(model, false, std::move(prepared)));
+        if (model.registry_path.empty())
+        {
+            LogWarning("Physics", std::format("Mesh Collider のメッシュを引けない（形が無い）: {}", guid.ToString()));
+            model.is_warned = true;
+        }
+        return model;
+    }
+
+    PhysicsMeshLibrary::Request& PhysicsMeshLibrary::GetRequest(Model& model, int64_t file_id)
+    {
+        const auto request = std::ranges::find(model.requests, file_id, &Request::file_id);
+        return request != model.requests.end() ? *request : model.requests.emplace_back(Request{.file_id = file_id});
+    }
+
+    PhysicsMeshLibrary::Shape* PhysicsMeshLibrary::FindShape(Request& request, bool is_convex, const Vector3& scale)
+    {
+        std::vector<Shape>& shapes = request.shapes[is_convex ? 1 : 0];
+        const auto found =
+            std::ranges::find_if(shapes, [&](const Shape& shape) { return IsSameScale(shape.scale, scale); });
+        return found != shapes.end() ? &*found : nullptr;
+    }
+
     std::shared_ptr<const Physics::MeshShape> PhysicsMeshLibrary::Find(const AssetRef& mesh, bool is_convex,
                                                                        const Vector3& scale)
     {
@@ -108,89 +168,156 @@ namespace SDEngine
         {
             return nullptr;
         }
-        const auto [found, is_new] = this->models.try_emplace(mesh.guid);
-        Model& model = found->second;
-        if (is_new)
-        {
-            model.guid = Asset::AssetGuid(mesh.guid);
-            if (model.guid == Asset::BuiltinAssets::GetGuid())
-            {
-                model.is_builtin = true;
-                model.is_loaded = true;
-                std::vector<int64_t> file_ids;
-                for (const Asset::BuiltinAssetInfo& info : Asset::BuiltinAssets::GetAssets())
-                {
-                    if (info.kind == Asset::BuiltinAssetKind::Mesh)
-                    {
-                        file_ids.push_back(info.file_id);
-                    }
-                }
-                SetGeometries(model, Asset::BuiltinAssets::CreateModelData(), file_ids);
-            }
-            else
-            {
-                static_cast<void>(this->Refresh(model, false));
-                if (model.registry_path.empty())
-                {
-                    LogWarning("Physics",
-                               std::format("Mesh Collider のメッシュを引けない（形が無い）: {}", mesh.guid.ToString()));
-                    model.is_warned = true;
-                }
-            }
-        }
-
-        auto request = std::ranges::find(model.requests, mesh.file_id, &Request::file_id);
-        if (request == model.requests.end())
-        {
-            model.requests.push_back(Request{.file_id = mesh.file_id});
-            request = model.requests.end() - 1;
-        }
-        const auto geometry = std::ranges::find(model.geometries, mesh.file_id, &Geometry::file_id);
-        if (geometry == model.geometries.end())
+        Model& model = this->GetModel(mesh.guid, nullptr);
+        Request& request = GetRequest(model, mesh.file_id);
+        if (FindGeometry(model.geometries.get(), mesh.file_id) == nullptr)
         {
             // 読めていないモデルは、モデルの警告が出ている。
-            if (model.is_loaded && !request->is_missing_warned)
+            if (model.is_loaded && !request.is_missing_warned)
             {
                 LogWarning("Physics", std::format("Mesh Collider のメッシュがファイルに無い（形が無い）: {}",
                                                   this->Describe(model, mesh.file_id)));
-                request->is_missing_warned = true;
+                request.is_missing_warned = true;
             }
             return nullptr;
         }
+        if (Shape* const shape = FindShape(request, is_convex, scale))
+        {
+            shape->is_used = true;
+            shape->is_unclaimed = false;
+            return shape->shape;
+        }
+        if (std::ranges::any_of(request.failed_scales[is_convex ? 1 : 0],
+                                [&](const Vector3& failed) { return IsSameScale(failed, scale); }))
+        {
+            return nullptr;
+        }
+        PreparedShape created{.request = {.mesh = mesh, .is_convex = is_convex, .scale = scale},
+                              .geometries = model.geometries,
+                              .shape = nullptr};
+        CreateShape(created);
+        this->StoreShape(model, request, created.request, created.shape);
+        return created.shape;
+    }
 
-        const size_t kind = is_convex ? 1 : 0;
-        for (Shape& shape : request->shapes[kind])
+    void PhysicsMeshLibrary::StoreShape(const Model& model, Request& request, const Scene::MeshShapeRequest& shape,
+                                        std::shared_ptr<const Physics::MeshShape> created)
+    {
+        const size_t kind = shape.is_convex ? 1 : 0;
+        if (created != nullptr)
         {
-            if (IsSameScale(shape.scale, scale))
-            {
-                shape.is_used = true;
-                return shape.shape;
-            }
+            request.shapes[kind].push_back(Shape{.scale = shape.scale, .shape = std::move(created)});
+            return;
         }
-        std::vector<Vector3>& failed_scales = request->failed_scales[kind];
-        if (std::ranges::any_of(failed_scales, [&](const Vector3& failed) { return IsSameScale(failed, scale); }))
+        std::vector<Vector3>& failed_scales = request.failed_scales[kind];
+        if (failed_scales.size() >= MAX_FAILED_SCALE_COUNT)
         {
-            return nullptr;
+            failed_scales.erase(failed_scales.begin());
         }
+        failed_scales.push_back(shape.scale);
+        if (!request.is_shape_warned[kind])
+        {
+            LogWarning("Physics",
+                       std::format("Mesh Collider の形を作れない（形が無い）: {}{}",
+                                   this->Describe(model, request.file_id), shape.is_convex ? " Convex" : ""));
+            request.is_shape_warned[kind] = true;
+        }
+    }
 
-        auto created = Physics::MeshShape::Create(geometry->vertices, geometry->indices, scale, is_convex);
-        if (!created)
+    void PhysicsMeshLibrary::CreateShape(PreparedShape& prepared)
+    {
+        const Geometry* const geometry = FindGeometry(prepared.geometries.get(), prepared.request.mesh.file_id);
+        if (geometry == nullptr)
         {
-            if (failed_scales.size() >= MAX_FAILED_SCALE_COUNT)
+            return;
+        }
+        auto created = Physics::MeshShape::Create(geometry->vertices, geometry->indices, prepared.request.scale,
+                                                  prepared.request.is_convex);
+        prepared.shape = created ? std::move(*created) : nullptr;
+    }
+
+    bool PhysicsMeshLibrary::IsSameShape(const Scene::MeshShapeRequest& a, const Scene::MeshShapeRequest& b)
+    {
+        return a.mesh == b.mesh && a.is_convex == b.is_convex && IsSameScale(a.scale, b.scale);
+    }
+
+    std::shared_ptr<const PhysicsMeshLibrary::Geometries> PhysicsMeshLibrary::FindGeometries(const AssetRef& mesh)
+    {
+        if (const auto found = this->models.find(mesh.guid); found != this->models.end())
+        {
+            return found->second.geometries;
+        }
+        const Asset::AssetGuid guid(mesh.guid);
+        if (guid != Asset::BuiltinAssets::GetGuid())
+        {
+            const auto path = this->registry.FindPath(guid);
+            if (!path || this->render_models == nullptr ||
+                this->render_models->FindLoadedByPath(std::string(*path)) == nullptr)
             {
-                failed_scales.erase(failed_scales.begin());
+                return nullptr;
             }
-            failed_scales.push_back(scale);
-            if (!request->is_shape_warned[kind])
+            Model probe;
+            this->SetPath(probe, *path);
+            if (IsFileChanged(probe, this->stale_keys))
             {
-                LogWarning("Physics", std::format("Mesh Collider の形を作れない（形が無い）: {}{}",
-                                                  this->Describe(model, mesh.file_id), is_convex ? " Convex" : ""));
-                request->is_shape_warned[kind] = true;
+                return nullptr;
             }
+        }
+        return this->GetModel(mesh.guid, nullptr).geometries;
+    }
+
+    std::shared_ptr<const Physics::MeshShape> PhysicsMeshLibrary::FindCreated(const Scene::MeshShapeRequest& shape)
+    {
+        const auto model = this->models.find(shape.mesh.guid);
+        if (model == this->models.end())
+        {
             return nullptr;
         }
-        request->shapes[kind].push_back(Shape{.scale = scale, .shape = std::move(*created)});
-        return request->shapes[kind].back().shape;
+        const auto request = std::ranges::find(model->second.requests, shape.mesh.file_id, &Request::file_id);
+        if (request == model->second.requests.end())
+        {
+            return nullptr;
+        }
+        const Shape* const found = FindShape(*request, shape.is_convex, shape.scale);
+        return found != nullptr ? found->shape : nullptr;
+    }
+
+    void PhysicsMeshLibrary::AddPrepared(PreparedShape&& prepared)
+    {
+        Model& model = this->GetModel(prepared.request.mesh.guid, prepared.geometries);
+        if (model.geometries != prepared.geometries ||
+            FindGeometry(model.geometries.get(), prepared.request.mesh.file_id) == nullptr)
+        {
+            return;
+        }
+        Request& request = GetRequest(model, prepared.request.mesh.file_id);
+        Shape* shape = FindShape(request, prepared.request.is_convex, prepared.request.scale);
+        if (shape == nullptr)
+        {
+            this->StoreShape(model, request, prepared.request, std::move(prepared.shape));
+            shape = FindShape(request, prepared.request.is_convex, prepared.request.scale);
+        }
+        if (shape != nullptr)
+        {
+            shape->is_unclaimed = true;
+        }
+    }
+
+    void PhysicsMeshLibrary::ReleaseUnclaimed()
+    {
+        for (auto& [guid, model] : this->models)
+        {
+            for (Request& request : model.requests)
+            {
+                for (std::vector<Shape>& shapes : request.shapes)
+                {
+                    for (Shape& shape : shapes)
+                    {
+                        shape.is_unclaimed = false;
+                    }
+                }
+            }
+        }
     }
 
     size_t PhysicsMeshLibrary::GetShapeCount() const noexcept
@@ -235,7 +362,21 @@ namespace SDEngine
         return false;
     }
 
-    bool PhysicsMeshLibrary::Refresh(Model& model, bool force_load)
+    void PhysicsMeshLibrary::SetPath(Model& model, std::string_view path) const
+    {
+        model.registry_path = path;
+        const std::filesystem::path full =
+            this->project_root / std::filesystem::path(std::u8string(path.begin(), path.end()));
+        const std::u8string text = std::filesystem::absolute(full).generic_u8string();
+        model.path_key = NormalizePathKey(std::string(text.begin(), text.end()));
+        model.bin_directory_key.clear();
+        if (EndsWith(model.path_key, ".gltf"))
+        {
+            model.bin_directory_key = model.path_key.substr(0, model.path_key.find_last_of('/') + 1);
+        }
+    }
+
+    bool PhysicsMeshLibrary::Refresh(Model& model, bool force_load, std::shared_ptr<const Geometries> prepared)
     {
         const auto path = this->registry.FindPath(model.guid);
         if (!path)
@@ -252,38 +393,34 @@ namespace SDEngine
             model.registry_path.clear();
             model.path_key.clear();
             model.bin_directory_key.clear();
-            model.geometries.clear();
+            model.geometries = nullptr;
             model.requests.clear();
             return true;
         }
         if (*path != model.registry_path)
         {
-            model.registry_path = *path;
-            const std::filesystem::path full =
-                this->project_root / std::filesystem::path(std::u8string(path->begin(), path->end()));
-            const std::u8string text = std::filesystem::absolute(full).generic_u8string();
-            model.path_key = NormalizePathKey(std::string(text.begin(), text.end()));
-            model.bin_directory_key.clear();
-            if (EndsWith(model.path_key, ".gltf"))
-            {
-                model.bin_directory_key = model.path_key.substr(0, model.path_key.find_last_of('/') + 1);
-            }
-            return this->Load(model);
+            this->SetPath(model, *path);
+            return this->Load(model, std::move(prepared));
         }
-        return force_load && this->Load(model);
+        return force_load && this->Load(model, nullptr);
     }
 
-    bool PhysicsMeshLibrary::Load(Model& model)
+    bool PhysicsMeshLibrary::Load(Model& model, std::shared_ptr<const Geometries> prepared)
     {
-        const bool can_use_models =
-            !model.has_read && this->render_models != nullptr && !IsFileChanged(model, this->stale_keys);
+        const bool can_use_models = !model.has_read && !IsFileChanged(model, this->stale_keys);
         model.has_read = true;
-        if (const LoadedModel* known =
-                can_use_models ? this->render_models->FindLoadedByPath(model.registry_path) : nullptr)
+        if (can_use_models && prepared == nullptr && this->render_models != nullptr)
+        {
+            if (const LoadedModel* const known = this->render_models->FindLoadedByPath(model.registry_path))
+            {
+                prepared = MakeGeometries(known->data, known->mesh_file_ids);
+            }
+        }
+        if (can_use_models && prepared != nullptr)
         {
             model.is_warned = false;
             model.is_loaded = true;
-            SetGeometries(model, known->data, known->mesh_file_ids);
+            model.geometries = std::move(prepared);
             model.requests.clear();
             return true;
         }
@@ -310,20 +447,20 @@ namespace SDEngine
                 file_ids.push_back(sub_asset.file_id);
             }
         }
-        SetGeometries(model, loaded->model, file_ids);
+        model.geometries = MakeGeometries(loaded->model, file_ids);
         // 形も、作れなかった結果も、警告の印も、前の中身のもの。体は、次の刻みで新しい形を引く。
         model.requests.clear();
         return true;
     }
 
-    void PhysicsMeshLibrary::SetGeometries(Model& model, const Asset::ModelData& data,
-                                           const std::vector<int64_t>& file_ids)
+    std::shared_ptr<const PhysicsMeshLibrary::Geometries> PhysicsMeshLibrary::MakeGeometries(
+        const Asset::ModelData& data, const std::vector<int64_t>& file_ids)
     {
-        model.geometries.clear();
+        auto geometries = std::make_shared<Geometries>();
         const size_t count = std::min(data.meshes.size(), file_ids.size());
         for (size_t index = 0; index < count; ++index)
         {
-            Geometry& geometry = model.geometries.emplace_back();
+            Geometry& geometry = geometries->emplace_back();
             geometry.file_id = file_ids[index];
             for (const Asset::MeshPrimitive& primitive : data.meshes[index].primitives)
             {
@@ -338,6 +475,7 @@ namespace SDEngine
                 }
             }
         }
+        return geometries;
     }
 
     std::string PhysicsMeshLibrary::Describe(const Model& model, int64_t file_id) const

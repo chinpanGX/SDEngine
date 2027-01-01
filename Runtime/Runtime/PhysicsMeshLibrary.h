@@ -13,6 +13,7 @@
 #include "Core/FileWatcher.h"
 #include "Core/Guid.h"
 #include "Core/Result.h"
+#include "Scene/Physics/MeshShapeRequests.h"
 #include "Scene/Physics/PhysicsMeshProvider.h"
 
 namespace SDEngine
@@ -25,6 +26,27 @@ namespace SDEngine
     class PhysicsMeshLibrary final : public Scene::IPhysicsMeshProvider
     {
       public:
+        // メッシュ 1 つの、全部の MeshPrimitive を 1 つの並びにまとめたもの。
+        struct Geometry
+        {
+            int64_t file_id = 0;
+            std::vector<Float3> vertices;
+            std::vector<uint32_t> indices;
+        };
+
+        // モデル 1 つの、全部のメッシュ。作ったあとは変えない。読み直すと、別の物に替わる。
+        using Geometries = std::vector<Geometry>;
+
+        // ほかのスレッドで先に作る形 1 つ。
+        struct PreparedShape
+        {
+            Scene::MeshShapeRequest request;
+            // 形の元。AddPrepared は、これが今のモデルの中身と同じときだけ受け取る。
+            std::shared_ptr<const Geometries> geometries;
+            // 作れなければ nullptr。
+            std::shared_ptr<const Physics::MeshShape> shape;
+        };
+
         // 作ると、SetPhysicsMeshProvider に自分を渡す。壊すと、今の入口が自分なら nullptr に戻す。
         // registry は、このクラスより長く生きていること。project_root は、registry の Scan に渡したフォルダ。
         PhysicsMeshLibrary(const Asset::AssetRegistry& registry, std::filesystem::path project_root);
@@ -53,17 +75,28 @@ namespace SDEngine
         // このクラスが自分でモデルのファイルを読んだ回数。失敗も数える。描画のモデルの表から受け取った分は数えない。
         [[nodiscard]] uint32_t GetFileReadCount() const noexcept;
 
+        // data の meshes と file_ids は同じ並び。どのスレッドからも呼べる。
+        [[nodiscard]] static std::shared_ptr<const Geometries> MakeGeometries(const Asset::ModelData& data,
+                                                                              const std::vector<int64_t>& file_ids);
+        // prepared の geometries から形を作る。どのスレッドからも呼べる。
+        static void CreateShape(PreparedShape& prepared);
+        // 同じ形になる頼みか。
+        [[nodiscard]] static bool IsSameShape(const Scene::MeshShapeRequest& a, const Scene::MeshShapeRequest& b);
+
+        // mesh のモデルの中身。ファイルを読まずに分からなければ nullptr。
+        [[nodiscard]] std::shared_ptr<const Geometries> FindGeometries(const AssetRef& mesh);
+        // 覚えた形。無ければ nullptr。作らない。
+        [[nodiscard]] std::shared_ptr<const Physics::MeshShape> FindCreated(const Scene::MeshShapeRequest& shape);
+        // 先に作った形を受け取る。まだ読んでいないモデルなら、中身も受け取る。作っているあいだにモデルが変わっていれば、
+        // 捨てる。受け取った形は、初めて引かれるか ReleaseUnclaimed を呼ぶまで、Update で捨てない
+        // （シーンを作ってから最初の刻みまで、何フレームも空くことがあるため）。
+        void AddPrepared(PreparedShape&& prepared);
+        // 受け取ってから引かれていない形を、ほかの形と同じ扱いに戻す。
+        void ReleaseUnclaimed();
+
       private:
         // 覚える、作れなかった拡大の数。拡大を動かし続けても、増え続けないようにする。
         static constexpr size_t MAX_FAILED_SCALE_COUNT = 16;
-
-        // メッシュ 1 つの、全部の MeshPrimitive を 1 つの並びにまとめたもの。
-        struct Geometry
-        {
-            int64_t file_id = 0;
-            std::vector<Float3> vertices;
-            std::vector<uint32_t> indices;
-        };
 
         struct Shape
         {
@@ -71,6 +104,8 @@ namespace SDEngine
             std::shared_ptr<const Physics::MeshShape> shape;
             // 前の Update のあとに引かれた。
             bool is_used = true;
+            // AddPrepared で受け取ってから、まだ引かれていない。
+            bool is_unclaimed = false;
         };
 
         // 引かれた fileID ごとの形。添字は Convex のオフ（0）とオン（1）。
@@ -95,7 +130,8 @@ namespace SDEngine
             std::string path_key;
             // .gltf のフォルダの鍵（終わりの区切りを含む）。.gltf でなければ空。同じフォルダの .bin の変更を見る。
             std::string bin_directory_key;
-            std::vector<Geometry> geometries;
+            // 読めていなければ nullptr。
+            std::shared_ptr<const Geometries> geometries;
             std::vector<Request> requests;
             bool is_builtin = false;
             bool is_loaded = false;
@@ -105,13 +141,23 @@ namespace SDEngine
             bool has_read = false;
         };
 
+        // path（registry のパス）と、そこから決まる鍵を入れる。
+        void SetPath(Model& model, std::string_view path) const;
         // keys のどれかが、model のファイル、その .meta、同じフォルダの .bin（.gltf のときだけ）なら true。
         [[nodiscard]] static bool IsFileChanged(const Model& model, const std::vector<std::string>& keys);
+        // 覚えたモデル。無ければ作って読む。prepared は、Load と同じ。
+        Model& GetModel(const Guid& guid, std::shared_ptr<const Geometries> prepared);
+        static Request& GetRequest(Model& model, int64_t file_id);
+        // 覚えた形。無ければ nullptr。
+        [[nodiscard]] static Shape* FindShape(Request& request, bool is_convex, const Vector3& scale);
+        // 作った結果を覚える。created が nullptr なら、作れなかったことを覚えて警告を出す。
+        void StoreShape(const Model& model, Request& request, const Scene::MeshShapeRequest& shape,
+                        std::shared_ptr<const Physics::MeshShape> created);
         // 表を引き直し、パスが変わったか force_load のときに読む。形を外したら true。
-        bool Refresh(Model& model, bool force_load);
-        // 初めて読むモデルで、ファイルが変わっていなければ、描画のモデルの表の中身を使う。ほかは、ファイルから読む。
-        bool Load(Model& model);
-        static void SetGeometries(Model& model, const Asset::ModelData& data, const std::vector<int64_t>& file_ids);
+        bool Refresh(Model& model, bool force_load, std::shared_ptr<const Geometries> prepared = nullptr);
+        // 初めて読むモデルで、ファイルが変わっていなければ、prepared か、描画のモデルの表の中身を使う。
+        // ほかは、ファイルから読む。
+        bool Load(Model& model, std::shared_ptr<const Geometries> prepared);
         [[nodiscard]] std::string Describe(const Model& model, int64_t file_id) const;
 
         const Asset::AssetRegistry& registry;

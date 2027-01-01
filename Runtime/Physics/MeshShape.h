@@ -27,9 +27,11 @@ namespace SDEngine::Physics
         MeshShape& operator=(const MeshShape&) = delete;
 
         // indices は、三角形ごとに 3 つ。左手系で、表から見て時計回り。scale は符号を含む。
-        // 物理の世界より先に呼んでよい。形を作れないときは InvalidShape を返す。
+        // 物理の世界より先に、どのスレッドからも呼んでよい。形を作れないときは InvalidShape を返す。
         [[nodiscard]] static Result<std::shared_ptr<const MeshShape>, PhysicsError> Create(
             std::span<const Float3> vertices, std::span<const uint32_t> indices, const Vector3& scale, bool is_convex);
+        // このスレッドで Create が呼ばれた回数。どのスレッドで形を作ったかを、テストで確かめるため。
+        [[nodiscard]] static uint32_t GetCreateCountOnThisThread() noexcept;
         [[nodiscard]] bool IsConvex() const noexcept;
         // 拡大を掛けたあとの、形のローカルの外接の箱。
         [[nodiscard]] const Bounds& GetBounds() const noexcept;

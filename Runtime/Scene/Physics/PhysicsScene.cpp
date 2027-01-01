@@ -186,22 +186,6 @@ namespace SDEngine::Scene
             return desc;
         }
 
-        // 体の拡大とゆがみ。ワールドの行列から、平行移動とワールドの回転を取り除く。
-        // Collider と体のワールドの行列の差からは作らない。原点から遠いと、誤差が増えるため。
-        [[nodiscard]] DirectX::XMFLOAT4X4 MakeBodyScale(const PhysicsNode& node)
-        {
-            DirectX::XMFLOAT4X4 linear = node.world;
-            linear._41 = 0.0f;
-            linear._42 = 0.0f;
-            linear._43 = 0.0f;
-            DirectX::XMFLOAT4X4 inverse_rotation;
-            DirectX::XMStoreFloat4x4(
-                &inverse_rotation,
-                DirectX::XMMatrixRotationQuaternion(DirectX::XMQuaternionInverse(DirectX::XMVectorSet(
-                    node.world_rotation.x, node.world_rotation.y, node.world_rotation.z, node.world_rotation.w))));
-            return MultiplyMatrices(linear, inverse_rotation);
-        }
-
         // 動き方が変わると、力、速度、行き先、眠りは捨てる。すぐ移した先は、もう移し終わった扱いなので残す。
         void SetEarlyKinematic(EarlyMotion& motion, bool is_kinematic)
         {

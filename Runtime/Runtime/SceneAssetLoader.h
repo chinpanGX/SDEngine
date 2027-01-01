@@ -18,6 +18,7 @@
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploadJob.h"
 #include "Runtime/ModelLibrary.h"
+#include "Runtime/PhysicsMeshLibrary.h"
 #include "Runtime/VolumeInputBuilder.h"
 #include "Scene/SceneAssetPreloader.h"
 
@@ -32,6 +33,7 @@ namespace SDEngine
     class VolumeProfileFiles;
 
     // 裏で読むシーンが使うモデル、材質、画像、Volume Profile を、エンティティを作る前に読む。
+    // Mesh Collider の形も、ワーカースレッドで作っておく。
     // ファイルの読み込みと復号はワーカースレッド、GPU への転送は Update（メインスレッド）が、1
     // フレームの上限までずつ行う。 読んだ物と送った物は、Commit まで自分で持つ。今のシーンが引く表には、Commit で渡す。
     // 読めなかったことも Commit で渡し、警告は受け取った表が出す（メインスレッドで読み直さず、警告を 2
@@ -54,7 +56,10 @@ namespace SDEngine
         // files が null なら、Profile の中の画像だけを渡す。find_sent は、エディタから届いた Profile を引く。空でよい。
         void SetVolumeProfiles(VolumeProfileFiles* files, VolumeProfileResolver find_sent);
 
-        void Begin(std::span<const AssetRef> references) override;
+        // null なら、Mesh Collider の形を先に作らない。
+        void SetPhysicsMeshes(PhysicsMeshLibrary* physics_meshes) noexcept;
+
+        void Begin(std::span<const AssetRef> references, std::span<const Scene::MeshShapeRequest> shapes = {}) override;
         [[nodiscard]] float GetProgress() const override;
         void Commit() override;
         void Cancel() override;
@@ -71,12 +76,16 @@ namespace SDEngine
         struct ReadTexture;
         struct ReadDocument;
         struct ReadProfile;
+        struct ShapeWork;
         struct SentModel;
         struct SentTexture;
 
         void AddProfileTextures(const RenderPipeline::VolumeProfile& profile, std::vector<TextureRequest>& requests);
         // まだ表にも手元にも無い画像なら、requests に足して真。
         bool RequestTexture(TextureRequest request, std::vector<TextureRequest>& requests);
+        // shapes のうち、まだ無い形を next に足す。next のモデルの並びを決めたあとに呼ぶ。
+        void RequestShapes(std::span<const Scene::MeshShapeRequest> requests, Worker& next);
+        void SendShapes();
         void StartWorker(std::shared_ptr<Worker> next);
         void ReceiveFromWorker();
         void UploadModels(RenderPipeline::UploadBudget& budget);
@@ -97,6 +106,7 @@ namespace SDEngine
         UiContentLibrary* ui_content = nullptr;
         VolumeProfileFiles* profile_files = nullptr;
         VolumeProfileResolver find_sent;
+        PhysicsMeshLibrary* physics_meshes = nullptr;
 
         std::shared_ptr<Worker> worker;
         // ワーカーから受け取り、まだ送っていない物。先頭から送る。
@@ -110,6 +120,8 @@ namespace SDEngine
         std::vector<SentTexture> sent_textures;
         std::vector<ReadDocument> documents;
         std::vector<ReadProfile> profiles;
+        // 作った形と、もう表にある形。表にある形も持つのは、Commit までに捨てられないようにするため。
+        std::vector<PhysicsMeshLibrary::PreparedShape> shapes;
         // 参照にある .mat の GUID の全部。編集が指す画像を調べるのに使う。
         std::vector<Asset::AssetGuid> material_guids;
         // シーンが画像として直接指す参照（UI の Image）。裏で読むかどうかと別に控え、Commit で大きさを渡す。

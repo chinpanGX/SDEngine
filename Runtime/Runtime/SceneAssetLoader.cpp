@@ -115,6 +115,13 @@ namespace SDEngine
         std::optional<RenderPipeline::VolumeProfile> profile;
     };
 
+    struct SceneAssetLoader::ShapeWork
+    {
+        // 形の元を、このパスのモデルから取る。空なら、shape.geometries が始めから入っている。
+        std::string model_path;
+        PhysicsMeshLibrary::PreparedShape shape;
+    };
+
     struct SceneAssetLoader::SentModel
     {
         std::string path;
@@ -142,6 +149,7 @@ namespace SDEngine
         std::vector<std::string> profile_paths;
         std::vector<TextureRequest> textures;
         std::set<std::string> texture_keys;
+        std::vector<ShapeWork> shapes;
 
         // 読んだ物。mutex で守る。
         std::mutex mutex;
@@ -150,6 +158,7 @@ namespace SDEngine
         std::vector<ReadTexture> read_textures;
         std::vector<ReadDocument> read_documents;
         std::vector<ReadProfile> read_profiles;
+        std::vector<PhysicsMeshLibrary::PreparedShape> created_shapes;
         // 材質と Profile の中から見つけた画像の数と、読み終えた物の数。
         std::atomic<uint32_t> discovered_count{0};
         std::atomic<uint32_t> decoded_count{0};
@@ -185,9 +194,34 @@ namespace SDEngine
             if (read.loaded)
             {
                 read.decoded = RenderPipeline::DecodeModelTextures(read.loaded->data, read.loaded->mtoon_materials);
+                this->TakeGeometries(path, *read.loaded);
             }
             const std::scoped_lock lock(this->mutex);
             this->read_models.push_back(std::move(read));
+        }
+
+        // モデルはこのあとメインスレッドに渡すので、形の元を写しておく。
+        void TakeGeometries(const std::string& path, const LoadedModel& model)
+        {
+            std::shared_ptr<const PhysicsMeshLibrary::Geometries> geometries;
+            for (ShapeWork& work : this->shapes)
+            {
+                if (work.model_path == path)
+                {
+                    if (geometries == nullptr)
+                    {
+                        geometries = PhysicsMeshLibrary::MakeGeometries(model.data, model.mesh_file_ids);
+                    }
+                    work.shape.geometries = geometries;
+                }
+            }
+        }
+
+        void CreateShape(ShapeWork& work)
+        {
+            PhysicsMeshLibrary::CreateShape(work.shape);
+            const std::scoped_lock lock(this->mutex);
+            this->created_shapes.push_back(std::move(work.shape));
         }
 
         void ReadMaterial(const Asset::AssetGuid& guid)
@@ -321,6 +355,12 @@ namespace SDEngine
                 this->ReadTextureAt(this->textures[index]);
                 finish_one();
             }
+            // 最後に作る。作っているあいだに、メインスレッドが画像の転送を進められる。
+            for (ShapeWork& work : this->shapes)
+            {
+                this->CreateShape(work);
+                finish_one();
+            }
             if (SUCCEEDED(com))
             {
                 CoUninitialize();
@@ -381,6 +421,11 @@ namespace SDEngine
         this->find_sent = std::move(find_sent_);
     }
 
+    void SceneAssetLoader::SetPhysicsMeshes(PhysicsMeshLibrary* physics_meshes_) noexcept
+    {
+        this->physics_meshes = physics_meshes_;
+    }
+
     bool SceneAssetLoader::IsActive() const noexcept
     {
         return this->is_active;
@@ -419,7 +464,64 @@ namespace SDEngine
         }
     }
 
-    void SceneAssetLoader::Begin(std::span<const AssetRef> references)
+    void SceneAssetLoader::RequestShapes(std::span<const Scene::MeshShapeRequest> requests, Worker& next)
+    {
+        if (this->physics_meshes == nullptr)
+        {
+            return;
+        }
+        // 前に渡して、まだ引かれていない形は、もう待たない。
+        this->physics_meshes->ReleaseUnclaimed();
+        std::vector<Scene::MeshShapeRequest> seen;
+        for (const Scene::MeshShapeRequest& request : requests)
+        {
+            if (std::ranges::any_of(seen, [&request](const Scene::MeshShapeRequest& other) {
+                    return PhysicsMeshLibrary::IsSameShape(other, request);
+                }))
+            {
+                continue;
+            }
+            seen.push_back(request);
+            ShapeWork work{.model_path = {},
+                           .shape = {.request = request,
+                                     .geometries = this->physics_meshes->FindGeometries(request.mesh),
+                                     .shape = this->physics_meshes->FindCreated(request)}};
+            if (work.shape.shape != nullptr)
+            {
+                this->shapes.push_back(std::move(work.shape));
+                continue;
+            }
+            if (work.shape.geometries == nullptr)
+            {
+                const auto path = this->registry.FindPath(Asset::AssetGuid(request.mesh.guid));
+                if (!path || !std::ranges::contains(next.model_paths, *path))
+                {
+                    continue;
+                }
+                work.model_path = *path;
+            }
+            next.shapes.push_back(std::move(work));
+        }
+    }
+
+    void SceneAssetLoader::SendShapes()
+    {
+        if (this->physics_meshes != nullptr)
+        {
+            for (PhysicsMeshLibrary::PreparedShape& shape : this->shapes)
+            {
+                // モデルを読めなかった形は渡さない。引かれたときに、表が警告を出す。
+                if (shape.geometries != nullptr)
+                {
+                    this->physics_meshes->AddPrepared(std::move(shape));
+                }
+            }
+        }
+        this->shapes.clear();
+    }
+
+    void SceneAssetLoader::Begin(std::span<const AssetRef> references,
+                                 std::span<const Scene::MeshShapeRequest> shape_requests)
     {
         this->Cancel();
         auto next = std::make_shared<Worker>();
@@ -491,8 +593,10 @@ namespace SDEngine
                 (void)this->RequestTexture({.reference = reference, .is_srgb = true}, next->textures);
             }
         }
-        const uint32_t read_count = static_cast<uint32_t>(next->model_paths.size() + next->material_guids.size() +
-                                                          next->profile_paths.size() + next->textures.size());
+        this->RequestShapes(shape_requests, *next);
+        const uint32_t read_count =
+            static_cast<uint32_t>(next->model_paths.size() + next->material_guids.size() + next->profile_paths.size() +
+                                  next->textures.size() + next->shapes.size());
         this->found_count = read_count + edited_count;
         this->decoded_count = edited_count;
         this->uploaded_count = edited_count;
@@ -526,6 +630,7 @@ namespace SDEngine
         std::vector<ReadTexture> read_textures;
         std::vector<ReadDocument> read_documents;
         std::vector<ReadProfile> read_profiles;
+        std::vector<PhysicsMeshLibrary::PreparedShape> created_shapes;
         {
             // モデルの並びも、ワーカーが足している途中かもしれない。鍵を取ってから移す。
             const std::scoped_lock lock(this->worker->mutex);
@@ -533,16 +638,19 @@ namespace SDEngine
             read_textures.swap(this->worker->read_textures);
             read_documents.swap(this->worker->read_documents);
             read_profiles.swap(this->worker->read_profiles);
+            created_shapes.swap(this->worker->created_shapes);
         }
         for (ReadTexture& read : read_textures)
         {
             this->held_textures.insert(read.request.MakeKey());
             this->waiting_textures.push_back(std::move(read));
         }
-        // 材質と Profile には、転送が無い。読み終えたときに、転送も済みに数える。
-        this->uploaded_count += static_cast<uint32_t>(read_documents.size() + read_profiles.size());
+        // 材質と Profile と形には、転送が無い。読み終えたときに、転送も済みに数える。
+        this->uploaded_count +=
+            static_cast<uint32_t>(read_documents.size() + read_profiles.size() + created_shapes.size());
         std::ranges::move(read_documents, std::back_inserter(this->documents));
         std::ranges::move(read_profiles, std::back_inserter(this->profiles));
+        std::ranges::move(created_shapes, std::back_inserter(this->shapes));
     }
 
     void SceneAssetLoader::UploadModels(RenderPipeline::UploadBudget& budget)
@@ -725,6 +833,7 @@ namespace SDEngine
             // 読む物が無くても、大きさは渡す（今のシーンが読んだ画像を、次のシーンの Image が使うとき）。
             this->SendImageSizes();
             this->sprite_references.clear();
+            this->SendShapes();
             return;
         }
         // 途中の物は捨てる。送り終えた物だけを渡す。
@@ -787,6 +896,7 @@ namespace SDEngine
                 this->profile_files->AddLoaded(read.path, std::move(read.profile));
             }
         }
+        this->SendShapes();
         LogInfo(LOG_CATEGORY,
                 std::format("シーンのアセットを裏で読んだ: モデル {}、画像 {}", model_count, texture_count));
         // 表が無くて渡せなかった画像は、ここで Release に渡る。最初に使うときに、表が自分で読む。
@@ -823,6 +933,7 @@ namespace SDEngine
         this->sent_textures.clear();
         this->documents.clear();
         this->profiles.clear();
+        this->shapes.clear();
         this->material_guids.clear();
         this->sprite_references.clear();
         this->held_textures.clear();
