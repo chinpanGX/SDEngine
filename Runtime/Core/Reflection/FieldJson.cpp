@@ -117,6 +117,16 @@ namespace SDEngine
         return FloatToJson(value);
     }
 
+    nlohmann::json FieldToJson(double value)
+    {
+        if (!std::isfinite(value))
+        {
+            // float と同じ。JSON に nan と inf は書けない。
+            return nullptr;
+        }
+        return value;
+    }
+
     nlohmann::json FieldToJson(const Vector2& value)
     {
         const std::array<float, 2> values{value.x, value.y};
@@ -343,6 +353,21 @@ namespace SDEngine
             return std::unexpected(value.error());
         }
         out = *value;
+        return {};
+    }
+
+    Result<void, FieldError> FieldFromJson(const nlohmann::json& json, double& out)
+    {
+        if (!json.is_number())
+        {
+            return BAD_VALUE;
+        }
+        const double value = json.get<double>();
+        if (!std::isfinite(value))
+        {
+            return BAD_VALUE;
+        }
+        out = value;
         return {};
     }
 

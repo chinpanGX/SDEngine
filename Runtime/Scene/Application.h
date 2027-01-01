@@ -27,6 +27,8 @@ namespace SDEngine::Scene
     [[nodiscard]] std::optional<std::filesystem::path> MakePersistentDataPath(const std::filesystem::path& root,
                                                                               std::string_view company_name,
                                                                               std::string_view product_name);
+    // Windows がファイルとフォルダの名前に使わせない名前（CON など）。大文字と小文字を区別しない。拡張子は見ない。
+    [[nodiscard]] bool IsReservedName(std::string_view name);
     // 一時のフォルダを作っていれば消す。SetPersistentDataPath で決めたフォルダは消さない。
     // 消せなければ、警告をログに出してフォルダを残す。例外は投げない。次に呼ばれたら、また消す。
     void RemoveTemporaryDataPath();
