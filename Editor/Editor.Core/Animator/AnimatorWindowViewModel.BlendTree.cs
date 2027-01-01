@@ -103,11 +103,14 @@ public sealed partial class AnimatorWindowViewModel
     // 表で選んだ子がクリップなら、その箱を選ぶ。木の箱は選ばない。Inspector がその木に替わり、親の側のしきい値を続けて直せないため。
     private void OnTreeChildSelected(long tree, int? child)
     {
-        if (_isSelectingChild || BlendTree.SelectedNode is null)
+        if (_isSelectingChild || BlendTree.SelectedNode is not { } selected)
         {
             return;
         }
-        BlendTree.Select(BlendTree.Nodes.FirstOrDefault(node => !node.IsTree && node.Parent == tree && node.Child == child) ?? TreeBox(tree));
+        // 同じ木の箱が 2 つ以上あるファイルでは、選んでいる箱を残す。最初の箱に移ると、続けて押した Delete で、選んでいない子が消えるため。
+        BlendTree.Select(
+            BlendTree.Nodes.FirstOrDefault(node => !node.IsTree && node.Parent == tree && node.Child == child)
+            ?? (selected.IsTree && selected.Tree == tree ? selected : TreeBox(tree)));
     }
 
     private BlendTreeNode? TreeBox(long tree)

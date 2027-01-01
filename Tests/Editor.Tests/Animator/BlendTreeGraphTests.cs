@@ -253,6 +253,25 @@ public sealed class BlendTreeGraphTests : IDisposable
         }
     }
 
+    // 同じ木を 2 か所から指す形は、手で書いたファイルなど、読み込んだファイルにだけある。
+    [Fact]
+    public void EditingInTheInspector_KeepsTheSecondBoxOfASharedTree()
+    {
+        var data = BlendTreeSamples.Data();
+        var outer = BlendTreeEdit.Find(data, Outer);
+        var shared = outer with { Children = [outer.Children[0] with { Motion = Local(Inner) }, .. outer.Children.Skip(1)] };
+        _files.Write(Other, AnimatorControllerSerializer.Write(BlendTreeSamples.Document(data with { BlendTrees = [shared, data.BlendTrees[1]] })));
+        _assets.Select(Other);
+        _window.OpenBlendTree(Move);
+
+        Graph.SelectedNode = Box(Outer, 1);
+        TreeInspector.Children[0].RemoveCommand.Execute(null);
+        Assert.Equal(Box(Outer, 1), Graph.SelectedNode);
+        Graph.DeleteSelected();
+        Assert.Equal([Local(Inner), WalkClip], BlendTreeEdit.Find(_window.Document!.Data, Outer).Children.Select(child => child.Motion));
+        Assert.Equal([0, 1], BlendTreeEdit.Find(_window.Document.Data, Outer).Children.Select(child => child.Threshold));
+    }
+
     [Fact]
     public void ParameterAndTreeSelection_AreExclusive()
     {
