@@ -39,6 +39,9 @@ namespace SDEngine::Scene
         Vector3 velocity_scale{1.0f, 1.0f, 1.0f};
         // この更新でエンティティが動いた長さ（m）。Local では行列が動かないので、世界での長さを別に渡す。
         float moved_distance = 0.0f;
+        // 部品の空間の値と、世界の空間の値を、粒の空間に移す。部品の拡大を掛け、向きを合わせる。平行移動は 0。
+        Matrix4x4 local_value_to_particle;
+        Matrix4x4 world_value_to_particle;
     };
 
     // 位置と回転だけの行列の間を取る。ratio が 0 なら previous、1 なら current。

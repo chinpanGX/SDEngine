@@ -8,6 +8,7 @@
 #include "Asset/PhysicsManagerFile.h"
 #include "Common/AllocationCounter.h"
 #include "Common/TestGuid.h"
+#include "Core/Log.h"
 #include "Core/Math.h"
 #include "Core/TaskScheduler.h"
 #include "Scene/EntityInfo.h"
@@ -47,6 +48,7 @@ namespace
     using SDEngine::Tests::IsActive;
     using SDEngine::Tests::MakeBurst;
     using SDEngine::Tests::MakeConstant;
+    using SDEngine::Tests::MakeLine;
     using SDEngine::Tests::MakeSystem;
     using SDEngine::Tests::MakeTwoConstants;
     using SDEngine::Tests::ParticleFixture;
@@ -104,6 +106,40 @@ namespace
     {
         return SDEngine::Length(
             {particle.position.x * scale.x, particle.position.y * scale.y, particle.position.z * scale.z});
+    }
+
+    // 0 秒に、止まった粒を 1 つだけ出す。
+    [[nodiscard]] ParticleSystem MakeOneParticleSystem()
+    {
+        ParticleSystem system = MakeSystem();
+        system.rate_over_time = MakeConstant(0.0f);
+        system.bursts = {MakeBurst(0.0f, 1.0f)};
+        return system;
+    }
+
+    void SetVelocity(ParticleSystem& system, const Vector3& value, ParticleSimulationSpace space)
+    {
+        system.velocity_over_lifetime_enabled = true;
+        system.velocity_over_lifetime_x = MakeConstant(value.x);
+        system.velocity_over_lifetime_y = MakeConstant(value.y);
+        system.velocity_over_lifetime_z = MakeConstant(value.z);
+        system.velocity_over_lifetime_space = space;
+    }
+
+    void SetForce(ParticleSystem& system, const Vector3& value, ParticleSimulationSpace space)
+    {
+        system.force_over_lifetime_enabled = true;
+        system.force_over_lifetime_x = MakeConstant(value.x);
+        system.force_over_lifetime_y = MakeConstant(value.y);
+        system.force_over_lifetime_z = MakeConstant(value.z);
+        system.force_over_lifetime_space = space;
+    }
+
+    void CheckNear(const Vector3& actual, const Vector3& expected)
+    {
+        CHECK(std::abs(actual.x - expected.x) <= 0.001f);
+        CHECK(std::abs(actual.y - expected.y) <= 0.001f);
+        CHECK(std::abs(actual.z - expected.z) <= 0.001f);
     }
 
     // 粒が残るあいだは有効で、粒が 0 になったフレームの終わりに expectation が成り立つ。
@@ -912,4 +948,182 @@ TEST_CASE("ParticleSystemSystem: a steady state does not allocate")
     {
         CHECK(fixture.Count(*fixture.scene.FindEntity(TestGuid(i + 1))) > 0);
     }
+}
+
+TEST_CASE("ParticleForces: mixed modes log once")
+{
+    const auto count_errors = [](ParticleFixture& fixture) {
+        uint32_t count = 0;
+        const SDEngine::LogSinkHandle handle = SDEngine::AddLogSink([&count](const SDEngine::LogEntry& entry) {
+            if (entry.level == SDEngine::LogLevel::Error && entry.category == "Particles")
+            {
+                ++count;
+            }
+        });
+        fixture.RunFrames(100);
+        SDEngine::RemoveLogSink(handle);
+        return count;
+    };
+    ParticleSystem velocity = MakeSystem();
+    SetVelocity(velocity, {1.0f, 1.0f, 1.0f}, ParticleSimulationSpace::Local);
+    velocity.velocity_over_lifetime_y = MakeLine(1.0f);
+
+    SUBCASE("velocity")
+    {
+        ParticleFixture fixture;
+        fixture.Add(1, velocity);
+        fixture.Add(2, velocity).Add(EntityInfo{.name = "Smoke"});
+        CHECK(count_errors(fixture) == 2);
+    }
+    SUBCASE("force")
+    {
+        ParticleSystem force = MakeSystem();
+        SetForce(force, {1.0f, 1.0f, 1.0f}, ParticleSimulationSpace::Local);
+        force.force_over_lifetime_y = MakeLine(1.0f);
+        ParticleFixture fixture;
+        fixture.Add(1, force);
+        CHECK(count_errors(fixture) == 0);
+    }
+    SUBCASE("disabled")
+    {
+        velocity.velocity_over_lifetime_enabled = false;
+        ParticleFixture fixture;
+        fixture.Add(1, velocity);
+        CHECK(count_errors(fixture) == 0);
+    }
+}
+
+TEST_CASE("ParticleForces: the value space")
+{
+    struct Row
+    {
+        ParticleSimulationSpace value_space;
+        ParticleSimulationSpace simulation_space;
+        Vector3 expected;
+    };
+    const std::array<Row, 4> rows = {
+        {{ParticleSimulationSpace::Local, ParticleSimulationSpace::Local, {1.0f, 0.0f, 0.0f}},
+         {ParticleSimulationSpace::Local, ParticleSimulationSpace::World, {0.0f, 0.0f, -2.0f}},
+         {ParticleSimulationSpace::World, ParticleSimulationSpace::Local, {0.0f, 0.0f, 0.5f}},
+         {ParticleSimulationSpace::World, ParticleSimulationSpace::World, {2.0f, 0.0f, 0.0f}}}};
+    for (const Row& row : rows)
+    {
+        CAPTURE(static_cast<int>(row.value_space));
+        CAPTURE(static_cast<int>(row.simulation_space));
+        ParticleSystem velocity = MakeOneParticleSystem();
+        velocity.simulation_space = row.simulation_space;
+        ParticleSystem force = velocity;
+        SetVelocity(velocity, {1.0f, 0.0f, 0.0f}, row.value_space);
+        SetForce(force, {1.0f, 0.0f, 0.0f}, row.value_space);
+        const Transform transform{.local_rotation = TURN_Y, .local_scale = {2.0f, 3.0f, 4.0f}};
+        ParticleFixture fixture;
+        const Entity moved = fixture.Add(1, velocity, transform);
+        const Entity pushed = fixture.Add(2, force, transform);
+        fixture.Run(0.0f);
+        fixture.RunFrames(FRAMES_PER_SECOND);
+        REQUIRE(fixture.Count(moved) == 1);
+        REQUIRE(fixture.Count(pushed) == 1);
+        CheckNear(fixture.Particles(moved)[0].position, row.expected);
+        CheckNear(fixture.Particles(pushed)[0].velocity, row.expected);
+    }
+}
+
+TEST_CASE("ParticleForces: the scaling mode")
+{
+    struct Row
+    {
+        ParticleScalingMode mode;
+        float expected;
+    };
+    constexpr std::array<Row, 3> ROWS = {{{ParticleScalingMode::Hierarchy, 6.0f},
+                                          {ParticleScalingMode::Local, 2.0f},
+                                          {ParticleScalingMode::Shape, 1.0f}}};
+    for (const Row& row : ROWS)
+    {
+        CAPTURE(static_cast<int>(row.mode));
+        ParticleSystem velocity = MakeOneParticleSystem();
+        velocity.scaling_mode = row.mode;
+        velocity.simulation_space = ParticleSimulationSpace::World;
+        ParticleSystem force = velocity;
+        SetVelocity(velocity, {1.0f, 0.0f, 0.0f}, ParticleSimulationSpace::Local);
+        SetForce(force, {1.0f, 0.0f, 0.0f}, ParticleSimulationSpace::Local);
+        ParticleFixture fixture;
+        const Entity parent = *fixture.scene.CreateEntity(TestGuid(1));
+        parent.Add(Transform{.local_scale = {3.0f, 3.0f, 3.0f}});
+        const Transform transform{.local_scale = {2.0f, 2.0f, 2.0f}};
+        const Entity moved = fixture.Add(2, velocity, transform);
+        const Entity pushed = fixture.Add(3, force, transform);
+        REQUIRE(fixture.scene.SetParent(moved, parent, 0).has_value());
+        REQUIRE(fixture.scene.SetParent(pushed, parent, 1).has_value());
+        fixture.Run(0.0f);
+        fixture.RunFrames(FRAMES_PER_SECOND);
+        REQUIRE(fixture.Count(moved) == 1);
+        REQUIRE(fixture.Count(pushed) == 1);
+        CheckNear(fixture.Particles(moved)[0].position, {row.expected, 0.0f, 0.0f});
+        CheckNear(fixture.Particles(pushed)[0].velocity, {row.expected, 0.0f, 0.0f});
+    }
+}
+
+TEST_CASE("ParticleForces: a zero scale axis")
+{
+    struct Row
+    {
+        Quaternion rotation;
+        Vector3 expected;
+    };
+    const std::array<Row, 2> rows = {{{Quaternion{}, {1.0f, 1.0f, 0.0f}}, {TURN_Y, {0.0f, 1.0f, 0.0f}}}};
+    for (const Row& row : rows)
+    {
+        CAPTURE(row.rotation.y);
+        ParticleSystem velocity = MakeOneParticleSystem();
+        velocity.scaling_mode = ParticleScalingMode::Hierarchy;
+        ParticleSystem force = velocity;
+        SetVelocity(velocity, {1.0f, 1.0f, 1.0f}, ParticleSimulationSpace::World);
+        SetForce(force, {1.0f, 1.0f, 1.0f}, ParticleSimulationSpace::World);
+        const Transform transform{.local_rotation = row.rotation, .local_scale = {2.0f, 3.0f, 0.0f}};
+        ParticleFixture fixture;
+        const Entity moved = fixture.Add(1, velocity, transform);
+        const Entity pushed = fixture.Add(2, force, transform);
+        fixture.Run(0.0f);
+        fixture.RunFrames(FRAMES_PER_SECOND);
+        REQUIRE(fixture.Count(moved) == 1);
+        REQUIRE(fixture.Count(pushed) == 1);
+        // 有限でない値は、差の比較で落ちる。
+        CheckNear(fixture.Particles(moved)[0].position, row.expected);
+        CheckNear(fixture.Particles(pushed)[0].velocity, row.expected);
+    }
+}
+
+TEST_CASE("ParticleForces: a steady state does not allocate")
+{
+    ParticleFixture fixture;
+    for (uint32_t id = 1; id <= 4; ++id)
+    {
+        ParticleSystem system = MakeSystem();
+        system.start_lifetime = MakeConstant(1.0f);
+        system.velocity_over_lifetime_enabled = true;
+        system.velocity_over_lifetime_x = MakeLine(1.0f);
+        system.velocity_over_lifetime_y = MakeLine(2.0f);
+        // 1 つは、決め方が違う組。エラーは初めのフレームだけで出る。
+        system.velocity_over_lifetime_z = id == 1 ? MakeConstant(1.0f) : MakeLine(3.0f);
+        system.force_over_lifetime_enabled = true;
+        system.force_over_lifetime_randomized = true;
+        system.force_over_lifetime_x = MakeTwoConstants(-1.0f, 1.0f);
+        system.force_over_lifetime_y = MakeLine(1.0f);
+        system.force_over_lifetime_z = MakeConstant(1.0f);
+        system.limit_velocity_over_lifetime_enabled = true;
+        system.limit_velocity_speed = MakeLine(1.0f);
+        system.limit_velocity_dampen = 0.5f;
+        system.limit_velocity_drag = MakeLine(1.0f);
+        fixture.Add(id, system);
+    }
+    fixture.RunFrames(60);
+    const uint64_t before = SDEngine::Tests::GetThreadAllocationCount();
+    fixture.RunFrames(100);
+    const uint64_t after = SDEngine::Tests::GetThreadAllocationCount();
+    INFO("allocations in 100 frames: " << (after - before));
+#ifdef NDEBUG
+    CHECK(after - before == 0);
+#endif
+    CHECK(fixture.Count(*fixture.scene.FindEntity(TestGuid(1))) > 0);
 }

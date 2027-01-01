@@ -45,6 +45,11 @@ namespace SDEngine::Scene
         .default_value = 0.9999f, .min = 0.0f, .max = 0.9999f};
     inline constexpr ParticleLimit PARTICLE_TEXTURE_SHEET_START_FRAME{
         .default_value = 0.0f, .min = 0.0f, .max = 0.9999f};
+    inline constexpr ParticleLimit PARTICLE_VELOCITY_OVER_LIFETIME{.default_value = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_FORCE_OVER_LIFETIME{.default_value = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_LIMIT_VELOCITY_SPEED{.default_value = 1.0f, .min = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_LIMIT_VELOCITY_DAMPEN{.default_value = 0.0f, .min = 0.0f, .max = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_LIMIT_VELOCITY_DRAG{.default_value = 0.0f, .min = 0.0f};
     inline constexpr ParticleLimit PARTICLE_MIN_SIZE{.default_value = 0.0f};
     inline constexpr ParticleLimit PARTICLE_MAX_SIZE{.default_value = 0.5f};
 

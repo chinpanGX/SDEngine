@@ -47,12 +47,14 @@ public class ParticleSystemSceneTests
     private static ComponentData AllFieldsSystem()
     {
         var system = ComponentData.CreateDefault(s_schema, System);
-        foreach (var name in new[] { "enabled", "looping", "playOnAwake", "autoRandomSeed", "emissionEnabled", "shapeEnabled" })
+        foreach (var name in new[] { "enabled", "looping", "playOnAwake", "autoRandomSeed", "emissionEnabled", "shapeEnabled",
+            "limitVelocityMultiplyDragBySize", "limitVelocityMultiplyDragByVelocity" })
         {
             system.Set(name, false);
         }
 
-        foreach (var name in new[] { "prewarm", "colorOverLifetimeEnabled", "sizeOverLifetimeEnabled", "rotationOverLifetimeEnabled", "textureSheetAnimationEnabled" })
+        foreach (var name in new[] { "prewarm", "colorOverLifetimeEnabled", "sizeOverLifetimeEnabled", "rotationOverLifetimeEnabled", "textureSheetAnimationEnabled",
+            "velocityOverLifetimeEnabled", "forceOverLifetimeEnabled", "forceOverLifetimeRandomized", "limitVelocityOverLifetimeEnabled" })
         {
             system.Set(name, true);
         }
@@ -98,6 +100,17 @@ public class ParticleSystemSceneTests
         system.Set("textureSheetFrameOverTime", SampleScenes.MinMaxCurveJson("TwoConstants", 0.75, 0.25));
         system.Set("textureSheetStartFrame", Constant(0.5));
         system.Set("textureSheetCycles", 3);
+        system.Set("velocityOverLifetimeX", Constant(1.5));
+        system.Set("velocityOverLifetimeY", Constant(-2));
+        system.Set("velocityOverLifetimeZ", Constant(0.25));
+        system.Set("velocityOverLifetimeSpace", "World");
+        system.Set("forceOverLifetimeX", SampleScenes.MinMaxCurveJson("TwoConstants", 3, -3));
+        system.Set("forceOverLifetimeY", SampleScenes.MinMaxCurveJson("TwoConstants", 4, 1));
+        system.Set("forceOverLifetimeZ", SampleScenes.MinMaxCurveJson("TwoConstants", 5, 2));
+        system.Set("forceOverLifetimeSpace", "World");
+        system.Set("limitVelocitySpeed", Constant(6));
+        system.Set("limitVelocityDampen", 0.5);
+        system.Set("limitVelocityDrag", Constant(0.75));
         return system;
     }
 

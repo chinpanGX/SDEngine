@@ -29,6 +29,19 @@ public sealed class ParticleSystemEditor : ICustomComponentEditor
         [
             "shapeType", "shapeAngle", "shapeRadius", "shapeRadiusThickness", "shapeArc", "shapePosition", "shapeRotation", "shapeScale",
         ]),
+        ("Velocity over Lifetime", "velocityOverLifetimeEnabled",
+        [
+            "velocityOverLifetimeX", "velocityOverLifetimeY", "velocityOverLifetimeZ", "velocityOverLifetimeSpace",
+        ]),
+        ("Limit Velocity over Lifetime", "limitVelocityOverLifetimeEnabled",
+        [
+            "limitVelocitySpeed", "limitVelocityDampen", "limitVelocityDrag", "limitVelocityMultiplyDragBySize",
+            "limitVelocityMultiplyDragByVelocity",
+        ]),
+        ("Force over Lifetime", "forceOverLifetimeEnabled",
+        [
+            "forceOverLifetimeX", "forceOverLifetimeY", "forceOverLifetimeZ", "forceOverLifetimeSpace", "forceOverLifetimeRandomized",
+        ]),
         ("Color over Lifetime", "colorOverLifetimeEnabled", ["colorOverLifetime"]),
         ("Size over Lifetime", "sizeOverLifetimeEnabled", ["sizeOverLifetime"]),
         ("Rotation over Lifetime", "rotationOverLifetimeEnabled", ["rotationOverLifetime"]),

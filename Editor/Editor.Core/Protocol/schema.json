@@ -1,5 +1,5 @@
 {
-  "schemaHash": "da0eabd949fbbea4",
+  "schemaHash": "6ba590f7a184cfe6",
   "builtinAssets": {
     "assets": [
       {
@@ -2311,6 +2311,235 @@
             "min": 0.0
           },
           "name": "textureSheetCycles"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "velocityOverLifetimeEnabled"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "velocityOverLifetimeX",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "velocityOverLifetimeY",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "velocityOverLifetimeZ",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": "Local",
+          "enum": "ParticleSimulationSpace",
+          "ftype": "enum",
+          "meta": {},
+          "name": "velocityOverLifetimeSpace"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "forceOverLifetimeEnabled"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "forceOverLifetimeX",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "forceOverLifetimeY",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "forceOverLifetimeZ",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": "Local",
+          "enum": "ParticleSimulationSpace",
+          "ftype": "enum",
+          "meta": {},
+          "name": "forceOverLifetimeSpace"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "forceOverLifetimeRandomized"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "limitVelocityOverLifetimeEnabled"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 1.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "limitVelocitySpeed",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "limitVelocityDampen"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "limitVelocityDrag",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "limitVelocityMultiplyDragBySize"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "limitVelocityMultiplyDragByVelocity"
         }
       ],
       "formerNames": [],

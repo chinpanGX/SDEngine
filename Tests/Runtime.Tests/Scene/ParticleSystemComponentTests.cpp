@@ -70,6 +70,9 @@ namespace
         {"Start Delay", PARTICLE_START_DELAY},
         {"Texture Sheet Frame over Time", PARTICLE_TEXTURE_SHEET_FRAME_OVER_TIME},
         {"Texture Sheet Start Frame", PARTICLE_TEXTURE_SHEET_START_FRAME},
+        {"Limit Velocity Speed", PARTICLE_LIMIT_VELOCITY_SPEED},
+        {"Limit Velocity Dampen", PARTICLE_LIMIT_VELOCITY_DAMPEN},
+        {"Limit Velocity Drag", PARTICLE_LIMIT_VELOCITY_DRAG},
     };
 
     // 範囲の無い定数。
@@ -84,6 +87,8 @@ namespace
         {"Shape Scale", PARTICLE_SHAPE_SCALE},
         {"Size over Lifetime", PARTICLE_SIZE_OVER_LIFETIME},
         {"Rotation over Lifetime", PARTICLE_ROTATION_OVER_LIFETIME},
+        {"Velocity over Lifetime", PARTICLE_VELOCITY_OVER_LIFETIME},
+        {"Force over Lifetime", PARTICLE_FORCE_OVER_LIFETIME},
         {"Min Particle Size", PARTICLE_MIN_SIZE},
         {"Max Particle Size", PARTICLE_MAX_SIZE},
     };
@@ -166,6 +171,26 @@ namespace
             .min_max_state = MinMaxCurveMode::TwoConstants, .scalar = 0.75f, .min_scalar = 0.25f};
         system.texture_sheet_start_frame = {.scalar = 0.5f};
         system.texture_sheet_cycles = 3;
+        system.velocity_over_lifetime_enabled = true;
+        system.velocity_over_lifetime_x = {.scalar = 1.5f};
+        system.velocity_over_lifetime_y = {.scalar = -2.0f};
+        system.velocity_over_lifetime_z = {.scalar = 0.25f};
+        system.velocity_over_lifetime_space = ParticleSimulationSpace::World;
+        system.force_over_lifetime_enabled = true;
+        system.force_over_lifetime_x = {
+            .min_max_state = MinMaxCurveMode::TwoConstants, .scalar = 3.0f, .min_scalar = -3.0f};
+        system.force_over_lifetime_y = {
+            .min_max_state = MinMaxCurveMode::TwoConstants, .scalar = 4.0f, .min_scalar = 1.0f};
+        system.force_over_lifetime_z = {
+            .min_max_state = MinMaxCurveMode::TwoConstants, .scalar = 5.0f, .min_scalar = 2.0f};
+        system.force_over_lifetime_space = ParticleSimulationSpace::World;
+        system.force_over_lifetime_randomized = true;
+        system.limit_velocity_over_lifetime_enabled = true;
+        system.limit_velocity_speed = {.scalar = 6.0f};
+        system.limit_velocity_dampen = 0.5f;
+        system.limit_velocity_drag = {.scalar = 0.75f};
+        system.limit_velocity_multiply_drag_by_size = false;
+        system.limit_velocity_multiply_drag_by_velocity = false;
         return system;
     }
 
@@ -242,6 +267,20 @@ TEST_CASE("ParticleSystem: defaults match Unity")
     CHECK(system.texture_sheet_frame_over_time.max_curve == system.size_over_lifetime.max_curve);
     CHECK(system.texture_sheet_start_frame == MinMaxCurve{});
     CHECK(system.texture_sheet_cycles == 1);
+    CHECK(system.velocity_over_lifetime_x == MinMaxCurve{});
+    CHECK(system.velocity_over_lifetime_y == MinMaxCurve{});
+    CHECK(system.velocity_over_lifetime_z == MinMaxCurve{});
+    CHECK(system.velocity_over_lifetime_space == ParticleSimulationSpace::Local);
+    CHECK(system.force_over_lifetime_x == MinMaxCurve{});
+    CHECK(system.force_over_lifetime_y == MinMaxCurve{});
+    CHECK(system.force_over_lifetime_z == MinMaxCurve{});
+    CHECK(system.force_over_lifetime_space == ParticleSimulationSpace::Local);
+    CHECK_FALSE(system.force_over_lifetime_randomized);
+    CHECK(system.limit_velocity_speed == MinMaxCurve{.scalar = 1.0f});
+    CHECK(system.limit_velocity_dampen == 0.0f);
+    CHECK(system.limit_velocity_drag == MinMaxCurve{});
+    CHECK(system.limit_velocity_multiply_drag_by_size);
+    CHECK(system.limit_velocity_multiply_drag_by_velocity);
 
     const ParticleBurst burst;
     CHECK(burst.time == 0.0f);
@@ -278,6 +317,9 @@ TEST_CASE("ParticleSystem: only emission and shape start enabled")
     CHECK_FALSE(system.size_over_lifetime_enabled);
     CHECK_FALSE(system.rotation_over_lifetime_enabled);
     CHECK_FALSE(system.texture_sheet_animation_enabled);
+    CHECK_FALSE(system.velocity_over_lifetime_enabled);
+    CHECK_FALSE(system.force_over_lifetime_enabled);
+    CHECK_FALSE(system.limit_velocity_over_lifetime_enabled);
 }
 
 TEST_CASE("ParticleLimits: small values are clamped")
@@ -297,6 +339,12 @@ TEST_CASE("ParticleLimits: small values are clamped")
     CHECK(LimitParticleValue(1.9999f, PARTICLE_TEXTURE_SHEET_FRAME_OVER_TIME) == 0.9999f);
     CHECK(LimitParticleValue(-1.0f, PARTICLE_TEXTURE_SHEET_START_FRAME) == 0.0f);
     CHECK(LimitParticleValue(1.9999f, PARTICLE_TEXTURE_SHEET_START_FRAME) == 0.9999f);
+    CHECK(LimitParticleValue(-1.0f, PARTICLE_LIMIT_VELOCITY_SPEED) == 0.0f);
+    CHECK(LimitParticleValue(1.5f, PARTICLE_LIMIT_VELOCITY_SPEED) == 1.5f);
+    CHECK(LimitParticleValue(-1.0f, PARTICLE_LIMIT_VELOCITY_DAMPEN) == 0.0f);
+    CHECK(LimitParticleValue(1.5f, PARTICLE_LIMIT_VELOCITY_DAMPEN) == 1.0f);
+    CHECK(LimitParticleValue(-1.0f, PARTICLE_LIMIT_VELOCITY_DRAG) == 0.0f);
+    CHECK(LimitParticleValue(1.5f, PARTICLE_LIMIT_VELOCITY_DRAG) == 1.5f);
 
     CHECK(LimitParticleValue(-1.0f, PARTICLE_SHAPE_ANGLE) == 0.0f);
     CHECK(LimitParticleValue(0.0f, PARTICLE_SHAPE_ANGLE) == 0.0f);
@@ -378,7 +426,7 @@ TEST_CASE("ParticleLimits: invalid numbers use the default")
 {
     std::vector<NamedLimit> all = BOUNDED_LIMITS;
     all.insert(all.end(), UNBOUNDED_LIMITS.begin(), UNBOUNDED_LIMITS.end());
-    CHECK(all.size() == 27);
+    CHECK(all.size() == 32);
     for (const NamedLimit& item : all)
     {
         CAPTURE(item.name);
@@ -421,6 +469,11 @@ TEST_CASE("ParticleLimits: defaults match the components")
     CHECK(PARTICLE_ROTATION_OVER_LIFETIME.default_value == system.rotation_over_lifetime.scalar);
     CHECK(PARTICLE_TEXTURE_SHEET_FRAME_OVER_TIME.default_value == system.texture_sheet_frame_over_time.scalar);
     CHECK(PARTICLE_TEXTURE_SHEET_START_FRAME.default_value == system.texture_sheet_start_frame.scalar);
+    CHECK(PARTICLE_VELOCITY_OVER_LIFETIME.default_value == system.velocity_over_lifetime_x.scalar);
+    CHECK(PARTICLE_FORCE_OVER_LIFETIME.default_value == system.force_over_lifetime_x.scalar);
+    CHECK(PARTICLE_LIMIT_VELOCITY_SPEED.default_value == system.limit_velocity_speed.scalar);
+    CHECK(PARTICLE_LIMIT_VELOCITY_DAMPEN.default_value == system.limit_velocity_dampen);
+    CHECK(PARTICLE_LIMIT_VELOCITY_DRAG.default_value == system.limit_velocity_drag.scalar);
     CHECK(PARTICLE_MIN_SIZE.default_value == renderer.min_particle_size);
     CHECK(PARTICLE_MAX_SIZE.default_value == renderer.max_particle_size);
 }
@@ -434,9 +487,9 @@ TEST_CASE("ParticleSystem: fields are registered with their options")
     CHECK(system.class_id == 198);
     CHECK(renderer.class_id == 199);
     // 項目は、構造体の宣言の順に全部ある。
-    CHECK(system.fields.size() == 45);
+    CHECK(system.fields.size() == 62);
     CHECK(system.fields.front().name == "enabled");
-    CHECK(system.fields.back().name == "textureSheetCycles");
+    CHECK(system.fields.back().name == "limitVelocityMultiplyDragByVelocity");
     CHECK(renderer.fields.size() == 5);
 
     CHECK(Field(system, "duration").meta.min == 0.05f);
@@ -454,6 +507,7 @@ TEST_CASE("ParticleSystem: fields are registered with their options")
     CHECK(Field(system, "textureSheetTilesX").meta.range == FieldRange{1.0f, 511.0f});
     CHECK(Field(system, "textureSheetTilesY").meta.range == FieldRange{1.0f, 511.0f});
     CHECK(Field(system, "textureSheetCycles").meta.min == 0.0f);
+    CHECK(Field(system, "limitVelocityDampen").meta.range == FieldRange{0.0f, 1.0f});
     // 構造体の欄には効かないので、付けない。
     CHECK_FALSE(Field(system, "startLifetime").meta.min.has_value());
 

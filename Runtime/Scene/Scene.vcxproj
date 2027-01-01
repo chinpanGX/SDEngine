@@ -258,6 +258,9 @@
     <ClInclude Include="Particles\ParticleRandom.h" />
     <ClInclude Include="Particles\ParticleEmission.h" />
     <ClCompile Include="Particles\ParticleEmission.cpp" />
+    <ClInclude Include="Particles\ParticleEvaluate.h" />
+    <ClInclude Include="Particles\ParticleForces.h" />
+    <ClCompile Include="Particles\ParticleForces.cpp" />
     <ClInclude Include="Particles\ParticleControl.h" />
     <ClCompile Include="Particles\ParticleControl.cpp" />
     <ClInclude Include="Particles\ParticlePlayback.h" />

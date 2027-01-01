@@ -2,9 +2,13 @@
 #include "Scene/Particles/ParticlePlayback.h"
 
 #include <atomic>
+#include <format>
 #include <random>
 
+#include "Core/Log.h"
+#include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/Particles/ParticleForces.h"
 #include "Scene/Particles/ParticleLimits.h"
 #include "Scene/Particles/ParticleRandom.h"
 #include "Scene/Scene.h"
@@ -20,7 +24,7 @@ namespace SDEngine::Scene
         // 1 フレームに分ける回数の上限。極端に長いフレームで、止まったように見えるのを防ぐ。
         constexpr float MAX_STEP_COUNT = 10000.0f;
 
-        // これより小さい拡大では、重力を割らない。
+        // これより小さい拡大では割らない。
         constexpr float MIN_POSITION_SCALE = 0.000001f;
 
         struct ParticlePose
@@ -81,6 +85,34 @@ namespace SDEngine::Scene
             return ComputeParticlePose(scene, entity).scale;
         }
 
+        [[nodiscard]] float DivideByScale(float value, float scale)
+        {
+            return std::abs(scale) < MIN_POSITION_SCALE ? 0.0f : value / scale;
+        }
+
+        // rotation は平行移動の無い行列。scale は、値に掛ける拡大。
+        void SetValueMatrices(ParticleStep& step, ParticleSimulationSpace space, const Matrix4x4& rotation,
+                              const Vector3& scale)
+        {
+            const float scales[3] = {scale.x, scale.y, scale.z};
+            for (uint32_t row = 0; row < 3; ++row)
+            {
+                for (uint32_t column = 0; column < 3; ++column)
+                {
+                    if (space == ParticleSimulationSpace::World)
+                    {
+                        step.local_value_to_particle.m[row][column] = scales[row] * rotation.m[row][column];
+                        step.world_value_to_particle.m[row][column] = row == column ? scales[row] : 0.0f;
+                    }
+                    else
+                    {
+                        step.world_value_to_particle.m[row][column] =
+                            DivideByScale(scales[row] * rotation.m[column][row], scales[column]);
+                    }
+                }
+            }
+        }
+
         // Auto Random Seed の種。始めるたびに違う値にする。同じフレームに始めた部品も、別の値になる。
         [[nodiscard]] uint32_t MakeAutomaticSeed()
         {
@@ -124,7 +156,14 @@ namespace SDEngine::Scene
         const float moved = Length({world.m[3][0] - previous_world.m[3][0], world.m[3][1] - previous_world.m[3][1],
                                     world.m[3][2] - previous_world.m[3][2]});
         step.moved_distance = std::isfinite(moved) ? moved : 0.0f;
-        if (entity.Read<ParticleSystem>().simulation_space == ParticleSimulationSpace::World)
+        Matrix4x4 rotation = world;
+        rotation.m[3][0] = 0.0f;
+        rotation.m[3][1] = 0.0f;
+        rotation.m[3][2] = 0.0f;
+        const ParticleSimulationSpace space = entity.Read<ParticleSystem>().simulation_space;
+        SetValueMatrices(step, space, rotation,
+                         space == ParticleSimulationSpace::World ? scales.emit_velocity : scales.draw_position);
+        if (space == ParticleSimulationSpace::World)
         {
             step.previous_emitter = previous_world;
             step.emitter = world;
@@ -132,16 +171,9 @@ namespace SDEngine::Scene
         }
 
         // 粒の空間の重力にする。描くときに拡大を掛けても、世界で落ちる長さが変わらないように、拡大で割る。
-        Matrix4x4 rotation = world;
-        rotation.m[3][0] = 0.0f;
-        rotation.m[3][1] = 0.0f;
-        rotation.m[3][2] = 0.0f;
         const Float3 local = TransformPoint({gravity.x, gravity.y, gravity.z}, Transpose(rotation));
-        const auto divide = [](float value, float scale) {
-            return std::abs(scale) < MIN_POSITION_SCALE ? 0.0f : value / scale;
-        };
-        step.gravity = {divide(local.x, scales.draw_position.x), divide(local.y, scales.draw_position.y),
-                        divide(local.z, scales.draw_position.z)};
+        step.gravity = {DivideByScale(local.x, scales.draw_position.x), DivideByScale(local.y, scales.draw_position.y),
+                        DivideByScale(local.z, scales.draw_position.z)};
         return step;
     }
 
@@ -162,6 +194,16 @@ namespace SDEngine::Scene
                                  const FrameTime& time)
     {
         const ParticleSystem& system = entity.Read<ParticleSystem>();
+        // 更新のたびに文を作るとヒープを確保するので、部品ごとに 1 回だけ出す。
+        if (HasMixedVelocityModes(system) &&
+            scene.GetOrCreateParticleScene().RecordWarning(entity, ParticleWarningReason::MixedVelocityModes))
+        {
+            LogError("Particles",
+                     std::format("Particle System: Velocity over Lifetime の X、Y、Z の決め方が違う。"
+                                 "3 軸とも 0 にする（{}）。",
+                                 entity.Has<EntityInfo>() ? std::string_view(entity.Read<EntityInfo>().name)
+                                                          : std::string_view()));
+        }
         const float frame_seconds =
             system.delta_time == ParticleDeltaTime::Unscaled ? time.unscaled_delta_seconds : time.delta_seconds;
         const float seconds =

@@ -22,12 +22,14 @@ namespace SDEngine::Scene
         Paused,
     };
 
-    // スクリプトの操作が効かなかった理由。
+    // 警告かエラーを、部品ごとに 1 回だけ出す理由。
     enum class ParticleWarningReason : uint8_t
     {
         Destroyed,
         NoParticleSystem,
         Disabled,
+        // Velocity over Lifetime の X、Y、Z の決め方が違う。
+        MixedVelocityModes,
     };
 
     // 部品 1 つの、粒と再生の状態。

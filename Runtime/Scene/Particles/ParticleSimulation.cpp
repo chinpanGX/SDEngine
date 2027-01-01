@@ -3,6 +3,8 @@
 
 #include "Core/MinMaxCurve.h"
 #include "Core/SrgbConversion.h"
+#include "Scene/Particles/ParticleEvaluate.h"
+#include "Scene/Particles/ParticleForces.h"
 #include "Scene/Particles/ParticleLimits.h"
 #include "Scene/Particles/ParticleRandom.h"
 #include "Scene/Particles/ParticleShape.h"
@@ -13,31 +15,38 @@ namespace SDEngine::Scene
     {
         constexpr double PREWARM_STEP_SECONDS = 0.02;
 
-        [[nodiscard]] float Evaluate(const MinMaxCurve& curve, float progress, uint32_t seed, ParticleRandomItem item,
-                                     const ParticleLimit& limit)
-        {
-            return LimitParticleValue(EvaluateMinMaxCurve(curve, progress, GetParticleRatio(seed, item)), limit);
-        }
-
         // 年齢を増やしたあとに呼ぶ。速度を先に変え、そのあと位置を変える。
-        void Move(const ParticleSystem& system, const Vector3& gravity, float gravity_progress, float seconds,
+        void Move(const ParticleSystem& system, const ParticleStep& step, float gravity_progress, float seconds,
                   Particle& particle)
         {
-            const float fall = Evaluate(system.gravity_modifier, gravity_progress, particle.seed,
-                                        ParticleRandomItem::GravityModifier, PARTICLE_GRAVITY_MODIFIER) *
+            const float fall = EvaluateParticleCurve(system.gravity_modifier, gravity_progress, particle.seed,
+                                                     ParticleRandomItem::GravityModifier, PARTICLE_GRAVITY_MODIFIER) *
                                seconds;
-            particle.velocity.x += gravity.x * fall;
-            particle.velocity.y += gravity.y * fall;
-            particle.velocity.z += gravity.z * fall;
-            particle.position.x += particle.velocity.x * seconds;
-            particle.position.y += particle.velocity.y * seconds;
-            particle.position.z += particle.velocity.z * seconds;
+            particle.velocity.x += step.gravity.x * fall;
+            particle.velocity.y += step.gravity.y * fall;
+            particle.velocity.z += step.gravity.z * fall;
+            Vector3 total = particle.velocity;
+            if (system.velocity_over_lifetime_enabled || system.force_over_lifetime_enabled ||
+                system.limit_velocity_over_lifetime_enabled)
+            {
+                const float progress = std::max(particle.age - seconds, 0.0f) / particle.lifetime;
+                const Vector3 force = GetForceOverLifetime(system, step, particle, progress);
+                const Vector3 added = GetVelocityOverLifetime(system, step, particle, progress);
+                total = LimitParticleVelocity(system, particle, progress, seconds,
+                                              {particle.velocity.x + force.x * seconds + added.x,
+                                               particle.velocity.y + force.y * seconds + added.y,
+                                               particle.velocity.z + force.z * seconds + added.z});
+                particle.velocity = {total.x - added.x, total.y - added.y, total.z - added.z};
+            }
+            particle.position.x += total.x * seconds;
+            particle.position.y += total.y * seconds;
+            particle.position.z += total.z * seconds;
             if (system.rotation_over_lifetime_enabled)
             {
-                particle.rotation +=
-                    Evaluate(system.rotation_over_lifetime, particle.age / particle.lifetime, particle.seed,
-                             ParticleRandomItem::RotationOverLifetime, PARTICLE_ROTATION_OVER_LIFETIME) *
-                    seconds;
+                particle.rotation += EvaluateParticleCurve(
+                                         system.rotation_over_lifetime, particle.age / particle.lifetime, particle.seed,
+                                         ParticleRandomItem::RotationOverLifetime, PARTICLE_ROTATION_OVER_LIFETIME) *
+                                     seconds;
             }
         }
 
@@ -134,7 +143,7 @@ namespace SDEngine::Scene
             {
                 continue;
             }
-            Move(system, step.gravity, gravity_progress, step.delta_seconds, particle);
+            Move(system, step, gravity_progress, step.delta_seconds, particle);
             this->particles[kept++] = particle;
         }
         this->particles.resize(kept);
@@ -169,8 +178,8 @@ namespace SDEngine::Scene
         }
         const uint32_t seed = MakeParticleSeed(this->system_seed, this->next_index++);
         const float progress = spawn.cycle_progress;
-        const float lifetime =
-            Evaluate(system.start_lifetime, progress, seed, ParticleRandomItem::StartLifetime, PARTICLE_START_LIFETIME);
+        const float lifetime = EvaluateParticleCurve(system.start_lifetime, progress, seed,
+                                                     ParticleRandomItem::StartLifetime, PARTICLE_START_LIFETIME);
         if (spawn.age >= lifetime)
         {
             return true;
@@ -179,8 +188,8 @@ namespace SDEngine::Scene
         // 粒ごとに作るのは、形を変えても、大きさや寿命の乱数が変わらないようにするため。
         ParticleRandom shape_random(seed, ParticleRandomItem::Shape);
         const ParticleShapeSample shape = SampleParticleShape(system, shape_random);
-        const float speed =
-            Evaluate(system.start_speed, progress, seed, ParticleRandomItem::StartSpeed, PARTICLE_START_SPEED);
+        const float speed = EvaluateParticleCurve(system.start_speed, progress, seed, ParticleRandomItem::StartSpeed,
+                                                  PARTICLE_START_SPEED);
         // 速度に、エンティティの移動を足さない。
         const Matrix4x4 emitter = InterpolateEmitter(step.previous_emitter, step.emitter, spawn.update_ratio);
         Matrix4x4 rotation = emitter;
@@ -198,14 +207,14 @@ namespace SDEngine::Scene
                                                                rotation)),
                           .age = spawn.age,
                           .lifetime = lifetime,
-                          .start_size = Evaluate(system.start_size, progress, seed, ParticleRandomItem::StartSize,
-                                                 PARTICLE_START_SIZE),
-                          .rotation = Evaluate(system.start_rotation, progress, seed, ParticleRandomItem::StartRotation,
-                                               PARTICLE_START_ROTATION),
+                          .start_size = EvaluateParticleCurve(system.start_size, progress, seed,
+                                                              ParticleRandomItem::StartSize, PARTICLE_START_SIZE),
+                          .rotation = EvaluateParticleCurve(system.start_rotation, progress, seed,
+                                                            ParticleRandomItem::StartRotation, PARTICLE_START_ROTATION),
                           .start_color = EvaluateMinMaxGradient(system.start_color, progress,
                                                                 GetParticleRatio(seed, ParticleRandomItem::StartColor)),
                           .seed = seed};
-        Move(system, step.gravity, gravity_progress, spawn.age, particle);
+        Move(system, step, gravity_progress, spawn.age, particle);
         this->particles.push_back(particle);
         return true;
     }
@@ -280,9 +289,9 @@ namespace SDEngine::Scene
         {
             return particle.start_size;
         }
-        return particle.start_size * Evaluate(system.size_over_lifetime, particle.age / particle.lifetime,
-                                              particle.seed, ParticleRandomItem::SizeOverLifetime,
-                                              PARTICLE_SIZE_OVER_LIFETIME);
+        return particle.start_size * EvaluateParticleCurve(system.size_over_lifetime, particle.age / particle.lifetime,
+                                                           particle.seed, ParticleRandomItem::SizeOverLifetime,
+                                                           PARTICLE_SIZE_OVER_LIFETIME);
     }
 
     Color GetParticleColor(const ParticleSystem& system, const Particle& particle)
@@ -308,11 +317,12 @@ namespace SDEngine::Scene
         const double count = static_cast<double>(LimitTextureSheetTiles(system.texture_sheet_tiles_x)) *
                              static_cast<double>(LimitTextureSheetTiles(system.texture_sheet_tiles_y));
         const double curve =
-            Evaluate(system.texture_sheet_frame_over_time, particle.age / particle.lifetime, particle.seed,
-                     ParticleRandomItem::TextureSheetFrame, PARTICLE_TEXTURE_SHEET_FRAME_OVER_TIME);
+            EvaluateParticleCurve(system.texture_sheet_frame_over_time, particle.age / particle.lifetime, particle.seed,
+                                  ParticleRandomItem::TextureSheetFrame, PARTICLE_TEXTURE_SHEET_FRAME_OVER_TIME);
         // 始めのコマは、粒が出たときの値で決まる。
-        const double start = Evaluate(system.texture_sheet_start_frame, 0.0f, particle.seed,
-                                      ParticleRandomItem::TextureSheetStartFrame, PARTICLE_TEXTURE_SHEET_START_FRAME);
+        const double start =
+            EvaluateParticleCurve(system.texture_sheet_start_frame, 0.0f, particle.seed,
+                                  ParticleRandomItem::TextureSheetStartFrame, PARTICLE_TEXTURE_SHEET_START_FRAME);
         const double cycles = LimitParticleCount(system.texture_sheet_cycles);
         return static_cast<int32_t>(std::fmod(std::floor(start * count + curve * cycles * count), count));
     }

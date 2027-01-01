@@ -26,6 +26,14 @@ namespace SDEngine::Scene
         RateOverDistance = 14,
         TextureSheetFrame = 15,
         TextureSheetStartFrame = 16,
+        VelocityOverLifetimeX = 17,
+        VelocityOverLifetimeY = 18,
+        VelocityOverLifetimeZ = 19,
+        ForceOverLifetimeX = 20,
+        ForceOverLifetimeY = 21,
+        ForceOverLifetimeZ = 22,
+        LimitVelocitySpeed = 23,
+        LimitVelocityDrag = 24,
     };
 
     // 部品の種と通し番号から、粒の種を作る。

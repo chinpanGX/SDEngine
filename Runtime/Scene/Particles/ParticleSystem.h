@@ -125,5 +125,30 @@ namespace SDEngine::Scene
         MinMaxCurve texture_sheet_start_frame;
         // 寿命のあいだに、全部のコマを繰り返す回数。
         int32_t texture_sheet_cycles = 1;
+
+        bool velocity_over_lifetime_enabled = false;
+        // m/s。X、Y、Z の決め方が違うと、3 軸とも 0 になる。
+        MinMaxCurve velocity_over_lifetime_x;
+        MinMaxCurve velocity_over_lifetime_y;
+        MinMaxCurve velocity_over_lifetime_z;
+        ParticleSimulationSpace velocity_over_lifetime_space = ParticleSimulationSpace::Local;
+
+        bool force_over_lifetime_enabled = false;
+        // 1 秒あたりに速度へ足す量。X の決め方を、Y と Z にも使う。
+        MinMaxCurve force_over_lifetime_x;
+        MinMaxCurve force_over_lifetime_y;
+        MinMaxCurve force_over_lifetime_z;
+        ParticleSimulationSpace force_over_lifetime_space = ParticleSimulationSpace::Local;
+        // 2 つの値か 2 つの曲線の間の値を、粒ごとに 1 度ではなく、更新のたびに引き直す。
+        bool force_over_lifetime_randomized = false;
+
+        bool limit_velocity_over_lifetime_enabled = false;
+        // 速さの上限。
+        MinMaxCurve limit_velocity_speed{.scalar = 1.0f};
+        // 上限を超えた分を、1/30 秒ごとに減らす割合。
+        float limit_velocity_dampen = 0.0f;
+        MinMaxCurve limit_velocity_drag;
+        bool limit_velocity_multiply_drag_by_size = true;
+        bool limit_velocity_multiply_drag_by_velocity = true;
     };
 }
