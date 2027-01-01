@@ -102,18 +102,18 @@ namespace
     // ±50 の中の 1 万点に、粒を 1 つずつ置く。
     void StartWithTenThousand(SimulationRun& run)
     {
-        constexpr int COUNT = 10000;
+        constexpr int32_t COUNT = 10000;
         run.system.max_particles = COUNT;
         run.Start();
         std::mt19937 random(1);
-        for (int i = 0; i < COUNT; ++i)
+        for (int32_t i = 0; i < COUNT; ++i)
         {
             EmitAt(run, MakeRandomPoint(random, 50.0));
         }
     }
 
     // 粒ごとの、動いた量。
-    [[nodiscard]] std::vector<Vector3> AdvanceAndMeasure(SimulationRun& run, int steps)
+    [[nodiscard]] std::vector<Vector3> AdvanceAndMeasure(SimulationRun& run, int32_t steps)
     {
         const std::vector<Particle> before = run.CopyParticles();
         REQUIRE(run.Advance(STEP_SECONDS, steps) == before.size());
@@ -133,7 +133,7 @@ TEST_CASE("ParticleNoise: the same seed")
         SimulationRun run = MakeRun();
         run.system.max_particles = 200;
         run.Start(seed);
-        for (int i = 1; i <= 100; ++i)
+        for (int32_t i = 1; i <= 100; ++i)
         {
             const float number = static_cast<float>(i);
             EmitAt(run, {0.37f * number, 0.53f * number, 0.71f * number}, 2);
@@ -235,7 +235,7 @@ TEST_CASE("ParticleNoise: zero strength")
     };
     SimulationRun zero = make(true);
     SimulationRun off = make(false);
-    for (int i = 0; i < 50; ++i)
+    for (int32_t i = 0; i < 50; ++i)
     {
         zero.Advance(STEP_SECONDS);
         off.Advance(STEP_SECONDS);
@@ -303,7 +303,7 @@ TEST_CASE("ParticleNoise: not in the velocity")
     SimulationRun run = MakeRun();
     run.Start();
     EmitAt(run, START);
-    for (int i = 0; i < 50; ++i)
+    for (int32_t i = 0; i < 50; ++i)
     {
         run.Advance(STEP_SECONDS);
         CHECK(First(run).velocity == Vector3{});

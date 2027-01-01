@@ -697,6 +697,7 @@
     <ClInclude Include="Asset\VrmTestHelpers.h" />
     <ClInclude Include="RenderPipeline\PathTracerTestScene.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
+    <ClInclude Include="Common\RandomPoints.h" />
     <ClInclude Include="EditorLink\UiSceneFixture.h" />
     <ClInclude Include="Scene\UiInputFieldFixture.h" />
     <ClInclude Include="Common\RaytracingSupport.h" />

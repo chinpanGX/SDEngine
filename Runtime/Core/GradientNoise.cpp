@@ -46,7 +46,7 @@ namespace SDEngine
             std::array<float, 2> slopes{};
         };
 
-        [[nodiscard]] const Float3& GetGradient(uint64_t hash, int index) noexcept
+        [[nodiscard]] const Float3& GetGradient(uint64_t hash, uint32_t index) noexcept
         {
             constexpr uint64_t MASK = (1ull << 21) - 1;
             return GRADIENTS[(((hash >> (21 * index)) & MASK) * GRADIENTS.size()) >> 21];

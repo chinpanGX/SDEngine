@@ -53,7 +53,7 @@ TEST_CASE("GradientNoise: no divergence")
     std::mt19937 random(1);
     double divergence_square = 0.0;
     double diagonal_square = 0.0;
-    for (int i = 0; i < 10000; ++i)
+    for (int32_t i = 0; i < 10000; ++i)
     {
         const Vector3 point = MakeRandomPoint(random, 10.0);
         const auto evaluate = [&point](float x, float y, float z) {
@@ -73,7 +73,7 @@ TEST_CASE("GradientNoise: continuous")
 {
     std::mt19937 random(1);
     double max_length = 0.0;
-    for (int i = 0; i < 1000; ++i)
+    for (int32_t i = 0; i < 1000; ++i)
     {
         const Vector3 point = MakeRandomPoint(random, 10.0);
         std::array<float, 3> low{point.x, point.y, point.z};
@@ -94,14 +94,14 @@ TEST_CASE("GradientNoise: continuous")
 
 TEST_CASE("GradientNoise: statistics")
 {
-    constexpr int COUNT = 200000;
+    constexpr int32_t COUNT = 200000;
     constexpr double SPEED = 1.2583;
     constexpr double EXPECTED[] = {1.2537, 1.1815, 1.2405, 1.3364};
     for (int32_t octaves = 1; octaves <= 4; ++octaves)
     {
         std::mt19937 random(1);
         double square = 0.0;
-        for (int i = 0; i < COUNT; ++i)
+        for (int32_t i = 0; i < COUNT; ++i)
         {
             const Vector3 value = EvaluateCurlNoise(MakeRandomPoint(random, 1000.0), 1, octaves);
             square += static_cast<double>(value.x) * value.x + static_cast<double>(value.y) * value.y +
