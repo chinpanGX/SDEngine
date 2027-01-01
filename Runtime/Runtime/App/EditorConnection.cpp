@@ -196,6 +196,8 @@ namespace SDEngine::App
         SDEngine::EditorLink::AudioMeterService audio_meters(
             [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
             system_runner.GetAudioOutput());
+        SDEngine::EditorLink::ParticlePreviewService particle_preview(
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
         Clock::time_point previous_frame = Clock::now();
@@ -211,6 +213,7 @@ namespace SDEngine::App
                                        camera_service.HandleMessage(envelope);
                                        audio_preview.HandleMessage(envelope);
                                        audio_meters.HandleMessage(envelope);
+                                       particle_preview.HandleMessage(envelope);
                                    });
             if (fault_injector)
             {
@@ -241,7 +244,11 @@ namespace SDEngine::App
                 // ファイルの見張りが無いので、変わった GUID は渡さない。
                 audio_clip_library->Update({});
             }
-            system_runner.Run(scene_holder.Get(), play_controller.BeginFrame(), &play_input);
+            const SDEngine::Scene::FrameAdvance advance = play_controller.BeginFrame();
+            // システムを回す前に呼ぶ。再生を始めたフレームに、試し再生の粒を残さないため。
+            particle_preview.Update(scene_holder.Get(), SDEngine::GetRenderExtractContext().selection,
+                                    play_controller.GetState() == SDEngine::Scene::PlayState::Stopped, Clock::now());
+            system_runner.Run(scene_holder.Get(), advance, &play_input);
             audio_preview.Update();
             audio_meters.Update(Clock::now());
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});

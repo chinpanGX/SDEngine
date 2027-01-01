@@ -62,6 +62,8 @@ namespace SDEngine::Scene
         [[nodiscard]] ParticleInstance* Find(entt::entity entity) noexcept;
         [[nodiscard]] const ParticleInstance* Find(entt::entity entity) const noexcept;
         ParticleInstance& GetOrCreate(entt::entity entity);
+        // 無ければ何もしない。前に受け取った行の参照は、使えなくなる。
+        void Remove(entt::entity entity);
         // 部品かエンティティが無くなった行を消す。
         void RemoveMissing(Scene& scene);
         [[nodiscard]] std::span<const ParticleInstance> GetInstances() const noexcept;

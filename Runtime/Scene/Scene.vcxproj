@@ -262,6 +262,8 @@
     <ClCompile Include="Particles\ParticleControl.cpp" />
     <ClInclude Include="Particles\ParticlePlayback.h" />
     <ClCompile Include="Particles\ParticlePlayback.cpp" />
+    <ClInclude Include="Particles\ParticlePreview.h" />
+    <ClCompile Include="Particles\ParticlePreview.cpp" />
     <ClInclude Include="Particles\ParticleScene.h" />
     <ClCompile Include="Particles\ParticleScene.cpp" />
     <ClInclude Include="Particles\ParticleShape.h" />

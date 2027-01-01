@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "3e99e7c06b306775";
+    public const string ProtocolHash = "afa243c9129e5e97";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -451,6 +451,15 @@ public sealed record ClearPlayerPrefs
 {
     public const string MessageType = "ClearPlayerPrefs";
     public const string MessageKind = "cmd";
+}
+
+public sealed record ControlParticlePreview
+{
+    public const string MessageType = "ControlParticlePreview";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("action")]
+    public string Action { get; init; } = "";
 }
 
 public sealed record CreateEntity
@@ -900,6 +909,24 @@ public sealed record NeedResync
     public ResyncReason Reason { get; init; } = ResyncReason.SeqGap;
 }
 
+public sealed record ParticlePreviewState
+{
+    public const string MessageType = "ParticlePreviewState";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("isActive")]
+    public bool IsActive { get; init; } = false;
+
+    [JsonPropertyName("playState")]
+    public string PlayState { get; init; } = "stopped";
+
+    [JsonPropertyName("time")]
+    public float Time { get; init; } = 0f;
+
+    [JsonPropertyName("speed")]
+    public float Speed { get; init; } = 1f;
+}
+
 public sealed record PickAt
 {
     public const string MessageType = "PickAt";
@@ -1276,6 +1303,15 @@ public sealed record SetFields
 
     [JsonPropertyName("fields")]
     public JsonNode? Fields { get; init; }
+}
+
+public sealed record SetParticlePreviewSpeed
+{
+    public const string MessageType = "SetParticlePreviewSpeed";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("speed")]
+    public float Speed { get; init; } = 1f;
 }
 
 public sealed record SetPlayScene

@@ -1,0 +1,7 @@
+{
+  "kind": "cmd",
+  "type": "ControlParticlePreview",
+  "body": {
+    "action": "restart"
+  }
+}

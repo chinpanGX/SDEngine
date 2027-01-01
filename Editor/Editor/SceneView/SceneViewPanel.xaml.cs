@@ -19,5 +19,6 @@ public partial class SceneViewPanel : UserControl
     {
         // 入れ物のウィンドウは、画面が表示されたときに作る。そのときまでに、ViewModel を渡しておく。
         Host.ViewModel = e.NewValue as SceneViewViewModel;
+        PreviewOverlay.ViewDataContext = (e.NewValue as SceneViewViewModel)?.ParticlePreview;
     }
 }

@@ -5,6 +5,7 @@
 #include <random>
 
 #include "Scene/Hierarchy.h"
+#include "Scene/Particles/ParticleLimits.h"
 #include "Scene/Particles/ParticleRandom.h"
 #include "Scene/Scene.h"
 #include "Scene/Transform.h"
@@ -14,6 +15,11 @@ namespace SDEngine::Scene
 {
     namespace
     {
+        // 1 回に進める秒数の上限。長いフレームでも、粒の動きが短いフレームと同じになるように分ける。
+        constexpr float MAX_STEP_SECONDS = 0.03f;
+        // 1 フレームに分ける回数の上限。極端に長いフレームで、止まったように見えるのを防ぐ。
+        constexpr float MAX_STEP_COUNT = 10000.0f;
+
         // これより小さい拡大では、重力を割らない。
         constexpr float MIN_POSITION_SCALE = 0.000001f;
 
@@ -150,6 +156,32 @@ namespace SDEngine::Scene
         instance.is_stop_action_pending = true;
         instance.restarts_on_play = false;
         instance.has_previous_world = false;
+    }
+
+    void AdvanceParticleInstance(Scene& scene, Entity entity, ParticleInstance& instance, const Vector3& gravity,
+                                 const FrameTime& time)
+    {
+        const ParticleSystem& system = entity.Read<ParticleSystem>();
+        const float frame_seconds =
+            system.delta_time == ParticleDeltaTime::Unscaled ? time.unscaled_delta_seconds : time.delta_seconds;
+        const float seconds =
+            std::max(frame_seconds * LimitParticleValue(system.simulation_speed, PARTICLE_SIMULATION_SPEED), 0.0f);
+        const Matrix4x4 world = ComputeParticleWorld(scene, entity);
+        // 時間が止まっているあいだに動いた距離では、粒を出さない。
+        const Matrix4x4 previous = instance.has_previous_world && seconds > 0.0f ? instance.previous_world : world;
+
+        const float count = std::clamp(std::ceil(seconds / MAX_STEP_SECONDS), 1.0f, MAX_STEP_COUNT);
+        const auto step_count = static_cast<uint32_t>(count);
+        Matrix4x4 step_begin = previous;
+        for (uint32_t i = 0; i < step_count; ++i)
+        {
+            const Matrix4x4 step_end = InterpolateEmitter(previous, world, static_cast<float>(i + 1) / count);
+            instance.simulation.Advance(
+                system, MakeParticleStep(scene, entity, step_begin, step_end, gravity, seconds / count));
+            step_begin = step_end;
+        }
+        instance.previous_world = world;
+        instance.has_previous_world = true;
     }
 
     ParticleInstance* PrepareParticleInstance(Scene& scene, Entity entity, const Vector3& gravity)

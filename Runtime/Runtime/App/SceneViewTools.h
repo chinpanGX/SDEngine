@@ -6,6 +6,7 @@
 #include "Core/Math.h"
 #include "Core/Result.h"
 #include "EditorLink/AudioMeterService.h"
+#include "EditorLink/ParticlePreviewService.h"
 #include "EditorLink/AudioPreviewService.h"
 #include "EditorLink/ChildWindowSurface.h"
 #include "EditorLink/FrameCaptureService.h"
@@ -47,6 +48,7 @@ namespace SDEngine::App
         std::optional<EditorLink::NodeTreeService> node_tree_service;
         std::optional<EditorLink::AudioPreviewService> audio_preview;
         std::optional<EditorLink::AudioMeterService> audio_meters;
+        std::optional<EditorLink::ParticlePreviewService> particle_preview;
         ModelLibrary* gizmo_models = nullptr;
         std::optional<EditorLink::GizmoController> gizmo;
         std::optional<EditorLink::ViewCameraService> camera_service;
@@ -73,6 +75,12 @@ namespace SDEngine::App
     RenderPipeline::Camera MakeSceneViewCamera(const EditorLink::SceneCameraController& controller);
     // 音の 2 つの受け口（試し聞きと、鳴っている大きさ）へ渡す。まだ作っていない受け口には渡さない。
     void HandleAudioMessage(SceneViewTools& view_tools, const EditorLink::Envelope& envelope);
+    // 試し再生の受け口へ渡す。まだ作っていなければ渡さない。
+    void HandleParticlePreviewMessage(SceneViewTools& view_tools, const EditorLink::Envelope& envelope);
+    // 毎フレーム、システムを回す前に呼ぶ。再生を始めたフレームに、試し再生の粒を残さないため。
+    // fixed_delta_seconds があれば、実時間の経過時間の代わりに使う（撮影のとき）。
+    void UpdateParticlePreview(SceneViewTools& view_tools, Scene::Scene& scene, std::span<const Guid> selection,
+                               bool is_stopped, std::optional<float> fixed_delta_seconds);
     // フレームの終わり（音を進めたあと）に、毎回呼ぶ。
     void UpdateAudioServices(SceneViewTools& view_tools, EditorLink::AudioMeterService::Clock::time_point now);
 } // namespace SDEngine::App

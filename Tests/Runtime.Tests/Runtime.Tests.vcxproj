@@ -341,6 +341,7 @@
     <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />
     <ClCompile Include="EditorLink\NodeTreeServiceTests.cpp" />
     <ClCompile Include="EditorLink\AudioMeterServiceTests.cpp" />
+    <ClCompile Include="EditorLink\ParticlePreviewServiceTests.cpp" />
     <ClCompile Include="EditorLink\AudioPreviewServiceTests.cpp" />
     <ClCompile Include="EditorLink\PlayerPrefsCommandsTests.cpp" />
     <ClCompile Include="EditorLink\ViewOptionsTests.cpp" />
@@ -606,6 +607,7 @@
     <ClCompile Include="Scene\ParticleEmissionTests.cpp" />
     <ClCompile Include="Scene\ParticleSimulationTests.cpp" />
     <ClCompile Include="Scene\ParticleShapeTests.cpp" />
+    <ClCompile Include="Scene\ParticlePreviewTests.cpp" />
     <ClCompile Include="Scene\ParticleSystemSystemTests.cpp" />
     <ClCompile Include="Scene\ParticleControlTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
