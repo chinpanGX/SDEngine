@@ -223,6 +223,33 @@ TEST_CASE("animator state: sends parameter values")
     CHECK(values[3].bool_value);
 }
 
+TEST_CASE("animator state: parameters are sent and written when only an upper layer has states")
+{
+    Asset::AnimatorControllerDesc desc = MakeFourParameterController();
+    Asset::AnimatorLayerDesc upper{.name = "Upper", .weight = 1.0f};
+    upper.states = std::move(desc.states);
+    upper.default_state = 0;
+    upper.ids = std::move(desc.ids);
+    desc.states.clear();
+    desc.default_state = -1;
+    desc.ids = {};
+    desc.upper_layers.push_back(std::move(upper));
+    StateFixture f(std::move(desc));
+    f.Subscribe(GuidText(1));
+    f.play.SetState(PlayState::Playing);
+    f.Step();
+    CHECK(f.Last().controller == Asset::AssetGuid(CONTROLLER_REF.guid).ToString());
+    CHECK(f.Last().current_state == 0);
+    REQUIRE(f.Last().parameters.size() == 4);
+    CHECK(f.Last().parameters[0].value.get<float>() == 0.5f);
+
+    f.Write("Speed", 1.5);
+    f.Step();
+    CHECK(f.Machine().GetParameters()[0].float_value == 1.5f);
+    REQUIRE(f.Last().parameters.size() == 4);
+    CHECK(f.Last().parameters[0].value.get<float>() == 1.5f);
+}
+
 TEST_CASE("animator state: names with invalid UTF-8 are sent as replacement characters")
 {
     const auto loaded = Asset::LoadAnimatorController("%YAML 1.1\n"

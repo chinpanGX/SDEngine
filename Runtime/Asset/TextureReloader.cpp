@@ -42,6 +42,11 @@ namespace SDEngine::Asset
             return EndsWithIgnoreCase(path, ".controller");
         }
 
+        bool IsAvatarMaskPath(std::string_view path)
+        {
+            return EndsWithIgnoreCase(path, ".mask");
+        }
+
         bool IsAudioMixerPath(std::string_view path)
         {
             return EndsWithIgnoreCase(path, ".mixer");
@@ -103,6 +108,7 @@ namespace SDEngine::Asset
         // 早く戻る前に空にする。変更の無いフレームに、前のフレームの一覧を残さないため。
         this->changed_fonts.clear();
         this->changed_animator_controllers.clear();
+        this->changed_avatar_masks.clear();
         this->changed_audio_clips.clear();
         this->changed_audio_mixers.clear();
         const std::span<const std::string> changed = this->watcher->TakeChangedPaths();
@@ -148,13 +154,15 @@ namespace SDEngine::Asset
             {
                 target.resize(target.size() - META_EXTENSION.size());
             }
-            if (const bool is_font = IsFontPath(target), is_mixer = IsAudioMixerPath(target);
-                is_font || is_mixer || IsAnimatorControllerPath(target))
+            if (const bool is_font = IsFontPath(target), is_mixer = IsAudioMixerPath(target),
+                is_mask = IsAvatarMaskPath(target);
+                is_font || is_mixer || is_mask || IsAnimatorControllerPath(target))
             {
                 // ここではファイルを開かない。GUID だけを知らせる。GUID は、上の Rescan のあとに引く（.meta
                 // が後から届いたときのため）。
                 std::vector<AssetGuid>& list = is_font    ? this->changed_fonts
                                                : is_mixer ? this->changed_audio_mixers
+                                               : is_mask  ? this->changed_avatar_masks
                                                           : this->changed_animator_controllers;
                 const auto guid = this->registry->FindGuid(ToRelativePath(this->project_root, target));
                 if (guid && std::ranges::find(list, *guid) == list.end())

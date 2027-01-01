@@ -20,6 +20,7 @@ public static class NewAssetTemplates
     public const string PhysicsMaterialName = "New Physics Material";
     public const string AnimatorControllerName = "New Animator Controller";
     public const string AudioMixerName = "NewAudioMixer";
+    public const string AvatarMaskName = "New Avatar Mask";
     public const string EditorBuildSettingsName = "EditorBuildSettings";
     public const string ProjectSettingsName = "ProjectSettings";
     public const string ScriptHeaderExtension = ".h";
@@ -56,6 +57,7 @@ public static class NewAssetTemplates
             AssetKind.PhysicsMaterial => (PhysicsMaterialName, ".physicMaterial"),
             AssetKind.AnimatorController => (AnimatorControllerName, ".controller"),
             AssetKind.AudioMixer => (AudioMixerName, ".mixer"),
+            AssetKind.AvatarMask => (AvatarMaskName, ".mask"),
             AssetKind.EditorBuildSettings => (EditorBuildSettingsName, ".asset"),
             AssetKind.ProjectSettings => (ProjectSettingsName, ".asset"),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),

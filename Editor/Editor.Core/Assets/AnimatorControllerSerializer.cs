@@ -24,6 +24,7 @@ public static class AnimatorControllerSerializer
     public const long ControllerFileId = 9100000;
 
     internal const int ControllerClassId = 91;
+    internal const int BlendTreeClassId = 206;
     internal const int StateTransitionClassId = 1101;
     internal const int StateClassId = 1102;
     internal const int StateMachineClassId = 1107;

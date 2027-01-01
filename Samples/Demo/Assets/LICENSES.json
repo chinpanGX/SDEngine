@@ -147,6 +147,13 @@
       "checkedBy": "実装者"
     },
     {
+      "path": "Tests/Data/AvatarMask/",
+      "source": "自作（Avatar Mask の見本。エディタの書き出しと同じ形）",
+      "license": "自作",
+      "checkedOn": "2027-01-02",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/Particles/",
       "source": "自作（色の変化の見本と、値の決め方を持つシーンの見本。Fixed と同じ時間の点の値は Unity 6000.6.10f1 で測った値と同じ）",
       "license": "自作",

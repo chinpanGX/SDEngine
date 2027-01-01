@@ -44,6 +44,7 @@ public sealed partial class AnimatorWindowViewModel
         {
             EndTransition();
         }
+        SyncBlendTree(data);
         ApplyLive();
     }
 

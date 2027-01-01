@@ -1,0 +1,80 @@
+<UserControl x:Class="SDEngine.Editor.Animator.BlendTreeGraphView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SDEngine.Editor.Core.Animator;assembly=Editor.Core"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:BlendTreeGraphViewModel}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <ContextMenu x:Key="NodeMenu">
+            <MenuItem Header="Add Motion" Click="OnAddMotionClick" Visibility="{Binding IsTree, Converter={StaticResource BoolToVisibility}}" />
+            <MenuItem Header="Add Blend Tree" Click="OnAddBlendTreeClick" Visibility="{Binding IsTree, Converter={StaticResource BoolToVisibility}}" />
+            <MenuItem Header="Delete" InputGestureText="Del" Click="OnDeleteClick" Visibility="{Binding CanDelete, Converter={StaticResource BoolToVisibility}}" />
+        </ContextMenu>
+    </UserControl.Resources>
+    <DockPanel Background="{DynamicResource InputBackgroundBrush}">
+        <!-- 右クリックのメニューと同じ操作。キーボードと UI Automation だけでも操作できるように、ボタンでも出す。 -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4">
+            <Button Content="Base Layer" Click="OnBackClick" AutomationProperties.AutomationId="Animator.BlendTree.Back" />
+            <TextBlock Text="{Binding StateName}" VerticalAlignment="Center" Margin="8,0" Foreground="{DynamicResource TextColorBrush}" />
+            <StackPanel x:Name="EditButtons" Orientation="Horizontal">
+                <Button Content="Add Motion" Click="OnAddMotionClick" AutomationProperties.AutomationId="Animator.BlendTree.AddMotion" />
+                <Button Content="Add Blend Tree" Margin="4,0" Click="OnAddBlendTreeClick" AutomationProperties.AutomationId="Animator.BlendTree.AddBlendTree" />
+                <Button Content="Delete" Click="OnDeleteClick" AutomationProperties.AutomationId="Animator.BlendTree.Delete" />
+            </StackPanel>
+        </StackPanel>
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <!-- Canvas は大きさを持たないので、スクロールの範囲はコードで決める。 -->
+            <Grid x:Name="Surface" Margin="16" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <Canvas IsHitTestVisible="False">
+                    <Path x:Name="LinePath" Stroke="{DynamicResource SubTextColorBrush}" StrokeThickness="1.5" />
+                </Canvas>
+                <ListBox x:Name="NodeList" SelectionChanged="OnNodeSelectionChanged" AlternationCount="2147483647"
+                         Background="{x:Null}" BorderThickness="0" AutomationProperties.AutomationId="Animator.BlendTree.Nodes">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ItemsPresenter />
+                        </ControlTemplate>
+                    </ListBox.Template>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Canvas />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="Canvas.Left" Value="{Binding X}" />
+                            <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                            <Setter Property="Width" Value="{x:Static vm:BlendTreeGraphViewModel.NodeWidth}" />
+                            <Setter Property="Height" Value="{x:Static vm:BlendTreeGraphViewModel.NodeHeight}" />
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                            <Setter Property="ContextMenu" Value="{StaticResource NodeMenu}" />
+                            <Setter Property="AutomationProperties.AutomationId"
+                                    Value="{Binding RelativeSource={RelativeSource Self}, Path=(ItemsControl.AlternationIndex), StringFormat=Animator.BlendTree.Node.{0}}" />
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Box" CornerRadius="4" BorderThickness="1"
+                                                BorderBrush="{DynamicResource BorderColorBrush}" Background="{DynamicResource AnimatorStateBrush}">
+                                            <TextBlock Text="{Binding Name}" Margin="6,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" FontSize="{DynamicResource BodyFontSize}"
+                                                       Foreground="{DynamicResource AnimatorNodeTextBrush}" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Box" Property="BorderThickness" Value="2" />
+                                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextColorBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                </ListBox>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

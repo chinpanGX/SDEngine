@@ -79,6 +79,24 @@
                     </Border>
                 </DockPanel>
             </Grid>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,2">
+                <Button Content="Open Blend Tree" Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnOpenBlendTreeClick"
+                        Visibility="{Binding HasBlendTree, Converter={StaticResource AnimatorInspectorVisibility}}"
+                        AutomationProperties.AutomationId="Inspector.AnimatorState.OpenBlendTree" />
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasBlendTree}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Button Content="Create Blend Tree" Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnCreateBlendTreeClick"
+                            AutomationProperties.AutomationId="Inspector.AnimatorState.CreateBlendTree" />
+                </StackPanel>
+            </StackPanel>
             <Grid Margin="8,2">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />

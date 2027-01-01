@@ -97,8 +97,8 @@ namespace SDEngine::EditorLink
             message.parameters.reserve(count);
             for (size_t i = 0; i < count; ++i)
             {
-                message.parameters.push_back({.name = controller.parameters[i].name,
-                                              .value = ToJson(controller.parameters[i].type, values[i])});
+                message.parameters.push_back(
+                    {.name = controller.parameters[i].name, .value = ToJson(controller.parameters[i].type, values[i])});
             }
         }
 
@@ -212,9 +212,9 @@ namespace SDEngine::EditorLink
             return nullptr;
         }
         // Controller を読めなくなったあとの machine は、前の Controller の状態とパラメータのまま残る。
-        // 数が合わないので、Controller が無いか、状態が無いときは、machine を読ませない。
+        // 数が合わないので、Controller が無いか、どのレイヤーにも状態が無いときは、machine を読ませない。
         Scene::AnimatorControllerPlayback& playback = entity->Get<Scene::AnimatorControllerPlayback>();
-        if (playback.controller == nullptr || playback.controller->states.empty())
+        if (playback.controller == nullptr || !Scene::HasState(*playback.controller))
         {
             return nullptr;
         }

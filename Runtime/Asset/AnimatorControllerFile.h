@@ -2,10 +2,12 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
 
@@ -80,11 +82,49 @@ namespace SDEngine::Asset
         bool operator==(const AnimatorTransitionDesc&) const = default;
     };
 
+    // 番号は Unity と同じ。4（Direct）は使わない。
+    enum class BlendTreeType : uint8_t
+    {
+        Simple1D = 0,
+        SimpleDirectional2D = 1,
+        FreeformDirectional2D = 2,
+        FreeformCartesian2D = 3,
+    };
+
+    struct BlendTreeChildDesc
+    {
+        // クリップ。blend_tree が 0 以上のときは空。両方とも空なら、Motion が無い。
+        AssetRef motion;
+        // blend_trees の添字。親より後ろにある。
+        int32_t blend_tree = -1;
+        float threshold = 0.0f;
+        Float2 position;
+        // 0 にはならない。子が木のときは使わない。
+        float speed = 1.0f;
+
+        bool operator==(const BlendTreeChildDesc&) const = default;
+    };
+
+    struct BlendTreeDesc
+    {
+        std::string name;
+        BlendTreeType type = BlendTreeType::Simple1D;
+        // parameters の Float の添字。-1 なら、子は使わない。parameter_y は、1D では -1。
+        int32_t parameter_x = -1;
+        int32_t parameter_y = -1;
+        // ファイルの順。
+        std::vector<BlendTreeChildDesc> children;
+
+        bool operator==(const BlendTreeDesc&) const = default;
+    };
+
     struct AnimatorStateDesc
     {
         std::string name;
-        // 空なら Motion が無い。
+        // blend_tree が 0 以上のときは空。両方とも空なら、Motion が無い。
         AssetRef motion;
+        // 外の木の、blend_trees の添字。
+        int32_t blend_tree = -1;
         float speed = 1.0f;
         // speed に掛ける、parameters の Float の添字。-1 は「なし」。
         int32_t speed_parameter = -1;
@@ -106,7 +146,7 @@ namespace SDEngine::Asset
     // .controller の中の fileID。エディタに、状態と遷移を知らせるために使う。計算には使わない。
     struct AnimatorControllerIds
     {
-        // どれも AnimatorControllerDesc の同じ名前の並びと、同じ順と数。
+        // どれも、同じレイヤーの同じ名前の並びと、同じ順と数。
         std::vector<int64_t> states;
         std::vector<int64_t> any_state_transitions;
         // 状態ごとの transitions。
@@ -115,7 +155,32 @@ namespace SDEngine::Asset
         bool operator==(const AnimatorControllerIds&) const = default;
     };
 
-    // Animator Controller（.controller）の Base Layer の中身。
+    // 番号は Unity と同じ。
+    enum class AnimatorLayerBlending : uint8_t
+    {
+        Override = 0,
+        Additive = 1,
+    };
+
+    // 2 つ目からのレイヤー。1 つ目（Base Layer）は AnimatorControllerDesc が持つ。
+    struct AnimatorLayerDesc
+    {
+        std::string name;
+        // 収める前の値。
+        float weight = 0.0f;
+        AnimatorLayerBlending blending = AnimatorLayerBlending::Override;
+        // 空なら、全部のボーンを動かす。
+        AssetRef mask;
+        std::vector<AnimatorStateDesc> states;
+        std::vector<AnimatorTransitionDesc> any_state_transitions;
+        std::vector<AnimatorEntryTransitionDesc> entry_transitions;
+        int32_t default_state = -1;
+        AnimatorControllerIds ids;
+
+        bool operator==(const AnimatorLayerDesc&) const = default;
+    };
+
+    // Animator Controller（.controller）の中身。upper_layers のほかの状態と遷移は、Base Layer のもの。
     // 図の位置は持たない。位置だけの変更で、再生中の状態を初めに戻さないため。
     struct AnimatorControllerDesc
     {
@@ -125,11 +190,29 @@ namespace SDEngine::Asset
         std::vector<AnimatorEntryTransitionDesc> entry_transitions;
         // 状態が無ければ -1。
         int32_t default_state = -1;
+        // 全部のレイヤーで 1 つの並び。2 つの状態が同じ木を指すときは、状態ごとに写しを持つ。
+        std::vector<BlendTreeDesc> blend_trees;
+        // 空なら、全部のボーンを動かす。
+        AssetRef base_mask;
+        // 使えないレイヤーも、番号がずれないように、状態を空にして残す。
+        std::vector<AnimatorLayerDesc> upper_layers;
         // コードで組んだ Controller では空でよい。
         AnimatorControllerIds ids;
 
         bool operator==(const AnimatorControllerDesc&) const = default;
     };
+
+    // 1 つのレイヤーの状態遷移。controller の中を指すので、使う所で受け取り、持ち続けない。
+    struct AnimatorLayerView
+    {
+        std::span<const AnimatorStateDesc> states;
+        std::span<const AnimatorTransitionDesc> any_state_transitions;
+        std::span<const AnimatorEntryTransitionDesc> entry_transitions;
+        int32_t default_state = -1;
+    };
+
+    // layer は、0 が Base Layer、1 からが upper_layers。範囲の中であること。
+    [[nodiscard]] AnimatorLayerView GetLayer(const AnimatorControllerDesc& controller, size_t layer);
 
     struct AnimatorControllerFile
     {

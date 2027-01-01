@@ -11,6 +11,8 @@
 #include "Core/Log.h"
 #include "Scene/Animation/AnimationProvider.h"
 #include "Scene/Animation/AnimatorBones.h"
+#include "Scene/Animation/AnimatorLayers.h"
+#include "Scene/Animation/AnimatorMotionPose.h"
 #include "Scene/Animation/VrmConstraint.h"
 #include "Scene/ComponentRegistration.h"
 #include "Scene/EntityInfo.h"
@@ -36,6 +38,13 @@ namespace SDEngine::Scene
                 }
             }
             return NO_TRACK;
+        }
+
+        PoseChannels FindChannels(const Asset::BoneTrack& track, const AnimatorControllerPlayback::Target& target)
+        {
+            const bool has_position = target.writes_position && !track.translation_keys.empty();
+            return (track.rotation_keys.empty() ? PoseChannels::None : PoseChannels::Rotation) |
+                   (has_position ? PoseChannels::Position : PoseChannels::None);
         }
 
         // 新しいクリップにトラックがあるボーンを、targets に足す。前の targets は残す。
@@ -111,7 +120,6 @@ namespace SDEngine::Scene
         void Bind(Scene& scene, Entity entity, IAnimationProvider& provider, const AssetRef& controller_ref,
                   std::shared_ptr<const Asset::AnimatorControllerDesc> controller, AnimatorControllerPlayback& playback)
         {
-            std::vector<float> lengths;
             playback.motions.clear();
             playback.state_ids.clear();
             playback.parameter_ids.clear();
@@ -119,18 +127,56 @@ namespace SDEngine::Scene
             {
                 playback.parameter_ids.push_back(Hash64(parameter.name));
             }
-            for (const Asset::AnimatorStateDesc& state : controller->states)
-            {
-                AnimatorControllerPlayback::Motion motion;
-                if (!(state.motion == AssetRef{}))
+            // 状態の Motion を motions に足して、長さを返す。
+            const auto add_states = [&](std::span<const Asset::AnimatorStateDesc> states, std::vector<uint64_t>& ids) {
+                std::vector<float> lengths;
+                for (const Asset::AnimatorStateDesc& state : states)
                 {
-                    motion.clip = provider.FindClip(state.motion);
+                    const Asset::AnimationClip* clip =
+                        state.motion == AssetRef{} ? nullptr : provider.FindClip(state.motion);
+                    lengths.push_back(clip == nullptr ? 0.0f : clip->GetLength());
+                    playback.motions.push_back({.clip = clip});
+                    ids.push_back(Hash64(state.name));
                 }
-                lengths.push_back(motion.clip == nullptr ? 0.0f : motion.clip->GetLength());
-                playback.motions.push_back(std::move(motion));
-                playback.state_ids.push_back(Hash64(state.name));
+                return lengths;
+            };
+            playback.machine.Reset(controller, add_states(controller->states, playback.state_ids));
+            playback.upper_layers.clear();
+            playback.upper_layers.resize(controller->upper_layers.size());
+            for (size_t i = 0; i < playback.upper_layers.size(); ++i)
+            {
+                const Asset::AnimatorLayerDesc& desc = controller->upper_layers[i];
+                AnimatorLayerPlayback& layer = playback.upper_layers[i];
+                layer.first_motion = playback.motions.size();
+                layer.machine.Reset(controller, add_states(desc.states, layer.state_ids), i + 1);
+                layer.initial_weight = desc.weight;
+                layer.weight = desc.weight;
             }
-            playback.machine.Reset(controller, lengths);
+            const auto add_leaf_motion = [&](const AssetRef& ref) -> std::optional<BlendTree::Clip> {
+                const Asset::AnimationClip* clip = provider.FindClip(ref);
+                if (clip == nullptr)
+                {
+                    return std::nullopt;
+                }
+                playback.motions.push_back({.clip = clip});
+                return BlendTree::Clip{.motion = static_cast<uint32_t>(playback.motions.size() - 1),
+                                       .length = clip->GetLength()};
+            };
+            const auto build_trees = [&](std::span<const Asset::AnimatorStateDesc> states,
+                                         std::vector<BlendTree>& trees, AnimatorStateMachine& machine) {
+                trees.assign(states.size(), BlendTree{});
+                for (size_t i = 0; i < states.size(); ++i)
+                {
+                    trees[i].Build(controller->blend_trees, states[i].blend_tree, add_leaf_motion);
+                }
+                UpdateBlendTrees(trees, machine);
+            };
+            build_trees(controller->states, playback.blend_trees, playback.machine);
+            for (size_t i = 0; i < playback.upper_layers.size(); ++i)
+            {
+                AnimatorLayerPlayback& layer = playback.upper_layers[i];
+                build_trees(controller->upper_layers[i].states, layer.blend_trees, layer.machine);
+            }
             AddTargets(scene, entity, provider, playback);
 
             size_t sample_count = 0;
@@ -144,7 +190,11 @@ namespace SDEngine::Scene
                 motion.hips_scale = ComputeHipsScale(*playback.rest_pose, *motion.clip);
                 for (const AnimatorControllerPlayback::Target& target : playback.targets)
                 {
-                    motion.tracks.push_back(FindTrack(*motion.clip, playback.rest_pose->bones[target.rest].bone));
+                    const int32_t track = FindTrack(*motion.clip, playback.rest_pose->bones[target.rest].bone);
+                    motion.tracks.push_back(track);
+                    motion.channels.push_back(
+                        track == NO_TRACK ? PoseChannels::None
+                                          : FindChannels(motion.clip->tracks[static_cast<size_t>(track)], target));
                 }
             }
             playback.samples.assign(sample_count, SampledTrackPose{});
@@ -152,48 +202,19 @@ namespace SDEngine::Scene
             playback.held_pose.assign(count, BonePose{});
             playback.from_pose.assign(count, BonePose{});
             playback.to_pose.assign(count, BonePose{});
+            playback.leaf_pose.assign(count, BonePose{});
             // 1 回も姿勢を書かないうちに止めた姿勢へ写しても、始めの姿勢になるようにする。
             playback.output_pose = playback.start_pose;
             playback.controller_ref = controller_ref;
             playback.controller = std::move(controller);
             playback.provider = &provider;
+            BindLayers(playback);
         }
 
-        // 状態の姿勢を out に作る。Motion が空か、クリップを読めない状態では、何もせずに偽を返す。
-        bool MakeStatePose(AnimatorControllerPlayback& playback, const AnimatorStatePlayback& state,
-                           std::span<BonePose> out)
+        bool MakeBasePose(AnimatorControllerPlayback& playback, const AnimatorStatePlayback& state,
+                          std::span<BonePose> out)
         {
-            if (state.state < 0 || static_cast<size_t>(state.state) >= playback.motions.size())
-            {
-                return false;
-            }
-            const AnimatorControllerPlayback::Motion& motion = playback.motions[static_cast<size_t>(state.state)];
-            if (motion.clip == nullptr)
-            {
-                return false;
-            }
-            SampleClip(*motion.clip, playback.machine.GetClipTime(state), playback.samples);
-            for (size_t i = 0; i < out.size(); ++i)
-            {
-                // クリップに無いボーンと、無い成分は、始めの姿勢。
-                out[i] = playback.start_pose[i];
-                const int32_t track = motion.tracks[i];
-                if (track == NO_TRACK)
-                {
-                    continue;
-                }
-                const AnimatorControllerPlayback::Target& target = playback.targets[i];
-                const SampledTrackPose& sample = playback.samples[static_cast<size_t>(track)];
-                if (sample.has_rotation)
-                {
-                    out[i].rotation = RetargetRotation(playback.rest_pose->bones[target.rest], sample.rotation);
-                }
-                if (target.writes_position && sample.has_translation)
-                {
-                    out[i].position = RetargetHipsTranslation(sample.translation, motion.hips_scale);
-                }
-            }
-            return true;
+            return MakeMotionPose(playback, 0, playback.machine, playback.blend_trees, state, false, out, {});
         }
 
         void UpdateOutputPose(AnimatorControllerPlayback& playback, const AnimatorStateMachineOutput& output)
@@ -206,17 +227,17 @@ namespace SDEngine::Scene
             if (!output.next)
             {
                 // 遷移が終わった更新では、Motion が空の状態でも前の姿勢を 1 回だけ残す。
-                if (!MakeStatePose(playback, output.current, playback.output_pose) && !output.has_finished_transition)
+                if (!MakeBasePose(playback, output.current, playback.output_pose) && !output.has_finished_transition)
                 {
                     playback.output_pose = playback.start_pose;
                 }
                 return;
             }
             const bool has_from =
-                output.blends_from_held_pose || MakeStatePose(playback, output.current, playback.from_pose);
+                output.blends_from_held_pose || MakeBasePose(playback, output.current, playback.from_pose);
             const std::span<const BonePose> from =
                 output.blends_from_held_pose ? std::span<const BonePose>(playback.held_pose) : playback.from_pose;
-            const bool has_to = MakeStatePose(playback, *output.next, playback.to_pose);
+            const bool has_to = MakeBasePose(playback, *output.next, playback.to_pose);
             if (has_from && has_to)
             {
                 BlendPoses(from, playback.to_pose, output.weight, playback.output_pose);
@@ -242,7 +263,7 @@ namespace SDEngine::Scene
                 {
                     continue;
                 }
-                const BonePose& pose = playback.output_pose[i];
+                const BonePose& pose = playback.layered_pose[i];
                 Transform& transform = bone->Get<Transform>();
                 transform.local_rotation = {pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w};
                 if (target.writes_position)
@@ -251,6 +272,13 @@ namespace SDEngine::Scene
                 }
             }
         }
+    }
+
+    bool HasState(const Asset::AnimatorControllerDesc& controller)
+    {
+        return !controller.states.empty() ||
+               std::ranges::any_of(controller.upper_layers,
+                                   [](const Asset::AnimatorLayerDesc& layer) { return !layer.states.empty(); });
     }
 
     void EnsureControllerPlayback(Scene& scene)
@@ -279,7 +307,7 @@ namespace SDEngine::Scene
         IAnimationProvider* provider = GetAnimationProvider();
         std::shared_ptr<const Asset::AnimatorControllerDesc> controller =
             provider == nullptr ? nullptr : provider->FindController(animator.controller);
-        if (controller == nullptr || controller->states.empty())
+        if (controller == nullptr || !HasState(*controller))
         {
             // 姿勢にも状態にも触らない。覚えている値だけを替え、読める Controller に戻ったら初めから動かす。
             playback.controller_ref = animator.controller;
@@ -303,6 +331,7 @@ namespace SDEngine::Scene
             // 戻すのは、有効に戻った更新ではなく、無効と分かった更新。
             // 有効に戻したフレームにスクリプトが書いたパラメータを、消さないため。
             playback.machine.Restart();
+            RestartLayers(playback.upper_layers);
             return;
         }
         playback.has_been_active = true;
@@ -328,13 +357,14 @@ namespace SDEngine::Scene
         {
             playback.has_warned_negative_speed = false;
         }
-        const AnimatorStateMachineOutput& output = playback.machine.Update(delta_seconds, speed);
+        UpdateLayerMachines(playback, delta_seconds, speed);
         // ボーンか VRM が無くても、状態は進める。
         if (playback.rest_pose == nullptr || playback.targets.empty())
         {
             return;
         }
-        UpdateOutputPose(playback, output);
+        UpdateOutputPose(playback, playback.machine.GetOutput());
+        ApplyLayers(playback, *GetAnimationProvider());
         WritePose(scene, playback);
         ApplyVrmConstraints(scene, entity, playback.rest_pose->constraints, playback.constraint_targets);
     }

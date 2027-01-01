@@ -146,6 +146,7 @@
                             <MenuItem Header="Physics Manager" Tag="PhysicsManager" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_PhysicsManager" />
                             <MenuItem Header="Physics Material" Tag="PhysicsMaterial" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_PhysicsMaterial" />
                             <MenuItem Header="Animator Controller" Tag="AnimatorController" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_AnimatorController" />
+                            <MenuItem Header="Avatar Mask" Tag="AvatarMask" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_AvatarMask" />
                             <MenuItem Header="Audio Mixer" Tag="AudioMixer" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_AudioMixer" />
                             <MenuItem Header="Project Settings" Tag="ProjectSettings" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_ProjectSettings" />
                             <MenuItem Header="Editor Build Settings" Tag="EditorBuildSettings" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_EditorBuildSettings" />
@@ -202,6 +203,7 @@
                             <MenuItem Header="Physics Manager" Tag="PhysicsManager" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_PhysicsManager" />
                             <MenuItem Header="Physics Material" Tag="PhysicsMaterial" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_PhysicsMaterial" />
                             <MenuItem Header="Animator Controller" Tag="AnimatorController" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_AnimatorController" />
+                            <MenuItem Header="Avatar Mask" Tag="AvatarMask" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_AvatarMask" />
                             <MenuItem Header="Audio Mixer" Tag="AudioMixer" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_AudioMixer" />
                             <MenuItem Header="Project Settings" Tag="ProjectSettings" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_ProjectSettings" />
                             <MenuItem Header="Editor Build Settings" Tag="EditorBuildSettings" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_EditorBuildSettings" />

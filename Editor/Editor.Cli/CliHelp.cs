@@ -34,6 +34,9 @@ public static partial class CliApp
         ["destination"] = ("<state>", "Name of the state the transition goes to"),
         ["exit"] = (null, "The transition goes to Exit"),
         ["threshold"] = ("<number>", "Threshold of the condition. Default: 0"),
+        ["tree"] = ("<path>", "Index path of a nested blend tree from the tree of the state (for example 1/0). Default: the tree of the state"),
+        ["clip"] = ("<path>", "Motion of the new child (path of a .vrma asset)"),
+        ["nested"] = (null, "Add an empty blend tree as the new child"),
     };
 
     private static string HelpJson()

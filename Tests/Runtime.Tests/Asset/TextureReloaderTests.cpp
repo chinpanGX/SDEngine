@@ -299,6 +299,35 @@ TEST_CASE("texture reloader: reports changed animator controllers")
     CHECK(reloader.GetChangedAnimatorControllers().empty());
 }
 
+TEST_CASE("texture reloader: reports changed avatar masks")
+{
+    constexpr std::string_view MASK = "Assets/Fonts/M.mask";
+    SDEngine::Tests::TemporaryDirectory directory;
+    std::filesystem::create_directories(Full(directory.GetPath(), "Assets/Fonts"));
+    SDEngine::Tests::WriteTextFile(Full(directory.GetPath(), MASK), "mask 1");
+    WriteMeta(directory.GetPath(), MASK, GUID_A);
+    AssetRegistry registry;
+    registry.Scan(directory.GetPath());
+    const auto created = TextureReloader::Create(directory.GetPath(), registry);
+    REQUIRE(created.has_value());
+    TextureReloader& reloader = **created;
+
+    SDEngine::Tests::WriteTextFile(Full(directory.GetPath(), MASK), "mask 2");
+
+    std::vector<AssetGuid> changed;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (changed.empty() && std::chrono::steady_clock::now() < deadline)
+    {
+        CHECK(reloader.Update().empty());
+        CHECK(reloader.GetChangedAnimatorControllers().empty());
+        const auto masks = reloader.GetChangedAvatarMasks();
+        changed.assign(masks.begin(), masks.end());
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    REQUIRE(changed.size() == 1);
+    CHECK(changed[0] == *AssetGuid::Parse(GUID_A));
+}
+
 TEST_CASE("a changed audio clip is reported by its guid")
 {
     // TextureReloader は音を開かないので、中身は短い文字列でよい。

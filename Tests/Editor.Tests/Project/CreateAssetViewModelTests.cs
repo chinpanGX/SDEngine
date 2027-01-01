@@ -73,6 +73,7 @@ public sealed class CreateAssetViewModelTests : IDisposable
     [InlineData(AssetKind.PhysicsMaterial, "New Physics Material.physicMaterial", "NativeFormatImporter", 13400000L)]
     [InlineData(AssetKind.AnimatorController, "New Animator Controller.controller", "NativeFormatImporter", 9100000L)]
     [InlineData(AssetKind.AudioMixer, "NewAudioMixer.mixer", "NativeFormatImporter", 24100000L)]
+    [InlineData(AssetKind.AvatarMask, "New Avatar Mask.mask", "NativeFormatImporter", 31900000L)]
     public void Create_selects_the_new_asset_and_writes_its_meta(AssetKind kind, string fileName, string importer, long? mainObjectFileId)   // (a)
     {
         var editor = Open(_sceneSchema);

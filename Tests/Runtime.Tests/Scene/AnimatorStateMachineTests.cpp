@@ -1953,3 +1953,62 @@ TEST_CASE("animator state machine: updating does not allocate")
     CHECK(after == before);
     CheckCounts(counts, 50, 25);
 }
+
+TEST_CASE("animator state machine: a changed cycle length keeps the progress")
+{
+    Machine m;
+    m.Start();
+    m.Step(1, 0.5);
+    m.machine.SetCycleLength(A, 2.0f);
+    m.Check(A, 0.5);
+    m.Step(1, 0.1);
+    m.Check(A, 0.55);
+}
+
+TEST_CASE("animator state machine: an invalid cycle length is one second")
+{
+    Machine m;
+    m.lengths = {2.0f, 2.0f, 2.0f};
+    m.Start();
+    for (const float length : {0.0f, -1.0f, NOT_A_NUMBER, INFINITE_VALUE, -INFINITE_VALUE})
+    {
+        CAPTURE(length);
+        // 前の回の 1 秒が残っていても、通さない。
+        m.machine.SetCycleLength(A, 2.0f);
+        m.machine.SetCycleLength(A, length);
+        m.machine.Restart();
+        m.Step(1, 0.25);
+        m.Check(A, 0.25);
+    }
+}
+
+TEST_CASE("animator state machine: the cycle position wraps and follows the speed sign")
+{
+    struct Case
+    {
+        bool loop = true;
+        float speed = 1.0f;
+        std::array<double, 3> positions;
+    };
+    constexpr std::array<double, 3> PROGRESS = {-0.25, 0.25, 1.25};
+    const std::array<Case, 4> cases = {{{true, 1.0f, {0.75, 0.25, 0.25}},
+                                        {true, -1.0f, {0.25, 0.75, 0.75}},
+                                        {false, 1.0f, {0.0, 0.25, 1.0}},
+                                        {false, -1.0f, {1.0, 0.75, 0.0}}}};
+    for (const Case& c : cases)
+    {
+        CAPTURE(c.loop);
+        CAPTURE(c.speed);
+        Machine m;
+        m.lengths[A] = 4.0f;
+        m.desc.states[A].loop = c.loop;
+        m.desc.states[A].speed = c.speed;
+        m.Start();
+        for (size_t i = 0; i < PROGRESS.size(); ++i)
+        {
+            CAPTURE(PROGRESS[i]);
+            CHECK(IsNear(m.machine.GetCyclePosition({.state = A, .progress = PROGRESS[i]}), c.positions[i]));
+        }
+        CHECK(m.machine.GetCyclePosition({.state = -1, .progress = 0.25}) == 0.0);
+    }
+}

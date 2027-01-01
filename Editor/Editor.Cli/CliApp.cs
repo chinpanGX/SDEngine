@@ -21,6 +21,7 @@ public static partial class CliApp
 
     // 遷移の持ち主を選ぶオプション。
     private static readonly Dictionary<string, bool> s_ownerOptions = new() { ["from"] = true, ["any"] = false, ["entry"] = false };
+    private static readonly Dictionary<string, bool> s_treeOptions = new() { ["tree"] = true };
 
     // グループを書かないときはシーンの操作（キーは空文字）。ほかの要件が動詞を足す。
     private static readonly Dictionary<string, Dictionary<string, Verb>> s_groups = new(StringComparer.Ordinal)
@@ -163,6 +164,21 @@ public static partial class CliApp
                 "<asset> <index> <parameter> <mode>", 4, new Dictionary<string, bool>(s_ownerOptions) { ["threshold"] = true }, AnimatorVerbs.AddCondition),
             ["remove-condition"] = new("Remove a condition from a transition. index: 0-based index of the transition in its owner. condition: 0-based index of the condition. Give one owner (--from, --any or --entry)",
                 "<asset> <index> <condition>", 3, s_ownerOptions, AnimatorVerbs.RemoveCondition),
+        },
+        ["blendtree"] = new(StringComparer.Ordinal)
+        {
+            ["create"] = new("Create a 1D blend tree as the motion of a state. Uses the first Float parameter, or adds the Float parameter Blend. Replaces the current motion",
+                "<asset> <state>", 2, s_noOptions, BlendTreeVerbs.Create),
+            ["set"] = new("Set a field of the blend tree of a state. field: name, type (Simple1D, SimpleDirectional2D, FreeformDirectional2D or FreeformCartesian2D), parameterX, parameterY (Float parameters) or automaticThresholds (true or false. Simple1D with two or more children only)",
+                "<asset> <state> <field> <value>", 4, s_treeOptions, BlendTreeVerbs.Set),
+            ["add-child"] = new("Add a child at the end of the blend tree of a state. Give --clip or --nested, or neither for an empty child",
+                "<asset> <state>", 2, new Dictionary<string, bool>(s_treeOptions) { ["clip"] = true, ["nested"] = false }, BlendTreeVerbs.AddChild),
+            ["remove-child"] = new("Remove a child from the blend tree of a state. index: 0-based index of the child",
+                "<asset> <state> <index>", 3, s_treeOptions, BlendTreeVerbs.RemoveChild),
+            ["move-child"] = new("Move a child of the blend tree of a state. index: 0-based index of the child. new-index: its 0-based index after the move. A Simple1D tree keeps the thresholds in place",
+                "<asset> <state> <index> <new-index>", 4, s_treeOptions, BlendTreeVerbs.MoveChild),
+            ["set-child"] = new("Set a field of a child of the blend tree of a state. index: 0-based index of the child. field: clip (path of a .vrma asset. An empty value clears it), threshold (only while automaticThresholds is false. Sorts the children), x, y or speed (0 becomes 0.01)",
+                "<asset> <state> <index> <field> <value>", 5, s_treeOptions, BlendTreeVerbs.SetChild),
         },
     };
 

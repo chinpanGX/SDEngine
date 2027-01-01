@@ -2,6 +2,7 @@
 
 #include <format>
 
+#include "Asset/AvatarMaskFile.h"
 #include "Asset/Vrm/VrmImporter.h"
 #include "Asset/Vrm/VrmaImporter.h"
 #include "Core/Log.h"
@@ -135,6 +136,54 @@ namespace SDEngine
                 continue;
             }
             auto loaded = this->LoadController(guid.GetGuid());
+            if (loaded && (!known->second || *loaded != *known->second))
+            {
+                known->second = std::move(loaded);
+            }
+        }
+    }
+
+    std::shared_ptr<const Asset::AvatarMaskData> AnimationLibrary::LoadMask(const Guid& guid) const
+    {
+        const auto relative = this->registry.FindPath(Asset::AssetGuid(guid));
+        if (!relative)
+        {
+            LogWarning(LOG_CATEGORY, std::format("GUID の表に無い .mask（Mask を使わない）: {}", guid.ToString()));
+            return nullptr;
+        }
+        const auto loaded = Asset::LoadAvatarMaskFile(
+            this->project_root / std::filesystem::path(std::u8string(relative->begin(), relative->end())));
+        if (!loaded)
+        {
+            LogError(LOG_CATEGORY, std::format("{}: {}", *relative, loaded.error().message));
+            return nullptr;
+        }
+        return std::make_shared<const Asset::AvatarMaskData>(*loaded);
+    }
+
+    std::shared_ptr<const Asset::AvatarMaskData> AnimationLibrary::FindMask(const AssetRef& mask)
+    {
+        if (mask == AssetRef{})
+        {
+            return nullptr;
+        }
+        if (const auto known = this->mask_by_guid.find(mask.guid); known != this->mask_by_guid.end())
+        {
+            return known->second;
+        }
+        return this->mask_by_guid.emplace(mask.guid, this->LoadMask(mask.guid)).first->second;
+    }
+
+    void AnimationLibrary::UpdateMasks(std::span<const Asset::AssetGuid> changed_masks)
+    {
+        for (const Asset::AssetGuid& guid : changed_masks)
+        {
+            const auto known = this->mask_by_guid.find(guid.GetGuid());
+            if (known == this->mask_by_guid.end())
+            {
+                continue;
+            }
+            auto loaded = this->LoadMask(guid.GetGuid());
             if (loaded && (!known->second || *loaded != *known->second))
             {
                 known->second = std::move(loaded);

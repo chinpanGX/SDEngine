@@ -12,6 +12,8 @@ public sealed class AnimatorControllerFieldTests
     private const string DemoScene = "Samples/Demo/Assets/Scenes/demo_outdoor.scene";
     private const string BlendController = "Samples/Demo/Assets/VisualTests/animation/blend.controller";
     private const string WalkController = "Samples/Demo/Assets/Scenes/Walk.controller";
+    private const string LayerController = "Samples/Demo/Assets/VisualTests/animation/layer.controller";
+    private const string LayerMask = "Samples/Demo/Assets/VisualTests/animation/layer.mask";
     private const string ControllerGuid = "b26579e10ff948e49c17adc322c50990";
     private static readonly EntityId s_id = EntityId.Parse("aa" + new string('b', 28) + "07");
 
@@ -87,6 +89,25 @@ public sealed class AnimatorControllerFieldTests
         var read = AnimatorControllerSerializer.Read(written, "blend.controller").Data;
         Assert.True(read.Parameters.Single().DefaultBool);
         Assert.Equal([0.0f, 0.0f], read.States.Select(state => state.Speed));
+    }
+
+    // 画像テスト animation/layer の Controller も、エディタの書き出しと同じ形で置く。
+    // 2 つ目のレイヤーの値は、C# の側が持たないので、C++ のテストが確かめる。
+    [Fact]
+    public void LayerController_MatchesTheSharedFile()
+    {
+        var shared = RepoFile.Read(LayerController);
+
+        Assert.Equal(shared, AnimatorControllerSerializer.Write(AnimatorControllerSerializer.Read(shared, "layer.controller")));
+    }
+
+    [Fact]
+    public void LayerMask_MatchesTheSharedFile()
+    {
+        bool[] parts = [false, true, true, false, false, true, true, true, true, false, false, false, false];
+
+        Assert.Equal(RepoFile.Read(LayerMask),
+            AvatarMaskSerializer.Write(new AvatarMaskDocument("layer.mask", new AvatarMaskData { Parts = parts })));
     }
 
     // スクリプトの見本の Controller も、手で書かずに、エディタの書き出しと同じ形で置く。
