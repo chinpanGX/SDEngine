@@ -36,5 +36,10 @@ namespace SDEngine::Scene
                        SDENGINE_FIELD(shape_rotation), SDENGINE_FIELD(shape_scale),
                        SDENGINE_FIELD(color_over_lifetime_enabled), SDENGINE_FIELD(color_over_lifetime),
                        SDENGINE_FIELD(size_over_lifetime_enabled), SDENGINE_FIELD(size_over_lifetime),
-                       SDENGINE_FIELD(rotation_over_lifetime_enabled), SDENGINE_FIELD(rotation_over_lifetime))
+                       SDENGINE_FIELD(rotation_over_lifetime_enabled), SDENGINE_FIELD(rotation_over_lifetime),
+                       SDENGINE_FIELD(texture_sheet_animation_enabled),
+                       SDENGINE_FIELD(texture_sheet_tiles_x, .range = FieldRange{1.0f, 511.0f}),
+                       SDENGINE_FIELD(texture_sheet_tiles_y, .range = FieldRange{1.0f, 511.0f}),
+                       SDENGINE_FIELD(texture_sheet_frame_over_time), SDENGINE_FIELD(texture_sheet_start_frame),
+                       SDENGINE_FIELD(texture_sheet_cycles, .min = 0.0f))
 }

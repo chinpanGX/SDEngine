@@ -166,3 +166,60 @@ TEST_CASE("ParticleExtract: a scene without particles")
     CHECK(out.particles.empty());
     CHECK(out.particle_batches.empty());
 }
+
+TEST_CASE("ParticleExtract: the texture sheet")
+{
+    for (const bool is_enabled : {true, false})
+    {
+        CAPTURE(is_enabled);
+        ParticleFixture fixture;
+        Scene::ParticleSystem system = MakeOneParticle();
+        system.start_lifetime = MakeConstant(1.0f);
+        system.texture_sheet_animation_enabled = is_enabled;
+        system.texture_sheet_tiles_x = 4;
+        system.texture_sheet_tiles_y = 2;
+        Scene::Entity entity = fixture.Add(1, system);
+        entity.Add(MakeRenderer());
+        // 粒の年齢を 0.52 秒にする。
+        fixture.RunFrames(26);
+        RenderPipeline::RenderScene out;
+        ExtractParticles(fixture.scene, out);
+        REQUIRE(out.particle_batches.size() == 1);
+        REQUIRE(out.particles.size() == 1);
+        CHECK(IsNear(out.particles[0].age, 0.52f));
+        CHECK(out.particles[0].frame == (is_enabled ? 4.0f : 0.0f));
+        CHECK(out.particle_batches[0].sheet_columns == (is_enabled ? 4u : 1u));
+        CHECK(out.particle_batches[0].sheet_rows == (is_enabled ? 2u : 1u));
+    }
+}
+
+TEST_CASE("ParticleExtract: invalid texture sheet tiles")
+{
+    struct Case
+    {
+        int32_t tiles_x;
+        int32_t tiles_y;
+        uint32_t columns;
+        uint32_t rows;
+    };
+    for (const Case& item : {Case{0, -1, 1, 1}, Case{1000, 2, 511, 2}, Case{2, 1000, 2, 511}})
+    {
+        CAPTURE(item.tiles_x);
+        CAPTURE(item.tiles_y);
+        ParticleFixture fixture;
+        Scene::ParticleSystem system = MakeOneParticle();
+        system.texture_sheet_animation_enabled = true;
+        system.texture_sheet_tiles_x = item.tiles_x;
+        system.texture_sheet_tiles_y = item.tiles_y;
+        Scene::Entity entity = fixture.Add(1, system);
+        entity.Add(MakeRenderer());
+        fixture.RunFrames(2);
+        RenderPipeline::RenderScene out;
+        ExtractParticles(fixture.scene, out);
+        REQUIRE(out.particle_batches.size() == 1);
+        CHECK(out.particle_batches[0].sheet_columns == item.columns);
+        CHECK(out.particle_batches[0].sheet_rows == item.rows);
+        CHECK(entity.Read<Scene::ParticleSystem>().texture_sheet_tiles_x == item.tiles_x);
+        CHECK(entity.Read<Scene::ParticleSystem>().texture_sheet_tiles_y == item.tiles_y);
+    }
+}

@@ -9,7 +9,9 @@
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
+#include "Asset/TextureImage.h"
 #include "RenderPipeline/DeferredTestFixture.h"
+#include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ParticleMaterialTestFixture.h"
 #include "RenderPipeline/Particles/ParticleDraw.h"
 
@@ -132,6 +134,105 @@ namespace
         const FloatImage& image = frame.scene_color;
         return {Classify(image, 183, 183), Classify(image, 217, 183), Classify(image, 183, 217),
                 Classify(image, 217, 217)};
+    }
+
+    // 画面の 1 画素の、原点の面での長さ（画面は 400×400）。
+    const float PIXEL = 2.0f * HALF_HEIGHT / 400.0f;
+
+    // QUADRANTS_GUID の材質の絵を、分けて描く。四角は正方形。
+    FloatImage DrawSheet(DeferredFixture& fixture, const Vector3& position, float size, uint32_t columns, uint32_t rows,
+                         int sheet_frame)
+    {
+        RenderScene scene = MakeScene();
+        ParticleDrawData particle = MakeParticle(position, size, size, WHITE);
+        particle.frame = static_cast<float>(sheet_frame);
+        AddBatch(scene, {&particle, 1}, QUADRANTS_GUID);
+        scene.particle_batches.back().sheet_columns = columns;
+        scene.particle_batches.back().sheet_rows = rows;
+        DeferredFrame frame = fixture.Render(scene);
+        CHECK(fixture.GetDebugMessageCount() == 0);
+        return std::move(frame.scene_color);
+    }
+
+    std::array<int, 4> ClassifyCorners(const FloatImage& image)
+    {
+        return {Classify(image, 183, 183), Classify(image, 217, 183), Classify(image, 183, 217),
+                Classify(image, 217, 217)};
+    }
+
+    // 材質の絵を、ミップ付きの 4 色の絵に替える。ファイルの絵はミップが 1 段なので、粗いミップでの混ざりを
+    // 確かめられないため。64×64 で 7 段。最後の段（1×1）は 4 色の平均。最初に描く前に呼ぶ。
+    void UseMippedQuadrants(DeferredFixture& fixture)
+    {
+        fixture.on_frame_begin = [&fixture, is_done = false]() mutable {
+            if (is_done)
+            {
+                return;
+            }
+            is_done = true;
+            static constexpr std::array<std::array<uint8_t, 3>, 4> COLORS = {
+                {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 255, 255}}};
+            Asset::TextureImage image{.format = Asset::TextureFormat::Rgba8UnormSrgb, .width = 64, .height = 64};
+            for (uint32_t size = 64; size >= 1; size /= 2)
+            {
+                Asset::TextureMip mip{size, size, std::vector<uint8_t>(static_cast<size_t>(size) * size * 4, 255)};
+                for (uint32_t y = 0; y < size; ++y)
+                {
+                    for (uint32_t x = 0; x < size; ++x)
+                    {
+                        const uint32_t cell = (y >= size / 2 ? 2u : 0u) + (x >= size / 2 ? 1u : 0u);
+                        for (uint32_t channel = 0; channel < 3; ++channel)
+                        {
+                            mip.pixels[(static_cast<size_t>(y) * size + x) * 4 + channel] =
+                                size == 1 ? uint8_t{188} : COLORS[cell][channel];
+                        }
+                    }
+                }
+                image.mips.push_back(std::move(mip));
+            }
+            auto uploaded = fixture.GetTextureUploader().Upload(image);
+            REQUIRE(uploaded.has_value());
+            fixture.GetMaterialCache().AddTexture(
+                AssetRef{.guid = *Guid::Parse("7b0200000000000000000000000002a7"), .file_id = 2800000}, true,
+                UploadedTexture{.texture = std::move(*uploaded),
+                                .info = {true, image.width, image.height, static_cast<uint32_t>(image.mips.size())}});
+        };
+    }
+
+    // 粒の無い絵。空の色は画素ごとに違うので、描かれた画素を見分けるために比べる。
+    FloatImage DrawBackground(DeferredFixture& fixture)
+    {
+        DeferredFrame frame = fixture.Render(MakeScene());
+        return std::move(frame.scene_color);
+    }
+
+    // 描かれた画素（background と違う画素）の数。channel（0 が赤、1 が緑、2 が青）が 0.5 以下か、ほかの色が 0.02 を
+    // 超える画素があれば -1。
+    int CountPurePixels(const FloatImage& image, const FloatImage& background, uint32_t channel)
+    {
+        int count = 0;
+        for (uint32_t y = 0; y < image.height; ++y)
+        {
+            for (uint32_t x = 0; x < image.width; ++x)
+            {
+                bool is_drawn = false;
+                for (uint32_t index = 0; index < 3; ++index)
+                {
+                    is_drawn = is_drawn || std::abs(image.At(x, y, index) - background.At(x, y, index)) > 0.02f;
+                }
+                if (!is_drawn)
+                {
+                    continue;
+                }
+                const float other = std::max(image.At(x, y, (channel + 1) % 3), image.At(x, y, (channel + 2) % 3));
+                if (image.At(x, y, channel) <= 0.5f || other > 0.02f)
+                {
+                    return -1;
+                }
+                ++count;
+            }
+        }
+        return count;
     }
 }
 
@@ -454,4 +555,66 @@ TEST_CASE("ParticleRenderer: a view without materials draws no particles")
     CHECK(frame.scene_color.At(200, 200, 0) < 0.5f);
     CHECK(CountPass(fixture, "Transparent") == 0);
     CHECK(fixture.GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("ParticleRenderer: a sheet shows one cell")
+{
+    DeferredFixture fixture(400, 400);
+    for (int sheet_frame = 0; sheet_frame < 4; ++sheet_frame)
+    {
+        CAPTURE(sheet_frame);
+        const FloatImage image = DrawSheet(fixture, {0, 0, 0}, 2.0f, 2, 2, sheet_frame);
+        CHECK(ClassifyCorners(image) == std::array<int, 4>{sheet_frame, sheet_frame, sheet_frame, sheet_frame});
+    }
+}
+
+TEST_CASE("ParticleRenderer: a sheet with different columns and rows")
+{
+    DeferredFixture fixture(400, 400);
+    // 左上、右上、左下、右下。0 が赤、1 が緑、2 が青、3 が白。
+    CHECK(ClassifyCorners(DrawSheet(fixture, {0, 0, 0}, 2.0f, 2, 1, 0)) == std::array<int, 4>{0, 0, 2, 2});
+    CHECK(ClassifyCorners(DrawSheet(fixture, {0, 0, 0}, 2.0f, 2, 1, 1)) == std::array<int, 4>{1, 1, 3, 3});
+    CHECK(ClassifyCorners(DrawSheet(fixture, {0, 0, 0}, 2.0f, 1, 2, 0)) == std::array<int, 4>{0, 1, 0, 1});
+    CHECK(ClassifyCorners(DrawSheet(fixture, {0, 0, 0}, 2.0f, 1, 2, 1)) == std::array<int, 4>{2, 3, 2, 3});
+}
+
+TEST_CASE("ParticleRenderer: no color from the next cell")
+{
+    DeferredFixture fixture(400, 400);
+    UseMippedQuadrants(fixture);
+    const FloatImage background = DrawBackground(fixture);
+    for (uint32_t sheet_frame = 0; sheet_frame < 3; ++sheet_frame)
+    {
+        CAPTURE(sheet_frame);
+        // 絵より大きい四角、ミップの間を読む四角、画面で 2 画素の四角。
+        for (const float size : {2.0f, 0.6f, 2.0f * PIXEL})
+        {
+            CAPTURE(size);
+            const FloatImage image = DrawSheet(fixture, {0, 0, 0}, size, 2, 2, static_cast<int>(sheet_frame));
+            CHECK(CountPurePixels(image, background, sheet_frame) > 0);
+        }
+    }
+}
+
+TEST_CASE("ParticleRenderer: a tiny cell keeps its color")
+{
+    DeferredFixture fixture(400, 400);
+    UseMippedQuadrants(fixture);
+    const FloatImage background = DrawBackground(fixture);
+    // 画素 (200, 199) の中心。
+    const Vector3 center = {0.5f * PIXEL, 0.5f * PIXEL, 0.0f};
+    struct Case
+    {
+        uint32_t columns;
+        int sheet_frame;
+        uint32_t channel;
+    };
+    for (const Case& item : {Case{2, 0, 0}, Case{2, 1, 1}, Case{2, 2, 2}, Case{3, 0, 0}})
+    {
+        CAPTURE(item.columns);
+        CAPTURE(item.sheet_frame);
+        const FloatImage image = DrawSheet(fixture, center, 0.5f * PIXEL, item.columns, 2, item.sheet_frame);
+        CHECK(image.At(200, 199, item.channel) > 0.5f);
+        CHECK(CountPurePixels(image, background, item.channel) == 1);
+    }
 }

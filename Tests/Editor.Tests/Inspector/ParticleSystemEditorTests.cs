@@ -30,6 +30,10 @@ public sealed class ParticleSystemEditorTests
         ("Color over Lifetime", "colorOverLifetimeEnabled", ["colorOverLifetime"]),
         ("Size over Lifetime", "sizeOverLifetimeEnabled", ["sizeOverLifetime"]),
         ("Rotation over Lifetime", "rotationOverLifetimeEnabled", ["rotationOverLifetime"]),
+        ("Texture Sheet Animation", "textureSheetAnimationEnabled",
+        [
+            "textureSheetTilesX", "textureSheetTilesY", "textureSheetFrameOverTime", "textureSheetStartFrame", "textureSheetCycles",
+        ]),
     ];
 
     [Fact]

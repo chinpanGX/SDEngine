@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "Scene/Hierarchy.h"
+#include "Scene/Particles/ParticleLimits.h"
 #include "Scene/Particles/ParticlePlayback.h"
 #include "Scene/Particles/ParticleScene.h"
 #include "Scene/Particles/ParticleSimulation.h"
@@ -72,6 +73,12 @@ namespace SDEngine
             batch.min_screen_size = renderer.min_particle_size;
             batch.max_screen_size = renderer.max_particle_size;
             batch.center = {world.m[3][0], world.m[3][1], world.m[3][2]};
+            if (system.texture_sheet_animation_enabled)
+            {
+                batch.sheet_columns =
+                    static_cast<uint32_t>(Scene::LimitTextureSheetTiles(system.texture_sheet_tiles_x));
+                batch.sheet_rows = static_cast<uint32_t>(Scene::LimitTextureSheetTiles(system.texture_sheet_tiles_y));
+            }
             for (const Scene::Particle& particle : particles)
             {
                 RenderPipeline::ParticleDrawData data;
@@ -91,6 +98,7 @@ namespace SDEngine
                 data.color = Scene::GetParticleColor(system, particle);
                 data.rotation = particle.rotation * RADIANS_PER_DEGREE;
                 data.age = particle.age;
+                data.frame = static_cast<float>(Scene::GetParticleFrame(system, particle));
                 out.particles.push_back(data);
             }
             out.particle_batches.push_back(batch);

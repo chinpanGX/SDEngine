@@ -52,7 +52,7 @@ public class ParticleSystemSceneTests
             system.Set(name, false);
         }
 
-        foreach (var name in new[] { "prewarm", "colorOverLifetimeEnabled", "sizeOverLifetimeEnabled", "rotationOverLifetimeEnabled" })
+        foreach (var name in new[] { "prewarm", "colorOverLifetimeEnabled", "sizeOverLifetimeEnabled", "rotationOverLifetimeEnabled", "textureSheetAnimationEnabled" })
         {
             system.Set(name, true);
         }
@@ -93,6 +93,11 @@ public class ParticleSystemSceneTests
             ("minGradient", SampleScenes.GradientJson(GradientMode.Blend, [(0, 0, 1, 0), (1, 1, 1, 0)], [(0, 0.25), (1, 1)]))));
         system.Set("sizeOverLifetime", SampleScenes.MinMaxCurveJson("TwoConstants", 2, 0.5));
         system.Set("rotationOverLifetime", Constant(180));
+        system.Set("textureSheetTilesX", 4);
+        system.Set("textureSheetTilesY", 2);
+        system.Set("textureSheetFrameOverTime", SampleScenes.MinMaxCurveJson("TwoConstants", 0.75, 0.25));
+        system.Set("textureSheetStartFrame", Constant(0.5));
+        system.Set("textureSheetCycles", 3);
         return system;
     }
 

@@ -297,4 +297,23 @@ namespace SDEngine::Scene
         return {MultiplyInSrgb(particle.start_color.r, color.r), MultiplyInSrgb(particle.start_color.g, color.g),
                 MultiplyInSrgb(particle.start_color.b, color.b), particle.start_color.a * color.a};
     }
+
+    int32_t GetParticleFrame(const ParticleSystem& system, const Particle& particle)
+    {
+        if (!system.texture_sheet_animation_enabled)
+        {
+            return 0;
+        }
+        // double で計算する。回数が大きいと、コマの番号が int32_t に収まらないため。
+        const double count = static_cast<double>(LimitTextureSheetTiles(system.texture_sheet_tiles_x)) *
+                             static_cast<double>(LimitTextureSheetTiles(system.texture_sheet_tiles_y));
+        const double curve =
+            Evaluate(system.texture_sheet_frame_over_time, particle.age / particle.lifetime, particle.seed,
+                     ParticleRandomItem::TextureSheetFrame, PARTICLE_TEXTURE_SHEET_FRAME_OVER_TIME);
+        // 始めのコマは、粒が出たときの値で決まる。
+        const double start = Evaluate(system.texture_sheet_start_frame, 0.0f, particle.seed,
+                                      ParticleRandomItem::TextureSheetStartFrame, PARTICLE_TEXTURE_SHEET_START_FRAME);
+        const double cycles = LimitParticleCount(system.texture_sheet_cycles);
+        return static_cast<int32_t>(std::fmod(std::floor(start * count + curve * cycles * count), count));
+    }
 }

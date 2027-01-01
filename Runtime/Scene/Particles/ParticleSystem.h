@@ -110,5 +110,20 @@ namespace SDEngine::Scene
                                    {.time = 1.0f, .value = 1.0f, .in_slope = 1.0f, .out_slope = 0.0f}}}};
         bool rotation_over_lifetime_enabled = false;
         MinMaxCurve rotation_over_lifetime{.scalar = 45.0f};
+
+        bool texture_sheet_animation_enabled = false;
+        // 絵を分ける数。使うときに 1〜511 に収める。
+        int32_t texture_sheet_tiles_x = 1;
+        int32_t texture_sheet_tiles_y = 1;
+        // 全部のコマに対する割合。1 にすると最初のコマへ戻るので、倍率は 1 より少し小さい。
+        MinMaxCurve texture_sheet_frame_over_time{
+            .min_max_state = MinMaxCurveMode::Curve,
+            .scalar = 0.9999f,
+            .max_curve = {.keys = {{.time = 0.0f, .value = 0.0f, .in_slope = 0.0f, .out_slope = 1.0f},
+                                   {.time = 1.0f, .value = 1.0f, .in_slope = 1.0f, .out_slope = 0.0f}}}};
+        // 全部のコマに対する割合。
+        MinMaxCurve texture_sheet_start_frame;
+        // 寿命のあいだに、全部のコマを繰り返す回数。
+        int32_t texture_sheet_cycles = 1;
     };
 }

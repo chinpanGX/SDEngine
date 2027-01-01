@@ -82,4 +82,6 @@ namespace SDEngine::Scene
     // 寿命の進みで決まる、今の大きさと色（リニア）。描く側と、粒の一覧を読む側が使う。
     [[nodiscard]] float GetParticleSize(const ParticleSystem& system, const Particle& particle);
     [[nodiscard]] Color GetParticleColor(const ParticleSystem& system, const Particle& particle);
+    // Texture Sheet Animation のコマの番号。左上が 0 で、右へ進み、次に下の行へ移る。部分がオフなら 0。
+    [[nodiscard]] int32_t GetParticleFrame(const ParticleSystem& system, const Particle& particle);
 }

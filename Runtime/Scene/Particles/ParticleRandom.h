@@ -24,6 +24,8 @@ namespace SDEngine::Scene
         BurstCount = 12,
         BurstProbability = 13,
         RateOverDistance = 14,
+        TextureSheetFrame = 15,
+        TextureSheetStartFrame = 16,
     };
 
     // 部品の種と通し番号から、粒の種を作る。
