@@ -40,11 +40,8 @@ namespace SDEngine::Scene
         {
           public:
             explicit SpaceConverter(const ParticleCollider& collider)
-                : to_world(collider.to_world), rotation(collider.to_world), scale(collider.scale)
+                : to_world(collider.to_world), rotation(RemoveTranslation(collider.to_world)), scale(collider.scale)
             {
-                this->rotation.m[3][0] = 0.0f;
-                this->rotation.m[3][1] = 0.0f;
-                this->rotation.m[3][2] = 0.0f;
             }
 
             [[nodiscard]] Vector3 ToWorldPoint(const Vector3& value) const

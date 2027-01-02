@@ -13,6 +13,7 @@
   "responses": [
     {"region": "alignment_bottom", "metric": "red_green_ratio", "order": ["world", "view"]},
     {"region": "alignment_low", "metric": "red_green_ratio", "order": ["velocity", "world"]},
-    {"region": "alignment_right", "metric": "red_green_ratio", "order": ["local", "world"]}
+    {"region": "alignment_right", "metric": "red_green_ratio", "order": ["local", "world"]},
+    {"region": "alignment_side", "metric": "red_green_ratio", "order": ["view", "facing"]}
   ]
 }

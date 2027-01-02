@@ -69,14 +69,6 @@ namespace SDEngine::Scene
             return has_hit;
         }
 
-        [[nodiscard]] Matrix4x4 RemoveTranslation(Matrix4x4 matrix)
-        {
-            matrix.m[3][0] = 0.0f;
-            matrix.m[3][1] = 0.0f;
-            matrix.m[3][2] = 0.0f;
-            return matrix;
-        }
-
         [[nodiscard]] float MultiplyInSrgb(float a, float b)
         {
             return SrgbToLinear(LinearToSrgb(a) * LinearToSrgb(b));
@@ -257,8 +249,10 @@ namespace SDEngine::Scene
                 // 寿命 0 の粒では、割り算で 1 にならない。
                 spawn.progress = 1.0f;
             }
-            spawn.count = ParticleEmission::GetFirstBurstCount(
+            const uint32_t count = ParticleEmission::GetFirstBurstCount(
                 *target.system, MakeParticleSeed(seed, std::bit_cast<uint32_t>(source.particle.age)), spawn.progress);
+            // 入りきらない数は頼まない。極端に大きい Burst で、止まったように見えるのを防ぐ。
+            spawn.count = static_cast<uint32_t>(std::min<size_t>(count, GetMaxParticles(*target.system)));
             if (spawn.count > 0)
             {
                 AddSubSpawn(source.output, spawn);
@@ -318,6 +312,14 @@ namespace SDEngine::Scene
                 }
             }
         }
+    }
+
+    Matrix4x4 RemoveTranslation(Matrix4x4 matrix)
+    {
+        matrix.m[3][0] = 0.0f;
+        matrix.m[3][1] = 0.0f;
+        matrix.m[3][2] = 0.0f;
+        return matrix;
     }
 
     Matrix4x4 InterpolateEmitter(const Matrix4x4& previous, const Matrix4x4& current, float ratio)

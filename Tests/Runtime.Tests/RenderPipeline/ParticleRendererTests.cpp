@@ -26,11 +26,14 @@ namespace
     using namespace SDEngine;
     using namespace SDEngine::RenderPipeline;
     using SDEngine::Tests::AddBatch;
+    using SDEngine::Tests::AddCube;
     using SDEngine::Tests::Box;
     using SDEngine::Tests::Classify;
     using SDEngine::Tests::DeferredFixture;
     using SDEngine::Tests::DeferredFrame;
     using SDEngine::Tests::FloatImage;
+    using SDEngine::Tests::GLASS_GUID;
+    using SDEngine::Tests::GRAY_GUID;
     using SDEngine::Tests::GREEN;
     using SDEngine::Tests::HALF_HEIGHT;
     using SDEngine::Tests::MakeParticle;
@@ -384,23 +387,6 @@ TEST_CASE("ParticleRenderer: bright colors and exposure")
 
 namespace
 {
-    constexpr const char* GRAY_GUID = "7b02000000000000000000000000000a";
-    constexpr const char* GLASS_GUID = "7b0200000000000000000000000000a2";
-
-    // 内蔵の Cube を置く。
-    void AddCube(RenderScene& scene, const char* material, const Float3& position, float scale)
-    {
-        scene.materials.push_back({.asset = MaterialFileRef(material)});
-        RenderMeshItem item;
-        item.world = Multiply(MakeScaling({scale, scale, scale}), MakeTranslation(position));
-        item.previous_world = item.world;
-        item.model = DeferredFixture::BUILTIN_MODEL;
-        item.mesh = DeferredFixture::CUBE_MESH;
-        item.material_first = static_cast<uint32_t>(scene.materials.size() - 1);
-        item.material_count = 1;
-        scene.meshes.push_back(item);
-    }
-
     uint32_t CountPass(const DeferredFixture& fixture, std::string_view name)
     {
         const std::vector<std::string>& names = fixture.GetExecutedPassNames();

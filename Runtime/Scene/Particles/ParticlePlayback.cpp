@@ -112,10 +112,7 @@ namespace SDEngine::Scene
         void CollectPlanes(Scene& scene, const ParticleSystem& system, const ParticleCollider& collider,
                            std::vector<ParticlePlane>& planes)
         {
-            Matrix4x4 rotation = collider.to_world;
-            rotation.m[3][0] = 0.0f;
-            rotation.m[3][1] = 0.0f;
-            rotation.m[3][2] = 0.0f;
+            const Matrix4x4 rotation = RemoveTranslation(collider.to_world);
             const Matrix4x4 to_local = Transpose(rotation);
             planes.clear();
             for (const EntityRef& reference : system.collision_planes)
@@ -182,14 +179,6 @@ namespace SDEngine::Scene
                            std::format("粒の当たりの知らせが、1 フレームで {} 件を超えた。超えた分は捨てる。",
                                        MAX_PARTICLE_COLLISION_EVENTS));
             }
-        }
-
-        [[nodiscard]] Matrix4x4 RemoveTranslation(Matrix4x4 matrix)
-        {
-            matrix.m[3][0] = 0.0f;
-            matrix.m[3][1] = 0.0f;
-            matrix.m[3][2] = 0.0f;
-            return matrix;
         }
 
         [[nodiscard]] entt::entity ToRowKey(Entity entity)
@@ -400,10 +389,7 @@ namespace SDEngine::Scene
         const float moved = Length({world.m[3][0] - previous_world.m[3][0], world.m[3][1] - previous_world.m[3][1],
                                     world.m[3][2] - previous_world.m[3][2]});
         step.moved_distance = std::isfinite(moved) ? moved : 0.0f;
-        Matrix4x4 rotation = world;
-        rotation.m[3][0] = 0.0f;
-        rotation.m[3][1] = 0.0f;
-        rotation.m[3][2] = 0.0f;
+        const Matrix4x4 rotation = RemoveTranslation(world);
         const ParticleSimulationSpace space = entity.Read<ParticleSystem>().simulation_space;
         SetValueMatrices(step, space, rotation,
                          space == ParticleSimulationSpace::World ? scales.emit_velocity : scales.draw_position);

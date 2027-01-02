@@ -713,6 +713,40 @@ TEST_CASE("ParticleSubEmitter: too many requests")
     CHECK(log.Count("ParentB") == 1);
 }
 
+// 入りきらない数まで頼むと、寿命を引き継いで 0 になった粒では、その数だけ空回りする。
+TEST_CASE("ParticleSubEmitter: a huge burst is limited by Max Particles")
+{
+    namespace Scene = SDEngine::Scene;
+    ParticleSystem child = MakeChild(0.0f, {MakeBurst(0.0f, 4.0e9f)});
+    child.max_particles = 5;
+    for (const Type type : ALL_TYPES)
+    {
+        CAPTURE(static_cast<int>(type));
+        const ParticleSubEmitter settings{.type = type, .inherit_lifetime = true};
+        const Scene::ParticleSubTarget target{.system = &child, .settings = &settings};
+        std::vector<Scene::ParticleSubSpawn> spawns;
+        bool is_full = false;
+        const Scene::ParticleSubOutput output{.targets = {&target, 1}, .spawns = &spawns, .is_full = &is_full};
+        ParticleSystem parent = MakeParent();
+        parent.collision_enabled = true;
+        const Scene::ParticlePlane plane{.normal = {0.0f, 0.0f, -1.0f}};
+        const Scene::ParticleCollider collider{.planes = {&plane, 1}};
+        Scene::ParticleStep step{.delta_seconds = 0.02f};
+        step.collider = &collider;
+        step.sub_output = &output;
+        Scene::ParticleSimulation simulation;
+        simulation.Start(parent, 1, step, false);
+        // 1 刻みで、面に当たるか、寿命が切れる。
+        const Particle particle{.position = {0.0f, 0.0f, -0.01f},
+                                .velocity = {0.0f, 0.0f, 1.0f},
+                                .lifetime = type == Type::Death ? 0.01f : 1.0f};
+        simulation.SetParticles({&particle, 1});
+        simulation.Advance(parent, step);
+        REQUIRE(spawns.size() == 1);
+        CHECK(spawns[0].count == 5);
+    }
+}
+
 TEST_CASE("ParticleSubEmitter: a registered system does not emit")
 {
     SubFixture fixture;

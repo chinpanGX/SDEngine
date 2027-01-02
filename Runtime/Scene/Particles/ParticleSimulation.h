@@ -68,6 +68,8 @@ namespace SDEngine::Scene
         const ParticleSubOutput* sub_output = nullptr;
     };
 
+    [[nodiscard]] Matrix4x4 RemoveTranslation(Matrix4x4 matrix);
+
     // 位置と回転だけの行列の間を取る。ratio が 0 なら previous、1 なら current。
     [[nodiscard]] Matrix4x4 InterpolateEmitter(const Matrix4x4& previous, const Matrix4x4& current, float ratio);
 
@@ -91,8 +93,9 @@ namespace SDEngine::Scene
         void ResumeEmitting();
         void Clear();
         // 粒を、渡したものに全部置き換える。並びは渡した順。Max Particles を超えても全部入る。
-        // age が負なら 0 にする。age が lifetime 以上の粒は入れない。ただし、lifetime が 0 の粒は age を 0
-        // にして入れる。 有限でない値の粒も入る。values は、この配列を指さないこと。
+        // age が負なら 0 にする。age が lifetime 以上の粒は入れない。
+        // ただし、lifetime が 0 の粒は、age を 0 にして入れる。有限でない値の粒も入る。
+        // values は、この配列を指さないこと。
         void SetParticles(std::span<const Particle> values);
         [[nodiscard]] bool IsEmitting() const noexcept;
         // 古い順。

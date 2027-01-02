@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstring>
 #include <span>
 #include <vector>
 
@@ -11,7 +10,7 @@
 #include "Common/TestFiles.h"
 #include "Core/SrgbConversion.h"
 #include "RenderPipeline/DeferredTestFixture.h"
-#include "RenderPipeline/ParticleMaterialTestFixture.h"
+#include "RenderPipeline/ParticleRenderTestHelpers.h"
 #include "RenderPipeline/Particles/ParticleDraw.h"
 #include "RenderPipeline/PostProcess/Overrides/ColorAdjustments.h"
 #include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
@@ -26,99 +25,47 @@ namespace
 {
     using namespace SDEngine;
     using namespace SDEngine::RenderPipeline;
+    using SDEngine::Tests::AddCube;
+    using SDEngine::Tests::AddParticle;
+    using SDEngine::Tests::BOARD_GUID;
     using SDEngine::Tests::DeferredFixture;
     using SDEngine::Tests::DeferredFrame;
     using SDEngine::Tests::FloatImage;
-    using SDEngine::Tests::MaterialFileRef;
+    using SDEngine::Tests::GLASS_GUID;
+    using SDEngine::Tests::GRAY_GUID;
+    using SDEngine::Tests::MakeAerialScene;
+    using SDEngine::Tests::MakeGlobalVolume;
+    using SDEngine::Tests::PatchBoard;
+    using SDEngine::Tests::PatchParticle;
+    using SDEngine::Tests::ReadExposure;
+    using SDEngine::Tests::SetBoardSceneColor;
+    using SDEngine::Tests::SOLID_GUID;
 
-    constexpr const char* SOLID_GUID = "7b0200000000000000000000000002a5";
     // 既定の絵を使う材質。Alpha、Premultiply、Additive、Multiply の順。
     constexpr std::array<const char*, 4> BLEND_GUIDS = {
         "7b0200000000000000000000000002a1", "7b0200000000000000000000000002a2", "7b0200000000000000000000000002a3",
         "7b0200000000000000000000000002a4"};
-    constexpr const char* BOARD_GUID = "7b02000000000000000000000000000c";
-    constexpr const char* GRAY_GUID = "7b02000000000000000000000000000a";
-    constexpr const char* GLASS_GUID = "7b0200000000000000000000000000a2";
     constexpr float TOLERANCE = 1.0f / 255.0f;
 
-    // カメラは (0, 0, -10) から +Z を向く。画角は 60 度。
-    RenderScene MakeScene()
+    // 板の Emission だけで背景の色を決めるため、環境の光を消す。
+    RenderScene MakeDarkScene()
     {
-        RenderScene scene;
-        // 板の Emission だけで背景の色を決めるため、環境の光を消す。
+        RenderScene scene = Tests::MakeScene();
         scene.uniform_environment = Float3{0.0f, 0.0f, 0.0f};
-        RenderCamera camera;
-        camera.camera.position = {0.0f, 0.0f, -10.0f};
-        scene.camera = camera;
         return scene;
-    }
-
-    void AddParticle(RenderScene& scene, const Vector3& position, float size, const Color& color,
-                     const char* material = SOLID_GUID)
-    {
-        ParticleDrawData particle;
-        particle.position = position;
-        particle.width = size;
-        particle.height = size;
-        particle.color = color;
-        ParticleBatch batch;
-        batch.first_particle = static_cast<uint32_t>(scene.particles.size());
-        batch.particle_count = 1;
-        batch.material = MaterialFileRef(material);
-        batch.max_screen_size = 1.0f;
-        // ほかの半透明との前後は、部品の中心で決まる。
-        batch.center = position;
-        scene.particles.push_back(particle);
-        scene.particle_batches.push_back(batch);
-    }
-
-    void AddCube(RenderScene& scene, const char* material, const Float3& position, float scale)
-    {
-        scene.materials.push_back({.asset = MaterialFileRef(material)});
-        RenderMeshItem item;
-        item.world = Multiply(MakeScaling({scale, scale, scale}), MakeTranslation(position));
-        item.previous_world = item.world;
-        item.model = DeferredFixture::BUILTIN_MODEL;
-        item.mesh = DeferredFixture::CUBE_MESH;
-        item.material_first = static_cast<uint32_t>(scene.materials.size() - 1);
-        item.material_count = 1;
-        scene.meshes.push_back(item);
-    }
-
-    // 画像なしの粒の材質の、重ね方（0〜3）と Emission（リニア）を決める。前の条件の値を残さない。
-    void PatchParticle(DeferredFixture& fixture, int blend, float emission)
-    {
-        const Asset::AssetGuid guid(*Guid::Parse(SOLID_GUID));
-        REQUIRE(fixture.particle_materials->PatchDocument(guid, "m_SavedProperties.m_Floats._Blend", blend));
-        REQUIRE(fixture.particle_materials->PatchDocument(guid, "m_SavedProperties.m_Colors._EmissionColor",
-                                                          nlohmann::json::array({emission, emission, emission, 1.0f})));
-    }
-
-    void PatchBoard(DeferredFixture& fixture, float emission)
-    {
-        const Asset::AssetGuid guid(*Guid::Parse(BOARD_GUID));
-        REQUIRE(fixture.GetMaterials().PatchDocument(guid, "m_SavedProperties.m_Colors._BaseColor",
-                                                     nlohmann::json::array({0.0f, 0.0f, 0.0f, 1.0f})));
-        REQUIRE(fixture.GetMaterials().PatchDocument(guid, "m_SavedProperties.m_Colors._EmissionColor",
-                                                     nlohmann::json::array({emission, emission, emission, 1.0f})));
     }
 
     // 粒の奥に、Scene Color が target（リニア）になる板を置いたシーン。カメラの背景の色は、空があるので塗られない。
     RenderScene MakeBoardScene(DeferredFixture& fixture, float target)
     {
-        RenderScene scene = MakeScene();
+        RenderScene scene = MakeDarkScene();
         AddCube(scene, BOARD_GUID, {0.0f, 0.0f, 30.0f}, 40.0f);
         if (target <= 0.0f)
         {
             PatchBoard(fixture, 0.0f);
             return scene;
         }
-        // Emission と Scene Color の比（露出の係数）を、1 回描いて測る。
-        constexpr float PROBE = 1000.0f;
-        PatchBoard(fixture, PROBE);
-        const float measured = fixture.Render(scene).scene_color.At(200, 200, 0);
-        REQUIRE(measured > 0.0f);
-        PatchBoard(fixture, PROBE * target / measured);
+        SetBoardSceneColor(fixture, scene, target);
         return scene;
     }
 
@@ -138,15 +85,6 @@ namespace
         }
     }
 
-    VolumeInput Global(const VolumeProfile& profile)
-    {
-        VolumeInput input;
-        input.mode = VolumeMode::Global;
-        input.profile = &profile;
-        input.weight = 1.0f;
-        return input;
-    }
-
     // トーンマップを止めて、画面の色を Scene Color のままにする。post_exposure は、Post Exposure の段。
     // profile と stack は、描くあいだ生かしておく。
     void UsePlainOutput(DeferredFixture& fixture, VolumeProfile& profile, VolumeStack& stack,
@@ -161,20 +99,10 @@ namespace
             adjustments.post_exposure.value = post_exposure;
             adjustments.post_exposure.override_state = true;
         }
-        const VolumeInput input = Global(profile);
+        const VolumeInput input = MakeGlobalVolume(profile);
         VolumeManager manager;
         manager.Update(stack, std::span<const VolumeInput>(&input, 1), Vector3{0.0f, 0.0f, 0.0f}, LayerMask{});
         fixture.volume_stack = &stack;
-    }
-
-    // 照明が掛けた露出の係数。
-    float ReadExposure(DeferredFixture& fixture)
-    {
-        const std::vector<uint32_t> words = fixture.ReadExposureWords();
-        REQUIRE(words.size() > 1);
-        float value = 0.0f;
-        std::memcpy(&value, &words[1], sizeof(value));
-        return value;
     }
 }
 
@@ -289,7 +217,7 @@ TEST_CASE("ParticleRenderer: sorted with other transparent draws")
 {
     DeferredFixture fixture(400, 400);
     PatchParticle(fixture, 0, 0.0f);
-    RenderScene glass = MakeScene();
+    RenderScene glass = MakeDarkScene();
     AddCube(glass, GLASS_GUID, {0.0f, 0.0f, 0.0f}, 2.0f);
     const DeferredFrame glass_only = fixture.Render(glass);
     RenderScene with_back = glass;
@@ -352,7 +280,7 @@ TEST_CASE("ParticleRenderer: probes and views without materials")
     const auto render = [](bool with_particle, bool use_materials) {
         DeferredFixture fixture(400, 400);
         fixture.use_particle_materials = use_materials;
-        RenderScene scene = MakeScene();
+        RenderScene scene = MakeDarkScene();
         scene.reflection_probes.push_back(
             {.box_center = {0, 0, 0}, .box_size = {40, 40, 40}, .capture_position = {0, 0, 0}});
         // キューブの初めの面（+X）に写る物。メインのビューの中心には掛からない。
@@ -385,7 +313,7 @@ TEST_CASE("ParticleRenderer: the jitter matches the depth")
 {
     DeferredFixture fixture(400, 400);
     PatchParticle(fixture, 0, 0.0f);
-    RenderScene scene = MakeScene();
+    RenderScene scene = MakeDarkScene();
     scene.camera->anti_aliasing = AntiAliasingMode::TemporalAntiAliasing;
     scene.camera->previous_camera = scene.camera->camera;
     AddCube(scene, GRAY_GUID, {0.0f, 0.0f, 10.0f}, 8.0f);
@@ -408,23 +336,6 @@ namespace
     constexpr float PARTICLE_DISTANCE = 20000.0f;
     // 画面の幅の 0.3（画角 60 度、縦横の比 1）。
     const float DISTANT_SIZE = 0.3f * 2.0f * PARTICLE_DISTANCE * std::tan(0.5235988f);
-
-    // カメラは原点で +Z を向く。昼の露出（EV100 で 14）。30 km 先に板を置く。
-    RenderScene MakeAerialScene(const VolumeProfile& profile)
-    {
-        RenderScene scene;
-        RenderCamera camera;
-        camera.camera.far_plane = 50000.0f;
-        camera.aperture = 1.0f;
-        camera.shutter_speed = 1.0f / 16384.0f;
-        camera.iso = 100.0f;
-        scene.camera = camera;
-        scene.volumes.push_back(Global(profile));
-        // 太陽が無いと、散乱光が 0 になる。
-        scene.sun = RenderSun{.to_light = {0.0f, 0.5f, -0.866f}, .color = {1.0f, 1.0f, 1.0f}, .intensity = 100000.0f};
-        AddCube(scene, GRAY_GUID, {0.0f, 0.0f, 60000.0f}, 60000.0f);
-        return scene;
-    }
 
     bool RanAerialPerspective(const DeferredFixture& fixture)
     {

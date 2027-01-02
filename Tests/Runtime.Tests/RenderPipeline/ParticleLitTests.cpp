@@ -2,7 +2,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <format>
 #include <optional>
 #include <span>
@@ -21,7 +20,6 @@
 #include "RenderPipeline/ParticleMaterialTestFixture.h"
 #include "RenderPipeline/ParticleRenderTestHelpers.h"
 #include "RenderPipeline/Particles/ParticleDraw.h"
-#include "RenderPipeline/Volume/VolumeInput.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
 
@@ -30,19 +28,22 @@ namespace
 {
     using namespace SDEngine;
     using namespace SDEngine::RenderPipeline;
+    using SDEngine::Tests::AddCube;
+    using SDEngine::Tests::AddParticle;
+    using SDEngine::Tests::BOARD_GUID;
     using SDEngine::Tests::DeferredFixture;
     using SDEngine::Tests::DeferredFrame;
+    using SDEngine::Tests::GLASS_GUID;
+    using SDEngine::Tests::MakeAerialScene;
     using SDEngine::Tests::MakeParticle;
-    using SDEngine::Tests::MaterialFileRef;
+    using SDEngine::Tests::PatchBoard;
+    using SDEngine::Tests::ReadExposure;
     using SDEngine::Tests::SOLID_GUID;
     using SDEngine::Tests::WHITE;
     using Rgb = std::array<float, 3>;
 
     constexpr const char* UNLIT_SHADER = "0406db5a14f94604a8c57ccfbc9f3b46";
     constexpr const char* LIT_SHADER = "b7839dad95683814aa64166edc107ae2";
-    constexpr const char* BOARD_GUID = "7b02000000000000000000000000000c";
-    constexpr const char* GLASS_GUID = "7b0200000000000000000000000000a2";
-    constexpr const char* GRAY_GUID = "7b02000000000000000000000000000a";
     constexpr const char* NORMAL_MAP_GUID = "7b0200000000000000000000000002b2";
     constexpr float TILT = 0.7071f;
     constexpr Float3 FRONT = {0.0f, 0.0f, -1.0f};
@@ -107,14 +108,6 @@ namespace
         PatchLit(fixture, GLASS_GUID, "m_Floats._Smoothness", surface.smoothness);
     }
 
-    // 影と背景だけに使う不透明の板。光を受けず、Emission だけで色が決まる。
-    void SetBlackBoard(DeferredFixture& fixture, float emission)
-    {
-        PatchLit(fixture, BOARD_GUID, "m_Colors._BaseColor", nlohmann::json::array({0.0f, 0.0f, 0.0f, 1.0f}));
-        PatchLit(fixture, BOARD_GUID, "m_Colors._EmissionColor",
-                 nlohmann::json::array({emission, emission, emission, 1.0f}));
-    }
-
     // カメラは (0, 0, -10) から +Z を向く。露出の係数は exposure。
     RenderScene MakeDarkScene(float exposure = 1.0f)
     {
@@ -160,30 +153,6 @@ namespace
         scene.lights.push_back(light == 2 ? Point() : Sun(light == 0 ? FRONT : RIGHT_45));
     }
 
-    void AddParticle(RenderScene& scene, const ParticleDrawData& particle)
-    {
-        Tests::AddBatch(scene, std::span(&particle, 1), SOLID_GUID);
-        scene.particle_batches.back().center = particle.position;
-    }
-
-    void AddParticle(RenderScene& scene, const Color& color = WHITE)
-    {
-        AddParticle(scene, MakeParticle({0.0f, 0.0f, 0.0f}, 4.0f, 4.0f, color));
-    }
-
-    void AddCube(RenderScene& scene, const char* material, const Float3& position, float scale)
-    {
-        scene.materials.push_back({.asset = MaterialFileRef(material)});
-        RenderMeshItem item;
-        item.world = Multiply(MakeScaling({scale, scale, scale}), MakeTranslation(position));
-        item.previous_world = item.world;
-        item.model = DeferredFixture::BUILTIN_MODEL;
-        item.mesh = DeferredFixture::CUBE_MESH;
-        item.material_first = static_cast<uint32_t>(scene.materials.size() - 1);
-        item.material_count = 1;
-        scene.meshes.push_back(item);
-    }
-
     // 前の面が、原点に置いた大きさ 4 の粒とちょうど重なる。
     void AddGlass(RenderScene& scene)
     {
@@ -218,15 +187,6 @@ namespace
     void CheckGray(const Rgb& color, float expected, float tolerance = 0.02f)
     {
         CheckColor(color, {expected, expected, expected}, tolerance);
-    }
-
-    float ReadExposure(DeferredFixture& fixture)
-    {
-        const std::vector<uint32_t> words = fixture.ReadExposureWords();
-        REQUIRE(words.size() > 1);
-        float value = 0.0f;
-        std::memcpy(&value, &words[1], sizeof(value));
-        return value;
     }
 
     // 粒と板を別々の画像に描いて比べ、板の色を返す。
@@ -273,27 +233,6 @@ namespace
 
     constexpr float AERIAL_DISTANCE = 20000.0f;
     constexpr float AERIAL_EXPOSURE = 1.0f / (1.2f * 16384.0f);
-
-    // カメラは原点で +Z を向く。昼の露出。30 km 先に板を置く。
-    RenderScene MakeAerialScene(const VolumeProfile& profile)
-    {
-        RenderScene scene;
-        RenderCamera camera;
-        camera.camera.far_plane = 50000.0f;
-        camera.aperture = 1.0f;
-        camera.shutter_speed = 1.0f / 16384.0f;
-        camera.iso = 100.0f;
-        scene.camera = camera;
-        VolumeInput input;
-        input.mode = VolumeMode::Global;
-        input.profile = &profile;
-        input.weight = 1.0f;
-        scene.volumes.push_back(input);
-        // 太陽が無いと、散乱光が 0 になる。
-        scene.sun = RenderSun{.to_light = {0.0f, 0.5f, -0.866f}, .color = {1.0f, 1.0f, 1.0f}, .intensity = 100000.0f};
-        AddCube(scene, GRAY_GUID, {0.0f, 0.0f, 60000.0f}, 60000.0f);
-        return scene;
-    }
 }
 
 TEST_CASE("ParticleLit: no light is dark")
@@ -428,7 +367,7 @@ TEST_CASE("ParticleLit: shadows")
 {
     DeferredFixture fixture(400, 400);
     SetParticle(fixture, {});
-    SetBlackBoard(fixture, 0.0f);
+    PatchBoard(fixture, 0.0f);
     for (const bool use_point : {false, true})
     {
         CAPTURE(use_point);
@@ -452,7 +391,7 @@ TEST_CASE("ParticleLit: the particle color")
     SetParticle(fixture, {.base = {0.5f, 1.0f, 1.0f, 1.0f}});
     RenderScene scene = MakeDarkScene();
     scene.lights.push_back(Sun(FRONT));
-    AddParticle(scene, Tests::RED);
+    AddParticle(scene, {0.0f, 0.0f, 0.0f}, 4.0f, Tests::RED);
     // 0.01 は、色によらない鏡面の分。
     CheckColor(ReadPixel(fixture.Render(scene)), {0.51f, 0.01f, 0.01f}, 0.005f);
     CHECK(fixture.GetDebugMessageCount() == 0);
@@ -513,7 +452,7 @@ TEST_CASE("ParticleLit: blend modes")
 {
     constexpr Rgb COLOR = {0.81f, 0.51f, 0.26f};
     DeferredFixture fixture(400, 400);
-    SetBlackBoard(fixture, 0.6f);
+    PatchBoard(fixture, 0.6f);
     RenderScene scene = MakeDarkScene();
     scene.lights.push_back(Sun(FRONT));
     AddCube(scene, BOARD_GUID, {0.0f, 0.0f, 30.0f}, 40.0f);
@@ -592,7 +531,7 @@ TEST_CASE("ParticleLit: aerial perspective")
 TEST_CASE("ParticleLit: soft particles")
 {
     DeferredFixture fixture(400, 400);
-    SetBlackBoard(fixture, 0.6f);
+    PatchBoard(fixture, 0.6f);
     SetParticle(fixture, {.use_soft_particles = true});
     RenderScene scene = MakeDarkScene();
     scene.lights.push_back(Sun(FRONT));

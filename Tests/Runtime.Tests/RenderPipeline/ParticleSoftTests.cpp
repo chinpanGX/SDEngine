@@ -8,7 +8,7 @@
 #include <nlohmann/json.hpp>
 
 #include "RenderPipeline/DeferredTestFixture.h"
-#include "RenderPipeline/ParticleMaterialTestFixture.h"
+#include "RenderPipeline/ParticleRenderTestHelpers.h"
 #include "RenderPipeline/Particles/ParticleDraw.h"
 #include "RenderPipeline/Toon/MToonMaterialGpu.h"
 
@@ -17,102 +17,45 @@ namespace
 {
     using namespace SDEngine;
     using namespace SDEngine::RenderPipeline;
+    using SDEngine::Tests::AddCube;
+    using SDEngine::Tests::AddParticle;
+    using SDEngine::Tests::BOARD_GUID;
     using SDEngine::Tests::DeferredFixture;
     using SDEngine::Tests::FloatImage;
-    using SDEngine::Tests::MaterialFileRef;
+    using SDEngine::Tests::GLASS_GUID;
+    using SDEngine::Tests::PatchBoard;
+    using SDEngine::Tests::PatchParticle;
+    using SDEngine::Tests::SetBoardSceneColor;
+    using SDEngine::Tests::SOLID_GUID;
+    using SDEngine::Tests::WHITE;
 
-    constexpr const char* SOLID_GUID = "7b0200000000000000000000000002a5";
     constexpr const char* PLAIN_GUID = "7b0200000000000000000000000002a1";
-    constexpr const char* BOARD_GUID = "7b02000000000000000000000000000c";
-    constexpr const char* GLASS_GUID = "7b0200000000000000000000000000a2";
     constexpr int ALPHA = 0;
     constexpr int PREMULTIPLY = 1;
     constexpr int ADDITIVE = 2;
     constexpr int MULTIPLY = 3;
     constexpr float TOLERANCE = 0.02f;
     constexpr float BOARD_COLOR = 0.6f;
-    const Color WHITE{1.0f, 1.0f, 1.0f, 1.0f};
 
-    // カメラは (0, 0, -10) から +Z を向く。画角は 60 度。光は無い。
-    RenderScene MakeScene()
+    // 板の Emission だけで背景の色を決めるため、環境の光を消す。
+    RenderScene MakeDarkScene()
     {
-        RenderScene scene;
+        RenderScene scene = Tests::MakeScene();
         scene.uniform_environment = Float3{0.0f, 0.0f, 0.0f};
-        RenderCamera camera;
-        camera.camera.position = {0.0f, 0.0f, -10.0f};
-        scene.camera = camera;
         return scene;
-    }
-
-    void AddParticle(RenderScene& scene, const Vector3& position = {0.0f, 0.0f, 0.0f}, float size = 4.0f,
-                     const Color& color = WHITE, const char* material = SOLID_GUID, float max_screen_size = 1.0f)
-    {
-        ParticleDrawData particle;
-        particle.position = position;
-        particle.width = size;
-        particle.height = size;
-        particle.color = color;
-        ParticleBatch batch;
-        batch.first_particle = static_cast<uint32_t>(scene.particles.size());
-        batch.particle_count = 1;
-        batch.material = MaterialFileRef(material);
-        batch.max_screen_size = max_screen_size;
-        batch.center = position;
-        scene.particles.push_back(particle);
-        scene.particle_batches.push_back(batch);
-    }
-
-    void AddCube(RenderScene& scene, const RenderMaterialRef& material, const Float3& position, float scale)
-    {
-        scene.materials.push_back(material);
-        RenderMeshItem item;
-        item.world = Multiply(MakeScaling({scale, scale, scale}), MakeTranslation(position));
-        item.previous_world = item.world;
-        item.model = DeferredFixture::BUILTIN_MODEL;
-        item.mesh = DeferredFixture::CUBE_MESH;
-        item.material_first = static_cast<uint32_t>(scene.materials.size() - 1);
-        item.material_count = 1;
-        scene.meshes.push_back(item);
     }
 
     // 前の面が z = distance にあり、画面の全部を覆う箱を置く。
     void AddBoard(RenderScene& scene, float distance)
     {
-        AddCube(scene, {.asset = MaterialFileRef(BOARD_GUID)}, {0.0f, 0.0f, distance + 10.0f}, 20.0f);
+        AddCube(scene, BOARD_GUID, {0.0f, 0.0f, distance + 10.0f}, 20.0f);
     }
 
     RenderScene MakeBoardScene(float distance)
     {
-        RenderScene scene = MakeScene();
+        RenderScene scene = MakeDarkScene();
         AddBoard(scene, distance);
         return scene;
-    }
-
-    void PatchBoard(DeferredFixture& fixture, float emission)
-    {
-        const Asset::AssetGuid guid(*Guid::Parse(BOARD_GUID));
-        REQUIRE(fixture.GetMaterials().PatchDocument(guid, "m_SavedProperties.m_Colors._BaseColor",
-                                                     nlohmann::json::array({0.0f, 0.0f, 0.0f, 1.0f})));
-        REQUIRE(fixture.GetMaterials().PatchDocument(guid, "m_SavedProperties.m_Colors._EmissionColor",
-                                                     nlohmann::json::array({emission, emission, emission, 1.0f})));
-    }
-
-    // 箱の Scene Color を BOARD_COLOR にする。Emission と Scene Color の比（露出の係数）を、1 回描いて測る。
-    void UseGrayBoard(DeferredFixture& fixture)
-    {
-        constexpr float PROBE = 1000.0f;
-        PatchBoard(fixture, PROBE);
-        const float measured = fixture.Render(MakeBoardScene(1.0f)).scene_color.At(200, 200, 0);
-        REQUIRE(measured > 0.0f);
-        PatchBoard(fixture, PROBE * BOARD_COLOR / measured);
-    }
-
-    void PatchBlend(DeferredFixture& fixture, int blend)
-    {
-        const Asset::AssetGuid guid(*Guid::Parse(SOLID_GUID));
-        REQUIRE(fixture.particle_materials->PatchDocument(guid, "m_SavedProperties.m_Floats._Blend", blend));
-        REQUIRE(fixture.particle_materials->PatchDocument(guid, "m_SavedProperties.m_Colors._EmissionColor",
-                                                          nlohmann::json::array({0.0f, 0.0f, 0.0f, 1.0f})));
     }
 
     void PatchSoft(DeferredFixture& fixture, bool enabled, float near_fade, float far_fade)
@@ -156,7 +99,7 @@ TEST_CASE("ParticleSoft: the fade")
         {{0.05f, 0.05f}, {0.25f, 0.25f}, {0.5f, 0.5f}, {0.75f, 0.75f}, {1.0f, 1.0f}, {2.0f, 1.0f}}};
     DeferredFixture fixture(400, 400);
     PatchBoard(fixture, 0.0f);
-    PatchBlend(fixture, ALPHA);
+    PatchParticle(fixture, ALPHA, 0.0f);
     PatchSoft(fixture, true, 0.0f, 1.0f);
     for (const FadeCase& item : CASES)
     {
@@ -173,7 +116,7 @@ TEST_CASE("ParticleSoft: near and far")
     constexpr std::array<FadeCase, 4> CASES = {{{0.25f, 0.0f}, {0.5f, 0.0f}, {1.25f, 0.5f}, {2.0f, 1.0f}}};
     DeferredFixture fixture(400, 400);
     PatchBoard(fixture, 0.0f);
-    PatchBlend(fixture, ALPHA);
+    PatchParticle(fixture, ALPHA, 0.0f);
     PatchSoft(fixture, true, 0.5f, 2.0f);
     for (const FadeCase& item : CASES)
     {
@@ -190,7 +133,7 @@ TEST_CASE("ParticleSoft: off the center")
 {
     DeferredFixture fixture(400, 400);
     PatchBoard(fixture, 0.0f);
-    PatchBlend(fixture, ALPHA);
+    PatchParticle(fixture, ALPHA, 0.0f);
     RenderScene scene = MakeBoardScene(0.5f);
     AddParticle(scene, {0.0f, 0.0f, 0.0f}, 14.0f, WHITE, SOLID_GUID, 2.0f);
     PatchSoft(fixture, false, 0.0f, 1.0f);
@@ -203,8 +146,8 @@ TEST_CASE("ParticleSoft: off the center")
 TEST_CASE("ParticleSoft: the sky behind")
 {
     DeferredFixture fixture(400, 400);
-    PatchBlend(fixture, ALPHA);
-    RenderScene scene = MakeScene();
+    PatchParticle(fixture, ALPHA, 0.0f);
+    RenderScene scene = MakeDarkScene();
     AddParticle(scene);
     PatchSoft(fixture, false, 0.0f, 1.0f);
     const FloatImage off = fixture.Render(scene).scene_color;
@@ -222,13 +165,13 @@ TEST_CASE("ParticleSoft: blend modes")
     constexpr std::array<std::array<float, 3>, 4> EXPECTED = {
         {{0.55f, 0.425f, 0.8f}, {0.55f, 0.425f, 0.8f}, {0.85f, 0.725f, 1.1f}, {0.45f, 0.375f, 0.6f}}};
     DeferredFixture fixture(400, 400);
-    UseGrayBoard(fixture);
+    SetBoardSceneColor(fixture, MakeBoardScene(1.0f), BOARD_COLOR);
     PatchSoft(fixture, true, 0.0f, 1.0f);
     const FloatImage board = fixture.Render(MakeBoardScene(0.01f)).scene_color;
     for (const int blend : {ALPHA, PREMULTIPLY, ADDITIVE, MULTIPLY})
     {
         CAPTURE(blend);
-        PatchBlend(fixture, blend);
+        PatchParticle(fixture, blend, 0.0f);
         RenderScene touching = MakeBoardScene(0.01f);
         AddParticle(touching, {0.0f, 0.0f, 0.0f}, 4.0f, {0.5f, 0.25f, 1.0f, 1.0f});
         CheckColor(fixture.Render(touching).scene_color, 200, 200,
@@ -257,7 +200,7 @@ TEST_CASE("ParticleSoft: a reversed range")
     constexpr std::array<float, 2> DISTANCES = {0.5f, 1.5f};
     DeferredFixture fixture(400, 400);
     PatchBoard(fixture, 0.0f);
-    PatchBlend(fixture, ALPHA);
+    PatchParticle(fixture, ALPHA, 0.0f);
     for (const Case& item : CASES)
     {
         CAPTURE(item.near_fade);
@@ -281,13 +224,13 @@ TEST_CASE("ParticleSoft: off is the same image")
     // plain は、材質に 3 つの項目が無い。off は、項目があり、オフ。
     DeferredFixture plain(400, 400);
     DeferredFixture off(400, 400);
-    UseGrayBoard(plain);
-    UseGrayBoard(off);
+    SetBoardSceneColor(plain, MakeBoardScene(1.0f), BOARD_COLOR);
+    SetBoardSceneColor(off, MakeBoardScene(1.0f), BOARD_COLOR);
     PatchSoft(off, false, 0.5f, 2.0f);
     for (const int blend : {ALPHA, PREMULTIPLY, ADDITIVE, MULTIPLY})
     {
-        PatchBlend(plain, blend);
-        PatchBlend(off, blend);
+        PatchParticle(plain, blend, 0.0f);
+        PatchParticle(off, blend, 0.0f);
         for (const float alpha : {1.0f, 0.5f})
         {
             CAPTURE(blend);
@@ -313,12 +256,12 @@ TEST_CASE("ParticleSoft: a plain frame after a soft frame")
     for (DeferredFixture* target : {&fixture, &reference})
     {
         PatchBoard(*target, 0.0f);
-        PatchBlend(*target, ALPHA);
+        PatchParticle(*target, ALPHA, 0.0f);
     }
     RenderScene with_particle = MakeBoardScene(0.5f);
     AddParticle(with_particle);
     RenderScene with_glass = MakeBoardScene(0.5f);
-    AddCube(with_glass, {.asset = MaterialFileRef(GLASS_GUID)}, {0.0f, 0.0f, -4.0f}, 1.0f);
+    AddCube(with_glass, GLASS_GUID, {0.0f, 0.0f, -4.0f}, 1.0f);
 
     PatchSoft(fixture, true, 0.0f, 1.0f);
     PatchSoft(reference, false, 0.0f, 1.0f);
@@ -340,7 +283,7 @@ TEST_CASE("ParticleSoft: one depth pass")
 {
     DeferredFixture fixture(400, 400);
     PatchBoard(fixture, 0.0f);
-    PatchBlend(fixture, ALPHA);
+    PatchParticle(fixture, ALPHA, 0.0f);
     MToonMaterialGpu toon;
     toon.blend = true;
     toon.transparent_with_z_write = true;
