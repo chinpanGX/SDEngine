@@ -181,6 +181,7 @@ namespace SDEngine::RenderPipeline
     void ParticleRenderer::AppendDraws(const RenderScene& scene, const RenderView& view,
                                        std::span<const GpuModel> models, std::vector<TransparentDrawItem>& draws)
     {
+        this->has_soft_particles = false;
         if (view.particle_materials == nullptr || !view.camera || view.width == 0 || view.height == 0)
         {
             return;
@@ -264,6 +265,7 @@ namespace SDEngine::RenderPipeline
                 target += sizeof(ParticleDrawData);
             }
             const GeometryChoice choice = ChooseGeometry(batch, rotation);
+            const bool soft = entry.material.soft_particles_enabled;
             ParticleBatchConstants constants{
                 .base_color = entry.material.base_color,
                 .emission_color = entry.material.emission_color,
@@ -278,6 +280,11 @@ namespace SDEngine::RenderPipeline
                 // 0 で割らないように、1 以上にする。
                 .sheet_columns = std::max(batch.sheet_columns, 1u),
                 .sheet_rows = std::max(batch.sheet_rows, 1u),
+                .soft_near_fade = soft ? entry.material.soft_near_fade : 0.0f,
+                // far が near 以下なら、near の所で 0 から 1 に切り替わる。
+                .soft_inverse_range =
+                    soft ? 1.0f / std::max(entry.material.soft_far_fade - entry.material.soft_near_fade, 0.0001f)
+                         : 0.0f,
                 .basis_right = choice.right,
                 .speed_scale = batch.speed_scale,
                 .basis_up = choice.up,
@@ -302,6 +309,7 @@ namespace SDEngine::RenderPipeline
                 item.draw.object_offset = base_offset + constants_offset;
                 item.order = static_cast<uint32_t>(draws.size());
                 draws.push_back(item);
+                this->has_soft_particles |= soft;
                 constants_offset += static_cast<uint32_t>(sizeof(ParticleBatchConstants));
             };
             if (batch.render_mode == ParticleRenderMode::Mesh)

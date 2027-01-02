@@ -12,6 +12,7 @@ static const uint BATCH_CAMERA_RIGHT = 32;   // float3 + float 投影の行列�
 static const uint BATCH_CAMERA_UP = 48;      // float3 + float 画面での最小の大きさ
 static const uint BATCH_MAX_SIZE = 64;       // float 最大の大きさ、uint 画像、uint 重ね方、uint 粒の場所
 static const uint BATCH_SHEET = 80;          // uint 絵を分ける列の数、行の数
+static const uint BATCH_SOFT = 88;           // float ぼかしで消える深度の差、1 ÷ 幅（0 なら、ぼかさない）
 static const uint BATCH_BASIS_RIGHT = 96;    // float3 + float Speed Scale
 static const uint BATCH_BASIS_UP = 112;      // float3 + float Length Scale
 static const uint BATCH_BASIS_FORWARD = 128; // float3 + uint 計算の種類

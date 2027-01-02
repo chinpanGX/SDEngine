@@ -180,7 +180,7 @@ public sealed class MaterialDocument : ISavableAsset
     /// <summary><c>m_Shader</c> の固定 GUID。無ければ null。</summary>
     public string? ShaderGuid => _body.Get("m_Shader")?.GetText("guid");
 
-    /// <summary>float のプロパティ。無ければ Lit の既定値（それも無ければ 0）。</summary>
+    /// <summary>float のプロパティ。無ければ Lit か Soft Particles の既定値（それも無ければ 0）。</summary>
     public float GetFloat(string name)
     {
         if (FindItem(Section("m_Floats", create: false), name)?.Entries[0].Value is { Kind: YamlNodeKind.Scalar } node
@@ -188,7 +188,8 @@ public sealed class MaterialDocument : ISavableAsset
         {
             return value;
         }
-        return LitMaterialProperties.FloatDefaults.TryGetValue(name, out var fallback) ? fallback : 0f;
+        return LitMaterialProperties.FloatDefaults.TryGetValue(name, out var fallback)
+            || ParticlesUnlitProperties.SoftParticlesDefaults.TryGetValue(name, out fallback) ? fallback : 0f;
     }
 
     public MaterialColor GetColor(string name)

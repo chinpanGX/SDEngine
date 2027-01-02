@@ -123,7 +123,10 @@ namespace SDEngine::RenderPipeline
         return ParticleMaterialGpu{.blend_mode = desc.blend_mode,
                                    .base_color = desc.base_color,
                                    .emission_color = desc.emission_color,
-                                   .base_texture = this->textures.LoadTexture(desc.base_map, BASE_MAP_IS_SRGB)};
+                                   .base_texture = this->textures.LoadTexture(desc.base_map, BASE_MAP_IS_SRGB),
+                                   .soft_particles_enabled = desc.soft_particles_enabled,
+                                   .soft_near_fade = desc.soft_near_fade,
+                                   .soft_far_fade = desc.soft_far_fade};
     }
 
     const ParticleMaterialGpu* ParticleMaterialCache::Find(const AssetRef& reference)

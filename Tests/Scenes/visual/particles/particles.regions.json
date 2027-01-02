@@ -27,5 +27,6 @@
   "mode_corner": {"x": 312, "y": 143, "width": 16, "height": 4},
   "alignment_bottom": {"x": 312, "y": 234, "width": 16, "height": 4},
   "alignment_low": {"x": 312, "y": 221, "width": 16, "height": 4},
-  "alignment_right": {"x": 365, "y": 172, "width": 8, "height": 16}
+  "alignment_right": {"x": 365, "y": 172, "width": 8, "height": 16},
+  "soft_center": {"x": 312, "y": 172, "width": 16, "height": 16}
 }

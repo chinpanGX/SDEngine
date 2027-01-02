@@ -54,6 +54,12 @@ namespace SDEngine::RenderPipeline
         void AppendDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
                          std::vector<TransparentDrawItem>& draws);
 
+        // 直前の AppendDraws が、境目をぼかす部品を 1 つでも足したか。真なら、不透明の深度の写しが要る。
+        [[nodiscard]] bool HasSoftParticles() const noexcept
+        {
+            return this->has_soft_particles;
+        }
+
         // Alpha と Premultiply は、同じものを返す（どちらも、シェーダが透明度を掛けた色を出す）。
         [[nodiscard]] const RenderHardwareInterface::GraphicsPipelineState& GetPipeline(
             ParticleBlendMode blend, bool double_sided) const noexcept;
@@ -76,5 +82,6 @@ namespace SDEngine::RenderPipeline
         std::vector<Pending> pending;
         std::vector<uint32_t> order;
         bool limit_warned = false;
+        bool has_soft_particles = false;
     };
 }

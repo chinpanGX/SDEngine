@@ -188,6 +188,9 @@ namespace SDEngine::RenderPipeline
 
         // 粒のパイプラインの持ち主（DeferredRenderer が持つ）。
         ParticleRenderer* particle_renderer = nullptr;
+        // 境目をぼかす粒が読む、不透明の深度の写し。Render ごとに決める。ぼかす粒が無ければ無効。
+        RenderGraph::TextureHandle particle_depth;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> particle_depth_copy;
         // World Space の UI を描くもの（DeferredRenderer が持つ）。
         UiRenderer* ui_renderer = nullptr;
 

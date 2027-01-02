@@ -5,6 +5,7 @@
 #include "AerialPerspectiveCommon.hlsli"
 #include "DrawCommon.hlsli"
 #include "ParticleGeometry.hlsli"
+#include "ParticleSoft.hlsli"
 
 // Asset の ParticleBlendMode と同じにする。
 static const uint BLEND_PREMULTIPLY = 1;
@@ -71,9 +72,21 @@ float4 ParticlePS(ParticleInterpolants input) : SV_Target
     const float4 tinted = SampleCell(base_texture, linear_sampler, ring.Load2(object_ring_offset + BATCH_SHEET),
                                      input.cell, input.uv) *
                           base_color * input.color;
-    const float alpha = saturate(tinted.a);
+    float alpha = saturate(tinted.a);
     // Emission には、粒の色も透明度も掛けない。
-    const float3 color = tinted.rgb + emission;
+    float3 color = tinted.rgb + emission;
+    const float2 soft = asfloat(ring.Load2(object_ring_offset + BATCH_SOFT));
+    if (soft.y != 0.0)
+    {
+        const float fade = GetSoftParticleFade(ring, toon_ambient_occlusion_index, input.position.xy,
+                                               input.world_position, soft);
+        alpha *= fade;
+        // Premultiply だけは、色に透明度を掛けずに出すので、色にも掛けないと境目に残る。
+        if (texture_blend.y == BLEND_PREMULTIPLY)
+        {
+            color *= fade;
+        }
+    }
     if (texture_blend.y == BLEND_MULTIPLY)
     {
         // 描く先に掛ける。透明度 0 なら 1（変えない）。

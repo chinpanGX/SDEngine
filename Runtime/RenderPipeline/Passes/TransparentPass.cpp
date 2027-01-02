@@ -71,6 +71,10 @@ namespace SDEngine::RenderPipeline
                 builder.Write(pass_data->scene_color);
                 builder.Write(depth, RenderGraph::Access::DepthWrite);
                 ReadLightingInputs(builder, *pass_data);
+                if (pass_data->particle_depth.IsValid())
+                {
+                    builder.Read(pass_data->particle_depth);
+                }
             },
             [pass_data](RenderGraph::RenderGraphContext& context) {
                 const DeferredPassData& d = *pass_data;
@@ -83,6 +87,8 @@ namespace SDEngine::RenderPipeline
                 Rhi::Texture& depth_texture = context.GetTexture(d.targets.depth);
                 commands.SetDescriptorHeaps(*d.heap);
                 commands.SetViewportAndScissor(d.width, d.height);
+                const uint32_t particle_depth_index =
+                    d.particle_depth.IsValid() ? context.GetSrvIndex(d.particle_depth) : 0u;
                 const Rhi::GraphicsPipelineState* current = nullptr;
                 for (const TransparentDrawItem& item : d.transparent_draws)
                 {
@@ -127,7 +133,8 @@ namespace SDEngine::RenderPipeline
                         d.atmosphere_luts->GetDfg().GetUavIndex(),
                         d.reflection_probes->GetProbeSrvIndex(),
                         d.aerial_perspective_enabled ? d.aerial_perspective_lut->GetLut().GetUavIndex()
-                                                     : AerialPerspectiveSettings::NO_LUT};
+                                                     : AerialPerspectiveSettings::NO_LUT,
+                        item.particle_blend ? particle_depth_index : 0u};
                     commands.SetRootConstants(std::span<const uint32_t>(values));
                     commands.Draw(item.draw.index_count);
                 }

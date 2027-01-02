@@ -127,7 +127,10 @@ namespace SDEngine::RenderPipeline
         uint32_t particle_offset = 0;
         uint32_t sheet_columns = 1;
         uint32_t sheet_rows = 1;
-        uint32_t padding[2] = {};
+        // 不透明の物との境目のぼかし。深度の差（m）が near_fade 以下で消える。
+        float soft_near_fade = 0.0f;
+        // 1 ÷ (far - near)。0 なら、ぼかさない。
+        float soft_inverse_range = 0.0f;
         // 部品ごとに決まる向き。使わない種類では、単位の行列。
         Float3 basis_right;
         float speed_scale = 0.0f;

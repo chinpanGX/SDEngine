@@ -61,6 +61,44 @@ public class MaterialSyncBridgeTests
     }
 
     [Fact]
+    public void Soft_particles_changes_send_doc_patches()
+    {
+        var store = new MaterialStore(RepoFile.Root);
+        var channel = new FakeRuntimeChannel(connected: true);
+        using var bridge = new MaterialSyncBridge(store, channel);
+        var document = store.Open("Tests/Data/Particles/unlit_alpha.mat");
+        var undo = new UndoStack();
+
+        foreach (var (name, value) in new[]
+                 {
+                     ("_SoftParticlesEnabled", 1f), ("_SoftParticlesNearFadeDistance", 0.5f), ("_SoftParticlesFarFadeDistance", 2f),
+                 })
+        {
+            undo.Execute(new SetMaterialPropertyCommand(document, new FloatChange(name, value)));
+            AssertSent(name, value);
+        }
+        foreach (var (name, value) in new[]
+                 {
+                     ("_SoftParticlesFarFadeDistance", 1f), ("_SoftParticlesNearFadeDistance", 0f), ("_SoftParticlesEnabled", 0f),
+                 })
+        {
+            undo.Undo();
+            AssertSent(name, value);
+        }
+
+        void AssertSent(string name, float value)
+        {
+            var sent = Assert.Single(channel.SentEnvelopes);
+            Assert.Equal(DocPatch.MessageType, sent.Type);
+            var patch = sent.ReadBody<DocPatch>();
+            Assert.Equal("7f1b0000000000000000000000000001", patch.Guid);
+            Assert.Equal("m_SavedProperties.m_Floats." + name, patch.Path);
+            Assert.Equal(value, patch.Value!.GetValue<float>());
+            channel.Clear();
+        }
+    }
+
+    [Fact]
     public void Shader_change_sends_one_doc_set()
     {
         var store = new MaterialStore(RepoFile.Root);

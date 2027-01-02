@@ -26,5 +26,10 @@ namespace SDEngine::Asset
         AssetRef base_map;
         // リニア、HDR。1 より大きい値も持つ。黒なら光らない。a は使わない。
         Float4 emission_color = {0.0f, 0.0f, 0.0f, 1.0f};
+        // 不透明の物との境目をぼかすか（Soft Particles）。
+        bool soft_particles_enabled = false;
+        // 不透明の物との深度の差（m）。near 以下で消え、far 以上で元の濃さ。
+        float soft_near_fade = 0.0f;
+        float soft_far_fade = 1.0f;
     };
 }

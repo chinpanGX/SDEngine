@@ -53,6 +53,15 @@
         </local:InspectorRow>
     </DataTemplate>
 
+    <!-- 数だけの行（粒の材質の Near Fade、Far Fade） -->
+    <DataTemplate DataType="{x:Type vm:MaterialFloatRowViewModel}">
+        <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
+            <TextBox Style="{DynamicResource ThemedTextBox}" MinWidth="64" PreviewKeyDown="OnNumberKeyDown"
+                     Text="{Binding Value, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
+                     AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </local:InspectorRow>
+    </DataTemplate>
+
     <!-- テクスチャ（選択リスト、ドロップ）と、添える数値か色 -->
     <DataTemplate DataType="{x:Type vm:MaterialTextureRowViewModel}">
         <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">

@@ -12,12 +12,14 @@
 #include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/DeferredSurfaceCache.h"
 #include "RenderPipeline/Exposure.h"
+#include "RenderPipeline/Particles/ParticleRenderer.h"
 #include "RenderPipeline/Passes/AerialPerspectivePass.h"
 #include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
 #include "RenderPipeline/Passes/DebugViewPass.h"
 #include "RenderPipeline/Passes/DeferredLightingPass.h"
 #include "RenderPipeline/Passes/DepthPrepass.h"
 #include "RenderPipeline/Passes/GBufferPass.h"
+#include "RenderPipeline/Passes/ParticleDepthPass.h"
 #include "RenderPipeline/Passes/ShadowMapPass.h"
 #include "RenderPipeline/Passes/SkyPass.h"
 #include "RenderPipeline/Passes/TransparentPass.h"
@@ -163,6 +165,7 @@ namespace SDEngine::RenderPipeline
         d.debug_view = {};
         d.targets = {};
         d.scgi_irradiance = {};
+        d.particle_depth = {};
         d.width = view.width;
         d.height = view.height;
         // カメラが無い（Scene View など）ときは、既定の物理カメラの値で露出を決める。
@@ -339,6 +342,10 @@ namespace SDEngine::RenderPipeline
         AddReflectionPasses(graph, view, stack, ambient_occlusion.pyramid, keep_ssr_history, indirect_diffuse_only, d);
         if (!d.transparent_draws.empty() && !indirect_diffuse_only)
         {
+            if (d.particle_renderer->HasSoftParticles())
+            {
+                AddParticleDepthPass(graph, depth, d);
+            }
             AddTransparentPass(graph, depth, d);
         }
     }

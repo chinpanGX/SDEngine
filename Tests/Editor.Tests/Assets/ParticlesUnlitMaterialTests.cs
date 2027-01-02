@@ -154,8 +154,8 @@ public class ParticlesUnlitMaterialTests
         var document = MaterialDocument.CreateParticlesUnlit("Smoke");
         var undo = new UndoStack();
         using var inspector = new ParticlesUnlitMaterialInspectorViewModel(document, undo);
-        Assert.Equal(["Shader", "Blending Mode", "Base Map", "Emission"], inspector.VisibleRows.Select(row => row.Label));
-        Assert.Equal(["Shader", "BlendingMode", "BaseMap", "Emission"], inspector.VisibleRows.Select(row => row.Id));
+        Assert.Equal(["Shader", "Blending Mode", "Base Map", "Emission", "Soft Particles"], inspector.VisibleRows.Select(row => row.Label));
+        Assert.Equal(["Shader", "BlendingMode", "BaseMap", "Emission", "SoftParticles"], inspector.VisibleRows.Select(row => row.Id));
         var blending = Assert.IsType<MaterialChoiceRowViewModel>(inspector.Sections[0].Rows[0]);
         Assert.Equal(["Alpha", "Premultiply", "Additive", "Multiply"], blending.Choices);
         var baseMap = Assert.IsType<MaterialTextureRowViewModel>(inspector.Sections[1].Rows[0]);

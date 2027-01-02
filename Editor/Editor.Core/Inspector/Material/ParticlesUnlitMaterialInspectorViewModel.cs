@@ -78,14 +78,54 @@ public sealed class MaterialHdrColorRowViewModel : MaterialRowViewModel
     }
 }
 
+/// <summary>数だけの行（Near Fade、Far Fade）。値は 0 以上で、上限は無い。1 回の確定が Undo 1 回。</summary>
+public sealed class MaterialFloatRowViewModel : MaterialRowViewModel
+{
+    private readonly MaterialInspectorViewModelBase _owner;
+    private readonly string _property;
+    private readonly Func<bool>? _visible;
+
+    internal MaterialFloatRowViewModel(
+        MaterialInspectorViewModelBase owner, string label, string id, string property, Func<bool>? visible = null)
+        : base(label, id)
+    {
+        _owner = owner;
+        _property = property;
+        _visible = visible;
+    }
+
+    public override bool IsVisible => _visible?.Invoke() ?? true;
+
+    public float Value
+    {
+        get => _owner.Document.GetFloat(_property);
+        set
+        {
+            // 有限でない値は捨てる（.mat に NaN を書かない）。
+            if (!float.IsFinite(value))
+            {
+                return;
+            }
+            var clamped = Math.Max(0f, value);
+            if (clamped != Value)
+            {
+                _owner.Apply(new FloatChange(_property, clamped));
+            }
+        }
+    }
+}
+
 /// <summary>
-/// 粒用の光を受けない材質（Particles/Unlit）の Inspector。Shader、Surface Options（Blending Mode）、Surface Inputs（Base Map、Emission）の順。
+/// 粒用の光を受けない材質（Particles/Unlit）の Inspector。Shader、Surface Options（Blending Mode）、Surface Inputs（Base Map、Emission）、
+/// Advanced Options（Soft Particles）の順。
 /// </summary>
 public sealed class ParticlesUnlitMaterialInspectorViewModel : MaterialInspectorViewModelBase
 {
     public ParticlesUnlitMaterialInspectorViewModel(MaterialDocument document, UndoStack undo, AssetReferenceCatalog? assets = null)
         : base(document, undo, assets)
     {
+        var softParticles = new MaterialToggleRowViewModel(
+            this, "Soft Particles", "SoftParticles", ParticlesUnlitProperties.SoftParticlesEnabled);
         Sections =
         [
             new MaterialSectionViewModel("Surface Options", "SurfaceOptions",
@@ -98,6 +138,14 @@ public sealed class ParticlesUnlitMaterialInspectorViewModel : MaterialInspector
                 new MaterialTextureRowViewModel(
                     this, "Base Map", "BaseMap", ParticlesUnlitProperties.BaseMap, colorProperty: ParticlesUnlitProperties.BaseColor),
                 new MaterialHdrColorRowViewModel(this, "Emission", "Emission", ParticlesUnlitProperties.EmissionColor),
+            ]),
+            new MaterialSectionViewModel("Advanced Options", "AdvancedOptions",
+            [
+                softParticles,
+                new MaterialFloatRowViewModel(
+                    this, "Near Fade", "SoftNearFade", ParticlesUnlitProperties.SoftNearFade, () => softParticles.IsChecked),
+                new MaterialFloatRowViewModel(
+                    this, "Far Fade", "SoftFarFade", ParticlesUnlitProperties.SoftFarFade, () => softParticles.IsChecked),
             ]),
         ];
     }

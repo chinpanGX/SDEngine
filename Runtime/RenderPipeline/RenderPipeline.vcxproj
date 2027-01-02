@@ -237,6 +237,7 @@
     <ClCompile Include="PostProcess/FinalPass.cpp" />
     <ClCompile Include="Passes\SkyPass.cpp" />
     <ClCompile Include="Passes\AerialPerspectivePass.cpp" />
+    <ClCompile Include="Passes\ParticleDepthPass.cpp" />
     <ClCompile Include="Passes\DebugViewPass.cpp" />
     <ClCompile Include="Passes\WireframePass.cpp" />
     <ClCompile Include="Exposure.cpp" />
@@ -305,6 +306,7 @@
     <ClInclude Include="PostProcess/FinalPass.h" />
     <ClInclude Include="Passes\SkyPass.h" />
     <ClInclude Include="Passes\AerialPerspectivePass.h" />
+    <ClInclude Include="Passes\ParticleDepthPass.h" />
     <ClInclude Include="Passes\DebugViewPass.h" />
     <ClInclude Include="Passes\WireframePass.h" />
     <ClInclude Include="Exposure.h" />

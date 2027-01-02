@@ -18,5 +18,8 @@ namespace SDEngine::RenderPipeline
         Float4 emission_color = {0.0f, 0.0f, 0.0f, 1.0f};
         // SRV の番号。画像が無いときと読めないときは、白の 1 x 1。
         uint32_t base_texture = 0;
+        bool soft_particles_enabled = false;
+        float soft_near_fade = 0.0f;
+        float soft_far_fade = 1.0f;
     };
 }

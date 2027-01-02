@@ -42,6 +42,37 @@ namespace SDEngine::Asset
             return static_cast<ParticleBlendMode>(static_cast<int32_t>(clamped));
         }
 
+        float ToFinite(float value, float fallback)
+        {
+            return std::isfinite(value) ? value : fallback;
+        }
+
+        // m_Floats の項目を 1 つ入れる。知らない名前は、何もせずに false。
+        bool SetFloat(ParticleMaterialDesc& desc, std::string_view name, float value)
+        {
+            if (name == "_Blend")
+            {
+                desc.blend_mode = ToBlendMode(value);
+            }
+            else if (name == "_SoftParticlesEnabled")
+            {
+                desc.soft_particles_enabled = !std::isnan(value) && value != 0.0f;
+            }
+            else if (name == "_SoftParticlesNearFadeDistance")
+            {
+                desc.soft_near_fade = ToFinite(value, ParticleMaterialDesc{}.soft_near_fade);
+            }
+            else if (name == "_SoftParticlesFarFadeDistance")
+            {
+                desc.soft_far_fade = ToFinite(value, ParticleMaterialDesc{}.soft_far_fade);
+            }
+            else
+            {
+                return false;
+            }
+            return true;
+        }
+
         Result<ParticleMaterialDesc, MaterialFileError> Parse(std::string_view body)
         {
             const ryml::Tree tree = ryml::parse_in_arena(ToSubstr(body));
@@ -72,6 +103,11 @@ namespace SDEngine::Asset
             if (const auto floats = GetChild(*properties, "m_Floats"))
             {
                 desc.blend_mode = ToBlendMode(ReadFloat(*floats, "_Blend", 0.0f));
+                SetFloat(desc, "_SoftParticlesEnabled", ReadFloat(*floats, "_SoftParticlesEnabled", 0.0f));
+                SetFloat(desc, "_SoftParticlesNearFadeDistance",
+                         ReadFloat(*floats, "_SoftParticlesNearFadeDistance", desc.soft_near_fade));
+                SetFloat(desc, "_SoftParticlesFarFadeDistance",
+                         ReadFloat(*floats, "_SoftParticlesFarFadeDistance", desc.soft_far_fade));
             }
             if (const auto colors = GetChild(*properties, "m_Colors"))
             {
@@ -120,12 +156,7 @@ namespace SDEngine::Asset
     {
         if (path.starts_with(FLOATS_PREFIX))
         {
-            if (path.substr(FLOATS_PREFIX.size()) != "_Blend" || !value.is_number())
-            {
-                return false;
-            }
-            desc.blend_mode = ToBlendMode(value.get<float>());
-            return true;
+            return value.is_number() && SetFloat(desc, path.substr(FLOATS_PREFIX.size()), value.get<float>());
         }
         if (path.starts_with(COLORS_PREFIX))
         {
