@@ -1,0 +1,13 @@
+{
+  "regions": "Tests/Scenes/visual/particles/particles.regions.json",
+  "width": 640,
+  "height": 360,
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "before", "scene": "Assets/VisualTests/particles/sub_emitters.scene", "play_frames": 20},
+    {"name": "after", "scene": "Assets/VisualTests/particles/sub_emitters.scene", "play_frames": 60}
+  ],
+  "responses": [
+    {"region": "sub_emitters_center", "metric": "red_green_ratio", "order": ["before", "after"]}
+  ]
+}

@@ -50,7 +50,7 @@ internal sealed class StructFieldInspector : IFieldEditSink, IDisposable
         _mirror = new ComponentData(typeName);
         FillMirror();
         Inspector = new ComponentInspectorViewModel(
-            new ComponentSchema(typeName, _schema), _mirror, null, document, allowCustomEditor: false, sink: this);
+            new ComponentSchema(typeName, _schema), _mirror, null, document, allowCustomEditor: false, sink: this, scene: parent.Owner.Scene);
         parent.PropertyChanged += OnParentChanged;
     }
 

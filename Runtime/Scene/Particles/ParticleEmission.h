@@ -28,6 +28,15 @@ namespace SDEngine::Scene
       public:
         // 時刻、出した量、Burst の番号を 0 に戻し、Start Delay を引く。
         void Start(const ParticleSystem& system, uint32_t system_seed);
+        // 親の粒 1 つのために出す。時刻は、親の粒の年齢。emission_enabled は見ない。
+        // Looping がオンなら、Duration で止まらず、Burst をくり返さず、Rate の曲線を進み 0 で引く。
+        // parent_age が 0 なら、時刻 0 の Burst から出す。0
+        // より大きければ、その時刻の続きから出し、前の分は出さない。
+        void StartForParticle(const ParticleSystem& system, uint32_t seed, float parent_age);
+        // StartForParticle を呼んだあとだけ真。
+        [[nodiscard]] bool IsForParticle() const noexcept;
+        // 並びの最初の Burst が出す数。確率で外れると 0。Time、Cycles、emission_enabled は使わない。
+        [[nodiscard]] static uint32_t GetFirstBurstCount(const ParticleSystem& system, uint32_t seed, float progress);
         // moved_distance は、この更新でエンティティが動いた長さ（m）。
         void Advance(const ParticleSystem& system, float delta_seconds, const ParticleSpawnSink& sink,
                      float moved_distance = 0.0f);
@@ -46,7 +55,10 @@ namespace SDEngine::Scene
         {
             const ParticleSystem& system;
             const ParticleSpawnSink& sink;
+            // 親の粒のための出し方で、Looping がオンなら、無限大。
             float duration = 0.0f;
+            // Burst の時刻の上限。いつも有限。
+            float burst_duration = 0.0f;
             float rate_ratio = 0.0f;
             float distance_ratio = 0.0f;
             float delta_seconds = 0.0f;
@@ -100,6 +112,7 @@ namespace SDEngine::Scene
         // 周の始めの 0 秒を、まだ通っていない。
         bool is_cycle_start = true;
         bool is_emitting = false;
+        bool is_for_particle = false;
         // Looping がオフで、Duration に届いた。
         bool has_finished = false;
     };

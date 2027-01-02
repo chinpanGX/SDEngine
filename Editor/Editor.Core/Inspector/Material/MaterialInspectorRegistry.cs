@@ -7,7 +7,7 @@ namespace SDEngine.Editor.Core.Inspector.Material;
 
 /// <summary>
 /// シェーダの固定 GUID から、Material の Inspector を作る関数を引く対応表。
-/// 登録は Lit、MToon、Particles/Unlit。MToon は名前一覧と NameOf のための登録で、VRM 内の MToon の Inspector は MaterialDocument を使わず別の入口で作る。Shader の行の選択肢もここから作る。
+/// 登録は Lit、MToon、Particles/Unlit、Particles/Lit。MToon は名前一覧と NameOf のための登録で、VRM 内の MToon の Inspector は MaterialDocument を使わず別の入口で作る。Shader の行の選択肢もここから作る。
 /// </summary>
 public static class MaterialInspectorRegistry
 {
@@ -26,6 +26,8 @@ public static class MaterialInspectorRegistry
         new(MToonMaterialProperties.ShaderName, MToonMaterialProperties.ShaderGuid, (document, undo, assets) => new LitMaterialInspectorViewModel(document, undo, assets)), // MToon の .mat の Inspector は未実装のため Lit で代替
         new(ParticlesUnlitProperties.ShaderName, ParticlesUnlitProperties.ShaderGuid,
             (document, undo, assets) => new ParticlesUnlitMaterialInspectorViewModel(document, undo, assets), ParticlesUnlitProperties.Change),
+        new(ParticlesLitProperties.ShaderName, ParticlesLitProperties.ShaderGuid,
+            (document, undo, assets) => new ParticlesLitMaterialInspectorViewModel(document, undo, assets), ParticlesLitProperties.Change),
     ];
 
     public static IReadOnlyList<string> ShaderNames => [.. Entries.Select(entry => entry.Name)];

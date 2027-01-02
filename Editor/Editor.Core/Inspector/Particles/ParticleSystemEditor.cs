@@ -3,6 +3,7 @@ using SDEngine.Editor.Core.Inspector.Fields;
 using SDEngine.Editor.Core.Inspector.Rows;
 using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Registration;
+using SDEngine.Editor.Core.Schema;
 
 namespace SDEngine.Editor.Core.Inspector.Particles;
 
@@ -46,6 +47,12 @@ public sealed class ParticleSystemEditor : ICustomComponentEditor
         ("Size over Lifetime", "sizeOverLifetimeEnabled", ["sizeOverLifetime"]),
         ("Rotation over Lifetime", "rotationOverLifetimeEnabled", ["rotationOverLifetime"]),
         ("Noise", "noiseEnabled", ["noiseStrength", "noiseFrequency", "noiseOctaves", "noiseDamping"]),
+        ("Collision", "collisionEnabled",
+        [
+            "collisionType", "collisionPlanes", "collisionDampen", "collisionBounce", "collisionLifetimeLoss",
+            "collisionRadiusScale", "collisionCollidesWith", "collisionSendMessages",
+        ]),
+        ("Sub Emitters", "subEmittersEnabled", ["subEmitters"]),
         ("Texture Sheet Animation", "textureSheetAnimationEnabled",
         [
             "textureSheetTilesX", "textureSheetTilesY", "textureSheetFrameOverTime", "textureSheetStartFrame", "textureSheetCycles",
@@ -110,6 +117,8 @@ public sealed class ParticleSystemEditor : ICustomComponentEditor
         {
             "struct" => StructFieldInspector.CreateRow(field),
             "list" when field.Schema.Element?.StructName == "ParticleBurst" => new BurstListViewModel(field, IsInsidePrefabInstance),
+            "list" when field.Schema.Element?.StructName == "ParticleSubEmitter" => new SubEmitterListViewModel(field, IsInsidePrefabInstance),
+            "list" when field.Schema.Element?.Reference?.Kind == ReferenceKind.Entity => new EntityListViewModel(field, IsInsidePrefabInstance),
             _ => _body.Field<FieldRowViewModel>(name),
         };
     }

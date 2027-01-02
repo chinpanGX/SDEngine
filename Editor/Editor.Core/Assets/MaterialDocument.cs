@@ -114,6 +114,17 @@ public sealed class MaterialDocument : ISavableAsset
     /// <summary>粒用の光を受けない材質（Particles/Unlit）を、既定の値で作る。</summary>
     public static MaterialDocument CreateParticlesUnlit(string name, string? path = null)
     {
+        return CreateParticles(name, path, ParticlesUnlitProperties.Change);
+    }
+
+    /// <summary>粒用の光を受ける材質（Particles/Lit）を、既定の値で作る。</summary>
+    public static MaterialDocument CreateParticlesLit(string name, string? path = null)
+    {
+        return CreateParticles(name, path, ParticlesLitProperties.Change);
+    }
+
+    private static MaterialDocument CreateParticles(string name, string? path, ShaderChange shader)
+    {
         var body = YamlNode.Map(false);
         body.Entries.Add(new("serializedVersion", YamlNode.Scalar("8")));
         body.Entries.Add(new("m_ObjectHideFlags", YamlNode.Scalar("0")));
@@ -126,7 +137,7 @@ public sealed class MaterialDocument : ISavableAsset
         saved.Entries.Add(new("m_Colors", YamlNode.Seq(false)));
         body.Entries.Add(new("m_SavedProperties", saved));
         var document = new MaterialDocument(body, path);
-        document.SetShader(ParticlesUnlitProperties.Change);
+        document.SetShader(shader);
         document._savedRevision = document._revision;
         document._savedText = MaterialSerializer.Write(document);
         return document;
@@ -180,7 +191,7 @@ public sealed class MaterialDocument : ISavableAsset
     /// <summary><c>m_Shader</c> の固定 GUID。無ければ null。</summary>
     public string? ShaderGuid => _body.Get("m_Shader")?.GetText("guid");
 
-    /// <summary>float のプロパティ。無ければ Lit の既定値（それも無ければ 0）。</summary>
+    /// <summary>float のプロパティ。無ければ Lit か Soft Particles の既定値（それも無ければ 0）。</summary>
     public float GetFloat(string name)
     {
         if (FindItem(Section("m_Floats", create: false), name)?.Entries[0].Value is { Kind: YamlNodeKind.Scalar } node
@@ -188,7 +199,8 @@ public sealed class MaterialDocument : ISavableAsset
         {
             return value;
         }
-        return LitMaterialProperties.FloatDefaults.TryGetValue(name, out var fallback) ? fallback : 0f;
+        return LitMaterialProperties.FloatDefaults.TryGetValue(name, out var fallback)
+            || ParticlesUnlitProperties.SoftParticlesDefaults.TryGetValue(name, out fallback) ? fallback : 0f;
     }
 
     public MaterialColor GetColor(string name)

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "Core/Reflection/ValueTypes.h"
 
 namespace SDEngine::Scene
@@ -19,4 +21,9 @@ namespace SDEngine::Scene
 
     // エンティティから見た位置と向き。Shape がオフなら、0 と +Z。
     [[nodiscard]] ParticleShapeSample SampleParticleShape(const ParticleSystem& system, ParticleRandom& random);
+
+    // Mesh の粒を回す軸。部品から見た向きで、長さ 1。direction は SampleParticleShape が返した向き。
+    // seed は粒の種で、Box だけが使う。
+    [[nodiscard]] Vector3 GetParticleRotationAxis(const ParticleSystem& system, const Vector3& direction,
+                                                  uint32_t seed);
 }

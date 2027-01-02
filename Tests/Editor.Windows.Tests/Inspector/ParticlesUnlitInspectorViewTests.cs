@@ -66,6 +66,33 @@ public sealed class ParticlesUnlitInspectorViewTests
         });
     });
 
+    [Fact]
+    public void Soft_particles_rows_show_and_write() => StaTest.Run(() =>
+    {
+        var document = MaterialDocument.CreateParticlesUnlit("Smoke");
+        ThemeInputPartsTests.EnsureThemedApplication();
+        var host = new ContentControl { Content = MaterialInspectorRegistry.Create(document, new UndoStack()) };
+        host.Resources.MergedDictionaries.Add(new LitMaterialInspectorView());
+        ThemeInputPartsTests.Host(host, _ =>
+        {
+            Assert.DoesNotContain(ById<TextBox>(host, "Inspector.Material.SoftNearFade"), box => box.IsVisible);
+            Assert.DoesNotContain(ById<TextBox>(host, "Inspector.Material.SoftFarFade"), box => box.IsVisible);
+
+            Assert.Single(ById<CheckBox>(host, "Inspector.Material.SoftParticles")).IsChecked = true;
+            host.UpdateLayout();
+
+            Assert.Equal(1f, document.GetFloat("_SoftParticlesEnabled"));
+            Assert.True(Assert.Single(ById<TextBox>(host, "Inspector.Material.SoftNearFade")).IsVisible);
+            var far = Assert.Single(ById<TextBox>(host, "Inspector.Material.SoftFarFade"));
+            Assert.True(far.IsVisible);
+            Assert.Equal("1", far.Text);
+            far.Text = "2.5";
+            far.GetBindingExpression(TextBox.TextProperty)!.UpdateSource();
+
+            Assert.Equal(2.5f, document.GetFloat("_SoftParticlesFarFadeDistance"));
+        });
+    });
+
     private static List<T> ById<T>(DependencyObject root, string automationId) where T : DependencyObject =>
         [.. Descendants<T>(root).Where(item => AutomationProperties.GetAutomationId(item) == automationId)];
 

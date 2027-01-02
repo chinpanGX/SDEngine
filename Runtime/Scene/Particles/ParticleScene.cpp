@@ -75,6 +75,11 @@ namespace SDEngine::Scene
         return this->instances;
     }
 
+    std::span<ParticleInstance> ParticleScene::GetInstances() noexcept
+    {
+        return this->instances;
+    }
+
     bool ParticleScene::RecordWarning(Entity entity, ParticleWarningReason reason)
     {
         const Warning warning{.entity = entity, .reason = reason};
@@ -94,5 +99,70 @@ namespace SDEngine::Scene
     std::vector<Guid>& ParticleScene::GetWalkStack() noexcept
     {
         return this->walk_stack;
+    }
+
+    std::vector<ParticlePlane>& ParticleScene::GetPlanes() noexcept
+    {
+        return this->planes;
+    }
+
+    ParticleSubEmitterLinks& ParticleScene::GetSubEmitterLinks() noexcept
+    {
+        return this->sub_emitter_links;
+    }
+
+    std::vector<ParticleSubSpawn>& ParticleScene::GetSubSpawns() noexcept
+    {
+        return this->sub_spawns;
+    }
+
+    std::vector<ParticleSubTarget>& ParticleScene::GetSubTargets() noexcept
+    {
+        return this->sub_targets;
+    }
+
+    std::vector<entt::entity>& ParticleScene::GetLinkEntities() noexcept
+    {
+        return this->link_entities;
+    }
+
+    bool& ParticleScene::GetIsSubSpawnsFull() noexcept
+    {
+        return this->is_sub_spawns_full;
+    }
+
+    void ParticleScene::ClearSubSpawns() noexcept
+    {
+        this->sub_spawns.clear();
+        this->is_sub_spawns_full = false;
+    }
+
+    void ParticleScene::BeginUpdate() noexcept
+    {
+        this->collision_events.clear();
+        std::swap(this->collision_events, this->pending_collision_events);
+        this->is_updating = true;
+    }
+
+    void ParticleScene::EndUpdate() noexcept
+    {
+        this->is_updating = false;
+    }
+
+    bool ParticleScene::AddCollisionEvent(const ParticleCollisionEvent& event)
+    {
+        std::vector<ParticleCollisionEvent>& events =
+            this->is_updating ? this->collision_events : this->pending_collision_events;
+        if (events.size() >= MAX_PARTICLE_COLLISION_EVENTS)
+        {
+            return false;
+        }
+        events.push_back(event);
+        return true;
+    }
+
+    std::span<const ParticleCollisionEvent> ParticleScene::GetCollisionEvents() const noexcept
+    {
+        return this->collision_events;
     }
 }

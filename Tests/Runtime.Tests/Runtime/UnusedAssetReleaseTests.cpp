@@ -45,6 +45,7 @@
 #include "Scene/Light.h"
 #include "Scene/MeshFilter.h"
 #include "Scene/MeshRenderer.h"
+#include "Scene/Particles/ParticleSystem.h"
 #include "Scene/Particles/ParticleSystemRenderer.h"
 #include "Scene/SceneLoadOperation.h"
 #include "Scene/SceneManagerTestScene.h"
@@ -577,6 +578,32 @@ TEST_CASE("unused assets: an entity destroyed after extraction is still drawn")
     fixture.scenes.scene.DestroyEntity(*fixture.scenes.scene.FindEntity(TestGuid(B_ONLY)));
     CHECK(fixture.Update());
     CHECK(fixture.models->IsLoaded(only_b));
+}
+
+TEST_CASE("unused assets: mesh particles destroyed after extraction are still drawn")
+{
+    namespace Scene = SDEngine::Scene;
+    // B では、A のモデルを粒だけが使う。
+    ReleaseFixture fixture({.configure_b = [](Scene::Scene& scene) {
+        Scene::Entity entity = *scene.FindEntity(TestGuid(B_EXTRA));
+        entity.Add(Scene::ParticleSystem{.rate_over_time = {.scalar = 1000.0f}});
+        entity.Add(Scene::ParticleSystemRenderer{.material = MaterialRef(PARTICLE_MATERIAL),
+                                                 .render_mode = Scene::ParticleRenderMode::Mesh,
+                                                 .mesh = MeshRef(ONLY_A)});
+    }});
+    (void)fixture.Frame();
+    const uint32_t only_a = fixture.IndexOf(ONLY_A);
+    fixture.scenes.manager.LoadScene("B");
+    // 粒が出てから抽出するように、もう 1 フレーム回す。
+    fixture.scenes.RunFrame();
+    fixture.scenes.RunFrame();
+    const auto& batches = SDEngine::GetRenderExtractContext().scene.particle_batches;
+    REQUIRE(batches.size() == 1);
+    REQUIRE(batches[0].model == only_a);
+
+    fixture.scenes.scene.DestroyEntity(*fixture.scenes.scene.FindEntity(TestGuid(B_EXTRA)));
+    CHECK(fixture.Update());
+    CHECK(fixture.models->IsLoaded(only_a));
 }
 
 TEST_CASE("unused assets: a steady frame does not allocate")

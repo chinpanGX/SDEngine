@@ -84,20 +84,23 @@ namespace SDEngine::Scene
             }
         }
 
-        // 停止か一時停止から、再生中にする。止まっているあいだに動いた道に、粒を並べない。
-        void EnterPlaying(ParticleInstance& instance)
-        {
-            if (instance.play_state == ParticlePlayState::Playing)
-            {
-                return;
-            }
-            instance.play_state = ParticlePlayState::Playing;
-            instance.has_previous_world = false;
-            instance.restarts_on_play = false;
-        }
-
         void PlayInstance(Scene& scene, Entity entity, ParticleInstance& instance)
         {
+            if (!instance.has_started)
+            {
+                StartParticleInstance(scene, entity, instance, scene.GetGravity(), true);
+                return;
+            }
+            UpdateRegistration(scene, entity, instance, false);
+            if (instance.is_registered)
+            {
+                // ほかの部品の粒からだけ出すので、自分では出し始めない。
+                if (instance.play_state == ParticlePlayState::Paused)
+                {
+                    ResumeRegisteredInstance(instance);
+                }
+                return;
+            }
             if (instance.play_state == ParticlePlayState::Paused && !instance.restarts_on_play)
             {
                 instance.simulation.ResumeEmitting();
@@ -107,9 +110,9 @@ namespace SDEngine::Scene
             // 出しているあいだの Play は、粒を残すので、Prewarm をしない。
             const bool is_emitting =
                 instance.play_state == ParticlePlayState::Playing && instance.simulation.IsEmitting();
-            if (!instance.has_started || (entity.Read<ParticleSystem>().prewarm && !is_emitting))
+            if (entity.Read<ParticleSystem>().prewarm && !is_emitting)
             {
-                StartParticleInstance(scene, entity, instance, scene.GetGravity());
+                StartParticleInstance(scene, entity, instance, scene.GetGravity(), true);
                 return;
             }
             instance.simulation.Restart();
@@ -194,10 +197,12 @@ namespace SDEngine::Scene
         const Vector3 gravity = this->scene.GetGravity();
         if (!instance->has_started)
         {
-            StartParticleInstance(this->scene, this->entity, *instance, gravity);
+            StartParticleInstance(this->scene, this->entity, *instance, gravity, true);
             instance->simulation.StopEmitting();
             // Prewarm の粒を残さない。
             instance->simulation.Clear();
+            // Sub Emitters に登録された部品は、停止で始まる。
+            EnterPlaying(*instance);
         }
         else if (instance->play_state != ParticlePlayState::Playing)
         {
@@ -228,8 +233,7 @@ namespace SDEngine::Scene
         bool is_alive = false;
         VisitTargets(this->scene, this->entity, targets, [&is_alive](Entity, const ParticleInstance& instance) {
             // 停止でも、スクリプトが書いた粒は残る。
-            is_alive =
-                instance.play_state != ParticlePlayState::Stopped || !instance.simulation.GetParticles().empty();
+            is_alive = instance.play_state != ParticlePlayState::Stopped || !instance.simulation.GetParticles().empty();
             return !is_alive;
         });
         return is_alive;
@@ -266,7 +270,7 @@ namespace SDEngine::Scene
             // 粒の配列と種を用意するために始めるが、再生の状態は変えない。
             const ParticlePlayState play_state = instance->play_state;
             const bool restarts_on_play = instance->restarts_on_play;
-            StartParticleInstance(this->scene, this->entity, *instance, this->scene.GetGravity());
+            StartParticleInstance(this->scene, this->entity, *instance, this->scene.GetGravity(), true);
             instance->simulation.StopEmitting();
             // Prewarm の粒を残さない。
             instance->simulation.Clear();

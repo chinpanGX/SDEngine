@@ -136,7 +136,7 @@ public sealed partial class VisualSceneReferenceTests
                 {
                     var skipped = !generated && mtoonScene && key is "m_Mesh" or "m_Materials";
                     // エンジンが内蔵するシェーダは、Assets に .meta を持たない。シェーダの欄のときだけ引けたことにする。
-                    var builtinShader = key == "m_Shader" && guid == ParticlesUnlitProperties.ShaderGuid;
+                    var builtinShader = key == "m_Shader" && guid is ParticlesUnlitProperties.ShaderGuid or ParticlesLitProperties.ShaderGuid;
                     if (!known.Contains(guid) && !skipped && !builtinShader)
                     {
                         failures.Add($"{relative}: {guid}");

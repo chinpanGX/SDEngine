@@ -22,6 +22,9 @@ public static class ParticlesUnlitProperties
     public const string EmissionColor = "_EmissionColor";
     public const string Surface = "_Surface";
     public const string Blend = "_Blend";
+    public const string SoftParticlesEnabled = "_SoftParticlesEnabled";
+    public const string SoftNearFade = "_SoftParticlesNearFadeDistance";
+    public const string SoftFarFade = "_SoftParticlesFarFadeDistance";
 
     /// <summary><c>_Surface</c> の半透明。粒はいつも半透明で書く。</summary>
     public const float SurfaceTransparent = 1f;
@@ -29,6 +32,16 @@ public static class ParticlesUnlitProperties
     public static IReadOnlyList<string> TextureNames { get; } = [BaseMap];
 
     public static IReadOnlyDictionary<string, float> FloatDefaults { get; } = new Dictionary<string, float> { [Blend] = 0f };
+
+    /// <summary>
+    /// Soft Particles の既定値。<see cref="FloatDefaults"/> に入れると、シェーダを切り替えただけで .mat に書かれるので、分ける。
+    /// </summary>
+    public static IReadOnlyDictionary<string, float> SoftParticlesDefaults { get; } = new Dictionary<string, float>
+    {
+        [SoftParticlesEnabled] = 0f,
+        [SoftNearFade] = 0f,
+        [SoftFarFade] = 1f,
+    };
 
     public static IReadOnlyDictionary<string, MaterialColor> ColorDefaults { get; } = new Dictionary<string, MaterialColor>
     {

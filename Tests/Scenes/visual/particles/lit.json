@@ -1,0 +1,15 @@
+{
+  "regions": "Tests/Scenes/visual/particles/particles.regions.json",
+  "width": 640,
+  "height": 360,
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "none", "scene": "Assets/VisualTests/particles/lit.none.scene", "play_frames": 10},
+    {"name": "sun", "scene": "Assets/VisualTests/particles/lit.sun.scene", "play_frames": 10},
+    {"name": "point", "scene": "Assets/VisualTests/particles/lit.point.scene", "play_frames": 10}
+  ],
+  "responses": [
+    {"region": "lit_center", "metric": "luminance_mean", "order": ["none", "sun"]},
+    {"region": "lit_right", "metric": "luminance_mean", "order": ["none", "point"]}
+  ]
+}

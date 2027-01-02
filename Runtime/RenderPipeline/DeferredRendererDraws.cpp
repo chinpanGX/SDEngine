@@ -69,7 +69,7 @@ namespace SDEngine::RenderPipeline
         const MToonLight toon_light = this->WriteFrameConstants(scene, view, aspect, keep_ssr_history, ring);
         this->AppendLitDraws(scene, view, models, materials, ring);
         this->AppendToonDraws(scene, view, models, toon_light, ring);
-        this->particle_renderer->AppendDraws(scene, view, d.transparent_draws);
+        this->particle_renderer->AppendDraws(scene, view, models, d.transparent_draws);
         // メッシュと粒のあとに足す。同じ距離なら、Canvas が粒の上に出る。
         this->AppendWorldUi(view, materials);
         SortTransparentBackToFront(d.transparent_draws);

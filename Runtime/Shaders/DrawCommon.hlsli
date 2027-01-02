@@ -30,7 +30,7 @@ cbuffer DrawConstants : register(b0)
     uint dfg_index;
     uint probe_index;
     uint aerial_perspective_index;  // 15 空気遠近の LUT の UAV の番号（Transparent だけが見る。無いときは AERIAL_PERSPECTIVE_NONE）
-    uint toon_ambient_occlusion_index;  // 16 画面空間の AO の SRV の番号（Toon Forward だけが見る。無いときは 0xFFFFFFFF）
+    uint toon_ambient_occlusion_index;  // 16 画面空間の AO の SRV の番号（Toon Forward だけが見る。無いときは 0xFFFFFFFF）。粒は、不透明の深度の写しの SRV の番号として読む
 };
 
 #include "Exposure.hlsli"
@@ -117,17 +117,12 @@ Interpolants VSMain(uint id : SV_VertexID)
     return output;
 }
 
-// Lit の法線マップ（_BumpMap。接線空間、緑は +Y）で、形状の法線（ワールド、正規化済み）を傾ける。マップが無い
-// マテリアルは、そのまま返す。頂点に接線が無いので、接線は UV の微分から作る（MToon.hlsl と同じ Khronos の式。UV が
-// 鏡像の面の向きは見ない）。式は MToon の Normal Map と同じ（xy に強さを掛ける）なので、同じ関数を使う。
-float3 ApplyLitNormalMap(ByteAddressBuffer ring, SamplerState texture_sampler, float3 normal, float3 world_position,
-                         float2 uv)
+// 法線マップ（接線空間、緑は +Y）で、形状の法線（ワールド、正規化済み）を傾ける。頂点に接線が無いので、接線は UV
+// の微分から作る（MToon.hlsl と同じ Khronos の式。UV が鏡像の面の向きは見ない）。式は MToon の Normal Map と同じ
+// （xy に強さを掛ける）なので、同じ関数を使う。
+float3 ApplyNormalTexture(uint texture_index, float scale, SamplerState texture_sampler, float3 normal,
+                          float3 world_position, float2 uv)
 {
-    const uint3 flags = ring.Load3(object_ring_offset + OBJECT_FLAGS);
-    if ((flags.x & OBJECT_FLAG_NORMAL_MAP) == 0)
-    {
-        return normal;
-    }
     const float3 dp1 = ddx(world_position);
     const float3 dp2 = ddy(world_position);
     const float2 duv1 = ddx(uv);
@@ -136,14 +131,26 @@ float3 ApplyLitNormalMap(ByteAddressBuffer ring, SamplerState texture_sampler, f
     float3 tangent = (duv2.y * dp1 - duv1.y * dp2) / (abs(det) > 1e-12 ? det : 1e-12);
     tangent = tangent - normal * dot(normal, tangent);
     tangent = dot(tangent, tangent) > 1e-20 ? normalize(tangent) : normalize(cross(normal, float3(0.0, 1.0, 0.01)));
-    Texture2D<float4> normal_texture = ResourceDescriptorHeap[flags.y];
+    Texture2D<float4> normal_texture = ResourceDescriptorHeap[texture_index];
     MToonNormalMapInput map_input;
     map_input.normal = normal;
     map_input.tangent = tangent;
     map_input.bitangent = cross(normal, tangent);
     map_input.sampled = normal_texture.Sample(texture_sampler, uv).rgb;
-    map_input.scale = asfloat(flags.z);
+    map_input.scale = scale;
     return MToonApplyNormalMap(map_input);
+}
+
+// Lit の法線マップ（_BumpMap）を掛ける。マップが無いマテリアルは、そのまま返す。
+float3 ApplyLitNormalMap(ByteAddressBuffer ring, SamplerState texture_sampler, float3 normal, float3 world_position,
+                         float2 uv)
+{
+    const uint3 flags = ring.Load3(object_ring_offset + OBJECT_FLAGS);
+    if ((flags.x & OBJECT_FLAG_NORMAL_MAP) == 0)
+    {
+        return normal;
+    }
+    return ApplyNormalTexture(flags.y, asfloat(flags.z), texture_sampler, normal, world_position, uv);
 }
 
 #endif

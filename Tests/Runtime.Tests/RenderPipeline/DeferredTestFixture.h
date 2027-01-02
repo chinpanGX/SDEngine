@@ -4,6 +4,7 @@
 // Motion Vectors（R16G16_FLOAT）を読み戻す。Debug Layer と GPU-Based Validation を有効にし、描いたあとの
 // メッセージの数（GetDebugMessageCount）を見られる。
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -14,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <DirectXPackedVector.h>
@@ -132,11 +134,13 @@ namespace SDEngine::Tests
         // true なら、Toon Forward などの Render Feature を足さずに描く（Deferred Lighting 直後の Scene Color を見る）。
         bool skip_render_features = false;
 
-        DeferredFixture(uint32_t width_in, uint32_t height_in) : width(width_in), height(height_in)
+        // enable_validation が偽なら、Debug Layer と GPU-Based Validation を有効にしない。時間を測るときだけ偽にする。
+        DeferredFixture(uint32_t width_in, uint32_t height_in, bool enable_validation = true)
+            : width(width_in), height(height_in)
         {
             namespace Rhi = RenderHardwareInterface;
-            auto created_device =
-                Rhi::Device::Create({.enable_debug_layer = true, .enable_gpu_based_validation = true});
+            auto created_device = Rhi::Device::Create(
+                {.enable_debug_layer = enable_validation, .enable_gpu_based_validation = enable_validation});
             REQUIRE(created_device.has_value());
             this->device = std::move(*created_device);
             auto created_heap = Rhi::DescriptorHeap::Create(*this->device);
@@ -220,6 +224,22 @@ namespace SDEngine::Tests
         void SetLightingMode(RenderPipeline::DeferredLightingMode mode)
         {
             this->renderer->SetLightingMode(mode);
+        }
+
+        // Render Pipeline Asset の Diffuse Model。
+        void SetDiffuseModel(RenderPipeline::DiffuseModel model)
+        {
+            REQUIRE(this->renderer->SetDiffuseModel(*this->device, model).has_value());
+        }
+
+        // 直近の Render の、名前が pass_name のパスの GPU の時間（ms）。無ければテストを失敗にする。
+        [[nodiscard]] double ReadPassMilliseconds(std::string_view pass_name)
+        {
+            REQUIRE(this->timer->CollectLatest().has_value());
+            const auto timings = this->timer->GetPassTimings();
+            const auto found = std::ranges::find(timings, pass_name, &RenderGraph::PassTiming::name);
+            REQUIRE(found != timings.end());
+            return found->milliseconds;
         }
 
         // DXR Tier 1.1（インラインのレイクエリ）が無いときは「RT-SKIP: <理由>」の行を出して true を返す

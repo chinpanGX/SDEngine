@@ -123,4 +123,21 @@ namespace SDEngine::Scene
         return {.position = TransformParticleShapePoint(system, sample.position),
                 .direction = Rotate(NormalizeDirection(Multiply(sample.direction, scale)), rotation)};
     }
+
+    Vector3 GetParticleRotationAxis(const ParticleSystem& system, const Vector3& direction, uint32_t seed)
+    {
+        constexpr float MIN_FLAT_LENGTH = 0.0001f;
+        if (system.shape_enabled && system.shape_type == ParticleShapeType::Box)
+        {
+            // Box の粒は、どれも同じ向きに出る。回り方がそろわないように、軸を粒ごとに変える。
+            const float angle = DirectX::XM_2PI * GetParticleRatio(seed, ParticleRandomItem::RotationAxis);
+            return {std::cos(angle), std::sin(angle), 0.0f};
+        }
+        const float length = std::hypot(direction.x, direction.y);
+        if (length < MIN_FLAT_LENGTH)
+        {
+            return FORWARD;
+        }
+        return {-direction.y / length, direction.x / length, 0.0f};
+    }
 }

@@ -99,6 +99,8 @@ namespace SDEngine::RenderPipeline
         bool depth_write = false;
         // 値があれば、粒の部品（draw.object_offset は部品の定数の場所、draw.index_count は 6 x 粒の数）。
         std::optional<ParticleBlendMode> particle_blend;
+        // 光を受ける材質か。particle_blend に値があるときだけ見る。
+        bool particle_lit = false;
 
         static constexpr uint32_t NO_UI_CANVAS = UINT32_MAX;
         // Canvas の Sort Order。小さいほど先に描く。メッシュと粒は 0。
@@ -188,6 +190,9 @@ namespace SDEngine::RenderPipeline
 
         // 粒のパイプラインの持ち主（DeferredRenderer が持つ）。
         ParticleRenderer* particle_renderer = nullptr;
+        // 境目をぼかす粒が読む、不透明の深度の写し。Render ごとに決める。ぼかす粒が無ければ無効。
+        RenderGraph::TextureHandle particle_depth;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> particle_depth_copy;
         // World Space の UI を描くもの（DeferredRenderer が持つ）。
         UiRenderer* ui_renderer = nullptr;
 

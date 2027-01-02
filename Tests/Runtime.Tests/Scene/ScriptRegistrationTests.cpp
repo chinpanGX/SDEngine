@@ -18,6 +18,7 @@
 #include "Scene/EntityInfo.h"
 #include "Scene/ParticleSceneTestHelpers.h"
 #include "Scene/Particles/ParticleControl.h"
+#include "Scene/Particles/ParticleSystemSystem.h"
 #include "Scene/PlayerPrefs.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
@@ -312,4 +313,52 @@ TEST_CASE("ScriptRegistration: the fixture rewrites particles from the DLL")
         CHECK(std::abs(particle.start_size - expected_size) <= 0.001f);
         CHECK(std::abs(particle.start_color.a - expected_alpha) <= 0.001f);
     }
+}
+
+TEST_CASE("script assembly: particle collision events")
+{
+    REQUIRE(LoadScriptFixture());
+    const char* name = "FixtureParticleCollisions";
+    const char* expected = "FixtureParticleCollisions:2";
+    SUBCASE("名前が合う")
+    {
+    }
+    SUBCASE("ほかの名前")
+    {
+        name = "Other";
+        expected = "Other";
+    }
+    SDEngine::Scene::Scene scene;
+    const SDEngine::Scene::Entity plane = *scene.CreateEntity(SDEngine::Tests::TestGuid(2));
+    plane.Add(SDEngine::Scene::Transform{});
+    const SDEngine::Scene::Entity entity = *scene.CreateEntity(SDEngine::Tests::TestGuid(1));
+    entity.Add(SDEngine::Scene::Transform{});
+    entity.Add(SDEngine::Scene::EntityInfo{.name = name});
+    SDEngine::Scene::ParticleSystem system = SDEngine::Tests::MakeSystem();
+    system.simulation_space = SDEngine::Scene::ParticleSimulationSpace::World;
+    system.rate_over_time = SDEngine::Tests::MakeConstant(0.0f);
+    system.collision_enabled = true;
+    system.collision_planes = {{plane.GetGuid()}};
+    system.collision_send_messages = true;
+    entity.Add(system);
+    const auto fixture_desc = SDEngine::Scene::SystemRegistry::Get().Find("FixtureSystem");
+    REQUIRE(fixture_desc.has_value());
+    const auto fixture = fixture_desc->get().factory();
+    SDEngine::Scene::ParticleSystemSystem particle_system;
+    const auto run_frame = [&] {
+        SDEngine::Scene::SystemContext context{scene, SDEngine::Scene::FrameTime{0.02f, 0}};
+        fixture->Update(context);
+        particle_system.Update(context);
+    };
+
+    run_frame();
+    SDEngine::Scene::Particle particle{
+        .position = {0.0f, 0.15f, 0.0f}, .velocity = {0.0f, -5.0f, 0.0f}, .lifetime = 5.0f, .start_size = 0.2f};
+    std::vector<SDEngine::Scene::Particle> particles = {particle, particle};
+    particles[1].position.x = 1.0f;
+    SDEngine::Scene::ParticleControl(scene, entity).SetParticles(particles);
+    run_frame();
+    CHECK(entity.Read<SDEngine::Scene::EntityInfo>().name == name);
+    run_frame();
+    CHECK(entity.Read<SDEngine::Scene::EntityInfo>().name == expected);
 }

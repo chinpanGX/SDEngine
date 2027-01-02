@@ -1,0 +1,19 @@
+{
+  "regions": "Tests/Scenes/visual/particles/particles.regions.json",
+  "width": 640,
+  "height": 360,
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "billboard", "scene": "Assets/VisualTests/particles/render_mode.billboard.scene", "play_frames": 10},
+    {"name": "stretch", "scene": "Assets/VisualTests/particles/render_mode.stretch.scene", "play_frames": 10},
+    {"name": "horizontal", "scene": "Assets/VisualTests/particles/render_mode.horizontal.scene", "play_frames": 10},
+    {"name": "vertical", "scene": "Assets/VisualTests/particles/render_mode.vertical.scene", "play_frames": 10},
+    {"name": "mesh", "scene": "Assets/VisualTests/particles/render_mode.mesh.scene", "play_frames": 10}
+  ],
+  "responses": [
+    {"region": "mode_left", "metric": "red_green_ratio", "order": ["billboard", "stretch"]},
+    {"region": "mode_upper", "metric": "red_green_ratio", "order": ["horizontal", "vertical"]},
+    {"region": "mode_top", "metric": "red_green_ratio", "order": ["vertical", "billboard"]},
+    {"region": "mode_corner", "metric": "red_green_ratio", "order": ["billboard", "mesh"]}
+  ]
+}

@@ -26,7 +26,7 @@ public class LitMaterialInspectorViewModelTests
             inspector.VisibleRows.Select(row => row.Label));
         Assert.Equal(["Surface Options", "Surface Inputs"], inspector.Sections.Select(section => section.Title));
         Assert.Equal("Floor_Lit (Material)", inspector.Header);
-        Assert.Equal(["Lit", "MToon", "Particles/Unlit"], inspector.Shader.Choices);
+        Assert.Equal(["Lit", "MToon", "Particles/Unlit", "Particles/Lit"], inspector.Shader.Choices);
     }
 
     [Fact]

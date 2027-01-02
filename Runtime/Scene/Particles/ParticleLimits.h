@@ -52,8 +52,15 @@ namespace SDEngine::Scene
     inline constexpr ParticleLimit PARTICLE_LIMIT_VELOCITY_DRAG{.default_value = 0.0f, .min = 0.0f};
     inline constexpr ParticleLimit PARTICLE_NOISE_STRENGTH{.default_value = 1.0f};
     inline constexpr ParticleLimit PARTICLE_NOISE_FREQUENCY{.default_value = 0.5f, .min = 0.0001f};
+    inline constexpr ParticleLimit PARTICLE_COLLISION_DAMPEN{.default_value = 0.0f, .min = 0.0f, .max = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_COLLISION_BOUNCE{.default_value = 1.0f, .min = 0.0f, .max = 2.0f};
+    inline constexpr ParticleLimit PARTICLE_COLLISION_LIFETIME_LOSS{.default_value = 0.0f, .min = 0.0f, .max = 1.0f};
+    inline constexpr ParticleLimit PARTICLE_COLLISION_RADIUS_SCALE{.default_value = 1.0f, .min = 0.0001f};
+    inline constexpr ParticleLimit PARTICLE_SUB_EMITTER_PROBABILITY{.default_value = 1.0f, .min = 0.0f, .max = 1.0f};
     inline constexpr ParticleLimit PARTICLE_MIN_SIZE{.default_value = 0.0f};
     inline constexpr ParticleLimit PARTICLE_MAX_SIZE{.default_value = 0.5f};
+    inline constexpr ParticleLimit PARTICLE_SPEED_SCALE{.default_value = 0.0f};
+    inline constexpr ParticleLimit PARTICLE_LENGTH_SCALE{.default_value = 2.0f};
 
     // value が有限でなければ default_value。有限なら min〜max に収める。
     // 無限大を端に止めないのは、壊れた値を、端の値として使い続けないため。

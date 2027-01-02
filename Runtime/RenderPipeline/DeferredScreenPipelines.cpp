@@ -71,6 +71,20 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(aerial_pso.error());
         }
         data.aerial_perspective = std::move(*aerial_pso);
+        const auto particle_depth = CompilePair(compiler, directory, "ParticleDepth.hlsl");
+        if (!particle_depth)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        auto particle_depth_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, particle_depth->vertex, particle_depth->pixel,
+                                                      Rhi::Format::R32Float, fullscreen_options),
+                   "粒が読む深度を写す PSO を作れない");
+        if (!particle_depth_pso)
+        {
+            return std::unexpected(particle_depth_pso.error());
+        }
+        data.particle_depth_copy = std::move(*particle_depth_pso);
         return {};
     }
 

@@ -46,13 +46,16 @@ TEST_CASE("ParticleTextureSheet: eight frames in order")
 TEST_CASE("ParticleTextureSheet: constant values")
 {
     ParticleSystem system = MakeSheet(4, 2);
-    const float values[] = {-1.0f, 0.0f, 0.5f, 1.0f, 1.5f, 2.0f};
-    const int32_t expected[] = {0, 0, 4, 7, 7, 7};
-    for (size_t index = 0; index < std::size(values); ++index)
+    struct FrameCase
     {
-        CAPTURE(values[index]);
-        system.texture_sheet_frame_over_time = MakeConstant(values[index]);
-        CHECK(FrameAt(system, 0.5f) == expected[index]);
+        float value;
+        int32_t expected;
+    };
+    for (const auto& [value, expected] : {FrameCase{-1.0f, 0}, {0.0f, 0}, {0.5f, 4}, {1.0f, 7}, {1.5f, 7}, {2.0f, 7}})
+    {
+        CAPTURE(value);
+        system.texture_sheet_frame_over_time = MakeConstant(value);
+        CHECK(FrameAt(system, 0.5f) == expected);
     }
 }
 

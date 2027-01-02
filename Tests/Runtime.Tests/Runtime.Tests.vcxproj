@@ -304,6 +304,8 @@
     <ClCompile Include="Asset\MetaFileTests.cpp" />
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
     <ClCompile Include="Asset\ParticleMaterialLoaderTests.cpp" />
+    <ClCompile Include="Asset\ParticleLitMaterialTests.cpp" />
+    <ClCompile Include="Asset\ParticleSoftMaterialTests.cpp" />
     <ClCompile Include="Asset\BuildSceneListFileTests.cpp" />
     <ClCompile Include="Asset\InputManagerFileTests.cpp" />
     <ClCompile Include="Asset\PhysicsManagerFileTests.cpp" />
@@ -508,7 +510,10 @@
     <ClCompile Include="RenderPipeline\UiWorldRendererTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleMaterialTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleRendererBlendTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleRenderModeTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleRendererTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleLitTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleSoftTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleSortTests.cpp" />
     <ClCompile Include="Runtime\MaterialEditsTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\App\MaterialEdits.cpp">
@@ -626,6 +631,9 @@
     <ClCompile Include="Scene\ParticleSimulationTests.cpp" />
     <ClCompile Include="Scene\ParticleForcesTests.cpp" />
     <ClCompile Include="Scene\ParticleNoiseTests.cpp" />
+    <ClCompile Include="Scene\ParticleCollisionTests.cpp" />
+    <ClCompile Include="Scene\ParticleWorldCollisionTests.cpp" />
+    <ClCompile Include="Scene\ParticleSubEmitterTests.cpp" />
     <ClCompile Include="Scene\ParticleShapeTests.cpp" />
     <ClCompile Include="Scene\ParticlePreviewTests.cpp" />
     <ClCompile Include="Scene\ParticleSystemSystemTests.cpp" />
@@ -636,6 +644,7 @@
     <ClCompile Include="Runtime\ColliderGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\AudioGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\ParticleExtractTests.cpp" />
+    <ClCompile Include="Runtime\ParticleRenderModeExtractTests.cpp" />
     <ClCompile Include="Runtime\ParticleShapeGizmoExtractTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
     <ClCompile Include="Runtime\UiExtractTests.cpp" />
@@ -749,6 +758,7 @@
     <ClInclude Include="Scene\AudioTestHelpers.h" />
     <ClInclude Include="Scene\ParticleTestHelpers.h" />
     <ClInclude Include="Scene\ParticleSceneTestHelpers.h" />
+    <ClInclude Include="Scene\ParticleCollisionTestHelpers.h" />
     <ClInclude Include="Common\GpuTestContext.h" />
     <ClInclude Include="Common\SurfaceCacheMeasurements.h" />
     <ClInclude Include="Common\Tolerances.h" />

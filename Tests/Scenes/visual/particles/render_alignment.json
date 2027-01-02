@@ -1,0 +1,19 @@
+{
+  "regions": "Tests/Scenes/visual/particles/particles.regions.json",
+  "width": 640,
+  "height": 360,
+  "capture": {"asset_roots": ["Assets/VisualTests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "view", "scene": "Assets/VisualTests/particles/render_alignment.view.scene", "play_frames": 10},
+    {"name": "world", "scene": "Assets/VisualTests/particles/render_alignment.world.scene", "play_frames": 10},
+    {"name": "local", "scene": "Assets/VisualTests/particles/render_alignment.local.scene", "play_frames": 10},
+    {"name": "facing", "scene": "Assets/VisualTests/particles/render_alignment.facing.scene", "play_frames": 10},
+    {"name": "velocity", "scene": "Assets/VisualTests/particles/render_alignment.velocity.scene", "play_frames": 10}
+  ],
+  "responses": [
+    {"region": "alignment_bottom", "metric": "red_green_ratio", "order": ["world", "view"]},
+    {"region": "alignment_low", "metric": "red_green_ratio", "order": ["velocity", "world"]},
+    {"region": "alignment_right", "metric": "red_green_ratio", "order": ["local", "world"]},
+    {"region": "alignment_side", "metric": "red_green_ratio", "order": ["view", "facing"]}
+  ]
+}

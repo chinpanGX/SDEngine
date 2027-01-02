@@ -1,5 +1,5 @@
 {
-  "schemaHash": "120de2d25fb5a087",
+  "schemaHash": "bf12e30fab873ff7",
   "builtinAssets": {
     "assets": [
       {
@@ -2592,6 +2592,154 @@
           "ftype": "bool",
           "meta": {},
           "name": "noiseDamping"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "collisionEnabled"
+        },
+        {
+          "default": "Planes",
+          "enum": "ParticleCollisionType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "collisionType"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": null,
+            "ftype": "ref",
+            "meta": {},
+            "name": "",
+            "ref": {
+              "kind": "entity"
+            }
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "collisionPlanes",
+          "visibleIf": {
+            "field": "collisionType",
+            "op": "==",
+            "value": "Planes"
+          }
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "collisionDampen",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 1.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "collisionBounce",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": {
+            "maxCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minCurve": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            },
+            "minMaxState": "Constant",
+            "minScalar": 0.0,
+            "scalar": 0.0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "collisionLifetimeLoss",
+          "struct": "MinMaxCurve"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 9.99999975e-05
+          },
+          "name": "collisionRadiusScale"
+        },
+        {
+          "default": 4294967295,
+          "ftype": "layerMask",
+          "meta": {},
+          "name": "collisionCollidesWith",
+          "visibleIf": {
+            "field": "collisionType",
+            "op": "==",
+            "value": "World"
+          }
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "collisionSendMessages"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "subEmittersEnabled"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "emitProbability": 1.0,
+              "inheritColor": false,
+              "inheritLifetime": false,
+              "inheritRotation": false,
+              "inheritSize": false,
+              "system": null,
+              "type": "Birth"
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "ParticleSubEmitter"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "subEmitters"
         }
       ],
       "formerNames": [],
@@ -2636,6 +2784,65 @@
           "ftype": "float",
           "meta": {},
           "name": "maxParticleSize"
+        },
+        {
+          "default": "Billboard",
+          "enum": "ParticleRenderMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "renderMode"
+        },
+        {
+          "default": "View",
+          "enum": "ParticleRenderAlignment",
+          "ftype": "enum",
+          "meta": {},
+          "name": "renderAlignment",
+          "visibleIf": {
+            "field": "renderMode",
+            "op": "in",
+            "value": [
+              "Billboard",
+              "Mesh"
+            ]
+          }
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "speedScale",
+          "visibleIf": {
+            "field": "renderMode",
+            "op": "==",
+            "value": "Stretch"
+          }
+        },
+        {
+          "default": 2.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "lengthScale",
+          "visibleIf": {
+            "field": "renderMode",
+            "op": "==",
+            "value": "Stretch"
+          }
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "mesh",
+          "ref": {
+            "assetType": "Mesh",
+            "kind": "asset"
+          },
+          "visibleIf": {
+            "field": "renderMode",
+            "op": "==",
+            "value": "Mesh"
+          }
         }
       ],
       "formerNames": [],
@@ -4889,6 +5096,19 @@
       ]
     },
     {
+      "name": "ParticleCollisionType",
+      "values": [
+        {
+          "name": "Planes",
+          "value": 0
+        },
+        {
+          "name": "World",
+          "value": 1
+        }
+      ]
+    },
+    {
       "name": "ParticleDeltaTime",
       "values": [
         {
@@ -4898,6 +5118,56 @@
         {
           "name": "Unscaled",
           "value": 1
+        }
+      ]
+    },
+    {
+      "name": "ParticleRenderAlignment",
+      "values": [
+        {
+          "name": "View",
+          "value": 0
+        },
+        {
+          "name": "World",
+          "value": 1
+        },
+        {
+          "name": "Local",
+          "value": 2
+        },
+        {
+          "name": "Facing",
+          "value": 3
+        },
+        {
+          "name": "Velocity",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "name": "ParticleRenderMode",
+      "values": [
+        {
+          "name": "Billboard",
+          "value": 0
+        },
+        {
+          "name": "Stretch",
+          "value": 1
+        },
+        {
+          "name": "HorizontalBillboard",
+          "value": 2
+        },
+        {
+          "name": "VerticalBillboard",
+          "value": 3
+        },
+        {
+          "name": "Mesh",
+          "value": 4
         }
       ]
     },
@@ -4994,6 +5264,23 @@
         },
         {
           "name": "Destroy",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "ParticleSubEmitterType",
+      "values": [
+        {
+          "name": "Birth",
+          "value": 0
+        },
+        {
+          "name": "Collision",
+          "value": 1
+        },
+        {
+          "name": "Death",
           "value": 2
         }
       ]
@@ -5541,6 +5828,65 @@
         }
       ],
       "name": "ParticleBurst"
+    },
+    {
+      "fields": [
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "system",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "ParticleSystem"
+            ]
+          }
+        },
+        {
+          "default": "Birth",
+          "enum": "ParticleSubEmitterType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "type"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "inheritColor"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "inheritSize"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "inheritRotation"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "inheritLifetime"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "emitProbability"
+        }
+      ],
+      "name": "ParticleSubEmitter"
     }
   ],
   "volumeOverrides": [

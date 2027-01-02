@@ -266,6 +266,10 @@
     <ClInclude Include="Particles\ParticleEmission.h" />
     <ClCompile Include="Particles\ParticleEmission.cpp" />
     <ClInclude Include="Particles\ParticleEvaluate.h" />
+    <ClInclude Include="Particles\ParticleCollision.h" />
+    <ClCompile Include="Particles\ParticleCollision.cpp" />
+    <ClInclude Include="Particles\ParticleCollisionEvents.h" />
+    <ClCompile Include="Particles\ParticleCollisionEvents.cpp" />
     <ClInclude Include="Particles\ParticleForces.h" />
     <ClCompile Include="Particles\ParticleForces.cpp" />
     <ClInclude Include="Particles\ParticleNoise.h" />
@@ -282,6 +286,8 @@
     <ClCompile Include="Particles\ParticleShape.cpp" />
     <ClInclude Include="Particles\ParticleSimulation.h" />
     <ClCompile Include="Particles\ParticleSimulation.cpp" />
+    <ClInclude Include="Particles\ParticleSubEmission.h" />
+    <ClCompile Include="Particles\ParticleSubEmission.cpp" />
     <ClInclude Include="Particles\ParticleSystem.h" />
     <ClCompile Include="Particles\ParticleSystem.cpp" />
     <ClInclude Include="Particles\ParticleSystemSystem.h" />
