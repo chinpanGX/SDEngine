@@ -27,8 +27,9 @@ namespace SDEngine::Asset
 
     namespace
     {
-        // URP のパッケージの Particles/Unlit のシェーダ。Unity で作った .mat をそのまま読めるように、同じ値にする。
-        constexpr std::string_view SHADER_GUID_TEXT = "0406db5a14f94604a8c57ccfbc9f3b46";
+        // URP のパッケージのシェーダ。Unity で作った .mat をそのまま読めるように、同じ値にする。
+        constexpr std::string_view UNLIT_SHADER_GUID_TEXT = "0406db5a14f94604a8c57ccfbc9f3b46";
+        constexpr std::string_view LIT_SHADER_GUID_TEXT = "b7839dad95683814aa64166edc107ae2";
         constexpr int64_t SHADER_FILE_ID = 4800000;
 
         // Inspector の選択肢の行と同じ丸め方（ちょうど中間は偶数）と収め方にして、表示と描画をそろえる。
@@ -66,6 +67,22 @@ namespace SDEngine::Asset
             {
                 desc.soft_far_fade = ToFinite(value, ParticleMaterialDesc{}.soft_far_fade);
             }
+            else if (desc.shading != ParticleShading::Lit)
+            {
+                return false;
+            }
+            else if (name == "_Metallic")
+            {
+                desc.metallic = std::clamp(ToFinite(value, ParticleMaterialDesc{}.metallic), 0.0f, 1.0f);
+            }
+            else if (name == "_Smoothness")
+            {
+                desc.smoothness = std::clamp(ToFinite(value, ParticleMaterialDesc{}.smoothness), 0.0f, 1.0f);
+            }
+            else if (name == "_BumpScale")
+            {
+                desc.bump_scale = ToFinite(value, ParticleMaterialDesc{}.bump_scale);
+            }
             else
             {
                 return false;
@@ -85,12 +102,14 @@ namespace SDEngine::Asset
 
             const auto shader_node = GetChild(material, "m_Shader");
             const auto shader = shader_node ? ReadAssetRef(*shader_node) : std::nullopt;
-            if (!shader || !IsParticlesUnlitShader(AssetGuid(shader->guid), shader->file_id))
+            const bool is_lit = shader && IsParticlesLitShader(AssetGuid(shader->guid), shader->file_id);
+            if (!is_lit && (!shader || !IsParticlesUnlitShader(AssetGuid(shader->guid), shader->file_id)))
             {
-                return Fail("m_Shader が Particles/Unlit でない");
+                return Fail("m_Shader が Particles/Unlit でも Particles/Lit でもない");
             }
 
             ParticleMaterialDesc desc;
+            desc.shading = is_lit ? ParticleShading::Lit : ParticleShading::Unlit;
             const auto properties = GetChild(material, "m_SavedProperties");
             if (!properties)
             {
@@ -99,6 +118,10 @@ namespace SDEngine::Asset
             if (const auto textures = GetChild(*properties, "m_TexEnvs"))
             {
                 desc.base_map = ReadTexture(*textures, "_BaseMap");
+                if (is_lit)
+                {
+                    desc.normal_map = ReadTexture(*textures, "_BumpMap");
+                }
             }
             if (const auto floats = GetChild(*properties, "m_Floats"))
             {
@@ -108,6 +131,9 @@ namespace SDEngine::Asset
                          ReadFloat(*floats, "_SoftParticlesNearFadeDistance", desc.soft_near_fade));
                 SetFloat(desc, "_SoftParticlesFarFadeDistance",
                          ReadFloat(*floats, "_SoftParticlesFarFadeDistance", desc.soft_far_fade));
+                SetFloat(desc, "_Metallic", ReadFloat(*floats, "_Metallic", desc.metallic));
+                SetFloat(desc, "_Smoothness", ReadFloat(*floats, "_Smoothness", desc.smoothness));
+                SetFloat(desc, "_BumpScale", ReadFloat(*floats, "_BumpScale", desc.bump_scale));
             }
             if (const auto colors = GetChild(*properties, "m_Colors"))
             {
@@ -120,7 +146,13 @@ namespace SDEngine::Asset
 
     bool IsParticlesUnlitShader(const AssetGuid& guid, int64_t file_id) noexcept
     {
-        static const AssetGuid shader_guid = *AssetGuid::Parse(SHADER_GUID_TEXT);
+        static const AssetGuid shader_guid = *AssetGuid::Parse(UNLIT_SHADER_GUID_TEXT);
+        return guid == shader_guid && file_id == SHADER_FILE_ID;
+    }
+
+    bool IsParticlesLitShader(const AssetGuid& guid, int64_t file_id) noexcept
+    {
+        static const AssetGuid shader_guid = *AssetGuid::Parse(LIT_SHADER_GUID_TEXT);
         return guid == shader_guid && file_id == SHADER_FILE_ID;
     }
 
@@ -171,12 +203,14 @@ namespace SDEngine::Asset
         }
         if (path.starts_with(TEXTURES_PREFIX))
         {
+            const std::string_view name = path.substr(TEXTURES_PREFIX.size());
             const auto texture = ParsePatchTexture(value);
-            if (!texture || path.substr(TEXTURES_PREFIX.size()) != "_BaseMap")
+            const bool is_normal = desc.shading == ParticleShading::Lit && name == "_BumpMap";
+            if (!texture || (name != "_BaseMap" && !is_normal))
             {
                 return false;
             }
-            desc.base_map = *texture;
+            (is_normal ? desc.normal_map : desc.base_map) = *texture;
             return true;
         }
         return false;

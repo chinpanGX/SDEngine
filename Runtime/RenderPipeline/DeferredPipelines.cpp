@@ -24,34 +24,6 @@ namespace SDEngine::RenderPipeline
     namespace
     {
         namespace Rhi = RenderHardwareInterface;
-
-        // 拡散項に合わせて、Deferred Lighting と Transparent のシェーダをコンパイルする。Burley は、ソース
-        // の先頭に DIFFUSE_MODEL_BURLEY の定義を足す（#line で、エラーの行の番号はファイルのまま）。
-        Result<ShaderPair> CompileLitPair(Rhi::ShaderCompiler& compiler, const std::filesystem::path& directory,
-                                          const char* file, const char* vertex_entry, DiffuseModel diffuse_model)
-        {
-            if (diffuse_model == DiffuseModel::Lambert)
-            {
-                return CompilePair(compiler, directory, file, vertex_entry);
-            }
-            const std::filesystem::path path = directory / file;
-            std::ifstream stream(path, std::ios::binary);
-            if (!stream)
-            {
-                LogError(std::format("シェーダを開けない: {}", path.string()));
-                return std::unexpected(E_FAIL);
-            }
-            const std::string source =
-                "#define DIFFUSE_MODEL_BURLEY 1\n#line 1\n" + std::string(std::istreambuf_iterator<char>(stream), {});
-            auto vertex = compiler.CompileSource(source, vertex_entry, Rhi::ShaderStage::Vertex, path);
-            auto pixel = compiler.CompileSource(source, "PSMain", Rhi::ShaderStage::Pixel, path);
-            if (!vertex || !pixel)
-            {
-                LogError(vertex ? pixel.error().message : vertex.error().message);
-                return std::unexpected(E_FAIL);
-            }
-            return ShaderPair{.vertex = std::move(*vertex), .pixel = std::move(*pixel)};
-        }
     }
 
     Result<ShaderPair> CompilePair(Rhi::ShaderCompiler& compiler, const std::filesystem::path& directory,
@@ -59,6 +31,34 @@ namespace SDEngine::RenderPipeline
     {
         auto vertex = compiler.Compile(directory / file, vertex_entry, Rhi::ShaderStage::Vertex);
         auto pixel = compiler.Compile(directory / file, pixel_entry, Rhi::ShaderStage::Pixel);
+        if (!vertex || !pixel)
+        {
+            LogError(vertex ? pixel.error().message : vertex.error().message);
+            return std::unexpected(E_FAIL);
+        }
+        return ShaderPair{.vertex = std::move(*vertex), .pixel = std::move(*pixel)};
+    }
+
+    // Burley は、ソースの先頭に DIFFUSE_MODEL_BURLEY の定義を足す（#line で、エラーの行の番号はファイルのまま）。
+    Result<ShaderPair> CompileLitPair(Rhi::ShaderCompiler& compiler, const std::filesystem::path& directory,
+                                      const char* file, const char* vertex_entry, DiffuseModel diffuse_model,
+                                      const char* pixel_entry)
+    {
+        if (diffuse_model == DiffuseModel::Lambert)
+        {
+            return CompilePair(compiler, directory, file, vertex_entry, pixel_entry);
+        }
+        const std::filesystem::path path = directory / file;
+        std::ifstream stream(path, std::ios::binary);
+        if (!stream)
+        {
+            LogError(std::format("シェーダを開けない: {}", path.string()));
+            return std::unexpected(E_FAIL);
+        }
+        const std::string source =
+            "#define DIFFUSE_MODEL_BURLEY 1\n#line 1\n" + std::string(std::istreambuf_iterator<char>(stream), {});
+        auto vertex = compiler.CompileSource(source, vertex_entry, Rhi::ShaderStage::Vertex, path);
+        auto pixel = compiler.CompileSource(source, pixel_entry, Rhi::ShaderStage::Pixel, path);
         if (!vertex || !pixel)
         {
             LogError(vertex ? pixel.error().message : vertex.error().message);

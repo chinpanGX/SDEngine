@@ -14,6 +14,7 @@
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/UploadRingBuffer.h"
+#include "RenderPipeline/DeferredPipelines.h"
 #include "RenderPipeline/GBuffer.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/Particles/ParticleMaterialCache.h"
@@ -123,6 +124,34 @@ namespace SDEngine::RenderPipeline
             }
             return models[batch.model].meshes[batch.mesh].primitives;
         }
+
+        Result<ParticleRenderer::Pipelines> CreatePipelines(Rhi::Device& device, const Rhi::RootSignature& root,
+                                                            const ShaderPair& shaders)
+        {
+            ParticleRenderer::Pipelines pipelines;
+            for (uint32_t index = 0; index < pipelines.size(); ++index)
+            {
+                Rhi::GraphicsPipelineOptions options;
+                options.depth_format = DEPTH_FORMAT;
+                // 粒は不透明の物に隠れるが、ほかの粒や透明の物を隠さない。
+                options.depth_write = false;
+                options.double_sided = index % 2 == 1;
+                options.premultiplied_alpha = index / 2 == 0;
+                options.additive_blend = index / 2 == 1;
+                options.multiply_blend = index / 2 == 2;
+                // Scene Color のアルファは、背景が残っている割合。重ねた分だけ減らす。
+                options.attenuate_destination_alpha = true;
+                auto pipeline = Report(Rhi::GraphicsPipelineState::Create(device, root, shaders.vertex, shaders.pixel,
+                                                                          SCENE_COLOR_FORMAT, options),
+                                       "粒の PSO を作れない");
+                if (!pipeline)
+                {
+                    return std::unexpected(pipeline.error());
+                }
+                pipelines[index] = std::move(*pipeline);
+            }
+            return pipelines;
+        }
     }
 
     ParticleRenderer::ParticleRenderer(Rhi::FrameResources& frames_) : frames(frames_)
@@ -131,51 +160,56 @@ namespace SDEngine::RenderPipeline
 
     ParticleRenderer::~ParticleRenderer() = default;
 
-    Result<std::unique_ptr<ParticleRenderer>> ParticleRenderer::Create(Rhi::Device& device, Rhi::DescriptorHeap& heap,
-                                                                       Rhi::FrameResources& frames,
-                                                                       const Rhi::RootSignature& root,
-                                                                       Rhi::ShaderCompiler& compiler,
-                                                                       const std::filesystem::path& shader_directory)
+    Result<std::unique_ptr<ParticleRenderer>> ParticleRenderer::Create(
+        Rhi::Device& device, Rhi::DescriptorHeap& heap, Rhi::FrameResources& frames, const Rhi::RootSignature& root,
+        Rhi::ShaderCompiler& compiler, const std::filesystem::path& shader_directory, DiffuseModel diffuse_model)
     {
         // リングの SRV は、DeferredRenderer が作ったものをルート定数で受ける。
         static_cast<void>(heap);
         std::unique_ptr<ParticleRenderer> renderer(new ParticleRenderer(frames));
-        const auto vertex =
-            compiler.Compile(shader_directory / "Particles.hlsl", "ParticleVS", Rhi::ShaderStage::Vertex);
-        const auto pixel = compiler.Compile(shader_directory / "Particles.hlsl", "ParticlePS", Rhi::ShaderStage::Pixel);
-        if (!vertex || !pixel)
+        const auto shaders = CompilePair(compiler, shader_directory, "Particles.hlsl", "ParticleVS", "ParticlePS");
+        if (!shaders)
         {
-            LogError(!vertex ? vertex.error().message : pixel.error().message);
-            return std::unexpected(E_FAIL);
+            return std::unexpected(shaders.error());
         }
-        for (uint32_t index = 0; index < renderer->pipelines.size(); ++index)
+        auto unlit = CreatePipelines(device, root, *shaders);
+        if (!unlit)
         {
-            Rhi::GraphicsPipelineOptions options;
-            options.depth_format = DEPTH_FORMAT;
-            // 粒は不透明の物に隠れるが、ほかの粒や透明の物を隠さない。
-            options.depth_write = false;
-            options.double_sided = index % 2 == 1;
-            options.premultiplied_alpha = index / 2 == 0;
-            options.additive_blend = index / 2 == 1;
-            options.multiply_blend = index / 2 == 2;
-            // Scene Color のアルファは、背景が残っている割合。重ねた分だけ減らす。
-            options.attenuate_destination_alpha = true;
-            auto pipeline =
-                Rhi::GraphicsPipelineState::Create(device, root, *vertex, *pixel, SCENE_COLOR_FORMAT, options);
-            if (!pipeline)
-            {
-                LogError(std::format("粒の PSO を作れない: 0x{:08X}", static_cast<uint32_t>(pipeline.error())));
-                return std::unexpected(pipeline.error());
-            }
-            renderer->pipelines[index] = std::move(*pipeline);
+            return std::unexpected(unlit.error());
         }
+        auto lit = CreateLitPipelines(device, root, compiler, shader_directory, diffuse_model);
+        if (!lit)
+        {
+            return std::unexpected(lit.error());
+        }
+        renderer->pipelines = std::move(*unlit);
+        renderer->lit_pipelines = std::move(*lit);
         return renderer;
     }
 
-    const Rhi::GraphicsPipelineState& ParticleRenderer::GetPipeline(ParticleBlendMode blend,
-                                                                    bool double_sided) const noexcept
+    Result<ParticleRenderer::Pipelines> ParticleRenderer::CreateLitPipelines(
+        Rhi::Device& device, const Rhi::RootSignature& root, Rhi::ShaderCompiler& compiler,
+        const std::filesystem::path& shader_directory, DiffuseModel diffuse_model)
     {
-        return *this->pipelines[PipelineIndex(blend) * 2 + (double_sided ? 1 : 0)];
+        const auto shaders = CompileLitPair(compiler, shader_directory, "ParticlesLit.hlsl", "ParticleLitVS",
+                                            diffuse_model, "ParticleLitPS");
+        if (!shaders)
+        {
+            return std::unexpected(shaders.error());
+        }
+        return CreatePipelines(device, root, *shaders);
+    }
+
+    void ParticleRenderer::SetLitPipelines(Pipelines new_pipelines) noexcept
+    {
+        this->lit_pipelines = std::move(new_pipelines);
+    }
+
+    const Rhi::GraphicsPipelineState& ParticleRenderer::GetPipeline(ParticleBlendMode blend, bool double_sided,
+                                                                    bool lit) const noexcept
+    {
+        const Pipelines& chosen = lit ? this->lit_pipelines : this->pipelines;
+        return *chosen[PipelineIndex(blend) * 2 + (double_sided ? 1 : 0)];
     }
 
     void ParticleRenderer::AppendDraws(const RenderScene& scene, const RenderView& view,
@@ -292,6 +326,10 @@ namespace SDEngine::RenderPipeline
                 .basis_forward = choice.forward,
                 .geometry = static_cast<uint32_t>(choice.geometry),
                 .size_scale = {batch.size_scale.x, batch.size_scale.y, batch.size_scale.z},
+                .metallic = entry.material.metallic,
+                .smoothness = entry.material.smoothness,
+                .normal_scale = entry.material.normal_scale,
+                .normal_texture = entry.material.normal_texture,
             };
 
             const float dx = batch.center.x - camera_position.x;
@@ -301,6 +339,7 @@ namespace SDEngine::RenderPipeline
             item.draw.double_sided = choice.double_sided;
             item.sort_distance = std::sqrt(dx * dx + dy * dy + dz * dz);
             item.particle_blend = entry.material.blend_mode;
+            item.particle_lit = entry.material.lit;
             const auto add_draw = [&] {
                 // 頂点の数が 32 ビットを超える分の粒は、描かない。
                 const uint32_t count = std::min(entry.count, UINT32_MAX / constants.vertices_per_particle);

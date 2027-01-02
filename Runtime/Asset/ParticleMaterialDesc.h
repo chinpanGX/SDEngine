@@ -7,7 +7,7 @@
 
 namespace SDEngine::Asset
 {
-    // URP の Particles/Unlit の _Blend と同じ値。
+    // URP の粒用の材質の _Blend と同じ値。
     enum class ParticleBlendMode : int32_t
     {
         Alpha = 0,
@@ -16,7 +16,13 @@ namespace SDEngine::Asset
         Multiply = 3,
     };
 
-    // 粒用の光を受けない材質（Particles/Unlit）の .mat から読んだ値。無いプロパティは、ここの既定値。
+    enum class ParticleShading : uint8_t
+    {
+        Unlit,
+        Lit,
+    };
+
+    // 粒用の材質（Particles/Unlit と Particles/Lit）の .mat から読んだ値。無いプロパティは、ここの既定値。
     struct ParticleMaterialDesc
     {
         ParticleBlendMode blend_mode = ParticleBlendMode::Alpha;
@@ -31,5 +37,11 @@ namespace SDEngine::Asset
         // 不透明の物との深度の差（m）。near 以下で消え、far 以上で元の濃さ。
         float soft_near_fade = 0.0f;
         float soft_far_fade = 1.0f;
+        ParticleShading shading = ParticleShading::Unlit;
+        // ここから下は、Unlit では使わない。
+        float metallic = 0.0f;
+        float smoothness = 0.5f;
+        AssetRef normal_map;
+        float bump_scale = 1.0f;
     };
 }

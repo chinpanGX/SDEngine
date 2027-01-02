@@ -44,6 +44,11 @@ namespace SDEngine::RenderPipeline
                                                  const std::filesystem::path& directory, const char* file,
                                                  const char* vertex_entry = "VSMain",
                                                  const char* pixel_entry = "PSMain");
+    // 拡散項に合わせて、光を計算するシェーダ（Deferred Lighting、Transparent、粒）をコンパイルする。
+    [[nodiscard]] Result<ShaderPair> CompileLitPair(RenderHardwareInterface::ShaderCompiler& compiler,
+                                                    const std::filesystem::path& directory, const char* file,
+                                                    const char* vertex_entry, DiffuseModel diffuse_model,
+                                                    const char* pixel_entry = "PSMain");
     // Depth Prepass、GBuffer、MToon の PSO。
     [[nodiscard]] Result<void> CreateGeometryPipelines(RenderHardwareInterface::Device& device, DeferredPassData& data,
                                                        RenderHardwareInterface::ShaderCompiler& compiler,

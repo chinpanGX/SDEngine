@@ -17,6 +17,7 @@ namespace SDEngine::RenderPipeline
         constexpr std::string_view LOG_CATEGORY = "Render";
         // BuildGpu と ListTextures が同じ値を使う。
         constexpr bool BASE_MAP_IS_SRGB = true;
+        constexpr bool NORMAL_MAP_IS_SRGB = false;
     }
 
     std::vector<MaterialTextureUse> ListTextures(const ParticleMaterialDesc& desc)
@@ -25,6 +26,10 @@ namespace SDEngine::RenderPipeline
         if (desc.base_map.guid != Guid{})
         {
             uses.push_back({.reference = desc.base_map, .is_srgb = BASE_MAP_IS_SRGB});
+        }
+        if (desc.shading == Asset::ParticleShading::Lit && desc.normal_map.guid != Guid{})
+        {
+            uses.push_back({.reference = desc.normal_map, .is_srgb = NORMAL_MAP_IS_SRGB});
         }
         return uses;
     }
@@ -120,13 +125,24 @@ namespace SDEngine::RenderPipeline
 
     ParticleMaterialGpu ParticleMaterialCache::BuildGpu(const ParticleMaterialDesc& desc)
     {
-        return ParticleMaterialGpu{.blend_mode = desc.blend_mode,
-                                   .base_color = desc.base_color,
-                                   .emission_color = desc.emission_color,
-                                   .base_texture = this->textures.LoadTexture(desc.base_map, BASE_MAP_IS_SRGB),
-                                   .soft_particles_enabled = desc.soft_particles_enabled,
-                                   .soft_near_fade = desc.soft_near_fade,
-                                   .soft_far_fade = desc.soft_far_fade};
+        ParticleMaterialGpu gpu{.blend_mode = desc.blend_mode,
+                                .base_color = desc.base_color,
+                                .emission_color = desc.emission_color,
+                                .base_texture = this->textures.LoadTexture(desc.base_map, BASE_MAP_IS_SRGB),
+                                .soft_particles_enabled = desc.soft_particles_enabled,
+                                .soft_near_fade = desc.soft_near_fade,
+                                .soft_far_fade = desc.soft_far_fade};
+        if (desc.shading == Asset::ParticleShading::Lit)
+        {
+            gpu.lit = true;
+            gpu.metallic = desc.metallic;
+            gpu.smoothness = desc.smoothness;
+            gpu.normal_scale = desc.bump_scale;
+            // 無い画像と読めない画像は、白が返る。白を法線として読むと、面が傾く。
+            const uint32_t normal = this->textures.LoadTexture(desc.normal_map, NORMAL_MAP_IS_SRGB);
+            gpu.normal_texture = normal == this->textures.GetWhiteTextureIndex() ? NO_NORMAL_TEXTURE : normal;
+        }
+        return gpu;
     }
 
     const ParticleMaterialGpu* ParticleMaterialCache::Find(const AssetRef& reference)

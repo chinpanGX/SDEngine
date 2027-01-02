@@ -304,6 +304,7 @@
     <ClCompile Include="Asset\MetaFileTests.cpp" />
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
     <ClCompile Include="Asset\ParticleMaterialLoaderTests.cpp" />
+    <ClCompile Include="Asset\ParticleLitMaterialTests.cpp" />
     <ClCompile Include="Asset\ParticleSoftMaterialTests.cpp" />
     <ClCompile Include="Asset\BuildSceneListFileTests.cpp" />
     <ClCompile Include="Asset\InputManagerFileTests.cpp" />
@@ -511,6 +512,7 @@
     <ClCompile Include="RenderPipeline\ParticleRendererBlendTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleRenderModeTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleRendererTests.cpp" />
+    <ClCompile Include="RenderPipeline\ParticleLitTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleSoftTests.cpp" />
     <ClCompile Include="RenderPipeline\ParticleSortTests.cpp" />
     <ClCompile Include="Runtime\MaterialEditsTests.cpp" />

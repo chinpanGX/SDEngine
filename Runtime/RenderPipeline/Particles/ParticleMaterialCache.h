@@ -24,7 +24,7 @@ namespace SDEngine::RenderPipeline
     // 粒用の材質が使う画像の一覧。無参照は入れない。どのスレッドからも呼べる。
     [[nodiscard]] std::vector<MaterialTextureUse> ListTextures(const ParticleMaterialDesc& desc);
 
-    // `{guid, fileID}` で引く、粒用の材質（Particles/Unlit の .mat と、既定の粒の材質）の表。
+    // `{guid, fileID}` で引く、粒用の材質（Particles/Unlit と Particles/Lit の .mat と、既定の粒の材質）の表。
     // 粒用でない材質（Lit の .mat、Lit の既定の材質）、GUID の表に無いもの、読めないものは、警告を参照ごとに最初の
     // 1 回だけログに書き、nullptr を返す（描かない）。覚えたあとの引きはヒープを確保しない（毎フレーム呼ぶ）。
     // 呼ぶ所と時は MaterialCache::Find と同じ（FrameResources::BeginFrame と EndFrame のあいだ、コマンドを記録する
@@ -46,17 +46,17 @@ namespace SDEngine::RenderPipeline
         // 引いた結果と、保存していない編集をすべて捨てる。
         void Clear();
 
-        // その GUID の材質が、編集を含めて、今 Particles/Unlit か。警告は書かない。
+        // その GUID の材質が、編集を含めて、今、粒用か。警告は書かない。
         [[nodiscard]] bool IsParticleMaterial(const Asset::AssetGuid& guid);
 
-        // DocSet。Particles/Unlit の YAML でなければ false で、何も変えず、警告も書かない。
+        // DocSet。粒用の材質の YAML でなければ false で、何も変えず、警告も書かない。
         [[nodiscard]] bool SetDocument(const Asset::AssetGuid& guid, std::string_view yaml);
 
         // DocPatch。経路と値の形は Asset::ApplyParticleMaterialPatch。書けなかったときは false で、何も変えない。
         [[nodiscard]] bool PatchDocument(const Asset::AssetGuid& guid, std::string_view path,
                                          const nlohmann::json& value);
 
-        // 保存の前の編集で、ほかのシェーダになった。ファイルが Particles/Unlit でも引かない。
+        // 保存の前の編集で、ほかのシェーダになった。ファイルが粒用の材質でも引かない。
         // 同じ GUID の次の SetDocument か Clear で消える。
         void SetOtherShader(const Asset::AssetGuid& guid);
 
@@ -108,7 +108,7 @@ namespace SDEngine::RenderPipeline
         std::unordered_map<Key, Row, KeyHash> materials;
         // エディタから受けた、保存していない編集の内容。ファイルより先に使う。
         std::unordered_map<Asset::AssetGuid, ParticleMaterialDesc, Asset::AssetGuidHash> edits;
-        // 保存していない編集で、Particles/Unlit でなくなった GUID。
+        // 保存していない編集で、粒用でなくなった GUID。
         std::unordered_set<Asset::AssetGuid, Asset::AssetGuidHash> other_shaders;
         // AddDocument で受け取った内容。ファイルの代わりに使う。
         std::unordered_map<Asset::AssetGuid, Result<ParticleMaterialDesc, std::string>, Asset::AssetGuidHash>

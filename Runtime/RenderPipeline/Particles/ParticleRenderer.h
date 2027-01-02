@@ -23,6 +23,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    enum class DiffuseModel : uint32_t;
     struct GpuModel;
     struct RenderScene;
     struct RenderView;
@@ -40,12 +41,25 @@ namespace SDEngine::RenderPipeline
         // 2 つの画面を 2 フレーム分描いても、リング（32 MiB）に UI などの分が残る大きさ。
         static_assert(uint64_t{MAX_PARTICLE_COUNT} * sizeof(ParticleDrawData) <= 3ull * 1024 * 1024);
 
+        // 0 と 1 が Alpha と Premultiply、2 と 3 が Additive、4 と 5 が Multiply。偶数は表だけ、奇数は両面。
+        using Pipelines = std::array<std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState>, 6>;
+
         // root は、呼ぶ側が持つ。この ParticleRenderer より長く生かす。
         [[nodiscard]] static Result<std::unique_ptr<ParticleRenderer>> Create(
             RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
             RenderHardwareInterface::FrameResources& frames, const RenderHardwareInterface::RootSignature& root,
-            RenderHardwareInterface::ShaderCompiler& compiler, const std::filesystem::path& shader_directory);
+            RenderHardwareInterface::ShaderCompiler& compiler, const std::filesystem::path& shader_directory,
+            DiffuseModel diffuse_model);
+        // 光を受ける PSO を作る。
+        [[nodiscard]] static Result<Pipelines> CreateLitPipelines(RenderHardwareInterface::Device& device,
+                                                                  const RenderHardwareInterface::RootSignature& root,
+                                                                  RenderHardwareInterface::ShaderCompiler& compiler,
+                                                                  const std::filesystem::path& shader_directory,
+                                                                  DiffuseModel diffuse_model);
         ~ParticleRenderer();
+
+        // GPU が今の PSO を使い終わってから呼ぶ。
+        void SetLitPipelines(Pipelines new_pipelines) noexcept;
 
         // 粒と定数をアップロードのリングへ写し、部品 1 つに 1 つの描画項目（Mesh は、メッシュの部分ごとに 1 つ）
         // を draws の終わりに足す。
@@ -61,8 +75,9 @@ namespace SDEngine::RenderPipeline
         }
 
         // Alpha と Premultiply は、同じものを返す（どちらも、シェーダが透明度を掛けた色を出す）。
-        [[nodiscard]] const RenderHardwareInterface::GraphicsPipelineState& GetPipeline(
-            ParticleBlendMode blend, bool double_sided) const noexcept;
+        [[nodiscard]] const RenderHardwareInterface::GraphicsPipelineState& GetPipeline(ParticleBlendMode blend,
+                                                                                        bool double_sided,
+                                                                                        bool lit) const noexcept;
 
       private:
         // 材質を引けた部品。
@@ -76,8 +91,8 @@ namespace SDEngine::RenderPipeline
         explicit ParticleRenderer(RenderHardwareInterface::FrameResources& frames);
 
         RenderHardwareInterface::FrameResources& frames;
-        // 0 と 1 が Alpha と Premultiply、2 と 3 が Additive、4 と 5 が Multiply。偶数は表だけ、奇数は両面。
-        std::array<std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState>, 6> pipelines;
+        Pipelines pipelines;
+        Pipelines lit_pipelines;
         // 毎フレーム使い回す（容量を残す）。
         std::vector<Pending> pending;
         std::vector<uint32_t> order;

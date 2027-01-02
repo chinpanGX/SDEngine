@@ -5,12 +5,8 @@
 // ルート定数は DrawCommon.hlsli のとおり（5〜7 がクラスタのライトリスト）。頂点シェーダは、ワールド座標も渡すので
 // DrawCommon.hlsli の VSMain ではなく TransparentVS を使う。
 #include "AerialPerspectiveCommon.hlsli"
-#include "Brdf.hlsli"
-#include "ClusteredLighting.hlsli"
 #include "DrawCommon.hlsli"
-#include "EnvironmentIbl.hlsli"
-#include "LightingStubs.hlsli"
-#include "Shadows.hlsli"
+#include "TransparentLighting.hlsli"
 
 struct TransparentInterpolants
 {
@@ -50,8 +46,6 @@ float4 PSMain(TransparentInterpolants input, bool is_front_face : SV_IsFrontFace
     ByteAddressBuffer ring = ResourceDescriptorHeap[frame_ring_index];
     const float3 camera_position = asfloat(ring.Load3(frame_ring_offset + FRAME_CAMERA));
     const uint sampler_index = ring.Load(frame_ring_offset + FRAME_CAMERA + 12);
-    const float3 to_light = asfloat(ring.Load3(frame_ring_offset + FRAME_LIGHT_DIRECTION));
-    const float3 light_radiance = asfloat(ring.Load3(frame_ring_offset + FRAME_LIGHT_RADIANCE));
     const float4 base_color = asfloat(ring.Load4(object_ring_offset + OBJECT_BASE_COLOR));
     const float4 emission_color = asfloat(ring.Load4(object_ring_offset + OBJECT_EMISSION));
     const float4 params = asfloat(ring.Load4(object_ring_offset + OBJECT_PARAMS));
@@ -84,41 +78,15 @@ float4 PSMain(TransparentInterpolants input, bool is_front_face : SV_IsFrontFace
         normal = -normal;
     }
     normal = ApplyLitNormalMap(ring, linear_sampler, normal, input.world_position, input.uv);
-    const float perceptual_roughness = 1.0 - saturate(smoothness);
-    const float roughness = max(perceptual_roughness * perceptual_roughness, MIN_ROUGHNESS);
-    const float3 view = normalize(camera_position - input.world_position);
-    const float n_dot_v = max(dot(normal, view), 1e-4);
-    const float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, saturate(metallic));
-    const float3 diffuse_color = albedo * (1.0 - saturate(metallic));
-
-    // 環境光は Deferred Lighting と同じ式（IBL のスタブ）。
-    const float2 dfg = SampleDfg(dfg_index, perceptual_roughness, n_dot_v);
-    const float3 specular_reflectance = (f0 * dfg.x + dfg.y) * MultiScatterCompensation(f0, dfg);
-    const float3 reflection = reflect(-view, normal);
-    float3 color = diffuse_color * (1.0 - specular_reflectance) * SampleIblDiffuse(sh_index, normal) * occlusion;
-    color += specular_reflectance * SampleIblSpecularProbes(probe_index, prefilter_index, input.world_position, reflection, perceptual_roughness) *
-             SpecularOcclusion(n_dot_v, occlusion, roughness);
-
-    const float n_dot_l = saturate(dot(normal, to_light));
-    if (n_dot_l > 0.0)
-    {
-        const float3 half_vector = normalize(view + to_light);
-        const float n_dot_h = saturate(dot(normal, half_vector));
-        const float v_dot_h = saturate(dot(view, half_vector));
-        const float3 brdf = DiffuseTerm(diffuse_color, n_dot_v, n_dot_l, v_dot_h, perceptual_roughness) +
-                            SpecularGgx(f0, roughness, n_dot_v, n_dot_l, n_dot_h, v_dot_h);
-        color += brdf * PI * light_radiance * n_dot_l *
-                 SampleDirectionalShadow(ring, shadow_ring_offset, input.world_position);
-    }
-
-    const ClusterConstants cluster_constants = LoadClusterConstants(ring, cluster_constants_offset);
-    ByteAddressBuffer clusters = ResourceDescriptorHeap[cluster_buffer_index];
-    const float view_depth = mul(float4(input.world_position, 1.0), cluster_constants.view).z;
-    const uint cluster_index = ComputeClusterIndex(cluster_constants, uint2(input.position.xy), view_depth);
-    color += AccumulatePunctualLights(ring, punctual_lights_offset, shadow_ring_offset, clusters,
-                                      cluster_index, input.world_position,
-                                      normal, view, diffuse_color, f0, roughness, n_dot_v);
-    color += emission;
+    TransparentSurface surface;
+    surface.world_position = input.world_position;
+    surface.normal = normal;
+    surface.albedo = albedo;
+    surface.metallic = metallic;
+    surface.smoothness = smoothness;
+    surface.occlusion = occlusion;
+    surface.emission = emission;
+    float3 color = ShadeTransparentLit(ring, surface, input.position);
     // 空気遠近（FR-TOD-04）。不透明と同じ LUT を引く。アルファは下でまとめて掛ける（散乱光にも掛かる）。
     if (aerial_perspective_index != AERIAL_PERSPECTIVE_NONE)
     {

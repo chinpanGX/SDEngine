@@ -141,6 +141,12 @@ namespace SDEngine::RenderPipeline
         Float3 size_scale{1.0f, 1.0f, 1.0f};
         // 粒 1 つの頂点の数。四角は 6、メッシュはインデックスの数。
         uint32_t vertices_per_particle = 6;
+        // ここから下は、光を受ける材質だけが使う。
+        float metallic = 0.0f;
+        float smoothness = 0.5f;
+        float normal_scale = 1.0f;
+        // 法線の画像の SRV の番号。0xFFFFFFFF なら無し。
+        uint32_t normal_texture = 0xFFFFFFFFu;
     };
-    static_assert(sizeof(ParticleBatchConstants) == 160);
+    static_assert(sizeof(ParticleBatchConstants) == 176);
 }

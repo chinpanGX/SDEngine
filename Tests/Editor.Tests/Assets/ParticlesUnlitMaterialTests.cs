@@ -135,7 +135,7 @@ public class ParticlesUnlitMaterialTests
             var undo = new UndoStack();
             using var inspector = MaterialInspectorRegistry.Create(document, undo);
             var before = MaterialSerializer.Write(document);
-            Assert.Equal(["Lit", "MToon", "Particles/Unlit"], inspector.Shader.Choices);
+            Assert.Equal(["Lit", "MToon", "Particles/Unlit", "Particles/Lit"], inspector.Shader.Choices);
 
             inspector.Shader.SelectedShader = "MToon";
 

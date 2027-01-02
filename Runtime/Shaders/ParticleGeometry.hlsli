@@ -17,6 +17,7 @@ static const uint BATCH_BASIS_RIGHT = 96;    // float3 + float Speed Scale
 static const uint BATCH_BASIS_UP = 112;      // float3 + float Length Scale
 static const uint BATCH_BASIS_FORWARD = 128; // float3 + uint 計算の種類
 static const uint BATCH_SIZE_SCALE = 144;    // float3 + uint 粒 1 つの頂点の数
+static const uint BATCH_LIT = 160;           // float Metallic、Smoothness、法線の強さ、uint 法線の画像
 
 // ParticleDrawData と同じにする。
 static const uint PARTICLE_STRIDE = 80;

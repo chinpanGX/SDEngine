@@ -99,6 +99,8 @@ namespace SDEngine::RenderPipeline
         bool depth_write = false;
         // 値があれば、粒の部品（draw.object_offset は部品の定数の場所、draw.index_count は 6 x 粒の数）。
         std::optional<ParticleBlendMode> particle_blend;
+        // 光を受ける材質か。particle_blend に値があるときだけ見る。
+        bool particle_lit = false;
 
         static constexpr uint32_t NO_UI_CANVAS = UINT32_MAX;
         // Canvas の Sort Order。小さいほど先に描く。メッシュと粒は 0。
