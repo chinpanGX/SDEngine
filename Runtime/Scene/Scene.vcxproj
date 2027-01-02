@@ -127,6 +127,7 @@
     <ClCompile Include="Physics\RigidbodyControl.cpp" />
     <ClCompile Include="Physics\RigidbodyInterpolationSystem.cpp" />
     <ClCompile Include="Physics\MeshCollider.cpp" />
+    <ClCompile Include="Physics\MeshShapeRequests.cpp" />
     <ClCompile Include="Physics\PhysicsMeshProvider.cpp" />
     <ClCompile Include="Physics\SphereCollider.cpp" />
     <ClCompile Include="PhysicsSettings.cpp" />
@@ -336,6 +337,7 @@
     <ClInclude Include="Physics\RigidbodyControl.h" />
     <ClInclude Include="Physics\RigidbodyInterpolationSystem.h" />
     <ClInclude Include="Physics\MeshCollider.h" />
+    <ClInclude Include="Physics\MeshShapeRequests.h" />
     <ClInclude Include="Physics\PhysicsMeshProvider.h" />
     <ClInclude Include="Physics\SphereCollider.h" />
     <ClInclude Include="PhysicsSettings.h" />

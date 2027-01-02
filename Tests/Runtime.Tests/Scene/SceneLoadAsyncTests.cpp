@@ -26,6 +26,7 @@
 #include "Scene/MeshFilter.h"
 #include "Scene/MeshRenderer.h"
 #include "Scene/PlayerPrefs.h"
+#include "Scene/Physics/MeshCollider.h"
 #include "Scene/SceneAssetPreloader.h"
 #include "Scene/SceneAssetReferences.h"
 #include "Scene/SceneLoadOperation.h"
@@ -182,8 +183,10 @@ namespace
     class FakePreloader final : public SDEngine::Scene::ISceneAssetPreloader
     {
       public:
-        void Begin(std::span<const AssetRef> new_references) override
+        void Begin(std::span<const AssetRef> new_references,
+                   std::span<const SDEngine::Scene::MeshShapeRequest> new_shapes) override
         {
+            this->shapes.assign(new_shapes.begin(), new_shapes.end());
             ++this->begin_count;
             this->references.assign(new_references.begin(), new_references.end());
         }
@@ -208,6 +211,7 @@ namespace
         uint32_t commit_count = 0;
         uint32_t cancel_count = 0;
         std::vector<AssetRef> references;
+        std::vector<SDEngine::Scene::MeshShapeRequest> shapes;
     };
 
     struct WaitRecord
@@ -927,6 +931,32 @@ TEST_CASE("scene load async: a steady frame does not allocate")
     // Debug は、標準ライブラリの検査が確保するので、比べない。
     INFO("allocations: ", allocation_count);
 #endif
+}
+
+TEST_CASE("scene load async: the preloader gets the shapes of the mesh colliders")
+{
+    SceneSwitchFixture fixture;
+    FakePreloader preloader;
+    fixture.AddDefaultScenes();
+    const AssetRef mesh{.guid = TestGuid(900), .file_id = 5};
+    Scene source;
+    const auto entity = source.CreateEntity(TestGuid(901));
+    REQUIRE(entity.has_value());
+    entity->Add<SDEngine::Scene::Transform>({.local_scale = {2.0f, 3.0f, 4.0f}});
+    entity->Add<SDEngine::Scene::MeshCollider>({.convex = true, .mesh = mesh});
+    const auto text = SDEngine::Scene::WriteSceneYaml(source);
+    REQUIRE(text.has_value());
+    fixture.AddScene("Colliders", *text);
+    fixture.Start("A");
+    fixture.manager.SetAssetPreloader(&preloader);
+    Operation operation;
+    fixture.on_stage[SIMULATION] = LoadAsyncOnce("Colliders", operation);
+    REQUIRE(RunFramesUntil(fixture, [&]() { return preloader.begin_count == 1; }));
+    REQUIRE(preloader.shapes.size() == 1);
+    CHECK(preloader.shapes[0].mesh == mesh);
+    CHECK(preloader.shapes[0].is_convex);
+    CHECK(preloader.shapes[0].scale == SDEngine::Vector3{2.0f, 3.0f, 4.0f});
+    fixture.manager.SetAssetPreloader(nullptr);
 }
 
 TEST_CASE("scene load async: references come from every component")

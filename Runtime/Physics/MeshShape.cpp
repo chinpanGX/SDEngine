@@ -61,6 +61,8 @@ namespace SDEngine::Physics
                    std::abs(a.max.y - b.max.y) <= tolerance && std::abs(a.max.z - b.max.z) <= tolerance;
         }
 
+        thread_local uint32_t create_count = 0;
+
         void AppendSegment(std::vector<Float3>& line_points, const Float3& a, const Float3& b)
         {
             line_points.push_back(a);
@@ -295,6 +297,7 @@ namespace SDEngine::Physics
                                                                              std::span<const uint32_t> indices,
                                                                              const Vector3& scale, bool is_convex)
     {
+        ++create_count;
         // 線の表示が、物理の世界より先に形を作ることがある。
         InitializeJolt();
         const bool is_valid_scale = std::isfinite(scale.x) && std::isfinite(scale.y) && std::isfinite(scale.z) &&
@@ -327,6 +330,11 @@ namespace SDEngine::Physics
             return std::unexpected(PhysicsError::InvalidShape);
         }
         return std::make_shared<const MeshShape>(std::move(created));
+    }
+
+    uint32_t MeshShape::GetCreateCountOnThisThread() noexcept
+    {
+        return create_count;
     }
 
     bool MeshShape::IsConvex() const noexcept

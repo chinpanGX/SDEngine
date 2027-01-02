@@ -19,6 +19,10 @@ namespace SDEngine::Scene
         // 引けないか、形を作れなければ nullptr。
         [[nodiscard]] virtual std::shared_ptr<const Physics::MeshShape> Find(const AssetRef& mesh, bool is_convex,
                                                                              const Vector3& scale) = 0;
+        // 物理の刻みが 1 回済んだ。今のシーンが使う形は、もう引かれている。物理の部品が無いシーンの刻みでも呼ばれる。
+        virtual void EndStep()
+        {
+        }
     };
 
     // nullptr なら、どの Mesh Collider も形を持たない。呼び出し側が所有し、外す前に nullptr を入れる。

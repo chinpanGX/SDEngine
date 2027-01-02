@@ -19,7 +19,9 @@
 #include <doctest/doctest.h>
 
 #include "Asset/AssetRegistry.h"
+#include "Asset/BuiltinAssets.h"
 #include "Asset/Font/FontLibrary.h"
+#include "Asset/ImageFile.h"
 #include "Common/TemporaryDirectory.h"
 #include "Common/TestData.h"
 #include "Core/Async.h"
@@ -48,6 +50,7 @@
 #include "Scene/MeshFilter.h"
 #include "Scene/MeshRenderer.h"
 #include "Scene/Physics/MeshCollider.h"
+#include "Scene/Physics/MeshShapeRequests.h"
 #include "Scene/SceneAssetReferences.h"
 #include "Scene/SceneLoadOperation.h"
 #include "Scene/SceneManagerTestScene.h"
@@ -1094,8 +1097,8 @@ TEST_CASE("scene asset loader: a changed image file gets its size from the file 
     bool is_readable = true;
     SUBCASE("the file is saved with another size")
     {
-        std::filesystem::copy_file(SDEngine::Tests::TestDataPath("Sponza/glTF/white.png"), file,
-                                   std::filesystem::copy_options::overwrite_existing);
+        const std::vector<uint8_t> pixels(4 * 4 * 4, 255);
+        REQUIRE(SDEngine::Asset::SaveImagePng(file, pixels, 4, 4).has_value());
     }
     SUBCASE("the file is saved broken")
     {
@@ -1427,4 +1430,176 @@ TEST_CASE("scene asset loader: a collider model that left the registry and came 
     REQUIRE(fixture.models->FindLoadedByPath(FLOOR_PATH) != nullptr);
     CHECK(HeightOf(physics.Find(mesh, false, ONE)) == doctest::Approx(2.0f));
     CHECK(physics.GetFileReadCount() == 1);
+}
+
+namespace
+{
+    [[nodiscard]] SDEngine::Scene::MeshShapeRequest MakeShapeRequest(const AssetRef& mesh, bool is_convex,
+                                                                     const SDEngine::Vector3& scale)
+    {
+        return {.mesh = mesh, .is_convex = is_convex, .scale = scale};
+    }
+
+    [[nodiscard]] uint32_t GetMainThreadCreateCount()
+    {
+        return SDEngine::Physics::MeshShape::GetCreateCountOnThisThread();
+    }
+}
+
+TEST_CASE("scene asset loader: mesh collider shapes are created on the worker")
+{
+    LoaderFixture fixture;
+    WriteFloor(fixture);
+    fixture.SetMaterials();
+    SDEngine::PhysicsMeshLibrary physics(fixture.registry, fixture.directory.GetPath());
+    physics.SetModels(fixture.models.get());
+    fixture.loader->SetPhysicsMeshes(&physics);
+    const AssetRef mesh = MakeRef(FLOOR_GUID, MESH_FILE_ID);
+    // 表の先頭は、内蔵のメッシュ。
+    const AssetRef cube{.guid = SDEngine::Asset::BuiltinAssets::GetGuid().GetGuid(),
+                        .file_id = SDEngine::Asset::BuiltinAssets::GetAssets().front().file_id};
+    constexpr SDEngine::Vector3 WIDE{2.0f, 1.0f, 2.0f};
+    const std::array references{mesh};
+    const uint32_t before = GetMainThreadCreateCount();
+    uint32_t expected_reads = 0;
+
+    SUBCASE("a model that nobody has read")
+    {
+        const std::array shapes{MakeShapeRequest(mesh, false, ONE), MakeShapeRequest(mesh, true, ONE),
+                                MakeShapeRequest(mesh, false, WIDE), MakeShapeRequest(mesh, false, ONE),
+                                MakeShapeRequest(cube, true, ONE)};
+        fixture.loader->Begin(references, shapes);
+        (void)fixture.RunUntil(1.0f);
+        fixture.loader->Commit();
+        CHECK(physics.GetShapeCount() == 4);
+        // 最初の刻みまで何フレーム空いても、捨てない。
+        for (uint32_t i = 0; i < 5; ++i)
+        {
+            (void)physics.Update();
+        }
+        CHECK(physics.GetShapeCount() == 4);
+        const auto shape = physics.Find(mesh, false, ONE);
+        REQUIRE(shape != nullptr);
+        CHECK_FALSE(shape->IsConvex());
+        CHECK(shape->GetBounds().max.x == doctest::Approx(5.0f));
+        CHECK(physics.Find(mesh, true, ONE) != nullptr);
+        const auto wide = physics.Find(mesh, false, WIDE);
+        REQUIRE(wide != nullptr);
+        CHECK(wide->GetBounds().max.x == doctest::Approx(10.0f));
+        CHECK(physics.Find(cube, true, ONE) != nullptr);
+        CHECK(GetMainThreadCreateCount() == before);
+
+        // 引かれたあとは、ほかの形と同じ。体が持っている形だけが残る。
+        (void)physics.Update();
+        CHECK(physics.Update());
+        CHECK(physics.GetShapeCount() == 2);
+    }
+    SUBCASE("a model that is already drawn and used by the current scene")
+    {
+        REQUIRE(fixture.models->FindMesh(mesh).has_value());
+        auto current = physics.Find(mesh, false, ONE);
+        REQUIRE(current != nullptr);
+        const uint32_t after_current = GetMainThreadCreateCount();
+        const auto* const address = current.get();
+        const std::array shapes{MakeShapeRequest(mesh, false, ONE), MakeShapeRequest(mesh, true, ONE)};
+        fixture.loader->Begin(references, shapes);
+        REQUIRE(fixture.loader->IsActive());
+        // 今のシーンの体が先に消えても、次のシーンが使う形は残る。
+        current.reset();
+        (void)physics.Update();
+        (void)physics.Update();
+        (void)fixture.RunUntil(1.0f);
+        fixture.loader->Commit();
+        (void)physics.Update();
+        (void)physics.Update();
+        CHECK(physics.Find(mesh, false, ONE).get() == address);
+        CHECK(physics.Find(mesh, true, ONE) != nullptr);
+        CHECK(GetMainThreadCreateCount() == after_current);
+    }
+    SUBCASE("a canceled load keeps nothing")
+    {
+        const std::array shapes{MakeShapeRequest(mesh, false, ONE)};
+        fixture.loader->Begin(references, shapes);
+        fixture.loader->Cancel();
+        CHECK(physics.GetShapeCount() == 0);
+        fixture.loader->Begin(references, shapes);
+        (void)fixture.RunUntil(1.0f);
+        fixture.loader->Cancel();
+        CHECK(physics.GetShapeCount() == 0);
+        CHECK(GetMainThreadCreateCount() == before);
+    }
+    SUBCASE("a commit before the worker ends leaves the shape to the first lookup")
+    {
+        const std::array shapes{MakeShapeRequest(mesh, false, ONE)};
+        fixture.loader->Begin(references, shapes);
+        fixture.loader->Commit();
+        CHECK(physics.GetShapeCount() == 0);
+        // モデルも届いていないので、引いたときに読む。
+        expected_reads = 1;
+        CHECK(physics.Find(mesh, false, ONE) != nullptr);
+    }
+    SUBCASE("the next load does not drop the shapes that wait for the first step")
+    {
+        const std::array first{MakeShapeRequest(mesh, false, ONE)};
+        fixture.loader->Begin(references, first);
+        (void)fixture.RunUntil(1.0f);
+        fixture.loader->Commit();
+        (void)physics.Update();
+        const std::array second{MakeShapeRequest(mesh, true, ONE)};
+        fixture.loader->Begin(references, second);
+        (void)physics.Update();
+        (void)physics.Update();
+        CHECK(physics.Find(mesh, false, ONE) != nullptr);
+        (void)fixture.RunUntil(1.0f);
+        fixture.loader->Commit();
+        CHECK(physics.Find(mesh, true, ONE) != nullptr);
+        CHECK(GetMainThreadCreateCount() == before);
+    }
+    SUBCASE("shapes that nobody looks up are dropped after a physics step")
+    {
+        const std::array shapes{MakeShapeRequest(mesh, false, ONE)};
+        fixture.loader->Begin(references, shapes);
+        (void)fixture.RunUntil(1.0f);
+        fixture.loader->Commit();
+        (void)physics.Update();
+        (void)physics.Update();
+        CHECK(physics.GetShapeCount() == 1);
+        physics.EndStep();
+        (void)physics.Update();
+        (void)physics.Update();
+        CHECK(physics.GetShapeCount() == 0);
+    }
+    CHECK(physics.GetFileReadCount() == expected_reads);
+    fixture.CollectAll();
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("scene asset loader: a collider shape made from an old file is not used")
+{
+    LoaderFixture fixture;
+    WriteFloor(fixture);
+    fixture.SetMaterials();
+    SDEngine::PhysicsMeshLibrary physics(fixture.registry, fixture.directory.GetPath());
+    physics.SetModels(fixture.models.get());
+    fixture.loader->SetPhysicsMeshes(&physics);
+    const AssetRef mesh = MakeRef(FLOOR_GUID, MESH_FILE_ID);
+    REQUIRE(physics.Find(mesh, true, ONE) != nullptr);
+    const std::array references{mesh};
+    const std::array shapes{MakeShapeRequest(mesh, false, ONE)};
+    fixture.loader->Begin(references, shapes);
+    (void)fixture.RunUntil(1.0f);
+
+    // 形ができてから Commit までに、モデルが読み直される。
+    const std::filesystem::path assets = fixture.directory.GetPath() / "Assets";
+    std::filesystem::remove(assets / "floor.gltf.meta");
+    REQUIRE(fixture.registry.Rescan());
+    CHECK(physics.Update());
+    WriteFile(assets / "floor.gltf", MakeFloorGltf(2.0f));
+    WriteFile(assets / "floor.gltf.meta", MakeModelMeta(FLOOR_GUID));
+    REQUIRE(fixture.registry.Rescan());
+    CHECK(physics.Update());
+
+    fixture.loader->Commit();
+    CHECK(physics.GetShapeCount() == 0);
+    CHECK(HeightOf(physics.Find(mesh, false, ONE)) == doctest::Approx(2.0f));
 }
